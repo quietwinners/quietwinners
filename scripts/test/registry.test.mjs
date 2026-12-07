@@ -1,0 +1,79 @@
+// Tests for scripts/check-registry.mjs. Each test copies the registry and the check to a
+// temporary directory, breaks one thing and runs the check there.
+// Run with: node --test scripts/test/*.test.mjs
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const made = [];
+after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+function copy(mutate) {
+  const dir = mkdtempSync(join(tmpdir(), 'registry-test-'));
+  made.push(dir);
+  mkdirSync(join(dir, 'scripts'), { recursive: true });
+  cpSync(join(ROOT, 'registry'), join(dir, 'registry'), { recursive: true });
+  cpSync(join(ROOT, 'scripts', 'check-registry.mjs'), join(dir, 'scripts', 'check-registry.mjs'));
+  if (mutate) {
+    const path = join(dir, 'registry', 'registry.json');
+    const reg = JSON.parse(readFileSync(path, 'utf8'));
+    mutate(reg);
+    writeFileSync(path, JSON.stringify(reg, null, 2));
+  }
+  return dir;
+}
+const check = (dir) => {
+  const r = spawnSync(process.execPath, [join(dir, 'scripts', 'check-registry.mjs')], { cwd: dir, encoding: 'utf8' });
+  return { status: r.status, out: `${r.stdout}\n${r.stderr}` };
+};
+
+test('the registry as committed passes', () => {
+  const r = check(copy());
+  assert.equal(r.status, 0, r.out);
+});
+
+for (const [name, mutate, pattern] of [
+  ['a numeric level', (r) => { r.rules[0].needs[0] = 'team.founders@1'; }, /numeric level/],
+  ['a data question without a fetch mode', (r) => { delete r.questions['traffic.visits'].fetch_mode; }, /needs "fetch_mode"/],
+  ['an on_demand question without parameters', (r) => { delete r.questions['search.rankings'].requires_params; }, /requires_params: must be a non-empty list/],
+  ['an unknown parameter name', (r) => { r.questions['search.rankings'].requires_params.push('region'); }, /unknown parameter "region"/],
+  ['override_params on an on_demand question', (r) => { r.questions['traffic.rivals'].override_params = ['url']; }, /only questions collected automatically take override_params/],
+  ['a fetch mode on a research question', (r) => { r.questions['usage.voices'].fetch_mode = 'on_demand'; }, /only for data questions/],
+  ['a preset that still uses rest', (r) => { r.presets['find-a-direction'].rest = 'quick'; }, /"rest" is no longer supported/],
+  ['an unknown context policy', (r) => { r.presets.full.context = 'some'; }, /"context" must be one of none, free, all/],
+  ['a quick preset that drifts from the one-page conclusion', (r) => { r.presets.quick.needs = ['category.why_now@quick']; }, /preset quick needs the same questions as the one-page conclusion/],
+  ['an enum without values', (r) => { delete r.questions['audience.motive'].format; }, /an enum answer needs format.values/],
+  ['a list without item fields', (r) => { delete r.questions['rivals.list'].format.item; }, /a list answer needs format.item/],
+  ['an item field with an unknown type', (r) => { r.questions['rivals.list'].format.item.url = 'link'; }, /item field url has an unknown type/],
+  ['a format key that does not fit the answer', (r) => { r.questions['origin.cold_start'].format = { values: ['a'] }; }, /format key "values" does not apply to a text answer/],
+  ['a deep question without sub-items', (r) => { delete r.questions['pricing.terms'].sub_items; }, /needs "sub_items"/],
+  ['a duplicate sub-item id', (r) => { r.questions['usage.voices'].sub_items.push({ id: 'praise', title: 'Again' }); }, /sub-item id praise is used twice/],
+  ['an unknown source type', (r) => { r.questions['team.funding'].sources.push('rumours'); }, /unknown source type "rumours"/],
+  ['sub-items on a data question', (r) => { r.questions['traffic.visits'].sub_items = [{ id: 'x', title: 'X' }]; }, /only questions the agent answers have sub_items/],
+  ['a dependency cycle', (r) => { r.rules.push({ when: 'team.founders@quick', needs: ['social.founder_accounts@quick'] }); }, /dependency cycle/],
+  ['a complete view that drops part of the full teardown', (r) => { r.views.complete.sameAs = 'find-a-direction'; }, /the full teardown is inside the complete teardown/],
+  ['a check no view uses', (r) => { r.checks['extra-check'] = { title: 'Extra', reads: ['traffic.visits'] }; }, /check extra-check: no view uses it/],
+  ['a parameter count without a parameter', (r) => { r.questions['rivals.list'].param_count = { min: 3 }; }, /param_count needs "param"/],
+]) {
+  test(`the check rejects ${name}`, () => {
+    const r = check(copy(mutate));
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, pattern);
+  });
+}
+
+test('the counts the plan depends on hold', () => {
+  const dir = copy();
+  const r = spawnSync(process.execPath, [join(dir, 'scripts', 'check-registry.mjs'), '--write', 'report.md'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const report = readFileSync(join(dir, 'report.md'), 'utf8');
+  const total = (key) => Number(new RegExp(`^\\| ${key} \\| (\\d+) \\|`, 'm').exec(report)?.[1]);
+  assert.equal(total('preset:quick'), total('view:one-pager'));
+  assert.ok(total('preset:find-a-direction') < total('preset:full'));
+  assert.ok(total('preset:full') < total('view:complete'));
+});

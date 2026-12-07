@@ -1,6 +1,6 @@
 {
   "interface_version": "1.0.0-rc.1",
-  "registry_version": "0.1.0",
+  "registry_version": "1.0.0-rc.1",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -1874,10 +1874,8 @@
               "description": "TODO",
               "type": "string",
               "enum": [
+                "quick",
                 "find-a-direction",
-                "learn-growth",
-                "build-one",
-                "due-diligence",
                 "full"
               ]
             },
@@ -4648,7 +4646,7 @@
                   "chapter-playbook",
                   "chapter-build",
                   "scorecard",
-                  "community-admission"
+                  "complete"
                 ]
               },
               "minItems": 1,
