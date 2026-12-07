@@ -124,7 +124,7 @@ Look up monthly visit history and domain registration date for any website on Qu
 
 Use this tool when the user only asks for a site's traffic trend or when its domain was registered. Do not use it inside an active teardown plan (confirmed plans fetch full traffic data automatically without using this daily allowance; read it with `get_site_dossier`), to check competitor traffic inside a plan (use `query_data_source` with `traffic.rivals`), to browse the leaderboard (use `search_leaderboard`), or to run a teardown (use `plan_teardown`).
 
-Returns `registered_on`, monthly `months` visit counts, `months_of_history` (history depth depends on your membership tier; arbitrary date windows are not supported), and `lookups` (`counted` is false when looking up the same site again on the same day). Fails with `DAILY_FREE_LIMIT_REACHED` once the daily allowance is used, or `FREE_POOL_PAUSED` for unpaid accounts when the shared free pool pauses. If a lookup cannot finish right away, it returns `status` `pending` with a `task_id` and `retry_after_seconds`; retrieve the finished result with `get_task_result`.
+Returns `registered_on`, monthly `months` visit counts, `months_of_history` (history depth depends on your membership tier; arbitrary date windows are not supported), and `lookups` (`counted` is false when looking up the same site again on the same day or on a cache hit). Fails with `SITE_RESTRICTED` if Quiet Winners does not analyze the site, `DAILY_FREE_LIMIT_REACHED` once the daily allowance is used, or `FREE_POOL_PAUSED` for unpaid accounts when the shared free pool pauses. If a lookup cannot finish right away, it returns `status` `pending` with a `task_id` and `retry_after_seconds`; retrieve the finished result with `get_task_result`.
 
 Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, openWorldHint true.
 
@@ -503,7 +503,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `NEW_SITE_HOURLY_LIMIT` | yes | `hourly_limit`, `retry_after_seconds` | Unpaid accounts have an hourly limit for starting teardowns on new sites; wait `retry_after_seconds` or upgrade your membership. |
 | `CLIENT_OUTDATED` | no | `min_skill_version`, `registry_version` | Your Quiet Winners skill or registry version is older than the minimum supported version; update the skill and try again. |
 | `SITE_UNREACHABLE` | yes |  | The target site could not be reached right now; check the hostname and try again shortly. |
-| `SITE_RESTRICTED` | no |  | This site falls outside the categories Quiet Winners allows for teardowns and cannot be analyzed. |
+| `SITE_RESTRICTED` | no |  | This site falls outside the categories Quiet Winners covers, or the site owner asked not to be analyzed; traffic lookups and teardowns are not available for it. |
 | `SITE_NOT_ACCEPTED` | no | `reason`, `released_credits` | The site did not pass admission checks after confirmation, so the plan was closed and all reserved credits were returned to your balance. |
 | `REPORT_NOT_FOUND` | no |  | No official Quiet Winners teardown report exists for this site; run your own with `plan_teardown` or request one with `request_hosted_teardown`. |
 | `CONFIRM_CODE_INVALID` | no |  | This confirmation code is invalid, expired, or meant for a different action; request a fresh code from the preceding tool and reconfirm with the user. |

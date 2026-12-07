@@ -42,7 +42,7 @@ The target site could not be reached right now; check the hostname and try again
 
 ## SITE_RESTRICTED
 
-This site falls outside the categories Quiet Winners allows for teardowns and cannot be analyzed.
+This site falls outside the categories Quiet Winners covers, or the site owner asked not to be analyzed; traffic lookups and teardowns are not available for it.
 
 ## SITE_NOT_ACCEPTED
 

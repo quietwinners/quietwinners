@@ -1530,7 +1530,7 @@
       "definition": {
         "name": "lookup_site_traffic",
         "title": "Look up site traffic and age",
-        "description": "Look up monthly visit history and domain registration date for any website on Quiet Winners without starting a teardown plan or spending credits. Read-only, contacts external sources, and counts against your daily free lookup allowance.\n\nUse this tool when the user only asks for a site's traffic trend or when its domain was registered. Do not use it inside an active teardown plan (confirmed plans fetch full traffic data automatically without using this daily allowance; read it with `get_site_dossier`), to check competitor traffic inside a plan (use `query_data_source` with `traffic.rivals`), to browse the leaderboard (use `search_leaderboard`), or to run a teardown (use `plan_teardown`).\n\nReturns `registered_on`, monthly `months` visit counts, `months_of_history` (history depth depends on your membership tier; arbitrary date windows are not supported), and `lookups` (`counted` is false when looking up the same site again on the same day). Fails with `DAILY_FREE_LIMIT_REACHED` once the daily allowance is used, or `FREE_POOL_PAUSED` for unpaid accounts when the shared free pool pauses. If a lookup cannot finish right away, it returns `status` `pending` with a `task_id` and `retry_after_seconds`; retrieve the finished result with `get_task_result`.",
+        "description": "Look up monthly visit history and domain registration date for any website on Quiet Winners without starting a teardown plan or spending credits. Read-only, contacts external sources, and counts against your daily free lookup allowance.\n\nUse this tool when the user only asks for a site's traffic trend or when its domain was registered. Do not use it inside an active teardown plan (confirmed plans fetch full traffic data automatically without using this daily allowance; read it with `get_site_dossier`), to check competitor traffic inside a plan (use `query_data_source` with `traffic.rivals`), to browse the leaderboard (use `search_leaderboard`), or to run a teardown (use `plan_teardown`).\n\nReturns `registered_on`, monthly `months` visit counts, `months_of_history` (history depth depends on your membership tier; arbitrary date windows are not supported), and `lookups` (`counted` is false when looking up the same site again on the same day or on a cache hit). Fails with `SITE_RESTRICTED` if Quiet Winners does not analyze the site, `DAILY_FREE_LIMIT_REACHED` once the daily allowance is used, or `FREE_POOL_PAUSED` for unpaid accounts when the shared free pool pauses. If a lookup cannot finish right away, it returns `status` `pending` with a `task_id` and `retry_after_seconds`; retrieve the finished result with `get_task_result`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -6931,7 +6931,7 @@
     {
       "code": "SITE_RESTRICTED",
       "retryable": false,
-      "message": "This site falls outside the categories Quiet Winners allows for teardowns and cannot be analyzed.",
+      "message": "This site falls outside the categories Quiet Winners covers, or the site owner asked not to be analyzed; traffic lookups and teardowns are not available for it.",
       "data": {
         "type": "object",
         "properties": {}

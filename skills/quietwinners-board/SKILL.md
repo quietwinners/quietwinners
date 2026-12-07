@@ -29,8 +29,9 @@ Use `search_leaderboard` (read-only, spends no credits) to browse monthly issues
 - Check monthly traffic history and domain registration date for any website: call `lookup_site_traffic` with `site`.
   - Returns `registered_on`, monthly `months` visit counts, `months_of_history` (history depth follows the user's membership tier), and `lookups` usage.
   - Each distinct site looked up counts against the account's daily free lookup allowance; repeating the same site on the same day returns `lookups.counted` as `false`.
+  - If `SITE_RESTRICTED` returns, tell the user that Quiet Winners does not analyze this site.
   - If `DAILY_FREE_LIMIT_REACHED` returns, share `resets_at` from the error data, or note that starting a teardown with `plan_teardown` collects full site data without using this daily allowance.
-  - If `FREE_POOL_PAUSED` returns, share `resets_at` from the error data and note that the user can wait for the shared pool to reset or upgrade to a paid membership to continue right away (unpaid accounts also cannot confirm teardowns while the free pool is paused).
+  - If `FREE_POOL_PAUSED` returns, share `resets_at` from the error data and note that the user can wait for the shared pool to reset or upgrade to a paid membership to continue right away.
   - If `lookup_site_traffic` returns `status` `pending`, wait at least `retry_after_seconds` and call `get_task_result` with `task_id` rather than repeating `lookup_site_traffic`.
 - Check balances, tier, remaining free lookups, or owned reports anytime with `get_account_credits` (read-only, spends no credits).
 
