@@ -137,7 +137,7 @@ Returns one of: `done`, `pending`.
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `DAILY_FREE_LIMIT_REACHED`, `FREE_POOL_PAUSED`, `SOURCE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Errors: `INVALID_ARGUMENTS`, `SITE_RESTRICTED`, `DAILY_FREE_LIMIT_REACHED`, `FREE_POOL_PAUSED`, `SOURCE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## plan_teardown
 

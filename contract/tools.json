@@ -1847,6 +1847,7 @@
         "slow": true,
         "errors": [
           "INVALID_ARGUMENTS",
+          "SITE_RESTRICTED",
           "DAILY_FREE_LIMIT_REACHED",
           "FREE_POOL_PAUSED",
           "SOURCE_UNAVAILABLE",
