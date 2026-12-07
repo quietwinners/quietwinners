@@ -659,11 +659,11 @@
                     "properties": {
                       "id": {
                         "type": "string",
-                        "pattern": "^e[0-9]+$"
+                        "pattern": "^e[1-9][0-9]*$"
                       },
                       "url": {
                         "type": "string",
-                        "minLength": 1,
+                        "pattern": "^https?://\\S+$",
                         "maxLength": 2048
                       },
                       "quote": {
@@ -2965,7 +2965,7 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "pattern": "^e[0-9]+$"
+                        "pattern": "^e[1-9][0-9]*$"
                       },
                       {
                         "type": "null"
@@ -3084,7 +3084,7 @@
                   "url": {
                     "description": "Founder's homepage or social profile URL (with `social.founder_accounts` alongside `name`), or the exact page or account URL when correcting an automatic source.",
                     "type": "string",
-                    "minLength": 1,
+                    "pattern": "^https?://\\S+$",
                     "maxLength": 2048
                   },
                   "query": {
@@ -3325,7 +3325,7 @@
                         "anyOf": [
                           {
                             "type": "string",
-                            "pattern": "^e[0-9]+$"
+                            "pattern": "^e[1-9][0-9]*$"
                           },
                           {
                             "type": "null"
@@ -3524,7 +3524,7 @@
                   "ref": {
                     "description": "Caller-chosen temporary id unique within this call (such as q1). Reference it from `findings[].evidence` or `findings[].sub_items[].evidence` in the same call; the server assigns permanent `evidence_id` values.",
                     "type": "string",
-                    "pattern": "^[A-Za-z0-9_-]{1,32}$"
+                    "pattern": "^[A-Za-df-z0-9_-][A-Za-z0-9_-]{0,31}$"
                   },
                   "kind": {
                     "description": "Evidence type: `quote` (verbatim excerpt from a web page, verified by server fetch) or `observation` (hands-on browser test steps, stored without server re-fetch when behind sign-in).",
@@ -3537,7 +3537,7 @@
                   "url": {
                     "description": "Full URL of the web page where the `quote` appears or the `observation` was made.",
                     "type": "string",
-                    "minLength": 1,
+                    "pattern": "^https?://\\S+$",
                     "maxLength": 2048
                   },
                   "quote": {
@@ -3580,8 +3580,7 @@
                   "finding_id": {
                     "description": "Caller-generated stable id for this finding. Reuse the exact same `finding_id` when retrying after a timeout or rejection so updates remain idempotent.",
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
                   },
                   "base_version": {
                     "description": "Current `version` of an existing finding when revising it. Omit when creating a new finding.",
@@ -3656,6 +3655,16 @@
                           "description": "Registry sub-item id (snake_case) defined for this question.",
                           "type": "string",
                           "pattern": "^[a-z][a-z0-9_]*$"
+                        },
+                        "status": {
+                          "description": "TODO",
+                          "type": "string",
+                          "enum": [
+                            "found",
+                            "inferred",
+                            "not_found"
+                          ],
+                          "default": "found"
                         },
                         "answer": {
                           "description": "Concise factual answer for this sub-item.",
@@ -3926,7 +3935,7 @@
                         "anyOf": [
                           {
                             "type": "string",
-                            "pattern": "^e[0-9]+$"
+                            "pattern": "^e[1-9][0-9]*$"
                           },
                           {
                             "type": "null"
@@ -3969,7 +3978,8 @@
                     "type": "object",
                     "properties": {
                       "finding_id": {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
                       },
                       "question": {
                         "type": "string",
@@ -4408,7 +4418,8 @@
                     "type": "object",
                     "properties": {
                       "finding_id": {
-                        "type": "string"
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
                       },
                       "version": {
                         "type": "integer",
@@ -4464,7 +4475,7 @@
                         "type": "array",
                         "items": {
                           "type": "string",
-                          "pattern": "^e[0-9]+$"
+                          "pattern": "^e[1-9][0-9]*$"
                         }
                       },
                       "sub_items": {
@@ -4475,6 +4486,14 @@
                             "id": {
                               "type": "string"
                             },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "found",
+                                "inferred",
+                                "not_found"
+                              ]
+                            },
                             "answer": {
                               "type": "string"
                             },
@@ -4482,7 +4501,7 @@
                               "type": "array",
                               "items": {
                                 "type": "string",
-                                "pattern": "^e[0-9]+$"
+                                "pattern": "^e[1-9][0-9]*$"
                               }
                             }
                           },
@@ -4886,7 +4905,8 @@
                 "type": "object",
                 "properties": {
                   "finding_id": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
                   },
                   "version": {
                     "type": "integer",
@@ -4942,7 +4962,7 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "pattern": "^e[0-9]+$"
+                      "pattern": "^e[1-9][0-9]*$"
                     }
                   },
                   "sub_items": {
@@ -4953,6 +4973,14 @@
                         "id": {
                           "type": "string"
                         },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "found",
+                            "inferred",
+                            "not_found"
+                          ]
+                        },
                         "answer": {
                           "type": "string"
                         },
@@ -4960,7 +4988,7 @@
                           "type": "array",
                           "items": {
                             "type": "string",
-                            "pattern": "^e[0-9]+$"
+                            "pattern": "^e[1-9][0-9]*$"
                           }
                         }
                       },
@@ -5413,7 +5441,7 @@
                               "ref": {
                                 "description": "Dossier reference for numeric or server-backed values: evidence id (such as e12), finding id (`f:finding_id`), or data block field (`b:block.field`). The server resolves numbers; never put raw numbers in `text`.",
                                 "type": "string",
-                                "pattern": "^(e[0-9]+|f:[A-Za-z0-9_-]{1,64}|b:[a-z_]+(\\.[a-z_]+)*)$"
+                                "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$"
                               },
                               "text": {
                                 "description": "Non-numeric text label for a cell (never write numbers here—use `ref` for all numeric values). Omit when `ref` is set.",
@@ -5496,7 +5524,7 @@
                     "maxItems": 20,
                     "items": {
                       "type": "string",
-                      "pattern": "^(e[0-9]+|f:[A-Za-z0-9_-]{1,64}|b:[a-z_]+(\\.[a-z_]+)*)$"
+                      "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$"
                     }
                   }
                 },
@@ -5837,7 +5865,7 @@
                 },
                 "url": {
                   "type": "string",
-                  "minLength": 1,
+                  "pattern": "^https?://\\S+$",
                   "maxLength": 2048
                 },
                 "created_at": {
@@ -5975,7 +6003,7 @@
             },
             "confirm_url": {
               "type": "string",
-              "minLength": 1,
+              "pattern": "^https?://\\S+$",
               "maxLength": 2048
             },
             "expires_at": {
@@ -6016,6 +6044,38 @@
                 "period",
                 "low_credits",
                 "high_credits"
+              ]
+            },
+            "public_price_range": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "string",
+                      "enum": [
+                        "off_peak",
+                        "peak"
+                      ]
+                    },
+                    "low_credits": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "high_credits": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "low_credits",
+                    "high_credits"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "queue": {
@@ -7100,7 +7160,7 @@
         "properties": {
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           }
         }

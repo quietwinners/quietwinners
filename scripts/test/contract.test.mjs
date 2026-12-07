@@ -48,6 +48,75 @@ test('every question has an answer schema that follows its registry format', () 
   }
 });
 
+const builtTools = () => Object.fromEntries(json(join(ROOT, 'contract', 'tools.json')).tools.map((t) => [t.definition.name, t.definition]));
+
+test('reference ids take the documented forms and reject the near misses', () => {
+  const defs = json(join(ROOT, 'tools', 'shared.json')).$defs;
+  const figure = builtTools().save_teardown_report.inputSchema.properties.figures.items.properties;
+  const evidenceId = new RegExp(defs.evidence_id.pattern);
+  const localRef = new RegExp(defs.evidence_ref.pattern);
+  for (const ok of ['e1', 'e12', 'e100']) assert.ok(evidenceId.test(ok), ok);
+  for (const bad of ['e0', 'e012', 'e', 'E1', 'e1a']) assert.ok(!evidenceId.test(bad), bad);
+  // A temporary ref in record_findings never looks like an evidence id, so a citation is never ambiguous.
+  for (const ok of ['q1', 'E1', 'src_2', 'a']) assert.ok(localRef.test(ok), ok);
+  for (const bad of ['e1', 'e12', 'ev1', '', 'x'.repeat(33)]) assert.ok(!localRef.test(bad), bad);
+  for (const pattern of [figure.refs.items.pattern, figure.rows.items.properties.cells.items.properties.ref.pattern]) {
+    const ref = new RegExp(pattern);
+    for (const ok of ['e7', 'f:pricing-1', 'f:F_2', 'b:search.overview', 'b:search.overview.position']) assert.ok(ref.test(ok), ok);
+    for (const bad of ['e0', 'f:', 'f:a.b', 'b:search', 'b:traffic-block.visits', 'b:search.overview.position.url', 'b:Search.overview', 'x12']) assert.ok(!ref.test(bad), bad);
+    // Every finding id the server accepts can be cited as f:<id>.
+    assert.ok(pattern.includes(`f:${defs.finding_id.pattern.slice(1, -1)}`), pattern);
+  }
+});
+
+test('every data question, and every field of its answer, can be cited with b:', () => {
+  const reg = json(join(ROOT, 'registry', 'registry.json'));
+  const answers = json(join(ROOT, 'contract', 'answers.schema.json')).$defs;
+  const ref = new RegExp(builtTools().save_teardown_report.inputSchema.properties.figures.items.properties.refs.items.pattern);
+  let fields = 0;
+  for (const [id, q] of Object.entries(reg.questions)) {
+    if (!q.fetch_mode) continue;
+    assert.ok(ref.test(`b:${id}`), id);
+    const shape = answers[id].items ?? answers[id];
+    for (const field of Object.keys(shape.properties ?? {})) {
+      assert.ok(ref.test(`b:${id}.${field}`), `${id}.${field}`);
+      fields += 1;
+    }
+  }
+  assert.ok(fields > 40, `only ${fields} fields checked`);
+});
+
+test('sub-items carry a status, and revenue data points carry their own claim type', () => {
+  const tools = builtTools();
+  const status = tools.record_findings.inputSchema.properties.findings.items.properties.sub_items.items.properties.status;
+  assert.deepEqual(status.enum, ['found', 'inferred', 'not_found']);
+  assert.equal(status.default, 'found');
+  assert.deepEqual(tools.get_site_dossier.outputSchema.properties.findings.items.properties.sub_items.items.properties.status.enum, status.enum);
+  const points = json(join(ROOT, 'contract', 'answers.schema.json')).$defs['revenue_claims.points'];
+  assert.deepEqual(points.items.properties.claim_type.enum, ['verified', 'self_reported', 'estimated']);
+});
+
+test('web addresses in answers and tool parameters start with http or https', () => {
+  const answers = json(join(ROOT, 'contract', 'answers.schema.json')).$defs;
+  const patterns = [answers['team.founders'].items.properties.url.pattern, json(join(ROOT, 'tools', 'shared.json')).$defs.url.pattern];
+  for (const pattern of patterns) {
+    const re = new RegExp(pattern);
+    for (const ok of ['https://example.com', 'http://example.com/a?b=c']) assert.ok(re.test(ok), ok);
+    for (const bad of ['N/A', 'example.com', 'https://', 'https://exa mple.com', 'ftp://example.com']) assert.ok(!re.test(bad), bad);
+  }
+});
+
+test('a hosted teardown draft gives the private price range and, where allowed, the public one', () => {
+  const out = builtTools().request_hosted_teardown.outputSchema;
+  const range = out.properties.price_range;
+  assert.deepEqual(range.required, ['period', 'low_credits', 'high_credits']);
+  assert.ok(out.required.includes('price_range'));
+  assert.ok(!out.required.includes('public_price_range'), 'the public range is optional');
+  const shapes = out.properties.public_price_range.anyOf;
+  assert.deepEqual(shapes.map((x) => x.type), ['object', 'null']);
+  assert.deepEqual(shapes[0], range);
+});
+
 test('the manifest lists the hash of every contract file', () => {
   const manifest = json(join(ROOT, 'contract', 'manifest.json'));
   assert.ok(Object.keys(manifest.files).length >= 4);

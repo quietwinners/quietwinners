@@ -63,6 +63,8 @@ for (const [name, mutate, pattern] of [
   ['a complete view that drops part of the full teardown', (r) => { r.views.complete.sameAs = 'find-a-direction'; }, /the full teardown is inside the complete teardown/],
   ['a check no view uses', (r) => { r.checks['extra-check'] = { title: 'Extra', reads: ['traffic.visits'] }; }, /check extra-check: no view uses it/],
   ['a parameter count without a parameter', (r) => { r.questions['rivals.list'].param_count = { min: 3 }; }, /param_count needs "param"/],
+  ['a condition that is not described', (r) => { r.questions['store.metrics'].when = 'has-website'; }, /unknown condition "has-website"/],
+  ['a condition no question uses', (r) => { r.conditions['has-website'] = 'The site has a website.'; }, /has-website is not used by any question/],
 ]) {
   test(`the check rejects ${name}`, () => {
     const r = check(copy(mutate));

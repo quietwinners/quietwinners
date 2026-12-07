@@ -104,6 +104,10 @@ Required when `level` is `deep` on questions with registry sub-items; provide on
 
 Registry sub-item id (snake_case) defined for this question.
 
+### findings[].sub_items[].status
+
+TODO
+
 ### findings[].sub_items[].answer
 
 Concise factual answer for this sub-item.

@@ -196,6 +196,24 @@ if (missingFiles.size) {
 }
 for (const [file, ids] of missingSections) strictOrWarn(`${file}: no section for ${ids.join(', ')}`);
 
+// A second-level heading shaped like a question id must name a question of a unit that uses the
+// file, so a misspelt id cannot pass for a section. Other second-level headings (shared rules) are
+// fine.
+const questionsByFile = new Map();
+for (const [uid, unit] of Object.entries(reg.units)) {
+  if (!unit.method) continue;
+  const file = normalize(`${TEARDOWN}/${unit.method}`);
+  const ids = Object.keys(reg.questions).filter((q) => q.startsWith(`${uid}.`));
+  questionsByFile.set(file, new Set([...(questionsByFile.get(file) ?? []), ...ids]));
+}
+for (const [file, ids] of questionsByFile) {
+  if (!exists(file)) continue;
+  const text = read(file).replace(/^```[\s\S]*?^```/gm, '');
+  for (const m of text.matchAll(/^## ([a-z][a-z_]*\.[a-z][a-z_]*)\s*$/gm)) {
+    if (!ids.has(m[1])) fail(`${file}: "## ${m[1]}" is not a question of the units that use this file`);
+  }
+}
+
 // ---------------------------------------------------------------- agents and commands
 
 for (const [name, brief] of Object.entries(AGENT_BRIEFS)) {

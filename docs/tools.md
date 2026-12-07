@@ -245,7 +245,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, open
 | `items[].country` | string | no | pattern `^[A-Z]{2}$` | Two-letter uppercase ISO country code (such as US or GB). Used with `search.rankings` and `demand_terms.volume`. |
 | `items[].language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | BCP 47 language tag (such as en or ja). Used with `search.rankings` and `demand_terms.volume`. |
 | `items[].name` | string | no | up to 100 characters | Founder's name (with `social.founder_accounts` alongside `url`), or advertiser name when correcting `ads.libraries`. |
-| `items[].url` | string | no | up to 2048 characters | Founder's homepage or social profile URL (with `social.founder_accounts` alongside `name`), or the exact page or account URL when correcting an automatic source. |
+| `items[].url` | string | no | up to 2048 characters; pattern `^https?://\S+$` | Founder's homepage or social profile URL (with `social.founder_accounts` alongside `name`), or the exact page or account URL when correcting an automatic source. |
 | `items[].query` | string | no | up to 200 characters | Search query string for community mentions. Used with `social.mentions`. |
 | `items[].platform` | one of `reddit`, `x` | no |  | Social platform to search: `reddit` or `x`. Used with `social.mentions`. |
 | `items[].since` | string | no |  | Earliest date in YYYY-MM-DD format to bound the mentions search. Required with `social.mentions`. |
@@ -282,14 +282,14 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `plan_id` | string | yes | up to 64 characters | Plan id returned by `confirm_teardown_plan`. Pass it to every tool call made for that plan. |
 | `assignment_id` | string | yes | up to 64 characters | Assignment id from the finalized `assignments` list returned by `confirm_teardown_plan`. You may only submit questions assigned to this `assignment_id` (`ASSIGNMENT_MISMATCH`). |
 | `evidence` | array of object | no | at most 40 items | Batch of verbatim page quotes or hands-on observations to verify and store before or alongside `findings`. Omit when findings only reference existing `evidence_id` values. |
-| `evidence[].ref` | string | yes | pattern `^[A-Za-z0-9_-]{1,32}$` | Caller-chosen temporary id unique within this call (such as q1). Reference it from `findings[].evidence` or `findings[].sub_items[].evidence` in the same call; the server assigns permanent `evidence_id` values. |
+| `evidence[].ref` | string | yes | pattern `^[A-Za-df-z0-9_-][A-Za-z0-9_-]{0,31}$` | Caller-chosen temporary id unique within this call (such as q1). Reference it from `findings[].evidence` or `findings[].sub_items[].evidence` in the same call; the server assigns permanent `evidence_id` values. |
 | `evidence[].kind` | one of `quote`, `observation` | yes |  | Evidence type: `quote` (verbatim excerpt from a web page, verified by server fetch) or `observation` (hands-on browser test steps, stored without server re-fetch when behind sign-in). |
-| `evidence[].url` | string | yes | up to 2048 characters | Full URL of the web page where the `quote` appears or the `observation` was made. |
+| `evidence[].url` | string | yes | up to 2048 characters; pattern `^https?://\S+$` | Full URL of the web page where the `quote` appears or the `observation` was made. |
 | `evidence[].quote` | string | no | up to 500 characters | **Keep the verbatim text in the source page's original language; never translate it.** Required when `kind` is `quote`; must match text on `url` verbatim or it is rejected (`QUOTE_NOT_FOUND`). Omit for `observation`. |
 | `evidence[].steps` | array of string | no | at most 12 items | Ordered steps taken and outcomes observed during a hands-on browser test. Required when `kind` is `observation`; omit for `quote`. |
 | `evidence[].screenshot` | boolean | no | default false | Set to true on a public page URL to queue a server-side screenshot stored as evidence. Omit or leave false when not needed; do not upload local images. |
 | `findings` | array of object | no | at most 25 items | Batch of question answers to record for this assignment. Omit when registering `evidence` first to obtain permanent `evidence_id` values. |
-| `findings[].finding_id` | string | yes | up to 64 characters | Caller-generated stable id for this finding. Reuse the exact same `finding_id` when retrying after a timeout or rejection so updates remain idempotent. |
+| `findings[].finding_id` | string | yes | pattern `^[A-Za-z0-9_-]{1,64}$` | Caller-generated stable id for this finding. Reuse the exact same `finding_id` when retrying after a timeout or rejection so updates remain idempotent. |
 | `findings[].base_version` | integer | no | min 1 | Current `version` of an existing finding when revising it. Omit when creating a new finding. |
 | `findings[].question` | string | yes | pattern `^[a-z][a-z_]*\.[a-z][a-z_]*$` | Registry question id in unit.name format (such as `usage.voices` or `pricing.plans`). Must belong to this `assignment_id` and active plan. |
 | `findings[].param` | string | no | up to 120 characters | Parameter value for parameterized questions, such as a rival hostname or candidate direction id. Omit for non-parameterized questions. |
@@ -301,6 +301,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `findings[].evidence` | array of string | no | at most 20 items | List of supporting `evidence_id` values from earlier calls or temporary `ref` ids from `evidence` in this call. Required whenever making a supported, refuted, or evidence-backed claim. |
 | `findings[].sub_items` | array of object | no | at most 12 items | Required when `level` is `deep` on questions with registry sub-items; provide one entry per required sub-item. Omit for `quick` answers. |
 | `findings[].sub_items[].id` | string | yes | pattern `^[a-z][a-z0-9_]*$` | Registry sub-item id (snake_case) defined for this question. |
+| `findings[].sub_items[].status` | one of `found`, `inferred`, `not_found` | no | default "found" | TODO |
 | `findings[].sub_items[].answer` | string | yes | up to 300 characters | Concise factual answer for this sub-item. |
 | `findings[].sub_items[].evidence` | array of string | no | at most 10 items | List of `evidence_id` or same-call `ref` ids supporting this sub-item's answer. |
 | `findings[].derivation` | string | no | up to 600 characters | Reasoning or calculation showing how an estimate or uncertain conclusion was reached. Required when `status` is `uncertain` or `claim_type` is `estimated`; omit otherwise. |
@@ -422,7 +423,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `figures[].rows` | array of object | no | at most 30 items | Data rows for row-based figures (`table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `bull_bear`, `probe_log`, `build_plan`). Omit for `quotes`, `screenshot`, `media`, and `data_block`. |
 | `figures[].rows[].label` | string | yes | up to 60 characters | Short label for the row (such as a metric, channel, step, or rival). |
 | `figures[].rows[].cells` | array of object | yes | at most 8 items | Ordered cells for this row; each cell must set either `ref` (for numeric or server-backed values) or `text` (for non-numeric labels), never both. |
-| `figures[].rows[].cells[].ref` | string | no | pattern `^(e[0-9]+\|f:[A-Za-z0-9_-]{1,64}\|b:[a-z_]+(\.[a-z_]+)*)$` | Dossier reference for numeric or server-backed values: evidence id (such as e12), finding id (`f:finding_id`), or data block field (`b:block.field`). The server resolves numbers; never put raw numbers in `text`. |
+| `figures[].rows[].cells[].ref` | string | no | pattern `^(e[1-9][0-9]*\|f:[A-Za-z0-9_-]{1,64}\|b:[a-z][a-z_]*\.[a-z][a-z_]*(\.[a-z][a-z_]*)?)$` | Dossier reference for numeric or server-backed values: evidence id (such as e12), finding id (`f:finding_id`), or data block field (`b:block.field`). The server resolves numbers; never put raw numbers in `text`. |
 | `figures[].rows[].cells[].text` | string | no | up to 80 characters | Non-numeric text label for a cell (never write numbers here—use `ref` for all numeric values). Omit when `ref` is set. |
 | `figures[].rows[].verdict` | one of `strong`, `partial`, `weak`, `none`, `stopped`, `not_tried` | no |  | Optional outcome badge for a `table` row: `strong` (effective), `partial` (partially effective), `weak`, `none` (ineffective), `stopped` (discontinued), or `not_tried`. |
 | `figures[].rows[].result` | one of `match`, `mismatch`, `untested` | no |  | Hands-on verification outcome for each `probe_log` row: `match` (matches page claim), `mismatch` (contradicts page claim), or `untested`. Omit for other kinds. |
@@ -457,7 +458,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `site` | string | yes | up to 253 characters | Target website hostname, such as example.com. Any scheme or path is stripped by the server; use the normalized hostname returned by the server in later calls. |
 | `mode` | one of `full` | no | default "full" | Teardown mode for the hosted order. Only `full` is supported; omit to use the default `full`. |
 
-Returns: `draft_id`, `confirm_url`, `expires_at`, `site`, `mode`, `public_allowed`, `price_range`, `queue`.
+Returns: `draft_id`, `confirm_url`, `expires_at`, `site`, `mode`, `public_allowed`, `price_range`, `public_price_range`, `queue`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
 Errors: `INVALID_ARGUMENTS`, `HOSTED_UNAVAILABLE`, `HOSTED_QUEUE_FULL`, `SITE_RESTRICTED`, `RATE_LIMITED`.
