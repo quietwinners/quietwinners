@@ -113,6 +113,9 @@ for (const name of folders) {
 
   // ---------------------------------------------------------------- text, citations and lengths
   const zh = isChinese(draft.language);
+  // Hard limits the server applies on a dry run: Chinese counts characters for both; other languages
+  // allow chapter subtitles up to 90 characters and section headings up to 60.
+  const subtitleLimit = zh ? 14 : 90;
   const headingLimit = zh ? 14 : 60;
   const cited = (text, where) => {
     for (const m of text.matchAll(CITE)) for (const id of m[1].split(/\s*,\s*/)) if (!evidenceIds.has(id)) fail(`${where}: cites ${id}, which is not in evidence.json`);
@@ -134,7 +137,7 @@ for (const name of folders) {
   const placements = new Map();
   (draft.chapters ?? []).forEach((ch, c) => {
     const base = `${at('draft.json')}: chapters[${c}]`;
-    if (ch.subtitle && [...ch.subtitle].length > headingLimit) fail(`${base}.subtitle is longer than ${headingLimit} characters`);
+    if (ch.subtitle && [...ch.subtitle].length > subtitleLimit) fail(`${base}.subtitle is longer than ${subtitleLimit} characters`);
     (ch.sections ?? []).forEach((s, i) => {
       const where = `${base}.sections[${i}]`;
       if (s.heading && [...s.heading].length > headingLimit) fail(`${where}.heading is longer than ${headingLimit} characters`);

@@ -407,11 +407,11 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `chapters` | array of object | no | at most 12 items | Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only) and for figures-only `dry_run` checks. |
 | `chapters[].key` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Lowercase chapter slug (use standard keys `overview`, `demand`, `growth`, `entry`, `playbook`, `build`, or another short slug). Referenced by `figures[].chapter`. |
 | `chapters[].title` | string | yes | up to 80 characters | Concise chapter title (hard length limit enforced). |
-| `chapters[].subtitle` | string | no | up to 80 characters | Optional short subtitle clarifying the chapter's focus. |
+| `chapters[].subtitle` | string | no | up to 120 characters | Optional short subtitle clarifying the chapter's focus. |
 | `chapters[].sections` | array of object | yes | at least 1 items; at most 12 items | Ordered list of sections within the chapter; at least one section is required per chapter. |
 | `chapters[].sections[].heading` | string | yes | up to 80 characters | Short section heading (hard length limit enforced). |
 | `chapters[].sections[].body` | string | yes | up to 20000 characters | Section prose using only paragraphs, bullet lists, and bold emphasis. Cite evidence as `[e12]` or `[e12, e15]` and reference figures as `[fig:figure-id]`; explain what the figures do not show directly. |
-| `chapters[].sections[].takeaway` | string | no | up to 300 characters | Optional single-sentence takeaway summarizing the section. |
+| `chapters[].sections[].takeaway` | string | no | up to 400 characters | Optional single-sentence takeaway summarizing the section. |
 | `figures` | array of object | no | at most 40 items | Structured charts, tables, quote cards, media, and data blocks placed in chapters. Validate `figures` alone with `dry_run` true first so the server resolves all numbers before you draft prose. |
 | `figures[].id` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Lowercase slug uniquely identifying this figure within the report; cited in chapter prose as `[fig:figure-id]`. |
 | `figures[].chapter` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Chapter `key` where this figure belongs; must match one of `chapters[].key` when chapters are supplied. |
@@ -421,10 +421,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `figures[].takeaway` | string | no | up to 200 characters | Optional single-sentence takeaway stating the figure's main point. |
 | `figures[].columns` | array of string | no | at most 8 items | Column headers for tabular or multi-column figures (`table`, `bull_bear`, `probe_log`, `build_plan`). Omit for kinds without columns. |
 | `figures[].rows` | array of object | no | at most 30 items | Data rows for row-based figures (`table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `bull_bear`, `probe_log`, `build_plan`). Omit for `quotes`, `screenshot`, `media`, and `data_block`. |
-| `figures[].rows[].label` | string | yes | up to 60 characters | Short label for the row (such as a metric, channel, step, or rival). |
+| `figures[].rows[].label` | string | yes | up to 80 characters | Short label for the row (such as a metric, channel, step, or rival). |
 | `figures[].rows[].cells` | array of object | yes | at most 8 items | Ordered cells for this row; each cell must set either `ref` (for numeric or server-backed values) or `text` (for non-numeric labels), never both. |
 | `figures[].rows[].cells[].ref` | string | no | pattern `^(e[1-9][0-9]*\|f:[A-Za-z0-9_-]{1,64}\|b:[a-z][a-z_]*\.[a-z][a-z_]*(\.[a-z][a-z_]*)?)$` | Dossier reference for numeric or server-backed values: evidence id (such as e12), finding id (`f:finding_id`), or a data question's latest dossier value (`b:<question id>` or `b:<question id>.<field>`, with field names matching the registry answer format; list-valued data questions cannot go in a cell `ref` and must be placed in figure-level `refs` for the server to expand into rows). The server resolves numbers; never put raw numbers in `text`. |
-| `figures[].rows[].cells[].text` | string | no | up to 80 characters | Non-numeric text label for a cell (never write numbers here—use `ref` for all numeric values). Omit when `ref` is set. |
+| `figures[].rows[].cells[].text` | string | no | up to 200 characters | Non-numeric text label for a cell (never write numbers here—use `ref` for all numeric values). Omit when `ref` is set. |
 | `figures[].rows[].verdict` | one of `strong`, `partial`, `weak`, `none`, `stopped`, `not_tried` | no |  | Optional outcome badge for a `table` row: `strong` (effective), `partial` (partially effective), `weak`, `none` (ineffective), `stopped` (discontinued), or `not_tried`. |
 | `figures[].rows[].result` | one of `match`, `mismatch`, `untested` | no |  | Hands-on verification outcome for each `probe_log` row: `match` (matches page claim), `mismatch` (contradicts page claim), or `untested`. Omit for other kinds. |
 | `figures[].rows[].step` | one of `work`, `wait`, `gate` | no |  | Step type for each `build_plan` row: `work` (active implementation), `wait` (waiting period), or `gate` (approval or prerequisite gate). Omit for other kinds. |

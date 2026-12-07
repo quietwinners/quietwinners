@@ -5315,7 +5315,7 @@
                     "description": "Optional short subtitle clarifying the chapter's focus.",
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 80
+                    "maxLength": 120
                   },
                   "sections": {
                     "description": "Ordered list of sections within the chapter; at least one section is required per chapter.",
@@ -5341,7 +5341,7 @@
                           "description": "Optional single-sentence takeaway summarizing the section.",
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 300
+                          "maxLength": 400
                         }
                       },
                       "required": [
@@ -5441,7 +5441,7 @@
                           "description": "Short label for the row (such as a metric, channel, step, or rival).",
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 60
+                          "maxLength": 80
                         },
                         "cells": {
                           "description": "Ordered cells for this row; each cell must set either `ref` (for numeric or server-backed values) or `text` (for non-numeric labels), never both.",
@@ -5459,7 +5459,7 @@
                                 "description": "Non-numeric text label for a cell (never write numbers here—use `ref` for all numeric values). Omit when `ref` is set.",
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 80
+                                "maxLength": 200
                               }
                             },
                             "minProperties": 1,

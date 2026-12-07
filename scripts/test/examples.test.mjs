@@ -98,6 +98,16 @@ test('the check is skipped while there are no examples', () => {
   assert.match(r.out, /skipped: no examples yet/);
 });
 
+test('long text the official reports use still passes', () => {
+  const r = checked((s) => {
+    s.draft.chapters[0].subtitle = 'S'.repeat(90);
+    section(s).takeaway = `${'T'.repeat(390)} [e1]`;
+    s.draft.figures[0].rows[0].label = 'L'.repeat(80);
+    s.draft.figures[0].rows[0].cells[0].text = 'C'.repeat(200);
+  });
+  assert.equal(r.status, 0, r.out);
+});
+
 test('a valid sample passes', () => {
   const r = checked();
   assert.equal(r.status, 0, r.out);
@@ -132,6 +142,7 @@ for (const [name, mutate, pattern] of [
   ['evidence ids in the headline', (s) => { s.draft.one_pager.headline += ' [e1]'; }, /one_pager\.headline carries no evidence ids/],
   ['a figure in the one-page conclusion', (s) => { s.draft.one_pager.channels += ' [fig:plans]'; }, /one_pager\.channels cannot show figures/],
   ['a one-page conclusion over 200 words', (s) => { s.draft.one_pager.main_risk = `${'word '.repeat(200)}[e1]`; }, /one_pager has \d+ words, over the limit of 200/],
+  ['a chapter subtitle over 90 characters', (s) => { s.draft.chapters[0].subtitle = 'S'.repeat(91); }, /subtitle is longer than 90 characters/],
   ['a section heading over 60 characters', (s) => { section(s).heading = 'H'.repeat(61); }, /heading is longer than 60 characters/],
   ['a figure placed twice', (s) => { section(s).body += '\n\n[fig:plans]'; }, /\(plans\): placed 2 times/],
   ['a figure that is never placed', (s) => { section(s).body = section(s).body.replace('\n\n[fig:voices]', ''); }, /\(voices\): not placed/],
