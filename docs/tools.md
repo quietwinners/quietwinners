@@ -258,6 +258,7 @@ Returns one of: `done`, `pending`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
 Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `QUESTION_NOT_IN_PLAN`, `SOURCE_ITEM_LIMIT_REACHED`, `PLAN_CAP_REACHED`, `INSUFFICIENT_CREDITS`, `SOURCE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Per-item error codes: `INVALID_ARGUMENTS`, `SITE_RESTRICTED`, `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
 ## record_findings
 
@@ -317,7 +318,7 @@ Returns one of: `done`, `pending`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
 Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `ASSIGNMENT_MISMATCH`, `RATE_LIMITED`, `INTERNAL_ERROR`.
-Per-item rejection reasons: `INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, `SITE_UNREACHABLE`.
+Per-item error codes: `INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, `SITE_UNREACHABLE`.
 
 ## run_site_judgment
 

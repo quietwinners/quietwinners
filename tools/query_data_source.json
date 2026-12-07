@@ -55,7 +55,7 @@
             "records": { "type": "array", "items": { "type": "object" } },
             "total_records": { "type": "integer", "minimum": 0},
             "next_cursor": { "type": ["string", "null"] },
-            "error_code": { "type": ["string", "null"] }
+            "error_code": { "anyOf": [{ "type": "string", "x-contract": "item_errors" }, { "type": "null" }] }
           },
           "required": ["item", "status", "charged_credits"]
         }
@@ -84,6 +84,7 @@
     "INSUFFICIENT_CREDITS",
     "SOURCE_UNAVAILABLE",
     "RATE_LIMITED", "INTERNAL_ERROR"],
+  "item_errors": ["INVALID_ARGUMENTS", "SITE_RESTRICTED", "SOURCE_UNAVAILABLE", "INTERNAL_ERROR"],
   "notices": ["CACHED_RESULT", "PARTIAL_FAILURE"],
   "hints": ["RECORD_FINDINGS", "CHECK_TASK", "RAISE_CAP_AFTER_USER_AGREES"]
 }

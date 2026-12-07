@@ -3364,9 +3364,19 @@
                         ]
                       },
                       "error_code": {
-                        "type": [
-                          "string",
-                          "null"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "INVALID_ARGUMENTS",
+                              "SITE_RESTRICTED",
+                              "SOURCE_UNAVAILABLE",
+                              "INTERNAL_ERROR"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       }
                     },
@@ -3491,6 +3501,12 @@
           "INSUFFICIENT_CREDITS",
           "SOURCE_UNAVAILABLE",
           "RATE_LIMITED",
+          "INTERNAL_ERROR"
+        ],
+        "item_errors": [
+          "INVALID_ARGUMENTS",
+          "SITE_RESTRICTED",
+          "SOURCE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
         "notices": [

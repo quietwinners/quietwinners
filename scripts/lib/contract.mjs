@@ -186,6 +186,7 @@ export function applyMarkers(node, ctx, problems, where) {
   if (node['x-contract'] !== undefined) {
     const list = ctx.contractLists[node['x-contract']];
     if (!list) problems.push(`${where}: unknown x-contract list "${node['x-contract']}"`);
+    else if (!list.length) problems.push(`${where}: x-contract list "${node['x-contract']}" is empty`);
     else out.enum = [...list];
   }
   if (node['x-registry-check'] !== undefined) {
@@ -357,9 +358,12 @@ export function buildContract(c) {
     }
     const where = `tools/${name}.json`;
     const doc = c.text.tools.get(name);
-    let input = applyMarkers(resolveRefs(clone(src.input), c.shared.$defs, problems, where), ctx, problems, where);
+    // A tool's own per-item error codes are the x-contract list "item_errors" inside its schemas,
+    // so a field holding them is generated from the one list the tool declares.
+    const toolCtx = src.item_errors ? { ...ctx, contractLists: { ...contractLists, item_errors: src.item_errors } } : ctx;
+    let input = applyMarkers(resolveRefs(clone(src.input), c.shared.$defs, problems, where), toolCtx, problems, where);
     input = withDescriptions(input, name, c.text);
-    const outputSchema = composeOutput(src, ctx, problems, where);
+    const outputSchema = composeOutput(src, toolCtx, problems, where);
     const title = wording(sectionBody(doc, 'Title'));
     const definition = {
       name,
@@ -379,7 +383,7 @@ export function buildContract(c) {
         errors: src.errors ?? [],
         ...(src.item_errors ? { item_errors: src.item_errors } : {}),
         ...(src.background_result
-          ? { background_result: applyMarkers(resolveRefs(clone(src.background_result), c.shared.$defs, problems, `${where} background_result`), ctx, problems, where) }
+          ? { background_result: applyMarkers(resolveRefs(clone(src.background_result), c.shared.$defs, problems, `${where} background_result`), toolCtx, problems, where) }
           : {}),
         ...(src.background_errors ? { background_errors: src.background_errors } : {}),
         notices: src.notices ?? [],
@@ -510,7 +514,7 @@ export function renderReference(contract) {
     out('Every result also carries `versions`, and may carry `notices` and `next`.');
     out();
     out(`Errors: ${k.errors.map((e) => `\`${e}\``).join(', ') || 'none'}.`);
-    if (k.item_errors) out(`Per-item rejection reasons: ${k.item_errors.map((e) => `\`${e}\``).join(', ')}.`);
+    if (k.item_errors) out(`Per-item error codes: ${k.item_errors.map((e) => `\`${e}\``).join(', ')}.`);
     if (k.background_result) out(`When that task is done, \`get_task_result\` returns: ${Object.keys(k.background_result.properties).map((f) => `\`${f}\``).join(', ')}.`);
     if (k.background_errors) out(`The background task it starts can end with: ${k.background_errors.map((e) => `\`${e}\``).join(', ')} (read it with \`get_task_result\`).`);
     out();

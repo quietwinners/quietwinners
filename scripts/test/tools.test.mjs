@@ -245,6 +245,28 @@ test('query_data_source item fields must match the registry parameters', () => {
   assert.match(out(r), /items lack the registry parameter "since"/);
 });
 
+test('query_data_source per-item error codes are exactly the codes the tool lists', () => {
+  const dir = copy();
+  assert.equal(run(dir, 'build-tools.mjs').status, 0);
+  const contract = JSON.parse(read(dir, 'contract/tools.json'));
+  const tool = contract.tools.find((t) => t.definition.name === 'query_data_source');
+  const results = tool.definition.outputSchema.oneOf[0].properties.results.items.properties;
+  const [codes, none] = results.error_code.anyOf;
+  assert.deepEqual(codes.enum, tool.contract.item_errors);
+  assert.ok(codes.enum.includes('SITE_RESTRICTED'));
+  assert.deepEqual(none, { type: 'null' });
+});
+
+test('a tool cannot use per-item error codes it does not list', () => {
+  const dir = copy();
+  editJson(dir, 'tools/query_data_source.json', (t) => {
+    delete t.item_errors;
+  });
+  const r = run(dir, 'check-tools.mjs');
+  assert.equal(r.status, 1);
+  assert.match(out(r), /unknown x-contract list "item_errors"/);
+});
+
 test('a tool listed in the index without a file fails', () => {
   const dir = copy();
   editJson(dir, 'tools/index.json', (i) => i.tools.push('get_nothing'));
