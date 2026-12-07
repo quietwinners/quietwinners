@@ -8,8 +8,7 @@
 //   tools it forbids are not;
 // - the plugin manifests agree with each other and point at the server in tools/index.json.
 // Wording that is still a TODO placeholder is reported, not failed, unless --strict is given.
-// Until the method files are written, missing method files and sections are warnings; --strict
-// makes them errors.
+// Every unit's method file must exist and give each of its questions a section.
 // Usage: node scripts/check-skills.mjs [--strict] [--missing]
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
@@ -33,7 +32,6 @@ const warnings = [];
 const placeholders = new Map();
 const fail = (m) => errors.push(m);
 const warn = (m) => warnings.push(m);
-const strictOrWarn = (m) => (STRICT ? fail(m) : warn(m));
 const exists = (p) => existsSync(join(ROOT, p));
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 
@@ -192,9 +190,9 @@ for (const [uid, unit] of Object.entries(reg.units)) {
   }
 }
 if (missingFiles.size) {
-  strictOrWarn(`${missingFiles.size} method file(s) not written yet: ${[...missingFiles.keys()].map((f) => f.slice(TEARDOWN.length + 1)).join(', ')}`);
+  fail(`${missingFiles.size} method file(s) missing: ${[...missingFiles.keys()].map((f) => f.slice(TEARDOWN.length + 1)).join(', ')}`);
 }
-for (const [file, ids] of missingSections) strictOrWarn(`${file}: no section for ${ids.join(', ')}`);
+for (const [file, ids] of missingSections) fail(`${file}: no section for ${ids.join(', ')}`);
 
 // A second-level heading shaped like a question id must name a question of a unit that uses the
 // file, so a misspelt id cannot pass for a section. Other second-level headings (shared rules) are
