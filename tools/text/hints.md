@@ -30,7 +30,7 @@ Share `quote.credits` and `quote.balance_credits` verbatim with the user, and ca
 
 ## CONFIRM_FREE_PLAN
 
-Call `confirm_teardown_plan` with `plan_token` right away because this quote is 0 credits.
+Call `confirm_teardown_plan` with `plan_token` right away because this quote is 0 credits. Its credit cap is 0, so any later call that spends credits will return `PLAN_CAP_REACHED`; when that happens, ask the user first as usual and raise the cap with `confirm_code` only after they agree.
 
 ## READ_SITE_WHILE_COLLECTING
 
