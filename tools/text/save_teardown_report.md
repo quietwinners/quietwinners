@@ -2,162 +2,172 @@
 
 ## Title
 
-TODO
+Validate or save a teardown report
 
 ## Description
 
-TODO
+For the main agent (or writing subagent; research subagents must not call this tool): validate or save a teardown draft into the user's private Quiet Winners My teardowns library. Spends no credits, never publishes publicly or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.
+
+Run three passes: (1) submit only `figures` with `dry_run` true to verify chart refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Do not use this tool to record research findings (`record_findings`).
+
+Never write raw numbers in figure cells—reference evidence (e12), finding (`f:finding_id`), or data block (`b:block.field`) ids in `ref` so the server fills numbers from the dossier; `text` is for non-numeric labels only. `one_pager` and headings have hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`); chapter bodies over soft limits warn (`SOFT_LIMIT_EXCEEDED`) and fail only far past them. `dry_run` returns `checked` (`ok`, `errors`, `warnings`, `figures`, `lengths`); saving returns `saved` (`teardown_id`, `url`). Reuse `idempotency_key` on retries.
+
+Examples:
+```json
+{"plan_id":"plan_123","idempotency_key":"save-example-v1","dry_run":true,"figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Monthly visits"}]}
+{"plan_id":"plan_123","idempotency_key":"save-example-v1","dry_run":false,"language":"en","one_pager":{"headline":"Template SEO drives self-serve growth.","why_it_grew":"Landing pages capture search demand.","channels":"Organic search leads; paid ads are minor.","revenue":"Estimated from traffic and pricing.","time_to_build":"A few weeks for a paid MVP.","main_risk":"Reliance on search rankings."}}
+```
 
 ## Parameters
 
 ### idempotency_key
 
-TODO
+Caller-generated stable key (8-64 characters) for this report save. Reuse the exact same key when retrying after a timeout so the report is saved only once.
 
 ### dry_run
 
-TODO
+Set to true to validate without saving (returns `checked` with resolved `figures`, `errors`, `warnings`, and `lengths`). Pass only `figures` with `dry_run` true for the initial figure precheck; set to false for the final save.
 
 ### language
 
-TODO
+Report language as a BCP 47 tag (such as en or zh-Hans). Write the report in the user's language; omit to use the default.
 
 ### one_pager
 
-TODO
+One-page executive summary, required when saving (`dry_run` false). Keep each of the five fields to one or two sentences so the combined summary stays within the server's hard length limit (checked in `dry_run`).
 
 ### one_pager.headline
 
-TODO
+Single-sentence headline stating what the site is and the main takeaway (hard length limit enforced).
 
 ### one_pager.why_it_grew
 
-TODO
+One or two sentences explaining why the site gained traction.
 
 ### one_pager.channels
 
-TODO
+One or two sentences summarizing the primary acquisition channels.
 
 ### one_pager.revenue
 
-TODO
+One or two sentences summarizing revenue and its basis (verified, self-reported, or estimated).
 
 ### one_pager.time_to_build
 
-TODO
+One or two sentences estimating the effort required to build a first version.
 
 ### one_pager.main_risk
 
-TODO
+One or two sentences identifying the biggest dependency or risk.
 
 ### chapters
 
-TODO
+Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only) and for figures-only `dry_run` checks.
 
 ### chapters[].key
 
-TODO
+Lowercase chapter slug (use standard keys `overview`, `demand`, `growth`, `entry`, `playbook`, `build`, or another short slug). Referenced by `figures[].chapter`.
 
 ### chapters[].title
 
-TODO
+Concise chapter title (hard length limit enforced).
 
 ### chapters[].subtitle
 
-TODO
+Optional short subtitle clarifying the chapter's focus.
 
 ### chapters[].sections
 
-TODO
+Ordered list of sections within the chapter; at least one section is required per chapter.
 
 ### chapters[].sections[].heading
 
-TODO
+Short section heading (hard length limit enforced).
 
 ### chapters[].sections[].body
 
-TODO
+Section prose using only paragraphs, bullet lists, and bold emphasis. Cite evidence as `[e12]` or `[e12, e15]` and reference figures as `[fig:figure-id]`; explain what the figures do not show directly.
 
 ### chapters[].sections[].takeaway
 
-TODO
+Optional single-sentence takeaway summarizing the section.
 
 ### figures
 
-TODO
+Structured charts, tables, quote cards, media, and data blocks placed in chapters. Validate `figures` alone with `dry_run` true first so the server resolves all numbers before you draft prose.
 
 ### figures[].id
 
-TODO
+Lowercase slug uniquely identifying this figure within the report; cited in chapter prose as `[fig:figure-id]`.
 
 ### figures[].chapter
 
-TODO
+Chapter `key` where this figure belongs; must match one of `chapters[].key` when chapters are supplied.
 
 ### figures[].kind
 
-TODO
+Figure type matching the report layout: `table`, `kpis` (metric cards), `bars` (horizontal comparison), `line` (trend), `share` (2-7 parts as a ring chart), `change` (before/after), `calc` (left-to-right arithmetic using `rows` and `ops`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`), `probe_log` (hands-on log with `result`), `build_plan` (build roadmap with `step`), `screenshot` or `media` (server assets via `refs`), or `data_block` (server block via `block`).
 
 ### figures[].block
 
-TODO
+Server-rendered data block to embed when `kind` is `data_block`: `traffic-block`, `seo-panel`, `cluster-panel`, `ads-panel`, or `product-panel`. Omit for all other figure kinds.
 
 ### figures[].title
 
-TODO
+Short descriptive figure title (hard length limit enforced).
 
 ### figures[].takeaway
 
-TODO
+Optional single-sentence takeaway stating the figure's main point.
 
 ### figures[].columns
 
-TODO
+Column headers for tabular or multi-column figures (`table`, `bull_bear`, `probe_log`, `build_plan`). Omit for kinds without columns.
 
 ### figures[].rows
 
-TODO
+Data rows for row-based figures (`table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `bull_bear`, `probe_log`, `build_plan`). Omit for `quotes`, `screenshot`, `media`, and `data_block`.
 
 ### figures[].rows[].label
 
-TODO
+Short label for the row (such as a metric, channel, step, or rival).
 
 ### figures[].rows[].cells
 
-TODO
+Ordered cells for this row; each cell must set either `ref` (for numeric or server-backed values) or `text` (for non-numeric labels), never both.
 
 ### figures[].rows[].cells[].ref
 
-TODO
+Dossier reference for numeric or server-backed values: evidence id (such as e12), finding id (`f:finding_id`), or data block field (`b:block.field`). The server resolves numbers; never put raw numbers in `text`.
 
 ### figures[].rows[].cells[].text
 
-TODO
+Non-numeric text label for a cell (never write numbers here—use `ref` for all numeric values). Omit when `ref` is set.
 
 ### figures[].rows[].verdict
 
-TODO
+Optional outcome badge for a `table` row: `strong` (effective), `partial` (partially effective), `weak`, `none` (ineffective), `stopped` (discontinued), or `not_tried`.
 
 ### figures[].rows[].result
 
-TODO
+Hands-on verification outcome for each `probe_log` row: `match` (matches page claim), `mismatch` (contradicts page claim), or `untested`. Omit for other kinds.
 
 ### figures[].rows[].step
 
-TODO
+Step type for each `build_plan` row: `work` (active implementation), `wait` (waiting period), or `gate` (approval or prerequisite gate). Omit for other kinds.
 
 ### figures[].relation
 
-TODO
+Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Omit for other kinds.
 
 ### figures[].ops
 
-TODO
+Arithmetic operators between consecutive `rows` in a `calc` figure (`+`, `-`, `*`, `/`), evaluated left to right. Omit for other kinds.
 
 ### figures[].refs
 
-TODO
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures—referencing quotes, screenshots queued via `record_findings`, or media collected with automatic data. Omit for other kinds.
 
 ### include_scorecard
 
-TODO
+Set to true to render the five-dimension scorecard from the `scores` findings stored in the dossier. Omit or leave false if no scorecard was evaluated.

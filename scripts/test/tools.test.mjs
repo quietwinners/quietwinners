@@ -2,7 +2,7 @@
 // repository to a temporary directory, breaks one thing and runs the scripts there.
 // Run with: node --test scripts/test/
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -137,11 +137,25 @@ test('a section for a parameter that does not exist is rejected', () => {
   assert.match(out(r), /"preset" is not a parameter of plan_teardown/);
 });
 
+// Both --strict tests set up the wording they need in the copy, so they hold whether the
+// repository has all of its wording yet or not.
 test('--strict fails while wording is missing', () => {
   const dir = copy();
+  edit(dir, 'tools/text/errors.md', (md) => setSection(md, '## RATE_LIMITED', 'TODO'));
   const r = run(dir, 'check-tools.mjs', '--strict');
-  assert.equal(r.status, 1);
+  assert.equal(r.status, 1, out(r));
   assert.match(out(r), /wording are missing/);
+  assert.match(out(r), /tools\/text\/errors\.md: 1 missing/);
+});
+
+test('--strict passes once every piece of wording is written', () => {
+  const dir = copy();
+  for (const file of readdirSync(join(dir, 'tools', 'text'))) {
+    edit(dir, `tools/text/${file}`, (md) => md.replace(/^TODO\b.*$/gm, 'Placeholder wording written for this test.'));
+  }
+  const r = run(dir, 'check-tools.mjs', '--strict');
+  assert.equal(r.status, 0, out(r));
+  assert.match(out(r), /Wording: all \d+ pieces written/);
 });
 
 test('scaffolding keeps written wording and adds headings for new parameters', () => {

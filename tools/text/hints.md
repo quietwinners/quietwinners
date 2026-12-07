@@ -2,96 +2,96 @@
 
 ## TEARDOWN_THIS_SITE
 
-TODO
+Call `plan_teardown` if the user wants a deeper breakdown of how this site grew, makes money, or can be built.
 
 ## BUY_AFTER_USER_AGREES
 
-TODO
+Share `price_credits` and `balance_credits` verbatim with the user, and call `buy_teardown_report` with `confirm_code` only after they agree.
 
 ## READ_CHAPTER
 
-TODO
+Call `get_teardown_report` with `chapter` to read the official report one chapter at a time.
 
 ## READ_OFFICIAL_REPORT
 
-TODO
+Call `get_teardown_report` to read the official teardown report for this site first.
 
 ## INSTALL_SKILL
 
-TODO
+Suggest installing the Quiet Winners skill with `npx skills add quietwinners/quietwinners` so teardowns use the full research methods.
 
 ## RESUME_ACTIVE_PLAN
 
-TODO
+Call `get_site_dossier` with the active `plan_id` to inspect remaining gaps and resume the existing teardown plan.
 
 ## CONFIRM_AFTER_USER_AGREES
 
-TODO
+Share `quote.credits` and `quote.balance_credits` verbatim with the user, and call `confirm_teardown_plan` with `plan_token` only after they agree.
 
 ## CONFIRM_FREE_PLAN
 
-TODO
+Call `confirm_teardown_plan` with `plan_token` right away because this quote is 0 credits.
 
 ## READ_SITE_WHILE_COLLECTING
 
-TODO
+Inspect the target site's homepage and pricing page while automatic data collects, then call `get_task_result` with `task_id` after `retry_after_seconds`.
 
 ## DISPATCH_ASSIGNMENTS
 
-TODO
+Work the finalized `assignments` (dispatch research subagents when available, or run them sequentially) and save each batch with `record_findings`.
 
 ## CHECK_TASK
 
-TODO
+Wait `retry_after_seconds`, then call `get_task_result` with `task_id` to retrieve the finished result.
 
 ## QUERY_SUGGESTED_SOURCE
 
-TODO
+Call `query_data_source` with the suggested parameters to fetch the next on-demand paid source.
 
 ## RECORD_FINDINGS
 
-TODO
+Call `record_findings` to record the newly gathered evidence and conclusions in the dossier.
 
 ## RECORD_MISSING_QUESTIONS
 
-TODO
+Call `record_findings` to answer and record the remaining missing questions for this assignment or plan.
 
 ## READ_METHOD_SECTION
 
-TODO
+Read the section named in `method_ref` from the unit method file, fix the rejected finding, and resubmit it with `record_findings`.
 
 ## RUN_JUDGMENT
 
-TODO
+Call `run_site_judgment` now that all prerequisite findings for this judgment are recorded.
 
 ## RAISE_CAP_AFTER_USER_AGREES
 
-TODO
+Tell the user the plan reached its credit cap and proposed new cap, and call `confirm_teardown_plan` with `action` `raise_cap` and `confirm_code` only after they agree.
 
 ## CHECK_DOSSIER
 
-TODO
+Call `get_site_dossier` to check remaining coverage gaps and plan status before moving to the next step.
 
 ## WRITE_FIGURES_FIRST
 
-TODO
+Define all report figures first and call `save_teardown_report` with `dry_run` true and only `figures` before drafting the prose.
 
 ## FIX_AND_RECHECK
 
-TODO
+Fix the issues reported in `errors` (and review `warnings`), then call `save_teardown_report` with `dry_run` true again.
 
 ## SAVE_AFTER_CHECK
 
-TODO
+Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the verified draft to My teardowns.
 
 ## SHARE_LINK
 
-TODO
+Share the returned My teardowns `url` with the user in your reply.
 
 ## OPEN_CONFIRM_PAGE
 
-TODO
+Give `confirm_url` to the user so they can review options and confirm the hosted teardown on the web page.
 
 ## REPLAN
 
-TODO
+Call `plan_teardown` to open a new teardown plan for the remaining work (fresh dossier data will be reused at no extra charge).

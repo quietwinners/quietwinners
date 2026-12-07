@@ -2,126 +2,136 @@
 
 ## Title
 
-TODO
+Record evidence and findings
 
 ## Description
 
-TODO
+For research subagents (and the main agent when working directly or recording host-run judgments): batch-record evidence and findings into your private Quiet Winners dossier. Spends no credits and fetches public URLs to verify quotes; slow calls return `pending` with `task_id` for `get_task_result`.
+
+**Every `quote` in `evidence` must remain verbatim in the source page's original language—never translate it.** Register evidence first (or in the same call via `ref`) before citing it. Also record the four host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use this tool to save drafts (`save_teardown_report`), submit ungrounded claims, or submit questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
+
+The server marks evidence `verified`, `host_quoted_unverified` (unfetchable; flagged in My teardowns), `observation`, or `rejected`. Findings return `accepted` or `rejected` with `problems` and `method_ref`—read that method section before revising. Repeated rejections hit `QUESTION_REJECTION_LIMIT`, after which only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
+
+Examples:
+```json
+{"plan_id":"plan_123","assignment_id":"asgn_1","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro starts at $19/mo"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Paid plans start at $19/month.","evidence":["q1"]}]}
+{"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
+```
 
 ## Parameters
 
 ### assignment_id
 
-TODO
+Assignment id from the finalized `assignments` list returned by `confirm_teardown_plan`. You may only submit questions assigned to this `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
 ### evidence
 
-TODO
+Batch of verbatim page quotes or hands-on observations to verify and store before or alongside `findings`. Omit when findings only reference existing `evidence_id` values.
 
 ### evidence[].ref
 
-TODO
+Caller-chosen temporary id unique within this call (such as q1). Reference it from `findings[].evidence` or `findings[].sub_items[].evidence` in the same call; the server assigns permanent `evidence_id` values.
 
 ### evidence[].kind
 
-TODO
+Evidence type: `quote` (verbatim excerpt from a web page, verified by server fetch) or `observation` (hands-on browser test steps, stored without server re-fetch when behind sign-in).
 
 ### evidence[].url
 
-TODO
+Full URL of the web page where the `quote` appears or the `observation` was made.
 
 ### evidence[].quote
 
-TODO
+**Keep the verbatim text in the source page's original language; never translate it.** Required when `kind` is `quote`; must match text on `url` verbatim or it is rejected (`QUOTE_NOT_FOUND`). Omit for `observation`.
 
 ### evidence[].steps
 
-TODO
+Ordered steps taken and outcomes observed during a hands-on browser test. Required when `kind` is `observation`; omit for `quote`.
 
 ### evidence[].screenshot
 
-TODO
+Set to true on a public page URL to queue a server-side screenshot stored as evidence. Omit or leave false when not needed; do not upload local images.
 
 ### findings
 
-TODO
+Batch of question answers to record for this assignment. Omit when registering `evidence` first to obtain permanent `evidence_id` values.
 
 ### findings[].finding_id
 
-TODO
+Caller-generated stable id for this finding. Reuse the exact same `finding_id` when retrying after a timeout or rejection so updates remain idempotent.
 
 ### findings[].base_version
 
-TODO
+Current `version` of an existing finding when revising it. Omit when creating a new finding.
 
 ### findings[].question
 
-TODO
+Registry question id in unit.name format (such as `usage.voices` or `pricing.plans`). Must belong to this `assignment_id` and active plan.
 
 ### findings[].param
 
-TODO
+Parameter value for parameterized questions, such as a rival hostname or candidate direction id. Omit for non-parameterized questions.
 
 ### findings[].level
 
-TODO
+Depth answered: `quick` (main question answered) or `deep` (all required `sub_items` answered with evidence).
 
 ### findings[].status
 
-TODO
+Outcome for this question: `supported` (backed by evidence), `uncertain` (inconclusive; requires `derivation`), `refuted` (disproved by evidence), `not_found` (not found after required checks; requires `search_scope`), or `not_applicable` (does not apply to this site; requires `reason`).
 
 ### findings[].claim_type
 
-TODO
+Source provenance: `verified` (independently corroborated), `self_reported` (claimed by the site or founder without outside proof), or `estimated` (derived estimate; requires `derivation`). Omit when `status` is `not_found` or `not_applicable`.
 
 ### findings[].value
 
-TODO
+Structured answer matching the question's registry answer format (for example a date, enum, list, or range). Omit when `status` is `not_found` or `not_applicable`.
 
 ### findings[].statement
 
-TODO
+One- or two-sentence factual conclusion summarizing the finding. Write in English by default; Chinese is allowed only when both the target site and report language are Chinese.
 
 ### findings[].evidence
 
-TODO
+List of supporting `evidence_id` values from earlier calls or temporary `ref` ids from `evidence` in this call. Required whenever making a supported, refuted, or evidence-backed claim.
 
 ### findings[].sub_items
 
-TODO
+Required when `level` is `deep` on questions with registry sub-items; provide one entry per required sub-item. Omit for `quick` answers.
 
 ### findings[].sub_items[].id
 
-TODO
+Registry sub-item id (snake_case) defined for this question.
 
 ### findings[].sub_items[].answer
 
-TODO
+Concise factual answer for this sub-item.
 
 ### findings[].sub_items[].evidence
 
-TODO
+List of `evidence_id` or same-call `ref` ids supporting this sub-item's answer.
 
 ### findings[].derivation
 
-TODO
+Reasoning or calculation showing how an estimate or uncertain conclusion was reached. Required when `status` is `uncertain` or `claim_type` is `estimated`; omit otherwise.
 
 ### findings[].search_scope
 
-TODO
+Record of sources and queries checked. Required when `status` is `not_found` (and after `QUESTION_REJECTION_LIMIT`); omit otherwise.
 
 ### findings[].search_scope.source_types
 
-TODO
+Registry source type ids listed in the question's sources (such as community, review_sites, our_data) that were checked during the search.
 
 ### findings[].search_scope.queries
 
-TODO
+Exact search queries or page URLs checked while searching for evidence.
 
 ### findings[].reason
 
-TODO
+Brief explanation of why this question does not apply to the target site. Required when `status` is `not_applicable`; omit otherwise.
 
 ### findings[].event_date
 
-TODO
+Optional date in YYYY-MM-DD format when the underlying event, claim, or metric occurred. Omit if unknown or not applicable.

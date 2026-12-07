@@ -2,42 +2,55 @@
 
 ## Title
 
-TODO
+Plan and quote a site teardown
 
 ## Description
 
-TODO
+For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners website teardown, returning a signed `plan_token`. Read-only—creates no plan and reserves or spends no credits.
+
+Use this tool when the user asks to tear down a site, learn how it grew or makes money, or decide whether to build something like it. Do not use it for a standalone traffic or domain-age check (`lookup_site_traffic`), to read an existing official report (`get_teardown_report`), or when the user wants Quiet Winners to run a hosted teardown (`request_hosted_teardown`).
+
+Returns `scope` (questions to research vs reused, plus `hands_on` status), `assignments_preview` (preview only—final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (server collects automatically after confirm—do not query manually), `agent_triggered_sources` (paid sources requiring researched parameters via `query_data_source`), `judgments`, `quote`, `official_report`, and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`).
+
+Share `quote.credits` and `quote.balance_credits` verbatim with the user; call `confirm_teardown_plan` with `plan_token` only after approval (confirm directly without asking if `quote.credits` is 0). If `official_report.purchased` is true, suggest reading it first (owning the report does not discount this quote).
+
+Examples:
+```json
+{"site":"example.com","mode":"find-a-direction","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
+{"site":"example.com","focus":["how-much-it-makes"],"host":{"browser":false,"subagents":false}}
+{"site":"example.com","mode":"full","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
+```
 
 ## Parameters
 
 ### mode
 
-TODO
+Teardown preset: `quick` (one-page conclusion with `quick` answers only, lowest cost), `find-a-direction` (default; deep research on user voices, playbook, revenue claims, rivals, entry directions, and build cost), or `full` (all units at `deep`, six chapters, and scorecard, highest cost). Giving only `focus` scopes to the one-page conclusion plus those shortcuts; giving only `units` adds to `find-a-direction`. Do not combine `quick` with `focus` or `units`.
 
 ### focus
 
-TODO
+Shortcut entry points when the user asks one or two targeted questions: `who-built-it`, `how-much-it-makes`, `how-it-grew`, `how-big-is-demand`, `is-there-room`, `how-long-to-build`, `what-it-depends-on`, or `how-it-converts`. Omit when `mode` covers the goal; cannot be combined with `quick`.
 
 ### units
 
-TODO
+Additional research units to upgrade to `deep` on top of `mode` (accepts research units, plus `hands_on` when `host.browser` is true). Omit unless expanding specific units; cannot be combined with `quick`.
 
 ### max_credits
 
-TODO
+Optional custom credit cap for the plan. Must stay within the allowed range (`quote.max_credits_min` to `quote.max_credits_max`, at least the credits reserved on confirm and no higher than the default cap; otherwise returns `MAX_CREDITS_OUT_OF_RANGE`). Call `plan_teardown` again with a new value to change the cap before confirming.
 
 ### host
 
-TODO
+Capabilities of the calling AI environment, used to decide whether `hands_on` testing stays in scope and how `assignments_preview` recommends splitting work.
 
 ### host.browser
 
-TODO
+Whether your environment can open and interact with live web pages in a browser. If false, `hands_on` questions are excluded from scope and recorded as not tested.
 
 ### host.subagents
 
-TODO
+Whether your environment can dispatch parallel research subagents. Guides the recommended `runner` in `assignments_preview`.
 
 ### skill_version
 
-TODO
+Installed Quiet Winners skill version in semver format. Pass whenever the Quiet Winners skill is installed; omit if not installed (the server returns a setup notice).
