@@ -16,7 +16,7 @@
         "items": {
           "type": "object",
           "properties": {
-            "ref": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$" },
+            "ref": { "$ref": "#/$defs/evidence_ref" },
             "kind": { "type": "string", "enum": ["quote", "observation"] },
             "url": { "$ref": "#/$defs/url" },
             "quote": { "type": "string", "minLength": 1, "maxLength": 500 },
@@ -33,7 +33,7 @@
         "items": {
           "type": "object",
           "properties": {
-            "finding_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "finding_id": { "$ref": "#/$defs/finding_id" },
             "base_version": { "type": "integer", "minimum": 1 },
             "question": { "$ref": "#/$defs/question_id" },
             "param": { "type": "string", "minLength": 1, "maxLength": 120 },
@@ -54,6 +54,7 @@
                 "type": "object",
                 "properties": {
                   "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+                  "status": { "$ref": "#/$defs/sub_item_status", "default": "found" },
                   "answer": { "type": "string", "minLength": 1, "maxLength": 300 },
                   "evidence": {
                     "type": "array",
@@ -110,7 +111,7 @@
         "items": {
           "type": "object",
           "properties": {
-            "finding_id": { "type": "string" },
+            "finding_id": { "$ref": "#/$defs/finding_id" },
             "question": { "$ref": "#/$defs/question_id" },
             "param": { "type": ["string", "null"] },
             "version": { "type": ["integer", "null"], "minimum": 1 },

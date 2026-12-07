@@ -640,7 +640,7 @@
           "scope": "text",
           "basis": "text",
           "as_of": "date",
-          "whose": "text"
+          "whose": "text", "claim_type": {"enum": ["verified", "self_reported", "estimated"]}
         }
       },
       "sub_items": [

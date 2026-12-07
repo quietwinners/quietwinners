@@ -95,6 +95,24 @@ test('a method file without a section for one of its questions warns, and fails 
   assert.match(strict.out, /pricing\.md: no section for pricing\.terms/);
 });
 
+test('a question heading that does not belong to the method file fails', () => {
+  const dir = copy();
+  write(dir, `${TEARDOWN}/references/pricing.md`, '# Pricing\n\n## pricing.plan\n\nText.\n\n## traffic.visits\n\nText.\n');
+  const r = check(dir);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /"## pricing\.plan" is not a question of the units that use this file/);
+  assert.match(r.out, /"## traffic\.visits" is not a question of the units that use this file/);
+});
+
+test('shared rules may have second-level headings of their own', () => {
+  const dir = copy();
+  const sections = ['plans', 'free_boundary', 'visibility', 'terms', 'vs_rivals'].map((q) => `## pricing.${q}\n\nText.\n`);
+  write(dir, `${TEARDOWN}/references/pricing.md`, ['# Pricing', '', '## Shared acceptance rules', '', 'Text.', '', '```', '## not.a_heading', '```', '', ...sections].join('\n'));
+  const r = check(dir);
+  assert.equal(r.status, 0, r.out);
+  assert.doesNotMatch(r.out, /pricing\.md/);
+});
+
 test('--strict fails while placeholders are left, and passes once they are filled', () => {
   const dir = copy();
   assert.equal(check(dir, '--strict').status, 1);

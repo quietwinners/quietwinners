@@ -45,7 +45,19 @@
     },
     "evidence_id": {
       "type": "string",
-      "pattern": "^e[0-9]+$"
+      "pattern": "^e[1-9][0-9]*$"
+    },
+    "finding_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "evidence_ref": {
+      "type": "string",
+      "pattern": "^[A-Za-df-z0-9_-][A-Za-z0-9_-]{0,31}$"
+    },
+    "sub_item_status": {
+      "type": "string",
+      "enum": ["found", "inferred", "not_found"]
     },
     "question_id": {
       "type": "string",
@@ -383,7 +395,7 @@
       "type": "object",
       "properties": {
         "finding_id": {
-          "type": "string"
+          "$ref": "#/$defs/finding_id"
         },
         "version": {
           "type": "integer",
@@ -431,6 +443,9 @@
             "properties": {
               "id": {
                 "type": "string"
+              },
+              "status": {
+                "$ref": "#/$defs/sub_item_status"
               },
               "answer": {
                 "type": "string"
