@@ -532,46 +532,46 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 
 | code | message |
 |---|---|
-| `SKILL_NOT_INSTALLED` | TODO |
-| `SKILL_OUTDATED` | TODO |
-| `LOCKED_ROWS_HIDDEN` | TODO |
-| `OFFICIAL_REPORT_AVAILABLE` | TODO |
-| `OFFICIAL_REPORT_PURCHASED` | TODO |
-| `ACTIVE_PLAN_EXISTS` | TODO |
-| `HANDS_ON_SKIPPED` | TODO |
-| `BACKGROUND_QUESTIONS_ADDED` | TODO |
-| `CACHED_RESULT` | TODO |
-| `PARTIAL_FAILURE` | TODO |
-| `QUOTE_UNVERIFIED` | TODO |
-| `SOFT_LIMIT_EXCEEDED` | TODO |
-| `NUMBER_MISMATCH` | TODO |
+| `SKILL_NOT_INSTALLED` | No `skill_version` was sent, so the Quiet Winners skill appears not to be installed; install it for full research methods or follow the included quick guide. |
+| `SKILL_OUTDATED` | Your Quiet Winners skill version is older than the latest recommended release; update it to get current research methods and checks. |
+| `LOCKED_ROWS_HIDDEN` | Locked leaderboard rows are redacted on the free tier; upgrade your Quiet Winners membership to view all rows, filters, and past issues. |
+| `OFFICIAL_REPORT_AVAILABLE` | An official Quiet Winners teardown report is already available for this site; compare its instant purchase price with running a teardown or inspect it with `get_teardown_report`. |
+| `OFFICIAL_REPORT_PURCHASED` | You already own the official Quiet Winners teardown report for this site; read it first with `get_teardown_report` (this teardown quote is unchanged). |
+| `ACTIVE_PLAN_EXISTS` | You already have an active teardown plan for this site; resume it with `get_site_dossier` instead of confirming a new plan. |
+| `HANDS_ON_SKIPPED` | Because `host.browser` is false, `hands_on` questions were removed from this plan and marked as not tested. |
+| `BACKGROUND_QUESTIONS_ADDED` | Additional background context questions were included for this preset; you may record them, though they are not required to complete the plan. |
+| `CACHED_RESULT` | This repeated call returned the saved result from an earlier call without charging credits again. |
+| `PARTIAL_FAILURE` | Some items in this batch failed; failed paid queries were not charged, and the remaining results were returned normally. |
+| `QUOTE_UNVERIFIED` | One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in My teardowns. |
+| `SOFT_LIMIT_EXCEEDED` | One or more chapter lengths exceed the soft guideline; you can still save, or tighten them before saving. |
+| `NUMBER_MISMATCH` | A number in the draft prose may not match its cited evidence; double-check the flagged passage before saving. |
 
 ## Next steps
 
 | code | tool | message |
 |---|---|---|
-| `TEARDOWN_THIS_SITE` | `plan_teardown` | TODO |
-| `BUY_AFTER_USER_AGREES` | `buy_teardown_report` | TODO |
-| `READ_CHAPTER` | `get_teardown_report` | TODO |
-| `READ_OFFICIAL_REPORT` | `get_teardown_report` | TODO |
-| `INSTALL_SKILL` |  | TODO |
-| `RESUME_ACTIVE_PLAN` | `get_site_dossier` | TODO |
-| `CONFIRM_AFTER_USER_AGREES` | `confirm_teardown_plan` | TODO |
-| `CONFIRM_FREE_PLAN` | `confirm_teardown_plan` | TODO |
-| `READ_SITE_WHILE_COLLECTING` | `get_task_result` | TODO |
-| `DISPATCH_ASSIGNMENTS` | `record_findings` | TODO |
-| `CHECK_TASK` | `get_task_result` | TODO |
-| `QUERY_SUGGESTED_SOURCE` | `query_data_source` | TODO |
-| `RECORD_FINDINGS` | `record_findings` | TODO |
-| `RECORD_MISSING_QUESTIONS` | `record_findings` | TODO |
-| `READ_METHOD_SECTION` |  | TODO |
-| `RUN_JUDGMENT` | `run_site_judgment` | TODO |
-| `RAISE_CAP_AFTER_USER_AGREES` | `confirm_teardown_plan` | TODO |
-| `CHECK_DOSSIER` | `get_site_dossier` | TODO |
-| `WRITE_FIGURES_FIRST` | `save_teardown_report` | TODO |
-| `FIX_AND_RECHECK` | `save_teardown_report` | TODO |
-| `SAVE_AFTER_CHECK` | `save_teardown_report` | TODO |
-| `SHARE_LINK` |  | TODO |
-| `OPEN_CONFIRM_PAGE` |  | TODO |
-| `REPLAN` | `plan_teardown` | TODO |
+| `TEARDOWN_THIS_SITE` | `plan_teardown` | Call `plan_teardown` if the user wants a deeper breakdown of how this site grew, makes money, or can be built. |
+| `BUY_AFTER_USER_AGREES` | `buy_teardown_report` | Share `price_credits` and `balance_credits` verbatim with the user, and call `buy_teardown_report` with `confirm_code` only after they agree. |
+| `READ_CHAPTER` | `get_teardown_report` | Call `get_teardown_report` with `chapter` to read the official report one chapter at a time. |
+| `READ_OFFICIAL_REPORT` | `get_teardown_report` | Call `get_teardown_report` to read the official teardown report for this site first. |
+| `INSTALL_SKILL` |  | Suggest installing the Quiet Winners skill with `npx skills add quietwinners/quietwinners` so teardowns use the full research methods. |
+| `RESUME_ACTIVE_PLAN` | `get_site_dossier` | Call `get_site_dossier` with the active `plan_id` to inspect remaining gaps and resume the existing teardown plan. |
+| `CONFIRM_AFTER_USER_AGREES` | `confirm_teardown_plan` | Share `quote.credits` and `quote.balance_credits` verbatim with the user, and call `confirm_teardown_plan` with `plan_token` only after they agree. |
+| `CONFIRM_FREE_PLAN` | `confirm_teardown_plan` | Call `confirm_teardown_plan` with `plan_token` right away because this quote is 0 credits. |
+| `READ_SITE_WHILE_COLLECTING` | `get_task_result` | Inspect the target site's homepage and pricing page while automatic data collects, then call `get_task_result` with `task_id` after `retry_after_seconds`. |
+| `DISPATCH_ASSIGNMENTS` | `record_findings` | Work the finalized `assignments` (dispatch research subagents when available, or run them sequentially) and save each batch with `record_findings`. |
+| `CHECK_TASK` | `get_task_result` | Wait `retry_after_seconds`, then call `get_task_result` with `task_id` to retrieve the finished result. |
+| `QUERY_SUGGESTED_SOURCE` | `query_data_source` | Call `query_data_source` with the suggested parameters to fetch the next on-demand paid source. |
+| `RECORD_FINDINGS` | `record_findings` | Call `record_findings` to record the newly gathered evidence and conclusions in the dossier. |
+| `RECORD_MISSING_QUESTIONS` | `record_findings` | Call `record_findings` to answer and record the remaining missing questions for this assignment or plan. |
+| `READ_METHOD_SECTION` |  | Read the section named in `method_ref` from the unit method file, fix the rejected finding, and resubmit it with `record_findings`. |
+| `RUN_JUDGMENT` | `run_site_judgment` | Call `run_site_judgment` now that all prerequisite findings for this judgment are recorded. |
+| `RAISE_CAP_AFTER_USER_AGREES` | `confirm_teardown_plan` | Tell the user the plan reached its credit cap and proposed new cap, and call `confirm_teardown_plan` with `action` `raise_cap` and `confirm_code` only after they agree. |
+| `CHECK_DOSSIER` | `get_site_dossier` | Call `get_site_dossier` to check remaining coverage gaps and plan status before moving to the next step. |
+| `WRITE_FIGURES_FIRST` | `save_teardown_report` | Define all report figures first and call `save_teardown_report` with `dry_run` true and only `figures` before drafting the prose. |
+| `FIX_AND_RECHECK` | `save_teardown_report` | Fix the issues reported in `errors` (and review `warnings`), then call `save_teardown_report` with `dry_run` true again. |
+| `SAVE_AFTER_CHECK` | `save_teardown_report` | Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the verified draft to My teardowns. |
+| `SHARE_LINK` |  | Share the returned My teardowns `url` with the user in your reply. |
+| `OPEN_CONFIRM_PAGE` |  | Give `confirm_url` to the user so they can review options and confirm the hosted teardown on the web page. |
+| `REPLAN` | `plan_teardown` | Call `plan_teardown` to open a new teardown plan for the remaining work (fresh dossier data will be reused at no extra charge). |
 
