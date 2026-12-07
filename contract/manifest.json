@@ -1,0 +1,11 @@
+{
+  "interface_version": "1.0.0-rc.1",
+  "registry_version": "1.0.0-rc.1",
+  "mcp_spec": "2026-07-28",
+  "files": {
+    "registry/registry.json": "sha256:9592a0af507436ae13313a790b84d16268e43423902874a7e24576a1cdd7c6b3",
+    "contract/tools.json": "sha256:004508e44a9f33a72583658fa7a8cac2eb6f09480164664a7e43d4967e085b27",
+    "contract/snapshots.json": "sha256:a2415888cd6f5e9c042b7166da0295ef69786deb6416ac0ecf07d4d33e918fbe",
+    "contract/answers.schema.json": "sha256:a08e7afe14a5f05420c3d0dbfa68270d516b1a2924a749e18600f3eed58cd07a"
+  }
+}

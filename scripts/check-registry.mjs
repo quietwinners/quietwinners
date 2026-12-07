@@ -4,8 +4,11 @@
 // - for presets, the context questions their context policy brings along,
 // - which ones contain or overlap each other,
 // - what is still missing for a site that is already on the monthly board.
-// Usage: node scripts/check-registry.mjs [--write <path>]
-import { readFileSync, writeFileSync } from 'node:fs';
+// Usage: node scripts/check-registry.mjs [--write <report path>] [--snapshots <path> | --snapshots-check <path>]
+//   --write            write the readable report (docs/registry-report.md)
+//   --snapshots        write the closures as JSON (contract/snapshots.json) for implementations to test against
+//   --snapshots-check  fail if that file is out of date
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -623,6 +626,47 @@ if (writeAt !== -1) {
   }
   writeFileSync(resolve(ROOT, path), report);
   console.log(`Wrote ${path}.`);
+}
+
+// Closures for implementations to test their planner against: for each preset, capability and
+// view, every question it needs at the level it needs, and for presets the context questions
+// its policy brings along. Keys are sorted so the file only changes when the registry does.
+const levelsOf = (req) =>
+  Object.fromEntries([...req].sort(([a], [b]) => a.localeCompare(b)).map(([id, l]) => [id, NAME[l]]));
+const snapshots = {
+  registry_version: reg.version,
+  presets: Object.fromEntries(
+    [...presets.keys()].map((id) => [
+      id,
+      {
+        offered: reg.presets[id].status !== 'planned',
+        context_policy: policies.get(id),
+        closure: levelsOf(C(`preset:${id}`)),
+        context: levelsOf(contextOf.get(id)),
+      },
+    ]),
+  ),
+  capabilities: Object.fromEntries([...capabilities.keys()].map((id) => [id, { closure: levelsOf(C(`capability:${id}`)) }])),
+  views: Object.fromEntries([...views.keys()].map((id) => [id, { closure: levelsOf(C(`view:${id}`)) }])),
+};
+const snapshotText = `${JSON.stringify(snapshots, null, 2)}\n`;
+const snapAt = process.argv.indexOf('--snapshots');
+const snapCheckAt = process.argv.indexOf('--snapshots-check');
+for (const at of [snapAt, snapCheckAt]) {
+  if (at !== -1 && !process.argv[at + 1]) {
+    console.error('--snapshots and --snapshots-check need a path');
+    process.exit(2);
+  }
+}
+if (snapAt !== -1 && !errors.length) {
+  writeFileSync(resolve(ROOT, process.argv[snapAt + 1]), snapshotText);
+  console.log(`Wrote ${process.argv[snapAt + 1]}.`);
+}
+if (snapCheckAt !== -1) {
+  const path = resolve(ROOT, process.argv[snapCheckAt + 1]);
+  if (!existsSync(path) || readFileSync(path, 'utf8') !== snapshotText) {
+    fail(`${process.argv[snapCheckAt + 1]} is out of date: run npm run build`);
+  }
 }
 
 for (const c of checks.filter((c) => !c.ok)) console.log(`FAIL: ${c.text}`);

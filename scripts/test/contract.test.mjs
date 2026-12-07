@@ -1,0 +1,185 @@
+// Tests for the generated contract (answer schemas, closure snapshots, manifest) and for the
+// scripts that copy it into other projects. Run with: node --test scripts/test/*.test.mjs
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// These tests run inside git hooks too (the pre-commit hook runs npm run check). A hook exports
+// GIT_DIR, GIT_INDEX_FILE and friends, and a git command that inherits them acts on the repository
+// being committed instead of the temporary one a test made. Every child process gets them removed.
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+const made = [];
+after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+const temp = (prefix) => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  made.push(dir);
+  return dir;
+};
+function copyRepo() {
+  const dir = temp('contract-test-');
+  for (const part of ['tools', 'scripts', 'registry', 'contract', 'docs', 'package.json']) cpSync(join(ROOT, part), join(dir, part), { recursive: true });
+  return dir;
+}
+const node = (dir, script, ...args) => spawnSync(process.execPath, [join(dir, 'scripts', script), ...args], { cwd: dir, encoding: 'utf8', env: ENV });
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
+const sha256 = (path) => `sha256:${createHash('sha256').update(readFileSync(path)).digest('hex')}`;
+const out = (r) => `${r.stdout}\n${r.stderr}`;
+const hasPython = spawnSync('python3', ['--version'], { env: ENV }).status === 0;
+
+test('every question has an answer schema that follows its registry format', () => {
+  const reg = json(join(ROOT, 'registry', 'registry.json'));
+  const schema = json(join(ROOT, 'contract', 'answers.schema.json'));
+  for (const [id, q] of Object.entries(reg.questions)) {
+    const def = schema.$defs[id];
+    assert.ok(def, `no schema for ${id}`);
+    if (q.answer === 'enum') assert.deepEqual(def.enum, q.format.values, id);
+    if (q.answer === 'list') assert.deepEqual(Object.keys(def.items.properties), Object.keys(q.format.item), id);
+  }
+  const refs = JSON.stringify(schema).match(/"\$ref":"[^"]+"/g) ?? [];
+  for (const ref of refs) {
+    const name = ref.slice('"$ref":"#/$defs/'.length, -1);
+    assert.ok(schema.$defs[name], `dangling reference ${ref}`);
+  }
+});
+
+test('the manifest lists the hash of every contract file', () => {
+  const manifest = json(join(ROOT, 'contract', 'manifest.json'));
+  assert.ok(Object.keys(manifest.files).length >= 4);
+  for (const [path, hash] of Object.entries(manifest.files)) assert.equal(sha256(join(ROOT, path)), hash, path);
+});
+
+test('the snapshots give quick the same closure as the one-page conclusion', () => {
+  const snap = json(join(ROOT, 'contract', 'snapshots.json'));
+  assert.deepEqual(snap.presets.quick.closure, snap.views['one-pager'].closure);
+  assert.deepEqual(snap.presets.quick.context, {});
+  assert.equal(snap.presets['learn-growth'].offered, false);
+});
+
+test('a registry change without a rebuild fails the checks', () => {
+  const dir = copyRepo();
+  const path = join(dir, 'registry', 'registry.json');
+  const reg = json(path);
+  reg.presets['find-a-direction'].needs.push('category.history@quick');
+  writeFileSync(path, JSON.stringify(reg, null, 2));
+  const snap = node(dir, 'check-registry.mjs', '--snapshots-check', 'contract/snapshots.json');
+  assert.equal(snap.status, 1);
+  assert.match(out(snap), /snapshots\.json is out of date/);
+  const schemas = node(dir, 'build-schemas.mjs', '--check');
+  assert.equal(schemas.status, 1);
+  assert.match(out(schemas), /out of date/);
+});
+
+test('a rebuild brings everything back in line', () => {
+  const dir = copyRepo();
+  const path = join(dir, 'registry', 'registry.json');
+  const reg = json(path);
+  reg.questions['usage.persistence'].format.values.push('seasonal');
+  writeFileSync(path, JSON.stringify(reg, null, 2));
+  assert.equal(node(dir, 'build-tools.mjs').status, 0);
+  assert.equal(node(dir, 'check-registry.mjs', '--snapshots', 'contract/snapshots.json').status, 0);
+  assert.equal(node(dir, 'build-schemas.mjs').status, 0);
+  assert.equal(node(dir, 'build-schemas.mjs', '--check').status, 0);
+  assert.ok(json(join(dir, 'contract', 'answers.schema.json')).$defs['usage.persistence'].enum.includes('seasonal'));
+});
+
+for (const [runner, run] of [
+  ['the Node script', (repo, ...args) => spawnSync(process.execPath, [join(repo, 'scripts', 'sync-contract.mjs'), ...args], { encoding: 'utf8', env: ENV })],
+  ['the Python script', (repo, ...args) => spawnSync('python3', [join(repo, 'scripts', 'sync_contract.py'), ...args], { encoding: 'utf8', env: ENV })],
+]) {
+  const skip = runner === 'the Python script' && !hasPython ? 'python3 is not installed' : false;
+
+  test(`${runner} copies the contract and checks the copy`, { skip }, () => {
+    const repo = copyRepo();
+    const target = temp('contract-copy-');
+    const to = run(repo, '--to', target);
+    assert.equal(to.status, 0, out(to));
+    const copy = json(join(target, 'manifest.json'));
+    assert.equal(copy.registry_version, json(join(repo, 'registry', 'registry.json')).version);
+    const ok = run(repo, '--check', target);
+    assert.equal(ok.status, 0, out(ok));
+  });
+
+  test(`${runner} notices an edited copy, a missing file and a newer source`, { skip }, () => {
+    const repo = copyRepo();
+    const target = temp('contract-copy-');
+    assert.equal(run(repo, '--to', target).status, 0);
+    writeFileSync(join(target, 'contract', 'tools.json'), '{}\n');
+    const edited = run(repo, '--check', target);
+    assert.equal(edited.status, 1);
+    assert.match(out(edited), /contract\/tools\.json was changed after it was copied/);
+
+    assert.equal(run(repo, '--to', target).status, 0);
+    rmSync(join(target, 'contract', 'snapshots.json'));
+    const removed = run(repo, '--check', target);
+    assert.equal(removed.status, 1);
+    assert.match(out(removed), /snapshots\.json is missing from the copy/);
+
+    assert.equal(run(repo, '--to', target).status, 0);
+    const path = join(repo, 'registry', 'registry.json');
+    const reg = json(path);
+    reg.version = '1.0.0-rc.2';
+    writeFileSync(path, JSON.stringify(reg, null, 2));
+    assert.equal(node(repo, 'build-tools.mjs').status, 0);
+    assert.equal(node(repo, 'check-registry.mjs', '--snapshots', 'contract/snapshots.json').status, 0);
+    assert.equal(node(repo, 'build-schemas.mjs').status, 0);
+    const newer = run(repo, '--check', target);
+    assert.equal(newer.status, 1);
+    assert.match(out(newer), /registry_version is 1\.0\.0-rc\.1 in the copy/);
+  });
+
+  test(`${runner} refuses to copy a contract whose files do not match its manifest`, { skip }, () => {
+    const repo = copyRepo();
+    writeFileSync(join(repo, 'contract', 'snapshots.json'), '{}\n');
+    const r = run(repo, '--to', temp('contract-copy-'));
+    assert.equal(r.status, 1);
+    assert.match(out(r), /does not match contract\/manifest\.json/);
+  });
+
+  test(`${runner} checks a copy against a tagged release`, { skip }, () => {
+    const repo = copyRepo();
+    const git = (...args) =>
+      execFileSync('git', ['-C', repo, '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'ignore', env: ENV });
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'release');
+    git('tag', 'v9.9.9');
+    const target = temp('contract-copy-');
+    assert.equal(run(repo, '--to', target).status, 0);
+    const ok = run(repo, '--check', target, '--tag', 'v9.9.9');
+    assert.equal(ok.status, 0, out(ok));
+    const missing = run(repo, '--check', target, '--tag', 'v0.0.0');
+    assert.equal(missing.status, 2);
+  });
+}
+
+test('the copy scripts ignore git variables a hook exports', () => {
+  const repo = copyRepo();
+  const git = (cwd, ...args) =>
+    execFileSync('git', ['-C', cwd, '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'ignore', env: ENV });
+  git(repo, 'init', '-q');
+  git(repo, 'add', '-A');
+  git(repo, 'commit', '-q', '-m', 'release');
+  git(repo, 'tag', 'v9.9.9');
+  // An unrelated repository standing in for the one whose hook is running.
+  const other = temp('contract-other-');
+  git(other, 'init', '-q');
+  const before = readFileSync(join(other, '.git', 'config'), 'utf8');
+  const hookEnv = { ...ENV, GIT_DIR: join(other, '.git'), GIT_INDEX_FILE: join(other, '.git', 'index'), GIT_WORK_TREE: other };
+  const target = temp('contract-copy-');
+  const runners = [[process.execPath, join(repo, 'scripts', 'sync-contract.mjs')]];
+  if (hasPython) runners.push(['python3', join(repo, 'scripts', 'sync_contract.py')]);
+  for (const [cmd, script] of runners) {
+    const to = spawnSync(cmd, [script, '--to', target], { encoding: 'utf8', env: hookEnv });
+    assert.equal(to.status, 0, out(to));
+    assert.ok(json(join(target, 'manifest.json')).source.commit, `${script} read the commit of the wrong repository`);
+    const ok = spawnSync(cmd, [script, '--check', target, '--tag', 'v9.9.9'], { encoding: 'utf8', env: hookEnv });
+    assert.equal(ok.status, 0, out(ok));
+  }
+  assert.equal(readFileSync(join(other, '.git', 'config'), 'utf8'), before);
+});

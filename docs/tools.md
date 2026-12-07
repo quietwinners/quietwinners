@@ -178,7 +178,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, open
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
 | `plan_id` | string | yes | up to 64 characters | TODO |
-| `question` | one of `traffic.rivals`, `search.rankings`, `social.founder_accounts`, `social.mentions`, `demand_terms.volume` | yes |  | TODO |
+| `question` | one of `traffic.rivals`, `search.rankings`, `ads.libraries`, `store.metrics`, `store.pricing`, `store.versions`, `social.company_accounts`, `social.founder_accounts`, `social.mentions`, `team_data.headcount`, `team_data.distribution`, `reviews_data.ratings`, `demand_terms.volume` | yes |  | TODO |
 | `items` | array of object | yes | at least 1 items; at most 10 items | TODO |
 | `items[].host` | string | no | up to 253 characters | TODO |
 | `items[].keyword` | string | no | up to 100 characters | TODO |

@@ -196,12 +196,31 @@ test('a required field that is not defined is rejected', () => {
 
 test('a question in a fixed list must exist in the registry', () => {
   const dir = copy();
-  editJson(dir, 'tools/query_data_source.json', (t) => {
-    t.input.properties.question.enum.push('social.nowhere');
+  editJson(dir, 'tools/run_site_judgment.json', (t) => {
+    t.input.properties.judgment.enum.push('nowhere');
   });
   const r = run(dir, 'check-tools.mjs');
   assert.equal(r.status, 1);
-  assert.match(out(r), /"social.nowhere" is not in the registry's questions/);
+  assert.match(out(r), /"nowhere" is not in the registry's units/);
+});
+
+test('query_data_source offers the on-demand questions and the automatic ones that take corrections', () => {
+  const dir = copy();
+  assert.equal(run(dir, 'build-tools.mjs').status, 0);
+  const contract = JSON.parse(read(dir, 'contract/tools.json'));
+  const values = contract.tools.find((t) => t.definition.name === 'query_data_source').definition.inputSchema.properties.question.enum;
+  for (const id of ['traffic.rivals', 'social.mentions', 'ads.libraries', 'store.metrics']) assert.ok(values.includes(id), id);
+  assert.ok(!values.includes('traffic.visits'));
+});
+
+test('query_data_source item fields must match the registry parameters', () => {
+  const dir = copy();
+  editJson(dir, 'tools/query_data_source.json', (t) => {
+    delete t.input.properties.items.items.properties.since;
+  });
+  const r = run(dir, 'check-tools.mjs');
+  assert.equal(r.status, 1);
+  assert.match(out(r), /items lack the registry parameter "since"/);
 });
 
 test('a tool listed in the index without a file fails', () => {
