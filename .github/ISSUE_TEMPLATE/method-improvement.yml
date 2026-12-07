@@ -1,0 +1,50 @@
+name: Method or skill improvement
+description: Suggest an improvement to a research method, skill workflow, or research question.
+title: "[Method]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Improving the research methods and skills is the most valuable way to contribute to Quiet Winners. If you want to add or change a question in `registry/registry.json`, please discuss it here before opening a pull request.
+  - type: dropdown
+    id: change_type
+    attributes:
+      label: Type of improvement
+      options:
+        - Clarify or improve an existing research method
+        - Add a pitfall or verification check
+        - Improve skill workflow or prompt guidance
+        - Improve report writing method
+        - Propose a new research question or sub-item
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Affected unit, question ID, or skill
+      placeholder: "e.g. pricing.plans, rivals unit, or teardown skill"
+    validations:
+      required: false
+  - type: textarea
+    id: problem
+    attributes:
+      label: What gap or problem did you run into?
+      description: Explain where the current method or skill led to a weak answer, missed evidence, unnecessary steps, or confusion.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe how the method, skill, or question should work instead. For new questions, note which public source types can verify the answer.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example (optional)
+      description: Share a short before/after example (real or illustrative) showing how this change improves a teardown.
+    validations:
+      required: false

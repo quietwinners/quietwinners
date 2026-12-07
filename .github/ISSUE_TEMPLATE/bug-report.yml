@@ -1,0 +1,73 @@
+name: Bug report
+description: Report a bug in the skills, research methods, tool definitions, scripts, or MCP behavior.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. Please do not report security vulnerabilities here (see `SECURITY.md`), and remove any tokens or private credentials before posting.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Where did you run into this issue?
+      options:
+        - Skills or research methods
+        - Tool definitions or docs/tools.md
+        - Registry (registry/registry.json)
+        - Hosted MCP tool behavior
+        - Validation or build scripts
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: AI client
+      description: Which client were you using, if applicable?
+      options:
+        - Claude Code
+        - Cursor
+        - Codex
+        - ChatGPT
+        - Other MCP client
+        - Not applicable (scripts or docs)
+    validations:
+      required: false
+  - type: input
+    id: target
+    attributes:
+      label: Tool name, question ID, or file path
+      placeholder: "e.g. plan_teardown, pricing.plans, or registry/registry.json"
+    validations:
+      required: false
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      description: Describe the bug, error code, or unexpected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: Describe what should have happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Share the prompt, mode (`quick`, `find-a-direction`, `full`), command, or tool call that reproduces the issue.
+    validations:
+      required: false
+  - type: textarea
+    id: environment
+    attributes:
+      label: Version and environment
+      description: Include skill or plugin version, Node.js version (if running scripts), and any error code or notice returned.
+    validations:
+      required: false
