@@ -36,7 +36,7 @@
     },
     "required": ["site", "issue", "already_owned", "charged_credits", "balance_credits"]
   },
-  "errors": ["INVALID_ARGUMENTS", "CONFIRM_CODE_INVALID", "INSUFFICIENT_CREDITS", "REPORT_NOT_FOUND", "MEMBERSHIP_REQUIRED", "RATE_LIMITED"],
+  "errors": ["INVALID_ARGUMENTS", "CONFIRM_CODE_INVALID", "INSUFFICIENT_CREDITS", "REPORT_NOT_FOUND", "MEMBERSHIP_REQUIRED", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": ["CACHED_RESULT"],
   "hints": ["READ_CHAPTER"]
 }

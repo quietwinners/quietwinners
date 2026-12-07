@@ -63,7 +63,7 @@
     },
     "required": ["issue", "access", "rows", "total_rows", "next_cursor"]
   },
-  "errors": ["INVALID_ARGUMENTS", "MEMBERSHIP_REQUIRED", "DAILY_ROW_LIMIT_REACHED", "RATE_LIMITED"],
+  "errors": ["INVALID_ARGUMENTS", "MEMBERSHIP_REQUIRED", "DAILY_ROW_LIMIT_REACHED", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": ["LOCKED_ROWS_HIDDEN"],
   "hints": ["READ_OFFICIAL_REPORT", "TEARDOWN_THIS_SITE"]
 }

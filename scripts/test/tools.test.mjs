@@ -141,6 +141,10 @@ test('a section for a parameter that does not exist is rejected', () => {
 // repository has all of its wording yet or not.
 test('--strict fails while wording is missing', () => {
   const dir = copy();
+  // Fill whatever is still missing in the repository first, so exactly one piece is missing below.
+  for (const file of readdirSync(join(dir, 'tools', 'text'))) {
+    edit(dir, `tools/text/${file}`, (md) => md.replace(/^TODO\b.*$/gm, 'Placeholder wording written for this test.'));
+  }
   edit(dir, 'tools/text/errors.md', (md) => setSection(md, '## RATE_LIMITED', 'TODO'));
   const r = run(dir, 'check-tools.mjs', '--strict');
   assert.equal(r.status, 1, out(r));

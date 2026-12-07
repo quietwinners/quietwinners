@@ -120,6 +120,10 @@ Required prerequisite findings are still missing, so no credits were charged; re
 
 This judgment reached its run limit (`runs_limit`) for this plan; use the latest judgment findings already stored in the dossier.
 
+## INTERNAL_ERROR
+
+TODO
+
 ## SERVICE_UNAVAILABLE
 
 The verification or judgment service is temporarily unavailable and no credits were charged; wait a moment and try again.

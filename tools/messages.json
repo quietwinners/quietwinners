@@ -186,6 +186,7 @@
         "runs_limit": { "type": "integer", "minimum": 0 }
       }
     },
+    "INTERNAL_ERROR": { "retryable": true, "data": {} },
     "SERVICE_UNAVAILABLE": {
       "retryable": true,
       "data": {}

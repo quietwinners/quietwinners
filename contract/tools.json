@@ -426,7 +426,8 @@
           "INVALID_ARGUMENTS",
           "MEMBERSHIP_REQUIRED",
           "DAILY_ROW_LIMIT_REACHED",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [
           "LOCKED_ROWS_HIDDEN"
@@ -856,7 +857,8 @@
           "INVALID_ARGUMENTS",
           "REPORT_NOT_FOUND",
           "MEMBERSHIP_REQUIRED",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [],
         "hints": [
@@ -1099,7 +1101,8 @@
           "INSUFFICIENT_CREDITS",
           "REPORT_NOT_FOUND",
           "MEMBERSHIP_REQUIRED",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [
           "CACHED_RESULT"
@@ -1514,7 +1517,8 @@
         "slow": false,
         "errors": [
           "INVALID_ARGUMENTS",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [],
         "hints": [
@@ -1846,7 +1850,8 @@
           "DAILY_FREE_LIMIT_REACHED",
           "FREE_POOL_PAUSED",
           "SOURCE_UNAVAILABLE",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [
           "CACHED_RESULT"
@@ -2449,7 +2454,8 @@
           "SITE_RESTRICTED",
           "SITE_UNREACHABLE",
           "CLIENT_OUTDATED",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [
           "SKILL_NOT_INSTALLED",
@@ -2905,7 +2911,8 @@
           "FREE_POOL_PAUSED",
           "SITE_RESTRICTED",
           "CLIENT_OUTDATED",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "background_result": {
           "type": "object",
@@ -3482,7 +3489,8 @@
           "PLAN_CAP_REACHED",
           "INSUFFICIENT_CREDITS",
           "SOURCE_UNAVAILABLE",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [
           "CACHED_RESULT",
@@ -4172,7 +4180,8 @@
           "PLAN_NOT_FOUND",
           "PLAN_CLOSED",
           "ASSIGNMENT_MISMATCH",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "item_errors": [
           "INVALID_ARGUMENTS",
@@ -4619,7 +4628,8 @@
           "PLAN_CAP_REACHED",
           "INSUFFICIENT_CREDITS",
           "SERVICE_UNAVAILABLE",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [
           "CACHED_RESULT"
@@ -5189,7 +5199,8 @@
         "errors": [
           "INVALID_ARGUMENTS",
           "PLAN_NOT_FOUND",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [],
         "hints": [
@@ -5953,7 +5964,8 @@
           "INVALID_ARGUMENTS",
           "PLAN_NOT_FOUND",
           "DRAFT_HARD_LIMIT_EXCEEDED",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [
           "SOFT_LIMIT_EXCEEDED",
@@ -6262,7 +6274,8 @@
           "HOSTED_UNAVAILABLE",
           "HOSTED_QUEUE_FULL",
           "SITE_RESTRICTED",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [
           "OFFICIAL_REPORT_AVAILABLE"
@@ -6602,6 +6615,7 @@
                         "SOURCE_ITEM_LIMIT_REACHED",
                         "JUDGMENT_INPUTS_MISSING",
                         "JUDGMENT_RUN_LIMIT_REACHED",
+                        "INTERNAL_ERROR",
                         "SERVICE_UNAVAILABLE",
                         "DRAFT_HARD_LIMIT_EXCEEDED",
                         "HOSTED_UNAVAILABLE",
@@ -6723,7 +6737,8 @@
         "errors": [
           "INVALID_ARGUMENTS",
           "TASK_NOT_FOUND",
-          "RATE_LIMITED"
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
         ],
         "notices": [],
         "hints": [
@@ -7234,6 +7249,15 @@
       }
     },
     {
+      "code": "INTERNAL_ERROR",
+      "retryable": true,
+      "message": "TODO",
+      "data": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "code": "SERVICE_UNAVAILABLE",
       "retryable": true,
       "message": "The verification or judgment service is temporarily unavailable and no credits were charged; wait a moment and try again.",
@@ -7522,6 +7546,7 @@
                 "SOURCE_ITEM_LIMIT_REACHED",
                 "JUDGMENT_INPUTS_MISSING",
                 "JUDGMENT_RUN_LIMIT_REACHED",
+                "INTERNAL_ERROR",
                 "SERVICE_UNAVAILABLE",
                 "DRAFT_HARD_LIMIT_EXCEEDED",
                 "HOSTED_UNAVAILABLE",

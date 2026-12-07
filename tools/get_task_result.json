@@ -36,7 +36,7 @@
       }
     }
   },
-  "errors": ["INVALID_ARGUMENTS", "TASK_NOT_FOUND", "RATE_LIMITED"],
+  "errors": ["INVALID_ARGUMENTS", "TASK_NOT_FOUND", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": [],
   "hints": ["CHECK_TASK", "DISPATCH_ASSIGNMENTS", "CHECK_DOSSIER"]
 }

@@ -117,6 +117,15 @@ test('a hosted teardown draft gives the private price range and, where allowed, 
   assert.deepEqual(shapes[0], range);
 });
 
+test('every tool can answer with the general internal error', () => {
+  const index = json(join(ROOT, 'tools', 'index.json'));
+  for (const name of index.tools) {
+    const tool = json(join(ROOT, 'tools', `${name}.json`));
+    assert.ok((tool.errors ?? []).includes('INTERNAL_ERROR'), `${name} does not list INTERNAL_ERROR`);
+  }
+  assert.equal(json(join(ROOT, 'tools', 'messages.json')).errors.INTERNAL_ERROR.retryable, true);
+});
+
 test('the manifest lists the hash of every contract file', () => {
   const manifest = json(join(ROOT, 'contract', 'manifest.json'));
   assert.ok(Object.keys(manifest.files).length >= 4);

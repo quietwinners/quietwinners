@@ -80,7 +80,7 @@
     },
     "required": ["site", "report", "access", "chapters"]
   },
-  "errors": ["INVALID_ARGUMENTS", "REPORT_NOT_FOUND", "MEMBERSHIP_REQUIRED", "RATE_LIMITED"],
+  "errors": ["INVALID_ARGUMENTS", "REPORT_NOT_FOUND", "MEMBERSHIP_REQUIRED", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": [],
   "hints": ["BUY_AFTER_USER_AGREES", "READ_CHAPTER", "TEARDOWN_THIS_SITE"]
 }

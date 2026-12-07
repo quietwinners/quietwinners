@@ -46,7 +46,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 Returns: `issue`, `access`, `rows`, `total_rows`, `next_cursor`, `facets`, `rows_today`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `DAILY_ROW_LIMIT_REACHED`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `DAILY_ROW_LIMIT_REACHED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## get_teardown_report
 
@@ -70,7 +70,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 Returns: `site`, `report`, `access`, `one_pager`, `chapters`, `chapter`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `REPORT_NOT_FOUND`, `MEMBERSHIP_REQUIRED`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `REPORT_NOT_FOUND`, `MEMBERSHIP_REQUIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## buy_teardown_report
 
@@ -92,7 +92,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, open
 Returns: `site`, `issue`, `already_owned`, `charged_credits`, `balance_credits`, `chapters`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `CONFIRM_CODE_INVALID`, `INSUFFICIENT_CREDITS`, `REPORT_NOT_FOUND`, `MEMBERSHIP_REQUIRED`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `CONFIRM_CODE_INVALID`, `INSUFFICIENT_CREDITS`, `REPORT_NOT_FOUND`, `MEMBERSHIP_REQUIRED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## get_account_credits
 
@@ -114,7 +114,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 Returns: `balance`, `membership`, `usage_level`, `this_month`, `traffic_lookups`, `active_plans`, `purchased_reports`, `next_cursor`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## lookup_site_traffic
 
@@ -137,7 +137,7 @@ Returns one of: `done`, `pending`.
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `DAILY_FREE_LIMIT_REACHED`, `FREE_POOL_PAUSED`, `SOURCE_UNAVAILABLE`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `DAILY_FREE_LIMIT_REACHED`, `FREE_POOL_PAUSED`, `SOURCE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## plan_teardown
 
@@ -175,7 +175,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 Returns: `site`, `on_board`, `scope`, `assignments_preview`, `auto_fetched_on_confirm`, `agent_triggered_sources`, `judgments`, `quote`, `host_effort`, `official_report`, `plan_token`, `plan_token_expires_at`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `MAX_CREDITS_OUT_OF_RANGE`, `SITE_RESTRICTED`, `SITE_UNREACHABLE`, `CLIENT_OUTDATED`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `MAX_CREDITS_OUT_OF_RANGE`, `SITE_RESTRICTED`, `SITE_UNREACHABLE`, `CLIENT_OUTDATED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## confirm_teardown_plan
 
@@ -211,7 +211,7 @@ Returns one of: `collecting`, `cancelled`, `cap_raised`.
 - `cap_raised`: `plan_id`, `spent_credits`, `max_credits`, `balance_credits`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PLAN_TOKEN_INVALID`, `PLAN_TOKEN_EXPIRED`, `QUOTE_CHANGED`, `INSUFFICIENT_CREDITS`, `PLAN_ALREADY_ACTIVE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `CONFIRM_CODE_INVALID`, `NEW_SITE_HOURLY_LIMIT`, `FREE_POOL_PAUSED`, `SITE_RESTRICTED`, `CLIENT_OUTDATED`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `PLAN_TOKEN_INVALID`, `PLAN_TOKEN_EXPIRED`, `QUOTE_CHANGED`, `INSUFFICIENT_CREDITS`, `PLAN_ALREADY_ACTIVE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `CONFIRM_CODE_INVALID`, `NEW_SITE_HOURLY_LIMIT`, `FREE_POOL_PAUSED`, `SITE_RESTRICTED`, `CLIENT_OUTDATED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 When that task is done, `get_task_result` returns: `plan_id`, `admission`, `collected`, `charged_credits`, `released_credits`.
 The background task it starts can end with: `SITE_NOT_ACCEPTED`, `SOURCE_UNAVAILABLE` (read it with `get_task_result`).
 
@@ -257,7 +257,7 @@ Returns one of: `done`, `pending`.
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `QUESTION_NOT_IN_PLAN`, `SOURCE_ITEM_LIMIT_REACHED`, `PLAN_CAP_REACHED`, `INSUFFICIENT_CREDITS`, `SOURCE_UNAVAILABLE`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `QUESTION_NOT_IN_PLAN`, `SOURCE_ITEM_LIMIT_REACHED`, `PLAN_CAP_REACHED`, `INSUFFICIENT_CREDITS`, `SOURCE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## record_findings
 
@@ -316,7 +316,7 @@ Returns one of: `done`, `pending`.
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `ASSIGNMENT_MISMATCH`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `ASSIGNMENT_MISMATCH`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 Per-item rejection reasons: `INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, `SITE_UNREACHABLE`.
 
 ## run_site_judgment
@@ -344,7 +344,7 @@ Returns one of: `done`, `pending`.
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `QUESTION_NOT_IN_PLAN`, `JUDGMENT_INPUTS_MISSING`, `JUDGMENT_RUN_LIMIT_REACHED`, `PLAN_CAP_REACHED`, `INSUFFICIENT_CREDITS`, `SERVICE_UNAVAILABLE`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `QUESTION_NOT_IN_PLAN`, `JUDGMENT_INPUTS_MISSING`, `JUDGMENT_RUN_LIMIT_REACHED`, `PLAN_CAP_REACHED`, `INSUFFICIENT_CREDITS`, `SERVICE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## get_site_dossier
 
@@ -371,7 +371,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 Returns: `site`, `plan`, `coverage`, `auto_data`, `findings`, `next_cursor`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## save_teardown_report
 
@@ -439,7 +439,7 @@ Returns one of: `checked`, `saved`, `pending`.
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `DRAFT_HARD_LIMIT_EXCEEDED`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `DRAFT_HARD_LIMIT_EXCEEDED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## request_hosted_teardown
 
@@ -461,7 +461,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 Returns: `draft_id`, `confirm_url`, `expires_at`, `site`, `mode`, `public_allowed`, `price_range`, `public_price_range`, `queue`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `HOSTED_UNAVAILABLE`, `HOSTED_QUEUE_FULL`, `SITE_RESTRICTED`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `HOSTED_UNAVAILABLE`, `HOSTED_QUEUE_FULL`, `SITE_RESTRICTED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## get_task_result
 
@@ -485,7 +485,7 @@ Returns one of: `pending`, `done`, `failed`.
 - `failed`: `task_id`, `tool`, `error`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `TASK_NOT_FOUND`, `RATE_LIMITED`.
+Errors: `INVALID_ARGUMENTS`, `TASK_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## Errors
 
@@ -523,6 +523,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `SOURCE_ITEM_LIMIT_REACHED` | no | `question`, `items_limit` | This data source reached its per-plan item limit (`items_limit`); continue using the results already collected for this plan. |
 | `JUDGMENT_INPUTS_MISSING` | no | `missing` | Required prerequisite findings are still missing, so no credits were charged; record the questions in `missing` and call `run_site_judgment` again. |
 | `JUDGMENT_RUN_LIMIT_REACHED` | no | `judgment`, `runs_limit` | This judgment reached its run limit (`runs_limit`) for this plan; use the latest judgment findings already stored in the dossier. |
+| `INTERNAL_ERROR` | yes |  | TODO |
 | `SERVICE_UNAVAILABLE` | yes |  | The verification or judgment service is temporarily unavailable and no credits were charged; wait a moment and try again. |
 | `DRAFT_HARD_LIMIT_EXCEEDED` | no | `violations` | The draft exceeds one or more hard length limits listed in `violations`; shorten those fields and run `save_teardown_report` again. |
 | `HOSTED_UNAVAILABLE` | no |  | Hosted teardowns are not open right now; run a teardown with your own AI using `plan_teardown` or try again later. |

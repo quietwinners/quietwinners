@@ -100,7 +100,7 @@
     },
     "required": ["balance", "membership", "usage_level", "traffic_lookups", "active_plans", "purchased_reports", "next_cursor"]
   },
-  "errors": ["INVALID_ARGUMENTS", "RATE_LIMITED"],
+  "errors": ["INVALID_ARGUMENTS", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": [],
   "hints": ["RESUME_ACTIVE_PLAN"]
 }

@@ -36,7 +36,7 @@
     },
     "required": ["draft_id", "confirm_url", "expires_at", "site", "mode", "public_allowed", "price_range"]
   },
-  "errors": ["INVALID_ARGUMENTS", "HOSTED_UNAVAILABLE", "HOSTED_QUEUE_FULL", "SITE_RESTRICTED", "RATE_LIMITED"],
+  "errors": ["INVALID_ARGUMENTS", "HOSTED_UNAVAILABLE", "HOSTED_QUEUE_FULL", "SITE_RESTRICTED", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": ["OFFICIAL_REPORT_AVAILABLE"],
   "hints": ["OPEN_CONFIRM_PAGE"]
 }
