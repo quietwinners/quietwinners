@@ -2,18 +2,24 @@
 
 ## Title
 
-TODO
+Run revenue or engine judgment
 
 ## Description
 
-TODO
+For the main agent: run a Quiet Winners server-side `revenue` estimate or `engine` (growth engine) judgment inside a confirmed teardown plan at `quick` (initial) or `deep` (final) depth. Spends credits and requires an active `plan_id`.
+
+This tool runs ONLY `revenue` and `engine`. Do not call it for other judgments—evaluate `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and record them with `record_findings`.
+
+Use this tool when the plan's `judgments` list includes the judgment and all required prerequisite findings are recorded. Do not call before prerequisites are recorded (`JUDGMENT_INPUTS_MISSING` returns missing questions at zero charge) or outside a confirmed plan.
+
+Prices appear in `plan_teardown`'s `judgments` quote; fresh leaderboard `quick` judgments are reused at zero charge (`reused` true), and repeating a call with unchanged inputs returns the cached result without charging again. Each judgment has a per-plan run limit (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `status` `pending` with `task_id` for `get_task_result`.
 
 ## Parameters
 
 ### judgment
 
-TODO
+Server-side judgment to run: `revenue` (revenue estimate and headline revenue fact) or `engine` (primary growth engine and site type). All other judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) are evaluated by the host and recorded via `record_findings`.
 
 ### level
 
-TODO
+Judgment depth: `quick` (coarse initial assessment) or `deep` (final assessment after deep research inputs are recorded).
