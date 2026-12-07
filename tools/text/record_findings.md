@@ -58,7 +58,7 @@ Batch of question answers to record for this assignment. Omit when registering `
 
 ### findings[].finding_id
 
-Caller-generated stable id for this finding. Reuse the exact same `finding_id` when retrying after a timeout or rejection so updates remain idempotent.
+Caller-generated stable id for this finding. Reuse the exact same `finding_id` when retrying after a timeout or rejection so updates remain idempotent. Do not start an id with `board-` or `d-`—those prefixes are reserved for server-written findings (official-layer and server-fetched data findings) and will be rejected.
 
 ### findings[].base_version
 
