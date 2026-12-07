@@ -1860,7 +1860,7 @@
       "definition": {
         "name": "plan_teardown",
         "title": "Plan and quote a site teardown",
-        "description": "For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners website teardown, returning a signed `plan_token`. Read-only—creates no plan and reserves or spends no credits.\n\nUse this tool when the user asks to tear down a site, learn how it grew or makes money, or decide whether to build something like it. Do not use it for a standalone traffic or domain-age check (`lookup_site_traffic`), to read an existing official report (`get_teardown_report`), or when the user wants Quiet Winners to run a hosted teardown (`request_hosted_teardown`).\n\nReturns `scope` (questions to research vs reused, plus `hands_on` status), `assignments_preview` (preview only—final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (server collects automatically after confirm—do not query manually), `agent_triggered_sources` (paid sources requiring researched parameters via `query_data_source`), `judgments`, `quote`, `official_report`, and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`).\n\nShare `quote.credits` and `quote.balance_credits` verbatim with the user; call `confirm_teardown_plan` with `plan_token` only after approval (confirm directly without asking if `quote.credits` is 0). If `official_report.purchased` is true, suggest reading it first (owning the report does not discount this quote).\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host\":{\"browser\":false,\"subagents\":false}}\n{\"site\":\"example.com\",\"mode\":\"full\",\"max_credits\":120,\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n```",
+        "description": "For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners website teardown, returning a signed `plan_token`. Read-only—creates no plan and reserves or spends no credits.\n\nUse this tool when the user asks to tear down a site, learn how it grew or makes money, or decide whether to build something like it. Do not use it for a standalone traffic or domain-age check (`lookup_site_traffic`), to read an existing official report (`get_teardown_report`), or when the user wants Quiet Winners to run a hosted teardown (`request_hosted_teardown`).\n\nReturns `scope` (questions to research vs reused, plus `hands_on` status), `assignments_preview` (preview only—final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (server collects automatically after confirm—do not query manually), `agent_triggered_sources` (paid sources requiring researched parameters via `query_data_source`), `judgments`, `quote`, `official_report`, and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`).\n\nShare `quote.credits` and `quote.balance_credits` verbatim with the user; call `confirm_teardown_plan` with `plan_token` only after approval (confirm directly without asking if `quote.credits` is 0). If `official_report.purchased` is true, suggest reading it first (owning the report does not discount this quote).\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host\":{\"browser\":false,\"subagents\":false}}\n{\"site\":\"example.com\",\"mode\":\"full\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -3014,19 +3014,19 @@
     {
       "definition": {
         "name": "query_data_source",
-        "title": "Query an on-demand paid source",
-        "description": "For research subagents: query Quiet Winners on-demand paid data sources inside a confirmed teardown plan after discovering the required lookup parameters. Spends credits against the plan cap and contacts external sources; requires an active `plan_id`.\n\nUse this tool only for sources listed in the plan's `agent_triggered_sources` after researching their inputs (for example, recording `rivals.list` before `traffic.rivals`), or pass prefilled `suggested_queries` returned by `record_findings`. Batch multiple `items` in one call. Do not query arbitrary sources (only the five listed `question` values are supported), do not re-fetch automatic sources already collected on confirm (read `get_site_dossier`), and do not use it for standalone traffic lookups (`lookup_site_traffic`) or leaderboard browsing (`search_leaderboard`).\n\nCharges per item inside the plan without asking the user per call, subject to `max_credits` (`PLAN_CAP_REACHED`) and per-source item limits (`SOURCE_ITEM_LIMIT_REACHED`). Retrying identical parameters returns `cached` at zero charge; `failed` items charge nothing. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"question\":\"traffic.rivals\",\"items\":[{\"host\":\"rival-one.com\"},{\"host\":\"rival-two.com\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"search.rankings\",\"items\":[{\"keyword\":\"invoice generator\",\"country\":\"US\",\"language\":\"en\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"reddit\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"x\",\"since\":\"2026-01-01\"}]}\n```",
+        "title": "Query a paid data source",
+        "description": "For research subagents: query Quiet Winners paid data sources inside a confirmed teardown plan—either on-demand sources after discovering their parameters, or automatic sources that failed or matched the wrong page or account. Spends credits against the plan cap and contacts external sources; requires an active `plan_id`.\n\nUse this tool for sources in `agent_triggered_sources` once inputs are researched (for example, `rivals.list` before `traffic.rivals`), for prefilled `suggested_queries` from `record_findings`, or to retry an automatic source when `get_site_dossier` shows it failed or picked the wrong page or account (pass the exact link or advertiser name). Batch multiple `items` in one call. Do not query arbitrary sources (only the 13 `question` values in the schema are supported), do not re-fetch automatic sources that already succeeded for the right entity, and do not use it for standalone traffic lookups (`lookup_site_traffic`) or leaderboard browsing (`search_leaderboard`).\n\nCharges per item without re-asking the user, capped by `max_credits` (`PLAN_CAP_REACHED`) and per-source limits (`SOURCE_ITEM_LIMIT_REACHED`). Retrying identical parameters returns `cached` at zero charge; `failed` items charge nothing. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"question\":\"traffic.rivals\",\"items\":[{\"host\":\"rival-one.com\"},{\"host\":\"rival-two.com\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"search.rankings\",\"items\":[{\"keyword\":\"invoice generator\",\"country\":\"US\",\"language\":\"en\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"reddit\",\"since\":\"2026-01-01\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"x\",\"since\":\"2026-01-01\"}]}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
             "plan_id": {
-              "description": "Active teardown plan id returned by `confirm_teardown_plan`. Pass it to every tool call made inside that plan.",
+              "description": "Plan id returned by `confirm_teardown_plan`. Pass it to every tool call made for that plan.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
             },
             "question": {
-              "description": "On-demand paid source to query: `traffic.rivals` (competitor monthly visits), `search.rankings` (exact keyword rankings), `social.founder_accounts` (founder profiles and followers), `social.mentions` (Reddit or X mentions), or `demand_terms.volume` (category keyword search volume).",
+              "description": "Source to query. On-demand: `traffic.rivals` (rival visits), `search.rankings` (keyword rankings), `social.founder_accounts` (founder profiles), `social.mentions` (Reddit/X mentions), `demand_terms.volume` (search volume). Automatic-source corrections when auto-fetch failed or matched the wrong entity: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions` (store `url`), `social.company_accounts` (account `url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`).",
               "type": "string",
               "enum": [
                 "traffic.rivals",
@@ -3045,7 +3045,7 @@
               ]
             },
             "items": {
-              "description": "Batch of lookup entries for the chosen `question`. Fill only the fields required by that source: `host` for `traffic.rivals`; `keyword`, `country`, and `language` for `search.rankings` and `demand_terms.volume`; `name` and `url` for `social.founder_accounts`; `query`, `platform`, and optional `since` for `social.mentions`.",
+              "description": "Batch of lookup entries for the chosen `question`. Fill only the fields required by that source: `host` for `traffic.rivals`; `keyword`, `country`, and `language` for `search.rankings` and `demand_terms.volume`; `name` and `url` for `social.founder_accounts`; `query`, `platform`, and `since` for `social.mentions`. Correcting an automatic source takes `url` (`ads.libraries` also accepts `name`).",
               "type": "array",
               "minItems": 1,
               "maxItems": 10,
@@ -3075,13 +3075,13 @@
                     "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
                   },
                   "name": {
-                    "description": "Founder's name. Used with `social.founder_accounts` alongside `url`.",
+                    "description": "Founder's name (with `social.founder_accounts` alongside `url`), or advertiser name when correcting `ads.libraries`.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
                   },
                   "url": {
-                    "description": "Founder's homepage or social profile URL. Used with `social.founder_accounts` alongside `name`.",
+                    "description": "Founder's homepage or social profile URL (with `social.founder_accounts` alongside `name`), or the exact page or account URL when correcting an automatic source.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 2048
@@ -3101,7 +3101,7 @@
                     ]
                   },
                   "since": {
-                    "description": "Optional earliest date in YYYY-MM-DD format to bound the mentions search. Used with `social.mentions`; omit for the default window.",
+                    "description": "Earliest date in YYYY-MM-DD format to bound the mentions search. Required with `social.mentions`.",
                     "type": "string",
                     "format": "date"
                   }
@@ -3460,7 +3460,7 @@
           ]
         },
         "annotations": {
-          "title": "Query an on-demand paid source",
+          "title": "Query a paid data source",
           "readOnlyHint": false,
           "destructiveHint": true,
           "idempotentHint": true,
@@ -3497,12 +3497,12 @@
       "definition": {
         "name": "record_findings",
         "title": "Record evidence and findings",
-        "description": "For research subagents (and the main agent when working directly or recording host-run judgments): batch-record evidence and findings into your private Quiet Winners site dossier. Spends no credits and fetches public URLs to verify quotes; slow calls return `pending` with `task_id` for `get_task_result`.\n\n**Every `quote` in `evidence` must remain verbatim in the source page's original language—never translate it.** Register evidence first (or in the same call via temporary `ref` ids) before citing it. Also record the four host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Do not use this tool to save final drafts (`save_teardown_report`), submit ungrounded claims, or submit questions from another `assignment_id` (`ASSIGNMENT_MISMATCH`).\n\nThe server marks evidence `verified`, `host_quoted_unverified` (unfetchable page; flagged in My teardowns), `observation` (browser steps), or `rejected`. Findings return `accepted` or `rejected` with `problems` and `method_ref`—read that method section before revising. Repeated rejections hit `QUESTION_REJECTION_LIMIT`, after which only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and prefilled `suggested_queries` for `query_data_source`.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"evidence\":[{\"ref\":\"q1\",\"kind\":\"quote\",\"url\":\"https://example.com/pricing\",\"quote\":\"Pro starts at $19/mo\"}],\"findings\":[{\"finding_id\":\"f1\",\"question\":\"pricing.plans\",\"level\":\"quick\",\"status\":\"supported\",\"claim_type\":\"verified\",\"statement\":\"Paid plans start at $19/month.\",\"evidence\":[\"q1\"]}]}\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"findings\":[{\"finding_id\":\"f2\",\"question\":\"usage.retention_outcome\",\"level\":\"deep\",\"status\":\"not_found\",\"statement\":\"No public retention data found.\",\"search_scope\":{\"source_types\":[\"official_site\",\"community\"],\"queries\":[\"example.com churn\"]}}]}\n```",
+        "description": "For research subagents (and the main agent when working directly or recording host-run judgments): batch-record evidence and findings into your private Quiet Winners dossier. Spends no credits and fetches public URLs to verify quotes; slow calls return `pending` with `task_id` for `get_task_result`.\n\n**Every `quote` in `evidence` must remain verbatim in the source page's original language—never translate it.** Register evidence first (or in the same call via `ref`) before citing it. Also record the four host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use this tool to save drafts (`save_teardown_report`), submit ungrounded claims, or submit questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).\n\nThe server marks evidence `verified`, `host_quoted_unverified` (unfetchable; flagged in My teardowns), `observation`, or `rejected`. Findings return `accepted` or `rejected` with `problems` and `method_ref`—read that method section before revising. Repeated rejections hit `QUESTION_REJECTION_LIMIT`, after which only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"evidence\":[{\"ref\":\"q1\",\"kind\":\"quote\",\"url\":\"https://example.com/pricing\",\"quote\":\"Pro starts at $19/mo\"}],\"findings\":[{\"finding_id\":\"f1\",\"question\":\"pricing.plans\",\"level\":\"quick\",\"status\":\"supported\",\"claim_type\":\"verified\",\"value\":[{\"plan\":\"Pro\",\"price\":19,\"currency\":\"USD\",\"period\":\"month\"}],\"statement\":\"Paid plans start at $19/month.\",\"evidence\":[\"q1\"]}]}\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"findings\":[{\"finding_id\":\"f2\",\"question\":\"usage.retention_outcome\",\"level\":\"deep\",\"status\":\"not_found\",\"statement\":\"No public retention data found.\",\"search_scope\":{\"source_types\":[\"community\",\"review_sites\",\"our_data\"],\"queries\":[\"example.com churn\"]}}]}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
             "plan_id": {
-              "description": "Active teardown plan id returned by `confirm_teardown_plan`. Pass it to every tool call made inside that plan.",
+              "description": "Plan id returned by `confirm_teardown_plan`. Pass it to every tool call made for that plan.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -3690,7 +3690,7 @@
                     "type": "object",
                     "properties": {
                       "source_types": {
-                        "description": "Source categories checked during the search, matching the required source types in the question's method file.",
+                        "description": "Registry source type ids listed in the question's sources (such as community, review_sites, our_data) that were checked during the search.",
                         "type": "array",
                         "maxItems": 12,
                         "items": {
@@ -4186,12 +4186,12 @@
       "definition": {
         "name": "run_site_judgment",
         "title": "Run revenue or engine judgment",
-        "description": "For the main agent: run a Quiet Winners server-side `revenue` estimate or `engine` (growth engine) judgment inside a confirmed teardown plan at `quick` (initial) or `deep` (final) depth. Spends credits and requires an active `plan_id`.\n\nThis tool runs ONLY `revenue` and `engine`. Do not call it for other judgments—evaluate `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and record them with `record_findings`.\n\nUse this tool when the plan's `judgments` list includes the judgment and all required prerequisite findings are recorded. Do not call before prerequisites are recorded (`JUDGMENT_INPUTS_MISSING` returns missing questions at zero charge) or outside a confirmed plan.\n\nPrices appear in `plan_teardown`'s `judgments` quote; fresh leaderboard `quick` judgments are reused at zero charge (`reused` true), and repeating a call with unchanged inputs returns the cached result without charging again. Each judgment has a per-plan run limit (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `status` `pending` with `task_id` for `get_task_result`.",
+        "description": "For the main agent: run a Quiet Winners server-side `revenue` estimate or `engine` (growth engine) judgment inside a confirmed teardown plan at `quick` (initial) or `deep` (final) depth. Spends credits and requires an active `plan_id`.\n\nThis tool runs ONLY `revenue` and `engine`. Do not call it for other judgments—evaluate `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and record them with `record_findings`.\n\nUse this tool when the plan's `judgments` list includes the judgment and all required prerequisite findings are recorded. Do not call before prerequisites are recorded (`JUDGMENT_INPUTS_MISSING` returns missing questions at zero charge) or outside a confirmed plan.\n\nPrices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engine` `quick` judgment is reused at zero charge (`reused` true), while `revenue` is not reused from the leaderboard. Repeating a call with unchanged inputs returns the cached result without charging again. Each judgment has a per-plan run limit (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `status` `pending` with `task_id` for `get_task_result`.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "plan_id": {
-              "description": "Active teardown plan id returned by `confirm_teardown_plan`. Pass it to every tool call made inside that plan.",
+              "description": "Plan id returned by `confirm_teardown_plan`. Pass it to every tool call made for that plan.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -5175,12 +5175,12 @@
       "definition": {
         "name": "save_teardown_report",
         "title": "Validate or save a teardown report",
-        "description": "For the main agent (or writing subagent): validate or save a teardown draft into the user's private Quiet Winners My teardowns library. Spends no credits, never publishes publicly or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.\n\nRun three passes: (1) submit only `figures` with `dry_run` true to verify chart refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Do not use this tool to record research findings (`record_findings`).\n\nNever write raw numbers in figure cells—reference evidence (e12), finding (`f:finding_id`), or data block (`b:block.field`) ids in `ref` so the server fills numbers from the dossier; `text` is for non-numeric labels only. `one_pager` and headings have hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`); chapter bodies over soft limits warn (`SOFT_LIMIT_EXCEEDED`) and fail only far past them. `dry_run` returns `checked` (`ok`, `errors`, `warnings`, `figures`, `lengths`); saving returns `saved` (`teardown_id`, `url`). Reuse `idempotency_key` on retries.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":true,\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Monthly visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":false,\"language\":\"en\",\"one_pager\":{\"headline\":\"Template SEO drives self-serve growth.\",\"why_it_grew\":\"Landing pages capture search demand.\",\"channels\":\"Organic search leads; paid ads are minor.\",\"revenue\":\"Estimated from traffic and pricing.\",\"time_to_build\":\"A few weeks for a paid MVP.\",\"main_risk\":\"Reliance on search rankings.\"}}\n```",
+        "description": "For the main agent (or writing subagent; research subagents must not call this tool): validate or save a teardown draft into the user's private Quiet Winners My teardowns library. Spends no credits, never publishes publicly or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.\n\nRun three passes: (1) submit only `figures` with `dry_run` true to verify chart refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Do not use this tool to record research findings (`record_findings`).\n\nNever write raw numbers in figure cells—reference evidence (e12), finding (`f:finding_id`), or data block (`b:block.field`) ids in `ref` so the server fills numbers from the dossier; `text` is for non-numeric labels only. `one_pager` and headings have hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`); chapter bodies over soft limits warn (`SOFT_LIMIT_EXCEEDED`) and fail only far past them. `dry_run` returns `checked` (`ok`, `errors`, `warnings`, `figures`, `lengths`); saving returns `saved` (`teardown_id`, `url`). Reuse `idempotency_key` on retries.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":true,\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Monthly visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":false,\"language\":\"en\",\"one_pager\":{\"headline\":\"Template SEO drives self-serve growth.\",\"why_it_grew\":\"Landing pages capture search demand.\",\"channels\":\"Organic search leads; paid ads are minor.\",\"revenue\":\"Estimated from traffic and pricing.\",\"time_to_build\":\"A few weeks for a paid MVP.\",\"main_risk\":\"Reliance on search rankings.\"}}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
             "plan_id": {
-              "description": "Active teardown plan id returned by `confirm_teardown_plan`. Pass it to every tool call made inside that plan.",
+              "description": "Plan id returned by `confirm_teardown_plan`. Pass it to every tool call made for that plan.",
               "type": "string",
               "minLength": 1,
               "maxLength": 64
@@ -5490,7 +5490,7 @@
                     }
                   },
                   "refs": {
-                    "description": "Dossier references for `quotes` (quote `evidence_id` values), `screenshot`, or `media` figures (server-stored asset ids). Omit for other kinds.",
+                    "description": "Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures—referencing quotes, screenshots queued via `record_findings`, or media collected with automatic data. Omit for other kinds.",
                     "type": "array",
                     "maxItems": 20,
                     "items": {
@@ -6214,7 +6214,7 @@
       "definition": {
         "name": "get_task_result",
         "title": "Fetch a background task result",
-        "description": "Fetch the status or finished output of a slow Quiet Winners tool call using its `task_id`. Read-only and spends no credits.\n\nUse this tool when a slow tool (`lookup_site_traffic`, `confirm_teardown_plan`, `query_data_source`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returns `status` `pending` with a `task_id` and your client does not handle MCP tasks natively. Do not confuse `task_id` with `plan_id` or `assignment_id`; a `task_id` identifies one background operation and expires after completion.\n\nReturns `status` `pending` (with `retry_after_seconds`, optional `eta_seconds`, and `progress`), `done` (with `tool` and `result`), or `failed` (with `tool` and `error`). Wait at least `retry_after_seconds` before checking again—never poll continuously. While waiting on `confirm_teardown_plan` data collection, inspect the target site's homepage and pricing page first.",
+        "description": "Fetch the status or finished output of a slow Quiet Winners tool call using its `task_id`. Read-only and spends no credits.\n\nUse this tool when a slow tool (`lookup_site_traffic`, `query_data_source`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returns `status` `pending` with a `task_id`, or when `confirm_teardown_plan` returns `status` `collecting` with a `task_id`, and your client does not handle MCP tasks natively. Do not confuse `task_id` with `plan_id` or `assignment_id`; a finished task stays readable for a while before expiring (an expired `task_id` returns `TASK_NOT_FOUND`).\n\nReturns `status` `pending` (with `retry_after_seconds`, optional `eta_seconds`, and `progress`), `done` (with `tool` and `result`), or `failed` (with `tool` and `error`). Wait at least `retry_after_seconds` before checking again—never poll continuously. While waiting on `confirm_teardown_plan` data collection, inspect the target site's homepage and pricing page first.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -7259,7 +7259,7 @@
     },
     {
       "code": "OFFICIAL_REPORT_AVAILABLE",
-      "message": "An official Quiet Winners teardown report is already available for this site; compare its instant purchase price with running a teardown or inspect it with `get_teardown_report`."
+      "message": "An official Quiet Winners teardown report is already available for this site; check its price with `get_teardown_report` before deciding whether to run a teardown."
     },
     {
       "code": "OFFICIAL_REPORT_PURCHASED",
@@ -7283,7 +7283,7 @@
     },
     {
       "code": "PARTIAL_FAILURE",
-      "message": "Some items in this batch failed; failed paid queries were not charged, and the remaining results were returned normally."
+      "message": "Some items in this batch failed without charging credits, and the remaining results were returned normally."
     },
     {
       "code": "QUOTE_UNVERIFIED",

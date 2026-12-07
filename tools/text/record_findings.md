@@ -6,16 +6,16 @@ Record evidence and findings
 
 ## Description
 
-For research subagents (and the main agent when working directly or recording host-run judgments): batch-record evidence and findings into your private Quiet Winners site dossier. Spends no credits and fetches public URLs to verify quotes; slow calls return `pending` with `task_id` for `get_task_result`.
+For research subagents (and the main agent when working directly or recording host-run judgments): batch-record evidence and findings into your private Quiet Winners dossier. Spends no credits and fetches public URLs to verify quotes; slow calls return `pending` with `task_id` for `get_task_result`.
 
-**Every `quote` in `evidence` must remain verbatim in the source page's original language—never translate it.** Register evidence first (or in the same call via temporary `ref` ids) before citing it. Also record the four host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Do not use this tool to save final drafts (`save_teardown_report`), submit ungrounded claims, or submit questions from another `assignment_id` (`ASSIGNMENT_MISMATCH`).
+**Every `quote` in `evidence` must remain verbatim in the source page's original language—never translate it.** Register evidence first (or in the same call via `ref`) before citing it. Also record the four host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use this tool to save drafts (`save_teardown_report`), submit ungrounded claims, or submit questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
-The server marks evidence `verified`, `host_quoted_unverified` (unfetchable page; flagged in My teardowns), `observation` (browser steps), or `rejected`. Findings return `accepted` or `rejected` with `problems` and `method_ref`—read that method section before revising. Repeated rejections hit `QUESTION_REJECTION_LIMIT`, after which only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and prefilled `suggested_queries` for `query_data_source`.
+The server marks evidence `verified`, `host_quoted_unverified` (unfetchable; flagged in My teardowns), `observation`, or `rejected`. Findings return `accepted` or `rejected` with `problems` and `method_ref`—read that method section before revising. Repeated rejections hit `QUESTION_REJECTION_LIMIT`, after which only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
 
 Examples:
 ```json
-{"plan_id":"plan_123","assignment_id":"asgn_1","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro starts at $19/mo"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","statement":"Paid plans start at $19/month.","evidence":["q1"]}]}
-{"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["official_site","community"],"queries":["example.com churn"]}}]}
+{"plan_id":"plan_123","assignment_id":"asgn_1","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro starts at $19/mo"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Paid plans start at $19/month.","evidence":["q1"]}]}
+{"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
 ```
 
 ## Parameters
@@ -122,7 +122,7 @@ Record of sources and queries checked. Required when `status` is `not_found` (an
 
 ### findings[].search_scope.source_types
 
-Source categories checked during the search, matching the required source types in the question's method file.
+Registry source type ids listed in the question's sources (such as community, review_sites, our_data) that were checked during the search.
 
 ### findings[].search_scope.queries
 

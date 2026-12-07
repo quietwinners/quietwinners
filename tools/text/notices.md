@@ -14,7 +14,7 @@ Locked leaderboard rows are redacted on the free tier; upgrade your Quiet Winner
 
 ## OFFICIAL_REPORT_AVAILABLE
 
-An official Quiet Winners teardown report is already available for this site; compare its instant purchase price with running a teardown or inspect it with `get_teardown_report`.
+An official Quiet Winners teardown report is already available for this site; check its price with `get_teardown_report` before deciding whether to run a teardown.
 
 ## OFFICIAL_REPORT_PURCHASED
 
@@ -38,7 +38,7 @@ This repeated call returned the saved result from an earlier call without chargi
 
 ## PARTIAL_FAILURE
 
-Some items in this batch failed; failed paid queries were not charged, and the remaining results were returned normally.
+Some items in this batch failed without charging credits, and the remaining results were returned normally.
 
 ## QUOTE_UNVERIFIED
 

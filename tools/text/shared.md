@@ -14,4 +14,4 @@ Maximum number of items to return per page. Defaults and maximums vary by tool; 
 
 ## plan_id
 
-Active teardown plan id returned by `confirm_teardown_plan`. Pass it to every tool call made inside that plan.
+Plan id returned by `confirm_teardown_plan`. Pass it to every tool call made for that plan.

@@ -6,7 +6,7 @@ Validate or save a teardown report
 
 ## Description
 
-For the main agent (or writing subagent): validate or save a teardown draft into the user's private Quiet Winners My teardowns library. Spends no credits, never publishes publicly or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.
+For the main agent (or writing subagent; research subagents must not call this tool): validate or save a teardown draft into the user's private Quiet Winners My teardowns library. Spends no credits, never publishes publicly or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.
 
 Run three passes: (1) submit only `figures` with `dry_run` true to verify chart refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Do not use this tool to record research findings (`record_findings`).
 
@@ -166,7 +166,7 @@ Arithmetic operators between consecutive `rows` in a `calc` figure (`+`, `-`, `*
 
 ### figures[].refs
 
-Dossier references for `quotes` (quote `evidence_id` values), `screenshot`, or `media` figures (server-stored asset ids). Omit for other kinds.
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures—referencing quotes, screenshots queued via `record_findings`, or media collected with automatic data. Omit for other kinds.
 
 ### include_scorecard
 

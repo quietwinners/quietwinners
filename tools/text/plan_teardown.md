@@ -18,7 +18,7 @@ Examples:
 ```json
 {"site":"example.com","mode":"find-a-direction","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
 {"site":"example.com","focus":["how-much-it-makes"],"host":{"browser":false,"subagents":false}}
-{"site":"example.com","mode":"full","max_credits":120,"host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
+{"site":"example.com","mode":"full","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
 ```
 
 ## Parameters
