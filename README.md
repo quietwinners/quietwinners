@@ -123,14 +123,14 @@ For full tool definitions, parameters, and error codes, see [docs/tools.md](docs
 
 Once connected, ask your AI directly in plain language:
 
-**Query the leaderboard, traffic, and official reports** (Claude Code, Cursor, Codex, ChatGPT):
+**Query the leaderboard, traffic, and official reports** (Claude Code, Claude on the web and desktop, Cursor, Codex, ChatGPT):
 
 - "Which websites are taking off on Quiet Winners this month?"
 - "Check if `example.com` is on the latest Quiet Winners leaderboard."
 - "Look up the monthly visit trend and domain registration date for `example.com`."
 - "Read the one-page summary of the official Quiet Winners report for `example.com`."
 
-**Run a teardown with your own AI** (Claude Code, Cursor, Codex):
+**Run a teardown with your own AI** (Claude Code, Claude on the web and desktop, Cursor, Codex):
 
 - "Run a quick Quiet Winners teardown of `example.com` and give me the one-page conclusion."
 - "Tear down `example.com` with Quiet Winners: how did it grow, what do users complain about, and where could I enter?"
