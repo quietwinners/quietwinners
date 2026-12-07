@@ -410,6 +410,7 @@ export function buildContract(c) {
     mcp_spec: c.index.mcp_spec,
     server: {
       name: c.index.server.name,
+      url: c.index.server.url,
       title: wording(sectionBody(c.text.server, 'Title')),
       instructions: wording(sectionBody(c.text.server, 'Instructions')),
       skill_guide: wording(sectionBody(c.text.server, 'Guide without the skill')),

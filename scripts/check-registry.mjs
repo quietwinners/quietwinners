@@ -56,6 +56,15 @@ const FORMAT_KEYS = {
 };
 
 for (const key of ['fetch_modes', 'params', 'levels', 'source_types']) if (!reg[key]) fail(`registry: missing "${key}"`);
+// A question with "when" is asked only while its condition holds; otherwise the server records it as
+// not applicable, with the condition as the reason. Each condition is described once here.
+const CONDITIONS = reg.conditions ?? {};
+if (typeof CONDITIONS !== 'object' || Array.isArray(CONDITIONS)) fail('registry: "conditions" must be an object');
+for (const [id, text] of Object.entries(CONDITIONS)) {
+  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id)) fail(`conditions: id ${id} must be lowercase words joined by hyphens`);
+  if (typeof text !== 'string' || !text) fail(`conditions: ${id} needs a description`);
+}
+const usedConditions = new Set();
 for (const id of SOURCE_TYPES) if (!SNAKE.test(id)) fail(`source_types: id ${id} must be snake_case`);
 for (const l of Object.keys(reg.levels ?? {})) if (!LEVELS.includes(l)) fail(`levels: unknown level "${l}"`);
 for (const m of FETCH_MODES) if (!['auto_on_confirm', 'on_demand', 'derived'].includes(m)) fail(`fetch_modes: unknown mode "${m}"`);
@@ -138,6 +147,10 @@ for (const [id, q] of Object.entries(reg.questions)) {
   if (!TTLS.has(ttl)) fail(`question ${id}: unknown ttl ${ttl}`);
   if (!ANSWERS.has(q.answer)) fail(`question ${id}: unknown answer shape ${q.answer}`);
   if (!q.title) fail(`question ${id}: missing title`);
+  if (q.when !== undefined) {
+    if (!Object.hasOwn(CONDITIONS, q.when)) fail(`question ${id}: unknown condition "${q.when}"`);
+    else usedConditions.add(q.when);
+  }
 
   // How data reaches the dossier. Every data question says; no other question may.
   if (unit.kind === 'data') {
@@ -198,6 +211,7 @@ for (const [id, q] of Object.entries(reg.questions)) {
     fetch: q.fetch_mode ?? null,
   });
 }
+for (const id of Object.keys(CONDITIONS)) if (!usedConditions.has(id)) fail(`conditions: ${id} is not used by any question`);
 for (const uid of Object.keys(reg.units)) {
   if (![...Q.values()].some((q) => q.unit === uid)) fail(`unit ${uid}: has no questions`);
 }

@@ -10,6 +10,10 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// These tests also run inside git hooks (the pre-commit hook runs npm run check). A hook exports
+// GIT_DIR, GIT_INDEX_FILE and friends; child processes get them removed so nothing they run can act
+// on the repository being committed.
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
@@ -28,7 +32,7 @@ function copy(mutate) {
   return dir;
 }
 const check = (dir) => {
-  const r = spawnSync(process.execPath, [join(dir, 'scripts', 'check-registry.mjs')], { cwd: dir, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [join(dir, 'scripts', 'check-registry.mjs')], { cwd: dir, encoding: 'utf8', env: ENV });
   return { status: r.status, out: `${r.stdout}\n${r.stderr}` };
 };
 
@@ -59,6 +63,8 @@ for (const [name, mutate, pattern] of [
   ['a complete view that drops part of the full teardown', (r) => { r.views.complete.sameAs = 'find-a-direction'; }, /the full teardown is inside the complete teardown/],
   ['a check no view uses', (r) => { r.checks['extra-check'] = { title: 'Extra', reads: ['traffic.visits'] }; }, /check extra-check: no view uses it/],
   ['a parameter count without a parameter', (r) => { r.questions['rivals.list'].param_count = { min: 3 }; }, /param_count needs "param"/],
+  ['a condition that is not described', (r) => { r.questions['store.metrics'].when = 'has-website'; }, /unknown condition "has-website"/],
+  ['a condition no question uses', (r) => { r.conditions['has-website'] = 'The site has a website.'; }, /has-website is not used by any question/],
 ]) {
   test(`the check rejects ${name}`, () => {
     const r = check(copy(mutate));
@@ -69,7 +75,7 @@ for (const [name, mutate, pattern] of [
 
 test('the counts the plan depends on hold', () => {
   const dir = copy();
-  const r = spawnSync(process.execPath, [join(dir, 'scripts', 'check-registry.mjs'), '--write', 'report.md'], { cwd: dir, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [join(dir, 'scripts', 'check-registry.mjs'), '--write', 'report.md'], { cwd: dir, encoding: 'utf8', env: ENV });
   assert.equal(r.status, 0, r.stderr);
   const report = readFileSync(join(dir, 'report.md'), 'utf8');
   const total = (key) => Number(new RegExp(`^\\| ${key} \\| (\\d+) \\|`, 'm').exec(report)?.[1]);

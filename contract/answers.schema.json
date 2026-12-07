@@ -66,7 +66,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           }
         },
@@ -194,7 +194,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           }
         },
@@ -228,7 +228,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           }
         },
@@ -252,7 +252,7 @@
           },
           "sample_url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           }
         },
@@ -273,7 +273,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           }
         },
@@ -409,7 +409,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           },
           "followers": {
@@ -438,7 +438,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           },
           "followers": {
@@ -464,7 +464,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           },
           "date": {
@@ -575,7 +575,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           }
         },
@@ -911,7 +911,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           },
           "background": {
@@ -942,7 +942,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           },
           "audience": {
@@ -1237,6 +1237,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 300
+          },
+          "claim_type": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "self_reported",
+              "estimated"
+            ]
           }
         },
         "minProperties": 1,
@@ -1410,7 +1418,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           }
         },
@@ -1481,7 +1489,7 @@
           },
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           },
           "kind": {
@@ -1499,7 +1507,7 @@
         "additionalProperties": false
       },
       "maxItems": 5,
-      "minItems": 3
+      "minItems": 1
     },
     "rivals.why_switch": {
       "type": "array",

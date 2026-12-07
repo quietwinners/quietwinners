@@ -2,22 +2,39 @@
 
 ## Title
 
-TODO
+Confirm, cancel, or raise a plan
 
 ## Description
 
-TODO
+For the main agent: confirm a Quiet Winners teardown quote with `plan_token` to create the plan, reserve credits, and start automatic background data collection, or cancel an active plan or raise its credit cap. Spends credits; research subagents must never call this tool.
+
+Call with `action` `confirm` only after the user approves the quote from `plan_teardown` (or directly if `quote.credits` is 0). Use `action` `cancel` to stop an active plan (unstarted sources are neither fetched nor charged; already-collected data is not refunded), or `action` `raise_cap` with `confirm_code` after user approval when `PLAN_CAP_REACHED` occurs. Never use `plan_token` to raise a cap.
+
+Confirming returns `status` `collecting` with `plan_id`, `task_id`, `retry_after_seconds`, finalized `assignments`, `agent_triggered_sources`, `reserved_credits`, and `max_credits`. While automatic sources collect, inspect the target site's homepage and pricing page, then call `get_task_result` or `get_site_dossier` and dispatch `assignments`. Admission checks run first in the background; if the site is rejected, the task ends with `SITE_NOT_ACCEPTED`, closes the plan, and releases all reserved credits.
+
+Confirming the same `plan_token` again returns the first result without charging twice. If the quote increased, no credits are charged and `QUOTE_CHANGED` returns a fresh `plan_token` to reconfirm with the user; an existing active plan for the same site returns `PLAN_ALREADY_ACTIVE` with its `plan_id` to resume. Once confirmed, calls inside the plan charge against `max_credits` without asking per call.
+
+Examples:
+```json
+{"action":"confirm","plan_token":"pt_example_token"}
+{"action":"raise_cap","plan_id":"plan_123","confirm_code":"cc_example"}
+{"action":"cancel","plan_id":"plan_123"}
+```
 
 ## Parameters
 
 ### action
 
-TODO
+Operation to perform: `confirm` (default; creates the plan and starts data collection using `plan_token`), `cancel` (stops an active `plan_id` so unstarted sources are not charged), or `raise_cap` (raises the cap on `plan_id` using `confirm_code` from `PLAN_CAP_REACHED` after user approval).
 
 ### plan_token
 
-TODO
+Signed quote token returned by `plan_teardown`. Required when `action` is `confirm`; pass unchanged and omit for `cancel` or `raise_cap`.
+
+### plan_id
+
+Plan id returned by an earlier `confirm` call. Required when `action` is `cancel` or `raise_cap`; omit when `action` is `confirm`.
 
 ### confirm_code
 
-TODO
+One-time confirmation code returned by `PLAN_CAP_REACHED`. Required when `action` is `raise_cap` after the user agrees to the proposed cap; omit otherwise.

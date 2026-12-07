@@ -1,7 +1,10 @@
 {
   "interface_version": "1.0.0-rc.1",
   "mcp_spec": "2026-07-28",
-  "server": { "name": "quietwinners" },
+  "server": {
+    "name": "quietwinners",
+    "url": "https://mcp.quietwinners.com/mcp"
+  },
   "tools": [
     "search_leaderboard",
     "get_teardown_report",

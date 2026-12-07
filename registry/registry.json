@@ -53,6 +53,11 @@
     "our_data": "Data in the dossier collected by our servers",
     "browser_test": "A hands-on run in a browser"
   },
+  "conditions": {
+    "has-app": "The site has an app in the App Store or on Google Play, according to the store data.",
+    "direct-majority": "Direct visits are more than half of all visits, according to the traffic channel shares.",
+    "has-directions": "Candidate directions were recorded. When directions.candidates is not applicable (the site has shut down, charges by deception or is a scam), there is nothing to check per direction."
+  },
   "root": ["admission.alive@quick", "admission.restricted@quick", "admission.identity@quick", "admission.cloak@quick"],
   "units": {
     "admission": { "kind": "data", "title": "Admission and identity", "cost": "free", "ttl": "month" },
@@ -150,7 +155,7 @@
       "requires_params": ["host"],
       "quote_items": 5,
       "max_items": 15,
-      "param_count": { "min": 3, "max": 5},
+      "param_count": { "min": 1, "max": 5},
       "format": { "unit": "visits_per_month" }
     },
     "search.overview": {
@@ -335,6 +340,7 @@
       "param": "direction",
       "levels": ["deep"],
       "param_count": { "min": 3},
+      "when": "has-directions",
       "format": { "values": ["open", "taken", "insufficient"] },
       "sub_items": [{"id": "basis", "title": "Why the direction is open, taken or not supported by enough evidence, from the three checks"}],
       "sources": ["our_data"]
@@ -640,7 +646,7 @@
           "scope": "text",
           "basis": "text",
           "as_of": "date",
-          "whose": "text"
+          "whose": "text", "claim_type": {"enum": ["verified", "self_reported", "estimated"]}
         }
       },
       "sub_items": [
@@ -845,15 +851,15 @@
       "sources": ["own_site", "platform_policies"]
     },
     "rivals.list": {
-      "title": "Three to five alternatives readers really compare, including free, open-source, built-in and do-it-yourself options",
+      "title": "The alternatives readers really compare, three to five where they exist, including free, open-source, built-in and do-it-yourself options",
       "answer": "list",
       "format": {
         "item": { "name": "text", "url": "url", "kind": { "enum": ["rival", "cheaper_or_free", "open_source", "built_in", "do_it_yourself"] } },
-        "min_items": 3,
+        "min_items": 1,
         "max_items": 5
       },
       "sub_items": [
-        { "id": "alternatives", "title": "Three to five alternatives readers really compare, each with its kind" },
+        { "id": "alternatives", "title": "The alternatives readers really compare, three to five where they exist, each with its kind" },
         { "id": "non_rival_options", "title": "Free, open-source, built-in and do-it-yourself options" }
       ],
       "sources": ["rival_sites", "community", "review_sites", "our_data"]
@@ -946,6 +952,7 @@
       "param": "direction",
       "levels": ["deep"],
       "param_count": { "min": 3},
+      "when": "has-directions",
       "sub_items": [
         { "id": "site_does_it", "title": "Whether this site already does it" },
         { "id": "rivals_do_it", "title": "Whether rivals do it, including ones that stopped" },
@@ -956,6 +963,7 @@
     "hands_on.core_flow": {
       "title": "Run one core flow as a main target user and get the first usable result, recorded as the steps taken, the pages visited and what was seen, or the output",
       "answer": "text",
+      "levels": ["deep"],
       "sub_items": [
         { "id": "role_task", "title": "The user role and task chosen, and why" },
         { "id": "steps", "title": "The steps taken, the pages visited and what was seen" },
@@ -966,6 +974,7 @@
     "hands_on.barriers": {
       "title": "Real barriers: phone verification, third-party sign-in only, invite only, forced payment, real material needed",
       "answer": "list",
+      "levels": ["deep"],
       "format": {
         "item": {
           "barrier": { "enum": ["phone_verification", "third_party_sign_in_only", "invite_only", "forced_payment", "real_material_needed", "other"] },

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "quietwinners": {
+      "type": "http",
+      "url": "https://mcp.quietwinners.com/mcp"
+    }
+  }
+}
