@@ -3031,8 +3031,16 @@
               "enum": [
                 "traffic.rivals",
                 "search.rankings",
+                "ads.libraries",
+                "store.metrics",
+                "store.pricing",
+                "store.versions",
+                "social.company_accounts",
                 "social.founder_accounts",
                 "social.mentions",
+                "team_data.headcount",
+                "team_data.distribution",
+                "reviews_data.ratings",
                 "demand_terms.volume"
               ]
             },

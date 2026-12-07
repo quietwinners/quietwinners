@@ -1,0 +1,1744 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Answer values by question",
+  "description": "The value of each question's answer, by question id. Registry version 1.0.0-rc.1.",
+  "$defs": {
+    "qualifier": {
+      "type": "string",
+      "enum": [
+        "exact",
+        "about",
+        "at_least",
+        "over",
+        "under",
+        "up_to"
+      ]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"
+    },
+    "admission.alive": {
+      "enum": [
+        "reachable",
+        "unreachable"
+      ]
+    },
+    "admission.restricted": {
+      "enum": [
+        "in_scope",
+        "restricted",
+        "out_of_scope"
+      ]
+    },
+    "admission.identity": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "admission.cloak": {
+      "enum": [
+        "not_cloaked",
+        "cloaked"
+      ]
+    },
+    "timeline_data.registered": {
+      "$ref": "#/$defs/date"
+    },
+    "timeline_data.first_seen": {
+      "$ref": "#/$defs/date"
+    },
+    "timeline_data.first_mentions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "hacker_news",
+              "product_hunt",
+              "reddit"
+            ]
+          },
+          "date": {
+            "$ref": "#/$defs/date"
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "traffic.visits": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "const": "visits_per_month"
+        },
+        "qualifier": {
+          "$ref": "#/$defs/qualifier"
+        },
+        "as_of": {
+          "$ref": "#/$defs/date"
+        }
+      },
+      "required": [
+        "low",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "traffic.channels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "share": {
+            "type": "number"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "traffic.geo_device": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "country",
+              "device"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "share": {
+            "type": "number"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "traffic.rivals": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "const": "visits_per_month"
+        },
+        "qualifier": {
+          "$ref": "#/$defs/qualifier"
+        },
+        "as_of": {
+          "$ref": "#/$defs/date"
+        }
+      },
+      "required": [
+        "low",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "search.overview": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "branded": {
+            "type": "boolean"
+          },
+          "position": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "search.rankings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "country": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "position": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "search.clusters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "sample_url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "search.backlinks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "ads.libraries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "stopped"
+            ]
+          },
+          "first_seen": {
+            "$ref": "#/$defs/date"
+          },
+          "last_seen": {
+            "$ref": "#/$defs/date"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "store.metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "type": "string",
+            "enum": [
+              "app_store",
+              "google_play"
+            ]
+          },
+          "rating": {
+            "type": "number"
+          },
+          "ratings": {
+            "type": "integer"
+          },
+          "downloads": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "store.pricing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "type": "string",
+            "enum": [
+              "app_store",
+              "google_play"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "price": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "store.versions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "type": "string",
+            "enum": [
+              "app_store",
+              "google_play"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "date": {
+            "$ref": "#/$defs/date"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "social.company_accounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "followers": {
+            "type": "integer"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "social.founder_accounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "platform": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "followers": {
+            "type": "integer"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "social.mentions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "reddit",
+              "x"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "date": {
+            "$ref": "#/$defs/date"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "team_data.headcount": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number"
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "const": "people"
+        },
+        "qualifier": {
+          "$ref": "#/$defs/qualifier"
+        },
+        "as_of": {
+          "$ref": "#/$defs/date"
+        }
+      },
+      "required": [
+        "low",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "team_data.distribution": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "role",
+              "location",
+              "join_year"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "count": {
+            "type": "integer"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "stack.fingerprint": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "reviews_data.ratings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253
+          },
+          "rating": {
+            "type": "number"
+          },
+          "reviews": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "peers.similar": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "demand_terms.volume": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "country": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "volume": {
+            "type": "integer"
+          },
+          "trend": {
+            "type": "string",
+            "enum": [
+              "growing",
+              "stable",
+              "declining"
+            ]
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "revenue.estimate": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number",
+          "minimum": 0
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "period": {
+          "type": "string",
+          "enum": [
+            "month",
+            "year",
+            "once"
+          ]
+        },
+        "qualifier": {
+          "$ref": "#/$defs/qualifier"
+        },
+        "as_of": {
+          "$ref": "#/$defs/date"
+        }
+      },
+      "required": [
+        "low",
+        "currency",
+        "period"
+      ],
+      "additionalProperties": false
+    },
+    "revenue.fact": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number",
+          "minimum": 0
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "period": {
+          "type": "string",
+          "enum": [
+            "month",
+            "year",
+            "once"
+          ]
+        },
+        "qualifier": {
+          "$ref": "#/$defs/qualifier"
+        },
+        "as_of": {
+          "$ref": "#/$defs/date"
+        }
+      },
+      "required": [
+        "low",
+        "currency",
+        "period"
+      ],
+      "additionalProperties": false
+    },
+    "engine.primary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "engine.site_type": {
+      "enum": [
+        "saas",
+        "dev_tool",
+        "ai_tool",
+        "tool_utility",
+        "consumer_app",
+        "game",
+        "content_community",
+        "directory",
+        "digital_assets",
+        "dtc_ecom",
+        "edu_learning",
+        "marketplace",
+        "affiliate_offer",
+        "lead_gen",
+        "fintech_crypto",
+        "media_streaming",
+        "media_news",
+        "adult"
+      ]
+    },
+    "traction.time": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "type": "number",
+          "minimum": 0
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "days",
+            "weeks",
+            "months",
+            "years"
+          ]
+        },
+        "qualifier": {
+          "$ref": "#/$defs/qualifier"
+        }
+      },
+      "required": [
+        "low",
+        "unit"
+      ],
+      "additionalProperties": false
+    },
+    "top_dependency.fact": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "build_time.estimate": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "direction_verdict.verdict": {
+      "enum": [
+        "open",
+        "taken",
+        "insufficient"
+      ]
+    },
+    "scores.demand": {
+      "enum": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        "undetermined"
+      ]
+    },
+    "scores.growth": {
+      "enum": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        "undetermined"
+      ]
+    },
+    "scores.entry": {
+      "enum": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        "undetermined"
+      ]
+    },
+    "scores.playbook": {
+      "enum": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        "undetermined",
+        "not_applicable"
+      ]
+    },
+    "scores.build": {
+      "enum": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        "undetermined"
+      ]
+    },
+    "origin.launch": {
+      "$ref": "#/$defs/date"
+    },
+    "origin.cold_start": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "origin.pivots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "$ref": "#/$defs/date"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "audience",
+              "business_model",
+              "owner",
+              "product"
+            ]
+          },
+          "change": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "origin.migration": {
+      "enum": [
+        "none",
+        "old_domain",
+        "legacy_momentum",
+        "unclear"
+      ]
+    },
+    "team.founders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "background": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "team.channels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "founder": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "audience": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "team.funding": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "team.hiring": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "posted": {
+            "$ref": "#/$defs/date"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "team.shape": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "team.unfair_edge": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "audience.job": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "audience.replaced": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "manual_work",
+              "older_tool",
+              "rival",
+              "not_done"
+            ]
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "audience.motive": {
+      "enum": [
+        "save_time",
+        "make_money",
+        "save_money",
+        "reduce_risk",
+        "compliance",
+        "entertainment",
+        "identity"
+      ]
+    },
+    "audience.claimed_vs_actual": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "audience.payer": {
+      "enum": [
+        "b2b",
+        "b2c",
+        "both"
+      ]
+    },
+    "usage.evidence": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "usage.voices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "praise",
+              "complaint",
+              "cancel_reason"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "usage.retention_mechanism": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "mechanism": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "usage.retention_outcome": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "usage.persistence": {
+      "enum": [
+        "one_off",
+        "recurring",
+        "mixed"
+      ]
+    },
+    "pricing.plans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "price": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year",
+              "once",
+              "usage"
+            ]
+          },
+          "limits": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "pricing.free_boundary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "pricing.visibility": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "pricing.terms": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "pricing.vs_rivals": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "revenue_claims.lines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "enum": [
+              "subscription",
+              "one_time",
+              "usage_based",
+              "digital_products",
+              "advertising",
+              "sponsorship",
+              "affiliate",
+              "marketplace_fee",
+              "services",
+              "product_sales",
+              "enterprise_contract",
+              "other"
+            ]
+          },
+          "counted": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "revenue_claims.points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "month",
+              "year",
+              "total"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "basis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "as_of": {
+            "$ref": "#/$defs/date"
+          },
+          "whose": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "playbook.search_read": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "playbook.paid_read": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "playbook.clusters_read": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "playbook.content": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "play": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "result": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "playbook.ai_channel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "playbook.direct_source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "playbook.failed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "move": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "when": {
+            "$ref": "#/$defs/date"
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "playbook.verified_at": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "play": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "verified_at": {
+            "$ref": "#/$defs/date"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "conversion.path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "conversion.above_fold": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "conversion.trust": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "conversion.intent_match": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "product.pitch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "product.core": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "feature": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "paid": {
+            "type": "boolean"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "product.surfaces": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "form": {
+            "type": "string",
+            "enum": [
+              "web_app",
+              "ios_app",
+              "android_app",
+              "browser_extension",
+              "desktop_app",
+              "api",
+              "plugin",
+              "templates",
+              "course",
+              "newsletter",
+              "directory",
+              "content_site",
+              "community",
+              "marketplace",
+              "service",
+              "physical_product"
+            ]
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "product.diff": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "product.cadence": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "build.scope": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "build.off_the_shelf": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "build.backend": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "build.blockers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "blocker": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "license",
+              "access",
+              "data",
+              "other"
+            ]
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "rivals.list": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "rival",
+              "cheaper_or_free",
+              "open_source",
+              "built_in",
+              "do_it_yourself"
+            ]
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 5,
+      "minItems": 3
+    },
+    "rivals.why_switch": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "switch_away",
+              "stay"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "rivals.tradeoffs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rival": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "tradeoff": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "category.history": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "category.why_now": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "category.numbers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "metric": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "year": {
+            "type": "integer"
+          },
+          "basis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "actual",
+              "forecast"
+            ]
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "deps.upstream": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "model",
+              "api",
+              "cloud",
+              "other"
+            ]
+          },
+          "terms": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "deps.payment": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "fee": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "deps.key_person": {
+      "enum": [
+        "yes",
+        "partly",
+        "no"
+      ]
+    },
+    "deps.rule_changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "change": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "date": {
+            "$ref": "#/$defs/date"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "directions.candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "basis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50,
+      "minItems": 3
+    },
+    "directions.check": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "hands_on.core_flow": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "hands_on.barriers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "barrier": {
+            "type": "string",
+            "enum": [
+              "phone_verification",
+              "third_party_sign_in_only",
+              "invite_only",
+              "forced_payment",
+              "real_material_needed",
+              "other"
+            ]
+          },
+          "where": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    }
+  }
+}

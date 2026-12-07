@@ -128,6 +128,14 @@ for (const { definition: d, contract: k } of contract.tools) {
 }
 for (const key of Object.keys(contract.schemas)) checkRequired(contract.schemas[key], `schemas.${key}`);
 
+// The parameters query_data_source takes per item are exactly the parameter names the registry defines.
+{
+  const items = contract.tools.find((t) => t.definition.name === 'query_data_source')?.definition.inputSchema.properties.items?.items;
+  const fields = new Set(Object.keys(items?.properties ?? {}));
+  for (const p of ids.params) if (!fields.has(p)) fail(`tools/query_data_source.json: items lack the registry parameter "${p}"`);
+  for (const f of fields) if (!ids.params.includes(f)) fail(`tools/query_data_source.json: item field "${f}" is not a registry parameter`);
+}
+
 // ---------------------------------------------------------------- names the wording may mention
 
 const known = new Set([

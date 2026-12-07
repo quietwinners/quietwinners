@@ -130,6 +130,13 @@ export function registryIds(registry) {
     views,
     chapters: views.filter((v) => v.startsWith('chapter-')).map((v) => v.slice('chapter-'.length)),
     questions: Object.keys(registry.questions),
+    // Questions the agent can request with query_data_source: the on-demand ones, and the
+    // automatic ones it may re-request with a corrected link or account.
+    queryable: Object.keys(registry.questions).filter((id) => {
+      const q = registry.questions[id];
+      return q.fetch_mode === 'on_demand' || Array.isArray(q.override_params);
+    }),
+    params: Object.keys(registry.params ?? {}),
     allPresets: Object.keys(registry.presets),
   };
 }

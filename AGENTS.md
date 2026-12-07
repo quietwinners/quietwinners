@@ -5,7 +5,7 @@
 - Unit and question ids use snake_case (`revenue_claims.points`). Capability, preset and view ids use hyphenated words (`who-built-it`).
 - Run `npm run check` after every change. It must pass.
 - Tool structure (names, parameters, results, annotations, codes) lives in `tools/*.json`. All tool wording lives in `tools/text/*.md`. A wording change edits only `tools/text/`; a structure change leaves existing wording alone and adds headings with `npm run scaffold-text`.
-- After changing anything in `tools/`, run `npm run build` and commit the regenerated `contract/tools.json` and `docs/tools.md` with it. Do not edit those two files by hand.
+- After changing anything in `tools/` or `registry/`, run `npm run build` and commit the regenerated files in `contract/` and `docs/tools.md` with it. Do not edit generated files by hand.
 - Tool names, parameter names, codes and enum values are a public interface, like question ids.
 - Regenerate `docs/registry-report.md` with `npm run report` instead of editing it by hand.
 - Write commit messages as a short English summary of the change itself.
