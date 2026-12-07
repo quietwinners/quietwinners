@@ -3002,7 +3002,8 @@
           "SOURCE_UNAVAILABLE"
         ],
         "notices": [
-          "CACHED_RESULT"
+          "CACHED_RESULT",
+          "PARTIAL_FAILURE"
         ],
         "hints": [
           "READ_SITE_WHILE_COLLECTING",

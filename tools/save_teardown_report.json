@@ -69,7 +69,7 @@
                 "data_block"
               ]
             },
-            "block": { "type": "string", "enum": ["traffic-block", "seo-panel", "cluster-panel", "ads-panel", "product-panel"] },
+            "block": { "type": "string", "x-registry": "blocks" },
             "title": { "type": "string", "minLength": 1, "maxLength": 80},
             "takeaway": { "type": "string", "minLength": 1, "maxLength": 200},
             "columns": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 40} },

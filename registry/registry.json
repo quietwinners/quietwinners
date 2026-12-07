@@ -1078,6 +1078,17 @@
       "reads": ["rivals.list", "audience.replaced"]
     }
   },
+  "blocks": {
+    "traffic-block": { "title": "Traffic", "needs": ["traffic.visits@quick"], "uses": ["traffic.channels@quick", "traffic.geo_device@quick"] },
+    "seo-panel": { "title": "Organic search", "needs": ["search.overview@quick"], "uses": ["search.rankings@quick", "search.backlinks@quick"] },
+    "cluster-panel": { "title": "Page clusters", "needs": ["search.clusters@quick"] },
+    "ads-panel": { "title": "Ads", "needs": ["ads.libraries@quick"] },
+    "product-panel": {
+      "title": "Product",
+      "uses": ["store.metrics@quick", "store.pricing@quick", "store.versions@quick"],
+      "note": "Also shows the screenshots of the home and pricing pages that the server takes once the plan is confirmed."
+    }
+  },
   "views": {
     "one-pager": {
       "title": "One-page conclusion",
