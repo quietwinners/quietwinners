@@ -1,0 +1,12 @@
+{
+  "name": "quietwinners",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check-english.mjs && node scripts/check-registry.mjs",
+    "report": "node scripts/check-registry.mjs --write docs/registry-report.md"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,333 @@
+{
+  "version": "0.1.0",
+  "levels": {
+    "1": "quick: from our data plus at most a page or two, marked as a quick answer",
+    "2": "deep: every required point answered, with evidence on the original pages"
+  },
+  "kinds": {
+    "data": "Collected by our servers; the agent receives the result.",
+    "judgment": "Computed by our servers from other answers; its level is the lowest level among its inputs.",
+    "research": "Researched by the agent following the method for its unit.",
+    "hands-on": "Researched by the agent in a browser; skipped when the agent has no browser."
+  },
+  "costs": {
+    "free": "No credits; counts against a daily free allowance.",
+    "paid-data": "Opens the site for 7 days the first time it is needed.",
+    "judgment": "Opens the site for 7 days the first time it is needed.",
+    "host": "Uses the agent's own model quota; we do not charge for it."
+  },
+  "root": ["admission.alive@1", "admission.restricted@1", "admission.identity@1", "admission.cloak@1"],
+  "units": {
+    "admission": { "kind": "data", "title": "Admission and identity", "cost": "free", "ttl": "month" },
+    "timeline_data": { "kind": "data", "title": "Timeline data", "cost": "free", "ttl": "static" },
+    "traffic": { "kind": "data", "title": "Traffic", "cost": "free", "ttl": "month" },
+    "search": { "kind": "data", "title": "Search footprint", "cost": "paid-data", "ttl": "month" },
+    "ads": { "kind": "data", "title": "Ad libraries", "cost": "paid-data", "ttl": "month" },
+    "store": { "kind": "data", "title": "App stores", "cost": "free", "ttl": "month" },
+    "social": { "kind": "data", "title": "Accounts and mentions", "cost": "paid-data", "ttl": "month" },
+    "team_data": { "kind": "data", "title": "Team profile", "cost": "paid-data", "ttl": "half-year" },
+    "stack": { "kind": "data", "title": "Tech stack", "cost": "free", "ttl": "month" },
+    "reviews_data": { "kind": "data", "title": "Review baseline", "cost": "paid-data", "ttl": "month" },
+    "peers": { "kind": "data", "title": "Similar sites", "cost": "free", "ttl": "month" },
+    "demand_terms": { "kind": "data", "title": "Demand keywords", "cost": "paid-data", "ttl": "month" },
+    "revenue": { "kind": "judgment", "title": "Revenue estimate", "cost": "judgment", "ttl": "derived" },
+    "engine": { "kind": "judgment", "title": "Growth engine", "cost": "judgment", "ttl": "derived" },
+    "traction": { "kind": "judgment", "title": "Time to traction", "cost": "free", "ttl": "static" },
+    "top_dependency": { "kind": "judgment", "title": "Top dependency", "cost": "judgment", "ttl": "derived" },
+    "build_time": { "kind": "judgment", "title": "Time to build", "cost": "judgment", "ttl": "quarter" },
+    "direction_verdict": { "kind": "judgment", "title": "Direction verdicts", "cost": "judgment", "ttl": "derived" },
+    "scores": { "kind": "judgment", "title": "Scorecard", "cost": "judgment", "ttl": "derived" },
+    "origin": { "kind": "research", "title": "Launch and early days", "cost": "host", "ttl": "static" },
+    "team": { "kind": "research", "title": "Founders and team", "cost": "host", "ttl": "half-year" },
+    "audience": { "kind": "research", "title": "Who uses it and for what", "cost": "host", "ttl": "quarter" },
+    "usage": { "kind": "research", "title": "Usage and reputation", "cost": "host", "ttl": "quarter" },
+    "pricing": { "kind": "research", "title": "Pricing and plans", "cost": "host", "ttl": "quarter" },
+    "revenue_claims": { "kind": "research", "title": "Revenue claims and payment evidence", "cost": "host", "ttl": "month" },
+    "playbook": { "kind": "research", "title": "Current playbook", "cost": "host", "ttl": "month" },
+    "conversion": { "kind": "research", "title": "Conversion and persuasion", "cost": "host", "ttl": "quarter" },
+    "product": { "kind": "research", "title": "Product and releases", "cost": "host", "ttl": "quarter" },
+    "build": { "kind": "research", "title": "Build cost", "cost": "host", "ttl": "quarter" },
+    "rivals": { "kind": "research", "title": "Rivals and alternatives", "cost": "host", "ttl": "quarter" },
+    "category": { "kind": "research", "title": "Category and timing", "cost": "host", "ttl": "year" },
+    "deps": { "kind": "research", "title": "Dependencies and platform rules", "cost": "host", "ttl": "half-year" },
+    "directions": { "kind": "research", "title": "Entry directions", "cost": "host", "ttl": "quarter" },
+    "hands_on": { "kind": "hands-on", "title": "Hands-on test", "cost": "host", "ttl": "quarter", "requires": "browser" }
+  },
+  "questions": {
+    "admission.alive": { "title": "Is the site reachable (down only after two failed checks in a row)", "answer": "enum" },
+    "admission.restricted": { "title": "Is the site restricted or out of scope, such as a private individual's site", "answer": "enum" },
+    "admission.identity": { "title": "Canonical host, one-line summary, category and operator hints", "answer": "text" },
+    "admission.cloak": { "title": "Does the site show crawlers different content than people", "answer": "enum" },
+
+    "timeline_data.registered": { "title": "Domain registration date, from the registry record only", "answer": "date" },
+    "timeline_data.first_seen": { "title": "First archive snapshot and first certificate", "answer": "date" },
+    "timeline_data.first_mentions": { "title": "First mentions on Hacker News, Product Hunt and Reddit", "answer": "list" },
+
+    "traffic.visits": { "title": "Monthly visits and trend", "answer": "number-range" },
+    "traffic.channels": { "title": "Traffic channel mix", "answer": "list" },
+    "traffic.geo_device": { "title": "Geography and devices", "answer": "list" },
+    "traffic.rivals": { "title": "Monthly visits of each rival", "answer": "number-range", "param": "rival" },
+
+    "search.overview": { "title": "Organic search overview, top keywords and branded share", "answer": "list" },
+    "search.rankings": { "title": "Exact rankings for key terms", "answer": "list" },
+    "search.clusters": { "title": "Programmatic page clusters", "answer": "list" },
+    "search.backlinks": { "title": "Backlinks", "answer": "list" },
+
+    "ads.libraries": { "title": "Ads by advertiser: active, stopped and time windows", "answer": "list" },
+
+    "store.metrics": { "title": "Ratings, reviews, downloads and star distribution", "answer": "list", "when": "has-app" },
+    "store.pricing": { "title": "Store prices and in-app purchases", "answer": "list", "when": "has-app" },
+    "store.versions": { "title": "Version history", "answer": "list", "when": "has-app" },
+
+    "social.company_accounts": { "title": "Company social accounts and follower counts", "answer": "list" },
+    "social.founder_accounts": { "title": "Founder social accounts and follower counts", "answer": "list" },
+    "social.mentions": { "title": "Mentions and quotes", "answer": "list" },
+
+    "team_data.headcount": { "title": "Company page headcount (not the number of employees)", "answer": "number-range" },
+    "team_data.distribution": { "title": "Roles, locations and join years", "answer": "list" },
+
+    "stack.fingerprint": { "title": "Front-end framework, CMS, payments, analytics and ad tags, CDN", "answer": "list" },
+
+    "reviews_data.ratings": { "title": "Third-party review ratings and counts", "answer": "list" },
+
+    "peers.similar": { "title": "Similar sites in our index", "answer": "list" },
+
+    "demand_terms.volume": { "title": "Search volume and trend of the category's demand keywords", "answer": "list" },
+
+    "revenue.estimate": { "title": "Model estimate for each revenue line", "answer": "money-range" },
+    "revenue.fact": { "title": "Headline revenue: amount, period and how far it is verified", "answer": "money-range" },
+
+    "engine.primary": { "title": "Primary growth engine and when it was last shown to work", "answer": "text" },
+    "engine.site_type": { "title": "Site type and playbook", "answer": "enum" },
+
+    "traction.time": { "title": "Time from launch to clear traction", "answer": "duration", "levels": [1] },
+
+    "top_dependency.fact": { "title": "The dependency with the biggest impact on the business, and how exposed it is", "answer": "text" },
+
+    "build_time.estimate": { "title": "Steps, time and cost for one person with an AI coding assistant to ship a first paid version", "answer": "text" },
+
+    "direction_verdict.verdict": { "title": "Verdict for each candidate direction", "answer": "enum", "param": "direction", "levels": [2] },
+
+    "scores.demand": { "title": "Demand validation score", "answer": "enum" },
+    "scores.growth": { "title": "Growth validation score", "answer": "enum" },
+    "scores.entry": { "title": "Room to enter score", "answer": "enum" },
+    "scores.playbook": { "title": "Playbook learnability score", "answer": "enum" },
+    "scores.build": { "title": "Ease of building score", "answer": "enum" },
+
+    "origin.launch": { "title": "Launch date", "answer": "date" },
+    "origin.cold_start": { "title": "Cold start: where it first launched and how it was received", "answer": "text" },
+    "origin.pivots": { "title": "Pivots: new audience, new business model, new owner", "answer": "list", "ttl": "quarter" },
+    "origin.migration": { "title": "Whether traffic came from an old domain or legacy momentum (only when in doubt)", "answer": "enum", "levels": [2] },
+
+    "team.founders": { "title": "Who the founders are and what they did before", "answer": "text" },
+    "team.channels": { "title": "The founders' existing audience and channels", "answer": "list" },
+    "team.funding": { "title": "Funding record, and whether it matches the site's own claims", "answer": "text" },
+    "team.hiring": { "title": "Open roles on the careers page", "answer": "list", "ttl": "quarter" },
+    "team.shape": { "title": "Team makeup, outsourcing and partners, and whether it can sustain the product and growth pace", "answer": "text" },
+    "team.unfair_edge": { "title": "Whether a newcomer can get the conditions this playbook relies on", "answer": "text" },
+
+    "audience.job": { "title": "Situation, trigger and the job to be done", "answer": "text" },
+    "audience.replaced": { "title": "What it replaced", "answer": "list" },
+    "audience.motive": { "title": "Why people pay", "answer": "enum" },
+    "audience.claimed_vs_actual": { "title": "How claimed use and users differ from actual use and users", "answer": "text", "levels": [2] },
+    "audience.payer": { "title": "Who pays: business or individual, and whether users and buyers are the same people", "answer": "enum" },
+
+    "usage.evidence": { "title": "Evidence that real people use it", "answer": "text" },
+    "usage.voices": { "title": "User voice: praise, complaints and reasons to cancel", "answer": "list" },
+    "usage.retention_mechanism": { "title": "Retention mechanisms", "answer": "list" },
+    "usage.retention_outcome": { "title": "Retention outcomes (often not found)", "answer": "text", "levels": [2] },
+    "usage.persistence": { "title": "One-off or recurring demand", "answer": "enum" },
+
+    "pricing.plans": { "title": "Prices, plans and limits, including store versus web differences", "answer": "list" },
+    "pricing.free_boundary": { "title": "Where the free tier ends and why", "answer": "text" },
+    "pricing.visibility": { "title": "Where visitors see prices and whether they must sign in", "answer": "text" },
+    "pricing.terms": { "title": "Refund, trial and renewal terms and how they work in practice", "answer": "text", "levels": [2] },
+    "pricing.vs_rivals": { "title": "Price compared with rivals", "answer": "text" },
+
+    "revenue_claims.lines": { "title": "Revenue lines and whether each one counts", "answer": "list" },
+    "revenue_claims.points": { "title": "Revenue data points found: whose, scope, basis and as-of date", "answer": "list" },
+
+    "playbook.search_read": { "title": "Whether organic search is the main source, and which terms and pages bring it", "answer": "text" },
+    "playbook.paid_read": { "title": "Whether there is paid acquisition, its scale and time windows", "answer": "text" },
+    "playbook.clusters_read": { "title": "Whether page clusters are an SEO play and whether they work", "answer": "text", "levels": [2] },
+    "playbook.content": { "title": "Content, creator and community plays and their results", "answer": "list", "levels": [2] },
+    "playbook.ai_channel": { "title": "Whether AI traffic comes from recommendations, app directories or ads", "answer": "text", "levels": [2] },
+    "playbook.direct_source": { "title": "Where direct traffic comes from when it is more than half", "answer": "text", "levels": [2], "when": "direct-majority" },
+    "playbook.failed": { "title": "Channels and moves that were tried and did not work", "answer": "list", "levels": [2] },
+    "playbook.verified_at": { "title": "When each play was last shown to work", "answer": "list", "levels": [2] },
+
+    "conversion.path": { "title": "How visitors become paying users", "answer": "text" },
+    "conversion.above_fold": { "title": "Whether the first screen is clear; calls to action and friction", "answer": "text" },
+    "conversion.trust": { "title": "Trust signals and how key objections are handled", "answer": "text", "levels": [2] },
+    "conversion.intent_match": { "title": "Whether ad and search intent match the landing pages", "answer": "text", "levels": [2] },
+
+    "product.pitch": { "title": "What it sells in one line and the result it promises", "answer": "text" },
+    "product.core": { "title": "Core features", "answer": "list" },
+    "product.surfaces": { "title": "Product surfaces and platforms", "answer": "list" },
+    "product.diff": { "title": "Feature differences from rivals", "answer": "text", "levels": [2] },
+    "product.cadence": { "title": "Release cadence and direction", "answer": "text", "ttl": "month" },
+
+    "build.scope": { "title": "What equivalent core value requires: content coverage and reliability", "answer": "text" },
+    "build.off_the_shelf": { "title": "What AI coding, open-source parts, APIs and content tools can cover", "answer": "text" },
+    "build.backend": { "title": "Backend and architecture clues from job posts, engineering blogs and code hosts", "answer": "text", "levels": [2] },
+    "build.blockers": { "title": "Licenses and access you cannot build without", "answer": "list" },
+
+    "rivals.list": { "title": "Three to five alternatives readers really compare, including free, open-source, built-in and do-it-yourself options", "answer": "list" },
+    "rivals.why_switch": { "title": "Why users switch away or stay", "answer": "list", "levels": [2] },
+    "rivals.tradeoffs": { "title": "Each rival's trade-offs", "answer": "list", "levels": [2] },
+
+    "category.history": { "title": "How the category formed", "answer": "text" },
+    "category.why_now": { "title": "Why now", "answer": "text" },
+    "category.numbers": { "title": "Industry numbers with year, basis, and actual versus forecast", "answer": "list", "levels": [2] },
+
+    "deps.upstream": { "title": "Upstream services: models, APIs and cloud, with their terms and prices", "answer": "list", "ttl": "quarter" },
+    "deps.payment": { "title": "Payments, payouts and store fees", "answer": "list" },
+    "deps.key_person": { "title": "Whether distribution is tied to a founder's personal account", "answer": "enum" },
+    "deps.rule_changes": { "title": "Whether relevant platform rules changed, and when", "answer": "list", "ttl": "month" },
+
+    "directions.candidates": { "title": "Candidate entry directions", "answer": "list", "levels": [2] },
+    "directions.check": { "title": "For each direction: does the site do it, do rivals do it (including ones that stopped), is there demand", "answer": "text", "param": "direction", "levels": [2] },
+
+    "hands_on.core_flow": { "title": "Run one core flow as a main target user and get the first usable result, with screenshots or output", "answer": "text" },
+    "hands_on.barriers": { "title": "Real barriers: phone verification, third-party sign-in only, invite only, forced payment, real material needed", "answer": "list" }
+  },
+  "rules": [
+    { "when": "social.founder_accounts@1", "needs": ["team.founders@1"] },
+    { "when": "traffic.rivals@1", "needs": ["rivals.list@1"] },
+
+    { "when": "revenue.estimate@1", "needs": ["traffic.visits@1", "pricing.plans@1", "revenue_claims.lines@1"] },
+    { "when": "revenue.estimate@2", "needs": ["pricing.plans@2", "revenue_claims.lines@2"] },
+    { "when": "revenue.fact@1", "needs": ["revenue.estimate@1", "revenue_claims.lines@1"] },
+    { "when": "revenue.fact@2", "needs": ["revenue.estimate@2", "revenue_claims.points@2"] },
+    { "when": "engine.primary@1", "needs": ["traffic.channels@1"] },
+    { "when": "engine.primary@2", "needs": ["search.overview@1", "ads.libraries@1", "playbook.*@2"] },
+    { "when": "engine.site_type@1", "needs": ["traffic.channels@1"] },
+    { "when": "engine.site_type@2", "needs": ["engine.primary@2"] },
+    { "when": "traction.time@1", "needs": ["timeline_data.registered@1", "timeline_data.first_seen@1", "traffic.visits@1", "origin.launch@1"] },
+    { "when": "top_dependency.fact@1", "needs": ["traffic.channels@1", "deps.*@1"] },
+    { "when": "top_dependency.fact@2", "needs": ["deps.*@2"] },
+    { "when": "build_time.estimate@1", "needs": ["product.core@1", "build.*@1"] },
+    { "when": "build_time.estimate@2", "needs": ["product.core@2", "build.*@2", "stack.fingerprint@1"] },
+    { "when": "direction_verdict.verdict@2", "needs": ["directions.check@2"] },
+    { "when": "scores.demand@1", "needs": ["audience.*@1", "usage.*@1"] },
+    { "when": "scores.demand@2", "needs": ["audience.*@2", "usage.*@2"] },
+    { "when": "scores.growth@1", "needs": ["traffic.visits@1", "traffic.channels@1", "playbook.*@1", "conversion.*@1", "origin.*@1", "traction.time@1"] },
+    { "when": "scores.growth@2", "needs": ["playbook.*@2", "conversion.*@2", "origin.*@2"] },
+    { "when": "scores.entry@1", "needs": ["rivals.*@1", "category.*@1"] },
+    { "when": "scores.entry@2", "needs": ["rivals.*@2", "category.*@2", "direction_verdict.verdict@2"] },
+    { "when": "scores.playbook@1", "needs": ["playbook.*@1", "team.*@1", "deps.*@1"] },
+    { "when": "scores.playbook@2", "needs": ["playbook.*@2", "team.*@2", "deps.*@2"] },
+    { "when": "scores.build@1", "needs": ["build.*@1", "product.*@1"] },
+    { "when": "scores.build@2", "needs": ["build.*@2", "product.*@2", "build_time.estimate@2"] },
+
+    { "when": "origin.launch@1", "needs": ["timeline_data.registered@1", "timeline_data.first_seen@1"] },
+    { "when": "origin.cold_start@1", "needs": ["timeline_data.first_mentions@1"] },
+    { "when": "origin.migration@2", "needs": ["timeline_data.registered@1", "traffic.visits@1"] },
+    { "when": "team.channels@1", "needs": ["social.founder_accounts@1"] },
+    { "when": "team.shape@1", "needs": ["team_data.headcount@1", "team_data.distribution@1"] },
+    { "when": "team.unfair_edge@1", "needs": ["team.channels@1", "engine.primary@1", "traffic.channels@1"] },
+    { "when": "usage.persistence@1", "needs": ["usage.evidence@1"] },
+    { "when": "pricing.vs_rivals@1", "needs": ["rivals.list@1", "pricing.plans@1"] },
+    { "when": "revenue_claims.lines@1", "needs": ["pricing.plans@1"] },
+    { "when": "playbook.search_read@1", "needs": ["traffic.channels@1", "search.overview@1"] },
+    { "when": "playbook.search_read@2", "needs": ["search.rankings@1", "search.backlinks@1"] },
+    { "when": "playbook.paid_read@1", "needs": ["ads.libraries@1"] },
+    { "when": "playbook.clusters_read@2", "needs": ["search.clusters@1"] },
+    { "when": "playbook.ai_channel@2", "needs": ["traffic.channels@1"] },
+    { "when": "playbook.direct_source@2", "needs": ["traffic.channels@1"] },
+    { "when": "playbook.failed@2", "needs": ["ads.libraries@1"] },
+    { "when": "playbook.verified_at@2", "needs": ["playbook.search_read@2", "playbook.paid_read@2", "playbook.content@2"] },
+    { "when": "conversion.path@1", "needs": ["pricing.visibility@1"] },
+    { "when": "conversion.intent_match@2", "needs": ["search.overview@1", "ads.libraries@1"] },
+    { "when": "product.diff@2", "needs": ["rivals.list@1", "product.core@2"] },
+    { "when": "build.scope@1", "needs": ["product.core@1"] },
+    { "when": "build.off_the_shelf@1", "needs": ["build.scope@1"] },
+    { "when": "build.backend@2", "needs": ["stack.fingerprint@1"] },
+    { "when": "rivals.why_switch@2", "needs": ["rivals.list@2"] },
+    { "when": "rivals.tradeoffs@2", "needs": ["rivals.list@2"] },
+    { "when": "deps.rule_changes@1", "needs": ["traffic.channels@1"] },
+    { "when": "deps.key_person@2", "needs": ["team.channels@1"] },
+    { "when": "directions.candidates@2", "needs": ["rivals.list@1", "audience.job@1", "usage.evidence@1"] },
+    { "when": "directions.check@2", "needs": ["directions.candidates@2", "demand_terms.volume@1"] },
+    { "when": "hands_on.core_flow@2", "needs": ["audience.job@1", "product.core@1"] },
+    { "when": "hands_on.barriers@2", "needs": ["hands_on.core_flow@2"] }
+  ],
+  "context": [
+    { "when": "usage.evidence@1", "uses": ["store.metrics@1", "reviews_data.ratings@1", "social.mentions@1"] },
+    { "when": "usage.voices@1", "uses": ["store.metrics@1", "reviews_data.ratings@1", "social.mentions@1"] },
+    { "when": "pricing.plans@1", "uses": ["store.pricing@1"] },
+    { "when": "product.cadence@1", "uses": ["store.versions@1"] },
+    { "when": "rivals.list@1", "uses": ["peers.similar@1"] },
+    { "when": "playbook.content@2", "uses": ["social.company_accounts@1"] },
+    { "when": "playbook.failed@2", "uses": ["social.company_accounts@1"] },
+    { "when": "top_dependency.fact@1", "uses": ["team.channels@1"] },
+    { "when": "team.shape@1", "uses": ["product.cadence@1"] },
+    { "when": "directions.candidates@2", "uses": ["category.why_now@1", "audience.payer@1"] },
+    { "when": "conversion.path@1", "uses": ["hands_on.core_flow@2"] },
+    { "when": "pricing.free_boundary@1", "uses": ["hands_on.core_flow@2"] }
+  ],
+  "views": {
+    "one-pager": {
+      "title": "One-page conclusion",
+      "needs": ["traffic.visits@1", "engine.primary@1", "revenue.fact@1", "traction.time@1", "top_dependency.fact@1", "build_time.estimate@1", "team_data.headcount@1", "team.funding@1"]
+    },
+    "chapter-overview": { "title": "Product and team", "needs": ["origin.*@2", "team.*@2"] },
+    "chapter-demand": { "title": "Users and revenue", "needs": ["audience.*@2", "usage.*@2", "pricing.*@2", "revenue_claims.*@2", "revenue.*@2"] },
+    "chapter-growth": { "title": "Growth", "needs": ["traffic.visits@1", "traffic.channels@1", "traffic.geo_device@1", "playbook.*@2", "conversion.*@2", "engine.*@2", "traction.time@1"] },
+    "chapter-entry": { "title": "Market and competition", "needs": ["category.*@2", "rivals.*@2", "traffic.rivals@1"] },
+    "chapter-playbook": { "title": "Lessons and opportunities", "needs": ["deps.*@2", "playbook.*@2", "team.unfair_edge@2", "directions.*@2", "direction_verdict.verdict@2"] },
+    "chapter-build": { "title": "Build a first version", "needs": ["product.*@2", "hands_on.*@2", "build.*@2", "build_time.estimate@2"] },
+    "scorecard": { "title": "Scorecard", "needs": ["scores.*@2"] },
+    "community-admission": {
+      "title": "Admission to the community library",
+      "sameAs": "full",
+      "note": "Whether the hands-on test counts and how deep each unit goes by default are still open."
+    }
+  },
+  "capabilities": {
+    "who-built-it": { "title": "Who built it", "needs": ["team.*@2", "origin.launch@1"] },
+    "how-much-it-makes": { "title": "How much it makes", "needs": ["revenue.fact@2", "revenue_claims.*@2", "pricing.plans@1"] },
+    "how-it-grew": { "title": "How it grew", "needs": ["playbook.*@2", "engine.primary@2", "traction.time@1", "origin.cold_start@2"] },
+    "how-big-is-demand": { "title": "How big the demand is", "needs": ["usage.*@2", "audience.job@1", "demand_terms.volume@1"] },
+    "is-there-room": { "title": "Is there room to enter", "needs": ["rivals.*@2", "directions.*@2", "direction_verdict.verdict@2", "category.why_now@1"] },
+    "how-long-to-build": { "title": "How long it takes to build one", "needs": ["build.*@2", "product.*@2", "build_time.estimate@2"], "optional": ["hands_on.*@2"] },
+    "what-it-depends-on": { "title": "What it depends on", "needs": ["deps.*@2", "top_dependency.fact@2"] },
+    "how-it-converts": { "title": "How it turns visitors into customers", "needs": ["conversion.*@2", "pricing.visibility@2", "pricing.free_boundary@2"], "optional": ["hands_on.*@2"] }
+  },
+  "presets": {
+    "find-a-direction": {
+      "title": "Find a direction",
+      "deep": ["usage", "playbook", "revenue_claims", "rivals", "directions", "build"],
+      "needs": ["direction_verdict.verdict@2"],
+      "include": ["one-pager"],
+      "rest": 1
+    },
+    "learn-growth": {
+      "title": "Learn how it grew",
+      "deep": ["playbook", "conversion", "deps", "origin"],
+      "needs": ["engine.primary@2"],
+      "include": ["one-pager"],
+      "rest": 1
+    },
+    "build-one": {
+      "title": "Build one like it",
+      "deep": ["product", "hands_on", "build", "pricing", "conversion"],
+      "needs": ["build_time.estimate@2"],
+      "include": ["one-pager"],
+      "rest": 1
+    },
+    "due-diligence": {
+      "title": "Due diligence",
+      "deep": ["origin", "revenue_claims", "deps", "team", "usage"],
+      "needs": ["revenue.fact@2", "top_dependency.fact@2"],
+      "include": ["one-pager"],
+      "rest": 1
+    },
+    "full": {
+      "title": "Full teardown",
+      "deep": ["origin", "team", "audience", "usage", "pricing", "revenue_claims", "playbook", "conversion", "product", "build", "rivals", "category", "deps", "directions", "hands_on"],
+      "needs": ["revenue.fact@2", "engine.primary@2", "engine.site_type@2", "top_dependency.fact@2", "build_time.estimate@2", "direction_verdict.verdict@2", "scores.*@2", "traction.time@1"],
+      "include": ["one-pager", "chapter-overview", "chapter-demand", "chapter-growth", "chapter-entry", "chapter-playbook", "chapter-build", "scorecard"]
+    }
+  }
+}
