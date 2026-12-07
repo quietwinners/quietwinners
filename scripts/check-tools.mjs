@@ -18,6 +18,7 @@ import {
   allNames,
   buildContract,
   isPlaceholder,
+  keywordPaths,
   loadContract,
   propertyPaths,
   registryIds,
@@ -48,7 +49,10 @@ problems.forEach(fail);
 
 const TOOL_NAME = new RegExp(`^(${TOOL_VERBS.join('|')})(_[a-z]+)+$`);
 const CALLERS = new Set(['main', 'worker', 'any']);
-const ROOT_FORBIDDEN = ['oneOf', 'anyOf', 'allOf', 'not', 'if', 'then', 'else', '$ref'];
+// Input schemas stay plain: no combinators or conditionals at any depth, counting what a $ref
+// pulls in. Clients turn tool inputs into the narrower schema dialects their models accept, and a
+// client that cannot convert one may drop the whole tool. Output schemas may use them.
+const INPUT_FORBIDDEN = ['oneOf', 'anyOf', 'allOf', 'not', 'if', 'then', 'else', 'dependentSchemas'];
 const HINTS = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'];
 const codes = {
   errors: new Set(Object.keys(c.messages.errors)),
@@ -75,9 +79,12 @@ for (const name of c.index.tools) {
 
   const input = src.input ?? {};
   if (input.type !== 'object') fail(`${where}: input must be an object schema`);
-  for (const k of ROOT_FORBIDDEN) if (k in input) fail(`${where}: input must not use "${k}" at the top level; some clients reject it`);
+  if ('$ref' in input) fail(`${where}: input must not be a "$ref" at the top level; some clients reject it`);
   if (input.additionalProperties !== false) fail(`${where}: input must set "additionalProperties": false`);
   const resolved = resolveRefs(JSON.parse(JSON.stringify(input)), c.shared.$defs, [], where);
+  for (const { keyword, path } of keywordPaths(resolved, INPUT_FORBIDDEN)) {
+    fail(`${where}: input must not use "${keyword}" ${path ? `at ${path}` : 'at the top level'} (counting what a $ref pulls in); some clients reject it`);
+  }
   for (const path of propertyPaths(resolved)) {
     const leaf = path.split('.').pop();
     if (leaf === 'limit') {

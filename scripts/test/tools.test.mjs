@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { keywordPaths } from '../lib/contract.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // These tests also run inside git hooks (the pre-commit hook runs npm run check). A hook exports
@@ -275,8 +276,9 @@ test('a tool listed in the index without a file fails', () => {
   assert.match(out(r), /tools\/get_nothing\.json is missing/);
 });
 
-test('slow tools can answer pending, and no input schema has a top-level combinator', () => {
+test('slow tools can answer pending, and no input schema uses a combinator at any depth', () => {
   const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'tools.json'), 'utf8'));
+  const combinators = ['oneOf', 'anyOf', 'allOf', 'not', 'if', 'then', 'else', 'dependentSchemas'];
   for (const { definition: d, contract: k } of contract.tools) {
     assert.equal(d.outputSchema.type, 'object', d.name);
     if (k.slow) {
@@ -284,7 +286,38 @@ test('slow tools can answer pending, and no input schema has a top-level combina
       const pending = d.outputSchema.oneOf.find((b) => b.properties.status.const === 'pending');
       assert.deepEqual(pending.required, ['status', 'task_id', 'retry_after_seconds']);
     }
-    for (const key of ['oneOf', 'anyOf', 'allOf']) assert.ok(!(key in d.inputSchema), `${d.name} input uses ${key}`);
+    assert.deepEqual(keywordPaths(d.inputSchema, combinators), [], `${d.name} input uses a combinator`);
   }
   assert.ok(contract.schemas.error.properties.error.properties.code.enum.includes('PLAN_CAP_REACHED'));
+});
+
+test('an input schema cannot use a combinator deep inside', () => {
+  const dir = copy();
+  editJson(dir, 'tools/query_data_source.json', (t) => {
+    t.input.properties.items.items.properties.platform.not = { const: 'x' };
+  });
+  const r = run(dir, 'check-tools.mjs');
+  assert.equal(r.status, 1);
+  assert.match(out(r), /tools\/query_data_source\.json: input must not use "not" at items\[\]\.platform/);
+});
+
+test('an input schema cannot pull in a combinator through a $ref', () => {
+  const dir = copy();
+  editJson(dir, 'tools/shared.json', (s) => {
+    s.$defs.site = { anyOf: [s.$defs.site, { type: 'null' }] };
+  });
+  const r = run(dir, 'check-tools.mjs');
+  assert.equal(r.status, 1);
+  assert.match(out(r), /tools\/plan_teardown\.json: input must not use "anyOf" at site/);
+});
+
+test('the combinator search reads keywords, not property names or enum values', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      not: { type: 'string', enum: ['anyOf'] },
+      list: { type: 'array', items: { type: 'object', properties: { pick: { oneOf: [{ type: 'string' }] } } } },
+    },
+  };
+  assert.deepEqual(keywordPaths(schema, ['oneOf', 'anyOf', 'not']), [{ keyword: 'oneOf', path: 'list[].pick' }]);
 });

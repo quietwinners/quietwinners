@@ -219,6 +219,29 @@ export function propertyPaths(schema, prefix = '') {
   return out;
 }
 
+// Every place in a schema where one of `keywords` is used, at any depth, as { keyword, path } with
+// paths in the style of propertyPaths ("" is the root, "[]" an array item, ".*" any other key).
+// Only schema positions are searched: property names, and the values of enum, const, default and
+// examples, are data rather than keywords.
+export function keywordPaths(schema, keywords, path = '') {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return [];
+  const found = keywords.filter((k) => k in schema).map((keyword) => ({ keyword, path }));
+  const under = (name) => (path ? `${path}.${name}` : name);
+  for (const [k, v] of Object.entries(schema)) {
+    if (!v || typeof v !== 'object') continue;
+    if (['properties', 'patternProperties', '$defs', 'dependentSchemas'].includes(k)) {
+      for (const [name, sub] of Object.entries(v)) found.push(...keywordPaths(sub, keywords, under(name)));
+    } else if (['items', 'prefixItems', 'contains', 'unevaluatedItems'].includes(k)) {
+      for (const sub of Array.isArray(v) ? v : [v]) found.push(...keywordPaths(sub, keywords, `${path}[]`));
+    } else if (['additionalProperties', 'propertyNames', 'unevaluatedProperties'].includes(k)) {
+      found.push(...keywordPaths(v, keywords, under('*')));
+    } else if (['allOf', 'anyOf', 'oneOf', 'not', 'if', 'then', 'else'].includes(k)) {
+      for (const sub of Array.isArray(v) ? v : [v]) found.push(...keywordPaths(sub, keywords, path));
+    }
+  }
+  return found;
+}
+
 // The schema node for a property path made by propertyPaths.
 export function nodeAt(schema, path) {
   let node = schema;
