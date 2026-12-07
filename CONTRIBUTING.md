@@ -44,4 +44,4 @@ Thanks for your interest in contributing to Quiet Winners.
 - `npm run check-text`: list every piece of tool, skill and plugin wording that is still missing.
 - `npm run report`: regenerate `docs/registry-report.md`.
 
-Requires Node.js 20 or later. There are no dependencies to install.
+Requires Node.js 22 or later. There are no dependencies to install.
