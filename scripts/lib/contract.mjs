@@ -137,6 +137,7 @@ export function registryIds(registry) {
       return q.fetch_mode === 'on_demand' || Array.isArray(q.override_params);
     }),
     params: Object.keys(registry.params ?? {}),
+    blocks: Object.keys(registry.blocks ?? {}),
     allPresets: Object.keys(registry.presets),
   };
 }

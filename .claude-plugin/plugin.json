@@ -1,7 +1,7 @@
 {
   "name": "quietwinners",
   "version": "0.1.0",
-  "description": "TODO",
+  "description": "Research how fast-growing websites grow, make money, and can be built with the Quiet Winners MCP server. Includes two skills (teardown and leaderboard), two subagents (researcher and writer), and three commands (/quietwinners:qw-teardown, /quietwinners:qw-site, /quietwinners:qw-board).",
   "author": { "name": "Quiet Winners", "url": "https://quietwinners.com" },
   "homepage": "https://quietwinners.com",
   "privacyPolicyUrl": "https://quietwinners.com/privacy",

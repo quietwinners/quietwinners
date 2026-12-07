@@ -455,6 +455,24 @@ function check(text, ok) {
 }
 if (!presets.has('quick')) fail('presets: a "quick" preset is required');
 if (!reg.views.complete) fail('views: a "complete" view is required');
+
+// ---------------------------------------------------------------- data blocks
+// A data block is drawn from data questions: it is shown once every question in "needs" has been
+// collected, and also shows the questions in "uses" that were.
+for (const [id, b] of Object.entries(reg.blocks ?? {})) {
+  const where = `blocks.${id}`;
+  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id)) fail(`${where}: id must be lowercase words joined by hyphens`);
+  if (!b.title) fail(`${where}: missing title`);
+  const refs = [...(b.needs ?? []), ...(b.uses ?? [])];
+  if (!refs.length) fail(`${where}: needs or uses must name at least one data question`);
+  for (const [i, ref] of refs.entries()) {
+    for (const [qid] of expand(ref, `${where}[${i}]`)) {
+      if (Q.get(qid)?.kind !== 'data') fail(`${where}: ${qid} is not a data question`);
+    }
+  }
+  if (b.note !== undefined && (typeof b.note !== 'string' || !b.note)) fail(`${where}: note must be text`);
+}
+if (!Object.keys(reg.blocks ?? {}).length) fail('blocks: at least one data block is required');
 check('preset quick needs the same questions as the one-page conclusion', same(C('preset:quick'), C('view:one-pager')));
 check('preset quick answers every question at quick level', [...C('preset:quick').values()].every((l) => l === RANK.quick));
 check('preset quick brings no context questions', policies.get('quick') === 'none');

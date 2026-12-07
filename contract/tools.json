@@ -3002,7 +3002,8 @@
           "SOURCE_UNAVAILABLE"
         ],
         "notices": [
-          "CACHED_RESULT"
+          "CACHED_RESULT",
+          "PARTIAL_FAILURE"
         ],
         "hints": [
           "READ_SITE_WHILE_COLLECTING",
@@ -5397,7 +5398,7 @@
                     ]
                   },
                   "title": {
-                    "description": "Short descriptive figure title (hard length limit enforced).",
+                    "description": "Short figure title stating the figure's conclusion, not just its topic (hard length limit enforced).",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 80

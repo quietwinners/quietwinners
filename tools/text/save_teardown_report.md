@@ -114,7 +114,7 @@ Server-rendered data block to embed when `kind` is `data_block`: `traffic-block`
 
 ### figures[].title
 
-Short descriptive figure title (hard length limit enforced).
+Short figure title stating the figure's conclusion, not just its topic (hard length limit enforced).
 
 ### figures[].takeaway
 
