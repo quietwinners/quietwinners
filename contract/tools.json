@@ -1,6 +1,6 @@
 {
   "interface_version": "1.0.0-rc.1",
-  "registry_version": "0.1.0",
+  "registry_version": "1.0.0-rc.1",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -1874,10 +1874,8 @@
               "description": "Teardown preset: `quick` (one-page conclusion with `quick` answers only, lowest cost), `find-a-direction` (default; deep research on user voices, playbook, revenue claims, rivals, entry directions, and build cost), or `full` (all units at `deep`, six chapters, and scorecard, highest cost). Giving only `focus` scopes to the one-page conclusion plus those shortcuts; giving only `units` adds to `find-a-direction`. Do not combine `quick` with `focus` or `units`.",
               "type": "string",
               "enum": [
+                "quick",
                 "find-a-direction",
-                "learn-growth",
-                "build-one",
-                "due-diligence",
                 "full"
               ]
             },
@@ -4648,7 +4646,7 @@
                   "chapter-playbook",
                   "chapter-build",
                   "scorecard",
-                  "community-admission"
+                  "complete"
                 ]
               },
               "minItems": 1,
