@@ -663,7 +663,7 @@
                       },
                       "url": {
                         "type": "string",
-                        "minLength": 1,
+                        "pattern": "^https?://\\S+$",
                         "maxLength": 2048
                       },
                       "quote": {
@@ -3084,7 +3084,7 @@
                   "url": {
                     "description": "Founder's homepage or social profile URL (with `social.founder_accounts` alongside `name`), or the exact page or account URL when correcting an automatic source.",
                     "type": "string",
-                    "minLength": 1,
+                    "pattern": "^https?://\\S+$",
                     "maxLength": 2048
                   },
                   "query": {
@@ -3537,7 +3537,7 @@
                   "url": {
                     "description": "Full URL of the web page where the `quote` appears or the `observation` was made.",
                     "type": "string",
-                    "minLength": 1,
+                    "pattern": "^https?://\\S+$",
                     "maxLength": 2048
                   },
                   "quote": {
@@ -5865,7 +5865,7 @@
                 },
                 "url": {
                   "type": "string",
-                  "minLength": 1,
+                  "pattern": "^https?://\\S+$",
                   "maxLength": 2048
                 },
                 "created_at": {
@@ -6003,7 +6003,7 @@
             },
             "confirm_url": {
               "type": "string",
-              "minLength": 1,
+              "pattern": "^https?://\\S+$",
               "maxLength": 2048
             },
             "expires_at": {
@@ -7128,7 +7128,7 @@
         "properties": {
           "url": {
             "type": "string",
-            "minLength": 1,
+            "pattern": "^https?://\\S+$",
             "maxLength": 2048
           }
         }

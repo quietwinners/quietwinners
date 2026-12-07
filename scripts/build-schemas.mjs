@@ -24,7 +24,7 @@ const QUALIFIER = { type: 'string', enum: ['exact', 'about', 'at_least', 'over',
 const DATE = { type: 'string', pattern: '^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$' };
 const FIELD = {
   text: { type: 'string', minLength: 1, maxLength: 300 },
-  url: { type: 'string', minLength: 1, maxLength: 2048 },
+  url: { type: 'string', pattern: '^https?://\\S+$', maxLength: 2048 },
   host: { type: 'string', minLength: 1, maxLength: 253 },
   date: { $ref: '#/$defs/date' },
   integer: { type: 'integer' },

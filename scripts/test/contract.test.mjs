@@ -96,6 +96,16 @@ test('sub-items carry a status, and revenue data points carry their own claim ty
   assert.deepEqual(points.items.properties.claim_type.enum, ['verified', 'self_reported', 'estimated']);
 });
 
+test('web addresses in answers and tool parameters start with http or https', () => {
+  const answers = json(join(ROOT, 'contract', 'answers.schema.json')).$defs;
+  const patterns = [answers['team.founders'].items.properties.url.pattern, json(join(ROOT, 'tools', 'shared.json')).$defs.url.pattern];
+  for (const pattern of patterns) {
+    const re = new RegExp(pattern);
+    for (const ok of ['https://example.com', 'http://example.com/a?b=c']) assert.ok(re.test(ok), ok);
+    for (const bad of ['N/A', 'example.com', 'https://', 'https://exa mple.com', 'ftp://example.com']) assert.ok(!re.test(bad), bad);
+  }
+});
+
 test('the manifest lists the hash of every contract file', () => {
   const manifest = json(join(ROOT, 'contract', 'manifest.json'));
   assert.ok(Object.keys(manifest.files).length >= 4);

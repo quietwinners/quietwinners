@@ -245,7 +245,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, open
 | `items[].country` | string | no | pattern `^[A-Z]{2}$` | Two-letter uppercase ISO country code (such as US or GB). Used with `search.rankings` and `demand_terms.volume`. |
 | `items[].language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | BCP 47 language tag (such as en or ja). Used with `search.rankings` and `demand_terms.volume`. |
 | `items[].name` | string | no | up to 100 characters | Founder's name (with `social.founder_accounts` alongside `url`), or advertiser name when correcting `ads.libraries`. |
-| `items[].url` | string | no | up to 2048 characters | Founder's homepage or social profile URL (with `social.founder_accounts` alongside `name`), or the exact page or account URL when correcting an automatic source. |
+| `items[].url` | string | no | up to 2048 characters; pattern `^https?://\S+$` | Founder's homepage or social profile URL (with `social.founder_accounts` alongside `name`), or the exact page or account URL when correcting an automatic source. |
 | `items[].query` | string | no | up to 200 characters | Search query string for community mentions. Used with `social.mentions`. |
 | `items[].platform` | one of `reddit`, `x` | no |  | Social platform to search: `reddit` or `x`. Used with `social.mentions`. |
 | `items[].since` | string | no |  | Earliest date in YYYY-MM-DD format to bound the mentions search. Required with `social.mentions`. |
@@ -284,7 +284,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `evidence` | array of object | no | at most 40 items | Batch of verbatim page quotes or hands-on observations to verify and store before or alongside `findings`. Omit when findings only reference existing `evidence_id` values. |
 | `evidence[].ref` | string | yes | pattern `^[A-Za-df-z0-9_-][A-Za-z0-9_-]{0,31}$` | Caller-chosen temporary id unique within this call (such as q1). Reference it from `findings[].evidence` or `findings[].sub_items[].evidence` in the same call; the server assigns permanent `evidence_id` values. |
 | `evidence[].kind` | one of `quote`, `observation` | yes |  | Evidence type: `quote` (verbatim excerpt from a web page, verified by server fetch) or `observation` (hands-on browser test steps, stored without server re-fetch when behind sign-in). |
-| `evidence[].url` | string | yes | up to 2048 characters | Full URL of the web page where the `quote` appears or the `observation` was made. |
+| `evidence[].url` | string | yes | up to 2048 characters; pattern `^https?://\S+$` | Full URL of the web page where the `quote` appears or the `observation` was made. |
 | `evidence[].quote` | string | no | up to 500 characters | **Keep the verbatim text in the source page's original language; never translate it.** Required when `kind` is `quote`; must match text on `url` verbatim or it is rejected (`QUOTE_NOT_FOUND`). Omit for `observation`. |
 | `evidence[].steps` | array of string | no | at most 12 items | Ordered steps taken and outcomes observed during a hands-on browser test. Required when `kind` is `observation`; omit for `quote`. |
 | `evidence[].screenshot` | boolean | no | default false | Set to true on a public page URL to queue a server-side screenshot stored as evidence. Omit or leave false when not needed; do not upload local images. |
