@@ -10,6 +10,10 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// These tests also run inside git hooks (the pre-commit hook runs npm run check). A hook exports
+// GIT_DIR, GIT_INDEX_FILE and friends; child processes get them removed so nothing they run can act
+// on the repository being committed.
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
@@ -21,7 +25,7 @@ function copy() {
   }
   return dir;
 }
-const run = (dir, script, ...args) => spawnSync(process.execPath, [join(dir, 'scripts', script), ...args], { cwd: dir, encoding: 'utf8' });
+const run = (dir, script, ...args) => spawnSync(process.execPath, [join(dir, 'scripts', script), ...args], { cwd: dir, encoding: 'utf8', env: ENV });
 const read = (dir, path) => readFileSync(join(dir, path), 'utf8');
 const write = (dir, path, body) => writeFileSync(join(dir, path), body);
 const edit = (dir, path, fn) => write(dir, path, fn(read(dir, path)));

@@ -183,3 +183,30 @@ test('the copy scripts ignore git variables a hook exports', () => {
   }
   assert.equal(readFileSync(join(other, '.git', 'config'), 'utf8'), before);
 });
+
+// Runs the test files the way a pre-commit hook does, with GIT_INDEX_FILE and GIT_DIR pointing at
+// a stand-in repository, and checks that nothing touched its index or config. The nested run skips
+// this test so it does not start itself again.
+test('the test files leave the repository of a running hook alone', { skip: process.env.HOOK_SAFETY_NESTED === '1' }, () => {
+  const other = temp('hook-repo-');
+  execFileSync('git', ['-C', other, 'init', '-q'], { stdio: 'ignore', env: ENV });
+  const index = join(other, '.git', 'index');
+  writeFileSync(index, 'not a real index\n');
+  const config = join(other, '.git', 'config');
+  const before = { index: readFileSync(index, 'utf8'), config: readFileSync(config, 'utf8') };
+  const files = ['contract.test.mjs', 'tools.test.mjs', 'registry.test.mjs'].map((f) => join(ROOT, 'scripts', 'test', f));
+  // The test runner marks its own child processes with NODE_TEST_CONTEXT; a nested run that sees it
+  // does not run the files, so it is removed along with the git variables.
+  const base = Object.fromEntries(Object.entries(ENV).filter(([k]) => !k.startsWith('NODE_TEST')));
+  const r = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: { ...base, HOOK_SAFETY_NESTED: '1', GIT_DIR: join(other, '.git'), GIT_INDEX_FILE: index, GIT_WORK_TREE: other },
+  });
+  assert.equal(r.status, 0, out(r));
+  const passed = Number(/^# pass (\d+)$/m.exec(r.stdout)?.[1] ?? 0);
+  assert.ok(passed >= 30, `the nested run passed only ${passed} tests`);
+  assert.equal(readFileSync(index, 'utf8'), before.index, 'a test wrote to the index of the hook repository');
+  assert.equal(readFileSync(config, 'utf8'), before.config, 'a test changed the config of the hook repository');
+  assert.equal(spawnSync('git', ['-C', other, 'tag', '-l'], { encoding: 'utf8', env: ENV }).stdout.trim(), '');
+});
