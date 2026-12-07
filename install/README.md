@@ -10,6 +10,7 @@ Quiet Winners works in any agent that can connect to a remote MCP server. The se
 | --- | --- |
 | [Claude Code](claude-code.md) | tools, skills, commands, subagents |
 | [Codex](codex.md) | tools, skills |
+| [Cursor (now Grok Build)](cursor.md) | tools, skills, commands, subagents |
 | [Claude on the web, desktop and mobile](claude-apps.md) | tools, skills, commands |
 
 ## Skills and MCP settings

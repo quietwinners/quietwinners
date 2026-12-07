@@ -271,6 +271,7 @@ function json(file) {
 const plugin = json('.claude-plugin/plugin.json');
 const market = json('.claude-plugin/marketplace.json');
 const cursor = json('.cursor-plugin/plugin.json');
+const cursorMarket = json('.cursor-plugin/marketplace.json');
 const mcpConfig = json('.mcp.json');
 const SEMVER = /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/;
 if (plugin) {
@@ -291,10 +292,18 @@ if (market) {
     if (entry.version && plugin && entry.version !== plugin.version) fail('.claude-plugin/marketplace.json: version differs from plugin.json');
   }
 }
+// Cursor's manifest schemas allow no other keys, so an unknown key or an author url breaks the install.
+const CURSOR_PLUGIN_KEYS = new Set(['name', 'displayName', 'description', 'version', 'author', 'homepage', 'repository', 'license', 'keywords', 'logo', 'publisher', 'category', 'tags', 'minClientVersions', 'rules', 'agents', 'skills', 'commands', 'hooks', 'mcpServers', 'variables']);
 if (cursor) {
   if (cursor.name !== PLUGIN) fail(`.cursor-plugin/plugin.json: name must be "${PLUGIN}"`);
   if (plugin && cursor.version !== plugin.version) fail('.cursor-plugin/plugin.json: version differs from .claude-plugin/plugin.json');
   if (/^TODO\b/.test(cursor.description ?? '')) placeholders.set('.cursor-plugin/plugin.json', 1);
+  for (const k of Object.keys(cursor)) if (!CURSOR_PLUGIN_KEYS.has(k)) fail(`.cursor-plugin/plugin.json: Cursor does not accept the key "${k}"`);
+  for (const k of Object.keys(cursor.author ?? {})) if (!['name', 'email'].includes(k)) fail(`.cursor-plugin/plugin.json: author takes only name and email, not "${k}"`);
+  // Cursor looks for mcp.json, not .mcp.json, so the server is written into the manifest itself.
+  const server = cursor.mcpServers?.[SERVER];
+  if (!server) fail(`.cursor-plugin/plugin.json: mcpServers must name the "${SERVER}" server`);
+  else if (server.url !== index.server?.url) fail(`.cursor-plugin/plugin.json: the ${SERVER} url must be ${index.server?.url} (tools/index.json)`);
 }
 if (mcpConfig) {
   const server = mcpConfig.mcpServers?.[SERVER];
@@ -303,6 +312,13 @@ if (mcpConfig) {
     if (server.type !== 'http') fail('.mcp.json: the server type must be "http"');
     if (server.url !== index.server?.url) fail(`.mcp.json: url must be ${index.server?.url} (tools/index.json)`);
   }
+}
+if (cursorMarket) {
+  for (const k of Object.keys(cursorMarket)) if (!['name', 'owner', 'metadata', 'plugins'].includes(k)) fail(`.cursor-plugin/marketplace.json: Cursor does not accept the key "${k}"`);
+  if (!cursorMarket.name || !cursorMarket.owner?.name || !cursorMarket.metadata?.description) fail('.cursor-plugin/marketplace.json: needs "name", "owner.name" and "metadata.description"');
+  const entry = (cursorMarket.plugins ?? []).find((p) => p.name === PLUGIN);
+  if (!entry) fail(`.cursor-plugin/marketplace.json: no plugin entry named "${PLUGIN}"`);
+  else if (entry.source !== './') fail('.cursor-plugin/marketplace.json: the plugin source must be "./" (this repository is the plugin)');
 }
 if (!/^https:\/\//.test(index.server?.url ?? '')) fail('tools/index.json: server.url must be an https URL');
 

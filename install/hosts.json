@@ -216,6 +216,75 @@
       ]
     },
     {
+      "id": "cursor",
+      "name": "Cursor (now Grok Build)",
+      "tier": 1,
+      "summary": "Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, both skills, the slash commands and the subagents.",
+      "gets": [
+        "tools",
+        "skills",
+        "commands",
+        "subagents"
+      ],
+      "install": [
+        {
+          "text": "Clone the plugin into Cursor's folder for local plugins, then run Developer: Reload Window from the command palette:",
+          "lang": "bash",
+          "code": [
+            "git clone {{repo_url}} ~/.cursor/plugins/local/{{plugin}}"
+          ]
+        },
+        {
+          "text": "Or import this repository as a marketplace: run Open Customize from the command palette, go to Plugins, choose Browse Marketplace, then Add Marketplace and Import from GitHub. Paste {{repo_url}}, keep the scope on User, and add the Quiet Winners plugin for yourself."
+        },
+        {
+          "text": "To use only the tools, open this link to add the MCP server:",
+          "lang": "text",
+          "code": [
+            "https://cursor.com/link/mcp/install?name={{server_name}}&config={{server_config_base64}}"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "The server shows Needs Authentication in Cursor's MCP settings. Choose Authenticate and sign in in your browser."
+        }
+      ],
+      "update": [
+        {
+          "text": "If you cloned the plugin, pull the latest version, then reload the window:",
+          "lang": "bash",
+          "code": [
+            "git -C ~/.cursor/plugins/local/{{plugin}} pull"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "If you cloned the plugin, delete its folder, then reload the window:",
+          "lang": "bash",
+          "code": [
+            "rm -r ~/.cursor/plugins/local/{{plugin}}"
+          ]
+        }
+      ],
+      "notes": [
+        "Cursor is now called Grok Build. The plugin files, the marketplace and the install links still use the Cursor name.",
+        "Plugin commands appear while Settings > Agents > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs is on, which is the default.",
+        "A marketplace imported from GitHub may not pick up new versions yet; the cloned copy updates with git pull."
+      ],
+      "docs": [
+        {
+          "title": "Plugins",
+          "url": "https://docs.grok.com/build/agents-window/plugins"
+        },
+        {
+          "title": "MCP",
+          "url": "https://docs.grok.com/build/agents-window/mcp"
+        }
+      ]
+    },
+    {
       "id": "claude-apps",
       "name": "Claude on the web, desktop and mobile",
       "tier": 1,

@@ -1,0 +1,63 @@
+# Cursor (now Grok Build)
+
+<!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
+
+Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, both skills, the slash commands and the subagents.
+
+## What you get
+
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups and teardown plans.
+- The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
+- Three slash commands: qw-teardown, qw-site and qw-board.
+- The research and writing subagents the teardown skill hands work to.
+
+## Install
+
+Clone the plugin into Cursor's folder for local plugins, then run Developer: Reload Window from the command palette:
+
+```bash
+git clone https://github.com/quietwinners/quietwinners ~/.cursor/plugins/local/quietwinners
+```
+
+Or import this repository as a marketplace: run Open Customize from the command palette, go to Plugins, choose Browse Marketplace, then Add Marketplace and Import from GitHub. Paste https://github.com/quietwinners/quietwinners, keep the scope on User, and add the Quiet Winners plugin for yourself.
+
+To use only the tools, open this link to add the MCP server:
+
+```text
+https://cursor.com/link/mcp/install?name=quietwinners&config=eyJ1cmwiOiJodHRwczovL21jcC5xdWlldHdpbm5lcnMuY29tL21jcCJ9
+```
+
+## Sign in
+
+The server shows Needs Authentication in Cursor's MCP settings. Choose Authenticate and sign in in your browser.
+
+## Update
+
+If you cloned the plugin, pull the latest version, then reload the window:
+
+```bash
+git -C ~/.cursor/plugins/local/quietwinners pull
+```
+
+## Remove
+
+If you cloned the plugin, delete its folder, then reload the window:
+
+```bash
+rm -r ~/.cursor/plugins/local/quietwinners
+```
+
+## Check that it works
+
+Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
+
+## Good to know
+
+- Cursor is now called Grok Build. The plugin files, the marketplace and the install links still use the Cursor name.
+- Plugin commands appear while Settings > Agents > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs is on, which is the default.
+- A marketplace imported from GitHub may not pick up new versions yet; the cloned copy updates with git pull.
+
+## Official documentation
+
+- [Plugins](https://docs.grok.com/build/agents-window/plugins)
+- [MCP](https://docs.grok.com/build/agents-window/mcp)

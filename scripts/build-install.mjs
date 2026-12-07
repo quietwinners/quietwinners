@@ -4,6 +4,7 @@
 //   server_name, server_url  from tools/index.json
 //   plugin, version, repo_url  from .claude-plugin/plugin.json (repo is the owner/name part of repo_url)
 //   marketplace  from .claude-plugin/marketplace.json
+//   server_config_base64  the server's {"url": ...} config, base64-encoded for one-click install links
 // Usage: node scripts/build-install.mjs [--check]
 //   --check  fail if a guide is missing or out of date, instead of writing it
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -31,6 +32,7 @@ const VALUES = {
   repo_url: plugin.repository,
   repo: repoMatch?.[1],
   marketplace: market.name,
+  server_config_base64: encodeURIComponent(Buffer.from(JSON.stringify({ url: index.server?.url })).toString('base64')),
 };
 
 const data = json('install/hosts.json');
@@ -41,13 +43,16 @@ const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
 // Replaces {{name}} with its value; an unknown name is a problem, not an empty string.
 function fill(text, where) {
-  return text.replace(/\{\{([a-z_]+)\}\}/g, (whole, name) => {
+  const out = text.replace(/\{\{([a-z0-9_]+)\}\}/g, (whole, name) => {
     if (!(name in VALUES) || VALUES[name] === undefined) {
       fail(`${where}: unknown value {{${name}}}`);
       return whole;
     }
     return VALUES[name];
   });
+  // Anything still written as {{...}} was never a value name, so it would reach the reader as is.
+  if (/\{\{.*?\}\}/.test(out) && !problems.some((p) => p.startsWith(where))) fail(`${where}: "${/\{\{.*?\}\}/.exec(out)[0]}" is not a value name`);
+  return out;
 }
 
 // One step: a sentence, then a code block when the step has one.

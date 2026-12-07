@@ -58,6 +58,11 @@ for (const [name, mutate, pattern] of [
   ['a marketplace entry that does not point at this repository', (d) => editJson(d, '.claude-plugin/marketplace.json', (m) => { m.plugins[0].source = './plugin'; }), /the plugin source must be "\.\/"/],
   ['a plugin without a privacy policy link', (d) => editJson(d, '.claude-plugin/plugin.json', (m) => { delete m.privacyPolicyUrl; }), /missing "privacyPolicyUrl"/],
   ['a marketplace without a description', (d) => editJson(d, '.claude-plugin/marketplace.json', (m) => { delete m.description; }), /needs "name", "owner\.name" and "description"/],
+  ['a Cursor manifest with an author url', (d) => editJson(d, '.cursor-plugin/plugin.json', (m) => { m.author.url = 'https://example.com'; }), /author takes only name and email, not "url"/],
+  ['a Cursor manifest with a key Cursor does not accept', (d) => editJson(d, '.cursor-plugin/plugin.json', (m) => { m.privacyPolicyUrl = 'https://example.com/privacy'; }), /Cursor does not accept the key "privacyPolicyUrl"/],
+  ['a Cursor MCP address that differs from the contract', (d) => editJson(d, '.cursor-plugin/plugin.json', (m) => { m.mcpServers.quietwinners.url = 'https://example.com/mcp'; }), /the quietwinners url must be/],
+  ['a missing Cursor marketplace', (d) => rmSync(join(d, '.cursor-plugin', 'marketplace.json')), /\.cursor-plugin\/marketplace\.json: missing/],
+  ['a Cursor marketplace with its description at the top level', (d) => editJson(d, '.cursor-plugin/marketplace.json', (m) => { m.description = m.metadata.description; delete m.metadata; }), /Cursor does not accept the key "description"/],
   ['plugin versions that differ', (d) => editJson(d, '.cursor-plugin/plugin.json', (m) => { m.version = '9.9.9'; }), /version differs from \.claude-plugin\/plugin\.json/],
 ]) {
   test(`the check rejects ${name}`, () => {

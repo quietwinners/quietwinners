@@ -68,25 +68,53 @@ Sign in with your [Quiet Winners](https://quietwinners.com) account when prompte
 
 ### Claude Code
 
-<!-- install: Claude Code -->
+```text
+/plugin install quietwinners --marketplace quietwinners/quietwinners
+```
+
+Needs Claude Code 2.1.275 or later. Other ways to install, and how to sign in and update: [install/claude-code.md](install/claude-code.md).
 
 ### Cursor
 
-<!-- install: Cursor -->
+```bash
+git clone https://github.com/quietwinners/quietwinners ~/.cursor/plugins/local/quietwinners
+```
+
+Then run Developer: Reload Window. Cursor is now called Grok Build. Other ways to install: [install/cursor.md](install/cursor.md).
 
 ### Codex
 
-<!-- install: Codex -->
+```bash
+codex plugin marketplace add quietwinners/quietwinners
+codex plugin add quietwinners@quietwinners
+```
+
+Then start a new session. Details: [install/codex.md](install/codex.md).
 
 ### Other Agent Skills clients
 
-<!-- install: npx skills -->
+```bash
+npx skills add quietwinners/quietwinners
+```
+
+Then add the MCP server in your agent's settings. Guides for OpenCode, Gemini CLI, VS Code, Antigravity and more: [install/README.md](install/README.md).
 
 ### Manual MCP configuration (and ChatGPT)
 
 Connect your MCP client to `https://mcp.quietwinners.com/mcp`. Clients connected without the skills installed (including ChatGPT) can use the query tools only.
 
-<!-- install: manual MCP -->
+```json
+{
+  "mcpServers": {
+    "quietwinners": {
+      "type": "http",
+      "url": "https://mcp.quietwinners.com/mcp"
+    }
+  }
+}
+```
+
+The exact format differs by client; see [install/README.md](install/README.md). For ChatGPT, see [install/chatgpt.md](install/chatgpt.md).
 
 For full tool definitions, parameters, and error codes, see [docs/tools.md](docs/tools.md).
 

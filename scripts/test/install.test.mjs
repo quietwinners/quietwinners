@@ -60,6 +60,7 @@ test('the server address in every guide comes from tools/index.json', () => {
 
 for (const [name, mutate, pattern] of [
   ['an unknown value in a command', (h) => { h.hosts[0].install[0].code[0] = 'add {{server_address}}'; }, /unknown value \{\{server_address\}\}/],
+  ['a placeholder that is not a value name', (h) => { h.hosts[0].install[0].code[0] = 'add {{Server-URL}}'; }, /"\{\{Server-URL\}\}" is not a value name/],
   ['an unknown part in what the user gets', (h) => { h.hosts[0].gets.push('hooks'); }, /unknown part "hooks"/],
   ['a host without a link to its own documentation', (h) => { h.hosts[0].docs = []; }, /needs at least one link to the host's own documentation/],
   ['a documentation link that is not https', (h) => { h.hosts[0].docs[0].url = 'http://example.com'; }, /each docs entry needs a title and an https URL/],
