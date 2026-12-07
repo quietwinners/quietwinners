@@ -46,7 +46,7 @@ test('the repository as committed passes', () => {
 for (const [name, mutate, pattern] of [
   ['a missing skill', (d) => rmSync(join(d, 'skills', 'quietwinners-board'), { recursive: true }), /quietwinners-board: missing/],
   ['a skill whose name does not match its folder', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('name: quietwinners-teardown', 'name: teardown')), /front matter name must be "quietwinners-teardown"/],
-  ['a description over 400 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('description: TODO', `description: ${'x'.repeat(401)}`)), /over the limit of 400/],
+  ['a description over 400 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace(/^description: .*$/m, `description: ${'x'.repeat(401)}`)), /over the limit of 400/],
   ['a main file over 5,000 tokens', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\n${'word '.repeat(4000)}\n`), /over the limit of 5000/],
   ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to skills\/quietwinners-teardown\/references\/notes\.md, which does not exist/],
   ['a tool that does not exist', (d) => edit(d, 'skills/quietwinners-board/SKILL.md', (s) => `${s}\nCall \`get_site_data\`.\n`), /"get_site_data" is not a tool/],
@@ -97,7 +97,11 @@ test('a method file without a section for one of its questions warns, and fails 
 
 test('--strict fails while placeholders are left, and passes once they are filled', () => {
   const dir = copy();
-  assert.equal(check(dir, '--strict').status, 1);
+  // Leave one placeholder whatever the state of the repository, so the first half tests something.
+  edit(dir, 'commands/qw-site.md', (s) => `${s}\nTODO: one more line.\n`);
+  const before = check(dir, '--strict');
+  assert.equal(before.status, 1);
+  assert.match(before.out, /placeholder\(s\) left/);
   // Fill every placeholder and write stub method files with every section.
   const reg = JSON.parse(read(dir, 'registry/registry.json'));
   const files = new Map();
