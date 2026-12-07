@@ -20,6 +20,9 @@ const STRICT = process.argv.includes('--strict');
 const LIST_MISSING = process.argv.includes('--missing');
 
 const LIMITS = { skillTokens: 5000, skillTokensWarn: 4500, description: 400 };
+// Reference files have soft targets: going over only warns. Every research subagent reads the files
+// it is given in full, so growth costs the user's quota on every teardown.
+const REFERENCE_TARGETS = { default: 5000, 'judgment.md': 7000, 'writing.md': 7000 };
 const PLUGIN = 'quietwinners';
 const SKILLS_DIR = 'skills';
 const TEARDOWN = 'skills/quietwinners-teardown';
@@ -165,6 +168,17 @@ for (const name of skillDirs) {
   if (t > LIMITS.skillTokens) fail(`${file}: about ${t} tokens, over the limit of ${LIMITS.skillTokens}`);
   else if (t > LIMITS.skillTokensWarn) warn(`${file}: about ${t} tokens, close to the limit of ${LIMITS.skillTokens}`);
 }
+// The teardown skill tells the agent which skill_version to send, so it must match the plugin version.
+{
+  const file = `${TEARDOWN}/SKILL.md`;
+  const version = exists('.claude-plugin/plugin.json') ? JSON.parse(read('.claude-plugin/plugin.json')).version : undefined;
+  if (exists(file) && version) {
+    const text = read(file);
+    const named = [...text.matchAll(/`(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)`/g)].map((m) => m[1]);
+    if (!named.includes(version)) fail(`${file}: must state the skill version ${version}, the version in .claude-plugin/plugin.json`);
+    for (const v of new Set(named)) if (v !== version) fail(`${file}: mentions version ${v}, but the plugin version is ${version}`);
+  }
+}
 const skillFiles = walk(SKILLS_DIR);
 for (const file of skillFiles) {
   const text = read(file);
@@ -193,6 +207,12 @@ if (missingFiles.size) {
   fail(`${missingFiles.size} method file(s) missing: ${[...missingFiles.keys()].map((f) => f.slice(TEARDOWN.length + 1)).join(', ')}`);
 }
 for (const [file, ids] of missingSections) fail(`${file}: no section for ${ids.join(', ')}`);
+for (const file of walk(`${TEARDOWN}/references`)) {
+  const name = file.slice(`${TEARDOWN}/references/`.length);
+  const target = REFERENCE_TARGETS[name] ?? REFERENCE_TARGETS.default;
+  const t = tokens(read(file));
+  if (t > target) warn(`${file}: about ${t} tokens, over the target of ${target}; trim it before adding more`);
+}
 
 // A second-level heading shaped like a question id must name a question of a unit that uses the
 // file, so a misspelt id cannot pass for a section. Other second-level headings (shared rules) are

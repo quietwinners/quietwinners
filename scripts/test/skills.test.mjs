@@ -88,6 +88,24 @@ test('answer values that look like tool names are allowed', () => {
   assert.equal(r.status, 0, r.out);
 });
 
+test('the skill version must match the plugin version', () => {
+  const dir = copy();
+  edit(dir, `${TEARDOWN}/SKILL.md`, (s) => s.replace('`0.1.0`', '`0.2.0`'));
+  const r = check(dir);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /mentions version 0\.2\.0, but the plugin version is 0\.1\.0/);
+  edit(dir, `${TEARDOWN}/SKILL.md`, (s) => s.replaceAll('`0.1.0`', '`0.2.0`'));
+  assert.match(check(dir).out, /must state the skill version 0\.1\.0/);
+});
+
+test('a reference file over its length target warns without failing', () => {
+  const dir = copy();
+  edit(dir, `${TEARDOWN}/references/pricing.md`, (s) => `${s}\n${'More detail. '.repeat(3000)}\n`);
+  const r = check(dir);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /warning: .*pricing\.md: about \d+ tokens, over the target of 5000/);
+});
+
 test('a method file without a section for one of its questions fails', () => {
   const dir = copy();
   const body = ['# Pricing', '', ...['plans', 'free_boundary', 'visibility', 'vs_rivals'].map((q) => `## pricing.${q}\n\nText.\n`)].join('\n');
