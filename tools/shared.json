@@ -43,6 +43,15 @@
       "minLength": 1,
       "maxLength": 64
     },
+    "hosted_price_range": {
+      "type": "object",
+      "properties": {
+        "period": { "type": "string", "enum": ["off_peak", "peak"] },
+        "low_credits": { "$ref": "#/$defs/credits" },
+        "high_credits": { "$ref": "#/$defs/credits" }
+      },
+      "required": ["period", "low_credits", "high_credits"]
+    },
     "evidence_id": {
       "type": "string",
       "pattern": "^e[1-9][0-9]*$"

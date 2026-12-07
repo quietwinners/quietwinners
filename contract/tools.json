@@ -6046,6 +6046,38 @@
                 "high_credits"
               ]
             },
+            "public_price_range": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "string",
+                      "enum": [
+                        "off_peak",
+                        "peak"
+                      ]
+                    },
+                    "low_credits": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "high_credits": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "period",
+                    "low_credits",
+                    "high_credits"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "queue": {
               "type": "object",
               "properties": {

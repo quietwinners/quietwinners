@@ -23,15 +23,8 @@
       "site": { "$ref": "#/$defs/host_name" },
       "mode": { "type": "string" },
       "public_allowed": { "type": "boolean" },
-      "price_range": {
-        "type": "object",
-        "properties": {
-          "period": { "type": "string", "enum": ["off_peak", "peak"] },
-          "low_credits": { "$ref": "#/$defs/credits" },
-          "high_credits": { "$ref": "#/$defs/credits" }
-        },
-        "required": ["period", "low_credits", "high_credits"]
-      },
+      "price_range": { "$ref": "#/$defs/hosted_price_range" },
+      "public_price_range": { "anyOf": [{ "$ref": "#/$defs/hosted_price_range" }, { "type": "null" }] },
       "queue": {
         "type": "object",
         "properties": {

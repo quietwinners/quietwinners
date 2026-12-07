@@ -458,7 +458,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `site` | string | yes | up to 253 characters | Target website hostname, such as example.com. Any scheme or path is stripped by the server; use the normalized hostname returned by the server in later calls. |
 | `mode` | one of `full` | no | default "full" | Teardown mode for the hosted order. Only `full` is supported; omit to use the default `full`. |
 
-Returns: `draft_id`, `confirm_url`, `expires_at`, `site`, `mode`, `public_allowed`, `price_range`, `queue`.
+Returns: `draft_id`, `confirm_url`, `expires_at`, `site`, `mode`, `public_allowed`, `price_range`, `public_price_range`, `queue`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
 Errors: `INVALID_ARGUMENTS`, `HOSTED_UNAVAILABLE`, `HOSTED_QUEUE_FULL`, `SITE_RESTRICTED`, `RATE_LIMITED`.

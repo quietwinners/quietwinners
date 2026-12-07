@@ -106,6 +106,17 @@ test('web addresses in answers and tool parameters start with http or https', ()
   }
 });
 
+test('a hosted teardown draft gives the private price range and, where allowed, the public one', () => {
+  const out = builtTools().request_hosted_teardown.outputSchema;
+  const range = out.properties.price_range;
+  assert.deepEqual(range.required, ['period', 'low_credits', 'high_credits']);
+  assert.ok(out.required.includes('price_range'));
+  assert.ok(!out.required.includes('public_price_range'), 'the public range is optional');
+  const shapes = out.properties.public_price_range.anyOf;
+  assert.deepEqual(shapes.map((x) => x.type), ['object', 'null']);
+  assert.deepEqual(shapes[0], range);
+});
+
 test('the manifest lists the hash of every contract file', () => {
   const manifest = json(join(ROOT, 'contract', 'manifest.json'));
   assert.ok(Object.keys(manifest.files).length >= 4);
