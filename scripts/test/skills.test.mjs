@@ -83,16 +83,21 @@ test('answer values that look like tool names are allowed', () => {
   assert.equal(r.status, 0, r.out);
 });
 
-test('a method file without a section for one of its questions warns, and fails with --strict', () => {
+test('a method file without a section for one of its questions fails', () => {
   const dir = copy();
   const body = ['# Pricing', '', ...['plans', 'free_boundary', 'visibility', 'vs_rivals'].map((q) => `## pricing.${q}\n\nText.\n`)].join('\n');
   write(dir, `${TEARDOWN}/references/pricing.md`, body);
   const r = check(dir);
-  assert.equal(r.status, 0, r.out);
-  assert.match(r.out, /warning: .*pricing\.md: no section for pricing\.terms/);
-  const strict = check(dir, '--strict');
-  assert.equal(strict.status, 1);
-  assert.match(strict.out, /pricing\.md: no section for pricing\.terms/);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /pricing\.md: no section for pricing\.terms/);
+});
+
+test('a missing method file fails', () => {
+  const dir = copy();
+  rmSync(join(dir, TEARDOWN, 'references', 'pricing.md'));
+  const r = check(dir);
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /1 method file\(s\) missing: references\/pricing\.md/);
 });
 
 test('a question heading that does not belong to the method file fails', () => {
