@@ -1,0 +1,88 @@
+# Claude Code
+
+<!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
+
+Install the Quiet Winners plugin. One install adds the MCP server, both skills, the slash commands and the subagents.
+
+## What you get
+
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups and teardown plans.
+- The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
+- Three slash commands: qw-teardown, qw-site and qw-board.
+- The research and writing subagents the teardown skill hands work to.
+
+## Before you start
+
+- Claude Code 2.1.275 or later for the one-step install. On older versions, use the two-step install below.
+
+## Install
+
+In a Claude Code session, run this, then choose where to install the plugin: for you, for this project, or only here.
+
+```text
+/plugin install quietwinners --marketplace quietwinners/quietwinners
+```
+
+Or from your shell (Claude Code 2.1.292 or later):
+
+```bash
+claude plugin install quietwinners --marketplace quietwinners/quietwinners
+```
+
+On older versions, add the marketplace first, then install the plugin:
+
+```text
+/plugin marketplace add quietwinners/quietwinners
+/plugin install quietwinners@quietwinners
+```
+
+To use only the tools, without the skills, add the MCP server on its own:
+
+```bash
+claude mcp add --transport http --scope user quietwinners https://mcp.quietwinners.com/mcp
+```
+
+## Sign in
+
+Run /mcp, choose plugin:quietwinners:quietwinners (or quietwinners if you added the MCP server on its own) and sign in in your browser. If the browser does not open, copy the link and open it yourself.
+
+```text
+/mcp
+```
+
+## Update
+
+Plugins from this marketplace do not update on their own unless you turn auto-update on for it (run /plugin, open Marketplaces, choose quietwinners). To update now, run this in your shell, then /reload-plugins in any open session:
+
+```bash
+claude plugin update quietwinners@quietwinners
+```
+
+## Remove
+
+Remove the plugin:
+
+```bash
+claude plugin uninstall quietwinners@quietwinners
+```
+
+If you added the MCP server on its own, sign out first so the server also revokes access, then remove it:
+
+```bash
+claude mcp logout quietwinners
+claude mcp remove quietwinners
+```
+
+## Check that it works
+
+Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
+
+## Good to know
+
+- Plugin commands carry the plugin name: /quietwinners:qw-teardown, /quietwinners:qw-site and /quietwinners:qw-board.
+- Install either the plugin or the MCP server on its own, not both, so the tools are listed once.
+
+## Official documentation
+
+- [Install plugins](https://code.claude.com/docs/en/plugins/install)
+- [Connect Claude Code to MCP servers](https://code.claude.com/docs/en/mcp)

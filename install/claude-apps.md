@@ -1,0 +1,35 @@
+# Claude on the web, desktop and mobile
+
+<!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
+
+Add the Quiet Winners marketplace to Claude to get the skills and the tools in chat, or add the MCP server as a custom connector to get the tools only.
+
+## What you get
+
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups and teardown plans.
+- The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
+- Three slash commands: qw-teardown, qw-site and qw-board.
+
+## Install
+
+Open Customize, then Plugins. Choose Add, then Add marketplace, enter quietwinners/quietwinners, and add the quietwinners plugin from it.
+
+For the tools only: open Customize, then Connectors. Choose Add, then Add custom connector, paste https://mcp.quietwinners.com/mcp and choose OAuth as the sign-in method. On the Free plan you can add one custom connector.
+
+## Sign in
+
+Connect the connector when Claude asks you to sign in. In a chat, turn it on from the + menu under Connectors.
+
+## Check that it works
+
+Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
+
+## Good to know
+
+- Chat does not run subagents, so a teardown runs in one conversation.
+- Skills need code execution to be turned on in your settings.
+
+## Official documentation
+
+- [Plugins in Claude](https://claude.com/docs/plugins/overview)
+- [Custom connectors using remote MCP](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)

@@ -1,0 +1,67 @@
+# VS Code with GitHub Copilot
+
+<!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
+
+Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the two skills.
+
+## What you get
+
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups and teardown plans.
+- The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
+
+## Install
+
+Add the server to ~/.copilot/mcp-config.json for all workspaces, or to .mcp.json at the root of one workspace:
+
+```json
+{
+  "mcpServers": {
+    "quietwinners": {
+      "type": "http",
+      "url": "https://mcp.quietwinners.com/mcp"
+    }
+  }
+}
+```
+
+Get the skills from this repository and copy them into ~/.copilot/skills:
+
+```bash
+git clone https://github.com/quietwinners/quietwinners quietwinners-repo
+mkdir -p ~/.copilot/skills
+cp -R quietwinners-repo/skills/* ~/.copilot/skills/
+```
+
+## Sign in
+
+When VS Code offers it, choose Authenticate among the server's actions in the chat session, and sign in in your browser.
+
+## Update
+
+Pull the latest skills and copy them again:
+
+```bash
+git -C quietwinners-repo pull
+cp -R quietwinners-repo/skills/* ~/.copilot/skills/
+```
+
+## Remove
+
+Delete the quietwinners entry from the file you added it to, then remove the skills:
+
+```bash
+rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board
+```
+
+## Check that it works
+
+Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
+
+## Good to know
+
+- These steps are for the Copilot harness, which new chat sessions in VS Code use by default.
+
+## Official documentation
+
+- [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)
+- [Agent skills reference](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference)

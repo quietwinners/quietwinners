@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node scripts/check-english.mjs && node scripts/check-registry.mjs --snapshots-check contract/snapshots.json && node scripts/check-tools.mjs && node scripts/check-skills.mjs && node scripts/build-tools.mjs --check && node scripts/build-schemas.mjs --check && node --test scripts/test/*.test.mjs",
+    "check": "node scripts/check-english.mjs && node scripts/check-registry.mjs --snapshots-check contract/snapshots.json && node scripts/check-tools.mjs && node scripts/check-skills.mjs && node scripts/build-tools.mjs --check && node scripts/build-schemas.mjs --check && node scripts/build-install.mjs --check && node --test scripts/test/*.test.mjs",
     "report": "node scripts/check-registry.mjs --write docs/registry-report.md",
-    "build": "node scripts/build-tools.mjs && node scripts/check-registry.mjs --snapshots contract/snapshots.json && node scripts/build-schemas.mjs",
+    "build": "node scripts/build-tools.mjs && node scripts/check-registry.mjs --snapshots contract/snapshots.json && node scripts/build-schemas.mjs && node scripts/build-install.mjs",
     "scaffold-text": "node scripts/build-tools.mjs --scaffold",
     "check-text": "node scripts/check-tools.mjs --missing && node scripts/check-skills.mjs --missing",
     "test": "node --test scripts/test/*.test.mjs"

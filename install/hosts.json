@@ -1,0 +1,722 @@
+{
+  "labels": {
+    "generated": "Generated from install/hosts.json by npm run build. Edit that file instead of this one.",
+    "index_title": "Install Quiet Winners",
+    "index_intro": "Quiet Winners works in any agent that can connect to a remote MCP server. The server is {{server_url}}. Agents that load skills can also run teardowns; the rest can use the tools.",
+    "host": "Agent",
+    "tiers": {
+      "1": "Plugins and one-step installs",
+      "2": "Skills and MCP settings",
+      "3": "Tools only"
+    },
+    "gets": "What you get",
+    "parts": {
+      "tools": "The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups and teardown plans.",
+      "skills": "The teardown and leaderboard skills, which tell your agent how to research a site and write the report.",
+      "commands": "Three slash commands: qw-teardown, qw-site and qw-board.",
+      "subagents": "The research and writing subagents the teardown skill hands work to."
+    },
+    "short": {
+      "tools": "tools",
+      "skills": "skills",
+      "commands": "commands",
+      "subagents": "subagents"
+    },
+    "requirements": "Before you start",
+    "install": "Install",
+    "sign_in": "Sign in",
+    "update": "Update",
+    "remove": "Remove",
+    "try": "Check that it works",
+    "try_text": "Ask your agent: \"Which sites are growing fastest on Quiet Winners this month?\" It should call the leaderboard tool and list sites.",
+    "notes": "Good to know",
+    "docs": "Official documentation"
+  },
+  "hosts": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "tier": 1,
+      "summary": "Install the Quiet Winners plugin. One install adds the MCP server, both skills, the slash commands and the subagents.",
+      "gets": [
+        "tools",
+        "skills",
+        "commands",
+        "subagents"
+      ],
+      "requirements": [
+        "Claude Code 2.1.275 or later for the one-step install. On older versions, use the two-step install below."
+      ],
+      "install": [
+        {
+          "text": "In a Claude Code session, run this, then choose where to install the plugin: for you, for this project, or only here.",
+          "lang": "text",
+          "code": [
+            "/plugin install {{plugin}} --marketplace {{repo}}"
+          ]
+        },
+        {
+          "text": "Or from your shell (Claude Code 2.1.292 or later):",
+          "lang": "bash",
+          "code": [
+            "claude plugin install {{plugin}} --marketplace {{repo}}"
+          ]
+        },
+        {
+          "text": "On older versions, add the marketplace first, then install the plugin:",
+          "lang": "text",
+          "code": [
+            "/plugin marketplace add {{repo}}",
+            "/plugin install {{plugin}}@{{marketplace}}"
+          ]
+        },
+        {
+          "text": "To use only the tools, without the skills, add the MCP server on its own:",
+          "lang": "bash",
+          "code": [
+            "claude mcp add --transport http --scope user {{server_name}} {{server_url}}"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Run /mcp, choose plugin:{{plugin}}:{{server_name}} (or {{server_name}} if you added the MCP server on its own) and sign in in your browser. If the browser does not open, copy the link and open it yourself.",
+          "lang": "text",
+          "code": [
+            "/mcp"
+          ]
+        }
+      ],
+      "update": [
+        {
+          "text": "Plugins from this marketplace do not update on their own unless you turn auto-update on for it (run /plugin, open Marketplaces, choose {{marketplace}}). To update now, run this in your shell, then /reload-plugins in any open session:",
+          "lang": "bash",
+          "code": [
+            "claude plugin update {{plugin}}@{{marketplace}}"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Remove the plugin:",
+          "lang": "bash",
+          "code": [
+            "claude plugin uninstall {{plugin}}@{{marketplace}}"
+          ]
+        },
+        {
+          "text": "If you added the MCP server on its own, sign out first so the server also revokes access, then remove it:",
+          "lang": "bash",
+          "code": [
+            "claude mcp logout {{server_name}}",
+            "claude mcp remove {{server_name}}"
+          ]
+        }
+      ],
+      "notes": [
+        "Plugin commands carry the plugin name: /{{plugin}}:qw-teardown, /{{plugin}}:qw-site and /{{plugin}}:qw-board.",
+        "Install either the plugin or the MCP server on its own, not both, so the tools are listed once."
+      ],
+      "docs": [
+        {
+          "title": "Install plugins",
+          "url": "https://code.claude.com/docs/en/plugins/install"
+        },
+        {
+          "title": "Connect Claude Code to MCP servers",
+          "url": "https://code.claude.com/docs/en/mcp"
+        }
+      ]
+    },
+    {
+      "id": "codex",
+      "name": "Codex",
+      "tier": 1,
+      "summary": "Install the Quiet Winners plugin from this repository. Codex reads the same marketplace as Claude Code, and one install adds the MCP server and both skills.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "install": [
+        {
+          "text": "In your shell, add the marketplace and install the plugin, then start a new session:",
+          "lang": "bash",
+          "code": [
+            "codex plugin marketplace add {{repo}}",
+            "codex plugin add {{plugin}}@{{marketplace}}"
+          ]
+        },
+        {
+          "text": "Or, in a Codex session, run /plugins and install it from the plugin browser.",
+          "lang": "text",
+          "code": [
+            "/plugins"
+          ]
+        },
+        {
+          "text": "The IDE extension does not support plugins. It shares its settings with the CLI and the ChatGPT desktop app, so add the MCP server on its own there:",
+          "lang": "bash",
+          "code": [
+            "codex mcp add {{server_name}} --url {{server_url}}"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Sign in once; add --no-browser if the machine has no browser. In a Codex session you can also run /mcp login {{server_name}}.",
+          "lang": "bash",
+          "code": [
+            "codex mcp login {{server_name}}"
+          ]
+        }
+      ],
+      "update": [
+        {
+          "text": "Refresh the marketplace, then start a new session (/new) so Codex loads the new version:",
+          "lang": "bash",
+          "code": [
+            "codex plugin marketplace upgrade {{marketplace}}"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Remove the plugin:",
+          "lang": "bash",
+          "code": [
+            "codex plugin remove {{plugin}}@{{marketplace}}"
+          ]
+        },
+        {
+          "text": "If you added the MCP server on its own, sign out, then remove it:",
+          "lang": "bash",
+          "code": [
+            "codex mcp logout {{server_name}}",
+            "codex mcp remove {{server_name}}"
+          ]
+        }
+      ],
+      "notes": [
+        "Plugins are available on ChatGPT Plus, Pro, Business and Enterprise plans.",
+        "Codex uses a skill when your request matches its description; you can also type $ to pick one."
+      ],
+      "docs": [
+        {
+          "title": "Plugins",
+          "url": "https://learn.chatgpt.com/docs/plugins"
+        },
+        {
+          "title": "Model Context Protocol",
+          "url": "https://learn.chatgpt.com/docs/extend/mcp"
+        },
+        {
+          "title": "Skills",
+          "url": "https://learn.chatgpt.com/docs/build-skills"
+        }
+      ]
+    },
+    {
+      "id": "claude-apps",
+      "name": "Claude on the web, desktop and mobile",
+      "tier": 1,
+      "summary": "Add the Quiet Winners marketplace to Claude to get the skills and the tools in chat, or add the MCP server as a custom connector to get the tools only.",
+      "gets": [
+        "tools",
+        "skills",
+        "commands"
+      ],
+      "install": [
+        {
+          "text": "Open Customize, then Plugins. Choose Add, then Add marketplace, enter {{repo}}, and add the {{plugin}} plugin from it."
+        },
+        {
+          "text": "For the tools only: open Customize, then Connectors. Choose Add, then Add custom connector, paste {{server_url}} and choose OAuth as the sign-in method. On the Free plan you can add one custom connector."
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Connect the connector when Claude asks you to sign in. In a chat, turn it on from the + menu under Connectors."
+        }
+      ],
+      "notes": [
+        "Chat does not run subagents, so a teardown runs in one conversation.",
+        "Skills need code execution to be turned on in your settings."
+      ],
+      "docs": [
+        {
+          "title": "Plugins in Claude",
+          "url": "https://claude.com/docs/plugins/overview"
+        },
+        {
+          "title": "Custom connectors using remote MCP",
+          "url": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp"
+        }
+      ]
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "tier": 2,
+      "summary": "Add the Quiet Winners MCP server to Antigravity and copy in the two skills. The App, the CLI, the IDE and the editor extensions share one configuration.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "install": [
+        {
+          "text": "Add the MCP server from the Antigravity CLI:",
+          "lang": "bash",
+          "code": [
+            "agy mcp add --type http {{server_name}} {{server_url}}"
+          ]
+        },
+        {
+          "text": "Or add it to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"mcpServers\": {",
+            "    \"{{server_name}}\": {",
+            "      \"serverUrl\": \"{{server_url}}\"",
+            "    }",
+            "  }",
+            "}"
+          ]
+        },
+        {
+          "text": "Get the skills from this repository:",
+          "lang": "bash",
+          "code": [
+            "git clone {{repo_url}} quietwinners-repo"
+          ]
+        },
+        {
+          "text": "Copy them into ~/.gemini/config/skills for all workspaces, or into .agents/skills in one workspace:",
+          "lang": "bash",
+          "code": [
+            "mkdir -p ~/.gemini/config/skills",
+            "cp -R quietwinners-repo/skills/* ~/.gemini/config/skills/"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "In the App, open Customizations, then Installed, then MCP Servers, choose Authenticate, sign in in your browser and paste the code back into the App. In the CLI, run /mcp, choose the server marked Auth Needed and choose Authenticate."
+        }
+      ],
+      "update": [
+        {
+          "text": "Pull the latest skills and copy them again:",
+          "lang": "bash",
+          "code": [
+            "git -C quietwinners-repo pull",
+            "cp -R quietwinners-repo/skills/* ~/.gemini/config/skills/"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Delete the {{server_name}} entry from mcp_config.json, then remove the skills:",
+          "lang": "bash",
+          "code": [
+            "rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quietwinners-board"
+          ]
+        }
+      ],
+      "notes": [
+        "Antigravity asks you before each MCP tool call unless you change that setting."
+      ],
+      "docs": [
+        {
+          "title": "MCP in Antigravity",
+          "url": "https://antigravity.google/docs/mcp"
+        },
+        {
+          "title": "Skills in Antigravity",
+          "url": "https://antigravity.google/docs/skills"
+        }
+      ]
+    },
+    {
+      "id": "deepseek-harness",
+      "name": "DeepSeek Harness",
+      "tier": 2,
+      "summary": "Add the Quiet Winners MCP server from the Connectors page and copy in the two skills. DeepSeek Harness is a developer preview, so these steps may change.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "requirements": [
+        "DeepSeek Harness 0.2.3-alpha.3 or later. Earlier versions cannot sign in to MCP servers with OAuth."
+      ],
+      "install": [
+        {
+          "text": "Open Plugins, then Experimental plugins, and turn on Connectors. On the Connectors page, choose Add MCP server, paste {{server_url}} and choose OAuth."
+        },
+        {
+          "text": "Get the skills from this repository:",
+          "lang": "bash",
+          "code": [
+            "git clone {{repo_url}} quietwinners-repo"
+          ]
+        },
+        {
+          "text": "Copy them into ~/.agents/skills for all projects, or into .agents/skills in one project:",
+          "lang": "bash",
+          "code": [
+            "mkdir -p ~/.agents/skills",
+            "cp -R quietwinners-repo/skills/* ~/.agents/skills/"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Sign in from the Connectors page, in your browser."
+        }
+      ],
+      "update": [
+        {
+          "text": "Pull the latest skills and copy them again:",
+          "lang": "bash",
+          "code": [
+            "git -C quietwinners-repo pull",
+            "cp -R quietwinners-repo/skills/* ~/.agents/skills/"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Remove the server on the Connectors page, then remove the skills:",
+          "lang": "bash",
+          "code": [
+            "rm -r ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board"
+          ]
+        }
+      ],
+      "docs": [
+        {
+          "title": "DeepSeek Harness",
+          "url": "https://www.deepseek.com/en/harness/"
+        },
+        {
+          "title": "MCP in DeepSeek Harness",
+          "url": "https://deepseek-harness.github.io/deepseek-harness/en/guide/mcp-memory"
+        }
+      ]
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "tier": 2,
+      "summary": "Add the Quiet Winners MCP server to OpenCode and install the two skills.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "requirements": [
+        "Node.js 22.20 or later, for npx skills."
+      ],
+      "install": [
+        {
+          "text": "Add the MCP server to opencode.json in your project, or to ~/.config/opencode/opencode.json for all projects:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"$schema\": \"https://opencode.ai/config.json\",",
+            "  \"mcp\": {",
+            "    \"{{server_name}}\": {",
+            "      \"type\": \"remote\",",
+            "      \"url\": \"{{server_url}}\"",
+            "    }",
+            "  }",
+            "}"
+          ]
+        },
+        {
+          "text": "Install the skills for all projects:",
+          "lang": "bash",
+          "code": [
+            "npx skills add {{repo}} -g -a opencode"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Sign in once:",
+          "lang": "bash",
+          "code": [
+            "opencode mcp auth {{server_name}}"
+          ]
+        }
+      ],
+      "update": [
+        {
+          "text": "Update the skills:",
+          "lang": "bash",
+          "code": [
+            "npx skills update -g"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Sign out, delete the {{server_name}} entry from opencode.json, then remove the skills:",
+          "lang": "bash",
+          "code": [
+            "opencode mcp logout {{server_name}}",
+            "npx skills remove --global {{repo}}"
+          ]
+        }
+      ],
+      "docs": [
+        {
+          "title": "MCP servers",
+          "url": "https://opencode.ai/docs/mcp-servers/"
+        },
+        {
+          "title": "Agent skills",
+          "url": "https://opencode.ai/docs/skills/"
+        }
+      ]
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI",
+      "tier": 2,
+      "summary": "Add the Quiet Winners MCP server to Gemini CLI and install the two skills.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "requirements": [
+        "Node.js 22.20 or later, for npx skills."
+      ],
+      "install": [
+        {
+          "text": "Add the MCP server for all your projects:",
+          "lang": "bash",
+          "code": [
+            "gemini mcp add --transport http --scope user {{server_name}} {{server_url}}"
+          ]
+        },
+        {
+          "text": "Install the skills for all projects:",
+          "lang": "bash",
+          "code": [
+            "npx skills add {{repo}} -g -a gemini-cli"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Gemini CLI opens your browser to sign in the first time it connects. To sign in again later, run this in a Gemini CLI session:",
+          "lang": "text",
+          "code": [
+            "/mcp auth {{server_name}}"
+          ]
+        }
+      ],
+      "update": [
+        {
+          "text": "Update the skills:",
+          "lang": "bash",
+          "code": [
+            "npx skills update -g"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Delete the {{server_name}} entry from ~/.gemini/settings.json, then remove the skills:",
+          "lang": "bash",
+          "code": [
+            "npx skills remove --global {{repo}}"
+          ]
+        }
+      ],
+      "notes": [
+        "Signing in opens a browser on the same machine, so it does not work in a terminal without one, such as over SSH."
+      ],
+      "docs": [
+        {
+          "title": "MCP servers with Gemini CLI",
+          "url": "https://geminicli.com/docs/tools/mcp-server/"
+        },
+        {
+          "title": "Agent Skills",
+          "url": "https://geminicli.com/docs/cli/skills/"
+        }
+      ]
+    },
+    {
+      "id": "vs-code",
+      "name": "VS Code with GitHub Copilot",
+      "tier": 2,
+      "summary": "Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the two skills.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "install": [
+        {
+          "text": "Add the server to ~/.copilot/mcp-config.json for all workspaces, or to .mcp.json at the root of one workspace:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"mcpServers\": {",
+            "    \"{{server_name}}\": {",
+            "      \"type\": \"http\",",
+            "      \"url\": \"{{server_url}}\"",
+            "    }",
+            "  }",
+            "}"
+          ]
+        },
+        {
+          "text": "Get the skills from this repository and copy them into ~/.copilot/skills:",
+          "lang": "bash",
+          "code": [
+            "git clone {{repo_url}} quietwinners-repo",
+            "mkdir -p ~/.copilot/skills",
+            "cp -R quietwinners-repo/skills/* ~/.copilot/skills/"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "When VS Code offers it, choose Authenticate among the server's actions in the chat session, and sign in in your browser."
+        }
+      ],
+      "update": [
+        {
+          "text": "Pull the latest skills and copy them again:",
+          "lang": "bash",
+          "code": [
+            "git -C quietwinners-repo pull",
+            "cp -R quietwinners-repo/skills/* ~/.copilot/skills/"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Delete the {{server_name}} entry from the file you added it to, then remove the skills:",
+          "lang": "bash",
+          "code": [
+            "rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board"
+          ]
+        }
+      ],
+      "notes": [
+        "These steps are for the Copilot harness, which new chat sessions in VS Code use by default."
+      ],
+      "docs": [
+        {
+          "title": "MCP configuration reference",
+          "url": "https://code.visualstudio.com/docs/agents/reference/mcp-configuration"
+        },
+        {
+          "title": "Agent skills reference",
+          "url": "https://code.visualstudio.com/docs/agents/reference/agent-skills-reference"
+        }
+      ]
+    },
+    {
+      "id": "other-agents",
+      "name": "Other agents",
+      "tier": 2,
+      "summary": "Any agent that connects to remote MCP servers can use the tools, and any agent that loads Agent Skills can run teardowns. The skills installer below supports more than 70 agents.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "requirements": [
+        "Node.js 22.20 or later, for npx skills."
+      ],
+      "install": [
+        {
+          "text": "Install the skills. The installer asks which skills to install, for which agents, and where:",
+          "lang": "bash",
+          "code": [
+            "npx skills add {{repo}}"
+          ]
+        },
+        {
+          "text": "Then add the MCP server in your agent's settings with these values:",
+          "lang": "text",
+          "code": [
+            "name: {{server_name}}",
+            "transport: streamable HTTP",
+            "url: {{server_url}}",
+            "sign-in: OAuth"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Sign in when your agent asks, or from its MCP settings."
+        }
+      ],
+      "update": [
+        {
+          "text": "Update the skills:",
+          "lang": "bash",
+          "code": [
+            "npx skills update"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Remove the skills, then remove the server from your agent's settings:",
+          "lang": "bash",
+          "code": [
+            "npx skills remove {{repo}}"
+          ]
+        }
+      ],
+      "docs": [
+        {
+          "title": "The skills installer",
+          "url": "https://github.com/vercel-labs/skills"
+        },
+        {
+          "title": "Agent Skills specification",
+          "url": "https://agentskills.io/specification"
+        }
+      ]
+    },
+    {
+      "id": "chatgpt",
+      "name": "ChatGPT",
+      "tier": 3,
+      "summary": "Add the Quiet Winners MCP server to ChatGPT on the web to use the tools: the leaderboard, reports and traffic lookups. Teardowns need an agent that loads skills.",
+      "gets": [
+        "tools"
+      ],
+      "requirements": [
+        "ChatGPT on the web. Business, Enterprise and Edu workspaces can connect custom MCP servers; Pro accounts can connect them with read and fetch permissions only."
+      ],
+      "install": [
+        {
+          "text": "Open Plugins, choose +, then Add custom MCP server. Give it a name, paste {{server_url}} as the server URL, choose OAuth for authentication, confirm, and create it as a plugin. Install that plugin, then pick it with @ in a new chat."
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "ChatGPT opens the Quiet Winners sign-in page while you set the server up. Sign in there."
+        }
+      ],
+      "update": [
+        {
+          "text": "When Quiet Winners adds or changes tools, open the connection and choose Refresh."
+        }
+      ],
+      "docs": [
+        {
+          "title": "Connect to custom MCP servers",
+          "url": "https://developers.openai.com/api/docs/guides/custom-mcp-server"
+        }
+      ]
+    }
+  ]
+}
