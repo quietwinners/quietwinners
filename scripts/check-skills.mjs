@@ -1,0 +1,309 @@
+#!/usr/bin/env node
+// Checks the skills and the plugin files:
+// - each skill has SKILL.md with a name and a description, within its length limits;
+// - every file a skill or reference links to exists;
+// - every unit in the registry has its method file, with a section for each of its questions;
+// - tool names mentioned in skills, briefs, agents and commands exist;
+// - each subagent's tool list matches its brief: the tools the brief allows are there and the
+//   tools it forbids are not;
+// - the plugin manifests agree with each other and point at the server in tools/index.json.
+// Wording that is still a TODO placeholder is reported, not failed, unless --strict is given.
+// Until the method files are written, missing method files and sections are warnings; --strict
+// makes them errors.
+// Usage: node scripts/check-skills.mjs [--strict] [--missing]
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { TOOL_VERBS } from './lib/contract.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const STRICT = process.argv.includes('--strict');
+const LIST_MISSING = process.argv.includes('--missing');
+
+const LIMITS = { skillTokens: 5000, skillTokensWarn: 4500, description: 400 };
+const PLUGIN = 'quietwinners';
+const SKILLS_DIR = 'skills';
+const TEARDOWN = 'skills/quietwinners-teardown';
+const COMMANDS = ['qw-board', 'qw-site', 'qw-teardown'];
+const AGENT_BRIEFS = { researcher: `${TEARDOWN}/references/worker-brief.md`, writer: `${TEARDOWN}/references/writer-brief.md` };
+const BUILT_IN_TOOLS = new Set(['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch']);
+
+const errors = [];
+const warnings = [];
+const placeholders = new Map();
+const fail = (m) => errors.push(m);
+const warn = (m) => warnings.push(m);
+const strictOrWarn = (m) => (STRICT ? fail(m) : warn(m));
+const exists = (p) => existsSync(join(ROOT, p));
+const read = (p) => readFileSync(join(ROOT, p), 'utf8');
+
+const index = JSON.parse(read('tools/index.json'));
+const reg = JSON.parse(read('registry/registry.json'));
+const TOOLS = new Set(index.tools);
+const SERVER = index.server?.name;
+const MCP_PREFIX = `mcp__plugin_${PLUGIN}_${SERVER}__`;
+const TOOL_NAME = new RegExp(`^(${TOOL_VERBS.join('|')})(_[a-z]+)+$`);
+
+// Names that look like tool names but are not: parameter and result fields (plan_id, plan_token),
+// enum values (save_time) and registry ids. Descriptions are left out, so an old tool name that
+// survives in some wording still counts as unknown.
+const KNOWN_NAMES = new Set();
+function collectSchemaNames(node) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) return node.forEach(collectSchemaNames);
+  for (const k of Object.keys(node.properties ?? {})) KNOWN_NAMES.add(k);
+  for (const v of Array.isArray(node.enum) ? node.enum : []) if (typeof v === 'string') KNOWN_NAMES.add(v);
+  if (typeof node.const === 'string') KNOWN_NAMES.add(node.const);
+  for (const v of Object.values(node)) if (v && typeof v === 'object') collectSchemaNames(v);
+}
+function collectRegistryNames(node) {
+  if (typeof node === 'string') return KNOWN_NAMES.add(node);
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) return node.forEach(collectRegistryNames);
+  for (const [k, v] of Object.entries(node)) {
+    KNOWN_NAMES.add(k);
+    collectRegistryNames(v);
+  }
+}
+collectRegistryNames(reg);
+if (exists('contract/tools.json')) {
+  for (const t of JSON.parse(read('contract/tools.json')).tools) {
+    collectSchemaNames(t.definition.inputSchema);
+    collectSchemaNames(t.definition.outputSchema);
+  }
+}
+if (exists('contract/answers.schema.json')) collectSchemaNames(JSON.parse(read('contract/answers.schema.json')));
+
+// ---------------------------------------------------------------- helpers
+
+// A small YAML-like front matter: "key: value" lines between two "---" lines.
+function frontmatter(text, where) {
+  const m = /^---\n([\s\S]*?)\n---\n/.exec(text);
+  if (!m) {
+    fail(`${where}: missing front matter`);
+    return {};
+  }
+  const out = {};
+  for (const line of m[1].split('\n')) {
+    const kv = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
+    if (kv) out[kv[1]] = kv[2].trim();
+  }
+  return out;
+}
+
+function notePlaceholders(file, text) {
+  const n = (text.match(/\bTODO\b/g) ?? []).length;
+  if (n) placeholders.set(file, n);
+}
+
+// Rough token count for English Markdown: the larger of characters / 4 and words * 4 / 3.
+const tokens = (text) => Math.ceil(Math.max(text.length / 4, (text.match(/\S+/g) ?? []).length * (4 / 3)));
+
+function walk(dir, out = []) {
+  if (!exists(dir)) return out;
+  const entries = readdirSync(join(ROOT, dir), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  for (const d of entries) {
+    const p = `${dir}/${d.name}`;
+    if (d.isDirectory()) walk(p, out);
+    else if (d.name.endsWith('.md')) out.push(p);
+  }
+  return out;
+}
+
+// Method files named in the registry, by path under the teardown skill.
+const methodFiles = new Set(
+  Object.values(reg.units)
+    .filter((u) => u.method)
+    .map((u) => normalize(`${TEARDOWN}/${u.method}`)),
+);
+
+// Links in Markdown files: [text](relative/path.md). External links and anchors are skipped.
+function checkLinks(file, text) {
+  for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+    const target = m[1].split('#')[0];
+    if (!target || /^[a-z]+:/i.test(target)) continue;
+    const path = normalize(join(dirname(file), target));
+    if (exists(path)) continue;
+    // A missing method file is reported once, with the others, below.
+    if (!methodFiles.has(path)) fail(`${file}: links to ${path}, which does not exist`);
+  }
+}
+
+// Tool names in backticks must exist.
+function checkToolNames(file, text) {
+  for (const m of text.matchAll(/`([a-z_]+)`/g)) {
+    if (TOOL_NAME.test(m[1]) && !TOOLS.has(m[1]) && !KNOWN_NAMES.has(m[1])) fail(`${file}: "${m[1]}" is not a tool`);
+  }
+}
+
+// Tool names listed under a "## <heading>" in a brief.
+function briefTools(text, heading) {
+  const m = new RegExp(`^## ${heading}\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, 'm').exec(text);
+  return m ? [...m[1].matchAll(/^- `([a-z_]+)`/gm)].map((x) => x[1]) : [];
+}
+
+// ---------------------------------------------------------------- skills
+
+const skillDirs = exists(SKILLS_DIR)
+  ? readdirSync(join(ROOT, SKILLS_DIR), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
+  : [];
+for (const required of ['quietwinners-teardown', 'quietwinners-board']) {
+  if (!skillDirs.includes(required)) fail(`${SKILLS_DIR}/${required}: missing`);
+}
+for (const name of skillDirs) {
+  const file = `${SKILLS_DIR}/${name}/SKILL.md`;
+  if (!exists(file)) {
+    fail(`${file}: missing`);
+    continue;
+  }
+  const text = read(file);
+  const fm = frontmatter(text, file);
+  if (fm.name !== name) fail(`${file}: front matter name must be "${name}"`);
+  if (!fm.description) fail(`${file}: front matter needs a description`);
+  else if (!/^TODO\b/.test(fm.description) && fm.description.length > LIMITS.description) {
+    fail(`${file}: description has ${fm.description.length} characters, over the limit of ${LIMITS.description}`);
+  }
+  const t = tokens(text);
+  if (t > LIMITS.skillTokens) fail(`${file}: about ${t} tokens, over the limit of ${LIMITS.skillTokens}`);
+  else if (t > LIMITS.skillTokensWarn) warn(`${file}: about ${t} tokens, close to the limit of ${LIMITS.skillTokens}`);
+}
+const skillFiles = walk(SKILLS_DIR);
+for (const file of skillFiles) {
+  const text = read(file);
+  notePlaceholders(file, text);
+  checkLinks(file, text);
+  checkToolNames(file, text);
+}
+
+// ---------------------------------------------------------------- method files
+
+const missingFiles = new Map();
+const missingSections = new Map();
+for (const [uid, unit] of Object.entries(reg.units)) {
+  if (!unit.method) continue;
+  const file = normalize(`${TEARDOWN}/${unit.method}`);
+  if (!exists(file)) {
+    missingFiles.set(file, [...(missingFiles.get(file) ?? []), uid]);
+    continue;
+  }
+  const text = read(file);
+  for (const qid of Object.keys(reg.questions).filter((q) => q.startsWith(`${uid}.`))) {
+    if (!new RegExp(`^## ${qid.replace('.', '\\.')}\\s*$`, 'm').test(text)) missingSections.set(file, [...(missingSections.get(file) ?? []), qid]);
+  }
+}
+if (missingFiles.size) {
+  strictOrWarn(`${missingFiles.size} method file(s) not written yet: ${[...missingFiles.keys()].map((f) => f.slice(TEARDOWN.length + 1)).join(', ')}`);
+}
+for (const [file, ids] of missingSections) strictOrWarn(`${file}: no section for ${ids.join(', ')}`);
+
+// ---------------------------------------------------------------- agents and commands
+
+for (const [name, brief] of Object.entries(AGENT_BRIEFS)) {
+  const file = `agents/${name}.md`;
+  if (!exists(file)) {
+    fail(`${file}: missing`);
+    continue;
+  }
+  const text = read(file);
+  notePlaceholders(file, text);
+  checkToolNames(file, text);
+  const fm = frontmatter(text, file);
+  if (fm.name !== name) fail(`${file}: front matter name must be "${name}"`);
+  if (!fm.description) fail(`${file}: front matter needs a description`);
+  const listed = (fm.tools ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const mcp = new Set();
+  for (const tool of listed) {
+    if (BUILT_IN_TOOLS.has(tool)) continue;
+    if (tool.startsWith(MCP_PREFIX) && TOOLS.has(tool.slice(MCP_PREFIX.length))) mcp.add(tool.slice(MCP_PREFIX.length));
+    else fail(`${file}: "${tool}" is not a known tool (Quiet Winners tools are written ${MCP_PREFIX}<tool>)`);
+  }
+  if (!exists(brief)) {
+    fail(`${brief}: missing`);
+    continue;
+  }
+  const briefText = read(brief);
+  for (const t of briefTools(briefText, 'Tools you may use')) if (TOOLS.has(t) && !mcp.has(t)) fail(`${file}: ${brief} allows ${t}, but the agent's tools leave it out`);
+  for (const t of briefTools(briefText, 'Tools you must not use')) if (mcp.has(t)) fail(`${file}: ${brief} forbids ${t}, but the agent's tools include it`);
+}
+for (const name of COMMANDS) {
+  const file = `commands/${name}.md`;
+  if (!exists(file)) {
+    fail(`${file}: missing`);
+    continue;
+  }
+  const text = read(file);
+  notePlaceholders(file, text);
+  checkToolNames(file, text);
+  const fm = frontmatter(text, file);
+  if (!fm.description) fail(`${file}: front matter needs a description`);
+}
+
+// ---------------------------------------------------------------- plugin manifests
+
+function json(file) {
+  if (!exists(file)) {
+    fail(`${file}: missing`);
+    return null;
+  }
+  try {
+    return JSON.parse(read(file));
+  } catch (e) {
+    fail(`${file}: not valid JSON (${e.message})`);
+    return null;
+  }
+}
+const plugin = json('.claude-plugin/plugin.json');
+const market = json('.claude-plugin/marketplace.json');
+const cursor = json('.cursor-plugin/plugin.json');
+const mcpConfig = json('.mcp.json');
+const SEMVER = /^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$/;
+if (plugin) {
+  if (plugin.name !== PLUGIN) fail(`.claude-plugin/plugin.json: name must be "${PLUGIN}"`);
+  if (!SEMVER.test(plugin.version ?? '')) fail('.claude-plugin/plugin.json: version must be a semantic version');
+  for (const k of ['description', 'author', 'license', 'privacyPolicyUrl']) if (!plugin[k]) fail(`.claude-plugin/plugin.json: missing "${k}"`);
+  if (plugin.privacyPolicyUrl && !/^https:\/\//.test(plugin.privacyPolicyUrl)) fail('.claude-plugin/plugin.json: privacyPolicyUrl must be an https URL');
+  if (/^TODO\b/.test(plugin.description ?? '')) placeholders.set('.claude-plugin/plugin.json', 1);
+}
+if (market) {
+  if (!market.name || !market.owner?.name || !market.description) fail('.claude-plugin/marketplace.json: needs "name", "owner.name" and "description"');
+  const marketTodos = [market.description, ...(market.plugins ?? []).map((p) => p.description)].filter((d) => /^TODO\b/.test(d ?? '')).length;
+  if (marketTodos) placeholders.set('.claude-plugin/marketplace.json', marketTodos);
+  const entry = (market.plugins ?? []).find((p) => p.name === PLUGIN);
+  if (!entry) fail(`.claude-plugin/marketplace.json: no plugin entry named "${PLUGIN}"`);
+  else {
+    if (entry.source !== './') fail('.claude-plugin/marketplace.json: the plugin source must be "./" (this repository is the plugin)');
+    if (entry.version && plugin && entry.version !== plugin.version) fail('.claude-plugin/marketplace.json: version differs from plugin.json');
+  }
+}
+if (cursor) {
+  if (cursor.name !== PLUGIN) fail(`.cursor-plugin/plugin.json: name must be "${PLUGIN}"`);
+  if (plugin && cursor.version !== plugin.version) fail('.cursor-plugin/plugin.json: version differs from .claude-plugin/plugin.json');
+  if (/^TODO\b/.test(cursor.description ?? '')) placeholders.set('.cursor-plugin/plugin.json', 1);
+}
+if (mcpConfig) {
+  const server = mcpConfig.mcpServers?.[SERVER];
+  if (!server) fail(`.mcp.json: no server named "${SERVER}"`);
+  else {
+    if (server.type !== 'http') fail('.mcp.json: the server type must be "http"');
+    if (server.url !== index.server?.url) fail(`.mcp.json: url must be ${index.server?.url} (tools/index.json)`);
+  }
+}
+if (!/^https:\/\//.test(index.server?.url ?? '')) fail('tools/index.json: server.url must be an https URL');
+
+// ---------------------------------------------------------------- report
+
+for (const w of warnings) console.log(`warning: ${w}`);
+const total = [...placeholders.values()].reduce((a, b) => a + b, 0);
+if (total) {
+  console.log(`Skill and plugin wording: ${total} placeholder(s) left in ${placeholders.size} file(s).`);
+  if (LIST_MISSING) for (const [file, n] of placeholders) console.log(`  ${relative(ROOT, join(ROOT, file))}: ${n}`);
+  if (STRICT) fail(`${total} placeholder(s) left in skills and plugin files`);
+} else {
+  console.log('Skill and plugin wording: no placeholders left.');
+}
+if (errors.length) {
+  for (const e of errors) console.error(e);
+  console.error(`Skill check failed: ${errors.length} problem(s).`);
+  process.exit(1);
+}
+console.log(`Skill check passed: ${skillDirs.length} skills, ${Object.keys(AGENT_BRIEFS).length} agents, ${COMMANDS.length} commands.`);

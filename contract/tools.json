@@ -4,6 +4,7 @@
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
+    "url": "https://mcp.quietwinners.com/mcp",
     "title": "TODO",
     "instructions": "TODO",
     "skill_guide": "TODO"

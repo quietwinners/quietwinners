@@ -7,5 +7,8 @@
 - Tool structure (names, parameters, results, annotations, codes) lives in `tools/*.json`. All tool wording lives in `tools/text/*.md`. A wording change edits only `tools/text/`; a structure change leaves existing wording alone and adds headings with `npm run scaffold-text`.
 - After changing anything in `tools/` or `registry/`, run `npm run build` and commit the regenerated files in `contract/` and `docs/tools.md` with it. Do not edit generated files by hand.
 - Tool names, parameter names, codes and enum values are a public interface, like question ids.
+- Each unit in the registry names its method file (`method`, relative to `skills/quietwinners-teardown/`). Give every question of the unit a `## <question id>` section there.
+- Keep each `SKILL.md` under 5,000 tokens; move detail into `references/`.
+- A subagent in `agents/` lists exactly the MCP tools its brief in `skills/quietwinners-teardown/references/` allows. Change both together.
 - Regenerate `docs/registry-report.md` with `npm run report` instead of editing it by hand.
 - Write commit messages as a short English summary of the change itself.

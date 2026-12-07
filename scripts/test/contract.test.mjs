@@ -2,7 +2,7 @@
 // scripts that copy it into other projects. Run with: node --test scripts/test/*.test.mjs
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -194,7 +194,8 @@ test('the test files leave the repository of a running hook alone', { skip: proc
   writeFileSync(index, 'not a real index\n');
   const config = join(other, '.git', 'config');
   const before = { index: readFileSync(index, 'utf8'), config: readFileSync(config, 'utf8') };
-  const files = ['contract.test.mjs', 'tools.test.mjs', 'registry.test.mjs'].map((f) => join(ROOT, 'scripts', 'test', f));
+  const testDir = join(ROOT, 'scripts', 'test');
+  const files = readdirSync(testDir).filter((f) => f.endsWith('.test.mjs')).map((f) => join(testDir, f));
   // The test runner marks its own child processes with NODE_TEST_CONTEXT; a nested run that sees it
   // does not run the files, so it is removed along with the git variables.
   const base = Object.fromEntries(Object.entries(ENV).filter(([k]) => !k.startsWith('NODE_TEST')));
@@ -205,7 +206,7 @@ test('the test files leave the repository of a running hook alone', { skip: proc
   });
   assert.equal(r.status, 0, out(r));
   const passed = Number(/^# pass (\d+)$/m.exec(r.stdout)?.[1] ?? 0);
-  assert.ok(passed >= 30, `the nested run passed only ${passed} tests`);
+  assert.ok(files.length >= 4 && passed >= 80, `the nested run passed only ${passed} tests in ${files.length} files`);
   assert.equal(readFileSync(index, 'utf8'), before.index, 'a test wrote to the index of the hook repository');
   assert.equal(readFileSync(config, 'utf8'), before.config, 'a test changed the config of the hook repository');
   assert.equal(spawnSync('git', ['-C', other, 'tag', '-l'], { encoding: 'utf8', env: ENV }).stdout.trim(), '');

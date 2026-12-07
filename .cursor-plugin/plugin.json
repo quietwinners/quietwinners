@@ -1,0 +1,10 @@
+{
+  "name": "quietwinners",
+  "version": "0.1.0",
+  "description": "TODO",
+  "author": { "name": "Quiet Winners", "url": "https://quietwinners.com" },
+  "homepage": "https://quietwinners.com",
+  "repository": "https://github.com/quietwinners/quietwinners",
+  "license": "AGPL-3.0",
+  "keywords": ["mcp", "teardown", "leaderboard", "growth", "website-research"]
+}

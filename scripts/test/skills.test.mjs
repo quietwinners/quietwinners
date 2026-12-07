@@ -1,0 +1,119 @@
+// Tests for scripts/check-skills.mjs. Each test copies the repository to a temporary directory,
+// breaks one thing and runs the check there. Run with: node --test scripts/test/*.test.mjs
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// These tests also run inside git hooks (the pre-commit hook runs npm run check). A hook exports
+// GIT_DIR, GIT_INDEX_FILE and friends; child processes get them removed so nothing they run can act
+// on the repository being committed.
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+const made = [];
+after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+const PARTS = ['tools', 'scripts', 'registry', 'contract', 'docs', 'package.json', 'skills', 'agents', 'commands', '.claude-plugin', '.cursor-plugin', '.mcp.json'];
+function copy() {
+  const dir = mkdtempSync(join(tmpdir(), 'skills-test-'));
+  made.push(dir);
+  for (const part of PARTS) cpSync(join(ROOT, part), join(dir, part), { recursive: true });
+  return dir;
+}
+const check = (dir, ...args) => {
+  const r = spawnSync(process.execPath, [join(dir, 'scripts', 'check-skills.mjs'), ...args], { cwd: dir, encoding: 'utf8', env: ENV });
+  return { status: r.status, out: `${r.stdout}\n${r.stderr}` };
+};
+const read = (dir, path) => readFileSync(join(dir, path), 'utf8');
+const write = (dir, path, body) => writeFileSync(join(dir, path), body);
+const edit = (dir, path, fn) => write(dir, path, fn(read(dir, path)));
+const editJson = (dir, path, fn) => {
+  const data = JSON.parse(read(dir, path));
+  fn(data);
+  write(dir, path, `${JSON.stringify(data, null, 2)}\n`);
+};
+const TEARDOWN = 'skills/quietwinners-teardown';
+const PREFIX = 'mcp__plugin_quietwinners_quietwinners__';
+
+test('the repository as committed passes', () => {
+  const r = check(copy());
+  assert.equal(r.status, 0, r.out);
+});
+
+for (const [name, mutate, pattern] of [
+  ['a missing skill', (d) => rmSync(join(d, 'skills', 'quietwinners-board'), { recursive: true }), /quietwinners-board: missing/],
+  ['a skill whose name does not match its folder', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('name: quietwinners-teardown', 'name: teardown')), /front matter name must be "quietwinners-teardown"/],
+  ['a description over 400 characters', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => s.replace('description: TODO', `description: ${'x'.repeat(401)}`)), /over the limit of 400/],
+  ['a main file over 5,000 tokens', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\n${'word '.repeat(4000)}\n`), /over the limit of 5000/],
+  ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to skills\/quietwinners-teardown\/references\/notes\.md, which does not exist/],
+  ['a tool that does not exist', (d) => edit(d, 'skills/quietwinners-board/SKILL.md', (s) => `${s}\nCall \`get_site_data\`.\n`), /"get_site_data" is not a tool/],
+  ['a research agent with a tool its brief forbids', (d) => edit(d, 'agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
+  ['a research agent missing a tool its brief allows', (d) => edit(d, 'agents/researcher.md', (s) => s.replace(`, ${PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave it out/],
+  ['an agent tool written without the plugin prefix', (d) => edit(d, 'agents/writer.md', (s) => s.replace(`${PREFIX}save_teardown_report`, 'mcp__quietwinners__save_teardown_report')), /"mcp__quietwinners__save_teardown_report" is not a known tool/],
+  ['a missing command', (d) => rmSync(join(d, 'commands', 'qw-site.md')), /commands\/qw-site\.md: missing/],
+  ['an MCP address that differs from the contract', (d) => editJson(d, '.mcp.json', (m) => { m.mcpServers.quietwinners.url = 'https://example.com/mcp'; }), /\.mcp\.json: url must be/],
+  ['a marketplace entry that does not point at this repository', (d) => editJson(d, '.claude-plugin/marketplace.json', (m) => { m.plugins[0].source = './plugin'; }), /the plugin source must be "\.\/"/],
+  ['a plugin without a privacy policy link', (d) => editJson(d, '.claude-plugin/plugin.json', (m) => { delete m.privacyPolicyUrl; }), /missing "privacyPolicyUrl"/],
+  ['a marketplace without a description', (d) => editJson(d, '.claude-plugin/marketplace.json', (m) => { delete m.description; }), /needs "name", "owner\.name" and "description"/],
+  ['plugin versions that differ', (d) => editJson(d, '.cursor-plugin/plugin.json', (m) => { m.version = '9.9.9'; }), /version differs from \.claude-plugin\/plugin\.json/],
+]) {
+  test(`the check rejects ${name}`, () => {
+    const dir = copy();
+    mutate(dir);
+    const r = check(dir);
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, pattern);
+  });
+}
+
+test('parameter names that look like tool names are allowed', () => {
+  const dir = copy();
+  edit(dir, 'skills/quietwinners-board/SKILL.md', (s) => `${s}\nKeep \`plan_id\` and \`plan_token\` apart, and set \`search_scope\`.\n`);
+  const r = check(dir);
+  assert.equal(r.status, 0, r.out);
+});
+
+test('answer values that look like tool names are allowed', () => {
+  const dir = copy();
+  edit(dir, `${TEARDOWN}/references/writing.md`, (s) => `${s}\nPick \`save_time\` or \`save_money\`.\n`);
+  const r = check(dir);
+  assert.equal(r.status, 0, r.out);
+});
+
+test('a method file without a section for one of its questions warns, and fails with --strict', () => {
+  const dir = copy();
+  const body = ['# Pricing', '', ...['plans', 'free_boundary', 'visibility', 'vs_rivals'].map((q) => `## pricing.${q}\n\nText.\n`)].join('\n');
+  write(dir, `${TEARDOWN}/references/pricing.md`, body);
+  const r = check(dir);
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /warning: .*pricing\.md: no section for pricing\.terms/);
+  const strict = check(dir, '--strict');
+  assert.equal(strict.status, 1);
+  assert.match(strict.out, /pricing\.md: no section for pricing\.terms/);
+});
+
+test('--strict fails while placeholders are left, and passes once they are filled', () => {
+  const dir = copy();
+  assert.equal(check(dir, '--strict').status, 1);
+  // Fill every placeholder and write stub method files with every section.
+  const reg = JSON.parse(read(dir, 'registry/registry.json'));
+  const files = new Map();
+  for (const [uid, unit] of Object.entries(reg.units)) {
+    if (!unit.method) continue;
+    const sections = Object.keys(reg.questions).filter((q) => q.startsWith(`${uid}.`)).map((q) => `## ${q}\n\nText.\n`);
+    files.set(unit.method, [...(files.get(unit.method) ?? ['# Method', '']), ...sections]);
+  }
+  for (const [path, lines] of files) write(dir, `${TEARDOWN}/${path}`, lines.join('\n'));
+  const fill = (s) => s.replace(/\bTODO\b[^\n]*/g, 'Written.');
+  for (const path of [`${TEARDOWN}/SKILL.md`, 'skills/quietwinners-board/SKILL.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, `${TEARDOWN}/references/pitfalls.md`, 'agents/researcher.md', 'agents/writer.md', 'commands/qw-board.md', 'commands/qw-site.md', 'commands/qw-teardown.md']) {
+    edit(dir, path, fill);
+  }
+  for (const path of ['.claude-plugin/plugin.json', '.cursor-plugin/plugin.json']) editJson(dir, path, (m) => { m.description = 'Written.'; });
+  editJson(dir, '.claude-plugin/marketplace.json', (m) => { m.description = 'Written.'; m.plugins[0].description = 'Written.'; });
+  const r = check(dir, '--strict');
+  assert.equal(r.status, 0, r.out);
+  assert.match(r.out, /no placeholders left/);
+});

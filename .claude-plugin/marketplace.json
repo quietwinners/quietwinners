@@ -1,0 +1,14 @@
+{
+  "name": "quietwinners",
+  "owner": {
+    "name": "Quiet Winners"
+  },
+  "description": "TODO",
+  "plugins": [
+    {
+      "name": "quietwinners",
+      "source": "./",
+      "description": "TODO"
+    }
+  ]
+}
