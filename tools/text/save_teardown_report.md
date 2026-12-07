@@ -10,11 +10,11 @@ For the main agent (or writing subagent; research subagents must not call this t
 
 Run three passes: (1) submit only `figures` with `dry_run` true to verify chart refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Do not use this tool to record research findings (`record_findings`).
 
-Never write raw numbers in figure cells—reference evidence (e12), finding (`f:finding_id`), or data block (`b:block.field`) ids in `ref` so the server fills numbers from the dossier; `text` is for non-numeric labels only. `one_pager` and headings have hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`); chapter bodies over soft limits warn (`SOFT_LIMIT_EXCEEDED`) and fail only far past them. `dry_run` returns `checked` (`ok`, `errors`, `warnings`, `figures`, `lengths`); saving returns `saved` (`teardown_id`, `url`). Reuse `idempotency_key` on retries.
+Never write raw numbers in figure cells—in `ref`, use evidence (e12), finding (`f:finding_id`), or a data question's latest value (`b:<question id>` or `b:<question id>.<field>`, registry field names; lists go in figure `refs` to expand); `text` is for non-numeric labels only. `one_pager` and headings have hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`); chapter bodies over soft limits warn (`SOFT_LIMIT_EXCEEDED`) and fail only far past them. `dry_run` returns `checked` (`ok`, `errors`, `warnings`, `figures`, `lengths`); saving returns `saved` (`teardown_id`, `url`). Reuse `idempotency_key` on retries.
 
 Examples:
 ```json
-{"plan_id":"plan_123","idempotency_key":"save-example-v1","dry_run":true,"figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Monthly visits"}]}
+{"plan_id":"plan_123","idempotency_key":"save-example-v1","dry_run":true,"figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search drives most visits"}]}
 {"plan_id":"plan_123","idempotency_key":"save-example-v1","dry_run":false,"language":"en","one_pager":{"headline":"Template SEO drives self-serve growth.","why_it_grew":"Landing pages capture search demand.","channels":"Organic search leads; paid ads are minor.","revenue":"Estimated from traffic and pricing.","time_to_build":"A few weeks for a paid MVP.","main_risk":"Reliance on search rankings."}}
 ```
 
@@ -138,7 +138,7 @@ Ordered cells for this row; each cell must set either `ref` (for numeric or serv
 
 ### figures[].rows[].cells[].ref
 
-Dossier reference for numeric or server-backed values: evidence id (such as e12), finding id (`f:finding_id`), or data block field (`b:block.field`). The server resolves numbers; never put raw numbers in `text`.
+Dossier reference for numeric or server-backed values: evidence id (such as e12), finding id (`f:finding_id`), or a data question's latest dossier value (`b:<question id>` or `b:<question id>.<field>`, with field names matching the registry answer format; list-valued data questions cannot go in a cell `ref` and must be placed in figure-level `refs` for the server to expand into rows). The server resolves numbers; never put raw numbers in `text`.
 
 ### figures[].rows[].cells[].text
 

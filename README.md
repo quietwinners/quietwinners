@@ -29,7 +29,7 @@ Run a structured teardown on any website using Quiet Winners data and research m
 - **`find-a-direction`** (default): Deep research on user voices, growth playbook, revenue claims, competitors, entry directions, and build effort.
 - **`full`**: All research units at deep coverage, six full chapters, and a five-dimension scorecard.
 
-You can also target specific questions with `focus` or expand individual research units with `units` (except when using `quick`). See [docs/tools.md](docs/tools.md) for all parameters and tools.
+You can also target shortcut entry points with `focus` (such as `how-much-it-makes`) or expand individual research units with `units` (except when using `quick`). See [docs/tools.md](docs/tools.md) for all parameters and tools.
 
 Before spending credits, your agent shows the quote and your current balance and asks for your approval; once confirmed, work stays within the plan's credit cap. Finished teardowns are saved to **My teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
 

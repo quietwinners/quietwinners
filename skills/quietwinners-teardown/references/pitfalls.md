@@ -1,139 +1,139 @@
 # Pitfalls and examples
 
-Use this reference to avoid recurring errors that cut across research units, judgments, and drafts. Single-question traps live in each unit's method file; this file covers the cross-cutting mistakes that cause rejected findings, misleading claims, or failed draft checks. All examples use the fictional site `example.com` for illustration only.
+Avoid recurring errors across research units, judgments, and drafts. Question-specific traps live in each unit's method file; this file covers cross-cutting mistakes that cause rejected findings, misleading claims, or failed draft checks. All examples use fictional reserved domains (`example.com`, `example.org`, `example-labs.example`) for illustration only.
 
 ## Evidence
 
 ### Translating or paraphrasing a quote
-Submitting a translated or cleaned-up excerpt in `evidence[].quote` breaks server verification. The server fetches `url` and matches exact text in the source page's original language, so altered wording fails with `QUOTE_NOT_FOUND` and blocks the finding.
+The server fetches `url` and matches exact text in the source page's original language; translated or cleaned-up wording fails with `QUOTE_NOT_FOUND`.
 
-- **Bad (illustrative):** Page displays `"Pro Abonnement: 19 EUR pro Monat"` at `https://example.com/preise`, and the agent submits `quote: "Pro subscription: 19 EUR per month"`.
-- **Good (illustrative):** Agent submits `quote: "Pro Abonnement: 19 EUR pro Monat"` verbatim in `evidence` and writes the finding `statement` in English: `"Pro costs 19 EUR per month."`
+- **Bad (illustrative):** Page displays `"Pro Abonnement: 19 EUR pro Monat"` at `https://example.com/preise`; agent submits `quote: "Pro subscription: 19 EUR per month"`.
+- **Good (illustrative):** Submit `quote: "Pro Abonnement: 19 EUR pro Monat"` verbatim in `evidence` and write the finding `statement` in English: `"Pro costs 19 EUR per month."`
 
 ### Quoting a search-result snippet instead of the source page
-Copying a truncated search engine blurb as `evidence[].quote` fails verification and often distorts context. Search snippets splice non-contiguous sentences with ellipses that never appear verbatim on the destination page.
+Search snippets splice non-contiguous sentences with ellipses that never appear verbatim on the destination page.
 
-- **Bad (illustrative):** Agent copies `"example.com launched in 2024 ... reached 40k users"` from a search result page without opening the interview.
-- **Good (illustrative):** Agent opens the interview at `https://news.example.org/example-interview`, verifies the full sentence, and submits the exact verbatim quote `"We launched example.com in March 2024 and crossed 40,000 signups in October."`
+- **Bad (illustrative):** Copy `"example.com launched in 2024 ... reached 40k users"` from search results without opening the page.
+- **Good (illustrative):** Open `https://news.example.org/example-interview`, check the full sentence, and submit `"We launched example.com in March 2024 and crossed 40,000 signups in October."`
 
-### Stretching one quote across multiple unsupported claims
-Attaching one `evidence_id` to several findings or sub-items when the quote only proves one of them leaves the other claims ungrounded. Readers and reviewers checking the citation will see no basis for the extra assertions.
+### Stretching one quote across unsupported claims
+Reusing one `evidence_id` across unrelated findings or sub-items leaves the extra claims ungrounded.
 
-- **Bad (illustrative):** Quote `"Pro starts at $19/month"` (`e4`) is cited as sole evidence for `pricing.plans`, `pricing.terms` ("no refunds"), and `usage.voices` ("users call it affordable").
-- **Good (illustrative):** Cite `e4` only for the `$19/month` tier; register separate verbatim quotes from the billing terms page (`e5`) and a user review (`e6`) for refunds and sentiment.
+- **Bad (illustrative):** Cite `"Pro starts at $19/month"` (`e4`) as sole evidence for `pricing.plans`, `pricing.terms`, and `usage.voices`.
+- **Good (illustrative):** Cite `e4` only for the `$19/month` tier; register separate quotes from billing terms (`e5`) and a user review (`e6`) for refunds and sentiment.
 
 ### Citing a lookalike site or an unrelated old domain
-Recording evidence from another company with a similar brand name—or an unrelated previous owner of the domain—contaminates the dossier with false facts. Shared brand words and recycled domains are common among fast-growing sites.
+Shared brand words and recycled domains are common; evidence from another entity contaminates the dossier.
 
-- **Bad (illustrative):** Researching `example.com` (an invoicing web app), the agent cites a 2018 press release about `"Example Labs"` (a hardware startup at `examplelabs.io`) under `team.funding`.
-- **Good (illustrative):** Confirm product description, founders, and domain ownership match `example.com` before recording; discard unrelated entities with the same word in their name.
+- **Bad (illustrative):** While researching `example.com` (an invoicing app), cite a 2018 press release for `"Example Labs"` (a hardware startup at `example-labs.example`) under `team.funding`.
+- **Good (illustrative):** Verify product, founders, and domain ownership match `example.com` before recording; discard lookalikes.
 
 ## Status and not found
 
-### Treating one guessed 404 URL as proof that information is not public
-Guessing `/pricing` or `/about`, hitting a 404, and claiming the site hides pricing produces false negatives. Many sites show prices inside an upgrade modal opened from a header button or under `/plans` or `/billing`.
+### Treating one guessed 404 URL as proof that info is hidden
+Many sites place pricing in a header modal or under `/plans` or `/billing`; one 404 is not proof of absence.
 
-- **Bad (illustrative):** Agent fetches `https://example.com/pricing` (404) and records `pricing.plans` as `"Pricing is not publicly disclosed."`
-- **Good (illustrative):** Agent checks links and CTAs on `https://example.com`, finds the header `"Upgrade"` button opening the public price table (or inspects hands-on notes), and records the observed tiers—or documents every navigation path tried before using `not_found`.
+- **Bad (illustrative):** Fetch `https://example.com/pricing` (404) and record `"Pricing is not publicly disclosed."`
+- **Good (illustrative):** Check links and CTAs on `https://example.com`, open the header `"Upgrade"` price table (or check hands-on notes), or log every path checked before using `not_found`.
 
 ### Recording `not_found` without a complete `search_scope`
-Submitting `status` `not_found` with an empty `search_scope`—or leaving out required `source_types` from the question's method—causes server rejection and hides whether the check was thorough. An honest gap only has value when the checked scope is explicit.
+Omitting `search_scope`—or dropping required `source_types` from the question's method—fails validation and hides search depth.
 
-- **Bad (illustrative):** Agent submits `revenue_claims.points` with `status: "not_found"` and `search_scope: { "source_types": ["own_site"] }`.
-- **Good (illustrative):** Agent checks all five required `source_types` (`revenue_records`, `founder_accounts`, `community`, `news`, `company_records`) and submits `search_scope` listing all five plus the exact `queries` searched.
+- **Bad (illustrative):** Submit `revenue_claims.points` as `not_found` with `search_scope: { "source_types": ["own_site"] }`.
+- **Good (illustrative):** Check all five required `source_types` (`revenue_records`, `founder_accounts`, `community`, `news`, `company_records`) and list all five plus exact `queries`.
 
 ### Confusing a blocked check (`not_found`) with a disproved claim (`refuted`)
-When a page times out, blocks crawlers, or sits behind a login wall, you have not proved the feature or record is absent. Marking an unverified block as `refuted` turns missing visibility into a false negative claim.
+A 403, timeout, or login wall means you could not verify—not that the fact is false.
 
-- **Bad (illustrative):** Careers page returns HTTP 403; agent records `team.hiring` as `status: "refuted"`, `"example.com is not hiring."`
-- **Good (illustrative):** Agent records `team.hiring` as `status: "not_found"` with `search_scope` noting the blocked careers URL and job-board queries tried, stating `"Careers page returned 403 and no public job listings appeared in checked sources."`
+- **Bad (illustrative):** Careers page returns HTTP 403; record `team.hiring` as `status: "refuted"`, `"example.com is not hiring."`
+- **Good (illustrative):** Record `status: "not_found"` with `search_scope` logging the 403 URL and job-board queries: `"Careers page returned 403 and no public listings appeared in checked sources."`
 
 ### Using `not_found` when `not_applicable` fits
-Marking a question `not_found` when the prerequisite simply does not exist misleads readers into thinking data is hidden. Use `not_applicable` with a clear `reason` whenever the site genuinely lacks that surface or feature.
+Marking an inapplicable question `not_found` implies data is hidden instead of absent by design.
 
-- **Bad (illustrative):** `example.com` is a web-only app with no iOS or Android listing; agent records `store.metrics` or `pricing.terms` (on a 100% free tool) as `not_found`.
-- **Good (illustrative):** Agent verifies no mobile app exists (or no paid plan exists) and records `status: "not_applicable"` with `reason: "example.com is web-only with no iOS or Android app."`
+- **Bad (illustrative):** `example.com` is a 100% free tool with no paid tiers; agent records `pricing.terms` as `not_found`.
+- **Good (illustrative):** Verify no paid plan exists and record `pricing.terms` with `status: "not_applicable"` and `reason: "example.com has no paid plans."`
 
 ## Numbers and estimates
 
 ### Treating self-reported numbers as verified facts
-Marking a founder's social post or interview revenue claim as `claim_type` `verified` overstates certainty. Unless backed by an independent payment-verified record or audited filing, operator statements are `self_reported`.
+Founder posts and interviews are `self_reported` unless backed by independent payment-verified data or audited/statutory filings.
 
 - **Bad (illustrative):** Founder posts `"We hit $25k MRR today"` on social media; agent records `revenue_claims.points` with `claim_type: "verified"`.
-- **Good (illustrative):** Agent records `claim_type: "self_reported"`, sets `whose` to the founder's post, and notes the post date in `as_of`.
+- **Good (illustrative):** Record the finding and item with `claim_type: "self_reported"`, set `whose: "example.com"` (the entity the revenue belongs to), put the post date in `as_of`, and describe the source basis in `basis` (such as `"founder social post, unverified MRR"`).
 
 ### Mixing monthly and annual billing periods
-Confusing an annual-billed-monthly display price (`$8/month billed yearly`) with either a true monthly plan (`$12/month`) or the annual charge (`$96/year`) corrupts downstream revenue estimates and rival comparisons.
+Recording an annual-billed-monthly display price (`$8/mo billed yearly`) as a true monthly plan distorts revenue estimates and comparisons.
 
-- **Bad (illustrative):** Pricing page shows `"$8/mo (billed annually at $96)"` and `"$12/mo monthly"`; agent records a single monthly tier at `$8` with `period: "month"`.
-- **Good (illustrative):** Agent records two separate items in `pricing.plans`: `"Pro (Monthly)"` at `12` (`period: "month"`) and `"Pro (Annual)"` at `96` (`period: "year"`), noting the `$8/month` equivalent in `limits` or `statement`.
+- **Bad (illustrative):** Page shows `"$8/mo (billed annually at $96)"` and `"$12/mo monthly"`; record one monthly tier at `$8` (`period: "month"`).
+- **Good (illustrative):** Record two `pricing.plans` items: `"Pro (Monthly)"` at `12` (`period: "month"`) and `"Pro (Annual)"` at `96` (`period: "year"`), noting the `$8/month` annual-billed equivalent in `statement` only (not in `limits`).
 
 ### Converting displayed currencies
-Converting EUR, GBP, or JPY prices into USD introduces exchange-rate drift and breaks verbatim matching with the source page. Always preserve the displayed currency code exactly as shown.
+Converting EUR, GBP, or JPY prices into USD introduces exchange-rate drift and breaks source matching.
 
-- **Bad (illustrative):** Page lists `"EUR 29/month"`; agent converts and records `price: 31.5, currency: "USD"`.
-- **Good (illustrative):** Agent records `price: 29, currency: "EUR"`, matching the source quote verbatim.
+- **Bad (illustrative):** Page lists `"EUR 29/month"`; record `price: 31.5, currency: "USD"`.
+- **Good (illustrative):** Record `price: 29, currency: "EUR"`, matching the source quote verbatim.
 
-### Submitting an estimate or uncertain claim without `derivation`
-Setting `claim_type` `estimated` or `status` `uncertain` without `derivation` fails schema expectations and hides the assumptions behind the number. Every estimate or uncertain conclusion must show its math or evidence gap concisely.
+### Submitting an estimate, uncertain claim, or inferred sub-item without `derivation`
+`derivation` is required whenever `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item has `status: "inferred"` (optional otherwise).
 
-- **Bad (illustrative):** Agent submits `build_time.estimate` with `claim_type: "estimated"`, `value: "2-3 weeks"`, and omits `derivation`.
-- **Good (illustrative):** Agent includes `derivation: "From build.scope and build.off_the_shelf: 1-1.5 weeks core UI/export plus 1 week template QA, plus 3-5 days payment account approval."`
+- **Bad (illustrative):** Submit `build_time.estimate` with `claim_type: "estimated"`, `value: "2-3 weeks"`, and no `derivation`.
+- **Good (illustrative):** Include `derivation: "From build.scope and build.off_the_shelf: 1-1.5 weeks core UI/export, 1 week template QA, plus 3-5 days payment account approval."`
 
 ### Generalizing a small sample to all users
-Reading a recent slice of reviews and writing "users unanimously love X" exaggerates the evidence. Always anchor summary claims to the exact scope inspected.
+Anchor summary claims in findings to the exact slice inspected rather than generalizing to everyone.
 
-- **Bad (illustrative):** After reading the latest 30 reviews on one review site, agent writes `"All example.com users say support is slow."`
-- **Good (illustrative):** Agent writes `"In 30 recent reviews on one review site, 7 users reported slow support responses."`
+- **Bad (illustrative):** After checking 30 recent reviews on one site, write in `statement`: `"All example.com users say support is slow."`
+- **Good (illustrative):** Write in the finding `statement`: `"In 30 recent reviews on one review site, 7 users reported slow support responses."`
 
 ## Judgments
 
 ### Judging before required inputs are recorded
-Calling `run_site_judgment` or writing a host judgment before prerequisite research units are stored either fails with `JUDGMENT_INPUTS_MISSING` or yields shallow guesses. Judgments synthesize recorded dossier answers—never raw intuition.
+Running `run_site_judgment` or a host judgment early fails (`JUDGMENT_INPUTS_MISSING`) or yields shallow guesses.
 
-- **Bad (illustrative):** Agent runs `top_dependency.fact` after reading only the homepage, before `traffic.channels` and `deps.*` are recorded.
-- **Good (illustrative):** Agent calls `get_site_dossier` (`detail` `findings`) to confirm `traffic.channels` and all `deps.*` findings exist, then records `top_dependency.fact` citing those dossier evidence IDs.
+- **Bad (illustrative):** Record `top_dependency.fact` after reading only the homepage, before `traffic.channels` and `deps.*` exist.
+- **Good (illustrative):** Check `get_site_dossier` (`detail` `findings`) to confirm `traffic.channels` and `deps.*` are recorded, then record `top_dependency.fact` citing those evidence IDs.
 
-### Relying on a single source for a multi-factor judgment
-Basing a scorecard rating or top dependency on one convenient finding while ignoring conflicting dossier answers skews the conclusion. Multi-factor judgments must weigh every required input listed in [judgment.md](judgment.md).
+### Relying on one source for a multi-factor judgment
+Multi-factor judgments must weigh every required input in [judgment.md](judgment.md), not cherry-pick one convenient finding.
 
-- **Bad (illustrative):** Agent scores `scores.playbook` as `5` solely because template SEO looks easy to copy, ignoring a `deps.rule_changes` finding showing a recent search update with no post-update verification.
-- **Good (illustrative):** Agent weighs `playbook.verified_at`, `team.unfair_edge`, and `deps.rule_changes` together and caps the score or marks `undetermined` per the rubric.
+- **Bad (illustrative):** Score `scores.playbook` as `5` because template SEO looks easy, ignoring a `deps.rule_changes` update with no post-update verification.
+- **Good (illustrative):** Weigh `playbook.verified_at`, `team.unfair_edge`, and `deps.rule_changes` together and cap or mark `undetermined` per the rubric.
 
-### Judging entry directions on personal preference instead of evidence
-Marking a candidate direction `open` because it sounds appealing—without checking whether `example.com` or rivals already serve it and whether demand exists—misleads builders into crowded or empty niches.
+### Judging entry directions on intuition instead of checks
+Marking a direction `open` without completing all three `directions.check` sub-items misleads builders into crowded or empty niches.
 
-- **Bad (illustrative):** Agent records `direction_verdict.verdict` as `open` for `eu-vat-invoicing` saying `"This sounds like a great niche for indie founders"`, even though `rivals_do_it` was unchecked.
-- **Good (illustrative):** Agent verifies all three `directions.check` sub-items (`site_does_it`, `rivals_do_it`, `demand`), cites evidence for any active rival, and records `insufficient` whenever any check remains unresolved.
+- **Bad (illustrative):** Mark `eu-vat-invoicing` `open` because it sounds promising while `rivals_do_it` is unchecked.
+- **Good (illustrative):** Verify `site_does_it`, `rivals_do_it`, and `demand`, cite rival evidence, and record `insufficient` whenever any check is unresolved.
 
 ## Drafts
 
-### Introducing facts that are not in the dossier
-Adding fresh statistics, extra rivals, or memory-based background facts during drafting bypasses evidence verification and leaves the dossier incomplete for future queries. Every factual claim in the draft (except timeless general knowledge) must come from recorded dossier evidence.
+### Introducing facts absent from the dossier
+Every factual claim in a draft (outside timeless common knowledge) must come from recorded dossier evidence.
 
-- **Bad (illustrative):** Writer adds `"example.com raised a $2M seed round in 2025"` from memory even though `team.funding` was recorded as `not_found`.
-- **Good (illustrative):** Writer leaves the unrecorded claim out and reports the gap to the main agent if a follow-up check is needed.
+- **Bad (illustrative):** Add `"example.com raised a $2M seed round in 2025"` from memory when `team.funding` is `not_found`.
+- **Good (illustrative):** Omit the unrecorded claim and report the gap to the main agent if a follow-up check is needed.
 
 ### Writing raw numbers inside figure cells instead of dossier references
-Typing numbers into `figures[].rows[].cells[].text` breaks single-source-of-truth grounding and invites copy errors. The server fills every numeric value from dossier references (`e12`, `f:finding_id`, `b:block.field`) and attaches its verification status automatically.
+The server resolves numeric values and badges from dossier references; raw numbers in `text` break grounding. Embed full panels with `data_block`; for single numbers in cells, prefer evidence (`e12`) or finding (`f:finding_id`) IDs, or use `b:<question id>` / `b:<question id>.<field>` (list-valued data questions go on figure-level `refs`).
 
-- **Bad (illustrative):** Figure row cell uses `{ "text": "$19/mo" }` or `{ "text": "142,000" }`.
-- **Good (illustrative):** Figure row cell uses `{ "ref": "e4" }` or `{ "ref": "f:pricing_plans_1" }`, keeping `text` strictly for non-numeric labels like `"Pro (Monthly)"`.
+- **Bad (illustrative):** Cell uses `{ "text": "$19/mo" }` or `{ "text": "142,000" }`.
+- **Good (illustrative):** Cell uses `{ "ref": "e4" }` or `{ "ref": "f:pricing_plans_1" }`, keeping `text` strictly for non-numeric labels like `"Pro (Monthly)"`.
 
-### Using generic descriptive figure titles instead of conclusion-style titles
-Naming a chart `"Monthly visits"` or `"Pricing comparison"` forces readers to decode the chart before learning the point. Write each figure `title` as a short conclusion stating what the figure proves.
+### Using topic labels or unverified numbers in figure titles
+Figure titles should state the takeaway—not a generic topic—without embedding raw numbers (figure titles are not number-checked against the dossier).
 
-- **Bad (illustrative):** `title: "Traffic channel mix"`
-- **Good (illustrative):** `title: "Organic search brings 62% of monthly visits"`
+- **Bad (illustrative):** `title: "Traffic channel mix"` or `title: "Organic search brings 62% of monthly visits"`
+- **Good (illustrative):** `title: "Organic search brings most monthly visits"`
 
 ### Repeating chart numbers verbatim in prose
-Listing every bar or monthly figure from a chart in the surrounding paragraph wastes space and pushes chapters over soft length limits. Because figures are settled first, prose should explain causes, caveats, and implications that the chart cannot show.
+Because figures are settled first, prose should explain causes, caveats, and implications instead of reading the chart aloud.
 
-- **Bad (illustrative):** Paragraph after `[fig:traffic-trend]` reads `"Visits were 40K in Jan, 52K in Feb, 68K in Mar, 85K in Apr, and 110K in May."`
-- **Good (illustrative):** Paragraph after `[fig:traffic-trend]` reads `"Growth accelerated after example.com shipped 140 template landing pages in February, pushing non-branded search ahead of referral traffic [e9, e14]."`
+- **Bad (illustrative):** `"Visits were 40K in Jan, 52K in Feb, 68K in Mar, 85K in Apr, and 110K in May."`
+- **Good (illustrative):** `"Growth accelerated after example.com shipped 140 template landing pages in February, pushing non-branded search ahead of referrals [e9, e14]."`
 
 ### Referencing a figure id that does not exist
-Citing `[fig:pricing-table]` in a chapter when the figure was named `pricing-tiers`—or dropped during planning—breaks rendering and fails `save_teardown_report` validation. Always match every `[fig:...]` tag to an exact `id` verified in the figures-only `dry_run`.
+Every `[fig:...]` tag must match an exact `id` verified in the figures-only `dry_run`.
 
-- **Bad (illustrative):** Chapter body writes `"See [fig:rivals-chart]"` while `figures` defines `id: "rival-traffic"`.
-- **Good (illustrative):** Chapter body writes `"See [fig:rival-traffic]"` matching the verified `id` returned by `checked.figures`.
+- **Bad (illustrative):** Prose writes `"See [fig:rivals-chart]"` while `figures` defines `id: "rival-traffic"`.
+- **Good (illustrative):** Prose writes `"See [fig:rival-traffic]"`, matching `checked.figures`.

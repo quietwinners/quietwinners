@@ -30,7 +30,7 @@ Batch of verbatim page quotes or hands-on observations to verify and store befor
 
 ### evidence[].ref
 
-Caller-chosen temporary id unique within this call (such as q1). Reference it from `findings[].evidence` or `findings[].sub_items[].evidence` in the same call; the server assigns permanent `evidence_id` values.
+Caller-chosen temporary id unique within this call (such as q1); must not start with a lowercase "e" so it cannot collide with permanent `evidence_id` values. Reference it from `findings[].evidence` or `findings[].sub_items[].evidence` in the same call; the server assigns permanent `evidence_id` values.
 
 ### evidence[].kind
 
@@ -106,7 +106,7 @@ Registry sub-item id (snake_case) defined for this question.
 
 ### findings[].sub_items[].status
 
-TODO
+Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (derived from cited evidence; requires `derivation` on the finding), or `not_found` (not found after checking required sources; requires `search_scope` on the finding and may omit `evidence`).
 
 ### findings[].sub_items[].answer
 
@@ -118,11 +118,11 @@ List of `evidence_id` or same-call `ref` ids supporting this sub-item's answer.
 
 ### findings[].derivation
 
-Reasoning or calculation showing how an estimate or uncertain conclusion was reached. Required when `status` is `uncertain` or `claim_type` is `estimated`; omit otherwise.
+Reasoning or calculation showing how an estimate, uncertain conclusion, or inferred sub-item was reached. Required when `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item has `status` `inferred`; optional otherwise.
 
 ### findings[].search_scope
 
-Record of sources and queries checked. Required when `status` is `not_found` (and after `QUESTION_REJECTION_LIMIT`); omit otherwise.
+Record of sources and queries checked. Required when `status` is `not_found`, when any sub-item has `status` `not_found`, or after `QUESTION_REJECTION_LIMIT`; omit otherwise.
 
 ### findings[].search_scope.source_types
 

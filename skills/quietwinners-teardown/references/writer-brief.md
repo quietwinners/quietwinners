@@ -1,6 +1,6 @@
 # Writing brief (template)
 
-For the main agent: fill every `{placeholder}` once all research assignments and judgments are recorded, and dispatch one `writer` subagent for the entire report so voice and structure stay consistent. Set `{views}` to match the mode: `one-pager` for `quick`; `one-pager` plus the chapters deeply researched in this plan for `find-a-direction`; and `one-pager`, all six chapters, and `scorecard` for `full`.
+For the main agent: fill every `{placeholder}` once all research and judgments are recorded, and dispatch one `writer` subagent for the whole report. Set `{writing_method_path}` to the absolute path of [writing.md](writing.md) in the installed skill directory, generate a fresh `{idempotency_key}` (8–64 chars) per draft, and set `{views}` to match scope: `one-pager` for `quick`; `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus any chapter expanded by `focus`/`units`) for `find-a-direction`; `one-pager` plus chapter views covering researched units for `focus`-only plans; and `one-pager`, all six `chapter-*` views, and `scorecard` for `full`.
 
 ## Your assignment
 
@@ -11,46 +11,48 @@ For the main agent: fill every `{placeholder}` once all research assignments and
 - Views to cover: {views}
 - Save key: `{idempotency_key}`
 
-Draft a reader-ready teardown report for `{site}` in `{language}` covering `{views}` strictly from the dossier, validate it with `save_teardown_report`, save it to **My teardowns**, and return the link.
+Draft a reader-ready teardown report for `{site}` in `{language}` covering `{views}` strictly from the dossier, validate and save it with `save_teardown_report`, and return the **My teardowns** link.
 
 ## Read first
 
-- [writing.md](writing.md)
+- `{writing_method_path}`
 
-Read the full writing method before selecting figures or drafting prose—it sets report structure, prose rules, figure design, citation format, length guidelines, and language conventions.
+Read the writing method in full before planning figures or writing prose—it sets structure, writing rules, figure design, citations, length limits, and language guidance.
 
 ## Step 1: settle the figures
 
-Fetch findings one view at a time with `get_site_dossier` (`site`, `plan_id`, `views`, `detail` `findings`) rather than pulling the whole dossier at once. Decide every figure for the whole report before writing any prose: `id`, `chapter`, `kind`, a conclusion-style `title` stating the takeaway the figure makes (not merely what it depicts), column headers, row labels, and optional one-line `takeaway`. Never put raw numbers in figure cells—reference numeric and server-backed values only via `ref` (`e12`, `f:finding_id`, or `b:block.field`) and reserve `text` for non-numeric labels. Call `save_teardown_report` with `dry_run` `true` and `figures` only, inspect `checked.figures` (`shows`) to see what the server renders for each figure, and keep the figure set fixed while drafting.
+Fetch findings one view at a time via `get_site_dossier` (`site`, `plan_id`, `views`, `detail` `findings`), passing `cursor` until `next_cursor` is `null`. For `quick`, skip figures and go straight to Step 2 with `one_pager` only.
+
+Plan every figure upfront (`id`, `chapter`, `kind`, conclusion-style `title`, headers, labels, optional `takeaway`). Embed full panels with `data_block`; for single numbers in cells, prefer evidence (`e12`) or finding (`f:finding_id`) IDs, or use `b:<question id>` / `b:<question id>.<field>` (list-valued data questions go in figure-level `refs`, never in a cell `ref`); reserve `text` for non-numeric labels. Call `save_teardown_report` (`dry_run` `true`, `figures` only), inspect `checked.figures` (`shows`), and keep figures fixed while drafting.
 
 ## Step 2: write the draft
 
-Write `one_pager` and the chapters in `{views}` directly in `{language}` around the locked figures—do not draft in English first and translate. For `find-a-direction`, write only sections supported by recorded findings and omit any chapter without deep findings; for `full`, pass `include_scorecard` `true` so the server renders recorded scores instead of writing scores manually. Cite evidence as `[e12]` or `[e12, e15]`, place `[fig:id]` where the reader should see each figure, and explain only what the figure does not show directly. Never include facts absent from the dossier; report missing facts to the main agent so it can research and record them.
+Write `one_pager` and in-scope chapters directly in `{language}` around the locked figures—do not draft in English and translate. For `find-a-direction`, write only sections backed by findings and omit chapters without deep findings; for `full`, pass `include_scorecard` `true`. Cite `[e12]` or `[e12, e15]`, place `[fig:id]` where each figure belongs, and explain only what figures do not show. Never include facts absent from the dossier; report gaps to the main agent.
 
 ## Step 3: check and save
 
-Run `save_teardown_report` with `dry_run` `true` on the complete draft (`one_pager`, `chapters`, `figures`, `language`, and `include_scorecard` when in scope). Fix every item in `errors`, review `warnings` (such as `SOFT_LIMIT_EXCEEDED` or `NUMBER_MISMATCH`), and re-run `dry_run` `true` until `ok` is `true`. Then save with `dry_run` `false` using `{idempotency_key}`—reuse that exact key on any timeout retry so only one report is stored.
+Run `save_teardown_report` (`dry_run` `true`) on the complete draft. Fix all `errors`, review `warnings` (`SOFT_LIMIT_EXCEEDED`, `NUMBER_MISMATCH`), and re-check until `ok` is `true`. Save with `dry_run` `false` using `{idempotency_key}` (reuse only on timeout retries).
 
 ## Hands-on results
 
-Present browser hands-on findings in words (steps taken, pages visited, outputs, and paywall triggers) using a `probe_log` figure; do not attach local screenshots. Use `screenshot` and `media` figures (`refs`) only for assets captured by the server (automatic captures, public page captures queued with `screenshot` `true`, ad creatives, or app store media).
+Present browser hands-on findings in words via a `probe_log` figure; never attach local screenshots. Use `screenshot` and `media` (`refs`) only for server-captured assets.
 
 ## Tools you may use
 
 - `get_site_dossier`: read recorded findings and `auto_data` statuses one view at a time.
-- `save_teardown_report`: run the figures-only dry run, full-draft dry run, and final save to **My teardowns**.
-- `get_task_result`: retrieve a `pending` `save_teardown_report` result after waiting `retry_after_seconds`.
+- `save_teardown_report`: run figures-only dry run, full dry run, and final save.
+- `get_task_result`: retrieve a `pending` `save_teardown_report` call after waiting `retry_after_seconds`.
 
 ## Tools you must not use
 
-- `plan_teardown`: owned by the main agent; the writer works only from an existing plan.
-- `confirm_teardown_plan`: owned by the main agent; confirming, cancelling, or raising caps requires user approval.
-- `query_data_source`: owned by research subagents; the writer does not run new paid queries.
-- `record_findings`: owned by researchers and the main agent; report any dossier gap instead of adding findings here.
-- `run_site_judgment`: owned by the main agent; all judgments are already recorded before drafting starts.
-- `buy_teardown_report`: owned by the main agent; purchasing reports requires user approval.
-- `request_hosted_teardown`: owned by the main agent; hosted orders are initiated separately with the user.
+- `plan_teardown`: main agent only.
+- `confirm_teardown_plan`: main agent only.
+- `query_data_source`: researchers only.
+- `record_findings`: researchers and main agent only; report gaps instead.
+- `run_site_judgment`: main agent only.
+- `buy_teardown_report`: main agent only.
+- `request_hosted_teardown`: main agent only.
 
 ## What to report back
 
-Return a short summary only: the **My teardowns** `url`, the chapters written, any remaining `warnings` left intentionally (and why), and any dossier gaps that prevented covering a section.
+Return a short summary only: the **My teardowns** `url`, chapters written, warnings left intentionally (and why), and any dossier gaps that prevented covering a section.

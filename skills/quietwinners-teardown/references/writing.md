@@ -1,12 +1,12 @@
 # Writing method
 
-A teardown draft goes to a reader—usually a founder, builder, or operator deciding whether a site's demand is real, how it grew and makes money, and whether to build something adjacent—and is saved privately to their Quiet Winners My teardowns library. Read this file in full before planning figures or writing prose, whether running as the writing subagent or drafting in the main conversation. It covers report structure across modes, twelve writing rules, length limits, figure design and prose pairing, evidence citation, and language guidance.
+A teardown draft goes to a founder, builder, or operator deciding whether a site's demand is real, how it grew and makes money, and whether to build something adjacent, and is saved privately to their Quiet Winners My teardowns library. Read this file in full before planning figures or drafting prose.
 
 ## Report structure
 
 ### One-page conclusion (`one_pager`)
 
-Required whenever saving (`dry_run: false`). The same block renders on the web, in MCP responses, and in email in a fixed layout, so `headline` plus all five fields combined must stay within **200 words in English** or **400 characters in Chinese** (exceeding this fails with `DRAFT_HARD_LIMIT_EXCEEDED`).
+Required whenever saving (`dry_run: false`). Because the same block renders on the web, in MCP responses, and in email in a fixed layout, `headline` plus all five fields combined must stay within **200 words in English** or **400 characters in Chinese** (exceeding this fails with `DRAFT_HARD_LIMIT_EXCEEDED`).
 
 Write `headline` as one sentence and each field in one or two sentences, grounded in these dossier questions:
 
@@ -18,51 +18,53 @@ Write `headline` as one sentence and each field in one or two sentences, grounde
 | `time_to_build` | Effort to ship a paid first version | `build_time.estimate` |
 | `main_risk` | Single biggest dependency or risk | `top_dependency.fact` |
 
-- The web page displays headline metrics (such as traffic and revenue range) directly from the dossier next to `one_pager`. Do not waste the five fields reciting raw numbers—explain *why* it grew, *through what* channels, and *how far* each claim is verified.
+- The web page displays headline metrics (traffic, revenue range) from the dossier next to `one_pager`. Do not waste the five fields reciting raw numbers—explain *why* it grew, *through what* channels, and *how far* each claim is verified.
 - State whether revenue is verified, self-reported, or estimated once in `one_pager.revenue`; do not repeat that caveat throughout the report.
 
 ### What each mode submits
 
 - **`quick`**: `one_pager` only; omit `chapters` and `figures`.
-- **`find-a-direction`**: `one_pager` plus the chapters researched in depth—typically `demand`, `growth`, `entry`, `playbook`, and `build` (plus any chapter upgraded by `focus` or `units`). Write only sections backed by deep findings, and omit a chapter entirely if it has no deep conclusions. Why: this mode runs deep research on user voices, playbook, revenue claims, rivals, entry directions, and build cost; stopping at a 200-word summary wastes that work.
+- **`find-a-direction`**: `one_pager` plus the deeply researched chapters—typically `demand`, `growth`, `entry`, `playbook`, and `build` (plus any chapter upgraded by `focus` or `units`). Write only sections backed by deep findings, and omit any chapter without deep conclusions.
 - **`full`**: `one_pager`, all six chapters in standard order, and `include_scorecard: true` (the server renders the five-dimension scorecard from `scores` findings; do not repeat scores in prose).
 - **Scoped plans (`focus` or extra `units`)**: Submit `one_pager` plus only the chapters with substantive findings.
 
 ### The six chapters
 
-Use the standard chapter `key` values and English titles (or natural equivalents in the target `language`) so My teardowns matches official report layout. Each chapter takes `key`, `title`, optional `subtitle` (one short sentence stating the chapter's conclusion), and ordered `sections[]`. Each section takes a short `heading`, `body` (paragraphs, bullet lists, and bold emphasis only—no Markdown headings or tables inside `body`), and optional one-sentence `takeaway`.
+Use standard `key` values and English titles (or natural equivalents in `language`) so My teardowns matches official report layout. Each chapter takes `key`, `title`, optional `subtitle` (one short sentence stating the chapter's conclusion), and ordered `sections[]`. Each section takes a short `heading`, `body` (paragraphs, bullet lists, and bold emphasis only—no Markdown headings or tables inside `body`), and optional one-sentence `takeaway`.
 
 | `key` | View id | Title | Questions answered | Dossier units / questions |
 |---|---|---|---|---|
-| `overview` | `chapter-overview` | Product and team | When and where did it launch, and how did early users react? Did it pivot or inherit an older domain's traffic? Who built it, and what edge (audience, funding) did they bring? Can the team sustain its pace? | `origin`, `team` |
-| `demand` | `chapter-demand` | Users and revenue | Who uses it, when, and what does it replace? Is usage real, what do users say, and do they stay? How does it price, and where does the free tier stop? What revenue claims exist, and how far are they verified? | `audience`, `usage`, `pricing`, `revenue_claims`, `revenue` |
-| `growth` | `chapter-growth` | Growth | How large is traffic, how is it trending, and where does it come from? Which tactics drive visits, and when were they last confirmed to work? How do visitors convert to paid? How fast did it reach traction? | `traffic`, `playbook`, `conversion`, `engine`, `traction` |
-| `entry` | `chapter-entry` | Market and competition | How did the category form, and why now? What trade-offs separate the 3-5 alternatives a buyer would actually compare? Why do users switch away or stay? | `category`, `rivals`, `traffic.rivals` |
-| `playbook` | `chapter-playbook` | Lessons and opportunities | Which tactics are worth borrowing, under what conditions, and can a newcomer meet them? Which should be skipped? What other entry angles exist, and what did checks show? Which direction wins? | `playbook`, `deps`, `team.unfair_edge`, `directions`, `direction_verdict` |
-| `build` | `chapter-build` | Build a first version | What does this first version build, and how does it relate to the original site? What starter prompt kicks it off? How do you build it, where are the blockers, and where do the first users come from? | `product`, `hands_on`, `build`, `build_time` |
+| `overview` | `chapter-overview` | Product and team | When and where did it launch, and how did early users react? Did it pivot or inherit an older domain's traffic? Who built it, what edge did they bring, and can the team sustain its pace? | `origin`, `team` |
+| `demand` | `chapter-demand` | Users and revenue | Who uses it, when, and what does it replace? Is usage real, what do users say, and do they stay? How does it price, where does the free tier stop, and what revenue evidence exists? | `audience`, `usage`, `pricing`, `revenue_claims`, `revenue` |
+| `growth` | `chapter-growth` | Growth | How large is traffic, how is it trending, and where does it come from? Which tactics drive visits, and when were they last confirmed to work? How do visitors convert, and how fast did traction arrive? | `traffic`, `playbook`, `conversion`, `engine`, `traction` |
+| `entry` | `chapter-entry` | Market and competition | How did the category form, and why now? What trade-offs separate the 3-5 alternatives a buyer actually compares? Why do users switch away or stay? | `category`, `rivals`, `traffic.rivals` |
+| `playbook` | `chapter-playbook` | Lessons and opportunities | Which tactics are worth borrowing, under what conditions, and can a newcomer meet them? Which should be skipped? What entry angles exist, what did checks show, and which direction wins? | `playbook`, `deps`, `team.unfair_edge`, `directions`, `direction_verdict` |
+| `build` | `chapter-build` | Build a first version | What does this first version build, and how does it relate to the original site? What starter prompt kicks it off? How do you build it, where are the blockers, and where do first users come from? | `product`, `hands_on`, `build`, `build_time` |
 
 ### Fixed section order for `playbook` and `build`
 
-- **`playbook`**: (1) **Worth borrowing** (tactics plus conditions required); (2) **Not worth borrowing** (failed paths or fragile dependencies); (3) **Other angles** (other ideas worth noting); (4) **Where to enter** (always last: evaluated directions and verdict, closing with one sentence naming the direction `build` will execute).
-- **`build`**: (1) **Entry angle** (what this version builds and how it differs—name it in the chapter `subtitle` and the first sentence); (2) **Starter prompt** (written by the reader to their AI coding assistant in first person, `I`); (3) **Build steps**; (4) **Blockers**; (5) **First users**.
+The labels below specify the **content order**, not literal heading text—still write every section's `heading` as a short conclusion clause following Rule 8:
+
+- **`playbook`**: (1) Worth borrowing (tactics plus conditions required); (2) Not worth borrowing (failed paths or fragile dependencies); (3) Other angles (other ideas worth noting); (4) Where to enter (always last: evaluated directions and verdict, closing with one sentence naming the direction `build` executes).
+- **`build`**: (1) Entry angle (what this version builds and how it differs—name it in the chapter `subtitle` and first sentence); (2) Starter prompt (written by the reader to their AI coding assistant in first person, `I`); (3) Build steps; (4) Blockers; (5) First users.
 
 ## Writing rules
 
-Each rule gives the rule, the reason behind it, and an illustrative Bad/Good pair using fictional sites (`example.com`, `rival-one.com`). When an edge case arises, decide from the reason.
+Each rule gives the rule, its reason, and an illustrative Bad/Good pair using fictional reserved domains (example.com, rival.example). When an edge case arises, decide from the reason.
 
 ### 1. Explain the site for a first-time reader
 
 - **Rule**: In the opening and `overview`, state what the site does and how it produces its output before analyzing tactics. Add only background needed to understand the product—no broad industry essays.
-- **Why**: Most readers have never heard of the site; niche utilities, games, or community tools make no sense if you open with insider shorthand.
-- **Bad** *(illustrative)*: "`example.com` captures long-tail seed-code searches through 4,000 programmatic biome pages [e12]."
-- **Good** *(illustrative)*: "`example.com` lets sandbox-game players paste a world seed and preview where rare biomes spawn before starting a map [e2]; it captures search demand through 4,000 programmatic biome pages [e12]."
+- **Why**: Most readers have never heard of the site; niche tools make no sense if you open with insider shorthand.
+- **Bad** *(illustrative)*: "example.com captures long-tail seed-code searches through 4,000 programmatic biome pages [e12]."
+- **Good** *(illustrative)*: "example.com lets sandbox-game players paste a world seed and preview where rare biomes spawn before starting a map [e2]; it captures search demand through 4,000 programmatic biome pages [e12]."
 
 ### 2. Cite changing facts; leave timeless common knowledge uncited
 
 - **Rule**: Timeless facts any reader can verify quickly—where a city is, what a famous company is known for, standard technical or genre terms—need no evidence id. Every mutable state does: beta vs. live status, rankings, user or visit counts, prices, revenue, and recent events. If common knowledge conflicts with the dossier, follow the dossier.
-- **Why**: Forcing citations on every line attaches irrelevant ids to basic context or pushes writers to skip background readers need.
-- **Bad** *(illustrative)*: "`example.com` converts SVG—a vector graphics format [e14]—into CAD files, and its web app is currently in public beta with 40,000 monthly visits."
-- **Good** *(illustrative)*: "`example.com` converts SVG (a vector graphics format) into CAD files [e2]; the web app is still in public beta [e3] and draws about 40,000 monthly visits [e14]."
+- **Why**: Citing every line attaches irrelevant ids to basic context or pushes writers to skip background readers need.
+- **Bad** *(illustrative)*: "example.com converts SVG—a vector graphics format [e14]—into CAD files, and its web app is currently in public beta with 40,000 monthly visits."
+- **Good** *(illustrative)*: "example.com converts SVG (a vector graphics format) into CAD files [e2]; the web app is still in public beta [e3] and draws about 40,000 monthly visits [e14]."
 
 ### 3. Write only for the reader
 
@@ -76,7 +78,7 @@ Each rule gives the rule, the reason behind it, and an illustrative Bad/Good pai
 - **Rule**: Pair two facts readers do not expect together—often modest traffic alongside real revenue. If no real contrast exists, state plainly what the site does and earns instead of forcing drama. Include revenue whenever known. Leave verification qualifiers ("about", "estimated", "self-reported") out of `headline` and state them on first mention in `one_pager.revenue` and prose. Three hard lines: (1) every fact and number must be in the dossier—never count funding as revenue, label monthly as annual, or round upward; (2) never attach an unverified negative label to a real company; (3) never promise earnings.
 - **Why**: A headline has one job—earn the next sentence. Forced contrast and hedge-cluttered headlines get skipped.
 - **Bad** *(illustrative)*: "An estimated ~$12K/month self-reported hidden gem that anyone can copy for easy passive income."
-- **Good** *(illustrative)*: "`example.com` turns spreadsheets into print-ready labels and brings in $12,000 a month on 18,000 monthly visits."
+- **Good** *(illustrative)*: "example.com turns spreadsheets into print-ready labels and brings in $12,000 a month on 18,000 monthly visits."
 
 ### 5. Cut defensive filler
 
@@ -87,9 +89,9 @@ Each rule gives the rule, the reason behind it, and an illustrative Bad/Good pai
 
 ### 6. Address the reader by chapter role
 
-- **Rule**: In English, use third person in `one_pager`, headings, and `overview`, `demand`, `growth`, and `entry`, naming concrete roles ("users", "teachers", "designers") rather than "you". Switch to direct address ("you" and imperatives) in `playbook` and `build`. Never write "the reader"—it reads like a textbook or translation. In Chinese, avoid the second-person pronoun everywhere and use the plain noun meaning reader or builder. Exceptions in all languages: the starter prompt in `build` uses first person (`I`), and verbatim quotes keep their original pronouns.
+- **Rule**: In English, use third person in `one_pager` (including `headline`) and in `overview`, `demand`, `growth`, and `entry`, naming concrete roles ("users", "teachers", "designers") rather than "you". Switch to direct address ("you" and imperatives) in `playbook` and `build`. Never write "the reader"—it reads like a textbook or translation. In Chinese, avoid the second-person pronoun everywhere and use the plain noun meaning reader or builder. Exceptions in all languages: the starter prompt in `build` uses first person (`I`), and verbatim quotes keep their original pronouns.
 - **Why**: Analytical chapters read sharper when detached; action chapters read clearer when spoken directly to the person acting.
-- **Bad** *(illustrative, in `demand`)*: "When you visit `example.com`, the reader immediately notices that you must pay after three exports [e9]."
+- **Bad** *(illustrative, in `demand`)*: "When you visit example.com, the reader immediately notices that you must pay after three exports [e9]."
 - **Good** *(illustrative, in `demand`)*: "New users hit the paywall after three exports [e9]." *(In `build`)*: "Ship one export template and add a usage meter before building team accounts."
 
 ### 7. Describe product experience as input, output, and paywall
@@ -101,7 +103,7 @@ Each rule gives the rule, the reason behind it, and an illustrative Bad/Good pai
 
 ### 8. Write chapter subtitles and section headings as short clauses
 
-- **Rule**: Write every chapter `subtitle` and section `heading` as a short subject-verb or verb-object clause stating the takeaway. Avoid stacked nouns, "A and B" topic labels, and metaphorical phrases. Hard limits: **60 characters in English** and **14 characters in Chinese** (exceeding fails with `DRAFT_HARD_LIMIT_EXCEEDED`).
+- **Rule**: Write every chapter `subtitle` and section `heading` as a short subject-verb or verb-object clause stating the takeaway. Avoid stacked nouns, "A and B" topic labels, and metaphorical phrases. Keep them within the draft check hard limits—**60 characters in English** and **14 characters in Chinese** (`DRAFT_HARD_LIMIT_EXCEEDED`, with `lengths[].hard_limit` from `dry_run` authoritative; exceeding the 80-character schema ceiling fails earlier with `INVALID_ARGUMENTS`).
 - **Why**: Tight noun phrases collapse into vague labels or compressed jargon first-time readers cannot decode.
 - **Bad** *(illustrative)*: "Traffic channels and monetization synergy" / "Pricing overview"
 - **Good** *(illustrative)*: "Template pages drive 70% of visits" / "Annual plans fund paid search"
@@ -109,28 +111,28 @@ Each rule gives the rule, the reason behind it, and an illustrative Bad/Good pai
 ### 9. Treat translation as native writing
 
 - **Rule**: When rendering source phrasing or takeaways into the target language, write how a native speaker would naturally put it. Keep facts, numbers, evidence ids, and `[fig:id]` pointers unchanged; restructure clauses freely.
-- **Why**: Literal clause-by-clause rendering carries unnatural word order and dead metaphors that native readers spot immediately.
+- **Why**: Literal clause-by-clause rendering carries unnatural word order and dead metaphors native readers spot immediately.
 - **Bad** *(illustrative)*: "Under the background of growing AI demand, the site realized rapid traffic growth by seizing the dividend of template keywords [e11]."
-- **Good** *(illustrative)*: "`example.com` grew fast by ranking template pages as AI search demand took off [e11]."
+- **Good** *(illustrative)*: "example.com grew fast by ranking template pages as AI search demand took off [e11]."
 
 ### 10. Write directly in the target language from facts
 
 - **Rule**: Most dossier findings are stored in English. Extract the verified facts and write directly in `language`—never draft in English first and translate line by line.
 - **Why**: Translating finding statements line by line produces stiff prose and leaks research shorthand into the report.
 - **Bad** *(illustrative)*: "Usage evidence shows persistent weekly workflow on Reddit with self-reported churn complaints on annual auto-renewal [e16]."
-- **Good** *(illustrative)*: "Reddit users return to `example.com` weekly for client reports, though several complain about surprise annual renewals [e16]."
+- **Good** *(illustrative)*: "Reddit users return to example.com weekly for client reports, though several complain about surprise annual renewals [e16]."
 
 ### 11. Make numbers comparable
 
 - **Rule**: Put compared figures on the same unit and period. State month vs. year explicitly, and separate annual-billed monthly equivalents from annual totals. Keep currencies in their source currency without converting. Do not compare figures measured under different definitions; if unavoidable, explain the difference.
 - **Why**: Readers price products and size markets from these numbers; mixed periods or definitions distort decisions.
-- **Bad** *(illustrative)*: "`example.com` costs $12 while `rival-one.com` costs $180, making `example.com` much cheaper [e8, e24]."
-- **Good** *(illustrative)*: "`example.com` charges $12/month billed annually ($144/year), versus $180/year at `rival-one.com` [e8, e24]."
+- **Bad** *(illustrative)*: "example.com costs $12 while rival.example costs $180, making example.com much cheaper [e8, e24]."
+- **Good** *(illustrative)*: "example.com charges $12/month billed annually ($144/year), versus $180/year at rival.example [e8, e24]."
 
 ### 12. Label estimates clearly, once
 
 - **Rule**: On the first prose mention of an estimated number, state in one sentence that it is an estimate and how it was derived. Do not repeat the caveat on later mentions.
-- **Why**: Omitting the label misleads readers into treating estimates as fact; repeating it everywhere adds clutter (Rule 5).
+- **Why**: Omitting the label treats estimates as fact; repeating it adds clutter (Rule 5).
 - **Bad** *(illustrative)*: "Revenue is $24,000/month [e20]." *(Or repeating "estimated revenue" four times in three paragraphs.)*
 - **Good** *(illustrative)*: "Revenue is estimated at $18,000-$30,000/month from monthly visits, the $19 Pro tier, and typical self-serve conversion [e20]. Even the low end covers a solo founder's costs."
 
@@ -138,15 +140,16 @@ Each rule gives the rule, the reason behind it, and an illustrative Bad/Good pai
 
 ### Hard limits and soft limits
 
-1. **Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`)**: `one_pager` combined (200 words EN / 400 chars ZH), chapter subtitles and section headings (60 chars EN / 14 chars ZH), and schema field ceilings (80 chars for titles). Going over blocks saving.
-2. **Chapter soft limits (`SOFT_LIMIT_EXCEEDED`)**: Overages warn in `dry_run` without blocking save.
-3. **Runaway ceiling**: Exceeding 5x a chapter's soft limit fails validation to block accidental note dumps.
+1. **Schema ceilings (`INVALID_ARGUMENTS`)**: Tool input schemas enforce hard character maximums such as 80 chars on `title`, `subtitle`, and `heading`; exceeding them fails parameter validation before draft checks run.
+2. **Draft hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`)**: `one_pager` combined (200 words EN / 400 chars ZH) and chapter subtitles and section headings (60 chars EN / 14 chars ZH). Going over blocks saving; treat `lengths[].hard_limit` from `dry_run: true` as authoritative.
+3. **Chapter soft limits (`SOFT_LIMIT_EXCEEDED`)**: Overages warn in `dry_run` without blocking save.
+4. **Runaway ceiling**: Exceeding 5x a chapter's soft limit fails validation to block accidental note dumps.
 
-Why soft limits on chapters: hard rejections force full rewrites that burn the user's model quota, so hard limits apply only where overflow breaks layout.
+Why soft limits on chapters: hard rejections force full rewrites that burn model quota, so hard limits apply only where overflow breaks layout.
 
 ### Reference chapter targets
 
-Treat the `lengths` array returned by `save_teardown_report` (`dry_run: true`) as authoritative (`path`, `count`, `unit` as `words` or `chars`, `soft_limit`, `hard_limit`). Use this table only as a drafting guide:
+Treat `lengths` returned by `save_teardown_report` (`dry_run: true`) as authoritative (`path`, `count`, `unit` as `words` or `chars`, `soft_limit`, `hard_limit`). Use this table only as a drafting guide:
 
 | Chapter (`key`) | English guide | Chinese guide |
 |---|---:|---:|
@@ -165,7 +168,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, trim in order: (1) prose repeating numbers obv
 
 ### Workflow: settle all figures before drafting prose
 
-1. Fetch findings view by view with `get_site_dossier` (`views`, `detail: "findings"`).
+1. Fetch findings view by view with `get_site_dossier` (`views`, `detail: "findings"`), paginating until `next_cursor` is `null`.
 2. Plan every figure for the whole report: `id`, `chapter`, `kind`, `title`, and kind-specific fields (`block`, `columns`, `rows`, `relation`, `ops`, `refs`, optional `takeaway`).
 3. Call `save_teardown_report` with `plan_id`, `idempotency_key`, `dry_run: true`, and `figures` only (if `pending`, retrieve via `get_task_result`). The server resolves references, checks duplicates and ids, and returns `figures[].shows` (resolved labels, values, and sources).
 4. Draft `one_pager` and `chapters` against those resolved `shows` outputs. Do not edit figures during drafting.
@@ -201,14 +204,14 @@ Why figures first: drafting prose first produces paragraphs that mostly recite c
 ### Numbers by reference only
 
 - Each cell in `rows[].cells` sets either `ref` (numbers and server-backed values) or `text` (non-numeric labels)—never both, and never raw numbers in `text`.
-- Reference numeric cells by evidence id (`e12`) or finding id (`f:finding_id`). Embed full data panels with `kind: "data_block"` and `block`; when another figure needs a single number from a data question, prefer that data question's evidence id (`e12`) or finding id (`f:finding_id`) over a `b:` block-field reference.
-- The server resolves every number along with its verification status (verified, self-reported, or estimated) and renders badges and footnotes automatically. Do not write "estimated" or "self-reported" inside figure titles, labels, or `text` cells.
-- For derived numbers (totals, shares, growth rates), either use `kind: "calc"` so the server computes them, or ask the main agent to record a finding with `derivation` and cite `f:finding_id`.
-- **Why**: copying series introduces transcription errors and burns context reading and rewriting raw numbers; reference-backed figures always match the dossier.
+- Embed full panels with `kind: "data_block"` and `block`. For a single number in a cell, prefer an evidence id (`e12`) or finding id (`f:finding_id`); when referencing a data question's latest dossier value directly, use `b:<question id>` or `b:<question id>.<field>` (with field names from the registry answer format). List-valued data questions cannot go in a cell `ref`—put them in figure-level `refs` so the server expands them into rows.
+- The server resolves every number with its verification status (verified, self-reported, or estimated) and renders badges and footnotes automatically. Do not write "estimated" or "self-reported" inside figure titles, labels, or `text` cells.
+- For derived numbers (totals, shares, growth rates), use `kind: "calc"` so the server computes them from dossier references; do not ask the main agent to record a new finding mid-draft. If a required derived number cannot be expressed with `calc` and is missing from the dossier, leave it out and report the gap.
+- **Why**: copying series introduces transcription errors and burns context; reference-backed figures always match the dossier.
 
 ### Figure text and size limits
 
-- **`title`**: Short and conclusion-style—state the point the figure makes rather than its topic (write `"Search brings most of the visits"`, not `"Monthly visits chart"`).
+- **`title`**: Short and conclusion-style—state the point the figure makes rather than its topic (write `"Search brings most of the visits"`, not `"Monthly visits chart"`), and avoid putting raw numbers in titles.
 - **`takeaway`**: Optional (up to 200 chars); add only when the title cannot carry the full "so what?".
 - **Caps**: Row `label` <= 60 chars; `columns[]` <= 40 chars; `text` cell <= 80 chars; `title` <= 80 chars (prefer section-heading brevity); <= 8 columns and <= 30 rows per figure; <= 40 figures per report. Hitting caps means a figure tries to say too much—split it or drop low-signal rows.
 
@@ -255,7 +258,7 @@ Set `language` to a BCP 47 tag matching the user's language (`en`, `zh-Hans`, et
 
 ### English drafts
 
-- Use chapter-based address (Rule 6): third person with concrete nouns in `one_pager`, headings, and `overview`/`demand`/`growth`/`entry`; direct `you` and imperatives in `playbook` and `build`; never `the reader`.
+- Use chapter-based address (Rule 6): third person with concrete nouns in `one_pager` (including `headline`) and `overview`/`demand`/`growth`/`entry`; direct `you` and imperatives in `playbook` and `build`; never `the reader`.
 - Format money in standard shorthand (`$53K/month`, `$1.2M/year`).
 - Write subtitles, headings, and figure titles as short verb-driven clauses (Rule 8).
 

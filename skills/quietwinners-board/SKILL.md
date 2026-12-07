@@ -29,7 +29,8 @@ Use `search_leaderboard` (read-only, spends no credits) to browse monthly issues
 - Check monthly traffic history and domain registration date for any website: call `lookup_site_traffic` with `site`.
   - Returns `registered_on`, monthly `months` visit counts, `months_of_history` (history depth follows the user's membership tier), and `lookups` usage.
   - Each distinct site looked up counts against the account's daily free lookup allowance; repeating the same site on the same day returns `lookups.counted` as `false`.
-  - If `DAILY_FREE_LIMIT_REACHED` or `FREE_POOL_PAUSED` returns, share the `resets_at` time from the error data (or note that starting a teardown with `plan_teardown` collects full site data without using this daily allowance).
+  - If `DAILY_FREE_LIMIT_REACHED` returns, share `resets_at` from the error data, or note that starting a teardown with `plan_teardown` collects full site data without using this daily allowance.
+  - If `FREE_POOL_PAUSED` returns, share `resets_at` from the error data and note that the user can wait for the shared pool to reset or upgrade to a paid membership to continue right away (unpaid accounts also cannot confirm teardowns while the free pool is paused).
   - If `lookup_site_traffic` returns `status` `pending`, wait at least `retry_after_seconds` and call `get_task_result` with `task_id` rather than repeating `lookup_site_traffic`.
 - Check balances, tier, remaining free lookups, or owned reports anytime with `get_account_credits` (read-only, spends no credits).
 
@@ -46,7 +47,7 @@ Use `get_teardown_report` (read-only, spends no credits) to read an official Qui
 ## Other options
 
 - User wants to dig into a website with their own AI: hand over to the `quietwinners-teardown` skill (`plan_teardown`).
-- User prefers not to run the teardown themselves or lacks AI quota: call `request_hosted_teardown` with `site` (`mode` defaults to `full`, the only supported hosted mode). Calling it creates a draft only and spends no credits; it returns `confirm_url`, `expires_at`, `price_range`, `public_allowed`, and `queue`. Share `confirm_url` and the credit range with the user so they can choose public or private visibility, set a cap, and confirm on the web page—never try to confirm on their behalf.
+- User asks Quiet Winners to run a hosted teardown: call `request_hosted_teardown` with `site` (`mode` defaults to `full`, the only supported hosted mode) only when the user asks for it, because each call creates a new draft. Calling it spends no credits; relay `price_range` (private standard order), `public_allowed`, `public_price_range` (public order, returned only when `public_allowed` is `true`), `confirm_url`, `expires_at`, and `queue` verbatim so the user can choose visibility, set a cap, and confirm on the web page—never confirm on their behalf.
 
 ## Rules
 

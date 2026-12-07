@@ -1113,7 +1113,7 @@
       "definition": {
         "name": "get_account_credits",
         "title": "Check account credits and active plans",
-        "description": "Check your Quiet Winners credit balance, membership tier, usage level, daily free traffic lookup allowance, active teardown plans, and purchased official reports. Read-only and spends no credits.\n\nUse this tool before any credit-spending action when you need the current balance, when the user asks how many credits or free lookups they have left, or after switching conversations to recover `active_plans` and their `plan_id` values. If the balance cannot cover an upcoming purchase or teardown, tell the user before asking to proceed.\n\nReturns `balance` (total credits plus `batches` by kind—`signup`, `subscription`, `top_up`, `bonus`, `grant`—with expiration dates), `membership`, `usage_level` (`level`, `data_calls_per_minute`, `hosted_concurrency`), `this_month` spend, `traffic_lookups` (`used_today`, `daily_limit`, `months_of_history`), `active_plans`, and paginated `purchased_reports`. Pagination parameters (`cursor`, `limit`) apply only to `purchased_reports`.",
+        "description": "Check your Quiet Winners credit balance, membership tier, usage level, daily free traffic lookup allowance, active teardown plans, and purchased official reports. Read-only and spends no credits.\n\nUse this tool before any credit-spending action when you need the current balance, when the user asks how many credits or free lookups they have left, or after switching conversations to recover `active_plans` and their `plan_id` values. If the balance cannot cover an upcoming purchase or teardown, tell the user before asking to proceed.\n\nReturns `balance` (total credits plus `batches` by kind—`signup`, `subscription`, `top_up`, `grant`—with expiration dates), `membership`, `usage_level` (`level`, `data_calls_per_minute`, `hosted_concurrency`), `this_month` spend, `traffic_lookups` (`used_today`, `daily_limit`, `months_of_history`), `active_plans`, and paginated `purchased_reports`. Pagination parameters (`cursor`, `limit`) apply only to `purchased_reports`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -3523,7 +3523,7 @@
                 "type": "object",
                 "properties": {
                   "ref": {
-                    "description": "Caller-chosen temporary id unique within this call (such as q1). Reference it from `findings[].evidence` or `findings[].sub_items[].evidence` in the same call; the server assigns permanent `evidence_id` values.",
+                    "description": "Caller-chosen temporary id unique within this call (such as q1); must not start with a lowercase \"e\" so it cannot collide with permanent `evidence_id` values. Reference it from `findings[].evidence` or `findings[].sub_items[].evidence` in the same call; the server assigns permanent `evidence_id` values.",
                     "type": "string",
                     "pattern": "^[A-Za-df-z0-9_-][A-Za-z0-9_-]{0,31}$"
                   },
@@ -3658,7 +3658,7 @@
                           "pattern": "^[a-z][a-z0-9_]*$"
                         },
                         "status": {
-                          "description": "TODO",
+                          "description": "Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (derived from cited evidence; requires `derivation` on the finding), or `not_found` (not found after checking required sources; requires `search_scope` on the finding and may omit `evidence`).",
                           "type": "string",
                           "enum": [
                             "found",
@@ -3691,13 +3691,13 @@
                     }
                   },
                   "derivation": {
-                    "description": "Reasoning or calculation showing how an estimate or uncertain conclusion was reached. Required when `status` is `uncertain` or `claim_type` is `estimated`; omit otherwise.",
+                    "description": "Reasoning or calculation showing how an estimate, uncertain conclusion, or inferred sub-item was reached. Required when `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item has `status` `inferred`; optional otherwise.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 600
                   },
                   "search_scope": {
-                    "description": "Record of sources and queries checked. Required when `status` is `not_found` (and after `QUESTION_REJECTION_LIMIT`); omit otherwise.",
+                    "description": "Record of sources and queries checked. Required when `status` is `not_found`, when any sub-item has `status` `not_found`, or after `QUESTION_REJECTION_LIMIT`; omit otherwise.",
                     "type": "object",
                     "properties": {
                       "source_types": {
@@ -5205,7 +5205,7 @@
       "definition": {
         "name": "save_teardown_report",
         "title": "Validate or save a teardown report",
-        "description": "For the main agent (or writing subagent; research subagents must not call this tool): validate or save a teardown draft into the user's private Quiet Winners My teardowns library. Spends no credits, never publishes publicly or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.\n\nRun three passes: (1) submit only `figures` with `dry_run` true to verify chart refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Do not use this tool to record research findings (`record_findings`).\n\nNever write raw numbers in figure cells—reference evidence (e12), finding (`f:finding_id`), or data block (`b:block.field`) ids in `ref` so the server fills numbers from the dossier; `text` is for non-numeric labels only. `one_pager` and headings have hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`); chapter bodies over soft limits warn (`SOFT_LIMIT_EXCEEDED`) and fail only far past them. `dry_run` returns `checked` (`ok`, `errors`, `warnings`, `figures`, `lengths`); saving returns `saved` (`teardown_id`, `url`). Reuse `idempotency_key` on retries.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":true,\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Monthly visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":false,\"language\":\"en\",\"one_pager\":{\"headline\":\"Template SEO drives self-serve growth.\",\"why_it_grew\":\"Landing pages capture search demand.\",\"channels\":\"Organic search leads; paid ads are minor.\",\"revenue\":\"Estimated from traffic and pricing.\",\"time_to_build\":\"A few weeks for a paid MVP.\",\"main_risk\":\"Reliance on search rankings.\"}}\n```",
+        "description": "For the main agent (or writing subagent; research subagents must not call this tool): validate or save a teardown draft into the user's private Quiet Winners My teardowns library. Spends no credits, never publishes publicly or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.\n\nRun three passes: (1) submit only `figures` with `dry_run` true to verify chart refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Do not use this tool to record research findings (`record_findings`).\n\nNever write raw numbers in figure cells—in `ref`, use evidence (e12), finding (`f:finding_id`), or a data question's latest value (`b:<question id>` or `b:<question id>.<field>`, registry field names; lists go in figure `refs` to expand); `text` is for non-numeric labels only. `one_pager` and headings have hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`); chapter bodies over soft limits warn (`SOFT_LIMIT_EXCEEDED`) and fail only far past them. `dry_run` returns `checked` (`ok`, `errors`, `warnings`, `figures`, `lengths`); saving returns `saved` (`teardown_id`, `url`). Reuse `idempotency_key` on retries.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":true,\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Search drives most visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":false,\"language\":\"en\",\"one_pager\":{\"headline\":\"Template SEO drives self-serve growth.\",\"why_it_grew\":\"Landing pages capture search demand.\",\"channels\":\"Organic search leads; paid ads are minor.\",\"revenue\":\"Estimated from traffic and pricing.\",\"time_to_build\":\"A few weeks for a paid MVP.\",\"main_risk\":\"Reliance on search rankings.\"}}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -5440,7 +5440,7 @@
                             "type": "object",
                             "properties": {
                               "ref": {
-                                "description": "Dossier reference for numeric or server-backed values: evidence id (such as e12), finding id (`f:finding_id`), or data block field (`b:block.field`). The server resolves numbers; never put raw numbers in `text`.",
+                                "description": "Dossier reference for numeric or server-backed values: evidence id (such as e12), finding id (`f:finding_id`), or a data question's latest dossier value (`b:<question id>` or `b:<question id>.<field>`, with field names matching the registry answer format; list-valued data questions cannot go in a cell `ref` and must be placed in figure-level `refs` for the server to expand into rows). The server resolves numbers; never put raw numbers in `text`.",
                                 "type": "string",
                                 "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$"
                               },
@@ -5972,7 +5972,7 @@
       "definition": {
         "name": "request_hosted_teardown",
         "title": "Request a hosted teardown",
-        "description": "Create a hosted teardown draft on Quiet Winners so our servers run a full teardown for a website when the user prefers not to run it with their own AI or lacks model quota. Writes a draft only and spends no credits.\n\nUse this tool when the user wants Quiet Winners to execute the teardown end-to-end. Share the returned `confirm_url` with the user so they can review the credit range, choose public or private visibility, set a cap, and confirm on the web page—never try to confirm on their behalf. Do not use it to run a teardown with your own AI (use `plan_teardown`) or to read an existing official report (use `get_teardown_report`).\n\nCalling this tool does not start the teardown or reserve credits; credits are reserved only when the user confirms on the web page and settled to actual usage up to their cap. Returns `confirm_url`, `expires_at`, `public_allowed` (true only for leaderboard sites without an official report; choosing public gives a lower credit range than private because the result joins the public Quiet Winners library), `price_range` (for the current `off_peak` or `peak` ordering period), and `queue` (`pending_orders` and `max_pending`). Only `full` mode is supported (`quick` is not available). Fails with `HOSTED_UNAVAILABLE` when hosted ordering is closed or `HOSTED_QUEUE_FULL` at the pending order limit.",
+        "description": "Create a hosted teardown draft on Quiet Winners so our servers run a full teardown for a website when the user prefers not to run it with their own AI or lacks model quota. Writes a draft only and spends no credits.\n\nUse this tool when the user wants Quiet Winners to execute the teardown end-to-end. Share the returned `confirm_url` with the user so they can review the credit range, choose public or private visibility, set a cap, and confirm on the web page—never try to confirm on their behalf. Do not use it to run a teardown with your own AI (use `plan_teardown`) or to read an existing official report (use `get_teardown_report`).\n\nCalling this tool does not start the teardown or reserve credits; credits are reserved only when the user confirms on the web page and settled to actual usage up to their cap. Returns `confirm_url`, `expires_at`, `public_allowed` (true only for leaderboard sites without an official report; choosing public gives a lower credit range than private because the result joins the public Quiet Winners library), `price_range` (the credit range for a private standard order in the current `off_peak` or `peak` ordering period), `public_price_range` (the credit range for a public order, returned only when `public_allowed` is true), and `queue` (`pending_orders` and `max_pending`). Only `full` mode is supported (`quick` is not available). Fails with `HOSTED_UNAVAILABLE` when hosted ordering is closed or `HOSTED_QUEUE_FULL` at the pending order limit.",
         "inputSchema": {
           "type": "object",
           "properties": {
