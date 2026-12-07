@@ -1,0 +1,69 @@
+{
+  "name": "search_leaderboard",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": true,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "issue": { "$ref": "#/$defs/issue" },
+      "site": { "$ref": "#/$defs/site" },
+      "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+      "growth_engine": { "type": "string", "minLength": 1, "maxLength": 80 },
+      "market": { "type": "string", "minLength": 1, "maxLength": 80 },
+      "cursor": { "$ref": "#/$defs/cursor" },
+      "limit": { "type": "integer", "minimum": 1, "maximum": 25, "default": 10 }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "issue": {
+        "type": "object",
+        "properties": {
+          "id": { "$ref": "#/$defs/issue" },
+          "published_at": { "$ref": "#/$defs/date" },
+          "data_month": { "$ref": "#/$defs/month" },
+          "latest": { "type": "boolean" }
+        },
+        "required": ["id", "latest"]
+      },
+      "access": {
+        "type": "object",
+        "properties": {
+          "tier": { "$ref": "#/$defs/tier" },
+          "all_rows": { "type": "boolean" },
+          "filters": { "type": "boolean" },
+          "past_issues": { "type": "boolean" }
+        },
+        "required": ["tier", "all_rows", "filters", "past_issues"]
+      },
+      "rows": { "type": "array", "items": { "$ref": "#/$defs/board_row" } },
+      "total_rows": { "type": "integer", "minimum": 0 },
+      "next_cursor": { "type": ["string", "null"] },
+      "facets": {
+        "type": "object",
+        "properties": {
+          "category": { "type": "array", "items": { "type": "string" } },
+          "growth_engine": { "type": "array", "items": { "type": "string" } },
+          "market": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "rows_today": {
+        "type": "object",
+        "properties": {
+          "returned": { "type": "integer", "minimum": 0 },
+          "daily_limit": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["returned", "daily_limit"]
+      }
+    },
+    "required": ["issue", "access", "rows", "total_rows", "next_cursor"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "MEMBERSHIP_REQUIRED", "DAILY_ROW_LIMIT_REACHED", "RATE_LIMITED"],
+  "notices": ["LOCKED_ROWS_HIDDEN"],
+  "hints": ["READ_OFFICIAL_REPORT", "TEARDOWN_THIS_SITE"]
+}

@@ -1,0 +1,21 @@
+{
+  "interface_version": "1.0.0-rc.1",
+  "mcp_spec": "2026-07-28",
+  "server": { "name": "quietwinners" },
+  "tools": [
+    "search_leaderboard",
+    "get_teardown_report",
+    "buy_teardown_report",
+    "get_account_credits",
+    "lookup_site_traffic",
+    "plan_teardown",
+    "confirm_teardown_plan",
+    "query_data_source",
+    "record_findings",
+    "run_site_judgment",
+    "get_site_dossier",
+    "save_teardown_report",
+    "request_hosted_teardown",
+    "get_task_result"
+  ]
+}

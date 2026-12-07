@@ -1,0 +1,657 @@
+{
+  "$defs": {
+    "site": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253
+    },
+    "host_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 253
+    },
+    "issue": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+    },
+    "credits": {
+      "type": "number",
+      "minimum": 0
+    },
+    "plan_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "plan_token": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "confirm_code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "task_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "assignment_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "evidence_id": {
+      "type": "string",
+      "pattern": "^e[0-9]+$"
+    },
+    "question_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z_]*\\.[a-z][a-z_]*$"
+    },
+    "question_ref": {
+      "type": "string",
+      "pattern": "^[a-z][a-z_]*\\.[a-z][a-z_]*@(quick|deep)$"
+    },
+    "level": {
+      "type": "string",
+      "enum": [
+        "quick",
+        "deep"
+      ]
+    },
+    "cursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "datetime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "month": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+    },
+    "url": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+    },
+    "country": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+    },
+    "tier": {
+      "type": "string",
+      "enum": [
+        "free",
+        "pro",
+        "max",
+        "custom"
+      ]
+    },
+    "finding_status": {
+      "type": "string",
+      "enum": [
+        "supported",
+        "uncertain",
+        "refuted",
+        "not_found",
+        "not_applicable"
+      ]
+    },
+    "claim_type": {
+      "type": "string",
+      "enum": [
+        "verified",
+        "self_reported",
+        "estimated"
+      ]
+    },
+    "runner": {
+      "type": "string",
+      "enum": [
+        "subagent",
+        "main"
+      ]
+    },
+    "plan_status": {
+      "type": "string",
+      "enum": [
+        "collecting",
+        "active",
+        "awaiting_budget",
+        "completed",
+        "cancelled",
+        "interrupted",
+        "not_accepted"
+      ]
+    },
+    "problem": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "problem": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "problem"
+      ]
+    },
+    "host": {
+      "type": "object",
+      "properties": {
+        "browser": {
+          "type": "boolean"
+        },
+        "subagents": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "browser",
+        "subagents"
+      ],
+      "additionalProperties": false
+    },
+    "one_pager": {
+      "type": "object",
+      "properties": {
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "why_it_grew": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "channels": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "revenue": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "time_to_build": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "main_risk": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        }
+      },
+      "required": [
+        "headline",
+        "why_it_grew",
+        "channels",
+        "revenue",
+        "time_to_build",
+        "main_risk"
+      ],
+      "additionalProperties": false
+    },
+    "board_row": {
+      "type": "object",
+      "properties": {
+        "rank": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "site": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "summary": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "growth_engine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "market": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "monthly_visits": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "growth_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "open": {
+          "type": "boolean"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "report": {
+          "type": "object",
+          "properties": {
+            "exists": {
+              "type": "boolean"
+            },
+            "purchased": {
+              "type": "boolean"
+            },
+            "price_credits": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "exists"
+          ]
+        }
+      },
+      "required": [
+        "rank",
+        "open",
+        "locked"
+      ]
+    },
+    "assignment": {
+      "type": "object",
+      "properties": {
+        "assignment_id": {
+          "$ref": "#/$defs/assignment_id"
+        },
+        "title": {
+          "type": "string"
+        },
+        "units": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/question_ref"
+          }
+        },
+        "method_files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "runner": {
+          "$ref": "#/$defs/runner"
+        }
+      },
+      "required": [
+        "assignment_id",
+        "units",
+        "questions",
+        "method_files",
+        "runner"
+      ]
+    },
+    "agent_source": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "$ref": "#/$defs/question_id"
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "after": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/question_id"
+          }
+        },
+        "quote_items": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "credits_per_item": {
+          "$ref": "#/$defs/credits"
+        }
+      },
+      "required": [
+        "question",
+        "needs",
+        "quote_items"
+      ]
+    },
+    "finding_out": {
+      "type": "object",
+      "properties": {
+        "finding_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "question": {
+          "$ref": "#/$defs/question_id"
+        },
+        "param": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "level": {
+          "$ref": "#/$defs/level"
+        },
+        "status": {
+          "$ref": "#/$defs/finding_status"
+        },
+        "claim_type": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/claim_type"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {},
+        "statement": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence_id"
+          }
+        },
+        "sub_items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "answer": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/evidence_id"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "answer"
+            ]
+          }
+        },
+        "fresh": {
+          "type": "boolean"
+        },
+        "as_of": {
+          "$ref": "#/$defs/date"
+        },
+        "by": {
+          "type": "string",
+          "enum": [
+            "official",
+            "you"
+          ]
+        }
+      },
+      "required": [
+        "question",
+        "level",
+        "status",
+        "statement"
+      ]
+    },
+    "versions": {
+      "type": "object",
+      "properties": {
+        "registry": {
+          "$ref": "#/$defs/semver"
+        },
+        "interface": {
+          "$ref": "#/$defs/semver"
+        },
+        "min_skill_version": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/semver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "registry",
+        "interface"
+      ]
+    },
+    "notice": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "x-contract": "notices"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "next_step": {
+      "type": "object",
+      "properties": {
+        "hint": {
+          "type": "string",
+          "x-contract": "hints"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string",
+              "x-contract": "tools"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "args": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "hint",
+        "message"
+      ]
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "versions": {
+          "$ref": "#/$defs/versions"
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/notice"
+          }
+        },
+        "next": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/next_step"
+          }
+        }
+      },
+      "required": [
+        "versions"
+      ]
+    },
+    "pending": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "$ref": "#/$defs/task_id"
+        },
+        "retry_after_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "eta_seconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "progress": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "done": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "done",
+            "total"
+          ]
+        }
+      },
+      "required": [
+        "task_id",
+        "retry_after_seconds"
+      ]
+    },
+    "error_body": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "x-contract": "errors"
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        },
+        "data": {
+          "type": "object"
+        },
+        "next": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/next_step"
+          }
+        }
+      },
+      "required": [
+        "code",
+        "retryable",
+        "message"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "$ref": "#/$defs/error_body"
+        },
+        "versions": {
+          "$ref": "#/$defs/versions"
+        }
+      },
+      "required": [
+        "error",
+        "versions"
+      ]
+    }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "name": "get_account_credits",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "cursor": { "$ref": "#/$defs/cursor" },
+      "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "balance": {
+        "type": "object",
+        "properties": {
+          "credits": { "$ref": "#/$defs/credits" },
+          "batches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": { "type": "string", "enum": ["signup", "subscription", "top_up", "bonus", "grant"] },
+                "credits": { "$ref": "#/$defs/credits" },
+                "expires_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] }
+              },
+              "required": ["kind", "credits", "expires_at"]
+            }
+          }
+        },
+        "required": ["credits", "batches"]
+      },
+      "membership": {
+        "type": "object",
+        "properties": {
+          "tier": { "$ref": "#/$defs/tier" },
+          "billing": { "type": "string", "enum": ["none", "monthly", "yearly"] },
+          "renews_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] }
+        },
+        "required": ["tier", "billing"]
+      },
+      "usage_level": {
+        "type": "object",
+        "properties": {
+          "level": { "type": "integer", "minimum": 0, "maximum": 3 },
+          "data_calls_per_minute": { "type": "integer", "minimum": 0 },
+          "hosted_concurrency": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["level", "data_calls_per_minute", "hosted_concurrency"]
+      },
+      "this_month": {
+        "type": "object",
+        "properties": {
+          "spent_credits": { "$ref": "#/$defs/credits" }
+        },
+        "required": ["spent_credits"]
+      },
+      "traffic_lookups": {
+        "type": "object",
+        "properties": {
+          "used_today": { "type": "integer", "minimum": 0 },
+          "daily_limit": { "type": "integer", "minimum": 0 },
+          "months_of_history": { "type": "integer", "minimum": 0 },
+          "resets_at": { "$ref": "#/$defs/datetime" }
+        },
+        "required": ["used_today", "daily_limit", "months_of_history"]
+      },
+      "active_plans": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "plan_id": { "$ref": "#/$defs/plan_id" },
+            "site": { "$ref": "#/$defs/host_name" },
+            "status": { "type": "string" },
+            "spent_credits": { "$ref": "#/$defs/credits" },
+            "max_credits": { "$ref": "#/$defs/credits" }
+          },
+          "required": ["plan_id", "site", "status"]
+        }
+      },
+      "purchased_reports": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "site": { "$ref": "#/$defs/host_name" },
+            "issue": { "$ref": "#/$defs/issue" },
+            "purchased_at": { "$ref": "#/$defs/datetime" }
+          },
+          "required": ["site", "issue", "purchased_at"]
+        }
+      },
+      "next_cursor": { "type": ["string", "null"] }
+    },
+    "required": ["balance", "membership", "usage_level", "traffic_lookups", "active_plans", "purchased_reports", "next_cursor"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "RATE_LIMITED"],
+  "notices": [],
+  "hints": ["RESUME_ACTIVE_PLAN"]
+}

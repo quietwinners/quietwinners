@@ -1,0 +1,255 @@
+{
+  "errors": {
+    "INVALID_ARGUMENTS": {
+      "retryable": false,
+      "data": {
+        "fields": { "type": "array", "items": { "$ref": "#/$defs/problem" } }
+      }
+    },
+    "INSUFFICIENT_CREDITS": {
+      "retryable": false,
+      "data": {
+        "balance_credits": { "$ref": "#/$defs/credits" },
+        "required_credits": { "$ref": "#/$defs/credits" }
+      }
+    },
+    "MEMBERSHIP_REQUIRED": {
+      "retryable": false,
+      "data": {
+        "required_tier": { "$ref": "#/$defs/tier" }
+      }
+    },
+    "RATE_LIMITED": {
+      "retryable": true,
+      "data": {
+        "retry_after_seconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "DAILY_FREE_LIMIT_REACHED": {
+      "retryable": false,
+      "data": {
+        "daily_limit": { "type": "integer", "minimum": 0 },
+        "resets_at": { "$ref": "#/$defs/datetime" }
+      }
+    },
+    "DAILY_ROW_LIMIT_REACHED": {
+      "retryable": false,
+      "data": {
+        "daily_limit": { "type": "integer", "minimum": 0 },
+        "resets_at": { "$ref": "#/$defs/datetime" }
+      }
+    },
+    "FREE_POOL_PAUSED": {
+      "retryable": true,
+      "data": {
+        "resets_at": { "$ref": "#/$defs/datetime" }
+      }
+    },
+    "NEW_SITE_HOURLY_LIMIT": {
+      "retryable": true,
+      "data": {
+        "hourly_limit": { "type": "integer", "minimum": 0 },
+        "retry_after_seconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "CLIENT_OUTDATED": {
+      "retryable": false,
+      "data": {
+        "min_skill_version": { "$ref": "#/$defs/semver" },
+        "registry_version": { "$ref": "#/$defs/semver" }
+      }
+    },
+    "SITE_UNREACHABLE": {
+      "retryable": true,
+      "data": {}
+    },
+    "SITE_RESTRICTED": {
+      "retryable": false,
+      "data": {}
+    },
+    "SITE_NOT_ACCEPTED": {
+      "retryable": false,
+      "data": {
+        "reason": { "type": "string", "enum": ["unreachable", "restricted", "cloaked", "out_of_scope"] },
+        "released_credits": { "$ref": "#/$defs/credits" }
+      }
+    },
+    "REPORT_NOT_FOUND": {
+      "retryable": false,
+      "data": {}
+    },
+    "CONFIRM_CODE_INVALID": {
+      "retryable": false,
+      "data": {}
+    },
+    "PLAN_TOKEN_INVALID": {
+      "retryable": false,
+      "data": {}
+    },
+    "PLAN_TOKEN_EXPIRED": {
+      "retryable": false,
+      "data": {}
+    },
+    "QUOTE_CHANGED": {
+      "retryable": false,
+      "data": {
+        "plan_token": { "$ref": "#/$defs/plan_token" },
+        "plan_token_expires_at": { "$ref": "#/$defs/datetime" },
+        "quoted_credits": { "$ref": "#/$defs/credits" },
+        "new_credits": { "$ref": "#/$defs/credits" }
+      }
+    },
+    "MAX_CREDITS_OUT_OF_RANGE": {
+      "retryable": false,
+      "data": {
+        "min_credits": { "$ref": "#/$defs/credits" },
+        "max_credits": { "$ref": "#/$defs/credits" }
+      }
+    },
+    "PLAN_ALREADY_ACTIVE": {
+      "retryable": false,
+      "data": {
+        "plan_id": { "$ref": "#/$defs/plan_id" }
+      }
+    },
+    "PLAN_NOT_FOUND": {
+      "retryable": false,
+      "data": {
+        "plan_id": { "$ref": "#/$defs/plan_id" }
+      }
+    },
+    "PLAN_CLOSED": {
+      "retryable": false,
+      "data": {
+        "plan_id": { "$ref": "#/$defs/plan_id" },
+        "plan_status": { "type": "string" }
+      }
+    },
+    "PLAN_CAP_REACHED": {
+      "retryable": false,
+      "data": {
+        "plan_id": { "$ref": "#/$defs/plan_id" },
+        "spent_credits": { "$ref": "#/$defs/credits" },
+        "max_credits": { "$ref": "#/$defs/credits" },
+        "proposed_max_credits": { "$ref": "#/$defs/credits" },
+        "confirm_code": { "$ref": "#/$defs/confirm_code" },
+        "confirm_code_expires_at": { "$ref": "#/$defs/datetime" }
+      }
+    },
+    "QUESTION_NOT_IN_PLAN": {
+      "retryable": false,
+      "data": {
+        "question": { "$ref": "#/$defs/question_id" }
+      }
+    },
+    "ASSIGNMENT_MISMATCH": {
+      "retryable": false,
+      "data": {
+        "assignment_id": { "$ref": "#/$defs/assignment_id" }
+      }
+    },
+    "QUESTION_REJECTION_LIMIT": {
+      "retryable": false,
+      "data": {
+        "question": { "$ref": "#/$defs/question_id" }
+      }
+    },
+    "QUOTE_NOT_FOUND": {
+      "retryable": false,
+      "data": {
+        "url": { "$ref": "#/$defs/url" }
+      }
+    },
+    "SOURCE_UNAVAILABLE": {
+      "retryable": true,
+      "data": {
+        "question": { "$ref": "#/$defs/question_id" }
+      }
+    },
+    "SOURCE_ITEM_LIMIT_REACHED": {
+      "retryable": false,
+      "data": {
+        "question": { "$ref": "#/$defs/question_id" },
+        "items_limit": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "JUDGMENT_INPUTS_MISSING": {
+      "retryable": false,
+      "data": {
+        "missing": { "type": "array", "items": { "$ref": "#/$defs/question_ref" } }
+      }
+    },
+    "JUDGMENT_RUN_LIMIT_REACHED": {
+      "retryable": false,
+      "data": {
+        "judgment": { "type": "string" },
+        "runs_limit": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "SERVICE_UNAVAILABLE": {
+      "retryable": true,
+      "data": {}
+    },
+    "DRAFT_HARD_LIMIT_EXCEEDED": {
+      "retryable": false,
+      "data": {
+        "violations": { "type": "array", "items": { "$ref": "#/$defs/problem" } }
+      }
+    },
+    "HOSTED_UNAVAILABLE": {
+      "retryable": false,
+      "data": {}
+    },
+    "HOSTED_QUEUE_FULL": {
+      "retryable": false,
+      "data": {
+        "max_pending": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "TASK_NOT_FOUND": {
+      "retryable": false,
+      "data": {}
+    }
+  },
+  "notices": {
+    "SKILL_NOT_INSTALLED": {},
+    "SKILL_OUTDATED": {},
+    "LOCKED_ROWS_HIDDEN": {},
+    "OFFICIAL_REPORT_AVAILABLE": {},
+    "OFFICIAL_REPORT_PURCHASED": {},
+    "ACTIVE_PLAN_EXISTS": {},
+    "HANDS_ON_SKIPPED": {},
+    "BACKGROUND_QUESTIONS_ADDED": {},
+    "CACHED_RESULT": {},
+    "PARTIAL_FAILURE": {},
+    "QUOTE_UNVERIFIED": {},
+    "SOFT_LIMIT_EXCEEDED": {},
+    "NUMBER_MISMATCH": {}
+  },
+  "hints": {
+    "TEARDOWN_THIS_SITE": { "tool": "plan_teardown" },
+    "BUY_AFTER_USER_AGREES": { "tool": "buy_teardown_report" },
+    "READ_CHAPTER": { "tool": "get_teardown_report" },
+    "READ_OFFICIAL_REPORT": { "tool": "get_teardown_report" },
+    "INSTALL_SKILL": { "tool": null },
+    "RESUME_ACTIVE_PLAN": { "tool": "get_site_dossier" },
+    "CONFIRM_AFTER_USER_AGREES": { "tool": "confirm_teardown_plan" },
+    "CONFIRM_FREE_PLAN": { "tool": "confirm_teardown_plan" },
+    "READ_SITE_WHILE_COLLECTING": { "tool": "get_task_result" },
+    "DISPATCH_ASSIGNMENTS": { "tool": "record_findings" },
+    "CHECK_TASK": { "tool": "get_task_result" },
+    "QUERY_SUGGESTED_SOURCE": { "tool": "query_data_source" },
+    "RECORD_FINDINGS": { "tool": "record_findings" },
+    "RECORD_MISSING_QUESTIONS": { "tool": "record_findings" },
+    "READ_METHOD_SECTION": { "tool": null },
+    "RUN_JUDGMENT": { "tool": "run_site_judgment" },
+    "RAISE_CAP_AFTER_USER_AGREES": { "tool": "confirm_teardown_plan" },
+    "CHECK_DOSSIER": { "tool": "get_site_dossier" },
+    "WRITE_FIGURES_FIRST": { "tool": "save_teardown_report" },
+    "FIX_AND_RECHECK": { "tool": "save_teardown_report" },
+    "SAVE_AFTER_CHECK": { "tool": "save_teardown_report" },
+    "SHARE_LINK": { "tool": null },
+    "OPEN_CONFIRM_PAGE": { "tool": null },
+    "REPLAN": { "tool": "plan_teardown" }
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "name": "get_task_result",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "task_id": { "$ref": "#/$defs/task_id" }
+    },
+    "required": ["task_id"],
+    "additionalProperties": false
+  },
+  "output": {
+    "x-variants": {
+      "pending": { "$ref": "#/$defs/pending" },
+      "done": {
+        "type": "object",
+        "properties": {
+          "task_id": { "$ref": "#/$defs/task_id" },
+          "tool": { "type": "string", "x-contract": "tools" },
+          "result": { "type": "object" }
+        },
+        "required": ["task_id", "tool", "result"]
+      },
+      "failed": {
+        "type": "object",
+        "properties": {
+          "task_id": { "$ref": "#/$defs/task_id" },
+          "tool": { "type": "string", "x-contract": "tools" },
+          "error": { "$ref": "#/$defs/error_body" }
+        },
+        "required": ["task_id", "tool", "error"]
+      }
+    }
+  },
+  "errors": ["INVALID_ARGUMENTS", "TASK_NOT_FOUND", "RATE_LIMITED"],
+  "notices": [],
+  "hints": ["CHECK_TASK", "DISPATCH_ASSIGNMENTS", "CHECK_DOSSIER"]
+}

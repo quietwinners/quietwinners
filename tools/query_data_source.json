@@ -1,0 +1,84 @@
+{
+  "name": "query_data_source",
+  "caller": "worker",
+  "spends_credits": true,
+  "slow": true,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true },
+  "input": {
+    "type": "object",
+    "properties": {
+      "plan_id": { "$ref": "#/$defs/plan_id" },
+      "question": {
+        "type": "string",
+        "enum": ["traffic.rivals", "search.rankings", "social.founder_accounts", "social.mentions", "demand_terms.volume"],
+        "x-registry-check": "questions"
+      },
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 10,
+        "items": {
+          "type": "object",
+          "properties": {
+            "host": { "$ref": "#/$defs/site" },
+            "keyword": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "country": { "$ref": "#/$defs/country" },
+            "language": { "$ref": "#/$defs/language" },
+            "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "url": { "$ref": "#/$defs/url" },
+            "query": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "platform": { "type": "string", "enum": ["reddit", "x"] },
+            "since": { "$ref": "#/$defs/date" }
+          },
+          "minProperties": 1,
+          "additionalProperties": false
+        }
+      },
+      "cursor": { "$ref": "#/$defs/cursor" },
+      "limit": { "type": "integer", "minimum": 1, "maximum": 25, "default": 10 }
+    },
+    "required": ["plan_id", "question", "items"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "plan_id": { "$ref": "#/$defs/plan_id" },
+      "question": { "$ref": "#/$defs/question_id" },
+      "results": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "item": { "type": "object" },
+            "status": { "type": "string", "enum": ["ok", "cached", "failed", "rejected"] },
+            "charged_credits": { "$ref": "#/$defs/credits" },
+            "evidence_id": { "anyOf": [{ "$ref": "#/$defs/evidence_id" }, { "type": "null" }] },
+            "summary": { "type": ["string", "null"] },
+            "records": { "type": "array", "items": { "type": "object" } },
+            "total_records": { "type": "integer", "minimum": 0 },
+            "next_cursor": { "type": ["string", "null"] },
+            "error_code": { "type": ["string", "null"] }
+          },
+          "required": ["item", "status", "charged_credits"]
+        }
+      },
+      "charged_credits": { "$ref": "#/$defs/credits" },
+      "plan": {
+        "type": "object",
+        "properties": {
+          "spent_credits": { "$ref": "#/$defs/credits" },
+          "max_credits": { "$ref": "#/$defs/credits" },
+          "items_used": { "type": "integer", "minimum": 0 },
+          "items_limit": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["spent_credits", "max_credits", "items_used", "items_limit"]
+      }
+    },
+    "required": ["plan_id", "question", "results", "charged_credits", "plan"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "PLAN_NOT_FOUND", "PLAN_CLOSED", "QUESTION_NOT_IN_PLAN", "SOURCE_ITEM_LIMIT_REACHED", "PLAN_CAP_REACHED", "INSUFFICIENT_CREDITS", "SOURCE_UNAVAILABLE", "RATE_LIMITED"],
+  "notices": ["CACHED_RESULT", "PARTIAL_FAILURE"],
+  "hints": ["RECORD_FINDINGS", "CHECK_TASK", "RAISE_CAP_AFTER_USER_AGREES"]
+}

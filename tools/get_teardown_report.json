@@ -1,0 +1,86 @@
+{
+  "name": "get_teardown_report",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "site": { "$ref": "#/$defs/site" },
+      "chapter": { "type": "string", "x-registry": "chapters" },
+      "issue": { "$ref": "#/$defs/issue" },
+      "language": { "$ref": "#/$defs/language" }
+    },
+    "required": ["site"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "site": { "$ref": "#/$defs/host_name" },
+      "report": {
+        "type": "object",
+        "properties": {
+          "issue": { "$ref": "#/$defs/issue" },
+          "published_at": { "$ref": "#/$defs/date" },
+          "language": { "$ref": "#/$defs/language" },
+          "languages": { "type": "array", "items": { "$ref": "#/$defs/language" } }
+        },
+        "required": ["issue", "published_at", "language"]
+      },
+      "access": {
+        "type": "object",
+        "properties": {
+          "purchased": { "type": "boolean" },
+          "open_row": { "type": "boolean" },
+          "price_credits": { "$ref": "#/$defs/credits" },
+          "balance_credits": { "$ref": "#/$defs/credits" },
+          "confirm_code": { "anyOf": [{ "$ref": "#/$defs/confirm_code" }, { "type": "null" }] },
+          "confirm_code_expires_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] }
+        },
+        "required": ["purchased", "open_row", "price_credits", "balance_credits"]
+      },
+      "one_pager": { "anyOf": [{ "$ref": "#/$defs/one_pager" }, { "type": "null" }] },
+      "chapters": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "key": { "type": "string" },
+            "title": { "type": "string" },
+            "available": { "type": "boolean" }
+          },
+          "required": ["key", "title", "available"]
+        }
+      },
+      "chapter": {
+        "type": ["object", "null"],
+        "properties": {
+          "key": { "type": "string" },
+          "title": { "type": "string" },
+          "markdown": { "type": "string" },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "$ref": "#/$defs/evidence_id" },
+                "url": { "$ref": "#/$defs/url" },
+                "quote": { "type": ["string", "null"] },
+                "kind": { "type": "string", "enum": ["quote", "observation", "data"] }
+              },
+              "required": ["id", "kind"]
+            }
+          }
+        },
+        "required": ["key", "title", "markdown"]
+      }
+    },
+    "required": ["site", "report", "access", "chapters"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "REPORT_NOT_FOUND", "MEMBERSHIP_REQUIRED", "RATE_LIMITED"],
+  "notices": [],
+  "hints": ["BUY_AFTER_USER_AGREES", "READ_CHAPTER", "TEARDOWN_THIS_SITE"]
+}

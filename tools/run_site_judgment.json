@@ -1,0 +1,33 @@
+{
+  "name": "run_site_judgment",
+  "caller": "main",
+  "spends_credits": true,
+  "slow": true,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "plan_id": { "$ref": "#/$defs/plan_id" },
+      "judgment": { "type": "string", "enum": ["revenue", "engine"], "x-registry-check": "units" },
+      "level": { "$ref": "#/$defs/level" }
+    },
+    "required": ["plan_id", "judgment", "level"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "plan_id": { "$ref": "#/$defs/plan_id" },
+      "judgment": { "type": "string" },
+      "level": { "$ref": "#/$defs/level" },
+      "reused": { "type": "boolean" },
+      "charged_credits": { "$ref": "#/$defs/credits" },
+      "findings": { "type": "array", "items": { "$ref": "#/$defs/finding_out" } }
+    },
+    "required": ["plan_id", "judgment", "level", "reused", "charged_credits", "findings"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "PLAN_NOT_FOUND", "PLAN_CLOSED", "QUESTION_NOT_IN_PLAN", "JUDGMENT_INPUTS_MISSING", "JUDGMENT_RUN_LIMIT_REACHED", "PLAN_CAP_REACHED", "INSUFFICIENT_CREDITS", "SERVICE_UNAVAILABLE", "RATE_LIMITED"],
+  "notices": ["CACHED_RESULT"],
+  "hints": ["CHECK_DOSSIER", "CHECK_TASK", "RECORD_MISSING_QUESTIONS", "RAISE_CAP_AFTER_USER_AGREES"]
+}

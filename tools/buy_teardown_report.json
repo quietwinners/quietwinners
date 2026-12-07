@@ -1,0 +1,42 @@
+{
+  "name": "buy_teardown_report",
+  "caller": "any",
+  "spends_credits": true,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "site": { "$ref": "#/$defs/site" },
+      "confirm_code": { "$ref": "#/$defs/confirm_code" }
+    },
+    "required": ["site", "confirm_code"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "site": { "$ref": "#/$defs/host_name" },
+      "issue": { "$ref": "#/$defs/issue" },
+      "already_owned": { "type": "boolean" },
+      "charged_credits": { "$ref": "#/$defs/credits" },
+      "balance_credits": { "$ref": "#/$defs/credits" },
+      "chapters": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "key": { "type": "string" },
+            "title": { "type": "string" }
+          },
+          "required": ["key", "title"]
+        }
+      }
+    },
+    "required": ["site", "issue", "already_owned", "charged_credits", "balance_credits"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "CONFIRM_CODE_INVALID", "INSUFFICIENT_CREDITS", "REPORT_NOT_FOUND", "MEMBERSHIP_REQUIRED", "RATE_LIMITED"],
+  "notices": ["CACHED_RESULT"],
+  "hints": ["READ_CHAPTER"]
+}

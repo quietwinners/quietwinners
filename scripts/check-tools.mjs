@@ -1,0 +1,315 @@
+#!/usr/bin/env node
+// Checks the tool contract in tools/: the structure in tools/*.json and the wording in
+// tools/text/*.md. Reports which wording is still missing, text over the length limits,
+// non-English text, and names in the wording that do not exist (tools, parameters,
+// question ids, preset and capability ids, error codes).
+// Usage: node scripts/check-tools.mjs [--strict] [--missing]
+//   --strict   missing wording is an error (use before a release)
+//   --missing  list every missing heading instead of a count per file
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  LIMITS,
+  SERVER_SECTIONS,
+  TEXT_FILES,
+  TOOL_SECTIONS,
+  TOOL_VERBS,
+  allEnumValues,
+  allNames,
+  buildContract,
+  isPlaceholder,
+  loadContract,
+  propertyPaths,
+  registryIds,
+  resolveRefs,
+} from './lib/contract.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const STRICT = process.argv.includes('--strict');
+const LIST_MISSING = process.argv.includes('--missing');
+
+const errors = [];
+const warnings = [];
+const missing = new Map();
+let written = 0;
+let expected = 0;
+const fail = (m) => errors.push(m);
+const warn = (m) => warnings.push(m);
+const noteMissing = (file, what) => {
+  if (!missing.has(file)) missing.set(file, []);
+  missing.get(file).push(what);
+};
+
+const c = loadContract(ROOT);
+const { contract, problems, ids } = buildContract(c);
+problems.forEach(fail);
+
+// ---------------------------------------------------------------- structure
+
+const TOOL_NAME = new RegExp(`^(${TOOL_VERBS.join('|')})(_[a-z]+)+$`);
+const CALLERS = new Set(['main', 'worker', 'any']);
+const ROOT_FORBIDDEN = ['oneOf', 'anyOf', 'allOf', 'not', 'if', 'then', 'else', '$ref'];
+const HINTS = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'];
+const codes = {
+  errors: new Set(Object.keys(c.messages.errors)),
+  notices: new Set(Object.keys(c.messages.notices)),
+  hints: new Set(Object.keys(c.messages.hints)),
+};
+const used = { errors: new Set(), notices: new Set(), hints: new Set() };
+
+if (new Set(c.index.tools).size !== c.index.tools.length) fail('tools/index.json: a tool is listed twice');
+for (const f of c.strayFiles) fail(`tools/${f}: not listed in tools/index.json`);
+for (const name of c.index.tools) {
+  const src = c.tools.get(name);
+  const where = `tools/${name}.json`;
+  if (!TOOL_NAME.test(name)) fail(`${where}: a tool name is a verb (${TOOL_VERBS.join(', ')}) and an object, in snake_case`);
+  if (!src) continue;
+  if (src.name !== name) fail(`${where}: "name" must be ${name}`);
+  if (!CALLERS.has(src.caller)) fail(`${where}: "caller" must be one of main, worker, any`);
+  for (const k of ['spends_credits', 'slow', 'always_load']) if (typeof src[k] !== 'boolean') fail(`${where}: "${k}" must be true or false`);
+  for (const h of HINTS) if (typeof src.annotations?.[h] !== 'boolean') fail(`${where}: annotations.${h} must be true or false`);
+  const a = src.annotations ?? {};
+  if (a.readOnlyHint && src.spends_credits) fail(`${where}: a read-only tool cannot spend credits`);
+  if (a.readOnlyHint && a.destructiveHint) fail(`${where}: a read-only tool cannot be destructive`);
+  if (src.spends_credits && a.readOnlyHint !== false) fail(`${where}: a tool that spends credits must set readOnlyHint to false`);
+
+  const input = src.input ?? {};
+  if (input.type !== 'object') fail(`${where}: input must be an object schema`);
+  for (const k of ROOT_FORBIDDEN) if (k in input) fail(`${where}: input must not use "${k}" at the top level; some clients reject it`);
+  if (input.additionalProperties !== false) fail(`${where}: input must set "additionalProperties": false`);
+  const resolved = resolveRefs(JSON.parse(JSON.stringify(input)), c.shared.$defs, [], where);
+  for (const path of propertyPaths(resolved)) {
+    const leaf = path.split('.').pop();
+    if (leaf === 'limit') {
+      const node = resolved.properties?.limit;
+      if (!node || node.type !== 'integer' || node.default === undefined || node.maximum === undefined || node.default > node.maximum || node.minimum < 1) {
+        fail(`${where}: "limit" must be an integer with a minimum of 1, a default and a maximum`);
+      }
+    }
+  }
+  for (const [kind, key] of [['errors', 'errors'], ['errors', 'item_errors'], ['errors', 'background_errors'], ['notices', 'notices'], ['hints', 'hints']]) {
+    for (const code of src[key] ?? []) {
+      if (!codes[kind].has(code)) fail(`${where}: unknown ${kind.slice(0, -1)} code ${code}`);
+      used[kind].add(code);
+    }
+  }
+}
+for (const [code, h] of Object.entries(c.messages.hints)) {
+  if (h.tool !== null && !c.index.tools.includes(h.tool)) fail(`tools/messages.json: hint ${code} names unknown tool ${h.tool}`);
+}
+for (const kind of ['errors', 'notices', 'hints']) {
+  for (const code of codes[kind]) if (!used[kind].has(code)) warn(`tools/messages.json: ${kind.slice(0, -1)} ${code} is not used by any tool`);
+}
+for (const kind of ['errors', 'notices', 'hints']) {
+  for (const code of codes[kind]) if (!/^[A-Z][A-Z0-9_]*$/.test(code)) fail(`tools/messages.json: code ${code} must be UPPER_SNAKE_CASE`);
+}
+
+// Every "required" name must be a property of the same object (or of the variant root).
+function checkRequired(node, where, rootProps = {}) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    node.forEach((n) => checkRequired(n, where, rootProps));
+    return;
+  }
+  if (Array.isArray(node.required)) {
+    for (const r of node.required) {
+      if (!(r in (node.properties ?? {})) && !(r in rootProps)) fail(`${where}: "${r}" is required but not defined`);
+    }
+  }
+  for (const [k, v] of Object.entries(node)) {
+    if (k === 'oneOf') checkRequired(v, where, { ...rootProps, ...(node.properties ?? {}) });
+    else if (v && typeof v === 'object') checkRequired(v, where, {});
+  }
+}
+for (const { definition: d, contract: k } of contract.tools) {
+  checkRequired(d.inputSchema, `${d.name} input`);
+  checkRequired(d.outputSchema, `${d.name} output`);
+  if (k.background_result) checkRequired(k.background_result, `${d.name} background result`);
+}
+for (const key of Object.keys(contract.schemas)) checkRequired(contract.schemas[key], `schemas.${key}`);
+
+// ---------------------------------------------------------------- names the wording may mention
+
+const known = new Set([
+  ...c.index.tools,
+  ...codes.errors,
+  ...codes.notices,
+  ...codes.hints,
+  ...ids.units,
+  ...ids.questions,
+  ...ids.allPresets,
+  ...ids.capabilities,
+  ...ids.views,
+  ...ids.chapters,
+  'quick',
+  'deep',
+]);
+for (const t of contract.tools) {
+  allNames(t.definition.inputSchema, known);
+  allNames(t.definition.outputSchema, known);
+  allEnumValues(t.definition.inputSchema, known);
+  allEnumValues(t.definition.outputSchema, known);
+  if (t.contract.background_result) allNames(t.contract.background_result, known);
+}
+for (const e of contract.errors) allNames(e.data, known);
+for (const key of Object.keys(contract.schemas)) allNames(contract.schemas[key], known);
+const paramPaths = new Map(contract.tools.map((t) => [t.definition.name, propertyPaths(t.definition.inputSchema)]));
+const allParamPaths = new Set([...paramPaths.values()].flat());
+for (const p of allParamPaths) known.add(p);
+
+const NON_ENGLISH = [
+  [0x3000, 0x303f],
+  [0x3040, 0x30ff],
+  [0x3400, 0x4dbf],
+  [0x4e00, 0x9fff],
+  [0xac00, 0xd7af],
+  [0xff00, 0xffef],
+];
+const hasNonEnglish = (s) => [...s].some((ch) => NON_ENGLISH.some(([lo, hi]) => ch.codePointAt(0) >= lo && ch.codePointAt(0) <= hi));
+
+function checkNames(body, where) {
+  for (const m of body.matchAll(/`([^`\n]+)`/g)) {
+    const raw = m[1].trim();
+    if (/[\s/=:{}[\]"'(),<>]/.test(raw) || /^[0-9.\-+]+$/.test(raw) || ['true', 'false', 'null'].includes(raw)) continue;
+    const token = raw.replace(/@(quick|deep)$/, '');
+    if (known.has(token)) continue;
+    const q = /^([a-z][a-z_]*)\.(\*|[a-z][a-z_]*)$/.exec(token);
+    if (q && q[2] === '*' && ids.units.includes(q[1])) continue;
+    if (/^@?(1|2)$/.test(token) || /@(1|2)$/.test(raw)) {
+      fail(`${where}: "${raw}" uses a numeric level; write @quick or @deep`);
+    } else if (/^[A-Z][A-Z0-9_]+$/.test(token)) {
+      fail(`${where}: "${raw}" is not an error, notice or next-step code`);
+    } else if (TOOL_NAME.test(token)) {
+      fail(`${where}: "${raw}" is not a tool`);
+    } else if (q) {
+      fail(`${where}: "${raw}" is not a question id or a parameter`);
+    } else if (/^[a-z][a-z0-9]*(-[a-z0-9]+)+$/.test(token)) {
+      fail(`${where}: "${raw}" is not a mode, focus, view or chapter id`);
+    } else {
+      warn(`${where}: "${raw}" is not a name the contract knows`);
+    }
+  }
+}
+
+const sentences = (s) => s.split(/(?<=[.!?])\s+/).filter((x) => /[A-Za-z]/.test(x));
+
+// Checks one piece of wording. Returns true when it is written.
+function checkText(body, where, { hard, soft, file, label }) {
+  expected += 1;
+  if (isPlaceholder(body)) {
+    noteMissing(file, label);
+    return false;
+  }
+  written += 1;
+  if (hasNonEnglish(body)) fail(`${where}: non-English characters`);
+  if (hard && body.length > hard) fail(`${where}: ${body.length} characters, over the limit of ${hard}`);
+  else if (soft && body.length > soft) warn(`${where}: ${body.length} characters, over the guideline of ${soft}`);
+  checkNames(body, where);
+  return true;
+}
+
+// ---------------------------------------------------------------- wording files
+
+const docs = [
+  ['server', c.text.server, 'Server'],
+  ['shared', c.text.shared, 'Shared parameters'],
+  ['errors', c.text.errors, 'Errors'],
+  ['notices', c.text.notices, 'Notices'],
+  ['hints', c.text.hints, 'Next steps'],
+];
+for (const [, doc, h1] of docs) {
+  const file = `tools/text/${doc.file}`;
+  if (!doc.exists) {
+    fail(`${file}: missing; run npm run scaffold-text`);
+    continue;
+  }
+  if (doc.h1 !== h1) fail(`${file}: the first heading must be "# ${h1}"`);
+  for (const d of doc.duplicates) fail(`${file}: duplicate heading ${d}`);
+}
+for (const [name, doc] of c.text.tools) {
+  const file = `tools/text/${name}.md`;
+  if (!doc.exists) {
+    fail(`${file}: missing; run npm run scaffold-text`);
+    continue;
+  }
+  if (doc.h1 !== name) fail(`${file}: the first heading must be "# ${name}"`);
+  for (const d of doc.duplicates) fail(`${file}: duplicate heading ${d}`);
+}
+for (const f of c.text.strayFiles) fail(`tools/text/${f}: no tool or message list uses this file`);
+
+// Server
+{
+  const doc = c.text.server;
+  const file = 'tools/text/server.md';
+  for (const k of doc.sections.keys()) if (!SERVER_SECTIONS.includes(k)) fail(`${file}: unknown section "${k}"`);
+  checkText(doc.sections.get('Title')?.body, `${file} Title`, { hard: LIMITS.title, file, label: 'Title' });
+  checkText(doc.sections.get('Instructions')?.body, `${file} Instructions`, { hard: LIMITS.instructions, file, label: 'Instructions' });
+  checkText(doc.sections.get('Guide without the skill')?.body, `${file} Guide without the skill`, { hard: LIMITS.guide, file, label: 'Guide without the skill' });
+}
+
+// Messages
+for (const [key, doc] of [['errors', c.text.errors], ['notices', c.text.notices], ['hints', c.text.hints]]) {
+  const file = `tools/text/${TEXT_FILES[key]}`;
+  for (const k of doc.sections.keys()) if (!codes[key].has(k)) fail(`${file}: "${k}" is not a ${key.slice(0, -1)} code`);
+  for (const code of codes[key]) {
+    checkText(doc.sections.get(code)?.body, `${file} ${code}`, { hard: LIMITS.messageHard, soft: LIMITS.messageWarn, file, label: code });
+  }
+}
+
+// Shared parameters: one description used by every tool that has the parameter and does not
+// write its own. Counted once here.
+{
+  const file = 'tools/text/shared.md';
+  for (const [path, s] of c.text.shared.sections) {
+    if (!allParamPaths.has(path)) fail(`${file}: "${path}" is not a parameter of any tool`);
+    else checkText(s.body, `${file} ${path}`, { hard: LIMITS.paramHard, soft: LIMITS.paramWarn, file, label: path });
+  }
+}
+
+// Tools
+for (const { definition: d } of contract.tools) {
+  const name = d.name;
+  const doc = c.text.tools.get(name);
+  const file = `tools/text/${name}.md`;
+  for (const k of doc.sections.keys()) if (!TOOL_SECTIONS.includes(k)) fail(`${file}: unknown section "${k}"`);
+  checkText(doc.sections.get('Title')?.body, `${file} Title`, { hard: LIMITS.title, file, label: 'Title' });
+  const description = doc.sections.get('Description')?.body;
+  if (checkText(description, `${file} Description`, { hard: LIMITS.description, soft: LIMITS.descriptionWarn, file, label: 'Description' })) {
+    const s = sentences(description);
+    if (s.length < 3) warn(`${file} Description: ${s.length} sentence(s); write at least three or four`);
+    if (!/Quiet Winners/.test(s[0] ?? '')) warn(`${file} Description: the first sentence should name Quiet Winners`);
+  }
+  const paths = paramPaths.get(name);
+  const own = doc.sections.get('Parameters')?.subs ?? new Map();
+  for (const p of own.keys()) if (!paths.includes(p)) fail(`${file}: "${p}" is not a parameter of ${name}`);
+  for (const p of paths) {
+    const ownBody = own.get(p);
+    const hasShared = c.text.shared.sections.has(p);
+    if (ownBody !== undefined && !isPlaceholder(ownBody)) {
+      checkText(ownBody, `${file} ${p}`, { hard: LIMITS.paramHard, soft: LIMITS.paramWarn, file, label: p });
+    } else if (!hasShared) {
+      checkText(ownBody, `${file} ${p}`, { hard: LIMITS.paramHard, soft: LIMITS.paramWarn, file, label: p });
+    }
+    // Otherwise the shared description applies; it is counted once under shared.md.
+  }
+}
+
+// ---------------------------------------------------------------- report
+
+for (const w of warnings) console.log(`warning: ${w}`);
+const missingCount = [...missing.values()].reduce((n, l) => n + l.length, 0);
+if (missingCount) {
+  console.log(`Wording: ${written} of ${expected} pieces written; ${missingCount} still missing.`);
+  for (const [file, list] of missing) {
+    console.log(LIST_MISSING ? `  ${file}: ${[...new Set(list)].join(', ')}` : `  ${file}: ${list.length} missing`);
+  }
+  if (STRICT) fail(`${missingCount} piece(s) of wording are missing`);
+} else {
+  console.log(`Wording: all ${expected} pieces written.`);
+}
+if (errors.length) {
+  for (const e of errors) console.error(e);
+  console.error(`Tool check failed: ${errors.length} problem(s).`);
+  process.exit(1);
+}
+console.log(`Tool check passed: ${contract.tools.length} tools, ${contract.errors.length} error codes, ${contract.notices.length} notices, ${contract.hints.length} next steps.`);

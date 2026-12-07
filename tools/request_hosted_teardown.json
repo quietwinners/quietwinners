@@ -1,0 +1,49 @@
+{
+  "name": "request_hosted_teardown",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "site": { "$ref": "#/$defs/site" },
+      "mode": { "type": "string", "enum": ["full"], "default": "full", "x-registry-check": "presets" }
+    },
+    "required": ["site"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "draft_id": { "type": "string" },
+      "confirm_url": { "$ref": "#/$defs/url" },
+      "expires_at": { "$ref": "#/$defs/datetime" },
+      "site": { "$ref": "#/$defs/host_name" },
+      "mode": { "type": "string" },
+      "public_allowed": { "type": "boolean" },
+      "price_range": {
+        "type": "object",
+        "properties": {
+          "period": { "type": "string", "enum": ["off_peak", "peak"] },
+          "low_credits": { "$ref": "#/$defs/credits" },
+          "high_credits": { "$ref": "#/$defs/credits" }
+        },
+        "required": ["period", "low_credits", "high_credits"]
+      },
+      "queue": {
+        "type": "object",
+        "properties": {
+          "pending_orders": { "type": "integer", "minimum": 0 },
+          "max_pending": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["pending_orders", "max_pending"]
+      }
+    },
+    "required": ["draft_id", "confirm_url", "expires_at", "site", "mode", "public_allowed", "price_range"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "HOSTED_UNAVAILABLE", "HOSTED_QUEUE_FULL", "SITE_RESTRICTED", "RATE_LIMITED"],
+  "notices": ["OFFICIAL_REPORT_AVAILABLE"],
+  "hints": ["OPEN_CONFIRM_PAGE"]
+}

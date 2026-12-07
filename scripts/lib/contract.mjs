@@ -1,0 +1,611 @@
+// Loads the tool contract: structure from tools/*.json, wording from tools/text/*.md,
+// ids from registry/registry.json. Builds the final MCP tool definitions and the
+// generated tool reference. Used by scripts/build-tools.mjs and scripts/check-tools.mjs.
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const LIMITS = {
+  instructions: 4096,
+  description: 4096,
+  descriptionWarn: 2000,
+  title: 60,
+  paramWarn: 600,
+  paramHard: 2000,
+  messageWarn: 240,
+  messageHard: 600,
+  guide: 1200,
+};
+
+export const TEXT_FILES = {
+  server: 'server.md',
+  shared: 'shared.md',
+  errors: 'errors.md',
+  notices: 'notices.md',
+  hints: 'hints.md',
+};
+
+export const SERVER_SECTIONS = ['Title', 'Instructions', 'Guide without the skill'];
+export const TOOL_SECTIONS = ['Title', 'Description', 'Parameters'];
+
+// Verbs a tool name may start with. Each verb has one meaning across the tool set.
+export const TOOL_VERBS = ['search', 'get', 'buy', 'lookup', 'plan', 'confirm', 'query', 'record', 'run', 'save', 'request'];
+
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
+
+// ---------------------------------------------------------------- loading
+
+export function loadContract(root) {
+  const dir = join(root, 'tools');
+  const index = readJson(join(dir, 'index.json'));
+  const shared = readJson(join(dir, 'shared.json'));
+  const messages = readJson(join(dir, 'messages.json'));
+  const registry = readJson(join(root, 'registry', 'registry.json'));
+  const tools = new Map();
+  const strayFiles = [];
+  for (const file of readdirSync(dir).sort()) {
+    if (!file.endsWith('.json') || ['index.json', 'shared.json', 'messages.json'].includes(file)) continue;
+    const name = file.slice(0, -'.json'.length);
+    if (!index.tools.includes(name)) strayFiles.push(file);
+    tools.set(name, readJson(join(dir, file)));
+  }
+  const text = loadText(join(dir, 'text'), index.tools);
+  return { root, index, shared, messages, registry, tools, strayFiles, text };
+}
+
+function loadText(dir, toolNames) {
+  const read = (file) => {
+    const path = join(dir, file);
+    return existsSync(path) ? { file, exists: true, ...parseText(readFileSync(path, 'utf8')) } : { file, exists: false, h1: null, sections: new Map() };
+  };
+  const out = {};
+  for (const [key, file] of Object.entries(TEXT_FILES)) out[key] = read(file);
+  out.tools = new Map(toolNames.map((name) => [name, read(`${name}.md`)]));
+  out.strayFiles = existsSync(dir)
+    ? readdirSync(dir).filter((f) => f.endsWith('.md') && !Object.values(TEXT_FILES).includes(f) && !toolNames.includes(f.slice(0, -3)))
+    : [];
+  return out;
+}
+
+// ---------------------------------------------------------------- text files
+
+// A text file has one "# " heading, "## " sections and, inside a section, "### " subsections.
+// Headings inside fenced code blocks are ignored. Returns the body of every section.
+export function parseText(md) {
+  const lines = md.replace(/\r\n/g, '\n').split('\n');
+  let h1 = null;
+  const sections = new Map();
+  let section = null;
+  let sub = null;
+  let fence = false;
+  const duplicates = [];
+  const target = () => (sub ? sub : section);
+  for (const line of lines) {
+    if (/^\s*```/.test(line)) fence = !fence;
+    const m = fence ? null : /^(#{1,3}) (.+?)\s*$/.exec(line);
+    if (m && m[1].length === 1) {
+      if (h1 === null) h1 = m[2];
+      else duplicates.push(`# ${m[2]}`);
+      section = null;
+      sub = null;
+      continue;
+    }
+    if (m && m[1].length === 2) {
+      if (sections.has(m[2])) duplicates.push(`## ${m[2]}`);
+      section = { lines: [], subs: new Map() };
+      sections.set(m[2], section);
+      sub = null;
+      continue;
+    }
+    if (m && m[1].length === 3 && section) {
+      if (section.subs.has(m[2])) duplicates.push(`### ${m[2]}`);
+      sub = { lines: [] };
+      section.subs.set(m[2], sub);
+      continue;
+    }
+    const t = target();
+    if (t) t.lines.push(line);
+  }
+  const finish = (s) => s.lines.join('\n').trim();
+  const out = new Map();
+  for (const [name, s] of sections) {
+    out.set(name, { body: finish(s), subs: new Map([...s.subs].map(([k, v]) => [k, finish(v)])) });
+  }
+  return { h1, sections: out, duplicates };
+}
+
+// Placeholder text: empty, or starting with TODO.
+export const isPlaceholder = (body) => body === undefined || body === null || body.trim() === '' || /^TODO\b/.test(body.trim());
+
+// ---------------------------------------------------------------- registry ids
+
+export function registryIds(registry) {
+  const units = Object.keys(registry.units);
+  const views = Object.keys(registry.views);
+  return {
+    // Presets marked "planned" are in the registry but not offered as a mode yet.
+    presets: Object.keys(registry.presets).filter((id) => registry.presets[id].status !== 'planned'),
+    capabilities: Object.keys(registry.capabilities),
+    'research-units': units.filter((u) => ['research', 'hands-on'].includes(registry.units[u].kind)),
+    units,
+    views,
+    chapters: views.filter((v) => v.startsWith('chapter-')).map((v) => v.slice('chapter-'.length)),
+    questions: Object.keys(registry.questions),
+    allPresets: Object.keys(registry.presets),
+  };
+}
+
+// ---------------------------------------------------------------- schema helpers
+
+const clone = (x) => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+
+// Inlines "#/$defs/<name>" references from tools/shared.json. Reports unknown names and cycles.
+export function resolveRefs(node, defs, problems, where, stack = []) {
+  if (Array.isArray(node)) return node.map((n) => resolveRefs(n, defs, problems, where, stack));
+  if (!node || typeof node !== 'object') return node;
+  if (typeof node.$ref === 'string') {
+    const m = /^#\/\$defs\/([A-Za-z0-9_]+)$/.exec(node.$ref);
+    if (!m || !defs[m[1]]) {
+      problems.push(`${where}: unknown reference ${node.$ref}`);
+      return {};
+    }
+    if (stack.includes(m[1])) {
+      problems.push(`${where}: reference cycle through ${m[1]}`);
+      return {};
+    }
+    const { $ref, ...rest } = node;
+    return { ...resolveRefs(clone(defs[m[1]]), defs, problems, where, [...stack, m[1]]), ...resolveRefs(rest, defs, problems, where, stack) };
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(node)) out[k] = resolveRefs(v, defs, problems, where, stack);
+  return out;
+}
+
+// Replaces x-registry and x-contract markers with enums and validates x-registry-check lists.
+export function applyMarkers(node, ctx, problems, where) {
+  if (Array.isArray(node)) return node.map((n) => applyMarkers(n, ctx, problems, where));
+  if (!node || typeof node !== 'object') return node;
+  const out = {};
+  for (const [k, v] of Object.entries(node)) {
+    if (k === 'x-registry' || k === 'x-contract' || k === 'x-registry-check') continue;
+    out[k] = applyMarkers(v, ctx, problems, where);
+  }
+  if (node['x-registry'] !== undefined) {
+    const list = ctx.ids[node['x-registry']];
+    if (!list) problems.push(`${where}: unknown x-registry list "${node['x-registry']}"`);
+    else if (!list.length) problems.push(`${where}: x-registry list "${node['x-registry']}" is empty`);
+    else out.enum = [...list];
+  }
+  if (node['x-contract'] !== undefined) {
+    const list = ctx.contractLists[node['x-contract']];
+    if (!list) problems.push(`${where}: unknown x-contract list "${node['x-contract']}"`);
+    else out.enum = [...list];
+  }
+  if (node['x-registry-check'] !== undefined) {
+    const known = new Set(ctx.ids[node['x-registry-check']] ?? []);
+    if (!ctx.ids[node['x-registry-check']]) problems.push(`${where}: unknown x-registry-check list "${node['x-registry-check']}"`);
+    for (const value of node.enum ?? []) {
+      if (!known.has(value)) problems.push(`${where}: "${value}" is not in the registry's ${node['x-registry-check']}`);
+    }
+  }
+  return out;
+}
+
+// Every property path of an input schema, in document order: "site", "host.browser",
+// "findings[].sub_items[].id". Array items that are objects contribute their properties.
+export function propertyPaths(schema, prefix = '') {
+  const out = [];
+  const walkProps = (node, base) => {
+    for (const [key, child] of Object.entries(node?.properties ?? {})) {
+      const path = base ? `${base}.${key}` : key;
+      out.push(path);
+      walkChild(child, path);
+    }
+  };
+  const walkChild = (node, path) => {
+    if (!node || typeof node !== 'object') return;
+    if (node.properties) walkProps(node, path);
+    if (node.items && typeof node.items === 'object') walkChild(node.items, `${path}[]`);
+  };
+  walkProps(schema, prefix);
+  return out;
+}
+
+// The schema node for a property path made by propertyPaths.
+export function nodeAt(schema, path) {
+  let node = schema;
+  for (const part of path.split('.')) {
+    const arrays = (part.match(/\[\]/g) ?? []).length;
+    const key = part.replace(/\[\]/g, '');
+    node = node?.properties?.[key];
+    for (let i = 0; i < arrays; i += 1) node = node?.items;
+    if (!node) return null;
+  }
+  return node;
+}
+
+// All property names and dotted paths in any schema (used to recognise identifiers in text).
+export function allNames(schema, into = new Set(), prefix = '') {
+  if (!schema || typeof schema !== 'object') return into;
+  if (Array.isArray(schema)) {
+    for (const s of schema) allNames(s, into, prefix);
+    return into;
+  }
+  for (const [key, child] of Object.entries(schema.properties ?? {})) {
+    into.add(key);
+    const path = prefix ? `${prefix}.${key}` : key;
+    into.add(path);
+    allNames(child, into, path);
+  }
+  if (schema.items) allNames(schema.items, into, `${prefix}[]`);
+  for (const k of ['oneOf', 'anyOf', 'allOf']) if (Array.isArray(schema[k])) allNames(schema[k], into, prefix);
+  return into;
+}
+
+export function allEnumValues(schema, into = new Set()) {
+  if (!schema || typeof schema !== 'object') return into;
+  if (Array.isArray(schema)) {
+    for (const s of schema) allEnumValues(s, into);
+    return into;
+  }
+  for (const v of schema.enum ?? []) if (typeof v === 'string') into.add(v);
+  if (typeof schema.const === 'string') into.add(schema.const);
+  for (const v of Object.values(schema)) if (v && typeof v === 'object') allEnumValues(v, into);
+  return into;
+}
+
+// ---------------------------------------------------------------- wording lookup
+
+// Text for a parameter path: the tool's own section first, then the shared parameter text.
+export function paramText(text, tool, path) {
+  const own = text.tools.get(tool)?.sections.get('Parameters')?.subs.get(path);
+  if (!isPlaceholder(own)) return { body: own, from: 'tool' };
+  const shared = text.shared.sections.get(path)?.body;
+  if (!isPlaceholder(shared)) return { body: shared, from: 'shared' };
+  return { body: own ?? shared ?? null, from: own !== undefined ? 'tool' : shared !== undefined ? 'shared' : null };
+}
+
+const sectionBody = (doc, name) => doc?.sections.get(name)?.body;
+const wording = (body) => (isPlaceholder(body) ? 'TODO' : body);
+
+// ---------------------------------------------------------------- build
+
+const ENVELOPE_KEYS = ['versions', 'notices', 'next'];
+
+// Output schema for MCP: one object with the shared envelope; tools with more than one
+// shape (or slow tools, which can also answer "pending") get a "status" discriminator.
+function composeOutput(src, ctx, problems, where) {
+  const envelope = applyMarkers(resolveRefs(clone(ctx.shared.$defs.envelope), ctx.shared.$defs, problems, where), ctx, problems, where);
+  let variants;
+  if (src.output?.['x-variants']) variants = { ...src.output['x-variants'] };
+  else variants = src.slow ? { done: src.output } : null;
+  if (src.slow) variants.pending = { $ref: '#/$defs/pending' };
+
+  if (!variants) {
+    const body = applyMarkers(resolveRefs(clone(src.output), ctx.shared.$defs, problems, where), ctx, problems, where);
+    for (const k of ENVELOPE_KEYS) {
+      if (body.properties?.[k]) problems.push(`${where}: output field "${k}" is reserved for the shared envelope`);
+    }
+    return {
+      type: 'object',
+      properties: { ...body.properties, ...envelope.properties },
+      required: [...(body.required ?? []), ...envelope.required],
+    };
+  }
+
+  const names = Object.keys(variants);
+  const oneOf = names.map((status) => {
+    const body = applyMarkers(resolveRefs(clone(variants[status]), ctx.shared.$defs, problems, `${where} (${status})`), ctx, problems, where);
+    if (body.type !== 'object') problems.push(`${where}: variant "${status}" must be an object`);
+    for (const k of [...ENVELOPE_KEYS, 'status']) {
+      if (body.properties?.[k]) problems.push(`${where}: variant "${status}" must not define "${k}"`);
+    }
+    return {
+      type: 'object',
+      properties: { status: { const: status }, ...body.properties },
+      required: ['status', ...(body.required ?? [])],
+    };
+  });
+  return {
+    type: 'object',
+    properties: { status: { type: 'string', enum: names }, ...envelope.properties },
+    required: ['status', ...envelope.required],
+    oneOf,
+  };
+}
+
+function withDescriptions(schema, tool, text) {
+  const out = clone(schema);
+  for (const path of propertyPaths(out)) {
+    const node = nodeAt(out, path);
+    if (!node) continue;
+    const t = paramText(text, tool, path);
+    const desc = wording(t.body);
+    // Put the description first so it reads first in the generated file.
+    const rest = { ...node };
+    delete rest.description;
+    for (const k of Object.keys(node)) delete node[k];
+    Object.assign(node, { description: desc, ...rest });
+  }
+  return out;
+}
+
+export function buildContract(c) {
+  const problems = [];
+  const ids = registryIds(c.registry);
+  const contractLists = {
+    tools: [...c.index.tools],
+    errors: Object.keys(c.messages.errors),
+    notices: Object.keys(c.messages.notices),
+    hints: Object.keys(c.messages.hints),
+  };
+  const ctx = { shared: c.shared, ids, contractLists };
+
+  const tools = [];
+  for (const name of c.index.tools) {
+    const src = c.tools.get(name);
+    if (!src) {
+      problems.push(`tools/index.json lists ${name}, but tools/${name}.json is missing`);
+      continue;
+    }
+    const where = `tools/${name}.json`;
+    const doc = c.text.tools.get(name);
+    let input = applyMarkers(resolveRefs(clone(src.input), c.shared.$defs, problems, where), ctx, problems, where);
+    input = withDescriptions(input, name, c.text);
+    const outputSchema = composeOutput(src, ctx, problems, where);
+    const title = wording(sectionBody(doc, 'Title'));
+    const definition = {
+      name,
+      title,
+      description: wording(sectionBody(doc, 'Description')),
+      inputSchema: input,
+      outputSchema,
+      annotations: { title, ...src.annotations },
+    };
+    if (src.always_load) definition._meta = { 'anthropic/alwaysLoad': true };
+    tools.push({
+      definition,
+      contract: {
+        caller: src.caller,
+        spends_credits: src.spends_credits,
+        slow: src.slow,
+        errors: src.errors ?? [],
+        ...(src.item_errors ? { item_errors: src.item_errors } : {}),
+        ...(src.background_result
+          ? { background_result: applyMarkers(resolveRefs(clone(src.background_result), c.shared.$defs, problems, `${where} background_result`), ctx, problems, where) }
+          : {}),
+        ...(src.background_errors ? { background_errors: src.background_errors } : {}),
+        notices: src.notices ?? [],
+        hints: src.hints ?? [],
+      },
+    });
+  }
+
+  const message = (doc, code) => wording(sectionBody(doc, code));
+  const errors = Object.entries(c.messages.errors).map(([code, e]) => ({
+    code,
+    retryable: e.retryable,
+    message: message(c.text.errors, code),
+    data: {
+      type: 'object',
+      properties: applyMarkers(resolveRefs(clone(e.data ?? {}), c.shared.$defs, problems, `tools/messages.json ${code}`), ctx, problems, code),
+    },
+  }));
+  const notices = Object.keys(c.messages.notices).map((code) => ({ code, message: message(c.text.notices, code) }));
+  const hints = Object.entries(c.messages.hints).map(([code, h]) => ({ code, tool: h.tool, message: message(c.text.hints, code) }));
+  const schemas = {};
+  for (const key of ['error', 'pending', 'versions']) {
+    schemas[key] = applyMarkers(resolveRefs(clone(c.shared.$defs[key]), c.shared.$defs, problems, `tools/shared.json ${key}`), ctx, problems, key);
+  }
+
+  const contract = {
+    interface_version: c.index.interface_version,
+    registry_version: c.registry.version,
+    mcp_spec: c.index.mcp_spec,
+    server: {
+      name: c.index.server.name,
+      title: wording(sectionBody(c.text.server, 'Title')),
+      instructions: wording(sectionBody(c.text.server, 'Instructions')),
+      skill_guide: wording(sectionBody(c.text.server, 'Guide without the skill')),
+    },
+    tools,
+    errors,
+    notices,
+    hints,
+    schemas,
+  };
+  return { contract, problems, ids, contractLists };
+}
+
+// ---------------------------------------------------------------- generated reference
+
+const typeOf = (node) => {
+  if (!node) return '';
+  if (node.enum) return `one of ${node.enum.map((v) => `\`${v}\``).join(', ')}`;
+  if (node.const !== undefined) return `\`${node.const}\``;
+  if (node.anyOf) return node.anyOf.map(typeOf).join(' or ');
+  const t = Array.isArray(node.type) ? node.type.join(' or ') : node.type ?? 'any';
+  if (t === 'array') return `array of ${typeOf(node.items) || 'any'}`;
+  return t;
+};
+
+const limitsOf = (node) => {
+  const parts = [];
+  if (node.default !== undefined) parts.push(`default ${JSON.stringify(node.default)}`);
+  if (node.minimum !== undefined) parts.push(`min ${node.minimum}`);
+  if (node.maximum !== undefined) parts.push(`max ${node.maximum}`);
+  if (node.minItems !== undefined) parts.push(`at least ${node.minItems} items`);
+  if (node.maxItems !== undefined) parts.push(`at most ${node.maxItems} items`);
+  if (node.maxLength !== undefined) parts.push(`up to ${node.maxLength} characters`);
+  if (node.pattern !== undefined) parts.push(`pattern \`${node.pattern}\``);
+  return parts.join('; ');
+};
+
+const cell = (s) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n+/g, ' ');
+
+export function renderReference(contract) {
+  const lines = [];
+  const out = (s = '') => lines.push(s);
+  out('# Tool reference');
+  out();
+  out(`Generated by \`npm run build\` from \`tools/\`. Do not edit by hand. Interface version ${contract.interface_version}, registry version ${contract.registry_version}, MCP specification ${contract.mcp_spec}.`);
+  out();
+  out('| tool | reads only | spends credits | can answer "pending" | caller |');
+  out('|---|---|---|---|---|');
+  for (const { definition: d, contract: k } of contract.tools) {
+    out(`| [\`${d.name}\`](#${d.name}) | ${d.annotations.readOnlyHint ? 'yes' : 'no'} | ${k.spends_credits ? 'yes' : 'no'} | ${k.slow || d.outputSchema.properties.status?.enum?.includes('pending') ? 'yes' : 'no'} | ${k.caller} |`);
+  }
+  out();
+  for (const { definition: d, contract: k } of contract.tools) {
+    out(`## ${d.name}`);
+    out();
+    out(`**${cell(d.title)}**`);
+    out();
+    out(d.description);
+    out();
+    const a = d.annotations;
+    out(`Annotations: readOnlyHint ${a.readOnlyHint}, destructiveHint ${a.destructiveHint}, idempotentHint ${a.idempotentHint}, openWorldHint ${a.openWorldHint}${d._meta?.['anthropic/alwaysLoad'] ? '; always loaded' : ''}.`);
+    out();
+    const required = new Set();
+    const collectRequired = (node, base) => {
+      for (const r of node?.required ?? []) required.add(base ? `${base}.${r}` : r);
+      for (const [key, child] of Object.entries(node?.properties ?? {})) {
+        const p = base ? `${base}.${key}` : key;
+        collectRequired(child, p);
+        if (child.items) collectRequired(child.items, `${p}[]`);
+      }
+    };
+    collectRequired(d.inputSchema, '');
+    const paths = propertyPaths(d.inputSchema);
+    if (paths.length) {
+      out('| parameter | type | required | limits | description |');
+      out('|---|---|---|---|---|');
+      for (const p of paths) {
+        const node = nodeAt(d.inputSchema, p);
+        out(`| \`${p}\` | ${cell(typeOf(node))} | ${required.has(p) ? 'yes' : 'no'} | ${cell(limitsOf(node))} | ${cell(node.description)} |`);
+      }
+    } else {
+      out('No parameters.');
+    }
+    out();
+    const status = d.outputSchema.properties.status?.enum;
+    if (status) {
+      out(`Returns one of: ${status.map((s) => `\`${s}\``).join(', ')}.`);
+      for (const branch of d.outputSchema.oneOf) {
+        const fields = Object.keys(branch.properties).filter((f) => f !== 'status');
+        out(`- \`${branch.properties.status.const}\`: ${fields.map((f) => `\`${f}\``).join(', ')}`);
+      }
+    } else {
+      const fields = Object.keys(d.outputSchema.properties).filter((f) => !ENVELOPE_KEYS.includes(f));
+      out(`Returns: ${fields.map((f) => `\`${f}\``).join(', ')}.`);
+    }
+    out('Every result also carries `versions`, and may carry `notices` and `next`.');
+    out();
+    out(`Errors: ${k.errors.map((e) => `\`${e}\``).join(', ') || 'none'}.`);
+    if (k.item_errors) out(`Per-item rejection reasons: ${k.item_errors.map((e) => `\`${e}\``).join(', ')}.`);
+    if (k.background_result) out(`When that task is done, \`get_task_result\` returns: ${Object.keys(k.background_result.properties).map((f) => `\`${f}\``).join(', ')}.`);
+    if (k.background_errors) out(`The background task it starts can end with: ${k.background_errors.map((e) => `\`${e}\``).join(', ')} (read it with \`get_task_result\`).`);
+    out();
+  }
+  out('## Errors');
+  out();
+  out('Errors come back as a tool result with `isError: true` and one text block holding the JSON error object described by `schemas.error` in `contract/tools.json`.');
+  out();
+  out('| code | retryable | data | message |');
+  out('|---|---|---|---|');
+  for (const e of contract.errors) {
+    out(`| \`${e.code}\` | ${e.retryable ? 'yes' : 'no'} | ${Object.keys(e.data.properties).map((f) => `\`${f}\``).join(', ')} | ${cell(e.message)} |`);
+  }
+  out();
+  out('## Notices');
+  out();
+  out('| code | message |');
+  out('|---|---|');
+  for (const n of contract.notices) out(`| \`${n.code}\` | ${cell(n.message)} |`);
+  out();
+  out('## Next steps');
+  out();
+  out('| code | tool | message |');
+  out('|---|---|---|');
+  for (const h of contract.hints) out(`| \`${h.code}\` | ${h.tool ? `\`${h.tool}\`` : ''} | ${cell(h.message)} |`);
+  out();
+  return `${lines.join('\n')}\n`;
+}
+
+// ---------------------------------------------------------------- scaffolding
+
+// Paths that get one shared description instead of one per tool: used by three or more tools.
+export function sharedParamPaths(c) {
+  const count = new Map();
+  for (const name of c.index.tools) {
+    const src = c.tools.get(name);
+    if (!src) continue;
+    const input = resolveRefs(clone(src.input), c.shared.$defs, [], name);
+    for (const p of new Set(propertyPaths(input))) count.set(p, (count.get(p) ?? 0) + 1);
+  }
+  return [...count].filter(([, n]) => n >= 3).map(([p]) => p);
+}
+
+// Text files with every expected heading. Existing sections keep their wording; missing ones
+// are added with a TODO placeholder. Sections that no longer match the structure are kept and
+// reported by the check, so nobody's wording is thrown away.
+export function scaffoldText(c) {
+  const files = new Map();
+  const doc = (h1, sections) => {
+    const lines = [`# ${h1}`, ''];
+    for (const s of sections) {
+      lines.push(`## ${s.name}`, '');
+      if (s.subs) {
+        if (s.body && !isPlaceholder(s.body)) lines.push(s.body, '');
+        for (const sub of s.subs) lines.push(`### ${sub.name}`, '', sub.body || 'TODO', '');
+      } else {
+        lines.push(s.body || 'TODO', '');
+      }
+    }
+    return `${lines.join('\n').trimEnd()}\n`;
+  };
+  const keep = (parsed, name) => parsed.sections.get(name)?.body;
+  const keepSub = (parsed, name, sub) => parsed.sections.get(name)?.subs.get(sub);
+  // Headings that no longer match the structure: kept when they hold wording (the check reports them),
+  // dropped when they are still placeholders.
+  const extraSections = (parsed, expected) =>
+    [...parsed.sections.keys()]
+      .filter((k) => !expected.includes(k) && !isPlaceholder(parsed.sections.get(k).body))
+      .map((k) => ({ name: k, body: parsed.sections.get(k).body }));
+
+  const shared = new Set(sharedParamPaths(c));
+  files.set('server.md', doc('Server', [...SERVER_SECTIONS.map((name) => ({ name, body: keep(c.text.server, name) })), ...extraSections(c.text.server, SERVER_SECTIONS)]));
+  files.set(
+    'shared.md',
+    doc('Shared parameters', [
+      ...[...shared].map((name) => ({ name, body: keep(c.text.shared, name) })),
+      ...extraSections(c.text.shared, [...shared]),
+    ]),
+  );
+  for (const [key, h1, codes] of [
+    ['errors', 'Errors', Object.keys(c.messages.errors)],
+    ['notices', 'Notices', Object.keys(c.messages.notices)],
+    ['hints', 'Next steps', Object.keys(c.messages.hints)],
+  ]) {
+    files.set(TEXT_FILES[key], doc(h1, [...codes.map((name) => ({ name, body: keep(c.text[key], name) })), ...extraSections(c.text[key], codes)]));
+  }
+  for (const name of c.index.tools) {
+    const src = c.tools.get(name);
+    if (!src) continue;
+    const parsed = c.text.tools.get(name);
+    const input = resolveRefs(clone(src.input), c.shared.$defs, [], name);
+    const paths = propertyPaths(input);
+    const own = parsed.sections.get('Parameters')?.subs ?? new Map();
+    const subs = paths.filter((p) => !shared.has(p) || own.has(p)).map((p) => ({ name: p, body: keepSub(parsed, 'Parameters', p) }));
+    for (const [p, body] of own) if (!paths.includes(p) && !isPlaceholder(body)) subs.push({ name: p, body });
+    files.set(
+      `${name}.md`,
+      doc(name, [
+        { name: 'Title', body: keep(parsed, 'Title') },
+        { name: 'Description', body: keep(parsed, 'Description') },
+        { name: 'Parameters', body: keep(parsed, 'Parameters'), subs },
+        ...extraSections(parsed, TOOL_SECTIONS),
+      ]),
+    );
+  }
+  return files;
+}

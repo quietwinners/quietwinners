@@ -1,0 +1,134 @@
+{
+  "name": "plan_teardown",
+  "caller": "main",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": true,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true },
+  "input": {
+    "type": "object",
+    "properties": {
+      "site": { "$ref": "#/$defs/site" },
+      "mode": { "type": "string", "x-registry": "presets" },
+      "focus": {
+        "type": "array",
+        "items": { "type": "string", "x-registry": "capabilities" },
+        "minItems": 1,
+        "maxItems": 8,
+        "uniqueItems": true
+      },
+      "units": {
+        "type": "array",
+        "items": { "type": "string", "x-registry": "research-units" },
+        "minItems": 1,
+        "maxItems": 15,
+        "uniqueItems": true
+      },
+      "max_credits": { "$ref": "#/$defs/credits" },
+      "host": { "$ref": "#/$defs/host" },
+      "skill_version": { "$ref": "#/$defs/semver" }
+    },
+    "required": ["site", "host"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "site": { "$ref": "#/$defs/host_name" },
+      "on_board": { "type": "boolean" },
+      "scope": {
+        "type": "object",
+        "properties": {
+          "mode": { "type": ["string", "null"] },
+          "focus": { "type": "array", "items": { "type": "string" } },
+          "units": { "type": "array", "items": { "type": "string" } },
+          "questions": { "type": "integer", "minimum": 0 },
+          "to_research": { "type": "integer", "minimum": 0 },
+          "reused": { "type": "integer", "minimum": 0 },
+          "background": { "type": "integer", "minimum": 0 },
+          "hands_on": { "type": "string", "enum": ["included", "skipped_no_browser", "not_in_scope"] }
+        },
+        "required": ["mode", "focus", "units", "questions", "to_research", "reused", "hands_on"]
+      },
+      "assignments_preview": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "key": { "type": "string" },
+            "title": { "type": "string" },
+            "units": { "type": "array", "items": { "type": "string" } },
+            "question_count": { "type": "integer", "minimum": 0 },
+            "method_files": { "type": "array", "items": { "type": "string" } },
+            "runner": { "$ref": "#/$defs/runner" }
+          },
+          "required": ["key", "units", "question_count", "method_files", "runner"]
+        }
+      },
+      "auto_fetched_on_confirm": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "question": { "$ref": "#/$defs/question_id" },
+            "credits": { "$ref": "#/$defs/credits" },
+            "reused": { "type": "boolean" }
+          },
+          "required": ["question", "credits", "reused"]
+        }
+      },
+      "agent_triggered_sources": { "type": "array", "items": { "$ref": "#/$defs/agent_source" } },
+      "judgments": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "judgment": { "type": "string" },
+            "level": { "$ref": "#/$defs/level" },
+            "credits": { "$ref": "#/$defs/credits" },
+            "reused": { "type": "boolean" }
+          },
+          "required": ["judgment", "level", "credits", "reused"]
+        }
+      },
+      "quote": {
+        "type": "object",
+        "properties": {
+          "credits": { "$ref": "#/$defs/credits" },
+          "reserve_on_confirm": { "$ref": "#/$defs/credits" },
+          "max_credits": { "$ref": "#/$defs/credits" },
+          "max_credits_min": { "$ref": "#/$defs/credits" },
+          "max_credits_max": { "$ref": "#/$defs/credits" },
+          "balance_credits": { "$ref": "#/$defs/credits" },
+          "enough_balance": { "type": "boolean" }
+        },
+        "required": ["credits", "reserve_on_confirm", "max_credits", "max_credits_min", "max_credits_max", "balance_credits", "enough_balance"]
+      },
+      "host_effort": {
+        "type": "object",
+        "properties": {
+          "questions": { "type": "integer", "minimum": 0 },
+          "tokens_low": { "type": ["integer", "null"], "minimum": 0 },
+          "tokens_high": { "type": ["integer", "null"], "minimum": 0 }
+        },
+        "required": ["questions"]
+      },
+      "official_report": {
+        "type": "object",
+        "properties": {
+          "exists": { "type": "boolean" },
+          "purchased": { "type": "boolean" },
+          "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+          "price_credits": { "type": ["number", "null"] }
+        },
+        "required": ["exists", "purchased"]
+      },
+      "plan_token": { "$ref": "#/$defs/plan_token" },
+      "plan_token_expires_at": { "$ref": "#/$defs/datetime" }
+    },
+    "required": ["site", "on_board", "scope", "assignments_preview", "auto_fetched_on_confirm", "agent_triggered_sources", "judgments", "quote", "official_report", "plan_token", "plan_token_expires_at"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "MAX_CREDITS_OUT_OF_RANGE", "SITE_RESTRICTED", "SITE_UNREACHABLE", "CLIENT_OUTDATED", "RATE_LIMITED"],
+  "notices": ["SKILL_NOT_INSTALLED", "SKILL_OUTDATED", "OFFICIAL_REPORT_PURCHASED", "OFFICIAL_REPORT_AVAILABLE", "ACTIVE_PLAN_EXISTS", "HANDS_ON_SKIPPED", "BACKGROUND_QUESTIONS_ADDED"],
+  "hints": ["CONFIRM_AFTER_USER_AGREES", "CONFIRM_FREE_PLAN", "READ_OFFICIAL_REPORT", "RESUME_ACTIVE_PLAN", "INSTALL_SKILL"]
+}

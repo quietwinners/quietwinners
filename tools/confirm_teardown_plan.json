@@ -1,0 +1,93 @@
+{
+  "name": "confirm_teardown_plan",
+  "caller": "main",
+  "spends_credits": true,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true },
+  "input": {
+    "type": "object",
+    "properties": {
+      "action": { "type": "string", "enum": ["confirm", "cancel", "raise_cap"], "default": "confirm" },
+      "plan_token": { "$ref": "#/$defs/plan_token" },
+      "plan_id": { "$ref": "#/$defs/plan_id" },
+      "confirm_code": { "$ref": "#/$defs/confirm_code" }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "x-variants": {
+      "collecting": {
+        "type": "object",
+        "properties": {
+          "plan_id": { "$ref": "#/$defs/plan_id" },
+          "site": { "$ref": "#/$defs/host_name" },
+          "mode": { "type": ["string", "null"] },
+          "task_id": { "$ref": "#/$defs/task_id" },
+          "retry_after_seconds": { "type": "integer", "minimum": 1 },
+          "eta_seconds": { "type": ["integer", "null"], "minimum": 0 },
+          "to_research": { "type": "integer", "minimum": 0 },
+          "assignments": { "type": "array", "items": { "$ref": "#/$defs/assignment" } },
+          "agent_triggered_sources": { "type": "array", "items": { "$ref": "#/$defs/agent_source" } },
+          "reserved_credits": { "$ref": "#/$defs/credits" },
+          "max_credits": { "$ref": "#/$defs/credits" },
+          "balance_credits": { "$ref": "#/$defs/credits" }
+        },
+        "required": ["plan_id", "site", "task_id", "retry_after_seconds", "to_research", "assignments", "agent_triggered_sources", "reserved_credits", "max_credits", "balance_credits"]
+      },
+      "cancelled": {
+        "type": "object",
+        "properties": {
+          "plan_id": { "$ref": "#/$defs/plan_id" },
+          "spent_credits": { "$ref": "#/$defs/credits" },
+          "released_credits": { "$ref": "#/$defs/credits" }
+        },
+        "required": ["plan_id", "spent_credits", "released_credits"]
+      },
+      "cap_raised": {
+        "type": "object",
+        "properties": {
+          "plan_id": { "$ref": "#/$defs/plan_id" },
+          "spent_credits": { "$ref": "#/$defs/credits" },
+          "max_credits": { "$ref": "#/$defs/credits" },
+          "balance_credits": { "$ref": "#/$defs/credits" }
+        },
+        "required": ["plan_id", "spent_credits", "max_credits", "balance_credits"]
+      }
+    }
+  },
+  "errors": ["INVALID_ARGUMENTS", "PLAN_TOKEN_INVALID", "PLAN_TOKEN_EXPIRED", "QUOTE_CHANGED", "INSUFFICIENT_CREDITS", "PLAN_ALREADY_ACTIVE", "PLAN_NOT_FOUND", "PLAN_CLOSED", "CONFIRM_CODE_INVALID", "NEW_SITE_HOURLY_LIMIT", "FREE_POOL_PAUSED", "SITE_RESTRICTED", "CLIENT_OUTDATED", "RATE_LIMITED"],
+  "background_result": {
+    "type": "object",
+    "properties": {
+      "plan_id": { "$ref": "#/$defs/plan_id" },
+      "admission": {
+        "type": "object",
+        "properties": {
+          "accepted": { "type": "boolean" },
+          "reason": { "type": ["string", "null"], "enum": ["unreachable", "restricted", "cloaked", "out_of_scope", null] }
+        },
+        "required": ["accepted"]
+      },
+      "collected": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "question": { "$ref": "#/$defs/question_id" },
+            "status": { "type": "string", "enum": ["ok", "reused", "failed", "not_applicable"] },
+            "charged_credits": { "$ref": "#/$defs/credits" },
+            "evidence_id": { "anyOf": [{ "$ref": "#/$defs/evidence_id" }, { "type": "null" }] }
+          },
+          "required": ["question", "status", "charged_credits"]
+        }
+      },
+      "charged_credits": { "$ref": "#/$defs/credits" },
+      "released_credits": { "$ref": "#/$defs/credits" }
+    },
+    "required": ["plan_id", "admission", "collected", "charged_credits", "released_credits"]
+  },
+  "background_errors": ["SITE_NOT_ACCEPTED", "SOURCE_UNAVAILABLE"],
+  "notices": ["CACHED_RESULT"],
+  "hints": ["READ_SITE_WHILE_COLLECTING", "DISPATCH_ASSIGNMENTS", "CHECK_TASK", "QUERY_SUGGESTED_SOURCE"]
+}

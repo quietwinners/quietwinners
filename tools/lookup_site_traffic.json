@@ -1,0 +1,49 @@
+{
+  "name": "lookup_site_traffic",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": true,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true },
+  "input": {
+    "type": "object",
+    "properties": {
+      "site": { "$ref": "#/$defs/site" }
+    },
+    "required": ["site"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "site": { "$ref": "#/$defs/host_name" },
+      "registered_on": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+      "months": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "month": { "$ref": "#/$defs/month" },
+            "visits": { "type": ["number", "null"] }
+          },
+          "required": ["month", "visits"]
+        }
+      },
+      "months_of_history": { "type": "integer", "minimum": 0 },
+      "lookups": {
+        "type": "object",
+        "properties": {
+          "counted": { "type": "boolean" },
+          "used_today": { "type": "integer", "minimum": 0 },
+          "daily_limit": { "type": "integer", "minimum": 0 },
+          "resets_at": { "$ref": "#/$defs/datetime" }
+        },
+        "required": ["counted", "used_today", "daily_limit"]
+      }
+    },
+    "required": ["site", "registered_on", "months", "months_of_history", "lookups"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "DAILY_FREE_LIMIT_REACHED", "FREE_POOL_PAUSED", "SOURCE_UNAVAILABLE", "RATE_LIMITED"],
+  "notices": ["CACHED_RESULT"],
+  "hints": ["CHECK_TASK", "TEARDOWN_THIS_SITE"]
+}
