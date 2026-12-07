@@ -258,6 +258,19 @@ test('query_data_source per-item error codes are exactly the codes the tool list
   assert.deepEqual(none, { type: 'null' });
 });
 
+test('record_findings gives the reason for a rejected item from the codes it lists', () => {
+  const dir = copy();
+  assert.equal(run(dir, 'build-tools.mjs').status, 0);
+  const contract = JSON.parse(read(dir, 'contract/tools.json'));
+  const tool = contract.tools.find((t) => t.definition.name === 'record_findings');
+  const done = tool.definition.outputSchema.oneOf[0].properties;
+  for (const list of ['evidence', 'findings']) {
+    const [codes, none] = done[list].items.properties.reason_code.anyOf;
+    assert.deepEqual(codes.enum, tool.contract.item_errors, list);
+    assert.deepEqual(none, { type: 'null' }, list);
+  }
+});
+
 test('a tool cannot use per-item error codes it does not list', () => {
   const dir = copy();
   editJson(dir, 'tools/query_data_source.json', (t) => {

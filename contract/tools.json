@@ -3978,9 +3978,20 @@
                         ]
                       },
                       "reason_code": {
-                        "type": [
-                          "string",
-                          "null"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "INVALID_ARGUMENTS",
+                              "QUESTION_NOT_IN_PLAN",
+                              "QUESTION_REJECTION_LIMIT",
+                              "QUOTE_NOT_FOUND",
+                              "SITE_UNREACHABLE"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "screenshot": {
@@ -4032,9 +4043,20 @@
                         ]
                       },
                       "reason_code": {
-                        "type": [
-                          "string",
-                          "null"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "INVALID_ARGUMENTS",
+                              "QUESTION_NOT_IN_PLAN",
+                              "QUESTION_REJECTION_LIMIT",
+                              "QUOTE_NOT_FOUND",
+                              "SITE_UNREACHABLE"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "problems": {

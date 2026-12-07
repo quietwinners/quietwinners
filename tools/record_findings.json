@@ -100,7 +100,7 @@
             "ref": { "type": "string" },
             "evidence_id": { "anyOf": [{ "$ref": "#/$defs/evidence_id" }, { "type": "null" }] },
             "check": { "type": "string", "enum": ["verified", "host_quoted_unverified", "observation", "rejected"] },
-            "reason_code": { "type": ["string", "null"] },
+            "reason_code": { "anyOf": [{ "type": "string", "x-contract": "item_errors" }, { "type": "null" }] },
             "screenshot": { "type": "string", "enum": ["queued", "none"] }
           },
           "required": ["ref", "evidence_id", "check"]
@@ -116,7 +116,7 @@
             "param": { "type": ["string", "null"] },
             "version": { "type": ["integer", "null"], "minimum": 1 },
             "result": { "type": "string", "enum": ["accepted", "rejected"] },
-            "reason_code": { "type": ["string", "null"] },
+            "reason_code": { "anyOf": [{ "type": "string", "x-contract": "item_errors" }, { "type": "null" }] },
             "problems": { "type": "array", "items": { "$ref": "#/$defs/problem" } },
             "method_ref": { "type": ["string", "null"] }
           },
