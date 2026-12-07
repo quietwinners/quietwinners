@@ -42,11 +42,12 @@ If you prefer not to run the research with your own AI, ask your agent to create
 | Client | Query tools (leaderboard, reports, traffic) | Agent-driven teardowns |
 |---|---|---|
 | **Claude Code** | Yes | Yes |
+| **Claude (web and desktop)** | Yes | Yes (single agent, no subagents) |
 | **Cursor** | Yes | Yes |
 | **Codex** | Yes | Yes |
 | **ChatGPT** | Yes | No (query tools only) |
 
-Running teardowns with your own AI requires a client that can install the Quiet Winners skills (such as Claude Code, Cursor, or Codex). ChatGPT supports the query tools only and cannot run teardowns.
+Running teardowns with your own AI requires a client that can install the Quiet Winners skills (such as Claude Code, Claude on the web and desktop, Cursor, or Codex). In Claude on the web and desktop, adding the `quietwinners/quietwinners` marketplace under **Customize > Plugins** installs both the skills and the connector so you can run queries and teardowns; chat does not run subagents, so the main agent handles research and writing directly (see [install/claude-apps.md](install/claude-apps.md)). ChatGPT supports the query tools only and cannot run teardowns.
 
 ### Credits
 

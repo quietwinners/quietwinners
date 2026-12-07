@@ -122,7 +122,7 @@ This judgment reached its run limit (`runs_limit`) for this plan; use the latest
 
 ## INTERNAL_ERROR
 
-TODO
+Quiet Winners encountered an internal error and no credits were charged; wait a moment and retry once, and if it still fails, inform the user and stop.
 
 ## SERVICE_UNAVAILABLE
 

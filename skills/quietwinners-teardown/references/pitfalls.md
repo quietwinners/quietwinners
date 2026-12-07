@@ -37,7 +37,7 @@ Many sites place pricing in a header modal or under `/plans` or `/billing`; one 
 - **Good (illustrative):** Check links and CTAs on `https://example.com`, open the header `"Upgrade"` price table (or check hands-on notes), or log every path checked before using `not_found`.
 
 ### Recording `not_found` without a complete `search_scope`
-Omitting `search_scope`—or dropping required `source_types` from the question's method—fails validation and hides search depth.
+Whenever `search_scope` is required—whether the whole finding or a single sub-item is `not_found`—`source_types` must include every required source in the question's registry `sources` (dropping any required source fails with `INVALID_ARGUMENTS`).
 
 - **Bad (illustrative):** Submit `revenue_claims.points` as `not_found` with `search_scope: { "source_types": ["own_site"] }`.
 - **Good (illustrative):** Check all five required `source_types` (`revenue_records`, `founder_accounts`, `community`, `news`, `company_records`) and list all five plus exact `queries`.
@@ -51,8 +51,8 @@ A 403, timeout, or login wall means you could not verify—not that the fact is 
 ### Using `not_found` when `not_applicable` fits
 Marking an inapplicable question `not_found` implies data is hidden instead of absent by design.
 
-- **Bad (illustrative):** `example.com` is a 100% free tool with no paid tiers; agent records `pricing.terms` as `not_found`.
-- **Good (illustrative):** Verify no paid plan exists and record `pricing.terms` with `status: "not_applicable"` and `reason: "example.com has no paid plans."`
+- **Bad (illustrative):** `example.com` has no free tier (paid plans only); agent records `pricing.free_boundary` as `not_found`.
+- **Good (illustrative):** Verify no free tier exists and record `pricing.free_boundary` with `status: "not_applicable"` and `reason: "example.com has no free tier."`
 
 ## Numbers and estimates
 
@@ -132,8 +132,8 @@ Because figures are settled first, prose should explain causes, caveats, and imp
 - **Bad (illustrative):** `"Visits were 40K in Jan, 52K in Feb, 68K in Mar, 85K in Apr, and 110K in May."`
 - **Good (illustrative):** `"Growth accelerated after example.com shipped 140 template landing pages in February, pushing non-branded search ahead of referrals [e9, e14]."`
 
-### Referencing a figure id that does not exist
-Every `[fig:...]` tag must match an exact `id` verified in the figures-only `dry_run`.
+### Misplacing figures or referencing an unknown figure id
+Every `[fig:...]` tag must match an exact `id` verified in the figures-only `dry_run`, and each figure must be placed exactly once on a standalone `[fig:id]` paragraph inside its `figures[].chapter` (inline mentions render as jump links only).
 
-- **Bad (illustrative):** Prose writes `"See [fig:rivals-chart]"` while `figures` defines `id: "rival-traffic"`.
-- **Good (illustrative):** Prose writes `"See [fig:rival-traffic]"`, matching `checked.figures`.
+- **Bad (illustrative):** Prose writes `"See [fig:rivals-chart]"` while `figures` defines `id: "rival-traffic"`, or only mentions `[fig:rival-traffic]` inline without a standalone paragraph in its chapter.
+- **Good (illustrative):** Place `[fig:rival-traffic]` on its own standalone paragraph right after the paragraph first discussing it in its `figures[].chapter`, and link to it elsewhere inline as `"See [fig:rival-traffic]"`.

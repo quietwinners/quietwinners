@@ -1,14 +1,14 @@
 # Writing method
 
-A teardown draft goes to a founder, builder, or operator deciding whether a site's demand is real, how it grew and makes money, and whether to build something adjacent, and is saved privately to their Quiet Winners My teardowns library. Read this file in full before planning figures or drafting prose.
+A teardown draft goes to a founder, builder, or operator deciding whether a site's demand is real, how it grew and makes money, and whether to build something adjacent, saved privately to Quiet Winners My teardowns. Read this file in full before planning figures or drafting prose.
 
 ## Report structure
 
 ### One-page conclusion (`one_pager`)
 
-Required whenever saving (`dry_run: false`). Because the same block renders on the web, in MCP responses, and in email in a fixed layout, `headline` plus all five fields combined must stay within **200 words in English** or **400 characters in Chinese** (exceeding this fails with `DRAFT_HARD_LIMIT_EXCEEDED`).
+Required when saving (`dry_run: false`). Because it renders on the web, in MCP responses, and in email, `headline` plus all five fields combined must stay within **200 words (non-Chinese)** or **400 characters (Chinese, `language` starting with `zh`)** (`DRAFT_HARD_LIMIT_EXCEEDED`). Bracketed evidence ids (`[e12]`, `[e12, e15]`) are stripped before counting and do not count toward the limit.
 
-Write `headline` as one sentence and each field in one or two sentences, grounded in these dossier questions:
+Write `headline` as one sentence and each field in one or two sentences from these dossier questions:
 
 | Field | What it covers | Source questions |
 |---|---|---|
@@ -18,19 +18,20 @@ Write `headline` as one sentence and each field in one or two sentences, grounde
 | `time_to_build` | Effort to ship a paid first version | `build_time.estimate` |
 | `main_risk` | Single biggest dependency or risk | `top_dependency.fact` |
 
-- The web page displays headline metrics (traffic, revenue range) from the dossier next to `one_pager`. Do not waste the five fields reciting raw numbers—explain *why* it grew, *through what* channels, and *how far* each claim is verified.
+- **Citations and figures**: Every factual sentence in the five fields needs at least one evidence id (`[e12]` or `[e12, e15]`), and the server checks numbers there just like in chapter prose. Never put evidence ids in `headline`—back every fact in `headline` with an evidence id in the five fields below. Never place `[fig:...]` tags in `one_pager` (MCP responses and email cannot render figures; precheck reports them under `errors`).
+- Headline metrics (traffic, revenue range) render next to `one_pager` on the web—do not waste the five fields reciting raw numbers; explain *why* it grew, *through what* channels, and *how far* claims are verified.
 - State whether revenue is verified, self-reported, or estimated once in `one_pager.revenue`; do not repeat that caveat throughout the report.
 
 ### What each mode submits
 
 - **`quick`**: `one_pager` only; omit `chapters` and `figures`.
-- **`find-a-direction`**: `one_pager` plus the deeply researched chapters—typically `demand`, `growth`, `entry`, `playbook`, and `build` (plus any chapter upgraded by `focus` or `units`). Write only sections backed by deep findings, and omit any chapter without deep conclusions.
-- **`full`**: `one_pager`, all six chapters in standard order, and `include_scorecard: true` (the server renders the five-dimension scorecard from `scores` findings; do not repeat scores in prose).
-- **Scoped plans (`focus` or extra `units`)**: Submit `one_pager` plus only the chapters with substantive findings.
+- **`find-a-direction`**: `one_pager` plus deeply researched chapters—typically `demand`, `growth`, `entry`, `playbook`, and `build` (plus chapters upgraded by `focus` or `units`), writing only sections backed by conclusions and omitting chapters without deep findings.
+- **`focus`-only plans**: Same rule as `find-a-direction`—`one_pager` plus the deeply researched chapters, writing only sections backed by conclusions and omitting chapters without deep findings.
+- **`full`**: `one_pager`, all six chapters in standard order, and `include_scorecard: true` (the server renders the five-dimension scorecard from `scores`; do not repeat scores in prose).
 
 ### The six chapters
 
-Use standard `key` values and English titles (or natural equivalents in `language`) so My teardowns matches official report layout. Each chapter takes `key`, `title`, optional `subtitle` (one short sentence stating the chapter's conclusion), and ordered `sections[]`. Each section takes a short `heading`, `body` (paragraphs, bullet lists, and bold emphasis only—no Markdown headings or tables inside `body`), and optional one-sentence `takeaway`.
+Use standard `key` values and English titles (or natural equivalents in `language`). Each chapter takes `key`, `title`, optional `subtitle` (one short conclusion sentence), and ordered `sections[]`. Each section takes a short `heading`, `body` (paragraphs, bullet lists, and bold emphasis only—no Markdown headings or tables inside `body`), and optional one-sentence `takeaway`.
 
 | `key` | View id | Title | Questions answered | Dossier units / questions |
 |---|---|---|---|---|
@@ -43,7 +44,7 @@ Use standard `key` values and English titles (or natural equivalents in `languag
 
 ### Fixed section order for `playbook` and `build`
 
-The labels below specify the **content order**, not literal heading text—still write every section's `heading` as a short conclusion clause following Rule 8:
+The labels below specify **content order**, not literal heading text—still write every section's `heading` as a short conclusion clause (Rule 8):
 
 - **`playbook`**: (1) Worth borrowing (tactics plus conditions required); (2) Not worth borrowing (failed paths or fragile dependencies); (3) Other angles (other ideas worth noting); (4) Where to enter (always last: evaluated directions and verdict, closing with one sentence naming the direction `build` executes).
 - **`build`**: (1) Entry angle (what this version builds and how it differs—name it in the chapter `subtitle` and first sentence); (2) Starter prompt (written by the reader to their AI coding assistant in first person, `I`); (3) Build steps; (4) Blockers; (5) First users.
@@ -103,7 +104,7 @@ Each rule gives the rule, its reason, and an illustrative Bad/Good pair using fi
 
 ### 8. Write chapter subtitles and section headings as short clauses
 
-- **Rule**: Write every chapter `subtitle` and section `heading` as a short subject-verb or verb-object clause stating the takeaway. Avoid stacked nouns, "A and B" topic labels, and metaphorical phrases. Keep them within the draft check hard limits—**60 characters in English** and **14 characters in Chinese** (`DRAFT_HARD_LIMIT_EXCEEDED`, with `lengths[].hard_limit` from `dry_run` authoritative; exceeding the 80-character schema ceiling fails earlier with `INVALID_ARGUMENTS`).
+- **Rule**: Write every chapter `subtitle` and section `heading` as a short subject-verb or verb-object clause stating the takeaway. Avoid stacked nouns, "A and B" topic labels, and metaphorical phrases. Keep them within the draft hard limits—**90 chars for chapter subtitles** and **60 chars for section headings** in English (and other non-Chinese languages), and **14 chars for both** in Chinese (`DRAFT_HARD_LIMIT_EXCEEDED`; see Lengths).
 - **Why**: Tight noun phrases collapse into vague labels or compressed jargon first-time readers cannot decode.
 - **Bad** *(illustrative)*: "Traffic channels and monetization synergy" / "Pricing overview"
 - **Good** *(illustrative)*: "Template pages drive 70% of visits" / "Annual plans fund paid search"
@@ -140,16 +141,16 @@ Each rule gives the rule, its reason, and an illustrative Bad/Good pair using fi
 
 ### Hard limits and soft limits
 
-1. **Schema ceilings (`INVALID_ARGUMENTS`)**: Tool input schemas enforce hard character maximums such as 80 chars on `title`, `subtitle`, and `heading`; exceeding them fails parameter validation before draft checks run.
-2. **Draft hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`)**: `one_pager` combined (200 words EN / 400 chars ZH) and chapter subtitles and section headings (60 chars EN / 14 chars ZH). Going over blocks saving; treat `lengths[].hard_limit` from `dry_run: true` as authoritative.
+1. **Schema ceilings (`INVALID_ARGUMENTS`)**: Tool schemas cap `title` and `heading` at 80 chars, `subtitle` at 120 chars, and section `takeaway` at 400 chars; overages fail before draft checks run.
+2. **Draft hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`)**: `one_pager` combined (200 words non-Chinese / 400 chars Chinese, excluding bracketed evidence ids), chapter subtitles (90 chars non-Chinese / 14 chars Chinese), and section headings (60 chars non-Chinese / 14 chars Chinese). Overages block saving; `lengths[].hard_limit` from `dry_run: true` is authoritative (Chinese = `language` starting with `zh`).
 3. **Chapter soft limits (`SOFT_LIMIT_EXCEEDED`)**: Overages warn in `dry_run` without blocking save.
 4. **Runaway ceiling**: Exceeding 5x a chapter's soft limit fails validation to block accidental note dumps.
 
-Why soft limits on chapters: hard rejections force full rewrites that burn model quota, so hard limits apply only where overflow breaks layout.
+Why soft limits on chapters: hard rejections force full rewrites that burn quota, so hard limits apply only where overflow breaks layout.
 
 ### Reference chapter targets
 
-Treat `lengths` returned by `save_teardown_report` (`dry_run: true`) as authoritative (`path`, `count`, `unit` as `words` or `chars`, `soft_limit`, `hard_limit`). Use this table only as a drafting guide:
+Treat `lengths` from `save_teardown_report` (`dry_run: true`) as authoritative (`path`: `one_pager`, `chapters[i]`, `chapters[i].subtitle`, `chapters[i].sections[j].heading`; `count`, `unit`, `soft_limit`, `hard_limit`). Use this table as a drafting guide:
 
 | Chapter (`key`) | English guide | Chinese guide |
 |---|---:|---:|
@@ -166,85 +167,83 @@ When `SOFT_LIMIT_EXCEEDED` fires, trim in order: (1) prose repeating numbers obv
 
 ## Figures and how prose uses them
 
-### Workflow: settle all figures before drafting prose
+### Workflow: check gaps, then settle figures before prose
 
-1. Fetch findings view by view with `get_site_dossier` (`views`, `detail: "findings"`), paginating until `next_cursor` is `null`.
-2. Plan every figure for the whole report: `id`, `chapter`, `kind`, `title`, and kind-specific fields (`block`, `columns`, `rows`, `relation`, `ops`, `refs`, optional `takeaway`).
-3. Call `save_teardown_report` with `plan_id`, `idempotency_key`, `dry_run: true`, and `figures` only (if `pending`, retrieve via `get_task_result`). The server resolves references, checks duplicates and ids, and returns `figures[].shows` (resolved labels, values, and sources).
-4. Draft `one_pager` and `chapters` against those resolved `shows` outputs. Do not edit figures during drafting.
-5. Run a full `dry_run: true` check on all fields to verify citations, `[fig:id]` pointers, and lengths. Fix `errors`, review `warnings`, then save with `dry_run: false` and the same `idempotency_key`.
+1. Call `get_site_dossier` (`site`, `plan_id`, `views`, default `detail: "gaps"`) to check `coverage.missing`. Already-recorded `not_found` findings are not gaps. If required questions appear in `coverage.missing`, stop before drafting prose and return them to the main agent to record or research and re-dispatch with the **same** `idempotency_key` (`dry_run` does not consume it; only `dry_run: false` does).
+2. Fetch findings view by view via `get_site_dossier` (`views`, `detail: "findings"`), paginating until `next_cursor` is `null`.
+3. Plan every figure upfront (`id`, `chapter`, `kind`, `title`, and kind-specific fields) and call `save_teardown_report` (`dry_run: true`, `figures` only; retrieve via `get_task_result` if `pending`). Read resolved values in `figures[].shows` and keep figures fixed while drafting.
+4. Draft `one_pager` and `chapters` around `shows`, run full `dry_run: true` to fix `errors` and review `warnings`, then save with `dry_run: false` and the same `idempotency_key`.
 
-Why figures first: drafting prose first produces paragraphs that mostly recite chart values; locking resolved `shows` data upfront lets prose focus on explanation.
+Why figures first: locking resolved `shows` upfront keeps prose focused on explanation instead of reciting chart values.
 
 ### Choosing the right figure
 
-- **Draw each data set once**, in the chapter where it matters most; cite `[fig:id]` in later chapters instead of redrawing.
-- **Chart over table, table over prose list** when comparing sizes, reading trends, showing shares, or contrasting two sides.
-- **Skip figures for one or two numbers**—put them inline in prose.
-- **Check `auto_data` before adding a `data_block`**: include a server block only when `get_site_dossier` reports `status: "ok"` for that question, or it renders empty.
+- **Draw each data set once**, in the chapter where it matters most; link to `[fig:id]` inline in later chapters instead of redrawing.
+- **Chart over table, table over prose list** for comparisons, trends, shares, or contrasts; skip figures for one or two numbers.
+- **Check `auto_data` before adding a `data_block`**: include a block only when every required (`needs`) question is `status: "ok"` in `auto_data`, or it renders empty (from registry `blocks`):
+  - `traffic-block`: requires `traffic.visits`; also uses `traffic.channels`, `traffic.geo_device`.
+  - `seo-panel`: requires `search.overview`; also uses `search.rankings`, `search.backlinks` (table view).
+  - `cluster-panel`: requires `search.clusters`.
+  - `ads-panel`: requires `ads.libraries`.
+  - `product-panel`: no required app question; renders the server-captured home and pricing screenshots taken after confirm, plus `store.metrics`, `store.pricing`, `store.versions` when an app exists.
 
 | Data shape | Use `kind` | Avoid |
 |---|---|---|
-| Time series (monthly site visits; other sequences) | `data_block` (`block: "traffic-block"`) for site visits; `line` for other series | Listing 12 months in a `table` |
+| Time series (monthly site visits; other sequences) | `data_block` (`traffic-block`) for visits; `line` for other series | Listing 12 months in a `table` |
 | Composition, 2-7 parts (channels, revenue mix) | `share` (ring chart) | A string of percentages in prose |
-| Rankings / size comparisons (keywords, rivals, competing estimates) | `bars`, largest to smallest | Prose lists; mixing definitions |
-| Before/after or two-point shifts (price changes, two snapshots) | `change` | Putting "50% -> 90%" in a KPI card |
+| Rankings / size comparisons (keywords, rivals, estimates) | `bars`, largest to smallest | Prose lists; mixing definitions |
+| Before/after or two-point shifts (price changes, snapshots) | `change` | Putting "50% -> 90%" in a KPI card |
 | Small set of core metrics | `kpis` | Burying metrics in prose |
 | Multi-field details | `table` | Forcing multi-column rows into a chart |
 | Evaluated tactics or channels | `table` with row `verdict` (`strong`, `partial`, `weak`, `none`, `stopped`, `not_tried`), sorted by effectiveness | Leaving verdicts only in prose |
 | Conflicting / two-sided evidence | `bull_bear` with `relation` (`claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, `option_vs_option`) | Tangling both sides in one paragraph |
 | Verbatim quotes (reviews, founder posts, ad copy) | `quotes` with evidence ids in `refs` | Scattering unattributed excerpts |
-| Computed metrics (visits * conversion * price) | `calc` with inputs in `rows` and operators (`+`, `-`, `*`, `/`) in `ops`; evaluated strictly left to right (no parentheses or precedence) | Computing silently in prose |
+| Computed metrics (visits * conversion * price) | `calc` with inputs in `rows` and `+`/`-`/`*`/`/` in `ops` (left to right, no precedence) | Computing silently in prose |
 | Hands-on product flow (input, output, paywall) | `probe_log`, one step per row with `result` (`match`, `mismatch`, `untested`); omit sign-up/login | Screenshot walls |
 | Build roadmap | `build_plan`, one step per row with `step` (`work`, `wait`, `gate`) | Walls of text |
-| Server-captured public page screenshots | `screenshot` with evidence ids in `refs` | Local host screenshots |
-| Ad creatives or app-store assets | `media` with server-downloaded asset evidence ids in `refs` | Local uploads |
-| Search, page clusters, ads, or product panels | `data_block` with `block`: `seo-panel`, `cluster-panel`, `ads-panel`, or `product-panel` | Retyping panel data into a `table` |
+| Server-captured public screenshots or media | `screenshot` or `media` with server asset evidence ids in `refs` | Local host screenshots or uploads |
+| Search, page clusters, ads, or product panels | `data_block` (`seo-panel`, `cluster-panel`, `ads-panel`, `product-panel`) | Retyping panel data into a `table` |
 
 ### Numbers by reference only
 
 - Each cell in `rows[].cells` sets either `ref` (numbers and server-backed values) or `text` (non-numeric labels)—never both, and never raw numbers in `text`.
-- Embed full panels with `kind: "data_block"` and `block`. For a single number in a cell, prefer an evidence id (`e12`) or finding id (`f:finding_id`); when referencing a data question's latest dossier value directly, use `b:<question id>` or `b:<question id>.<field>` (with field names from the registry answer format). List-valued data questions cannot go in a cell `ref`—put them in figure-level `refs` so the server expands them into rows.
-- The server resolves every number with its verification status (verified, self-reported, or estimated) and renders badges and footnotes automatically. Do not write "estimated" or "self-reported" inside figure titles, labels, or `text` cells.
-- For derived numbers (totals, shares, growth rates), use `kind: "calc"` so the server computes them from dossier references; do not ask the main agent to record a new finding mid-draft. If a required derived number cannot be expressed with `calc` and is missing from the dossier, leave it out and report the gap.
-- **Why**: copying series introduces transcription errors and burns context; reference-backed figures always match the dossier.
+- Embed full panels with `kind: "data_block"` and `block`. For a single number in a cell, prefer an evidence id (`e12`) or finding id (`f:finding_id`); or use `b:<question id>` / `b:<question id>.<field>` (registry field names). List-valued data questions cannot go in a cell `ref`—put them on figure-level `refs` (`b:<question id>`) so the server expands them into rows.
+- The server resolves verification status and renders badges/footnotes automatically; never write "estimated" or "self-reported" inside figure titles, labels, or `text` cells.
+- For derived numbers (totals, shares, growth rates), use `kind: "calc"`; do not ask the main agent to record a new finding mid-draft. If a required derived number cannot be expressed with `calc` and is absent from the dossier, leave it out and report the gap.
 
 ### Figure text and size limits
 
-- **`title`**: Short and conclusion-style—state the point the figure makes rather than its topic (write `"Search brings most of the visits"`, not `"Monthly visits chart"`), and avoid putting raw numbers in titles.
+- **`title`**: Short and conclusion-style (write `"Search brings most of the visits"`, not `"Monthly visits chart"`), without raw numbers.
 - **`takeaway`**: Optional (up to 200 chars); add only when the title cannot carry the full "so what?".
-- **Caps**: Row `label` <= 60 chars; `columns[]` <= 40 chars; `text` cell <= 80 chars; `title` <= 80 chars (prefer section-heading brevity); <= 8 columns and <= 30 rows per figure; <= 40 figures per report. Hitting caps means a figure tries to say too much—split it or drop low-signal rows.
+- **Caps**: Row `label` <= 80 chars; `columns[]` <= 40 chars; `text` cell <= 200 chars; `title` <= 80 chars (prefer section-heading brevity); <= 8 columns and <= 30 rows per figure; <= 40 figures per report. Split figures or drop low-signal rows rather than crowding caps.
 
 ### Pairing prose with figures
 
-- Cite a figure as `[fig:id]` (using `figures[].id`). The web page inserts each figure right after the paragraph that cites it first, so place that first `[fig:id]` where readers should see the figure.
-- Use prose only for what the figure cannot show: *why* it happened, *what it means* for the reader, and *what premise* would change the conclusion.
-- Do not narrate obvious trends (such as a rising monthly visit line). Translate abstract panels (such as search rankings or page clusters) in one plain sentence explaining what they prove.
-- Numbers in prose still need evidence ids; when referring to a figure that already displays the number, point to `[fig:id]` instead of repeating it.
-- **Why**: readers already see the figure below the paragraph; reading its numbers aloud wastes their time.
+- Place each figure right after the paragraph that first discusses it, on a **standalone paragraph containing only `[fig:id]`** (using `figures[].id`). Mentioning `[fig:id]` inline inside a sentence elsewhere renders as a jump link only.
+- Precheck (`dry_run: true`) flags three placement mistakes under `errors`: (1) a figure is absent from all standalone `[fig:id]` paragraphs, (2) a figure appears in more than one standalone `[fig:id]` paragraph, or (3) its standalone paragraph is not in the chapter named in `figures[].chapter`.
+- Use prose only for what the figure cannot show: *why* it happened, *what it means*, and *what premise* would change the conclusion. Do not narrate obvious trends; translate abstract panels (rankings, clusters) in one plain sentence.
+- Numbers in prose still need evidence ids; when pointing to a figure that already displays a number, link to `[fig:id]` inline instead of repeating it.
 
 ### Where images come from
 
-- Use only server-captured assets: automatic homepage and pricing screenshots after confirm; public page screenshots queued during research (`screenshot: true`); and ad creatives or app-store screenshots downloaded with automatic data.
-- Never submit local host screenshots. Describe hands-on browser tests in words using `probe_log`.
-- **Why**: local captures do not persist reliably across hosts and can leak private account details from logged-in sessions.
+Use only server-captured assets (automatic homepage/pricing screenshots, public screenshots queued with `screenshot: true`, or server-downloaded ad/app-store media). Never submit local host screenshots—describe browser tests in words via `probe_log`, since local captures do not persist reliably and can leak logged-in data.
 
 ## Citing evidence
 
 ### Syntax and placement
 
 - Single source: `[e12]`. Multiple sources: `[e12, e15]`, never `[e12][e15]`.
-- Every factual sentence needs at least one evidence id. Consecutive sentences from the same source may share one citation on the last sentence. Skip pure transitions and timeless common knowledge (Rule 2).
+- Every factual sentence—in both the five `one_pager` fields and chapter prose—needs at least one evidence id (omit citations in `one_pager.headline`). Consecutive sentences from the same source may share one citation on the last sentence. Skip pure transitions and timeless common knowledge (Rule 2).
 
 ### What the server checks
 
-`save_teardown_report` checks four things: (1) every cited evidence id exists for this site; (2) every factual sentence has a citation; (3) prose numbers match cited evidence or findings, with tolerance for unit scaling (`K`, `M`, `B`, and Chinese ten-thousand / hundred-million units), rounding within ±5%, and monthly-to-annual ×12 conversion; (4) every `[fig:id]` resolves to a figure in `figures`.
+`save_teardown_report` checks: (1) every cited evidence id exists for this site; (2) every factual sentence (including the five `one_pager` fields) has a citation; (3) prose numbers match cited evidence/findings (allowing `K`/`M`/`B` and Chinese ten-thousand/hundred-million scaling, ±5% rounding, and ×12 monthly-to-annual conversion); (4) every `[fig:id]` resolves to `figures`, no `[fig:...]` appears in `one_pager`, and every figure appears once on a standalone `[fig:id]` paragraph inside its `figures[].chapter`.
 
-Numeric mismatches warn (`NUMBER_MISMATCH`) rather than reject. Review each flagged passage once and fix the number/citation or verify why the phrasing legitimately differs.
+Numeric mismatches warn (`NUMBER_MISMATCH`) rather than reject; review each flagged passage once and fix or verify it.
 
 ### No facts outside the dossier
 
-Never introduce a fact missing from the dossier; report gaps to the main agent so they can be verified and recorded first. Why: the dossier is the durable record reused later, and the server cannot verify prose-only facts.
+Never introduce a fact missing from the dossier; stop on `coverage.missing` before drafting so the main agent can record missing questions first. Once saved (`dry_run: false`), a report cannot be edited—new findings discovered later require saving a new copy under a fresh `idempotency_key`.
 
 ### Handling quotes
 
@@ -258,17 +257,15 @@ Set `language` to a BCP 47 tag matching the user's language (`en`, `zh-Hans`, et
 
 ### English drafts
 
-- Use chapter-based address (Rule 6): third person with concrete nouns in `one_pager` (including `headline`) and `overview`/`demand`/`growth`/`entry`; direct `you` and imperatives in `playbook` and `build`; never `the reader`.
+- Follow chapter-based address (Rule 6: third person in `one_pager` and `overview`/`demand`/`growth`/`entry`; `you` and imperatives in `playbook` and `build`; never `the reader`).
 - Format money in standard shorthand (`$53K/month`, `$1.2M/year`).
 - Write subtitles, headings, and figure titles as short verb-driven clauses (Rule 8).
 
 ### Chinese drafts
 
 - Never use the second-person pronoun; refer to the audience with the plain noun for readers or builders.
-- Keep chapter subtitles and section headings within 14 characters.
-- Avoid coined compressed compounds and four-character metaphorical phrases that first-time readers cannot decode; write direct subject-verb clauses instead.
-- Express large figures in standard ten-thousand and hundred-million units, rounded cleanly.
-- Use standard full-width Chinese sentence-ending punctuation.
+- Keep chapter subtitles and section headings within 14 characters, avoiding coined compressed compounds or four-character metaphors—write direct subject-verb clauses.
+- Express large figures in standard ten-thousand and hundred-million units, rounded cleanly, with standard full-width Chinese sentence-ending punctuation.
 
 ### Both languages
 

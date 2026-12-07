@@ -47,7 +47,7 @@ Use `get_teardown_report` (read-only, spends no credits) to read an official Qui
 ## Other options
 
 - User wants to dig into a website with their own AI: hand over to the `quietwinners-teardown` skill (`plan_teardown`).
-- User asks Quiet Winners to run a hosted teardown: call `request_hosted_teardown` with `site` (`mode` defaults to `full`, the only supported hosted mode) only when the user asks for it, because each call creates a new draft. Calling it spends no credits; relay `price_range` (private standard order), `public_allowed`, `public_price_range` (public order, returned only when `public_allowed` is `true`), `confirm_url`, `expires_at`, and `queue` verbatim so the user can choose visibility, set a cap, and confirm on the web page—never confirm on their behalf.
+- User asks Quiet Winners to run a hosted teardown: call `request_hosted_teardown` directly without asking first (`site`, with `mode` defaulting to `full`, the only supported hosted mode), only when the user asks for it because each call creates a new 30-minute draft. Calling it spends no credits; relay `price_range` (private standard order), `public_allowed`, `public_price_range` (public order, returned only when `public_allowed` is `true`), `confirm_url`, `expires_at`, and `queue` verbatim so the user can choose public or private visibility, set a cap, and confirm on the web page—never confirm on their behalf.
 
 ## Rules
 

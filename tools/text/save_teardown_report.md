@@ -10,12 +10,12 @@ For the main agent (or writing subagent; research subagents must not call this t
 
 Run three passes: (1) submit only `figures` with `dry_run` true to verify chart refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Do not use this tool to record research findings (`record_findings`).
 
-Never write raw numbers in figure cells—in `ref`, use evidence (e12), finding (`f:finding_id`), or a data question's latest value (`b:<question id>` or `b:<question id>.<field>`, registry field names; lists go in figure `refs` to expand); `text` is for non-numeric labels only. `one_pager` and headings have hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`); chapter bodies over soft limits warn (`SOFT_LIMIT_EXCEEDED`) and fail only far past them. `dry_run` returns `checked` (`ok`, `errors`, `warnings`, `figures`, `lengths`); saving returns `saved` (`teardown_id`, `url`). Reuse `idempotency_key` on retries.
+Never put raw numbers in figure cells—use `ref` with evidence (e12), finding (`f:finding_id`), or a data question (`b:<question id>` or `b:<question id>.<field>`; list data questions go in figure `refs` to expand); `text` is for labels only. `one_pager`, subtitles, and headings have hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`); chapter overages warn (`SOFT_LIMIT_EXCEEDED`) and fail far past them. `dry_run` returns `checked` (`ok`, `errors`, `warnings`, `figures`, and `lengths` with each part's limits); saving returns `saved` (`teardown_id`, `url`). Reuse `idempotency_key` on retries.
 
 Examples:
 ```json
 {"plan_id":"plan_123","idempotency_key":"save-example-v1","dry_run":true,"figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search drives most visits"}]}
-{"plan_id":"plan_123","idempotency_key":"save-example-v1","dry_run":false,"language":"en","one_pager":{"headline":"Template SEO drives self-serve growth.","why_it_grew":"Landing pages capture search demand.","channels":"Organic search leads; paid ads are minor.","revenue":"Estimated from traffic and pricing.","time_to_build":"A few weeks for a paid MVP.","main_risk":"Reliance on search rankings."}}
+{"plan_id":"plan_123","idempotency_key":"save-example-v1","dry_run":false,"language":"en","one_pager":{"headline":"Template SEO drives self-serve growth.","why_it_grew":"Landing pages capture search demand [e4, e7].","channels":"Organic search leads; paid ads are minor [e5, e8].","revenue":"Estimated from traffic and pricing [e3, e9].","time_to_build":"A few weeks for a paid MVP [e10].","main_risk":"Reliance on search rankings [e5, e11]."}}
 ```
 
 ## Parameters
@@ -26,7 +26,7 @@ Caller-generated stable key (8-64 characters) for this report save. Reuse the ex
 
 ### dry_run
 
-Set to true to validate without saving (returns `checked` with resolved `figures`, `errors`, `warnings`, and `lengths`). Pass only `figures` with `dry_run` true for the initial figure precheck; set to false for the final save.
+Set to true to validate without saving (returns `checked` with resolved `figures`, `errors`, `warnings`, and `lengths` showing each part's soft and hard limits). Pass only `figures` with `dry_run` true for the initial figure precheck; set to false for the final save.
 
 ### language
 
@@ -34,11 +34,11 @@ Report language as a BCP 47 tag (such as en or zh-Hans). Write the report in the
 
 ### one_pager
 
-One-page executive summary, required when saving (`dry_run` false). Keep each of the five fields to one or two sentences so the combined summary stays within the server's hard length limit (checked in `dry_run`).
+One-page executive summary, required when saving (`dry_run` false). Keep each of the five fields to one or two sentences with at least one evidence id (`[e12]`) per factual sentence; do not cite evidence in `headline`, and never place `[fig:...]` tags in `one_pager`. Bracketed evidence ids do not count toward the combined length limit checked in `dry_run`.
 
 ### one_pager.headline
 
-Single-sentence headline stating what the site is and the main takeaway (hard length limit enforced).
+Single-sentence headline stating what the site is and the main takeaway (hard length limit enforced). Do not include evidence ids here; back its facts with evidence ids in the five fields below.
 
 ### one_pager.why_it_grew
 
@@ -74,7 +74,7 @@ Concise chapter title (hard length limit enforced).
 
 ### chapters[].subtitle
 
-Optional short subtitle clarifying the chapter's focus.
+Optional short subtitle clarifying the chapter's focus (hard length limit enforced; see `lengths` in `dry_run`).
 
 ### chapters[].sections
 
@@ -86,7 +86,7 @@ Short section heading (hard length limit enforced).
 
 ### chapters[].sections[].body
 
-Section prose using only paragraphs, bullet lists, and bold emphasis. Cite evidence as `[e12]` or `[e12, e15]` and reference figures as `[fig:figure-id]`; explain what the figures do not show directly.
+Section prose using only paragraphs, bullet lists, and bold emphasis. Cite evidence as `[e12]` or `[e12, e15]`. Place each figure once right after the paragraph that first discusses it as a standalone paragraph containing only `[fig:figure-id]` inside its `figures[].chapter` (inline `[fig:figure-id]` mentions render as links); explain what the figures do not show directly.
 
 ### chapters[].sections[].takeaway
 
@@ -98,7 +98,7 @@ Structured charts, tables, quote cards, media, and data blocks placed in chapter
 
 ### figures[].id
 
-Lowercase slug uniquely identifying this figure within the report; cited in chapter prose as `[fig:figure-id]`.
+Lowercase slug uniquely identifying this figure within the report; placed once on its own standalone `[fig:figure-id]` paragraph in its chapter and linkable inline as `[fig:figure-id]`.
 
 ### figures[].chapter
 
@@ -166,7 +166,7 @@ Arithmetic operators between consecutive `rows` in a `calc` figure (`+`, `-`, `*
 
 ### figures[].refs
 
-Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures—referencing quotes, screenshots queued via `record_findings`, or media collected with automatic data. Omit for other kinds.
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures—referencing quotes, screenshots queued via `record_findings`, or media collected with automatic data. List-valued data questions can only be placed on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
 
 ### include_scorecard
 
