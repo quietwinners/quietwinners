@@ -1,0 +1,59 @@
+// A small JSON Schema validator for the keywords this repository's contract uses: type, enum,
+// const, pattern, minLength, maxLength, minimum, maximum, minItems, maxItems, uniqueItems, items,
+// properties, required, additionalProperties, minProperties, maxProperties, anyOf, oneOf, allOf and
+// local $ref ("#/$defs/name"). Other keywords (format, default, description) are not checked.
+// validate(schema, value, root) returns a list of "path: problem" strings; empty means valid.
+
+const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
+const matchesType = (t, v) => (t === 'integer' ? Number.isInteger(v) : t === 'number' ? typeof v === 'number' && Number.isFinite(v) : typeOf(v) === t);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+export function validate(schema, value, root = schema, path = '$') {
+  if (schema === true || schema === undefined) return [];
+  if (schema === false) return [`${path}: not allowed`];
+  if (schema.$ref) {
+    const m = /^#\/\$defs\/(.+)$/.exec(schema.$ref);
+    const target = m && root.$defs?.[m[1]];
+    if (!target) return [`${path}: unknown reference ${schema.$ref}`];
+    const { $ref, ...rest } = schema;
+    return [...validate(target, value, root, path), ...validate(rest, value, root, path)];
+  }
+  const out = [];
+  if (schema.type !== undefined) {
+    const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+    if (!types.some((t) => matchesType(t, value))) return [`${path}: expected ${types.join(' or ')}, got ${typeOf(value)}`];
+  }
+  if (schema.enum && !schema.enum.some((e) => same(e, value))) out.push(`${path}: must be one of ${schema.enum.map((e) => JSON.stringify(e)).join(', ')}`);
+  if ('const' in schema && !same(schema.const, value)) out.push(`${path}: must be ${JSON.stringify(schema.const)}`);
+  if (typeof value === 'string') {
+    if (schema.minLength !== undefined && [...value].length < schema.minLength) out.push(`${path}: shorter than ${schema.minLength} characters`);
+    if (schema.maxLength !== undefined && [...value].length > schema.maxLength) out.push(`${path}: longer than ${schema.maxLength} characters`);
+    if (schema.pattern !== undefined && !new RegExp(schema.pattern, 'u').test(value)) out.push(`${path}: does not match ${schema.pattern}`);
+  }
+  if (typeof value === 'number') {
+    if (schema.minimum !== undefined && value < schema.minimum) out.push(`${path}: below ${schema.minimum}`);
+    if (schema.maximum !== undefined && value > schema.maximum) out.push(`${path}: above ${schema.maximum}`);
+  }
+  if (Array.isArray(value)) {
+    if (schema.minItems !== undefined && value.length < schema.minItems) out.push(`${path}: fewer than ${schema.minItems} items`);
+    if (schema.maxItems !== undefined && value.length > schema.maxItems) out.push(`${path}: more than ${schema.maxItems} items`);
+    if (schema.uniqueItems && new Set(value.map((v) => JSON.stringify(v))).size !== value.length) out.push(`${path}: items must be unique`);
+    if (schema.items) value.forEach((v, i) => out.push(...validate(schema.items, v, root, `${path}[${i}]`)));
+  }
+  if (typeOf(value) === 'object') {
+    const keys = Object.keys(value);
+    if (schema.minProperties !== undefined && keys.length < schema.minProperties) out.push(`${path}: needs at least ${schema.minProperties} field(s)`);
+    if (schema.maxProperties !== undefined && keys.length > schema.maxProperties) out.push(`${path}: allows at most ${schema.maxProperties} field(s)`);
+    for (const k of schema.required ?? []) if (!(k in value)) out.push(`${path}: missing "${k}"`);
+    const props = schema.properties ?? {};
+    for (const k of keys) {
+      if (k in props) out.push(...validate(props[k], value[k], root, `${path}.${k}`));
+      else if (schema.additionalProperties === false) out.push(`${path}: unknown field "${k}"`);
+      else if (typeof schema.additionalProperties === 'object') out.push(...validate(schema.additionalProperties, value[k], root, `${path}.${k}`));
+    }
+  }
+  for (const part of schema.allOf ?? []) out.push(...validate(part, value, root, path));
+  if (schema.anyOf && !schema.anyOf.some((s) => !validate(s, value, root, path).length)) out.push(`${path}: matches none of the allowed shapes`);
+  if (schema.oneOf && schema.oneOf.filter((s) => !validate(s, value, root, path).length).length !== 1) out.push(`${path}: must match exactly one of the allowed shapes`);
+  return out;
+}

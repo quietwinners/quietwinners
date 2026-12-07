@@ -11,5 +11,6 @@
 - Keep each `SKILL.md` under 5,000 tokens; move detail into `references/`.
 - A subagent in `agents/` lists exactly the MCP tools its brief in `skills/quietwinners-teardown/references/` allows. Change both together.
 - Install guides in `install/` are generated from `install/hosts.json`. Edit that file and run `npm run build`; do not edit the guides by hand.
+- Each folder in `examples/` is a complete sample teardown: `draft.json` (what `save_teardown_report` receives, without the plan fields), `evidence.json` and, when figures cite findings, `findings.json`. `npm run check` validates them.
 - Regenerate `docs/registry-report.md` with `npm run report` instead of editing it by hand.
 - Write commit messages as a short English summary of the change itself.
