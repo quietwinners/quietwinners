@@ -117,6 +117,14 @@ test('a hosted teardown draft gives the private price range and, where allowed, 
   assert.deepEqual(shapes[0], range);
 });
 
+test('tools that wait on the quote check or a judgment can say that service is briefly down', () => {
+  for (const name of ['record_findings', 'run_site_judgment']) {
+    const tool = json(join(ROOT, 'tools', `${name}.json`));
+    assert.ok(tool.errors.includes('SERVICE_UNAVAILABLE'), `${name} does not list SERVICE_UNAVAILABLE`);
+  }
+  assert.equal(json(join(ROOT, 'tools', 'messages.json')).errors.SERVICE_UNAVAILABLE.retryable, true);
+});
+
 test('every tool can answer with the general internal error', () => {
   const index = json(join(ROOT, 'tools', 'index.json'));
   for (const name of index.tools) {

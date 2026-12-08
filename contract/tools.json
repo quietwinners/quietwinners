@@ -4219,6 +4219,7 @@
           "PLAN_NOT_FOUND",
           "PLAN_CLOSED",
           "ASSIGNMENT_MISMATCH",
+          "SERVICE_UNAVAILABLE",
           "RATE_LIMITED",
           "INTERNAL_ERROR"
         ],

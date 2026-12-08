@@ -317,7 +317,7 @@ Returns one of: `done`, `pending`.
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `ASSIGNMENT_MISMATCH`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `ASSIGNMENT_MISMATCH`, `SERVICE_UNAVAILABLE`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 Per-item error codes: `INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, `SITE_UNREACHABLE`.
 
 ## run_site_judgment
