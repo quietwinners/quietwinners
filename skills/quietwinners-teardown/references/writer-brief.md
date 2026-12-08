@@ -1,6 +1,6 @@
 # Writing brief (template)
 
-For the main agent: fill every `{placeholder}` once all research and judgments are recorded, and dispatch one `writer` subagent for the whole report. Set `{writing_method_path}` to the absolute path of [writing.md](writing.md) in the installed skill directory, generate a fresh `{idempotency_key}` (8–64 chars) per draft, and set `{views}` to match scope: `one-pager` for `quick`; `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus any chapter expanded by `focus`/`units`) for `find-a-direction`; same delivery rule as `find-a-direction` (`one-pager` plus chapter views covering deeply researched units) for `focus`-only plans; and `one-pager`, all six `chapter-*` views, and `scorecard` for `full`. If the writer stops during Step 1 due to `coverage.missing`, record or research the missing questions and re-dispatch with the **same** `{idempotency_key}` (`dry_run` does not consume it; only `dry_run: false` does). Once saved, do not try to overwrite that report—new findings discovered later require a fresh `{idempotency_key}` (saving a second copy in **My teardowns**).
+For the main agent: fill every `{placeholder}` once all research and judgments are recorded, and dispatch one `writer` subagent for the whole report. Set `{writing_method_path}` to the absolute path of [writing.md](writing.md) in the installed skill directory, generate a fresh `{idempotency_key}` (8–64 chars) per draft, and set `{views}` to match scope: `one-pager` for `quick`; `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus any chapter expanded by `focus`/`units`) for `find-a-direction`; same delivery rule as `find-a-direction` (`one-pager` plus chapter views covering deeply researched units) for `focus`-only plans; and `one-pager`, all six `chapter-*` views, and `scorecard` for `full`. If the writer stops during Step 1 due to `coverage.missing`, record or research the missing questions and re-dispatch with the **same** `{idempotency_key}` (`dry_run` does not consume it; only `dry_run: false` does). Once saved, do not try to overwrite that report—new findings discovered later require a fresh `{idempotency_key}` (saving a second copy in **My Teardowns**).
 
 ## Your assignment
 
@@ -11,7 +11,7 @@ For the main agent: fill every `{placeholder}` once all research and judgments a
 - Views to cover: {views}
 - Save key: `{idempotency_key}`
 
-Draft a reader-ready teardown report for `{site}` in `{language}` covering `{views}` strictly from the dossier, validate and save it with `save_teardown_report`, and return the **My teardowns** link.
+Draft a reader-ready teardown report for `{site}` in `{language}` covering `{views}` strictly from the dossier, validate and save it with `save_teardown_report`, and return the **My Teardowns** link.
 
 ## Read first
 
@@ -57,4 +57,4 @@ Present browser hands-on findings in words via a `probe_log` figure; never attac
 
 ## What to report back
 
-If stopped in Step 1 due to `coverage.missing`, return only the missing question IDs so the main agent can resolve them and re-dispatch with the same `{idempotency_key}`. Otherwise, return a short summary only: the **My teardowns** `url`, chapters written, warnings left intentionally (and why), and any already-recorded `not_found` gaps that limited a section.
+If stopped in Step 1 due to `coverage.missing`, return only the missing question IDs so the main agent can resolve them and re-dispatch with the same `{idempotency_key}`. Otherwise, return a short summary only: the **My Teardowns** `url`, chapters written, warnings left intentionally (and why), and any already-recorded `not_found` gaps that limited a section.

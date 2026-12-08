@@ -82,11 +82,11 @@ Fix the issues reported in `errors` (and review `warnings`), then call `save_tea
 
 ## SAVE_AFTER_CHECK
 
-Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the verified draft to My teardowns.
+Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the verified draft to My Teardowns.
 
 ## SHARE_LINK
 
-Share the returned My teardowns `url` with the user in your reply.
+Share the returned My Teardowns `url` with the user in your reply.
 
 ## OPEN_CONFIRM_PAGE
 

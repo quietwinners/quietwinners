@@ -1,11 +1,11 @@
 ---
 name: quietwinners-teardown
-description: Tear down any website with Quiet Winners data and methods to explain how it grew, makes money, acquires users, and how long a first version takes, saving the result to My teardowns. Use when a user asks to "tear down example.com", "how did example.com grow", "how does example.com make money", or "I want to build something like example.com".
+description: Tear down any website with Quiet Winners data and methods to explain how it grew, makes money, acquires users, and how long a first version takes, saving the result to My Teardowns. Use when a user asks to "tear down example.com", "how did example.com grow", "how does example.com make money", or "I want to build something like example.com".
 ---
 
 # Quiet Winners teardown
 
-Run an evidence-backed website teardown using Quiet Winners growth data, structured research methods, and server verification checks, then save the finished report privately to **My teardowns** on `quietwinners.com` (visible only to the user's account).
+Run an evidence-backed website teardown using Quiet Winners growth data, structured research methods, and server verification checks, then save the finished report privately to **My Teardowns** on `quietwinners.com` (visible only to the user's account).
 
 ## When to use
 
@@ -67,7 +67,7 @@ Follow these steps in order, and follow `next` hints returned by any tool respon
    - Call `run_site_judgment` for each `revenue` or `engine` judgment listed in `plan_teardown`'s `judgments`; on `JUDGMENT_INPUTS_MISSING`, record `missing` questions first and retry.
    - Run in-scope host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) per [references/judgment.md](references/judgment.md) and record them with `record_findings`.
 8. Check gaps: call `get_site_dossier` (`site`, `plan_id`) to inspect `coverage.missing`. Resolve gaps or record unavailable answers as `not_found` with `search_scope`. For `quick` or `find-a-direction`, you may share key findings in chat before drafting.
-9. Write and save: dispatch one `writer` subagent (or draft directly if `host.subagents` is `false`) per Write and save, then share the **My teardowns** `url` (`SHARE_LINK`).
+9. Write and save: dispatch one `writer` subagent (or draft directly if `host.subagents` is `false`) per Write and save, then share the **My Teardowns** `url` (`SHARE_LINK`).
 
 ## Split the work
 
@@ -75,7 +75,7 @@ Subagents keep method files and raw pages out of the main context and let resear
 
 - Main agent: plans, asks, confirms, runs any assignment where `runner` is `main` (including host-run judgments, passing that assignment's `assignment_id` to `record_findings`), runs browser hands-on testing, calls `run_site_judgment`, handles cap raises, checks gaps, dispatches the writer, and shares the final link.
 - Research subagents: fill [references/worker-brief.md](references/worker-brief.md) and dispatch one `researcher` per `runner: subagent` assignment. Resolve each relative path in `assignment.method_files` against this skill's directory so `{method_files}` contains absolute paths, and set `{language}` to the report language. Subagents return only a short summary (no raw page text or full quotes). If a subagent hits `PLAN_CAP_REACHED`, it stops paid calls and returns `confirm_code`, `proposed_max_credits`, `spent_credits`, and `confirm_code_expires_at`; use that `confirm_code` to ask the user before calling `confirm_teardown_plan` with `action` `raise_cap`.
-- Writing subagent: fill [references/writer-brief.md](references/writer-brief.md) and dispatch one `writer` for the whole report so voice stays consistent. Pass `{writing_method_path}` as the absolute path to `references/writing.md` in this skill's directory, and generate a fresh `{idempotency_key}` (8–64 characters) per draft. If the writer stops during pre-draft gap checks (`coverage.missing`), record or research the missing questions and re-dispatch with the **same** `{idempotency_key}` (`dry_run` does not consume the key; only `dry_run: false` does). Once saved, do not try to modify that copy—new findings discovered later require a fresh `{idempotency_key}` (creating a second report in **My teardowns**). Set `{views}` to match scope:
+- Writing subagent: fill [references/writer-brief.md](references/writer-brief.md) and dispatch one `writer` for the whole report so voice stays consistent. Pass `{writing_method_path}` as the absolute path to `references/writing.md` in this skill's directory, and generate a fresh `{idempotency_key}` (8–64 characters) per draft. If the writer stops during pre-draft gap checks (`coverage.missing`), record or research the missing questions and re-dispatch with the **same** `{idempotency_key}` (`dry_run` does not consume the key; only `dry_run: false` does). Once saved, do not try to modify that copy—new findings discovered later require a fresh `{idempotency_key}` (creating a second report in **My Teardowns**). Set `{views}` to match scope:
   - `quick`: `one-pager`
   - `find-a-direction`: `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus any chapter expanded by `focus` or `units`)
   - `focus`-only plan: same delivery rule as `find-a-direction`—`one-pager` plus the chapter views whose units were deeply researched (writing only sections backed by conclusions)
@@ -101,7 +101,7 @@ When `record_findings` rejects a finding, read the exact section named in `metho
 - Language: write finding `statement` and `sub_items` in English unless both the site and report language are Chinese; draft the saved report directly in the user's `language`. *Why:* findings are structured records; the draft is for the reader.
 - Gaps and inferences: include `search_scope` (`source_types` covering every required registry source for that question, plus `queries`) for every `not_found` finding or `not_found` sub-item, and `derivation` for every `uncertain` finding, `estimated` claim, or `inferred` sub-item (optional otherwise). Never fabricate facts. *Why:* honest gaps aid decisions and the server enforces these fields.
 - Hands-on: record browser runs as `kind` `observation` text; never upload local screenshots or use throwaway accounts or others' credentials. *Why:* local captures are rejected and signed-in images can leak private data.
-- Saving: save only to private **My teardowns**; never offer to publish or create a share link. *Why:* self-run teardowns are private to the account.
+- Saving: save only to private **My Teardowns**; never offer to publish or create a share link. *Why:* self-run teardowns are private to the account.
 
 ## When a call fails
 
@@ -125,7 +125,7 @@ Follow [references/writer-brief.md](references/writer-brief.md) and [references/
 3. Call `save_teardown_report` (`dry_run` `true`, `figures` only; skip for `quick`) and read resolved values in `checked.figures` (`shows`).
 4. Draft `one_pager` (citing `[e12]` in the five fields, never in `headline`, and never putting `[fig:...]` in `one_pager`) and in-scope chapters around the locked figures, placing each figure once on its own standalone `[fig:id]` paragraph inside its `figures[].chapter` (`include_scorecard` `true` for `full`).
 5. Call `save_teardown_report` (`dry_run` `true`) on the full draft; fix `errors` and review `warnings`.
-6. Save with `dry_run` `false` using the same `idempotency_key` (reuse on timeout retries; `dry_run` does not consume it), then share the returned **My teardowns** `url`.
+6. Save with `dry_run` `false` using the same `idempotency_key` (reuse on timeout retries; `dry_run` does not consume it), then share the returned **My Teardowns** `url`.
 
 ## Versions
 

@@ -268,7 +268,7 @@ For research subagents (and the main agent when working directly or recording ho
 
 **Every `quote` in `evidence` must remain verbatim in the source page's original language—never translate it.** Register evidence first (or in the same call via `ref`) before citing it. Also record the four host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use this tool to save drafts (`save_teardown_report`), submit ungrounded claims, or submit questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
-The server marks evidence `verified`, `host_quoted_unverified` (unfetchable; flagged in My teardowns), `observation`, or `rejected`. Findings return `accepted` or `rejected` with `problems` and `method_ref`—read that method section before revising. Repeated rejections hit `QUESTION_REJECTION_LIMIT`, after which only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
+The server marks evidence `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`. Findings return `accepted` or `rejected` with `problems` and `method_ref`—read that method section before revising. Repeated rejections hit `QUESTION_REJECTION_LIMIT`, after which only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
 
 Examples:
 ```json
@@ -378,7 +378,7 @@ Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 **Validate or save a teardown report**
 
-For the main agent (or writing subagent; research subagents must not call it): validate or save a teardown draft to the user's private Quiet Winners My teardowns library. Spends no credits, never publishes or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.
+For the main agent (or writing subagent; research subagents must not call it): validate or save a teardown draft to the user's private Quiet Winners My Teardowns library. Spends no credits, never publishes or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.
 
 Run three passes: (1) submit only `figures` with `dry_run` true to verify refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Use `record_findings`, not this tool, for research findings.
 
@@ -545,7 +545,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `BACKGROUND_QUESTIONS_ADDED` | Additional background context questions were included for this preset; you may record them, though they are not required to complete the plan. |
 | `CACHED_RESULT` | This repeated call returned the saved result from an earlier call without charging credits again. |
 | `PARTIAL_FAILURE` | Some items in this batch failed without charging credits, and the remaining results were returned normally. |
-| `QUOTE_UNVERIFIED` | One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in My teardowns. |
+| `QUOTE_UNVERIFIED` | One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in My Teardowns. |
 | `SOFT_LIMIT_EXCEEDED` | One or more chapter lengths exceed the soft guideline; you can still save, or tighten them before saving. |
 | `NUMBER_MISMATCH` | A number in the draft prose may not match its cited evidence; double-check the flagged passage before saving. |
 
@@ -573,8 +573,8 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `CHECK_DOSSIER` | `get_site_dossier` | Call `get_site_dossier` to check remaining coverage gaps and plan status before moving to the next step. |
 | `WRITE_FIGURES_FIRST` | `save_teardown_report` | Define all report figures first and call `save_teardown_report` with `dry_run` true and only `figures` before drafting the prose. |
 | `FIX_AND_RECHECK` | `save_teardown_report` | Fix the issues reported in `errors` (and review `warnings`), then call `save_teardown_report` with `dry_run` true again. |
-| `SAVE_AFTER_CHECK` | `save_teardown_report` | Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the verified draft to My teardowns. |
-| `SHARE_LINK` |  | Share the returned My teardowns `url` with the user in your reply. |
+| `SAVE_AFTER_CHECK` | `save_teardown_report` | Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the verified draft to My Teardowns. |
+| `SHARE_LINK` |  | Share the returned My Teardowns `url` with the user in your reply. |
 | `OPEN_CONFIRM_PAGE` |  | Give `confirm_url` to the user so they can review options and confirm the hosted teardown on the web page. |
 | `REPLAN` | `plan_teardown` | Call `plan_teardown` to open a new teardown plan for the remaining work (fresh dossier data will be reused at no extra charge). |
 

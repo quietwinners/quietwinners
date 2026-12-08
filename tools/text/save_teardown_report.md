@@ -6,7 +6,7 @@ Validate or save a teardown report
 
 ## Description
 
-For the main agent (or writing subagent; research subagents must not call it): validate or save a teardown draft to the user's private Quiet Winners My teardowns library. Spends no credits, never publishes or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.
+For the main agent (or writing subagent; research subagents must not call it): validate or save a teardown draft to the user's private Quiet Winners My Teardowns library. Spends no credits, never publishes or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.
 
 Run three passes: (1) submit only `figures` with `dry_run` true to verify refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Use `record_findings`, not this tool, for research findings.
 

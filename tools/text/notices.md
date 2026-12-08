@@ -42,7 +42,7 @@ Some items in this batch failed without charging credits, and the remaining resu
 
 ## QUOTE_UNVERIFIED
 
-One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in My teardowns.
+One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in My Teardowns.
 
 ## SOFT_LIMIT_EXCEEDED
 

@@ -10,7 +10,7 @@ For research subagents (and the main agent when working directly or recording ho
 
 **Every `quote` in `evidence` must remain verbatim in the source page's original language—never translate it.** Register evidence first (or in the same call via `ref`) before citing it. Also record the four host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use this tool to save drafts (`save_teardown_report`), submit ungrounded claims, or submit questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
-The server marks evidence `verified`, `host_quoted_unverified` (unfetchable; flagged in My teardowns), `observation`, or `rejected`. Findings return `accepted` or `rejected` with `problems` and `method_ref`—read that method section before revising. Repeated rejections hit `QUESTION_REJECTION_LIMIT`, after which only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
+The server marks evidence `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`. Findings return `accepted` or `rejected` with `problems` and `method_ref`—read that method section before revising. Repeated rejections hit `QUESTION_REJECTION_LIMIT`, after which only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
 
 Examples:
 ```json

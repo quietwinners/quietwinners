@@ -1,6 +1,6 @@
 # Writing method
 
-A teardown draft goes to a founder, builder, or operator deciding whether a site's demand is real, how it grew and makes money, and whether to build something adjacent, saved privately to Quiet Winners My teardowns. Read this file in full before planning figures or drafting prose.
+A teardown draft goes to a founder, builder, or operator deciding whether a site's demand is real, how it grew and makes money, and whether to build something adjacent, saved privately to Quiet Winners My Teardowns. Read this file in full before planning figures or drafting prose.
 
 ## Report structure
 

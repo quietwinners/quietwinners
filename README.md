@@ -31,7 +31,7 @@ Run a structured teardown on any website using Quiet Winners data and research m
 
 You can also target shortcut entry points with `focus` (such as `how-much-it-makes`) or expand individual research units with `units` (except when using `quick`). See [docs/tools.md](docs/tools.md) for all parameters and tools.
 
-Before spending credits, your agent shows the quote and your current balance and asks for your approval; once confirmed, work stays within the plan's credit cap. Finished teardowns are saved to **My teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
+Before spending credits, your agent shows the quote and your current balance and asks for your approval; once confirmed, work stays within the plan's credit cap. Finished teardowns are saved to **My Teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
 
 ### Request a hosted teardown
 
@@ -51,7 +51,7 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 
 ### Credits
 
-- Reading open leaderboard rows, checking your balance, recording findings, inspecting dossiers, and saving to **My teardowns** spend no credits. Looking up site traffic uses a daily free allowance.
+- Reading open leaderboard rows, checking your balance, recording findings, inspecting dossiers, and saving to **My Teardowns** spend no credits. Looking up site traffic uses a daily free allowance.
 - Paid data queries, server-side judgments (`revenue` and `engine`), non-open official reports, and hosted teardowns spend credits.
 - New accounts include signup credits to get started.
 
@@ -59,7 +59,7 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 
 - **Client plugins**: No session hooks that run scripts inside your coding session, no telemetry, and no reading of files outside your project.
 - **Server logs**: Call logs record only the tool name, duration, credits spent, and error code.
-- **Account data**: Reports in **My teardowns** and your private site dossiers are visible only to your account and are deleted if you delete your account.
+- **Account data**: Reports in **My Teardowns** and your private site dossiers are visible only to your account and are deleted if you delete your account.
 
 ## Quick start
 
@@ -134,7 +134,7 @@ Once connected, ask your AI directly in plain language:
 
 - "Run a quick Quiet Winners teardown of `example.com` and give me the one-page conclusion."
 - "Tear down `example.com` with Quiet Winners: how did it grow, what do users complain about, and where could I enter?"
-- "Run a full Quiet Winners teardown of `example.com` with all six chapters and save it to My teardowns."
+- "Run a full Quiet Winners teardown of `example.com` with all six chapters and save it to My Teardowns."
 
 **Request a hosted teardown**:
 
@@ -145,7 +145,7 @@ Once connected, ask your AI directly in plain language:
 Quiet Winners follows an open-core model:
 
 - **Open source (this repository)**: The client side, including the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, and research methods.
-- **Hosted service (closed source)**: The hosted MCP server, growth data, monthly leaderboard, official teardown reports, server-side judgments, and the [quietwinners.com](https://quietwinners.com) web app (**My teardowns** and private dossiers).
+- **Hosted service (closed source)**: The hosted MCP server, growth data, monthly leaderboard, official teardown reports, server-side judgments, and the [quietwinners.com](https://quietwinners.com) web app (**My Teardowns** and private dossiers).
 
 ### Roadmap
 
