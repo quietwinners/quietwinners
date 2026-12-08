@@ -48,3 +48,13 @@ Thanks for your interest in contributing to Quiet Winners.
 - `npm run report`: regenerate `docs/registry-report.md`.
 
 Requires Node.js 22 or later. There are no dependencies to install.
+
+### Versions
+
+The contract carries two versions, both recorded in `contract/manifest.json`: `interface_version` in `tools/index.json` for the tools and `version` in `registry/registry.json` for the registry. Both reached 1.0.0 together, and from then on the contract only grows:
+
+- Add tools, parameters, codes, enum values and question ids; never rename or remove them.
+- An addition bumps the minor version, and a change to wording alone bumps the patch version. Bump `interface_version` when the tools change and the registry `version` when the registry changes; a registry change that also changes the tools bumps both.
+- Each contract release is tagged `contract-vX.Y.Z`, so another project can check its copy with `node <this repo>/scripts/sync-contract.mjs --check <dir> --tag contract-vX.Y.Z`.
+
+The plugins and skills keep their own version (`0.1.0` and up), separate from the contract.

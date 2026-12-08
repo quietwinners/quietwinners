@@ -221,14 +221,15 @@ for (const [runner, run] of [
     assert.equal(run(repo, '--to', target).status, 0);
     const path = join(repo, 'registry', 'registry.json');
     const reg = json(path);
-    reg.version = '1.0.0-rc.2';
+    const copied = reg.version;
+    reg.version = '99.0.0';
     writeFileSync(path, JSON.stringify(reg, null, 2));
     assert.equal(node(repo, 'build-tools.mjs').status, 0);
     assert.equal(node(repo, 'check-registry.mjs', '--snapshots', 'contract/snapshots.json').status, 0);
     assert.equal(node(repo, 'build-schemas.mjs').status, 0);
     const newer = run(repo, '--check', target);
     assert.equal(newer.status, 1);
-    assert.match(out(newer), /registry_version is 1\.0\.0-rc\.1 in the copy/);
+    assert.ok(out(newer).includes(`registry_version is ${copied} in the copy and 99.0.0`), out(newer));
   });
 
   test(`${runner} refuses to copy a contract whose files do not match its manifest`, { skip }, () => {

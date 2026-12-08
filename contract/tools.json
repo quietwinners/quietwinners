@@ -1,6 +1,6 @@
 {
-  "interface_version": "1.0.0-rc.1",
-  "registry_version": "1.0.0-rc.1",
+  "interface_version": "1.0.0",
+  "registry_version": "1.0.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
