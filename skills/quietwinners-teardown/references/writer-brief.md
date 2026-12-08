@@ -45,7 +45,7 @@ Draft `one_pager` and in-scope chapters directly in `{language}` around the lock
 
 ## Step 3: check and save
 
-Run `save_teardown_report` (`dry_run` `true`) on the complete draft. Fix all `errors`, review `warnings` (`SOFT_LIMIT_EXCEEDED`, `NUMBER_MISMATCH`, and any unfillable gaps listed from `coverage.missing`), and re-check until `ok` is `true`. Save with `dry_run` `false` using `{idempotency_key}` (`dry_run` does not consume it; reuse `{idempotency_key}` on timeout retries; final save completes the plan).
+Run `save_teardown_report` (`dry_run` `true`) on the complete draft. Fix all `errors`, review `warnings` (`SOFT_LIMIT_EXCEEDED`, `NUMBER_MISMATCH`, and any unfillable gaps listed from `coverage.missing`), and re-check until `ok` is `true`. Save with `dry_run` `false` using `{idempotency_key}` (`dry_run` does not consume it; on `RATE_LIMITED`, wait at least `retry_after_seconds` and retry with the same `{idempotency_key}`, and reuse `{idempotency_key}` on timeout retries; final save completes the plan).
 
 ## Hands-on results
 

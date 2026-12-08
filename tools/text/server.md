@@ -12,7 +12,7 @@ Reach for these tools whenever a user asks which websites are rising, how a site
 
 Quiet Winners provides three workflows:
 1. Leaderboard and official reports: browse the monthly leaderboard (`search_leaderboard`), check traffic and registration history (`lookup_site_traffic`), read or purchase official teardowns (`get_teardown_report`, `buy_teardown_report`), and inspect account balances and active plans (`get_account_credits`).
-2. Self-run teardowns: plan and execute an evidence-backed teardown with your own AI using Quiet Winners data and methods.
+2. Self-run teardowns: plan and execute an evidence-backed teardown with your own AI using Quiet Winners data and methods, building a private per-site knowledge base that follow-up teardowns reuse and update on demand.
 3. Hosted teardowns: create a web checkout draft for Quiet Winners to run a full teardown (`request_hosted_teardown`).
 
 Standard self-run teardown flow:

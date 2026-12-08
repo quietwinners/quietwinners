@@ -5,7 +5,7 @@ description: Tear down any website with Quiet Winners data and methods to explai
 
 # Quiet Winners teardown
 
-Run an evidence-backed website teardown using Quiet Winners growth data, structured research methods, and server verification checks, then save the finished report privately to **My Teardowns** on `quietwinners.com` (visible only to the user's account).
+Run an evidence-backed teardown using Quiet Winners growth data, research methods, and verification checks. Each site the user tears down keeps a private **knowledge base** visible only to their account, updated on demand on follow-up teardowns (fresh findings are reused; only missing or expired questions are researched). Draft the report from that knowledge base and save it privately to **My Teardowns** on `quietwinners.com`.
 
 ## When to use
 
@@ -117,7 +117,8 @@ When `record_findings` rejects a finding, reread the exact section named in `met
 - Rejected findings: read `problems` and `method_ref`, revise, and resubmit with the same `finding_id`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` (with `derivation`) or `not_found` (with `search_scope`) is accepted.
 - Pending slow tools: wait at least `retry_after_seconds`, then call `get_task_result` with `task_id`; never re-invoke the original tool while pending.
 - `SOURCE_UNAVAILABLE`: no credits charged; continue with remaining sources and record `not_found` if needed.
-- Retries: retry only when `retryable` is `true` (`RATE_LIMITED`, `SERVICE_UNAVAILABLE`, or once after a short wait on `INTERNAL_ERROR`; if it still fails, tell the user and stop). Never repeat a non-retryable call unchanged.
+- `RATE_LIMITED`: at most 2 slow background tasks can run per account (`confirm_teardown_plan` collection, on-demand `query_data_source` tasks, and slow `record_findings` / `run_site_judgment` / `save_teardown_report` calls share this cap, so parallel subagents may hit it). Wait at least `retry_after_seconds`, then retry.
+- Retries: retry only when `retryable` is `true` (`RATE_LIMITED` after `retry_after_seconds`, `SERVICE_UNAVAILABLE`, or once after a short wait on `INTERNAL_ERROR`; if it still fails, inform the user and stop). Never repeat a non-retryable call unchanged.
 - `CLIENT_OUTDATED` and `SKILL_OUTDATED`: see Versions below.
 
 ## Resume

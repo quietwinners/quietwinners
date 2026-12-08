@@ -14,7 +14,7 @@ This action requires a higher Quiet Winners membership tier (`required_tier`); u
 
 ## RATE_LIMITED
 
-Too many requests were sent in a short window, or two slow tasks are already running for your account (the background data collection that `confirm_teardown_plan` starts counts as one); wait `retry_after_seconds` and try again.
+Too many requests in a short window, or two slow background tasks are already running on your account (including `confirm_teardown_plan` collection and on-demand fetches). Wait `retry_after_seconds` and try again.
 
 ## DAILY_FREE_LIMIT_REACHED
 
@@ -22,7 +22,7 @@ You have used your daily free traffic lookup allowance; wait until `resets_at` o
 
 ## DAILY_ROW_LIMIT_REACHED
 
-You have reached your daily leaderboard row limit (calls made after hitting the limit are blocked until 00:00 UTC, shown in `resets_at`); wait until `resets_at` or narrow requests with filters or a single `site`.
+You have reached your daily leaderboard row limit; further `search_leaderboard` calls, including single-site lookups, are blocked until `resets_at` (00:00 UTC). Wait until `resets_at` to try again.
 
 ## FREE_POOL_PAUSED
 
@@ -30,7 +30,7 @@ The shared free allowance is temporarily paused until `resets_at`; wait for it t
 
 ## NEW_SITE_HOURLY_LIMIT
 
-Accounts without a paid membership or a credit purchase have an hourly limit for starting teardowns on new sites; wait `retry_after_seconds`, or subscribe or buy credits to lift it.
+Accounts without a paid membership or a credit purchase have an hourly cap on starting teardowns for new sites. Wait `retry_after_seconds`, or subscribe or buy credits to lift it.
 
 ## CLIENT_OUTDATED
 
@@ -82,7 +82,7 @@ No teardown plan with this `plan_id` was found on your account; call `get_accoun
 
 ## PLAN_CLOSED
 
-This teardown plan is closed (`plan_status`) and cannot accept this action. If `plan_status` is `not_accepted`, no report can be saved for this plan; otherwise call `plan_teardown` to start a new plan reusing fresh knowledge base data.
+This teardown plan is closed (`plan_status`) and cannot accept this action. If `plan_status` is `not_accepted`, no report can be saved; otherwise call `plan_teardown` to open a new plan reusing fresh knowledge base findings.
 
 ## PLAN_CAP_REACHED
 

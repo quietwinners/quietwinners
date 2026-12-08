@@ -94,4 +94,4 @@ Give `confirm_url` to the user so they can review options and confirm the hosted
 
 ## REPLAN
 
-Call `plan_teardown` to open a new teardown plan for the remaining work (fresh knowledge base data will be reused at no extra charge).
+Call `plan_teardown` to open a new teardown plan for the remaining work (fresh findings in the site's knowledge base are reused at no extra charge).

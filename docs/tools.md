@@ -29,7 +29,7 @@ Use this tool when the user asks which websites are rising this month, wants fas
 
 Call once without filters first to inspect the valid filter values returned in `facets`, then pass exact facet strings in `category`, `growth_engine`, or `market`. Returns `rows` (rank, hostname, summary, category, growth engine, market, monthly visits, `open` and `locked` flags, and whether an official report exists in `rows[].report.exists`), `access` capabilities for the signed-in tier, `facets`, and `rows_today`.
 
-Free accounts see only the `open` rows shown on the free web leaderboard page (up to 20 rows), with `locked` rows redacted; filtering or browsing past `issue` months requires a paid membership (`MEMBERSHIP_REQUIRED`). Returned rows count toward a daily account limit (`DAILY_ROW_LIMIT_REACHED`), and full bulk exports are not available through this tool.
+Free accounts see only the `open` rows shown on the free web leaderboard page (up to 20 rows), with `locked` rows redacted; filtering or browsing past `issue` months requires a paid membership (`MEMBERSHIP_REQUIRED`). Returned rows count toward a daily account limit (`DAILY_ROW_LIMIT_REACHED`, after which all further `search_leaderboard` calls, including single-site lookups, are blocked until 00:00 UTC), and full bulk exports are not available through this tool.
 
 Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, openWorldHint false; always loaded.
 
@@ -52,13 +52,13 @@ Errors: `INVALID_ARGUMENTS`, `MEMBERSHIP_REQUIRED`, `DAILY_ROW_LIMIT_REACHED`, `
 
 **Read an official teardown report**
 
-Read an official Quiet Winners teardown report for a website, returning the one-page summary and chapter list by default or one chapter with its cited evidence. Read-only and spends no credits.
+Read an official Quiet Winners teardown report for a website, returning the one-page summary and `chapters` list by default (`chapters[].available` shows whether the caller can currently read each chapter) or one `chapter` with its cited evidence. Read-only and spends no credits.
 
-Use this tool when the user wants to know how a site grew or makes money and an official report exists (indicated by `rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Read one chapter at a time by passing `chapter`, since full reports are too large to return in one call. Do not use it to inspect knowledge base gaps or in-progress research findings (use `get_site_knowledge_base`), and if no official report exists (`REPORT_NOT_FOUND`), offer `plan_teardown` or `request_hosted_teardown` instead.
+Use when an official report exists (`rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Pass `chapter` to read one chapter at a time; full reports are too large for one call. Not for a site's private knowledge base or in-progress findings (use `get_site_knowledge_base`); on `REPORT_NOT_FOUND`, offer `plan_teardown` or `request_hosted_teardown`.
 
-Long chapters come in parts made of whole sections, each under about 20,000 tokens: when `chapter.next_cursor` is not null, call again with `cursor` to read the next part (`chapter.part` gives its number and the total). Each part lists only the evidence its sections cite; when one section cites more evidence than fits, the rest follows in the next part with empty `markdown`. Quotes longer than about 800 characters are cut at a word or sentence boundary and marked with `quote_truncated` and `quote_length` (the full length in characters); open `url` for the full source.
+Long chapters split into whole-section parts under about 20,000 tokens each: `chapter.part` gives the part number and total, and when `chapter.next_cursor` is not null, call again with `cursor` for the next part. Each part lists only the evidence its sections cite (an item cited across multiple parts appears in each); if one section's evidence overflows a part, the rest follows in the next part with empty `markdown`. For `observation` items, `evidence[].quote` is a reader-facing summary sentence rather than verbatim webpage text. Any `evidence[].quote` over about 800 characters is cut at a word or sentence boundary and includes `quote_truncated` (true) and `quote_length` (omitted unless cut; full length in Unicode code points, not UTF-16 code units); open `url` for the full source.
 
-Calling this tool never spends credits. When the report is not purchased (`access.purchased` is false), chapter text is omitted (even for an open leaderboard row, which exposes only the site name and one-page summary without purchase), and `access` returns `price_credits`, `balance_credits`, and a short-lived `confirm_code` (expiring at `confirm_code_expires_at`). Share the exact price and balance with the user; once they agree, call `buy_teardown_report` with that `confirm_code`, then call this tool chapter by chapter to read the report.
+When `access.purchased` is false, chapter text is omitted (even for an open leaderboard row, which exposes only the site name and one-page summary), `cursor` is ignored, and `access` returns `price_credits`, `balance_credits`, and a short-lived `confirm_code` (`confirm_code_expires_at`). Share the price and balance with the user; once they agree, call `buy_teardown_report` with `confirm_code`, then read chapter by chapter.
 
 Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, openWorldHint false.
 
@@ -68,7 +68,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `chapter` | one of `overview`, `demand`, `growth`, `entry`, `playbook`, `build` | no |  | Chapter to read: `overview` (product and team), `demand` (users and revenue), `growth` (growth channels and conversion), `entry` (market and competition), `playbook` (lessons and entry directions), or `build` (building a first version). Omit to fetch only `one_pager` and the `chapters` list. |
 | `issue` | string | no | pattern `^[0-9]{4}-(0[1-9]\|1[0-2])$` | Issue month in YYYY-MM format when a site has multiple published reports. Omit to read the latest report. |
 | `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | Preferred report language as a BCP 47 tag (such as en or zh-Hans). Omit to use the default language; available languages are listed in `report.languages`. |
-| `cursor` | string | no | up to 512 characters | Opaque `chapter.next_cursor` token from the previous response, to read the next part of a long chapter; pass it with the same `site`, `chapter`, `issue` and `language`, and omit it for the first part. A cursor that does not match the request, or one issued before the report was updated, returns `INVALID_ARGUMENTS`; read the chapter again from the start without `cursor`. |
+| `cursor` | string | no | up to 512 characters | Opaque `chapter.next_cursor` token from the previous response to read the next part of a long chapter; omit for the first part. Matched to the resolved report, language, and chapter rather than raw input spelling (omitting `issue` vs. passing the same issue, zh-CN vs. zh-Hans, or www. host variants all match). Changing the site, chapter, or language, or using a cursor from before a report revision, returns `INVALID_ARGUMENTS`; restart without `cursor`. Ignored when `access.purchased` is false, returning the price and `confirm_code` as usual. |
 
 Returns: `site`, `report`, `access`, `one_pager`, `chapters`, `chapter`.
 Every result also carries `versions`, and may carry `notices` and `next`.
@@ -83,7 +83,7 @@ Buy permanent access to an official Quiet Winners teardown report using the shor
 
 Use this tool only after sharing `price_credits` and `balance_credits` from `get_teardown_report` with the user and receiving their agreement to buy. Never purchase before asking, never reuse a `confirm_code` for another `site`, and never retry an expired code (call `get_teardown_report` again for a fresh code).
 
-Returns `already_owned` (true with zero charge if already bought on the web or via MCP), `charged_credits`, `balance_credits`, and the `chapters` list. Repeating the same `confirm_code` is idempotent and never charges twice. After purchase, call `get_teardown_report` with `chapter` to read one chapter at a time.
+Returns `already_owned` (true with zero charge if already bought on the web or via MCP), `charged_credits`, `balance_credits`, and the `chapters` list in the report's primary language. Repeating the same `confirm_code` is idempotent and never charges twice. After purchase, call `get_teardown_report` with `chapter` to read one chapter at a time (pass `language` to read another available language).
 
 Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, openWorldHint false.
 
@@ -150,7 +150,7 @@ For the main agent: calculate the scope, task preview, data lists, and credit qu
 
 Use this tool when the user asks to tear down a site, learn how it grew or makes money, or decide whether to build something like it. Do not use it for a standalone traffic or domain-age check (`lookup_site_traffic`), to read an existing official report (`get_teardown_report`), or when the user wants Quiet Winners to run a hosted teardown (`request_hosted_teardown`).
 
-Returns `scope` (questions to research vs reused, plus `hands_on` status), `assignments_preview` (preview only; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (server collects automatically after confirm; do not query manually), `agent_triggered_sources` (paid sources requiring researched parameters via `query_data_source`), `judgments`, `quote`, `official_report`, and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`).
+Returns `scope` (questions to research vs. fresh findings reused from your private knowledge base for this site, plus `hands_on` status), `assignments_preview` (preview only; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (server collects automatically after confirm; do not query manually), `agent_triggered_sources` (paid sources requiring researched parameters via `query_data_source`), `judgments`, `quote`, `official_report`, and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`).
 
 Share `quote.credits` and `quote.balance_credits` verbatim with the user; call `confirm_teardown_plan` with `plan_token` only after approval (confirm directly without asking if `quote.credits` is 0). If `official_report.purchased` is true, suggest reading it first (owning the report does not discount this quote).
 
@@ -354,9 +354,9 @@ Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `QUESTION_NOT_IN_P
 
 **Inspect a site's knowledge base**
 
-Inspect a website's Quiet Winners knowledge base, including active plan state, question coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.
+Read your private Quiet Winners knowledge base for a site you are tearing down (or have torn down before), including active plan state, question coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.
 
-Use this tool to resume an active teardown after switching conversations or context compaction, inspect automatic data collected after `confirm_teardown_plan`, verify remaining gaps before running judgments or saving, or fetch findings one chapter at a time before drafting. Do not use it to read an official published teardown report (use `get_teardown_report`). When drafting a report, filter with `views` or `units` instead of pulling the entire knowledge base at once.
+Each site you tear down keeps its own private knowledge base visible only to your account, updated on demand as you run initial or follow-up teardowns (leaderboard sites also include baseline official data such as traffic and registration history). Use this tool to resume an active teardown after switching conversations or context compaction, inspect automatic data collected after `confirm_teardown_plan`, verify remaining gaps before running judgments or saving, or fetch findings one chapter at a time before drafting. Do not use it to read an official published teardown report (use `get_teardown_report`). When drafting a report, filter with `views` or `units` instead of pulling the entire knowledge base at once.
 
 By default (`detail` `gaps`), returns `plan` status and spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses. Pass `detail` `findings` to also retrieve paginated `findings` (controlled by `cursor` and `limit`).
 
@@ -504,11 +504,11 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `INVALID_ARGUMENTS` | no | `fields` | One or more arguments are invalid or incompatible; inspect `fields` in the error data, fix the parameters, and retry. |
 | `INSUFFICIENT_CREDITS` | no | `balance_credits`, `required_credits` | Your credit balance is lower than `required_credits` for this action; add credits or reduce the scope before trying again. |
 | `MEMBERSHIP_REQUIRED` | no | `required_tier` | This action requires a higher Quiet Winners membership tier (`required_tier`); upgrade your membership or continue without member-only options. |
-| `RATE_LIMITED` | yes | `retry_after_seconds` | Too many requests were sent in a short window, or two slow tasks are already running for your account (the background data collection that `confirm_teardown_plan` starts counts as one); wait `retry_after_seconds` and try again. |
+| `RATE_LIMITED` | yes | `retry_after_seconds` | Too many requests in a short window, or two slow background tasks are already running on your account (including `confirm_teardown_plan` collection and on-demand fetches). Wait `retry_after_seconds` and try again. |
 | `DAILY_FREE_LIMIT_REACHED` | no | `daily_limit`, `resets_at` | You have used your daily free traffic lookup allowance; wait until `resets_at` or start a teardown with `plan_teardown` for full site data. |
-| `DAILY_ROW_LIMIT_REACHED` | no | `daily_limit`, `resets_at` | You have reached your daily leaderboard row limit (calls made after hitting the limit are blocked until 00:00 UTC, shown in `resets_at`); wait until `resets_at` or narrow requests with filters or a single `site`. |
+| `DAILY_ROW_LIMIT_REACHED` | no | `daily_limit`, `resets_at` | You have reached your daily leaderboard row limit; further `search_leaderboard` calls, including single-site lookups, are blocked until `resets_at` (00:00 UTC). Wait until `resets_at` to try again. |
 | `FREE_POOL_PAUSED` | yes | `resets_at` | The shared free allowance is temporarily paused until `resets_at`; wait for it to reset or upgrade to a paid membership to continue now. |
-| `NEW_SITE_HOURLY_LIMIT` | yes | `hourly_limit`, `retry_after_seconds` | Accounts without a paid membership or a credit purchase have an hourly limit for starting teardowns on new sites; wait `retry_after_seconds`, or subscribe or buy credits to lift it. |
+| `NEW_SITE_HOURLY_LIMIT` | yes | `hourly_limit`, `retry_after_seconds` | Accounts without a paid membership or a credit purchase have an hourly cap on starting teardowns for new sites. Wait `retry_after_seconds`, or subscribe or buy credits to lift it. |
 | `CLIENT_OUTDATED` | no | `min_skill_version`, `registry_version` | Your Quiet Winners skill or registry version is older than the minimum supported version; update the skill and try again. |
 | `SITE_UNREACHABLE` | yes |  | The target site could not be reached right now; check the hostname and try again shortly. |
 | `SITE_RESTRICTED` | no |  | This site falls outside the categories Quiet Winners covers, or the site owner asked not to be analyzed; traffic lookups and teardowns are not available for it. |
@@ -521,7 +521,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `MAX_CREDITS_OUT_OF_RANGE` | no | `min_credits`, `max_credits` | The requested `max_credits` is outside the allowed range (`min_credits` to `max_credits`); call `plan_teardown` again with a cap inside that range. |
 | `PLAN_ALREADY_ACTIVE` | no | `plan_id` | You already have an active teardown plan for this site; resume it with `get_site_knowledge_base` using the returned `plan_id`, or cancel it first. |
 | `PLAN_NOT_FOUND` | no | `plan_id` | No teardown plan with this `plan_id` was found on your account; call `get_account_credits` to list active plans or start a new one with `plan_teardown`. |
-| `PLAN_CLOSED` | no | `plan_id`, `plan_status` | This teardown plan is closed (`plan_status`) and cannot accept this action. If `plan_status` is `not_accepted`, no report can be saved for this plan; otherwise call `plan_teardown` to start a new plan reusing fresh knowledge base data. |
+| `PLAN_CLOSED` | no | `plan_id`, `plan_status` | This teardown plan is closed (`plan_status`) and cannot accept this action. If `plan_status` is `not_accepted`, no report can be saved; otherwise call `plan_teardown` to open a new plan reusing fresh knowledge base findings. |
 | `PLAN_CAP_REACHED` | no | `plan_id`, `spent_credits`, `max_credits`, `proposed_max_credits`, `confirm_code`, `confirm_code_expires_at` | This plan reached its credit cap; ask the user whether to raise it using `confirm_teardown_plan` with `action` `raise_cap` and the returned `confirm_code`. |
 | `QUESTION_NOT_IN_PLAN` | no | `question` | That question or judgment is not part of this plan's scope; check `get_site_knowledge_base` for the active scope or plan a wider teardown with `plan_teardown`. |
 | `ASSIGNMENT_MISMATCH` | no | `assignment_id` | The `assignment_id` does not match this plan or does not own one of the submitted questions; check the finalized `assignments` from `confirm_teardown_plan`. |
@@ -583,5 +583,5 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `SAVE_AFTER_CHECK` | `save_teardown_report` | Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the checked draft to My Teardowns. |
 | `SHARE_LINK` |  | Share the returned My Teardowns `url` with the user in your reply. |
 | `OPEN_CONFIRM_PAGE` |  | Give `confirm_url` to the user so they can review options and confirm the hosted teardown on the web page. |
-| `REPLAN` | `plan_teardown` | Call `plan_teardown` to open a new teardown plan for the remaining work (fresh knowledge base data will be reused at no extra charge). |
+| `REPLAN` | `plan_teardown` | Call `plan_teardown` to open a new teardown plan for the remaining work (fresh findings in the site's knowledge base are reused at no extra charge). |
 

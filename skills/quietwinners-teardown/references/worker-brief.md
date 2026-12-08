@@ -54,6 +54,7 @@ Read every file above before researching. They define required sources, `value` 
 - Write `statement` and `sub_items` in English unless both `{site}` and `{language}` are Chinese.
 - Supply conditional fields whenever required: `derivation` for `uncertain`, `claim_type` `estimated`, or any `inferred` sub-item (optional otherwise); `search_scope` (`source_types` covering every required registry source for that question plus `queries`) for `not_found` findings or any `not_found` sub-item; and `reason` for `not_applicable`.
 - Reuse the exact same `finding_id` on timeout or rejection retries (pass `base_version` only when updating an already-accepted finding).
+- On `RATE_LIMITED` (for example, when parallel subagents hit the 2-concurrent-slow-task cap shared by background collection, on-demand `query_data_source` fetches, and `record_findings`), wait at least `retry_after_seconds` and try again with the same `finding_id`.
 
 ## What to report back
 

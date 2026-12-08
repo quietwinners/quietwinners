@@ -6,9 +6,9 @@ Inspect a site's knowledge base
 
 ## Description
 
-Inspect a website's Quiet Winners knowledge base, including active plan state, question coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.
+Read your private Quiet Winners knowledge base for a site you are tearing down (or have torn down before), including active plan state, question coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.
 
-Use this tool to resume an active teardown after switching conversations or context compaction, inspect automatic data collected after `confirm_teardown_plan`, verify remaining gaps before running judgments or saving, or fetch findings one chapter at a time before drafting. Do not use it to read an official published teardown report (use `get_teardown_report`). When drafting a report, filter with `views` or `units` instead of pulling the entire knowledge base at once.
+Each site you tear down keeps its own private knowledge base visible only to your account, updated on demand as you run initial or follow-up teardowns (leaderboard sites also include baseline official data such as traffic and registration history). Use this tool to resume an active teardown after switching conversations or context compaction, inspect automatic data collected after `confirm_teardown_plan`, verify remaining gaps before running judgments or saving, or fetch findings one chapter at a time before drafting. Do not use it to read an official published teardown report (use `get_teardown_report`). When drafting a report, filter with `views` or `units` instead of pulling the entire knowledge base at once.
 
 By default (`detail` `gaps`), returns `plan` status and spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses. Pass `detail` `findings` to also retrieve paginated `findings` (controlled by `cursor` and `limit`).
 

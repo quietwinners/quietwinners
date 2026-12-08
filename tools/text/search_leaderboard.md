@@ -12,7 +12,7 @@ Use this tool when the user asks which websites are rising this month, wants fas
 
 Call once without filters first to inspect the valid filter values returned in `facets`, then pass exact facet strings in `category`, `growth_engine`, or `market`. Returns `rows` (rank, hostname, summary, category, growth engine, market, monthly visits, `open` and `locked` flags, and whether an official report exists in `rows[].report.exists`), `access` capabilities for the signed-in tier, `facets`, and `rows_today`.
 
-Free accounts see only the `open` rows shown on the free web leaderboard page (up to 20 rows), with `locked` rows redacted; filtering or browsing past `issue` months requires a paid membership (`MEMBERSHIP_REQUIRED`). Returned rows count toward a daily account limit (`DAILY_ROW_LIMIT_REACHED`), and full bulk exports are not available through this tool.
+Free accounts see only the `open` rows shown on the free web leaderboard page (up to 20 rows), with `locked` rows redacted; filtering or browsing past `issue` months requires a paid membership (`MEMBERSHIP_REQUIRED`). Returned rows count toward a daily account limit (`DAILY_ROW_LIMIT_REACHED`, after which all further `search_leaderboard` calls, including single-site lookups, are blocked until 00:00 UTC), and full bulk exports are not available through this tool.
 
 ## Parameters
 

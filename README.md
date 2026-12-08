@@ -11,7 +11,9 @@ Quiet Winners connects your AI agent to growth data, structured research methods
 
 Ask a general-purpose AI to analyze a fast-growing website and it improvises. Without traffic history, search rankings, or ad libraries, it skips major angles and blends guesses with facts without showing where numbers came from.
 
-Quiet Winners splits the job. Your AI client searches the web, reads pages, synthesizes findings, and writes the report in your language. Quiet Winners supplies the question registry, research methods, hosted growth data, and server verification over MCP: quotes are checked verbatim against the source page, data queries return traceable evidence IDs, and missing facts are recorded as `not_found` with the sources checked instead of filled in by guesswork.
+Quiet Winners splits the job. For each site you tear down, Quiet Winners maintains a private **knowledge base** of verified evidence and structured findings organized by research question, visible only to your account. Your AI client searches the web, reads pages, records findings, and writes a **report** in your language from that knowledge base; Quiet Winners supplies the question registry, research methods, hosted growth data, and server verification over MCP. Quotes are checked verbatim against the source page, data queries return traceable evidence IDs, and missing facts are recorded as `not_found` with the sources checked instead of filled in by guesswork.
+
+When you come back later with deeper questions about the same site, a follow-up **teardown** updates its knowledge base on demand: fresh findings are reused at no extra charge, and only missing or expired questions are researched again. (Leaderboard sites also include baseline official data refreshed monthly.)
 
 ## What you can do
 
@@ -31,7 +33,7 @@ Run a structured teardown on any website using Quiet Winners data and methods in
 
 For targeted questions, pass `focus` shortcuts (such as `how-much-it-makes`) or expand individual research units with `units` (not combined with `quick`). See [docs/tools.md](docs/tools.md) for every tool and parameter.
 
-Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Finished reports save to **My Teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
+Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Verified evidence and findings stay in your private knowledge base for that site (reused on future follow-up teardowns), and finished reports save to **My Teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
 
 ### Request a hosted teardown
 
@@ -97,7 +99,7 @@ Point your MCP client at `https://mcp.quietwinners.com/mcp`. Clients connected w
 
 Configuration syntax varies by client; see [install/README.md](install/README.md). For ChatGPT, see [install/chatgpt.md](install/chatgpt.md).
 
-If one address sends too many requests that fail authentication within a minute, the endpoint answers HTTP 429 with a JSON-RPC error (code `-32029`) before any tool runs; wait a minute, then connect again. This is separate from the error codes the tools return.
+If too many requests from the same IP address fail authentication within a minute, the endpoint returns HTTP 429 with JSON-RPC error code `-32029` before any tool runs. Wait a minute, then reconnect. This limit is separate from tool-level error codes.
 
 For full tool definitions, parameters, and error codes, see [docs/tools.md](docs/tools.md).
 
@@ -155,8 +157,9 @@ Quiet Winners follows an open-core model:
 
 Roadmap:
 
-- Current (`v0.1`): open-source client side paired with the hosted Quiet Winners MCP server.
-- Planned: local and self-hosted server mode.
+- Current (`v0.1`): open-source client side paired with the hosted Quiet Winners MCP server; private site knowledge bases update on demand as you run initial or follow-up teardowns.
+- Planned (`v0.2`): local and self-hosted server mode.
+- Planned (post-launch): ongoing site monitoring and change alerts.
 
 ## License and trademark
 
