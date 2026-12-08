@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Improving the research methods and skills is the most valuable way to contribute to Quiet Winners. If you want to add or change a question in `registry/registry.json`, please discuss it here before opening a pull request.
+        Changes to the research methods and skills help every teardown. If you want to add or change a question in `registry/registry.json`, please discuss it here before opening a pull request.
   - type: dropdown
     id: change_type
     attributes:

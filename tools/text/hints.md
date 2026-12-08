@@ -82,7 +82,7 @@ Fix the issues reported in `errors` (and review `warnings`), then call `save_tea
 
 ## SAVE_AFTER_CHECK
 
-Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the verified draft to My Teardowns.
+Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the checked draft to My Teardowns.
 
 ## SHARE_LINK
 

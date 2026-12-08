@@ -8,7 +8,7 @@ Run revenue or engine judgment
 
 For the main agent: run a Quiet Winners server-side `revenue` estimate or `engine` (growth engine) judgment inside a confirmed teardown plan at `quick` (initial) or `deep` (final) depth. Spends credits and requires an active `plan_id`.
 
-This tool runs ONLY `revenue` and `engine`. Do not call it for other judgments—evaluate `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and record them with `record_findings`.
+This tool runs ONLY `revenue` and `engine`. Do not call it for other judgments; evaluate `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and record them with `record_findings`.
 
 Use this tool when the plan's `judgments` list includes the judgment and all required prerequisite findings are recorded. Do not call before prerequisites are recorded (`JUDGMENT_INPUTS_MISSING` returns missing questions at zero charge) or outside a confirmed plan.
 

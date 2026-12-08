@@ -29,7 +29,8 @@ body:
       description: Which client were you using, if applicable?
       options:
         - Claude Code
-        - Cursor
+        - Claude (web and desktop)
+        - Cursor (now Grok Build)
         - Codex
         - ChatGPT
         - Other MCP client

@@ -37,13 +37,13 @@ Many sites place pricing in a header modal or under `/plans` or `/billing`; one 
 - **Good (illustrative):** Check links and CTAs on `https://example.com`, open the header `"Upgrade"` price table (or check hands-on notes), or log every path checked before using `not_found`.
 
 ### Recording `not_found` without a complete `search_scope`
-Whenever `search_scope` is required—whether the whole finding or a single sub-item is `not_found`—`source_types` must include every required source in the question's registry `sources` (dropping any required source fails with `INVALID_ARGUMENTS`).
+Whenever `search_scope` is required (whether the whole finding or a single sub-item is `not_found`), `source_types` must include every required source in the question's registry `sources` (dropping any required source fails with `INVALID_ARGUMENTS`).
 
 - **Bad (illustrative):** Submit `revenue_claims.points` as `not_found` with `search_scope: { "source_types": ["own_site"] }`.
 - **Good (illustrative):** Check all five required `source_types` (`revenue_records`, `founder_accounts`, `community`, `news`, `company_records`) and list all five plus exact `queries`.
 
 ### Confusing a blocked check (`not_found`) with a disproved claim (`refuted`)
-A 403, timeout, or login wall means you could not verify—not that the fact is false.
+A 403, timeout, or login wall means you could not verify, not that the fact is false.
 
 - **Bad (illustrative):** Careers page returns HTTP 403; record `team.hiring` as `status: "refuted"`, `"example.com is not hiring."`
 - **Good (illustrative):** Record `status: "not_found"` with `search_scope` logging the 403 URL and job-board queries: `"Careers page returned 403 and no public listings appeared in checked sources."`
@@ -115,13 +115,13 @@ Every factual claim in a draft (outside timeless common knowledge) must come fro
 - **Good (illustrative):** Omit the unrecorded claim and report the gap to the main agent if a follow-up check is needed.
 
 ### Writing raw numbers inside figure cells instead of dossier references
-The server resolves numeric values and badges from dossier references; raw numbers in `text` break grounding. Embed full panels with `data_block`; for single numbers in cells, prefer evidence (`e12`) or finding (`f:finding_id`) IDs, or use `b:<question id>` / `b:<question id>.<field>` (list-valued data questions go on figure-level `refs`).
+The server resolves numeric values and badges from dossier references; raw numbers in `text` break grounding. Embed full panels with `data_block`. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding (`f:finding_id`) or data question (`b:<question id>` or `b:<question id>.<field>`) refs (list-valued data questions go on figure-level `refs`), plus positive constant `value` cells (> 0) on `calc` rows (at least one `ref` row, with `ops` and `result`). Use evidence IDs (`e12`) in cells only to cite verbatim quotes in `table`, `bull_bear`, or `probe_log` figures.
 
-- **Bad (illustrative):** Cell uses `{ "text": "$19/mo" }` or `{ "text": "142,000" }`.
-- **Good (illustrative):** Cell uses `{ "ref": "e4" }` or `{ "ref": "f:pricing_plans_1" }`, keeping `text` strictly for non-numeric labels like `"Pro (Monthly)"`.
+- **Bad (illustrative):** Cell uses `{ "text": "$19/mo" }` or `{ "text": "142,000" }`, puts `{ "ref": "e4" }` in a numeric chart cell, or puts `{ "value": 12 }` in a non-`calc` figure.
+- **Good (illustrative):** Numeric cells use `{ "ref": "f:pricing_plans_1" }` or `{ "ref": "b:traffic.visits" }` (with `{ "value": 12 }` allowed only for constants in `calc` rows); evidence IDs like `{ "ref": "e4" }` go only in quote cells of `table`, `bull_bear`, or `probe_log`, keeping `text` strictly for non-numeric labels like `"Pro (Monthly)"`.
 
 ### Using topic labels or unverified numbers in figure titles
-Figure titles should state the takeaway—not a generic topic—without embedding raw numbers (figure titles are not number-checked against the dossier).
+Figure titles should state the takeaway, not a generic topic, without embedding raw numbers (figure titles are not number-checked against the dossier).
 
 - **Bad (illustrative):** `title: "Traffic channel mix"` or `title: "Organic search brings 62% of monthly visits"`
 - **Good (illustrative):** `title: "Organic search brings most monthly visits"`

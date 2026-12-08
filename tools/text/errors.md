@@ -82,7 +82,7 @@ No teardown plan with this `plan_id` was found on your account; call `get_accoun
 
 ## PLAN_CLOSED
 
-This teardown plan is already closed and no longer accepts queries or findings; call `plan_teardown` to start a new plan reusing fresh dossier data.
+This teardown plan is closed (`plan_status`) and cannot accept this action. If `plan_status` is `not_accepted`, no report can be saved for this plan; otherwise call `plan_teardown` to start a new plan reusing fresh dossier data.
 
 ## PLAN_CAP_REACHED
 

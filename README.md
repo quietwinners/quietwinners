@@ -1,6 +1,6 @@
 # Quiet Winners
 
-Quiet Winners gives your AI agent a structured research method and growth data to find fast-growing websites and tear down how they grew, make money, and can be built.
+Quiet Winners connects your AI agent to growth data, structured research methods, and evidence checks so it can find fast-growing websites and break down how they grow, make money, and can be built.
 
 [Website](https://quietwinners.com) | [Tool Reference](docs/tools.md) | [Contributing](CONTRIBUTING.md)
 <!-- X profile link -->
@@ -9,57 +9,33 @@ Quiet Winners gives your AI agent a structured research method and growth data t
 
 ## Why
 
-Ask a general-purpose AI to analyze a fast-growing website and it usually improvises. It has no access to traffic trends, search rankings, ad libraries, or structured market signals, skips important angles, and mixes guesses with facts without showing where numbers came from.
+Ask a general-purpose AI to analyze a fast-growing website and it improvises. Without traffic history, search rankings, or ad libraries, it skips major angles and blends guesses with facts without showing where numbers came from.
 
-Quiet Winners separates the research method and data from the AI client. Your agent handles searching, reading pages, synthesizing findings, and writing the report in your language. Quiet Winners provides the question registry, research methods, hosted growth data, and evidence checks over MCP: quotes are checked against the source page, data queries carry evidence IDs, and gaps are recorded as `not_found` with the sources checked instead of filled in by guesswork.
+Quiet Winners splits the job. Your AI client searches the web, reads pages, synthesizes findings, and writes the report in your language. Quiet Winners supplies the question registry, research methods, hosted growth data, and server verification over MCP: quotes are checked verbatim against the source page, data queries return traceable evidence IDs, and missing facts are recorded as `not_found` with the sources checked instead of filled in by guesswork.
 
 ## What you can do
 
 ### Query leaderboards, reports, and traffic
 
-- **Monthly leaderboard** (`search_leaderboard`): Browse websites taking off this month, or look up a specific domain. Free accounts can view open rows; filtering by category, growth engine, or market and browsing past issues require a paid membership.
-- **Official teardown reports** (`get_teardown_report`, `buy_teardown_report`): Read the one-page summary of an official Quiet Winners report, then read full chapters with cited evidence. Open rows are free to read; other reports can be unlocked with credits after you confirm.
-- **Site traffic and domain age** (`lookup_site_traffic`): Check any website's monthly visit history and domain registration date using your daily free lookup allowance, without starting a teardown.
+- Monthly leaderboard (`search_leaderboard`): browse websites taking off this month or look up one domain. Free accounts see open rows; filtering by category, growth engine, or market and browsing past issues require a paid membership.
+- Official teardown reports (`get_teardown_report`, `buy_teardown_report`): read the one-page summary of an official Quiet Winners report, then read full chapters with cited evidence. Open rows are free; other reports unlock with credits after you approve.
+- Site traffic and domain age (`lookup_site_traffic`): check any website's monthly visit history and domain registration date from your daily free lookup allowance, without starting a teardown.
 
 ### Tear down any website with your own AI
 
-Run a structured teardown on any website using Quiet Winners data and research methods, choosing one of three launch modes (`mode`):
+Run a structured teardown on any website using Quiet Winners data and methods in one of three modes:
 
-- **`quick`**: One-page conclusion only, answering core questions at quick depth.
-- **`find-a-direction`** (default): Deep research on user voices, growth playbook, revenue claims, competitors, entry directions, and build effort.
-- **`full`**: All research units at deep coverage, six full chapters, and a five-dimension scorecard.
+- `quick`: one-page conclusion only, answering core questions at quick depth.
+- `find-a-direction` (default): deep research on user voices, growth playbook, revenue claims, rivals, entry directions, and build effort.
+- `full`: every research unit at deep coverage, six chapters, and a five-dimension scorecard.
 
-You can also target shortcut entry points with `focus` (such as `how-much-it-makes`) or expand individual research units with `units` (except when using `quick`). See [docs/tools.md](docs/tools.md) for all parameters and tools.
+For targeted questions, pass `focus` shortcuts (such as `how-much-it-makes`) or expand individual research units with `units` (not combined with `quick`). See [docs/tools.md](docs/tools.md) for every tool and parameter.
 
-Before spending credits, your agent shows the quote and your current balance and asks for your approval; once confirmed, work stays within the plan's credit cap. Finished teardowns are saved to **My Teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
+Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Finished reports save to **My Teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
 
 ### Request a hosted teardown
 
-If you prefer not to run the research with your own AI, ask your agent to create a hosted teardown request (`request_hosted_teardown`). It returns a web confirmation link where you can review the credit range and confirm. Hosted teardowns spend credits and support `full` mode at launch.
-
-### Where it works
-
-| Client | Query tools (leaderboard, reports, traffic) | Agent-driven teardowns |
-|---|---|---|
-| **Claude Code** | Yes | Yes |
-| **Claude (web and desktop)** | Yes | Yes (single agent, no subagents) |
-| **Cursor (now Grok Build)** | Yes | Yes |
-| **Codex** | Yes | Yes |
-| **ChatGPT** | Yes | No (query tools only) |
-
-Running teardowns with your own AI requires a client that can install the Quiet Winners skills (such as Claude Code, Claude on the web and desktop, Cursor, or Codex). In Claude on the web and desktop, adding the `quietwinners/quietwinners` marketplace under **Customize > Plugins** installs both the skills and the connector so you can run queries and teardowns; chat does not run subagents, so the main agent handles research and writing directly (see [install/claude-apps.md](install/claude-apps.md)). ChatGPT supports the query tools only and cannot run teardowns.
-
-### Credits
-
-- Reading open leaderboard rows, checking your balance, recording findings, inspecting dossiers, and saving to **My Teardowns** spend no credits. Looking up site traffic uses a daily free allowance.
-- Paid data queries, server-side judgments (`revenue` and `engine`), non-open official reports, and hosted teardowns spend credits.
-- New accounts include signup credits to get started.
-
-### Privacy
-
-- **Client plugins**: No session hooks that run scripts inside your coding session, no telemetry, and no reading of files outside your project.
-- **Server logs**: Call logs record only the tool name, duration, credits spent, and error code.
-- **Account data**: Reports in **My Teardowns** and your private site dossiers are visible only to your account and are deleted if you delete your account.
+If you prefer not to run research with your own AI, ask your agent to create a hosted teardown draft (`request_hosted_teardown`). It returns a web link where you review the credit range, pick public or private visibility, set a cap, and confirm. Hosted teardowns spend credits and support `full` mode at launch.
 
 ## Quick start
 
@@ -73,7 +49,11 @@ Sign in with your [Quiet Winners](https://quietwinners.com) account when prompte
 /plugin install quietwinners --marketplace quietwinners/quietwinners
 ```
 
-Needs Claude Code 2.1.275 or later. Other ways to install, and how to sign in and update: [install/claude-code.md](install/claude-code.md).
+Needs Claude Code 2.1.275 or later. Other install methods, sign-in, and updates: [install/claude-code.md](install/claude-code.md).
+
+### Claude (web and desktop)
+
+Add the `quietwinners/quietwinners` marketplace under **Customize > Plugins** to install both the skills and the MCP connector. Chat sessions run without subagents, so the main agent handles research and writing directly. Guide: [install/claude-apps.md](install/claude-apps.md).
 
 ### Cursor (now Grok Build)
 
@@ -81,7 +61,7 @@ Needs Claude Code 2.1.275 or later. Other ways to install, and how to sign in an
 git clone https://github.com/quietwinners/quietwinners ~/.cursor/plugins/local/quietwinners
 ```
 
-Then run Developer: Reload Window. Other ways to install: [install/cursor.md](install/cursor.md).
+Then run `Developer: Reload Window`. Other install options: [install/cursor.md](install/cursor.md).
 
 ### Codex
 
@@ -90,7 +70,7 @@ codex plugin marketplace add quietwinners/quietwinners
 codex plugin add quietwinners@quietwinners
 ```
 
-Then start a new session. Details: [install/codex.md](install/codex.md).
+Then start a new session. Guide: [install/codex.md](install/codex.md).
 
 ### Other Agent Skills clients
 
@@ -98,11 +78,11 @@ Then start a new session. Details: [install/codex.md](install/codex.md).
 npx skills add quietwinners/quietwinners
 ```
 
-Then add the MCP server in your agent's settings. Guides for OpenCode, Gemini CLI, VS Code, Antigravity and more: [install/README.md](install/README.md).
+Then add the MCP server in your client's settings. Guides for OpenCode, Gemini CLI, VS Code, Antigravity, and other clients: [install/README.md](install/README.md).
 
 ### Manual MCP configuration (and ChatGPT)
 
-Connect your MCP client to `https://mcp.quietwinners.com/mcp`. Clients connected without the skills installed (including ChatGPT) can use the query tools only.
+Point your MCP client at `https://mcp.quietwinners.com/mcp`. Clients connected without the skills installed (including ChatGPT) support the query tools only.
 
 ```json
 {
@@ -115,47 +95,71 @@ Connect your MCP client to `https://mcp.quietwinners.com/mcp`. Clients connected
 }
 ```
 
-The exact format differs by client; see [install/README.md](install/README.md). For ChatGPT, see [install/chatgpt.md](install/chatgpt.md).
+Configuration syntax varies by client; see [install/README.md](install/README.md). For ChatGPT, see [install/chatgpt.md](install/chatgpt.md).
 
 For full tool definitions, parameters, and error codes, see [docs/tools.md](docs/tools.md).
 
 ## Prompts to try
 
-Once connected, ask your AI directly in plain language:
+Once connected, ask in plain language.
 
-**Query the leaderboard, traffic, and official reports** (Claude Code, Claude on the web and desktop, Cursor, Codex, ChatGPT):
+Query the leaderboard, traffic, and official reports (Claude Code, Claude on the web and desktop, Cursor (now Grok Build), Codex, ChatGPT):
 
 - "Which websites are taking off on Quiet Winners this month?"
 - "Check if `example.com` is on the latest Quiet Winners leaderboard."
 - "Look up the monthly visit trend and domain registration date for `example.com`."
 - "Read the one-page summary of the official Quiet Winners report for `example.com`."
 
-**Run a teardown with your own AI** (Claude Code, Claude on the web and desktop, Cursor, Codex):
+Run a teardown with your own AI (Claude Code, Claude on the web and desktop, Cursor (now Grok Build), Codex):
 
 - "Run a quick Quiet Winners teardown of `example.com` and give me the one-page conclusion."
 - "Tear down `example.com` with Quiet Winners: how did it grow, what do users complain about, and where could I enter?"
 - "Run a full Quiet Winners teardown of `example.com` with all six chapters and save it to My Teardowns."
 
-**Request a hosted teardown**:
+Request a hosted teardown:
 
 - "Request a hosted full teardown of `example.com` from Quiet Winners and give me the confirmation link."
+
+## Where it works
+
+| Client | Query tools (leaderboard, reports, traffic) | Agent-driven teardowns |
+|---|---|---|
+| Claude Code | Yes | Yes |
+| Claude (web and desktop) | Yes | Yes (single agent, no subagents) |
+| Cursor (now Grok Build) | Yes | Yes |
+| Codex | Yes | Yes |
+| ChatGPT | Yes | No (query tools only) |
+
+Running teardowns with your own AI requires a client that can install the Quiet Winners skills (including other Agent Skills clients listed in [install/README.md](install/README.md)). ChatGPT supports the query tools only.
+
+## Credits
+
+- Reading open leaderboard rows, checking balances, recording findings, inspecting dossiers, and saving to **My Teardowns** spend no credits. Looking up site traffic draws from a daily free allowance.
+- Paid data queries, server-side judgments (`revenue` and `engine`), non-open official reports, and hosted teardowns spend credits.
+- New accounts include signup credits to get started.
+
+## Privacy
+
+- Client plugins: no session hooks running scripts inside your coding session, no telemetry, and no reading of files outside your project.
+- Server logs: call logs store only the tool name, duration, credits spent, and error code.
+- Account data: reports in **My Teardowns** and private site dossiers are visible only to your account and are deleted if you delete your account.
 
 ## Open-core boundary and roadmap
 
 Quiet Winners follows an open-core model:
 
-- **Open source (this repository)**: The client side, including the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, and research methods.
-- **Hosted service (closed source)**: The hosted MCP server, growth data, monthly leaderboard, official teardown reports, server-side judgments, and the [quietwinners.com](https://quietwinners.com) web app (**My Teardowns** and private dossiers).
+- Open source (this repository): the client side, including the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, and research methods.
+- Hosted service (closed source): the hosted MCP server, growth data, monthly leaderboard, official teardown reports, server-side judgments, and the [quietwinners.com](https://quietwinners.com) web app (**My Teardowns** and private dossiers).
 
-### Roadmap
+Roadmap:
 
-- **Current (`v0.1`)**: Open-source client side (registry, tool contract, skills, and research methods) paired with the hosted Quiet Winners MCP server.
-- **Planned**: Local and self-hosted server mode.
+- Current (`v0.1`): open-source client side paired with the hosted Quiet Winners MCP server.
+- Planned: local and self-hosted server mode.
 
 ## License and trademark
 
 This repository is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See [LICENSE](LICENSE) for the full text.
 
-- **Commercial research and building products**: AGPL-3.0 governs only the distribution of this repository and running modified versions of it as a network service. Using Quiet Winners to conduct commercial research or to build and sell your own products is completely unrestricted.
-- **Scope**: The open-source license applies solely to this repository. The Quiet Winners website, leaderboard data, official reports, models, and brand are All Rights Reserved.
-- **Trademark**: If you fork this repository, please do not use the Quiet Winners name for your fork or service.
+- Commercial research and building products: AGPL-3.0 applies only to distributing this repository or running modified versions of it as a network service. Using Quiet Winners for commercial research or to build and sell your own products is unrestricted.
+- Scope: the open-source license applies only to this repository. The Quiet Winners website, leaderboard data, official reports, models, and brand are All Rights Reserved.
+- Trademark: if you fork this repository, do not use the Quiet Winners name for your fork or service.

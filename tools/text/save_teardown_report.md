@@ -6,11 +6,11 @@ Validate or save a teardown report
 
 ## Description
 
-For the main agent (or writing subagent; research subagents must not call it): validate or save a teardown draft to the user's private Quiet Winners My Teardowns library. Spends no credits, never publishes or creates a share link, and does not require a complete teardown; slow calls return `pending` with `task_id` for `get_task_result`.
+For the main agent or writing subagent (never research subagents): validate or save a draft to private Quiet Winners My Teardowns. Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan; record all findings and judgments first. Unaccepted plans cannot save (`PLAN_CLOSED`); other states, including completed plans, can.
 
-Run three passes: (1) submit only `figures` with `dry_run` true to verify refs and read resolved numbers in `shows`, (2) draft `one_pager` and `chapters` citing `[e12]` and `[fig:id]` and run a full `dry_run` true check to fix `errors` and `warnings`, then (3) save with `dry_run` false and share the returned `url`. Use `record_findings`, not this tool, for research findings.
+Three passes: (1) `dry_run` true with `figures` only to check refs and read `shows`; (2) full `dry_run` true to fix `errors` and review `warnings`; (3) `dry_run` false to save and get `url`. Write unfillable gaps (failed auto-data, unrunnable judgments, admission gaps) honestly and save; they remain in `coverage.missing` and `warnings`. Use `record_findings` for research.
 
-Never put raw numbers in figure cells—use `ref` with evidence (e12), finding (`f:finding_id`), or a data question (`b:<question id>` or `b:<question id>.<field>`; list questions go in figure `refs` to expand); `text` is for labels only. `one_pager`, subtitles, and headings have hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`); chapter overages warn (`SOFT_LIMIT_EXCEEDED`) and fail far past them. `dry_run` returns `checked` (`ok`, `errors`, `warnings`, `figures`, and `lengths` with part limits); saving returns `saved` (`teardown_id`, `url`). Reuse `idempotency_key` on retries.
+No raw numbers in cells: numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take `f:` or `b:` `ref` (plus positive `value` constants on `calc` rows; lists go in `refs`). Evidence ids (e12) in cells are for quotes in `table`, `bull_bear`, or `probe_log`; `text` is for labels. Verify prose numbers yourself (not server-checked). Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`) cap `one_pager`, subtitles, and headings; chapters warn (`SOFT_LIMIT_EXCEEDED`). Reuse `idempotency_key` on retries.
 
 Examples:
 ```json
@@ -26,7 +26,7 @@ Caller-generated stable key (8-64 characters) for this report save. Reuse the ex
 
 ### dry_run
 
-Set to true to validate without saving (returns `checked` with resolved `figures`, `errors`, `warnings`, and `lengths` showing each part's soft and hard limits). Pass only `figures` with `dry_run` true for the initial figure precheck; set to false for the final save.
+Set to true to validate without saving (returns `checked` with resolved `figures`, `errors`, `warnings` including any remaining gaps, and `lengths` showing each part's soft and hard limits). Pass only `figures` with `dry_run` true for the initial figure precheck; set to false for the final save, which marks the plan completed.
 
 ### language
 
@@ -106,7 +106,7 @@ Chapter `key` where this figure belongs; must match one of `chapters[].key` when
 
 ### figures[].kind
 
-Figure type matching the report layout: `table`, `kpis` (metric cards), `bars` (horizontal comparison), `line` (trend), `share` (2-7 parts as a ring chart), `change` (before/after), `calc` (left-to-right arithmetic using `rows` and `ops`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`), `probe_log` (hands-on log with `result`), `build_plan` (build roadmap with `step`), `screenshot` or `media` (server assets via `refs`), or `data_block` (server block via `block`).
+Figure type matching the report layout: `table`, `kpis` (metric cards), `bars` (horizontal comparison), `line` (trend), `share` (2-7 parts as a ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and named `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, with optional `result`), `probe_log` (hands-on log with `result`), `build_plan` (build roadmap with `step`), `screenshot` or `media` (server assets via `refs`), or `data_block` (server block via `block`).
 
 ### figures[].block
 
@@ -122,7 +122,7 @@ Optional single-sentence takeaway stating the figure's main point.
 
 ### figures[].columns
 
-Column headers for tabular or multi-column figures (`table`, `bull_bear`, `probe_log`, `build_plan`). Omit for kinds without columns.
+Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`, `build_plan`). `change` and `bull_bear` take exactly two columns: `change` puts "before" first and "after" second; `bull_bear` puts the left column first and right column second, with the left matching the first side of `relation`. Omit for other kinds.
 
 ### figures[].rows
 
@@ -134,19 +134,19 @@ Short label for the row (such as a metric, channel, step, or rival).
 
 ### figures[].rows[].cells
 
-Ordered cells for this row; each cell must set either `ref` (for numeric or server-backed values) or `text` (for non-numeric labels), never both.
+Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label), or `value` (positive constant, allowed only in `calc` rows).
 
 ### figures[].rows[].cells[].ref
 
-Dossier reference for numeric or server-backed values: evidence id (such as e12), finding id (`f:finding_id`), or a data question's latest dossier value (`b:<question id>` or `b:<question id>.<field>`, with field names matching the registry answer format; list-valued data questions cannot go in a cell `ref` and must be placed in figure-level `refs` for the server to expand into rows). The server resolves numbers; never put raw numbers in `text`.
+Dossier reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding ids (`f:finding_id`) or data questions (`b:<question id>` or `b:<question id>.<field>`, using registry field names); list-valued data questions cannot go in a cell `ref` and must go in figure-level `refs` to expand into rows. Evidence ids (such as e12) go in cells only to cite verbatim quotes in `table`, `bull_bear`, or `probe_log` figures.
 
 ### figures[].rows[].cells[].text
 
-Non-numeric text label for a cell (never write numbers here—use `ref` for all numeric values). Omit when `ref` is set.
+Non-numeric text label for a cell (never write numbers here: use `ref` for numeric values, or `value` for a positive constant in a `calc` row). Omit when `ref` or `value` is set.
 
 ### figures[].rows[].cells[].value
 
-Constant number for a `calc` row only (such as 12 for the months in a year), greater than 0; say what it is in the row `label`. Every other number comes through `ref`, and at least one `calc` row must use `ref`. Omit when `ref` or `text` is set.
+Positive constant number (> 0) for a `calc` row only (such as 12 for months in a year); explain what it represents in the row `label`. Every other number comes through `ref`, and at least one `calc` row must use `ref`. Omit for other figure kinds or when `ref` or `text` is set.
 
 ### figures[].rows[].verdict
 
@@ -154,7 +154,7 @@ Optional outcome badge for a `table` row: `strong` (effective), `partial` (parti
 
 ### figures[].rows[].result
 
-Hands-on verification outcome for each `probe_log` row: `match` (matches page claim), `mismatch` (contradicts page claim), or `untested`. Omit for other kinds.
+Verification outcome for each `probe_log` or `bull_bear` row (`match`, `mismatch`, or `untested`): whether the hands-on step matched the page claim in `probe_log`, or the verification result for that pair in `bull_bear`. Omit for other kinds.
 
 ### figures[].rows[].step
 
@@ -166,23 +166,23 @@ Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise
 
 ### figures[].ops
 
-Arithmetic operators between consecutive `rows` in a `calc` figure (`+`, `-`, `*`, `/`), evaluated left to right. Omit for other kinds.
+One to three arithmetic operators (`+`, `-`, `*`, `/`) between consecutive `rows` in a `calc` figure, evaluated left to right. Always one fewer than `rows` (2-4 rows, each with one `ref` or positive constant `value` cell, and at least one `ref` row). Omit for other kinds.
 
 ### figures[].result
 
-Required for `calc` figures and omitted for every other kind: names the number the calculation produces and its unit. The server computes the value from `rows` and `ops`.
+Required for `calc` figures and omitted for all other kinds: sets the reader-facing `label` and `unit` for the number the server computes from `rows` and `ops`.
 
 ### figures[].result.label
 
-What the computed number is, written for the reader in the report language (such as "Visits a year").
+Reader-facing name for the computed number in the report's `language` (such as "Annual visits" or "Visits per team member").
 
 ### figures[].result.unit
 
-Unit of the computed number: `number` for plain counts, `percent` for a share, `currency_amount` for money (the currency comes from the inputs), or the time, size or traffic unit that fits.
+Display unit for the computed number: `number` for plain counts, `people` or `visits_per_month` for headcount and traffic, `percent`, `percentage_points`, or `multiple` for shares and ratios, `currency_amount` for money (currency comes from the inputs), or the matching time (`milliseconds`, `seconds`, `minutes`, `hours`, `days`, `months`, `years`, `age`) or size (`megabytes`, `gigabytes`) unit.
 
 ### figures[].refs
 
-Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures—referencing quotes, screenshots queued via `record_findings`, or media collected with automatic data. List-valued data questions can only be placed on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots queued via `record_findings`, or media collected with automatic data. List-valued data questions can only be placed on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
 
 ### include_scorecard
 

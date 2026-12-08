@@ -8,7 +8,7 @@ Record evidence and findings
 
 For research subagents (or main agent working directly or recording host-run judgments): batch-record evidence and findings in your private Quiet Winners dossier. Spends no credits; fetches public URLs to verify quotes; slow calls return `pending` with `task_id` for `get_task_result`.
 
-**Keep every `quote` verbatim in the source page's original language—never translate it.** Register evidence before citing (or inline via `ref`). Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
+**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence before citing (or inline via `ref`). Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
 Evidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
 
