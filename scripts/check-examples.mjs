@@ -6,7 +6,8 @@
 //                  them with f:<finding_id>
 // The checks are the mechanical ones the server runs on a dry run: the draft and findings match
 // the contract, every cited id exists, each figure is placed once in its own chapter, references
-// resolve, and the hard length limits hold. With no examples the check is skipped.
+// resolve, a calc figure has one row per number with ops between them, and the hard length limits
+// hold. With no examples the check is skipped.
 // Usage: node scripts/check-examples.mjs
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -179,6 +180,16 @@ for (const name of folders) {
     seen.add(f.id);
     if (chapterKeys.size && !chapterKeys.has(f.chapter)) fail(`${where}: chapter "${f.chapter}" is not one of the draft's chapters`);
     if ((f.kind === 'data_block') !== Boolean(f.block)) fail(`${where}: "block" goes with kind data_block, and only with it`);
+    if ((f.kind === 'calc') !== Boolean(f.ops)) fail(`${where}: "ops" goes with kind calc, and only with it`);
+    else if (f.kind === 'calc') {
+      // A calc figure is one calculation read left to right: each row is one number, and ops sit
+      // between neighbouring rows, so there is always one more row than ops.
+      const rows = f.rows ?? [];
+      if (rows.length !== f.ops.length + 1) fail(`${where}: a calc figure needs one more row than ops; it has ${rows.length} rows and ${f.ops.length} ops`);
+      rows.forEach((row, r) => {
+        if (row.cells?.length !== 1 || !row.cells[0].ref) fail(`${where}: rows[${r}] of a calc figure must hold exactly one cell, with a ref`);
+      });
+    }
     const placed = placements.get(f.id) ?? [];
     if (!placed.length) fail(`${where}: not placed; give it a paragraph of its own that holds only [fig:${f.id}]`);
     else if (placed.length > 1) fail(`${where}: placed ${placed.length} times; place each figure once`);

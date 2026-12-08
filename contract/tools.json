@@ -5559,7 +5559,8 @@
                   "ops": {
                     "description": "Arithmetic operators between consecutive `rows` in a `calc` figure (`+`, `-`, `*`, `/`), evaluated left to right. Omit for other kinds.",
                     "type": "array",
-                    "maxItems": 10,
+                    "minItems": 1,
+                    "maxItems": 3,
                     "items": {
                       "type": "string",
                       "enum": [
@@ -6003,6 +6004,7 @@
         "errors": [
           "INVALID_ARGUMENTS",
           "PLAN_NOT_FOUND",
+          "PLAN_CLOSED",
           "DRAFT_HARD_LIMIT_EXCEEDED",
           "RATE_LIMITED",
           "INTERNAL_ERROR"

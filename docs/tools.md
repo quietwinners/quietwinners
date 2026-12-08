@@ -430,7 +430,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `figures[].rows[].result` | one of `match`, `mismatch`, `untested` | no |  | Hands-on verification outcome for each `probe_log` row: `match` (matches page claim), `mismatch` (contradicts page claim), or `untested`. Omit for other kinds. |
 | `figures[].rows[].step` | one of `work`, `wait`, `gate` | no |  | Step type for each `build_plan` row: `work` (active implementation), `wait` (waiting period), or `gate` (approval or prerequisite gate). Omit for other kinds. |
 | `figures[].relation` | one of `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, `option_vs_option` | no |  | Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Omit for other kinds. |
-| `figures[].ops` | array of one of `+`, `-`, `*`, `/` | no | at most 10 items | Arithmetic operators between consecutive `rows` in a `calc` figure (`+`, `-`, `*`, `/`), evaluated left to right. Omit for other kinds. |
+| `figures[].ops` | array of one of `+`, `-`, `*`, `/` | no | at least 1 items; at most 3 items | Arithmetic operators between consecutive `rows` in a `calc` figure (`+`, `-`, `*`, `/`), evaluated left to right. Omit for other kinds. |
 | `figures[].refs` | array of string | no | at most 20 items | Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures—referencing quotes, screenshots queued via `record_findings`, or media collected with automatic data. List-valued data questions can only be placed on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed. |
 | `include_scorecard` | boolean | no | default false | Set to true to render the five-dimension scorecard from the `scores` findings stored in the dossier. Omit or leave false if no scorecard was evaluated. |
 
@@ -440,7 +440,7 @@ Returns one of: `checked`, `saved`, `pending`.
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `DRAFT_HARD_LIMIT_EXCEEDED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `DRAFT_HARD_LIMIT_EXCEEDED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## request_hosted_teardown
 

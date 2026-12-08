@@ -125,6 +125,12 @@ test('tools that wait on the quote check or a judgment can say that service is b
   assert.equal(json(join(ROOT, 'tools', 'messages.json')).errors.SERVICE_UNAVAILABLE.retryable, true);
 });
 
+test('save_teardown_report can refuse a plan that was never accepted and say its status', () => {
+  const tool = json(join(ROOT, 'tools', 'save_teardown_report.json'));
+  assert.ok(tool.errors.includes('PLAN_CLOSED'), 'save_teardown_report does not list PLAN_CLOSED');
+  assert.ok(json(join(ROOT, 'tools', 'messages.json')).errors.PLAN_CLOSED.data.plan_status, 'PLAN_CLOSED does not carry plan_status');
+});
+
 test('every tool can answer with the general internal error', () => {
   const index = json(join(ROOT, 'tools', 'index.json'));
   for (const name of index.tools) {

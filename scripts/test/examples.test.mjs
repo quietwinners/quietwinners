@@ -91,6 +91,23 @@ const checked = (mutate) => {
   return run(dir);
 };
 const section = (s) => s.draft.chapters[0].sections[0];
+// Adds a calc figure (visits a month divided by team size) and places it in the first section.
+const withCalc = (s, change) => {
+  const calc = {
+    id: 'per-person',
+    chapter: 'demand',
+    kind: 'calc',
+    title: 'Visits for each person on the team',
+    rows: [
+      { label: 'Visits a month', cells: [{ ref: 'b:traffic.visits' }] },
+      { label: 'People on the team', cells: [{ ref: 'b:team_data.headcount' }] },
+    ],
+    ops: ['/'],
+  };
+  change?.(calc);
+  s.draft.figures.push(calc);
+  section(s).body += '\n\n[fig:per-person]';
+};
 
 test('the check is skipped while there are no examples', () => {
   const r = run(copy());
@@ -112,6 +129,18 @@ test('a valid sample passes', () => {
   const r = checked();
   assert.equal(r.status, 0, r.out);
   assert.match(r.out, /Example check passed: 1 example/);
+});
+
+test('a calc figure passes with two to four rows and one op fewer', () => {
+  for (const extra of [0, 1, 2]) {
+    const r = checked((s) => withCalc(s, (c) => {
+      for (let i = 0; i < extra; i += 1) {
+        c.rows.push({ label: `Factor ${i + 1}`, cells: [{ ref: 'b:traffic.visits' }] });
+        c.ops.push('*');
+      }
+    }));
+    assert.equal(r.status, 0, `${extra + 2} rows: ${r.out}`);
+  }
 });
 
 test('a sub-item not found passes when the finding lists every required source', () => {
@@ -146,6 +175,18 @@ for (const [name, mutate, pattern] of [
   ['a section heading over 60 characters', (s) => { section(s).heading = 'H'.repeat(61); }, /heading is longer than 60 characters/],
   ['a figure placed twice', (s) => { section(s).body += '\n\n[fig:plans]'; }, /\(plans\): placed 2 times/],
   ['a figure that is never placed', (s) => { section(s).body = section(s).body.replace('\n\n[fig:voices]', ''); }, /\(voices\): not placed/],
+  ['a calc figure without ops', (s) => withCalc(s, (c) => { delete c.ops; }), /\(per-person\): "ops" goes with kind calc, and only with it/],
+  ['ops on a figure that is not calc', (s) => { s.draft.figures[0].ops = ['+']; }, /\(plans\): "ops" goes with kind calc, and only with it/],
+  ['a calc figure with an empty ops list', (s) => withCalc(s, (c) => { c.ops = []; }), /ops: fewer than 1 item/],
+  ['a calc figure with four ops', (s) => withCalc(s, (c) => {
+    for (let i = 0; i < 3; i += 1) {
+      c.rows.push({ label: `Factor ${i + 1}`, cells: [{ ref: 'b:traffic.visits' }] });
+      c.ops.push('*');
+    }
+  }), /ops: more than 3 items/],
+  ['a calc figure with as many rows as ops', (s) => withCalc(s, (c) => { c.ops.push('+'); }), /needs one more row than ops; it has 2 rows and 2 ops/],
+  ['a calc row with a text cell', (s) => withCalc(s, (c) => { c.rows[1].cells = [{ text: 'Team' }]; }), /rows\[1\] of a calc figure must hold exactly one cell, with a ref/],
+  ['a calc row with two cells', (s) => withCalc(s, (c) => { c.rows[0].cells.push({ ref: 'b:traffic.visits' }); }), /rows\[0\] of a calc figure must hold exactly one cell, with a ref/],
   ['a figure placed in another chapter', (s) => {
     section(s).body = section(s).body.replace('\n\n[fig:plans]', '');
     s.draft.chapters.push({ key: 'growth', title: 'Growth', sections: [{ heading: 'Search leads', body: 'Search brings visits [e1].\n\n[fig:plans]' }] });
