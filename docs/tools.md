@@ -214,7 +214,7 @@ Returns one of: `collecting`, `cancelled`, `cap_raised`.
 - `cap_raised`: `plan_id`, `spent_credits`, `max_credits`, `balance_credits`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PLAN_TOKEN_INVALID`, `PLAN_TOKEN_EXPIRED`, `QUOTE_CHANGED`, `INSUFFICIENT_CREDITS`, `PLAN_ALREADY_ACTIVE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `CONFIRM_CODE_INVALID`, `NEW_SITE_HOURLY_LIMIT`, `FREE_POOL_PAUSED`, `SITE_RESTRICTED`, `CLIENT_OUTDATED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Errors: `INVALID_ARGUMENTS`, `PLAN_TOKEN_INVALID`, `PLAN_TOKEN_EXPIRED`, `QUOTE_CHANGED`, `INSUFFICIENT_CREDITS`, `PLAN_ALREADY_ACTIVE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `CONFIRM_CODE_INVALID`, `NEW_SITE_HOURLY_LIMIT`, `SITE_RESTRICTED`, `CLIENT_OUTDATED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 When that task is done, `get_task_result` returns: `plan_id`, `admission`, `collected`, `charged_credits`, `released_credits`.
 The background task it starts can end with: `SITE_NOT_ACCEPTED`, `SOURCE_UNAVAILABLE` (read it with `get_task_result`).
 
@@ -504,11 +504,11 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `INVALID_ARGUMENTS` | no | `fields` | One or more arguments are invalid or incompatible; inspect `fields` in the error data, fix the parameters, and retry. |
 | `INSUFFICIENT_CREDITS` | no | `balance_credits`, `required_credits` | Your credit balance is lower than `required_credits` for this action; add credits or reduce the scope before trying again. |
 | `MEMBERSHIP_REQUIRED` | no | `required_tier` | This action requires a higher Quiet Winners membership tier (`required_tier`); upgrade your membership or continue without member-only options. |
-| `RATE_LIMITED` | yes | `retry_after_seconds` | Too many requests were sent in a short window; wait `retry_after_seconds` and try again. |
+| `RATE_LIMITED` | yes | `retry_after_seconds` | Too many requests were sent in a short window, or two slow tasks are already running for your account (the background data collection that `confirm_teardown_plan` starts counts as one); wait `retry_after_seconds` and try again. |
 | `DAILY_FREE_LIMIT_REACHED` | no | `daily_limit`, `resets_at` | You have used your daily free traffic lookup allowance; wait until `resets_at` or start a teardown with `plan_teardown` for full site data. |
 | `DAILY_ROW_LIMIT_REACHED` | no | `daily_limit`, `resets_at` | You have reached your daily leaderboard row limit (calls made after hitting the limit are blocked until 00:00 UTC, shown in `resets_at`); wait until `resets_at` or narrow requests with filters or a single `site`. |
 | `FREE_POOL_PAUSED` | yes | `resets_at` | The shared free allowance is temporarily paused until `resets_at`; wait for it to reset or upgrade to a paid membership to continue now. |
-| `NEW_SITE_HOURLY_LIMIT` | yes | `hourly_limit`, `retry_after_seconds` | Unpaid accounts have an hourly limit for starting teardowns on new sites; wait `retry_after_seconds` or upgrade your membership. |
+| `NEW_SITE_HOURLY_LIMIT` | yes | `hourly_limit`, `retry_after_seconds` | Accounts without a paid membership or a credit purchase have an hourly limit for starting teardowns on new sites; wait `retry_after_seconds`, or subscribe or buy credits to lift it. |
 | `CLIENT_OUTDATED` | no | `min_skill_version`, `registry_version` | Your Quiet Winners skill or registry version is older than the minimum supported version; update the skill and try again. |
 | `SITE_UNREACHABLE` | yes |  | The target site could not be reached right now; check the hostname and try again shortly. |
 | `SITE_RESTRICTED` | no |  | This site falls outside the categories Quiet Winners covers, or the site owner asked not to be analyzed; traffic lookups and teardowns are not available for it. |
