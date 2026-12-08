@@ -6,11 +6,11 @@ Validate or save a teardown report
 
 ## Description
 
-For the main agent or writing subagent (never research subagents): validate or save a draft to private Quiet Winners My Teardowns. Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan; record all findings and judgments first. Unaccepted plans cannot save (`PLAN_CLOSED`); other states, including completed plans, can.
+For the main agent or writing subagent (not research subagents): validate or save a draft to private Quiet Winners My Teardowns. Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan; record findings and judgments first. Unaccepted plans cannot save (`PLAN_CLOSED`); other states (including completed) can.
 
-Three passes: (1) `dry_run` true with `figures` only to check refs and read `shows`; (2) full `dry_run` true to fix `errors` and review `warnings`; (3) `dry_run` false to save and get `url`. Write unfillable gaps (failed auto-data, unrunnable judgments, admission gaps) honestly and save; they remain in `coverage.missing` and `warnings`. Use `record_findings` for research.
+Three passes: (1) `dry_run` true with `figures` only to check refs and read `shows`; (2) full `dry_run` true to fix `errors` and review `warnings`; (3) `dry_run` false to save and get `url`. Note unfillable gaps (failed auto-data, unrunnable judgments, admission gaps) in reader terms where needed and save; they stay in `coverage.missing` and `warnings`. Use `record_findings` for research.
 
-No raw numbers in cells: numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take `f:` or `b:` `ref` (plus positive `value` constants on `calc` rows; lists go in `refs`). Evidence ids (e12) in cells are for quotes in `table`, `bull_bear`, or `probe_log`; `text` is for labels. Verify prose numbers yourself (not server-checked). Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`) cap `one_pager`, subtitles, and headings; chapters warn (`SOFT_LIMIT_EXCEEDED`). Reuse `idempotency_key` on retries.
+No raw numbers in cells: numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take `f:` or `b:` `ref` (plus positive `value` constants on `calc` rows; lists go in `refs`). Evidence ids (e12) in cells quote in `table`, `bull_bear`, or `probe_log`; `text` is for labels. Verify prose numbers yourself (not server-checked). Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`) cap `one_pager`, subtitles, and headings; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x the soft limit. Reuse `idempotency_key` on retries.
 
 Examples:
 ```json
@@ -106,7 +106,7 @@ Chapter `key` where this figure belongs; must match one of `chapters[].key` when
 
 ### figures[].kind
 
-Figure type matching the report layout: `table`, `kpis` (metric cards), `bars` (horizontal comparison), `line` (trend), `share` (2-7 parts as a ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and named `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, with optional `result`), `probe_log` (hands-on log with `result`), `build_plan` (build roadmap with `step`), `screenshot` or `media` (server assets via `refs`), or `data_block` (server block via `block`).
+Figure type matching the report layout: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, optional row `result`), `probe_log` (hands-on log with row `result`), `build_plan` (roadmap with row `step`), `screenshot` or `media` (server assets via `refs`), or `data_block` (server block via `block`).
 
 ### figures[].block
 
@@ -134,7 +134,7 @@ Short label for the row (such as a metric, channel, step, or rival).
 
 ### figures[].rows[].cells
 
-Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label), or `value` (positive constant, allowed only in `calc` rows).
+Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; not allowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows).
 
 ### figures[].rows[].cells[].ref
 
@@ -142,7 +142,7 @@ Dossier reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, 
 
 ### figures[].rows[].cells[].text
 
-Non-numeric text label for a cell (never write numbers here: use `ref` for numeric values, or `value` for a positive constant in a `calc` row). Omit when `ref` or `value` is set.
+Non-numeric text label for a cell; not allowed in numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`). Never write numbers here: use `ref` for numeric values, or `value` for a positive constant in a `calc` row. Omit when `ref` or `value` is set.
 
 ### figures[].rows[].cells[].value
 

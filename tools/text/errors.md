@@ -22,7 +22,7 @@ You have used your daily free traffic lookup allowance; wait until `resets_at` o
 
 ## DAILY_ROW_LIMIT_REACHED
 
-You have reached your daily leaderboard row limit; wait until `resets_at` or narrow the request with filters or a single `site`.
+You have reached your daily leaderboard row limit (calls made after hitting the limit are blocked until 00:00 UTC, shown in `resets_at`); wait until `resets_at` or narrow requests with filters or a single `site`.
 
 ## FREE_POOL_PAUSED
 

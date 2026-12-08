@@ -25,7 +25,7 @@ Standard self-run teardown flow:
 
 Credit and approval rules:
 - Ask the user (quoting cost and balance verbatim) before spending credits at only three tool calls: confirming a non-zero plan (`confirm_teardown_plan` with `action` `confirm`), raising a plan cap (`confirm_teardown_plan` with `action` `raise_cap`), and buying an official report (`buy_teardown_report`).
-- Calling `request_hosted_teardown` spends no credits and needs no prior approval once the user asks for a hosted teardown; relay `price_range`, `public_price_range` (when `public_allowed` is true), and `confirm_url` verbatim so the user can choose visibility, set a cap, and confirm on the web page.
+- Calling `request_hosted_teardown` spends no credits and needs no prior approval once the user asks for a hosted teardown; relay `price_range`, `public_price_range` (when `public_allowed` is true), and `confirm_url` verbatim so the user can choose visibility where offered, set a cap, and confirm on the web page.
 - Once a plan is confirmed, `query_data_source` and `run_site_judgment` charge against the plan cap without asking before each call.
 
 Role split and safety:

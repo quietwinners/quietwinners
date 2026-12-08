@@ -17,8 +17,8 @@ Quiet Winners splits the job. Your AI client searches the web, reads pages, synt
 
 ### Query leaderboards, reports, and traffic
 
-- Monthly leaderboard (`search_leaderboard`): browse websites taking off this month or look up one domain. Free accounts see open rows; filtering by category, growth engine, or market and browsing past issues require a paid membership.
-- Official teardown reports (`get_teardown_report`, `buy_teardown_report`): read the one-page summary of an official Quiet Winners report, then read full chapters with cited evidence. Open rows are free; other reports unlock with credits after you approve.
+- Monthly leaderboard (`search_leaderboard`): browse websites taking off this month or look up one domain. Free accounts see the open rows shown on the free web page (up to 20 rows); filtering by category, growth engine, or market and browsing past issues require a paid membership.
+- Official teardown reports (`get_teardown_report`, `buy_teardown_report`): read the one-page summary of an official Quiet Winners report, then unlock full chapters with cited evidence using credits after you approve.
 - Site traffic and domain age (`lookup_site_traffic`): check any website's monthly visit history and domain registration date from your daily free lookup allowance, without starting a teardown.
 
 ### Tear down any website with your own AI
@@ -35,7 +35,7 @@ Before spending credits, your agent shows the quote and your balance and waits f
 
 ### Request a hosted teardown
 
-If you prefer not to run research with your own AI, ask your agent to create a hosted teardown draft (`request_hosted_teardown`). It returns a web link where you review the credit range, pick public or private visibility, set a cap, and confirm. Hosted teardowns spend credits and support `full` mode at launch.
+If you prefer not to run research with your own AI, ask your agent to create a hosted teardown draft (`request_hosted_teardown`). It returns a web link where you review the credit range, choose public or private visibility where offered, set a cap, and confirm. Hosted teardowns spend credits and support `full` mode at launch.
 
 ## Quick start
 
@@ -135,7 +135,7 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 ## Credits
 
 - Reading open leaderboard rows, checking balances, recording findings, inspecting dossiers, and saving to **My Teardowns** spend no credits. Looking up site traffic draws from a daily free allowance.
-- Paid data queries, server-side judgments (`revenue` and `engine`), non-open official reports, and hosted teardowns spend credits.
+- Paid data queries, server-side judgments (`revenue` and `engine`), official teardown reports, and hosted teardowns spend credits.
 - New accounts include signup credits to get started.
 
 ## Privacy

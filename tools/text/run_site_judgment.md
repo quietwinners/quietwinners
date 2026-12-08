@@ -12,7 +12,7 @@ This tool runs ONLY `revenue` and `engine`. Do not call it for other judgments; 
 
 Use this tool when the plan's `judgments` list includes the judgment and all required prerequisite findings are recorded. Do not call before prerequisites are recorded (`JUDGMENT_INPUTS_MISSING` returns missing questions at zero charge) or outside a confirmed plan.
 
-Prices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engine` `quick` judgment is reused at zero charge (`reused` true), while `revenue` is not reused from the leaderboard. Repeating a call with unchanged inputs returns the cached result without charging again. Each judgment has a per-plan run limit (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `status` `pending` with `task_id` for `get_task_result`.
+Prices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engine` `quick` judgment is reused at zero charge (`reused` true), while `revenue` is not reused from the leaderboard. Repeating a call with unchanged inputs returns the cached result without charging again. If every question in the judgment is `not_applicable` (for example, a site confirmed not monetized), the call charges no credits and does not count against the per-plan run limit (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `status` `pending` with `task_id` for `get_task_result`.
 
 ## Parameters
 

@@ -23,7 +23,7 @@ Use `search_leaderboard` (read-only, no credits):
 
 - Call once without filters first to read the valid filter strings in `facets` (`category`, `growth_engine`, `market`), then pass exact values from `facets` when filtering.
 - Omit `issue` for the latest issue, or pass `YYYY-MM` for a past issue.
-- Free accounts see only `open` rows, with `locked` rows redacted. Whenever `LOCKED_ROWS_HIDDEN` appears in `notices`, tell the user plainly that locked rows are hidden on the free tier so they do not mistake visible rows for the full list.
+- Free accounts see only the `open` rows shown on the free web leaderboard page (up to 20 rows), with `locked` rows redacted. Whenever `LOCKED_ROWS_HIDDEN` appears in `notices`, tell the user plainly that locked rows are hidden on the free tier so they do not mistake visible rows for the full list.
 - Filtering (`category`, `growth_engine`, `market`) and browsing past `issue` months require a paid membership (`MEMBERSHIP_REQUIRED`).
 - Paginate with `cursor` set to the prior response's `next_cursor` (`limit` 1-25).
 
@@ -44,7 +44,7 @@ Use `search_leaderboard` (read-only, no credits):
 Use `get_teardown_report` (read-only, no credits):
 
 1. Call first with `site` (plus optional `issue` or BCP 47 `language`) and omit `chapter`. This returns `one_pager`, the `chapters` list, and `access`.
-2. Check `access`: if both `access.purchased` and `access.open_row` are `false`, chapter text is omitted and `access` returns `price_credits`, `balance_credits`, and a short-lived `confirm_code`. Quote `price_credits` and `balance_credits` verbatim to the user, wait for explicit agreement, then call `buy_teardown_report` with `site` and `confirm_code`.
+2. Check `access`: if `access.purchased` is `false`, chapter text is omitted (even for an open leaderboard row, which shows only the site name and one-page summary without purchase) and `access` returns `price_credits`, `balance_credits`, and a short-lived `confirm_code`. Quote `price_credits` and `balance_credits` verbatim to the user, wait for explicit agreement, then call `buy_teardown_report` with `site` and `confirm_code`.
 3. Read full chapters one at a time by passing `chapter` (`overview`, `demand`, `growth`, `entry`, `playbook`, or `build`). Avoid fetching every chapter in one turn unless the user asks for all of them, because each chapter carries cited evidence and is large.
 
 Notes:
@@ -55,7 +55,7 @@ Notes:
 ## Other options
 
 - Tear down a website with the user's own AI: hand off to `quietwinners-teardown` (`plan_teardown`).
-- Hosted teardown run by Quiet Winners: call `request_hosted_teardown` directly without asking first (`site`, `mode` defaults to `full`, the only supported hosted mode), and only when the user asks for it because each call creates a new 30-minute draft. Calling it spends no credits; relay `price_range` (private order), `public_allowed`, `public_price_range` (public order, returned only when `public_allowed` is `true`), `confirm_url`, `expires_at`, and `queue` verbatim so the user can choose visibility, set a cap, and confirm on the web page. Never confirm on their behalf.
+- Hosted teardown run by Quiet Winners: call `request_hosted_teardown` directly without asking first (`site`, `mode` defaults to `full`, the only supported hosted mode), and only when the user asks for it because each call creates a new 30-minute draft. Calling it spends no credits; relay `price_range` (private order), `public_allowed`, `public_price_range` (public order, returned only when `public_allowed` is `true`), `confirm_url`, `expires_at`, and `queue` verbatim so the user can choose visibility where offered, set a cap, and confirm on the web page. Never confirm on their behalf.
 
 ## Rules
 

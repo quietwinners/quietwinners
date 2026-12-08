@@ -5,7 +5,7 @@ For the main agent: fill every `{placeholder}` once all research and judgments a
 - Set `{writing_method_path}` to the absolute path of [writing.md](writing.md) in the installed skill directory.
 - Generate a fresh `{idempotency_key}` (8-64 chars) per draft.
 - Set `{views}` by scope: `one-pager` for `quick`; `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus chapters expanded by `focus` or `units`) for `find-a-direction`; `one-pager` plus chapter views whose units were deeply researched for `focus`-only plans; and `one-pager`, all six `chapter-*` views, and `scorecard` for `full`.
-- If the writer stops in Step 1 for fillable missing research or host-judgment questions in `coverage.missing`, resolve them and re-dispatch with the same `{idempotency_key}` (`dry_run` does not consume it; only `dry_run: false` does). Unfillable gaps are written honestly as gaps and saved normally.
+- If the writer stops in Step 1 for fillable missing research or host-judgment questions in `coverage.missing`, resolve them and re-dispatch with the same `{idempotency_key}` (`dry_run` does not consume it; only `dry_run: false` does). Unfillable gaps are noted briefly in reader terms only where they change a conclusion and saved normally.
 - Final save (`dry_run: false`) marks the plan completed and cannot be edited in place; a completed plan can still save a separate copy in **My Teardowns** with a fresh `{idempotency_key}`, while recording new findings requires a new plan.
 
 ## Your assignment
@@ -29,7 +29,7 @@ Read the writing method in full before planning figures or drafting prose. It se
 
 1. Call `get_site_dossier` (`site`, `plan_id`, `views`, default `detail` `gaps`) to inspect `coverage.missing`. Recorded `not_found` findings are not gaps.
    - If fillable research or host-judgment questions for `{views}` are missing, **stop before drafting prose** and return only those missing question IDs to the main agent so it can resolve them and re-dispatch you with the same `{idempotency_key}`.
-   - If only unfillable gaps remain (failed automatic sources in `auto_data`, unrunnable judgments, or admission gaps), do not stop: state them honestly as gaps in the draft and continue (they stay in `coverage.missing` and appear in `dry_run` `warnings`).
+   - If only unfillable gaps remain (failed `auto_data`, unrunnable judgments, or admission gaps), do not stop: where a gap changes a conclusion, note it briefly in reader terms per `writing.md` Rules 3 and 5 ("X is currently unknown", never process notes like "data failed to fetch") and continue (they stay in `coverage.missing` and appear in `dry_run` `warnings`).
 2. Fetch findings one view at a time via `get_site_dossier` (`site`, `plan_id`, `views`, `detail` `findings`), paginating with `cursor` until `next_cursor` is `null`.
 3. For `quick`, skip figures and move straight to Step 2 with `one_pager` only.
 4. For all other modes, plan every figure upfront (`id`, `chapter`, `kind`, conclusion-style `title`, columns/rows, optional `takeaway`) per `writing.md`: use `data_block` only when required `auto_data` questions are `ok`; use `f:` / `b:` refs in numeric figures (plus positive `value` constants, `ops`, and `result` for `calc`; lists in figure-level `refs`), `e12` in cells only for quotes in `table`/`bull_bear`/`probe_log`, and `text` only for labels.
