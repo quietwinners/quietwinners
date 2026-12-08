@@ -14,7 +14,7 @@ This action requires a higher Quiet Winners membership tier (`required_tier`); u
 
 ## RATE_LIMITED
 
-Too many requests were sent in a short window; wait `retry_after_seconds` and try again.
+Too many requests were sent in a short window, or two slow tasks are already running for your account (the background data collection that `confirm_teardown_plan` starts counts as one); wait `retry_after_seconds` and try again.
 
 ## DAILY_FREE_LIMIT_REACHED
 
@@ -30,7 +30,7 @@ The shared free allowance is temporarily paused until `resets_at`; wait for it t
 
 ## NEW_SITE_HOURLY_LIMIT
 
-Unpaid accounts have an hourly limit for starting teardowns on new sites; wait `retry_after_seconds` or upgrade your membership.
+Accounts without a paid membership or a credit purchase have an hourly limit for starting teardowns on new sites; wait `retry_after_seconds`, or subscribe or buy credits to lift it.
 
 ## CLIENT_OUTDATED
 

@@ -97,6 +97,8 @@ Point your MCP client at `https://mcp.quietwinners.com/mcp`. Clients connected w
 
 Configuration syntax varies by client; see [install/README.md](install/README.md). For ChatGPT, see [install/chatgpt.md](install/chatgpt.md).
 
+If one address sends too many requests that fail authentication within a minute, the endpoint answers HTTP 429 with a JSON-RPC error (code `-32029`) before any tool runs; wait a minute, then connect again. This is separate from the error codes the tools return.
+
 For full tool definitions, parameters, and error codes, see [docs/tools.md](docs/tools.md).
 
 ## Prompts to try

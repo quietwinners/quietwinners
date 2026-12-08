@@ -2947,7 +2947,6 @@
           "PLAN_CLOSED",
           "CONFIRM_CODE_INVALID",
           "NEW_SITE_HOURLY_LIMIT",
-          "FREE_POOL_PAUSED",
           "SITE_RESTRICTED",
           "CLIENT_OUTDATED",
           "RATE_LIMITED",
@@ -6946,7 +6945,7 @@
     {
       "code": "RATE_LIMITED",
       "retryable": true,
-      "message": "Too many requests were sent in a short window; wait `retry_after_seconds` and try again.",
+      "message": "Too many requests were sent in a short window, or two slow tasks are already running for your account (the background data collection that `confirm_teardown_plan` starts counts as one); wait `retry_after_seconds` and try again.",
       "data": {
         "type": "object",
         "properties": {
@@ -7010,7 +7009,7 @@
     {
       "code": "NEW_SITE_HOURLY_LIMIT",
       "retryable": true,
-      "message": "Unpaid accounts have an hourly limit for starting teardowns on new sites; wait `retry_after_seconds` or upgrade your membership.",
+      "message": "Accounts without a paid membership or a credit purchase have an hourly limit for starting teardowns on new sites; wait `retry_after_seconds`, or subscribe or buy credits to lift it.",
       "data": {
         "type": "object",
         "properties": {
