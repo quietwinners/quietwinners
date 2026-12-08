@@ -3,7 +3,7 @@
 // Run with: node --test scripts/test/*.test.mjs
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -103,9 +103,8 @@ test('the release check wants the tag of the version, the same contract files an
   git('commit', '-q', '-m', 'release');
   git('tag', tag);
 
-  // npm publish runs the check inside a git hook's environment at worst, and exports
-  // npm_config_dry_run under --dry-run; the check must still look at its own repository and
-  // really pack and install.
+  // A git hook exports GIT_* variables, and npm publish --dry-run exports npm_config_dry_run;
+  // the check must still look at its own repository and really pack and install.
   const other = temp('package-other-');
   gitIn(other)('init', '-q');
   const index = join(other, '.git', 'index');
@@ -115,6 +114,7 @@ test('the release check wants the tag of the version, the same contract files an
   const ready = check(repo, ['--release'], hookEnv);
   assert.equal(ready.status, 0, out(ready));
   assert.ok(ready.stdout.includes(`The contract files are the same as at tag ${tag}.`), out(ready));
+  assert.ok(ready.stdout.includes('"private": true'), out(ready));
   assert.equal(readFileSync(index, 'utf8'), 'not a real index\n');
   assert.equal(readFileSync(join(other, '.git', 'config'), 'utf8'), config);
 
@@ -122,6 +122,11 @@ test('the release check wants the tag of the version, the same contract files an
   const dirty = check(repo, ['--release']);
   assert.equal(dirty.status, 1, out(dirty));
   assert.match(out(dirty), /These files go into the package but have uncommitted changes:\n M README\.md/);
+  git('add', 'README.md');
+  const staged = check(repo, ['--release']);
+  assert.equal(staged.status, 1, out(staged));
+  assert.match(out(staged), /These files go into the package but have uncommitted changes:\nM  README\.md/);
+  git('reset', '-q', 'HEAD', '--', 'README.md');
   git('checkout', '--', 'README.md');
 
   // A wording change under the released version number: everyday checks pass and say so, the
@@ -150,4 +155,23 @@ test('the release check cannot run outside a git checkout', () => {
   const r = check(dir, ['--release']);
   assert.equal(r.status, 2, out(r));
   assert.match(out(r), /is not a git checkout/);
+
+  // A directory sitting inside an unrelated parent git repository must not borrow the parent's git state.
+  const outer = temp('package-outer-');
+  gitIn(outer)('init', '-q');
+  const nested = join(outer, 'nested');
+  mkdirSync(nested);
+  for (const part of ['contract', 'registry', 'scripts', 'package.json', 'README.md', 'LICENSE']) cpSync(join(ROOT, part), join(nested, part), { recursive: true });
+  const nestedRes = check(nested, ['--release']);
+  assert.equal(nestedRes.status, 2, out(nestedRes));
+  assert.match(out(nestedRes), /is not a git checkout/);
+});
+
+test('the check preserves npm_config_cache when HOME is not writable', () => {
+  const dir = copyRepo();
+  const blockedHome = join(temp('package-home-'), 'not-a-dir');
+  writeFileSync(blockedHome, 'file');
+  const cacheDir = temp('package-cache-');
+  const r = check(dir, [], { ...ENV, HOME: blockedHome, npm_config_cache: cacheDir });
+  assert.equal(r.status, 0, out(r));
 });

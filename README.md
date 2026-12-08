@@ -163,7 +163,7 @@ Roadmap:
 
 ## The contract on npm
 
-The `quietwinners` package on npm carries the contract this repository defines: the question registry, the MCP tool definitions with their final wording, the full set of questions each mode, shortcut, and view needs, and a JSON Schema for every answer. It is meant for developers who build against the Quiet Winners MCP server, for example a compatible client, an evaluation harness, or tests that check tool calls before they are sent. The package holds JSON files only, with no code to run.
+The `quietwinners` package on npm carries the contract this repository defines: the question registry, the MCP tool definitions with their descriptions and error messages, the full set of questions each mode, shortcut, and view needs, and a JSON Schema for every answer. It is meant for developers who build against the Quiet Winners MCP server, for example a compatible client, an evaluation harness, or tests that check tool calls before they are sent. The package holds JSON files only, with no code to run.
 
 ```bash
 npm install quietwinners
@@ -174,7 +174,7 @@ import tools from 'quietwinners/contract/tools.json' with { type: 'json' };
 import registry from 'quietwinners/registry/registry.json' with { type: 'json' };
 ```
 
-Each file keeps its path from this repository: `registry/registry.json`, `contract/tools.json`, `contract/snapshots.json`, `contract/answers.schema.json`, and `contract/manifest.json`, which records the contract versions and the SHA-256 of every other file. The package version is the contract version. The contract only grows: a minor release adds tools, parameters, codes, or questions, a patch release changes wording, and nothing is renamed or removed. The plugin and skills have their own version numbers and are not part of the package.
+Each file keeps its path from this repository: `registry/registry.json`, `contract/tools.json`, `contract/snapshots.json`, `contract/answers.schema.json`, and `contract/manifest.json`, which records the contract versions and the SHA-256 of the other four files. The package version is the contract version. The contract only grows: a minor release adds tools, parameters, codes, or questions, a patch release changes wording, and nothing is renamed or removed. The plugins and skills have their own version numbers and are not part of the package.
 
 ## License and trademark
 

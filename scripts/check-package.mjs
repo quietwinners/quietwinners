@@ -37,10 +37,26 @@ if (unknown) {
 }
 
 // Child processes run without the variables a git hook exports (GIT_DIR, GIT_INDEX_FILE, ...),
-// which would point git at the repository running the hook, and without the npm_* variables an
-// npm script exports: under npm publish --dry-run they would turn the pack and install below into
-// dry runs too.
-const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(git_|npm_)/i.test(k)));
+// which would point git at the repository running the hook, and without npm_* variables that could
+// turn the pack and install below into dry runs or alter their output. Keep cache, config, and
+// proxy variables so environments with a read-only HOME can still run npm.
+const KEEP_NPM_ENV = new Set([
+  'npm_config_cache',
+  'npm_config_userconfig',
+  'npm_config_globalconfig',
+  'npm_config_cafile',
+  'npm_config_proxy',
+  'npm_config_https_proxy',
+  'npm_config_noproxy',
+]);
+const ENV = Object.fromEntries(
+  Object.entries(process.env).filter(([k]) => {
+    const lower = k.toLowerCase();
+    if (lower.startsWith('git_')) return false;
+    if (lower.startsWith('npm_')) return KEEP_NPM_ENV.has(lower);
+    return true;
+  }),
+);
 // When an npm script runs this check, pack and install with that same npm.
 const NPM_CLI = /npm-cli\.[cm]?js$/.test(process.env.npm_execpath ?? '') ? process.env.npm_execpath : null;
 const MAX_BUFFER = 64 * 1024 * 1024;
@@ -78,8 +94,13 @@ function compare(actual, expected, leavesOut, adds) {
 
 // Compares the contract files with the tag of the package version.
 function compareWithTag(tag, contract) {
-  const inside = git(['rev-parse', '--is-inside-work-tree']);
-  if (inside.error || inside.status !== 0 || inside.stdout.trim() !== 'true') return { state: 'no-git' };
+  const top = git(['rev-parse', '--show-toplevel']);
+  if (top.error || top.status !== 0 || !top.stdout.trim()) return { state: 'no-git' };
+  try {
+    if (realpathSync(top.stdout.trim()) !== realpathSync(ROOT)) return { state: 'no-git' };
+  } catch {
+    return { state: 'no-git' };
+  }
   if (git(['rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`]).status !== 0) return { state: 'missing' };
   const differing = contract.filter((path) => {
     const tagged = git(['show', `refs/tags/${tag}:${path}`], 'buffer');
@@ -129,6 +150,8 @@ function main() {
       `package.json has version ${pkg.version}, but the contract is interface ${manifest.interface_version} and registry ${manifest.registry_version}. The package version is the contract version: change them together.`,
     );
   }
+  // While this package ships only the contract files, keep "files" and "exports" strictly scoped to
+  // them and leave the root export "." unset. Expand these checks when adding a CLI or runtime entry.
   problems.push(
     ...compare(
       files,
@@ -152,7 +175,7 @@ function main() {
     if (tagged.state === 'no-git') return cannotRun(`${ROOT} is not a git checkout, so the release check cannot compare the contract with tag ${tag}.`);
     if (tagged.state === 'missing') problems.push(`There is no tag ${tag}: tag the contract release before publishing it.`);
     for (const p of tagged.differing ?? []) problems.push(`${p} is not the same as at tag ${tag}: release the changed contract under a new version first.`);
-    const status = git(['status', '--porcelain', '--untracked-files=all', '--', ...packedWanted]);
+    const status = git(['--no-optional-locks', 'status', '--porcelain', '--untracked-files=all', '--', ...packedWanted]);
     if (status.error || status.status !== 0) return cannotRun('git status failed.', status);
     if (status.stdout.trim()) problems.push(`These files go into the package but have uncommitted changes:\n${status.stdout.trimEnd()}`);
     if (problems.length) return fail(problems);
@@ -160,7 +183,7 @@ function main() {
 
   const work = realpathSync(mkdtempSync(join(tmpdir(), 'qw-package-')));
   try {
-    const packed = npm(['pack', '--json', '--pack-destination', work], ROOT);
+    const packed = npm(['pack', '--json', '--dry-run=false', '--ignore-scripts', '--pack-destination', work], ROOT);
     if (packed.error || packed.status !== 0) return cannotRun('npm pack failed.', packed);
     let info;
     try {
@@ -181,7 +204,7 @@ function main() {
     mkdirSync(project);
     writeFileSync(join(project, 'package.json'), `${JSON.stringify({ name: 'package-check', private: true, type: 'module' })}\n`);
     const tarball = join(work, info.filename);
-    const installed = npm(['install', tarball, '--offline', '--no-audit', '--no-fund', '--ignore-scripts', '--no-save', '--no-package-lock'], project);
+    const installed = npm(['install', tarball, '--dry-run=false', '--offline', '--no-audit', '--no-fund', '--ignore-scripts', '--no-save', '--no-package-lock'], project);
     if (installed.error || installed.status !== 0) return cannotRun(`npm could not install ${info.filename} into a new project.`, installed);
 
     const dir = join(project, 'node_modules', ...pkg.name.split('/'));
@@ -234,14 +257,21 @@ function main() {
     const tagNote = {
       matches: `The contract files are the same as at tag ${tag}.`,
       differs: `The contract has changed since tag ${tag} (${(tagged.differing ?? []).join(', ')}): publish it only under a new contract version.`,
-      missing: `There is no tag ${tag} yet: tag the contract release before publishing it.`,
+      missing: `This checkout has no tag ${tag} yet: tag the contract release (or fetch tags) before publishing it.`,
       'no-git': `This is not a git checkout, so the contract was not compared with tag ${tag}.`,
     };
     console.log(tagNote[tagged.state]);
+    if (release && pkg.private === true) {
+      console.log('Note: package.json still has "private": true, which blocks npm publish (npm publish --dry-run does not check this). Remove "private" in the release commit before publishing.');
+    }
     return 0;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
 }
 
-process.exit(main());
+try {
+  process.exit(main());
+} catch (error) {
+  process.exit(cannotRun('The package check hit an unexpected error.', { error }));
+}
