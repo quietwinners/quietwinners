@@ -464,14 +464,16 @@ const typeOf = (node) => {
   return t;
 };
 
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 const limitsOf = (node) => {
   const parts = [];
   if (node.default !== undefined) parts.push(`default ${JSON.stringify(node.default)}`);
   if (node.minimum !== undefined) parts.push(`min ${node.minimum}`);
   if (node.maximum !== undefined) parts.push(`max ${node.maximum}`);
-  if (node.minItems !== undefined) parts.push(`at least ${node.minItems} items`);
-  if (node.maxItems !== undefined) parts.push(`at most ${node.maxItems} items`);
-  if (node.maxLength !== undefined) parts.push(`up to ${node.maxLength} characters`);
+  if (node.minItems !== undefined) parts.push(`at least ${plural(node.minItems, 'item')}`);
+  if (node.maxItems !== undefined) parts.push(`at most ${plural(node.maxItems, 'item')}`);
+  if (node.maxLength !== undefined) parts.push(`up to ${plural(node.maxLength, 'character')}`);
   if (node.pattern !== undefined) parts.push(`pattern \`${node.pattern}\``);
   return parts.join('; ');
 };

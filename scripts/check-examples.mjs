@@ -6,8 +6,9 @@
 //                  them with f:<finding_id>
 // The checks are the mechanical ones the server runs on a dry run: the draft and findings match
 // the contract, every cited id exists, each figure is placed once in its own chapter, references
-// resolve, a calc figure has one row per number with ops between them, and the hard length limits
-// hold. With no examples the check is skipped.
+// resolve, figures that draw numbers take them from findings and data questions, a calc figure has
+// one row per number with ops between them and a named result, and the hard length limits hold.
+// With no examples the check is skipped.
 // Usage: node scripts/check-examples.mjs
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -29,6 +30,9 @@ const fail = (m) => problems.push(m);
 const tools = Object.fromEntries(json(join(ROOT, 'contract', 'tools.json')).tools.map((t) => [t.definition.name, t.definition]));
 const answers = json(join(ROOT, 'contract', 'answers.schema.json'));
 const reg = json(join(ROOT, 'registry', 'registry.json'));
+// Figures whose cells are all numbers. Evidence holds quotes and images rather than numbers, so
+// these cells cite findings (f:) or data questions (b:); only calc may also hold a constant.
+const NUMBER_KINDS = new Set(['kpis', 'bars', 'line', 'share', 'change', 'calc']);
 
 // The draft is a full save: one_pager and language are required, the plan fields are left out.
 const draftSchema = structuredClone(tools.save_teardown_report.inputSchema);
@@ -180,15 +184,28 @@ for (const name of folders) {
     seen.add(f.id);
     if (chapterKeys.size && !chapterKeys.has(f.chapter)) fail(`${where}: chapter "${f.chapter}" is not one of the draft's chapters`);
     if ((f.kind === 'data_block') !== Boolean(f.block)) fail(`${where}: "block" goes with kind data_block, and only with it`);
-    if ((f.kind === 'calc') !== Boolean(f.ops)) fail(`${where}: "ops" goes with kind calc, and only with it`);
-    else if (f.kind === 'calc') {
-      // A calc figure is one calculation read left to right: each row is one number, and ops sit
-      // between neighbouring rows, so there is always one more row than ops.
+    for (const field of ['ops', 'result']) {
+      if ((f.kind === 'calc') !== Boolean(f[field])) fail(`${where}: "${field}" goes with kind calc, and only with it`);
+    }
+    (f.rows ?? []).forEach((row, r) => {
+      for (const cell of row.cells ?? []) {
+        if (cell.value !== undefined && f.kind !== 'calc') fail(`${where}: rows[${r}] holds a constant; only calc figures take "value"`);
+        if (!NUMBER_KINDS.has(f.kind)) continue;
+        if (cell.text !== undefined) fail(`${where}: rows[${r}] has a text cell; a ${f.kind} figure shows numbers, and they come through a ref`);
+        if (cell.ref?.startsWith('e')) fail(`${where}: rows[${r}] cites ${cell.ref}, but evidence holds quotes and images, not numbers; cite a finding (f:) or a data question (b:)`);
+      }
+    });
+    if (f.kind === 'calc') {
+      // A calc figure is one calculation read left to right: each row is one number, ops sit between
+      // neighbouring rows, and a row may hold a constant above 0, such as the 12 months of a year, as
+      // long as at least one row cites the dossier.
       const rows = f.rows ?? [];
-      if (rows.length !== f.ops.length + 1) fail(`${where}: a calc figure needs one more row than ops; it has ${rows.length} rows and ${f.ops.length} ops`);
+      if (f.ops && rows.length !== f.ops.length + 1) fail(`${where}: a calc figure needs one more row than ops; it has ${rows.length} rows and ${f.ops.length} ops`);
       rows.forEach((row, r) => {
-        if (row.cells?.length !== 1 || !row.cells[0].ref) fail(`${where}: rows[${r}] of a calc figure must hold exactly one cell, with a ref`);
+        if (row.cells?.length !== 1) fail(`${where}: rows[${r}] of a calc figure must hold exactly one cell`);
+        else if (row.cells[0].value === 0) fail(`${where}: rows[${r}] holds a constant of 0; constants must be above 0`);
       });
+      if (!rows.some((row) => row.cells?.[0]?.ref)) fail(`${where}: a calc figure needs at least one row that cites a finding (f:) or a data question (b:)`);
     }
     const placed = placements.get(f.id) ?? [];
     if (!placed.length) fail(`${where}: not placed; give it a paragraph of its own that holds only [fig:${f.id}]`);

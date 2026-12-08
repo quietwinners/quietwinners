@@ -7,6 +7,7 @@
 const typeOf = (v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v);
 const matchesType = (t, v) => (t === 'integer' ? Number.isInteger(v) : t === 'number' ? typeof v === 'number' && Number.isFinite(v) : typeOf(v) === t);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function validate(schema, value, root = schema, path = '$') {
   if (schema === true || schema === undefined) return [];
@@ -26,8 +27,8 @@ export function validate(schema, value, root = schema, path = '$') {
   if (schema.enum && !schema.enum.some((e) => same(e, value))) out.push(`${path}: must be one of ${schema.enum.map((e) => JSON.stringify(e)).join(', ')}`);
   if ('const' in schema && !same(schema.const, value)) out.push(`${path}: must be ${JSON.stringify(schema.const)}`);
   if (typeof value === 'string') {
-    if (schema.minLength !== undefined && [...value].length < schema.minLength) out.push(`${path}: shorter than ${schema.minLength} characters`);
-    if (schema.maxLength !== undefined && [...value].length > schema.maxLength) out.push(`${path}: longer than ${schema.maxLength} characters`);
+    if (schema.minLength !== undefined && [...value].length < schema.minLength) out.push(`${path}: shorter than ${plural(schema.minLength, 'character')}`);
+    if (schema.maxLength !== undefined && [...value].length > schema.maxLength) out.push(`${path}: longer than ${plural(schema.maxLength, 'character')}`);
     if (schema.pattern !== undefined && !new RegExp(schema.pattern, 'u').test(value)) out.push(`${path}: does not match ${schema.pattern}`);
   }
   if (typeof value === 'number') {
@@ -35,8 +36,8 @@ export function validate(schema, value, root = schema, path = '$') {
     if (schema.maximum !== undefined && value > schema.maximum) out.push(`${path}: above ${schema.maximum}`);
   }
   if (Array.isArray(value)) {
-    if (schema.minItems !== undefined && value.length < schema.minItems) out.push(`${path}: fewer than ${schema.minItems} items`);
-    if (schema.maxItems !== undefined && value.length > schema.maxItems) out.push(`${path}: more than ${schema.maxItems} items`);
+    if (schema.minItems !== undefined && value.length < schema.minItems) out.push(`${path}: fewer than ${plural(schema.minItems, 'item')}`);
+    if (schema.maxItems !== undefined && value.length > schema.maxItems) out.push(`${path}: more than ${plural(schema.maxItems, 'item')}`);
     if (schema.uniqueItems && new Set(value.map((v) => JSON.stringify(v))).size !== value.length) out.push(`${path}: items must be unique`);
     if (schema.items) value.forEach((v, i) => out.push(...validate(schema.items, v, root, `${path}[${i}]`)));
   }

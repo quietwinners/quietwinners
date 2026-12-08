@@ -91,7 +91,12 @@ const checked = (mutate) => {
   return run(dir);
 };
 const section = (s) => s.draft.chapters[0].sections[0];
-// Adds a calc figure (visits a month divided by team size) and places it in the first section.
+// Adds a figure to the draft and places it in the first section.
+const withFigure = (s, figure) => {
+  s.draft.figures.push(figure);
+  section(s).body += `\n\n[fig:${figure.id}]`;
+};
+// Adds a calc figure (visits a month divided by team size).
 const withCalc = (s, change) => {
   const calc = {
     id: 'per-person',
@@ -103,11 +108,13 @@ const withCalc = (s, change) => {
       { label: 'People on the team', cells: [{ ref: 'b:team_data.headcount' }] },
     ],
     ops: ['/'],
+    result: { label: 'Visits a month for each person', unit: 'number' },
   };
   change?.(calc);
-  s.draft.figures.push(calc);
-  section(s).body += '\n\n[fig:per-person]';
+  withFigure(s, calc);
 };
+// Adds a metric card figure whose one cell can be changed.
+const withKpis = (s, cell) => withFigure(s, { id: 'size', chapter: 'demand', kind: 'kpis', title: 'A small site', rows: [{ label: 'Visits a month', cells: [cell] }] });
 
 test('the check is skipped while there are no examples', () => {
   const r = run(copy());
@@ -140,6 +147,29 @@ test('a calc figure passes with two to four rows and one op fewer', () => {
       }
     }));
     assert.equal(r.status, 0, `${extra + 2} rows: ${r.out}`);
+  }
+});
+
+test('a calc figure passes with a constant beside a number from the dossier', () => {
+  const r = checked((s) => withCalc(s, (c) => {
+    c.rows = [
+      { label: 'Visits a month', cells: [{ ref: 'b:traffic.visits' }] },
+      { label: 'Months in a year', cells: [{ value: 12 }] },
+    ];
+    c.ops = ['*'];
+    c.result = { label: 'Visits a year', unit: 'number' };
+  }));
+  assert.equal(r.status, 0, r.out);
+});
+
+test('number figures pass with findings and data questions, and table cells still take quotes', () => {
+  for (const [name, mutate] of [
+    ['a metric from a data question', (s) => withKpis(s, { ref: 'b:traffic.visits' })],
+    ['a metric from a finding', (s) => withKpis(s, { ref: 'f:pricing-plans' })],
+    ['a quote in a table cell', (s) => { s.draft.figures[0].rows[0].cells[0] = { ref: 'e1' }; }],
+  ]) {
+    const r = checked(mutate);
+    assert.equal(r.status, 0, `${name}: ${r.out}`);
   }
 });
 
@@ -177,7 +207,7 @@ for (const [name, mutate, pattern] of [
   ['a figure that is never placed', (s) => { section(s).body = section(s).body.replace('\n\n[fig:voices]', ''); }, /\(voices\): not placed/],
   ['a calc figure without ops', (s) => withCalc(s, (c) => { delete c.ops; }), /\(per-person\): "ops" goes with kind calc, and only with it/],
   ['ops on a figure that is not calc', (s) => { s.draft.figures[0].ops = ['+']; }, /\(plans\): "ops" goes with kind calc, and only with it/],
-  ['a calc figure with an empty ops list', (s) => withCalc(s, (c) => { c.ops = []; }), /ops: fewer than 1 item/],
+  ['a calc figure with an empty ops list', (s) => withCalc(s, (c) => { c.ops = []; }), /ops: fewer than 1 item$/m],
   ['a calc figure with four ops', (s) => withCalc(s, (c) => {
     for (let i = 0; i < 3; i += 1) {
       c.rows.push({ label: `Factor ${i + 1}`, cells: [{ ref: 'b:traffic.visits' }] });
@@ -185,8 +215,20 @@ for (const [name, mutate, pattern] of [
     }
   }), /ops: more than 3 items/],
   ['a calc figure with as many rows as ops', (s) => withCalc(s, (c) => { c.ops.push('+'); }), /needs one more row than ops; it has 2 rows and 2 ops/],
-  ['a calc row with a text cell', (s) => withCalc(s, (c) => { c.rows[1].cells = [{ text: 'Team' }]; }), /rows\[1\] of a calc figure must hold exactly one cell, with a ref/],
-  ['a calc row with two cells', (s) => withCalc(s, (c) => { c.rows[0].cells.push({ ref: 'b:traffic.visits' }); }), /rows\[0\] of a calc figure must hold exactly one cell, with a ref/],
+  ['a calc row with a text cell', (s) => withCalc(s, (c) => { c.rows[1].cells = [{ text: 'Team' }]; }), /rows\[1\] has a text cell; a calc figure shows numbers/],
+  ['a calc row with two cells', (s) => withCalc(s, (c) => { c.rows[0].cells.push({ ref: 'b:traffic.visits' }); }), /rows\[0\] of a calc figure must hold exactly one cell$/m],
+  ['a calc figure without a result', (s) => withCalc(s, (c) => { delete c.result; }), /\(per-person\): "result" goes with kind calc, and only with it/],
+  ['a result on a figure that is not calc', (s) => { s.draft.figures[0].result = { label: 'Price', unit: 'currency_amount' }; }, /\(plans\): "result" goes with kind calc, and only with it/],
+  ['a calc result in a unit reports do not use', (s) => withCalc(s, (c) => { c.result.unit = 'weeks'; }), /result\.unit: must be one of/],
+  ['a calc result without a label', (s) => withCalc(s, (c) => { delete c.result.label; }), /result: missing "label"/],
+  ['a constant of zero', (s) => withCalc(s, (c) => { c.rows[1].cells = [{ value: 0 }]; }), /rows\[1\] holds a constant of 0; constants must be above 0/],
+  ['a negative constant', (s) => withCalc(s, (c) => { c.rows[1].cells = [{ value: -12 }]; }), /value: below 0/],
+  ['a calc figure made only of constants', (s) => withCalc(s, (c) => { c.rows = [{ label: 'Days', cells: [{ value: 7 }] }, { label: 'Weeks', cells: [{ value: 52 }] }]; }), /needs at least one row that cites a finding \(f:\) or a data question \(b:\)/],
+  ['a constant outside a calc figure', (s) => { s.draft.figures[0].rows[0].cells[1] = { value: 12 }; }, /\(plans\): rows\[0\] holds a constant; only calc figures take "value"/],
+  ['evidence as a number', (s) => withKpis(s, { ref: 'e1' }), /\(size\): rows\[0\] cites e1, but evidence holds quotes and images, not numbers/],
+  ['evidence in a calc figure', (s) => withCalc(s, (c) => { c.rows[1].cells = [{ ref: 'e1' }]; }), /\(per-person\): rows\[1\] cites e1, but evidence holds quotes and images/],
+  ['text in a number figure', (s) => withKpis(s, { text: 'Many' }), /\(size\): rows\[0\] has a text cell; a kpis figure shows numbers/],
+  ['a cell with both a ref and a constant', (s) => withCalc(s, (c) => { c.rows[1].cells = [{ ref: 'b:team_data.headcount', value: 3 }]; }), /allows at most 1 field\(s\)/],
   ['a figure placed in another chapter', (s) => {
     section(s).body = section(s).body.replace('\n\n[fig:plans]', '');
     s.draft.chapters.push({ key: 'growth', title: 'Growth', sections: [{ heading: 'Search leads', body: 'Search brings visits [e1].\n\n[fig:plans]' }] });

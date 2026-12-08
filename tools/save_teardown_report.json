@@ -87,7 +87,8 @@
                       "type": "object",
                       "properties": {
                         "ref": { "type": "string", "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$" },
-                        "text": { "type": "string", "minLength": 1, "maxLength": 200}
+                        "text": { "type": "string", "minLength": 1, "maxLength": 200},
+                        "value": { "type": "number", "minimum": 0}
                       },
                       "minProperties": 1,
                       "maxProperties": 1,
@@ -104,6 +105,36 @@
             },
             "relation": { "type": "string", "enum": ["claim_vs_record", "promise_vs_terms", "for_vs_against", "can_vs_cannot", "option_vs_option"] },
             "ops": { "type": "array", "minItems": 1, "maxItems": 3, "items": { "type": "string", "enum": ["+", "-", "*", "/"] } },
+            "result": {
+              "type": "object",
+              "properties": {
+                "label": { "type": "string", "minLength": 1, "maxLength": 80},
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "number",
+                    "people",
+                    "visits_per_month",
+                    "percent",
+                    "percentage_points",
+                    "multiple",
+                    "milliseconds",
+                    "seconds",
+                    "minutes",
+                    "hours",
+                    "days",
+                    "months",
+                    "years",
+                    "age",
+                    "megabytes",
+                    "gigabytes",
+                    "currency_amount"
+                  ]
+                }
+              },
+              "required": ["label", "unit"],
+              "additionalProperties": false
+            },
             "refs": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$" } }
           },
           "required": ["id", "chapter", "kind", "title"],

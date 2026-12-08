@@ -144,6 +144,10 @@ Dossier reference for numeric or server-backed values: evidence id (such as e12)
 
 Non-numeric text label for a cell (never write numbers here—use `ref` for all numeric values). Omit when `ref` is set.
 
+### figures[].rows[].cells[].value
+
+Constant number for a `calc` row only (such as 12 for the months in a year), greater than 0; say what it is in the row `label`. Every other number comes through `ref`, and at least one `calc` row must use `ref`. Omit when `ref` or `text` is set.
+
 ### figures[].rows[].verdict
 
 Optional outcome badge for a `table` row: `strong` (effective), `partial` (partially effective), `weak`, `none` (ineffective), `stopped` (discontinued), or `not_tried`.
@@ -163,6 +167,18 @@ Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise
 ### figures[].ops
 
 Arithmetic operators between consecutive `rows` in a `calc` figure (`+`, `-`, `*`, `/`), evaluated left to right. Omit for other kinds.
+
+### figures[].result
+
+Required for `calc` figures and omitted for every other kind: names the number the calculation produces and its unit. The server computes the value from `rows` and `ops`.
+
+### figures[].result.label
+
+What the computed number is, written for the reader in the report language (such as "Visits a year").
+
+### figures[].result.unit
+
+Unit of the computed number: `number` for plain counts, `percent` for a share, `currency_amount` for money (the currency comes from the inputs), or the time, size or traffic unit that fits.
 
 ### figures[].refs
 

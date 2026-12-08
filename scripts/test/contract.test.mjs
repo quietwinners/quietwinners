@@ -131,6 +131,12 @@ test('save_teardown_report can refuse a plan that was never accepted and say its
   assert.ok(json(join(ROOT, 'tools', 'messages.json')).errors.PLAN_CLOSED.data.plan_status, 'PLAN_CLOSED does not carry plan_status');
 });
 
+test('the tool reference writes a count of one in the singular', () => {
+  const reference = readFileSync(join(ROOT, 'docs', 'tools.md'), 'utf8');
+  assert.doesNotMatch(reference, /\b1 (items|characters)\b/);
+  assert.match(reference, /at least 1 item;/);
+});
+
 test('every tool can answer with the general internal error', () => {
   const index = json(join(ROOT, 'tools', 'index.json'));
   for (const name of index.tools) {

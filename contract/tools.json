@@ -5500,6 +5500,11 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 200
+                              },
+                              "value": {
+                                "description": "Constant number for a `calc` row only (such as 12 for the months in a year), greater than 0; say what it is in the row `label`. Every other number comes through `ref`, and at least one `calc` row must use `ref`. Omit when `ref` or `text` is set.",
+                                "type": "number",
+                                "minimum": 0
                               }
                             },
                             "minProperties": 1,
@@ -5570,6 +5575,46 @@
                         "/"
                       ]
                     }
+                  },
+                  "result": {
+                    "description": "Required for `calc` figures and omitted for every other kind: names the number the calculation produces and its unit. The server computes the value from `rows` and `ops`.",
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "description": "What the computed number is, written for the reader in the report language (such as \"Visits a year\").",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "unit": {
+                        "description": "Unit of the computed number: `number` for plain counts, `percent` for a share, `currency_amount` for money (the currency comes from the inputs), or the time, size or traffic unit that fits.",
+                        "type": "string",
+                        "enum": [
+                          "number",
+                          "people",
+                          "visits_per_month",
+                          "percent",
+                          "percentage_points",
+                          "multiple",
+                          "milliseconds",
+                          "seconds",
+                          "minutes",
+                          "hours",
+                          "days",
+                          "months",
+                          "years",
+                          "age",
+                          "megabytes",
+                          "gigabytes",
+                          "currency_amount"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "unit"
+                    ],
+                    "additionalProperties": false
                   },
                   "refs": {
                     "description": "Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures—referencing quotes, screenshots queued via `record_findings`, or media collected with automatic data. List-valued data questions can only be placed on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.",
