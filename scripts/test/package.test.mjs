@@ -1,0 +1,153 @@
+// Tests for scripts/check-package.mjs, the check of the npm package: what the package may carry,
+// how a project imports it, and the stricter check npm publish runs first.
+// Run with: node --test scripts/test/*.test.mjs
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// A git hook exports GIT_DIR, GIT_INDEX_FILE and friends; child processes get them removed, as in
+// contract.test.mjs.
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+const made = [];
+after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+const temp = (prefix) => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  made.push(dir);
+  return dir;
+};
+function copyRepo() {
+  const dir = temp('package-test-');
+  for (const part of ['contract', 'registry', 'scripts', 'package.json', 'README.md', 'LICENSE']) cpSync(join(ROOT, part), join(dir, part), { recursive: true });
+  return dir;
+}
+const check = (dir, args = [], env = ENV) => spawnSync(process.execPath, [join(dir, 'scripts', 'check-package.mjs'), ...args], { cwd: dir, encoding: 'utf8', env });
+const out = (r) => `${r.stdout}\n${r.stderr}`;
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
+function edit(path, change) {
+  const data = json(path);
+  change(data);
+  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`);
+}
+const sha256 = (buf) => `sha256:${createHash('sha256').update(buf).digest('hex')}`;
+const gitIn = (dir) => (...args) =>
+  execFileSync('git', ['-C', dir, '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'ignore', env: ENV });
+
+test('the package version, "files" and "exports" follow the contract', () => {
+  const pkg = json(join(ROOT, 'package.json'));
+  const manifest = json(join(ROOT, 'contract', 'manifest.json'));
+  const contract = [...Object.keys(manifest.files), 'contract/manifest.json'].sort();
+  assert.equal(pkg.version, manifest.interface_version);
+  assert.equal(pkg.version, manifest.registry_version);
+  assert.deepEqual([...pkg.files].sort(), contract);
+  assert.deepEqual(pkg.exports, Object.fromEntries([...contract, 'package.json'].map((p) => [`./${p}`, `./${p}`])));
+  // The check npm publish runs first.
+  assert.match(pkg.scripts.prepublishOnly, /check-package\.mjs --release/);
+});
+
+test('a version that is not the contract version fails before anything is packed', () => {
+  const dir = copyRepo();
+  edit(join(dir, 'package.json'), (p) => {
+    p.version = '0.1.0';
+  });
+  const r = check(dir);
+  assert.equal(r.status, 1, out(r));
+  assert.match(out(r), /package\.json has version 0\.1\.0, but the contract is interface \d+\.\d+\.\d+ and registry \d+\.\d+\.\d+/);
+});
+
+test('"files" and "exports" cannot reach past the contract', () => {
+  const cases = [
+    [(p) => p.files.push('docs/tools.md'), /"files" in package\.json lists docs\/tools\.md, which is not a contract file/],
+    [(p) => p.files.splice(p.files.indexOf('contract/snapshots.json'), 1), /"files" in package\.json leaves out the contract file contract\/snapshots\.json/],
+    [(p) => (p.exports['.'] = './contract/tools.json'), /"exports" in package\.json exports \., which is not a contract file/],
+    [(p) => delete p.exports['./registry/registry.json'], /"exports" in package\.json has no entry for \.\/registry\/registry\.json/],
+    [(p) => (p.exports['./contract/tools.json'] = './contract/answers.schema.json'), /maps \.\/contract\/tools\.json to "\.\/contract\/answers\.schema\.json"/],
+  ];
+  for (const [change, message] of cases) {
+    const dir = copyRepo();
+    edit(join(dir, 'package.json'), change);
+    const r = check(dir);
+    assert.equal(r.status, 1, out(r));
+    assert.match(out(r), message);
+  }
+});
+
+test('a file npm adds on its own, or a contract file that does not match the manifest, fails', () => {
+  const withMain = copyRepo();
+  edit(join(withMain, 'package.json'), (p) => {
+    p.main = 'index.js';
+  });
+  writeFileSync(join(withMain, 'index.js'), 'export {};\n');
+  const main = check(withMain);
+  assert.equal(main.status, 1, out(main));
+  assert.match(out(main), /npm also packs index\.js, which "files" does not list/);
+
+  const changed = copyRepo();
+  writeFileSync(join(changed, 'contract', 'snapshots.json'), `${readFileSync(join(changed, 'contract', 'snapshots.json'), 'utf8')}\n`);
+  const hash = check(changed);
+  assert.equal(hash.status, 1, out(hash));
+  assert.match(out(hash), /contract\/snapshots\.json in the package does not match its hash in contract\/manifest\.json/);
+});
+
+test('the release check wants the tag of the version, the same contract files and a clean tree', () => {
+  const repo = copyRepo();
+  const git = gitIn(repo);
+  const tag = `contract-v${json(join(repo, 'package.json')).version}`;
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-q', '-m', 'release');
+  git('tag', tag);
+
+  // npm publish runs the check inside a git hook's environment at worst, and exports
+  // npm_config_dry_run under --dry-run; the check must still look at its own repository and
+  // really pack and install.
+  const other = temp('package-other-');
+  gitIn(other)('init', '-q');
+  const index = join(other, '.git', 'index');
+  writeFileSync(index, 'not a real index\n');
+  const config = readFileSync(join(other, '.git', 'config'), 'utf8');
+  const hookEnv = { ...ENV, GIT_DIR: join(other, '.git'), GIT_INDEX_FILE: index, GIT_WORK_TREE: other, npm_config_dry_run: 'true' };
+  const ready = check(repo, ['--release'], hookEnv);
+  assert.equal(ready.status, 0, out(ready));
+  assert.ok(ready.stdout.includes(`The contract files are the same as at tag ${tag}.`), out(ready));
+  assert.equal(readFileSync(index, 'utf8'), 'not a real index\n');
+  assert.equal(readFileSync(join(other, '.git', 'config'), 'utf8'), config);
+
+  writeFileSync(join(repo, 'README.md'), 'Edited after the release.\n');
+  const dirty = check(repo, ['--release']);
+  assert.equal(dirty.status, 1, out(dirty));
+  assert.match(out(dirty), /These files go into the package but have uncommitted changes:\n M README\.md/);
+  git('checkout', '--', 'README.md');
+
+  // A wording change under the released version number: everyday checks pass and say so, the
+  // release check refuses.
+  const snapshots = join(repo, 'contract', 'snapshots.json');
+  writeFileSync(snapshots, `${readFileSync(snapshots, 'utf8')}\n`);
+  edit(join(repo, 'contract', 'manifest.json'), (m) => {
+    m.files['contract/snapshots.json'] = sha256(readFileSync(snapshots));
+  });
+  git('commit', '-q', '-am', 'change the contract');
+  const everyday = check(repo);
+  assert.equal(everyday.status, 0, out(everyday));
+  assert.ok(everyday.stdout.includes(`The contract has changed since tag ${tag} (contract/snapshots.json, contract/manifest.json)`), out(everyday));
+  const changed = check(repo, ['--release']);
+  assert.equal(changed.status, 1, out(changed));
+  assert.ok(out(changed).includes(`contract/snapshots.json is not the same as at tag ${tag}`), out(changed));
+
+  git('tag', '-d', tag);
+  const untagged = check(repo, ['--release']);
+  assert.equal(untagged.status, 1, out(untagged));
+  assert.ok(out(untagged).includes(`There is no tag ${tag}`), out(untagged));
+});
+
+test('the release check cannot run outside a git checkout', () => {
+  const dir = copyRepo();
+  const r = check(dir, ['--release']);
+  assert.equal(r.status, 2, out(r));
+  assert.match(out(r), /is not a git checkout/);
+});

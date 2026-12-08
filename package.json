@@ -1,14 +1,55 @@
 {
   "name": "quietwinners",
+  "version": "1.0.1",
   "private": true,
+  "description": "Question registry, MCP tool definitions and answer schemas for building against the Quiet Winners MCP server.",
+  "keywords": [
+    "mcp",
+    "json-schema",
+    "registry",
+    "teardown",
+    "website-research"
+  ],
+  "homepage": "https://github.com/quietwinners/quietwinners#readme",
+  "bugs": {
+    "url": "https://github.com/quietwinners/quietwinners/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/quietwinners/quietwinners.git"
+  },
+  "license": "AGPL-3.0",
+  "author": {
+    "name": "Quiet Winners",
+    "url": "https://quietwinners.com"
+  },
   "type": "module",
+  "exports": {
+    "./registry/registry.json": "./registry/registry.json",
+    "./contract/tools.json": "./contract/tools.json",
+    "./contract/snapshots.json": "./contract/snapshots.json",
+    "./contract/answers.schema.json": "./contract/answers.schema.json",
+    "./contract/manifest.json": "./contract/manifest.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "registry/registry.json",
+    "contract/tools.json",
+    "contract/snapshots.json",
+    "contract/answers.schema.json",
+    "contract/manifest.json"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
   "scripts": {
-    "check": "node scripts/check-english.mjs && node scripts/check-registry.mjs --snapshots-check contract/snapshots.json && node scripts/check-tools.mjs && node scripts/check-skills.mjs && node scripts/build-tools.mjs --check && node scripts/build-schemas.mjs --check && node scripts/build-install.mjs --check && node scripts/check-examples.mjs && node --test scripts/test/*.test.mjs",
+    "check": "node scripts/check-english.mjs && node scripts/check-registry.mjs --snapshots-check contract/snapshots.json && node scripts/check-tools.mjs && node scripts/check-skills.mjs && node scripts/build-tools.mjs --check && node scripts/build-schemas.mjs --check && node scripts/build-install.mjs --check && node scripts/check-examples.mjs && node scripts/check-package.mjs && node --test scripts/test/*.test.mjs",
     "report": "node scripts/check-registry.mjs --write docs/registry-report.md",
     "build": "node scripts/build-tools.mjs && node scripts/check-registry.mjs --snapshots contract/snapshots.json && node scripts/build-schemas.mjs && node scripts/build-install.mjs",
     "scaffold-text": "node scripts/build-tools.mjs --scaffold",
     "check-text": "node scripts/check-tools.mjs --missing && node scripts/check-skills.mjs --missing",
-    "test": "node --test scripts/test/*.test.mjs"
+    "test": "node --test scripts/test/*.test.mjs",
+    "prepublishOnly": "npm run check && node scripts/check-package.mjs --release"
   },
   "engines": {
     "node": ">=22"
