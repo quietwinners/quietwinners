@@ -138,7 +138,7 @@ Ordered cells for this row; each cell sets exactly one of `ref` (finding, data q
 
 ### figures[].rows[].cells[].ref
 
-Dossier reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding ids (`f:finding_id`) or data questions (`b:<question id>` or `b:<question id>.<field>`, using registry field names); list-valued data questions cannot go in a cell `ref` and must go in figure-level `refs` to expand into rows. Evidence ids (such as e12) go in cells only to cite verbatim quotes in `table`, `bull_bear`, or `probe_log` figures.
+Knowledge base reference for a cell. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding ids (`f:finding_id`) or data questions (`b:<question id>` or `b:<question id>.<field>`, using registry field names); list-valued data questions cannot go in a cell `ref` and must go in figure-level `refs` to expand into rows. Evidence ids (such as e12) go in cells only to cite verbatim quotes in `table`, `bull_bear`, or `probe_log` figures.
 
 ### figures[].rows[].cells[].text
 
@@ -186,4 +186,4 @@ Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verba
 
 ### include_scorecard
 
-Set to true to render the five-dimension scorecard from the `scores` findings stored in the dossier. Omit or leave false if no scorecard was evaluated.
+Set to true to render the five-dimension scorecard from the `scores` findings stored in the knowledge base. Omit or leave false if no scorecard was evaluated.

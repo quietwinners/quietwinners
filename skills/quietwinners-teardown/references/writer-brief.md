@@ -17,7 +17,7 @@ For the main agent: fill every `{placeholder}` once all research and judgments a
 - Views to cover: {views}
 - Save key: `{idempotency_key}`
 
-Draft a reader-ready teardown report for `{site}` in `{language}` covering `{views}` strictly from the dossier, validate and save it with `save_teardown_report`, and return the **My Teardowns** link.
+Draft a reader-ready teardown report for `{site}` in `{language}` covering `{views}` strictly from the knowledge base, validate and save it with `save_teardown_report`, and return the **My Teardowns** link.
 
 ## Read first
 
@@ -27,10 +27,10 @@ Read the writing method in full before planning figures or drafting prose. It se
 
 ## Step 1: check gaps and settle figures
 
-1. Call `get_site_dossier` (`site`, `plan_id`, `views`, default `detail` `gaps`) to inspect `coverage.missing`. Recorded `not_found` findings are not gaps.
+1. Call `get_site_knowledge_base` (`site`, `plan_id`, `views`, default `detail` `gaps`) to inspect `coverage.missing`. Recorded `not_found` findings are not gaps.
    - If fillable research or host-judgment questions for `{views}` are missing, **stop before drafting prose** and return only those missing question IDs to the main agent so it can resolve them and re-dispatch you with the same `{idempotency_key}`.
    - If only unfillable gaps remain (failed `auto_data`, unrunnable judgments, or admission gaps), do not stop: where a gap changes a conclusion, note it briefly in reader terms per `writing.md` Rules 3 and 5 ("X is currently unknown", never process notes like "data failed to fetch") and continue (they stay in `coverage.missing` and appear in `dry_run` `warnings`).
-2. Fetch findings one view at a time via `get_site_dossier` (`site`, `plan_id`, `views`, `detail` `findings`), paginating with `cursor` until `next_cursor` is `null`.
+2. Fetch findings one view at a time via `get_site_knowledge_base` (`site`, `plan_id`, `views`, `detail` `findings`), paginating with `cursor` until `next_cursor` is `null`.
 3. For `quick`, skip figures and move straight to Step 2 with `one_pager` only.
 4. For all other modes, plan every figure upfront (`id`, `chapter`, `kind`, conclusion-style `title`, columns/rows, optional `takeaway`) per `writing.md`: use `data_block` only when required `auto_data` questions are `ok`; use `f:` / `b:` refs in numeric figures (plus positive `value` constants, `ops`, and `result` for `calc`; lists in figure-level `refs`), `e12` in cells only for quotes in `table`/`bull_bear`/`probe_log`, and `text` only for labels.
 5. Call `save_teardown_report` (`dry_run` `true`, `figures` only), read `checked.figures` (`shows`), and keep figures fixed while drafting.
@@ -40,8 +40,8 @@ Read the writing method in full before planning figures or drafting prose. It se
 Draft `one_pager` and in-scope chapters directly in `{language}` around the locked figures per `writing.md` (never draft in English and translate):
 
 - Submit `one_pager` plus deeply researched chapters for `find-a-direction` and `focus`-only plans (writing only sections backed by conclusions); pass `include_scorecard` `true` for `full`.
-- Cite `[e12]` / `[e12, e15]` on every factual sentence in chapters and the five `one_pager` fields (no citations in `headline`, no `[fig:...]` in `one_pager`), and match prose numbers against the dossier yourself (not server-checked in this version).
-- Place each figure once on a standalone `[fig:id]` paragraph inside its `figures[].chapter`, explain what figures do not show, and never add facts outside the dossier.
+- Cite `[e12]` / `[e12, e15]` on every factual sentence in chapters and the five `one_pager` fields (no citations in `headline`, no `[fig:...]` in `one_pager`), and match prose numbers against the knowledge base yourself (not server-checked in this version).
+- Place each figure once on a standalone `[fig:id]` paragraph inside its `figures[].chapter`, explain what figures do not show, and never add facts outside the knowledge base.
 
 ## Step 3: check and save
 
@@ -53,7 +53,7 @@ Present browser hands-on findings in words via a `probe_log` figure; never attac
 
 ## Tools you may use
 
-- `get_site_dossier`: read coverage gaps (`detail` `gaps`), `auto_data` statuses, and recorded findings (`detail` `findings`) one view at a time.
+- `get_site_knowledge_base`: read coverage gaps (`detail` `gaps`), `auto_data` statuses, and recorded findings (`detail` `findings`) one view at a time.
 - `save_teardown_report`: run figures-only dry run, full dry run, and final save.
 - `get_task_result`: retrieve a `pending` `save_teardown_report` call after waiting `retry_after_seconds`.
 

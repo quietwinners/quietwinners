@@ -23,7 +23,7 @@ Reusing one `evidence_id` across unrelated findings or sub-items leaves the extr
 - **Good (illustrative):** Cite `e4` only for the `$19/month` tier; register separate quotes from billing terms (`e5`) and a user review (`e6`) for refunds and sentiment.
 
 ### Citing a lookalike site or an unrelated old domain
-Shared brand words and recycled domains are common; evidence from another entity contaminates the dossier.
+Shared brand words and recycled domains are common; evidence from another entity contaminates the knowledge base.
 
 - **Bad (illustrative):** While researching `example.com` (an invoicing app), cite a 2018 press release for `"Example Labs"` (a hardware startup at `example-labs.example`) under `team.funding`.
 - **Good (illustrative):** Verify product, founders, and domain ownership match `example.com` before recording; discard lookalikes.
@@ -92,7 +92,7 @@ Anchor summary claims in findings to the exact slice inspected rather than gener
 Running `run_site_judgment` or a host judgment early fails (`JUDGMENT_INPUTS_MISSING`) or yields shallow guesses.
 
 - **Bad (illustrative):** Record `top_dependency.fact` after reading only the homepage, before `traffic.channels` and `deps.*` exist.
-- **Good (illustrative):** Check `get_site_dossier` (`detail` `findings`) to confirm `traffic.channels` and `deps.*` are recorded, then record `top_dependency.fact` citing those evidence IDs.
+- **Good (illustrative):** Check `get_site_knowledge_base` (`detail` `findings`) to confirm `traffic.channels` and `deps.*` are recorded, then record `top_dependency.fact` citing those evidence IDs.
 
 ### Relying on one source for a multi-factor judgment
 Multi-factor judgments must weigh every required input in [judgment.md](judgment.md), not cherry-pick one convenient finding.
@@ -108,20 +108,20 @@ Marking a direction `open` without completing all three `directions.check` sub-i
 
 ## Drafts
 
-### Introducing facts absent from the dossier
-Every factual claim in a draft (outside timeless common knowledge) must come from recorded dossier evidence.
+### Introducing facts absent from the knowledge base
+Every factual claim in a draft (outside timeless common knowledge) must come from recorded knowledge base evidence.
 
 - **Bad (illustrative):** Add `"example.com raised a $2M seed round in 2025"` from memory when `team.funding` is `not_found`.
 - **Good (illustrative):** Omit the unrecorded claim and report the gap to the main agent if a follow-up check is needed.
 
-### Writing raw numbers inside figure cells instead of dossier references
-The server resolves numeric values and badges from dossier references; raw numbers in `text` break grounding. Embed full panels with `data_block`. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding (`f:finding_id`) or data question (`b:<question id>` or `b:<question id>.<field>`) refs (list-valued data questions go on figure-level `refs`), plus positive constant `value` cells (> 0) on `calc` rows (at least one `ref` row, with `ops` and `result`). Use evidence IDs (`e12`) in cells only to cite verbatim quotes in `table`, `bull_bear`, or `probe_log` figures.
+### Writing raw numbers inside figure cells instead of knowledge base references
+The server resolves numeric values and badges from knowledge base references; raw numbers in `text` break grounding. Embed full panels with `data_block`. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding (`f:finding_id`) or data question (`b:<question id>` or `b:<question id>.<field>`) refs (list-valued data questions go on figure-level `refs`), plus positive constant `value` cells (> 0) on `calc` rows (at least one `ref` row, with `ops` and `result`). Use evidence IDs (`e12`) in cells only to cite verbatim quotes in `table`, `bull_bear`, or `probe_log` figures.
 
 - **Bad (illustrative):** Cell uses `{ "text": "$19/mo" }` or `{ "text": "142,000" }`, puts `{ "ref": "e4" }` in a numeric chart cell, or puts `{ "value": 12 }` in a non-`calc` figure.
 - **Good (illustrative):** Numeric cells use `{ "ref": "f:pricing_plans_1" }` or `{ "ref": "b:traffic.visits" }` (with `{ "value": 12 }` allowed only for constants in `calc` rows); evidence IDs like `{ "ref": "e4" }` go only in quote cells of `table`, `bull_bear`, or `probe_log`, keeping `text` strictly for non-numeric labels like `"Pro (Monthly)"`.
 
 ### Using topic labels or unverified numbers in figure titles
-Figure titles should state the takeaway, not a generic topic, without embedding raw numbers (figure titles are not number-checked against the dossier).
+Figure titles should state the takeaway, not a generic topic, without embedding raw numbers (figure titles are not number-checked against the knowledge base).
 
 - **Bad (illustrative):** `title: "Traffic channel mix"` or `title: "Organic search brings 62% of monthly visits"`
 - **Good (illustrative):** `title: "Organic search brings most monthly visits"`

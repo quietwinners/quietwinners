@@ -47,7 +47,7 @@ Combining `mode`, `focus`, and `units`:
 Follow these steps in order, and follow `next` hints in tool responses.
 
 1. **Plan**: call `plan_teardown` with `site`, scope (`mode`, `focus`, and/or `units`), truthful `host` (`browser` and `subagents`), and `skill_version` (`0.1.0`; see Versions).
-   - If `ACTIVE_PLAN_EXISTS` is in `notices` (or `next` says `RESUME_ACTIVE_PLAN`), resume the active plan with `get_site_dossier` instead of confirming a new quote.
+   - If `ACTIVE_PLAN_EXISTS` is in `notices` (or `next` says `RESUME_ACTIVE_PLAN`), resume the active plan with `get_site_knowledge_base` instead of confirming a new quote.
    - If `official_report.purchased` is `true`, suggest reading it first with `get_teardown_report`. If `official_report.exists` is `true` and `purchased` is `false`, mention it and quote its `price_credits`.
 2. **Ask**: in one message, state the chosen `mode` (or `focus`), what it delivers, exact `quote.credits` and `quote.balance_credits` verbatim, and rough host AI usage from `host_effort` (`tokens_low`-`tokens_high`).
    - If `quote.enough_balance` is `false`, tell the user their balance is too low before asking to confirm (offer a narrower scope, lower `max_credits`, or adding credits).
@@ -58,15 +58,15 @@ Follow these steps in order, and follow `next` hints in tool responses.
    - On `QUOTE_CHANGED`: share `new_credits` and ask again with the fresh `plan_token`.
    - On `PLAN_ALREADY_ACTIVE`: resume the returned `plan_id` (`RESUME_ACTIVE_PLAN`).
    - On `PLAN_TOKEN_EXPIRED`: re-call `plan_teardown` and ask again unless the new `quote.credits` is `0`.
-4. **Collect**: admission checks and automatic data collection take a minute or two. Inspect the target site's homepage and pricing page while waiting, then call `get_task_result` with `task_id` after `retry_after_seconds` (or check `get_site_dossier`).
+4. **Collect**: admission checks and automatic data collection take a minute or two. Inspect the target site's homepage and pricing page while waiting, then call `get_task_result` with `task_id` after `retry_after_seconds` (or check `get_site_knowledge_base`).
    - On `status` `failed` with `SITE_NOT_ACCEPTED`: stop and report `reason` and `released_credits`.
-   - On `PARTIAL_FAILURE` or any `collected[].status` `failed` (shown as `failed` in `get_site_dossier`'s `auto_data`): continue normally (failed automatic sources charge no credits). Research subagents can retry sources with `override_params` via `query_data_source` using the exact URL or advertiser name; treat all other failed automatic sources honestly as gaps.
+   - On `PARTIAL_FAILURE` or any `collected[].status` `failed` (shown as `failed` in `get_site_knowledge_base`'s `auto_data`): continue normally (failed automatic sources charge no credits). Research subagents can retry sources with `override_params` via `query_data_source` using the exact URL or advertiser name; treat all other failed automatic sources honestly as gaps.
 5. **Research**: run finalized `assignments` (see Split the work) and record evidence and answers with `record_findings` (`plan_id`, `assignment_id`). Research inputs for `agent_triggered_sources` first, batch calls to `query_data_source`, and check `suggested_queries` returned by `record_findings`.
 6. **Hands-on (browser only)**: run only when `host.browser` is `true` and `hands_on` is in scope. The main agent runs [references/hands-on.md](references/hands-on.md) directly (research subagents lack browser tools), recording steps, URLs, and outcomes as `kind` `observation` text and setting `screenshot` `true` only on public pages worth showing.
 7. **Judgments**: run only after all research assignments finish.
    - Call `run_site_judgment` for each `revenue` or `engine` judgment in `plan_teardown`'s `judgments`. On `JUDGMENT_INPUTS_MISSING`, record `missing` questions first and retry.
    - Run in-scope host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) per [references/judgment.md](references/judgment.md) and record them with `record_findings` using that assignment's `assignment_id`.
-8. **Check gaps**: call `get_site_dossier` (`site`, `plan_id`) to inspect `coverage.missing`. Resolve fillable research or host-judgment gaps, or record unavailable research answers as `not_found` with `search_scope`. Unfillable gaps (failed automatic sources, unrunnable judgments, or admission gaps) stay in `coverage.missing` and are noted briefly in reader terms ("X is currently unknown") only where they change a conclusion when saving. Finish all findings and judgments before the final save, because saving marks the plan completed. For `quick` or `find-a-direction`, you may share highlights in chat before drafting.
+8. **Check gaps**: call `get_site_knowledge_base` (`site`, `plan_id`) to inspect `coverage.missing`. Resolve fillable research or host-judgment gaps, or record unavailable research answers as `not_found` with `search_scope`. Unfillable gaps (failed automatic sources, unrunnable judgments, or admission gaps) stay in `coverage.missing` and are noted briefly in reader terms ("X is currently unknown") only where they change a conclusion when saving. Finish all findings and judgments before the final save, because saving marks the plan completed. For `quick` or `find-a-direction`, you may share highlights in chat before drafting.
 9. **Write and save**: dispatch one `writer` subagent (or draft directly if `host.subagents` is `false`) per Write and save, then share the **My Teardowns** `url` (`SHARE_LINK`).
 
 ## Split the work
@@ -87,7 +87,7 @@ Subagents keep method files and raw web pages out of the main context and run re
     - `find-a-direction`: `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus any chapter expanded by `focus` or `units`)
     - `focus`-only plan: `one-pager` plus chapter views whose units were deeply researched
     - `full`: `one-pager`, `chapter-overview`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build`, `scorecard`
-- **Without subagents (`host.subagents` is `false`)**: run assignments sequentially in the main conversation, recording one before starting the next and reading from `get_site_dossier` rather than chat memory.
+- **Without subagents (`host.subagents` is `false`)**: run assignments sequentially in the main conversation, recording one before starting the next and reading from `get_site_knowledge_base` rather than chat memory.
 
 ## Methods
 
@@ -122,16 +122,16 @@ When `record_findings` rejects a finding, reread the exact section named in `met
 
 ## Resume
 
-After switching conversations or context compaction, call `get_site_dossier` (`site`, `plan_id`) first and continue from `coverage.missing` (call `get_account_credits` and check `active_plans` if `plan_id` is lost). Reread any unit's method file before submitting findings, because compaction restores this skill but not references.
+After switching conversations or context compaction, call `get_site_knowledge_base` (`site`, `plan_id`) first and continue from `coverage.missing` (call `get_account_credits` and check `active_plans` if `plan_id` is lost). Reread any unit's method file before submitting findings, because compaction restores this skill but not references.
 
 ## Write and save
 
 Follow [references/writer-brief.md](references/writer-brief.md) and [references/writing.md](references/writing.md).
 
-1. **Check gaps**: call `get_site_dossier` (`site`, `plan_id`, `views`, default `detail` `gaps`) to inspect `coverage.missing` (recorded `not_found` findings are not gaps). Stop before drafting prose only for fillable missing research or host-judgment questions, resolve them, and re-dispatch with the same `idempotency_key`. For unfillable gaps (failed automatic sources, unrunnable judgments, or admission gaps), continue and note them briefly in reader terms ("X is currently unknown", never process notes) only where they change a conclusion; they remain in `coverage.missing` and appear in precheck `warnings`.
+1. **Check gaps**: call `get_site_knowledge_base` (`site`, `plan_id`, `views`, default `detail` `gaps`) to inspect `coverage.missing` (recorded `not_found` findings are not gaps). Stop before drafting prose only for fillable missing research or host-judgment questions, resolve them, and re-dispatch with the same `idempotency_key`. For unfillable gaps (failed automatic sources, unrunnable judgments, or admission gaps), continue and note them briefly in reader terms ("X is currently unknown", never process notes) only where they change a conclusion; they remain in `coverage.missing` and appear in precheck `warnings`.
 2. **Settle figures** (skip for `quick`): give every figure a conclusion-style `title`. Embed `data_block` panels only when required `auto_data` questions are `ok`. Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept only finding (`f:finding_id`) or data question (`b:<question id>` / `b:<question id>.<field>`) refs (list-valued data questions go in figure-level `refs`), plus positive constant `value` cells on `calc` rows (at least one `ref` row, plus `ops` and `result`). Use evidence IDs (`e12`) in cells only for verbatim quotes in `table`, `bull_bear`, or `probe_log`.
 3. **Precheck figures** (skip for `quick`): call `save_teardown_report` (`dry_run` `true`, `figures` only) and read resolved values in `checked.figures` (`shows`).
-4. **Draft prose**: write `one_pager` (citing `[e12]` in the five fields, never in `headline`, no `[fig:...]` tags) and in-scope chapters around the locked figures, verifying prose numbers against the dossier yourself (not server-checked in this version). Place each figure once on a standalone `[fig:id]` paragraph inside its `figures[].chapter` (`include_scorecard` `true` for `full`).
+4. **Draft prose**: write `one_pager` (citing `[e12]` in the five fields, never in `headline`, no `[fig:...]` tags) and in-scope chapters around the locked figures, verifying prose numbers against the knowledge base yourself (not server-checked in this version). Place each figure once on a standalone `[fig:id]` paragraph inside its `figures[].chapter` (`include_scorecard` `true` for `full`).
 5. **Precheck full draft**: call `save_teardown_report` (`dry_run` `true`), fix `errors`, and review `warnings`.
 6. **Save**: call `save_teardown_report` (`dry_run` `false`, same `idempotency_key`; reuse on timeout retries). Final save marks the plan completed, so record all findings and judgments first. Share the returned **My Teardowns** `url`.
 

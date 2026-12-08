@@ -198,7 +198,7 @@ for (const name of folders) {
     if (f.kind === 'calc') {
       // A calc figure is one calculation read left to right: each row is one number, ops sit between
       // neighbouring rows, and a row may hold a constant above 0, such as the 12 months of a year, as
-      // long as at least one row cites the dossier.
+      // long as at least one row cites the knowledge base.
       const rows = f.rows ?? [];
       if (f.ops && rows.length !== f.ops.length + 1) fail(`${where}: a calc figure needs one more row than ops; it has ${rows.length} rows and ${f.ops.length} ops`);
       rows.forEach((row, r) => {

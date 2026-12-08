@@ -1,14 +1,14 @@
-# get_site_dossier
+# get_site_knowledge_base
 
 ## Title
 
-Inspect a site teardown dossier
+Inspect a site's knowledge base
 
 ## Description
 
-Inspect a website's Quiet Winners dossier, including active plan state, question coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.
+Inspect a website's Quiet Winners knowledge base, including active plan state, question coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.
 
-Use this tool to resume an active teardown after switching conversations or context compaction, inspect automatic data collected after `confirm_teardown_plan`, verify remaining gaps before running judgments or saving, or fetch findings one chapter at a time before drafting. Do not use it to read an official published teardown report (use `get_teardown_report`). When drafting a report, filter with `views` or `units` instead of pulling the entire dossier at once.
+Use this tool to resume an active teardown after switching conversations or context compaction, inspect automatic data collected after `confirm_teardown_plan`, verify remaining gaps before running judgments or saving, or fetch findings one chapter at a time before drafting. Do not use it to read an official published teardown report (use `get_teardown_report`). When drafting a report, filter with `views` or `units` instead of pulling the entire knowledge base at once.
 
 By default (`detail` `gaps`), returns `plan` status and spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses. Pass `detail` `findings` to also retrieve paginated `findings` (controlled by `cursor` and `limit`).
 

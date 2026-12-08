@@ -91,7 +91,7 @@ test('sub-items carry a status, and revenue data points carry their own claim ty
   const status = tools.record_findings.inputSchema.properties.findings.items.properties.sub_items.items.properties.status;
   assert.deepEqual(status.enum, ['found', 'inferred', 'not_found']);
   assert.equal(status.default, 'found');
-  assert.deepEqual(tools.get_site_dossier.outputSchema.properties.findings.items.properties.sub_items.items.properties.status.enum, status.enum);
+  assert.deepEqual(tools.get_site_knowledge_base.outputSchema.properties.findings.items.properties.sub_items.items.properties.status.enum, status.enum);
   const points = json(join(ROOT, 'contract', 'answers.schema.json')).$defs['revenue_claims.points'];
   assert.deepEqual(points.items.properties.claim_type.enum, ['verified', 'self_reported', 'estimated']);
 });

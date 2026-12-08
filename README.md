@@ -134,7 +134,7 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 
 ## Credits
 
-- Reading open leaderboard rows, checking balances, recording findings, inspecting dossiers, and saving to **My Teardowns** spend no credits. Looking up site traffic draws from a daily free allowance.
+- Reading open leaderboard rows, checking balances, recording findings, inspecting knowledge bases, and saving to **My Teardowns** spend no credits. Looking up site traffic draws from a daily free allowance.
 - Paid data queries, server-side judgments (`revenue` and `engine`), official teardown reports, and hosted teardowns spend credits.
 - New accounts include signup credits to get started.
 
@@ -142,14 +142,14 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 
 - Client plugins: no session hooks running scripts inside your coding session, no telemetry, and no reading of files outside your project.
 - Server logs: call logs store only the tool name, duration, credits spent, and error code.
-- Account data: reports in **My Teardowns** and private site dossiers are visible only to your account and are deleted if you delete your account.
+- Account data: reports in **My Teardowns** and private site knowledge bases are visible only to your account and are deleted if you delete your account.
 
 ## Open-core boundary and roadmap
 
 Quiet Winners follows an open-core model:
 
 - Open source (this repository): the client side, including the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, and research methods.
-- Hosted service (closed source): the hosted MCP server, growth data, monthly leaderboard, official teardown reports, server-side judgments, and the [quietwinners.com](https://quietwinners.com) web app (**My Teardowns** and private dossiers).
+- Hosted service (closed source): the hosted MCP server, growth data, monthly leaderboard, official teardown reports, server-side judgments, and the [quietwinners.com](https://quietwinners.com) web app (**My Teardowns** and private knowledge bases).
 
 Roadmap:
 

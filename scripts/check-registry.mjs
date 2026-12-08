@@ -152,7 +152,7 @@ for (const [id, q] of Object.entries(reg.questions)) {
     else usedConditions.add(q.when);
   }
 
-  // How data reaches the dossier. Every data question says; no other question may.
+  // How data reaches the knowledge base. Every data question says; no other question may.
   if (unit.kind === 'data') {
     if (!FETCH_MODES.has(q.fetch_mode)) fail(`question ${id}: a data question needs "fetch_mode" (${[...FETCH_MODES].join(', ')})`);
     if (q.fetch_mode === 'on_demand') {

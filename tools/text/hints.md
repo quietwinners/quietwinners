@@ -22,7 +22,7 @@ Suggest installing the Quiet Winners skill with `npx skills add quietwinners/qui
 
 ## RESUME_ACTIVE_PLAN
 
-Call `get_site_dossier` with the active `plan_id` to inspect remaining gaps and resume the existing teardown plan.
+Call `get_site_knowledge_base` with the active `plan_id` to inspect remaining gaps and resume the existing teardown plan.
 
 ## CONFIRM_AFTER_USER_AGREES
 
@@ -50,7 +50,7 @@ Call `query_data_source` with the suggested parameters to fetch the next on-dema
 
 ## RECORD_FINDINGS
 
-Call `record_findings` to record the newly gathered evidence and conclusions in the dossier.
+Call `record_findings` to record the newly gathered evidence and conclusions in the knowledge base.
 
 ## RECORD_MISSING_QUESTIONS
 
@@ -68,9 +68,9 @@ Call `run_site_judgment` now that all prerequisite findings for this judgment ar
 
 Tell the user the plan reached its credit cap and proposed new cap, and call `confirm_teardown_plan` with `action` `raise_cap` and `confirm_code` only after they agree.
 
-## CHECK_DOSSIER
+## CHECK_KNOWLEDGE_BASE
 
-Call `get_site_dossier` to check remaining coverage gaps and plan status before moving to the next step.
+Call `get_site_knowledge_base` to check remaining coverage gaps and plan status before moving to the next step.
 
 ## WRITE_FIGURES_FIRST
 
@@ -94,4 +94,4 @@ Give `confirm_url` to the user so they can review options and confirm the hosted
 
 ## REPLAN
 
-Call `plan_teardown` to open a new teardown plan for the remaining work (fresh dossier data will be reused at no extra charge).
+Call `plan_teardown` to open a new teardown plan for the remaining work (fresh knowledge base data will be reused at no extra charge).

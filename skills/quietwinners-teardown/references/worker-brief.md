@@ -32,7 +32,7 @@ Read every file above before researching. They define required sources, `value` 
 
 - `query_data_source`: query on-demand paid sources once inputs are researched (or run `suggested_queries` from `record_findings`), or retry a failed or mismatched automatic source that supports `override_params` using the exact `url` or advertiser `name`. Batch multiple `items` per call; treat non-overrideable failed automatic sources honestly as gaps.
 - `record_findings`: record verbatim evidence and findings for this assignment (`plan_id`, `assignment_id`).
-- `get_site_dossier`: read automatic data and prerequisite findings (`detail` `findings`, filtered by `units` or `views`; paginate with `cursor` until `next_cursor` is `null`).
+- `get_site_knowledge_base`: read automatic data and prerequisite findings (`detail` `findings`, filtered by `units` or `views`; paginate with `cursor` until `next_cursor` is `null`).
 - `get_task_result`: retrieve `pending` calls after waiting at least `retry_after_seconds`.
 - Web search and page reading: inspect public pages, reviews, and community threads and collect verbatim quotes.
 
@@ -57,6 +57,6 @@ Read every file above before researching. They define required sources, `value` 
 
 ## What to report back
 
-Return a short summary only (never paste raw page text or full quotes; evidence is already in the dossier): questions recorded with statuses, `not_found` items and why, and blockers.
+Return a short summary only (never paste raw page text or full quotes; evidence is already in the knowledge base): questions recorded with statuses, `not_found` items and why, and blockers.
 
 If `query_data_source` returns `PLAN_CAP_REACHED`, stop making paid calls immediately and return `confirm_code`, `proposed_max_credits`, `spent_credits`, and `confirm_code_expires_at` verbatim so the main agent can ask the user to raise the cap.

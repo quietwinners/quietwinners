@@ -1,5 +1,5 @@
 {
-  "name": "get_site_dossier",
+  "name": "get_site_knowledge_base",
   "caller": "any",
   "spends_credits": false,
   "slow": false,

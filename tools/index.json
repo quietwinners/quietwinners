@@ -16,7 +16,7 @@
     "query_data_source",
     "record_findings",
     "run_site_judgment",
-    "get_site_dossier",
+    "get_site_knowledge_base",
     "save_teardown_report",
     "request_hosted_teardown",
     "get_task_result"
