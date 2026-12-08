@@ -10,7 +10,7 @@ Share `price_credits` and `balance_credits` verbatim with the user, and call `bu
 
 ## READ_CHAPTER
 
-Call `get_teardown_report` with `chapter` to read the official report one chapter at a time.
+Call `get_teardown_report` with `chapter` to read the official report one chapter at a time; when a chapter continues, `args` also carries the `cursor` for its next part.
 
 ## READ_OFFICIAL_REPORT
 

@@ -11,7 +11,8 @@
       "site": { "$ref": "#/$defs/site" },
       "chapter": { "type": "string", "x-registry": "chapters" },
       "issue": { "$ref": "#/$defs/issue" },
-      "language": { "$ref": "#/$defs/language" }
+      "language": { "$ref": "#/$defs/language" },
+      "cursor": { "$ref": "#/$defs/cursor" }
     },
     "required": ["site"],
     "additionalProperties": false
@@ -61,6 +62,15 @@
           "key": { "type": "string" },
           "title": { "type": "string" },
           "markdown": { "type": "string" },
+          "part": {
+            "type": "object",
+            "properties": {
+              "index": { "type": "integer", "minimum": 1 },
+              "total": { "type": "integer", "minimum": 1 }
+            },
+            "required": ["index", "total"]
+          },
+          "next_cursor": { "type": ["string", "null"] },
           "evidence": {
             "type": "array",
             "items": {
@@ -69,13 +79,15 @@
                 "id": { "$ref": "#/$defs/evidence_id" },
                 "url": { "$ref": "#/$defs/url" },
                 "quote": { "type": ["string", "null"] },
+                "quote_truncated": { "type": "boolean" },
+                "quote_length": { "type": "integer", "minimum": 0 },
                 "kind": { "type": "string", "enum": ["quote", "observation", "data"] }
               },
               "required": ["id", "kind"]
             }
           }
         },
-        "required": ["key", "title", "markdown"]
+        "required": ["key", "title", "markdown", "part", "next_cursor"]
       }
     },
     "required": ["site", "report", "access", "chapters"]

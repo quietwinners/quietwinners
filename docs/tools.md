@@ -56,6 +56,8 @@ Read an official Quiet Winners teardown report for a website, returning the one-
 
 Use this tool when the user wants to know how a site grew or makes money and an official report exists (indicated by `rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Read one chapter at a time by passing `chapter`, since full reports are too large to return in one call. Do not use it to inspect dossier gaps or in-progress research findings (use `get_site_dossier`), and if no official report exists (`REPORT_NOT_FOUND`), offer `plan_teardown` or `request_hosted_teardown` instead.
 
+Long chapters come in parts made of whole sections, each under about 20,000 tokens: when `chapter.next_cursor` is not null, call again with `cursor` to read the next part (`chapter.part` gives its number and the total). Each part lists only the evidence its sections cite; when one section cites more evidence than fits, the rest follows in the next part with empty `markdown`. Quotes longer than about 800 characters are cut at a word or sentence boundary and marked with `quote_truncated` and `quote_length` (the full length in characters); open `url` for the full source.
+
 Calling this tool never spends credits. When the report is not purchased (`access.purchased` is false), chapter text is omitted (even for an open leaderboard row, which exposes only the site name and one-page summary without purchase), and `access` returns `price_credits`, `balance_credits`, and a short-lived `confirm_code` (expiring at `confirm_code_expires_at`). Share the exact price and balance with the user; once they agree, call `buy_teardown_report` with that `confirm_code`, then call this tool chapter by chapter to read the report.
 
 Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, openWorldHint false.
@@ -66,6 +68,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `chapter` | one of `overview`, `demand`, `growth`, `entry`, `playbook`, `build` | no |  | Chapter to read: `overview` (product and team), `demand` (users and revenue), `growth` (growth channels and conversion), `entry` (market and competition), `playbook` (lessons and entry directions), or `build` (building a first version). Omit to fetch only `one_pager` and the `chapters` list. |
 | `issue` | string | no | pattern `^[0-9]{4}-(0[1-9]\|1[0-2])$` | Issue month in YYYY-MM format when a site has multiple published reports. Omit to read the latest report. |
 | `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | Preferred report language as a BCP 47 tag (such as en or zh-Hans). Omit to use the default language; available languages are listed in `report.languages`. |
+| `cursor` | string | no | up to 512 characters | Opaque `chapter.next_cursor` token from the previous response, to read the next part of a long chapter; pass it with the same `site`, `chapter`, `issue` and `language`, and omit it for the first part. A cursor that does not match the request, or one issued before the report was updated, returns `INVALID_ARGUMENTS`; read the chapter again from the start without `cursor`. |
 
 Returns: `site`, `report`, `access`, `one_pager`, `chapters`, `chapter`.
 Every result also carries `versions`, and may carry `notices` and `next`.
@@ -559,7 +562,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 |---|---|---|
 | `TEARDOWN_THIS_SITE` | `plan_teardown` | Call `plan_teardown` if the user wants a deeper breakdown of how this site grew, makes money, or can be built. |
 | `BUY_AFTER_USER_AGREES` | `buy_teardown_report` | Share `price_credits` and `balance_credits` verbatim with the user, and call `buy_teardown_report` with `confirm_code` only after they agree. |
-| `READ_CHAPTER` | `get_teardown_report` | Call `get_teardown_report` with `chapter` to read the official report one chapter at a time. |
+| `READ_CHAPTER` | `get_teardown_report` | Call `get_teardown_report` with `chapter` to read the official report one chapter at a time; when a chapter continues, `args` also carries the `cursor` for its next part. |
 | `READ_OFFICIAL_REPORT` | `get_teardown_report` | Call `get_teardown_report` to read the official teardown report for this site first. |
 | `INSTALL_SKILL` |  | Suggest installing the Quiet Winners skill with `npx skills add quietwinners/quietwinners` so teardowns use the full research methods. |
 | `RESUME_ACTIVE_PLAN` | `get_site_dossier` | Call `get_site_dossier` with the active `plan_id` to inspect remaining gaps and resume the existing teardown plan. |

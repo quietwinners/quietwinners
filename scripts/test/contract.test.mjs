@@ -131,6 +131,21 @@ test('save_teardown_report can refuse a plan that was never accepted and say its
   assert.ok(json(join(ROOT, 'tools', 'messages.json')).errors.PLAN_CLOSED.data.plan_status, 'PLAN_CLOSED does not carry plan_status');
 });
 
+test('get_teardown_report reads a long chapter in parts and marks quotes cut short', () => {
+  const tool = builtTools().get_teardown_report;
+  assert.equal(tool.inputSchema.properties.cursor.maxLength, 512);
+  assert.ok(!tool.inputSchema.required.includes('cursor'), 'cursor must stay optional');
+  const chapter = tool.outputSchema.properties.chapter;
+  for (const field of ['part', 'next_cursor']) assert.ok(chapter.required.includes(field), `chapter does not require ${field}`);
+  assert.deepEqual(chapter.properties.part.required, ['index', 'total']);
+  assert.deepEqual(chapter.properties.next_cursor.type, ['string', 'null']);
+  const evidence = chapter.properties.evidence.items;
+  for (const field of ['quote_truncated', 'quote_length']) {
+    assert.ok(field in evidence.properties, `evidence has no ${field}`);
+    assert.ok(!evidence.required.includes(field), `${field} appears only when a quote is cut`);
+  }
+});
+
 test('the tool reference writes a count of one in the singular', () => {
   const reference = readFileSync(join(ROOT, 'docs', 'tools.md'), 'utf8');
   assert.doesNotMatch(reference, /\b1 (items|characters)\b/);
