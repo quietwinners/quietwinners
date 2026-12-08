@@ -22,7 +22,7 @@ Please include as much of the following as you can so we can reproduce and fix t
 - A clear description of the vulnerability and its potential impact.
 - The affected file, MCP tool name, or endpoint.
 - Step-by-step reproduction instructions or a minimal proof of concept.
-- Your client environment (such as Claude Code, Cursor, Codex, or another MCP client), if relevant.
+- Your client environment, such as Claude Code, Cursor (now Grok Build), Codex, or another MCP client, if relevant.
 
 ## Guidelines
 

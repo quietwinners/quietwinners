@@ -43,7 +43,7 @@ If you prefer not to run the research with your own AI, ask your agent to create
 |---|---|---|
 | **Claude Code** | Yes | Yes |
 | **Claude (web and desktop)** | Yes | Yes (single agent, no subagents) |
-| **Cursor** | Yes | Yes |
+| **Cursor (now Grok Build)** | Yes | Yes |
 | **Codex** | Yes | Yes |
 | **ChatGPT** | Yes | No (query tools only) |
 
@@ -75,13 +75,13 @@ Sign in with your [Quiet Winners](https://quietwinners.com) account when prompte
 
 Needs Claude Code 2.1.275 or later. Other ways to install, and how to sign in and update: [install/claude-code.md](install/claude-code.md).
 
-### Cursor
+### Cursor (now Grok Build)
 
 ```bash
 git clone https://github.com/quietwinners/quietwinners ~/.cursor/plugins/local/quietwinners
 ```
 
-Then run Developer: Reload Window. Cursor is now called Grok Build. Other ways to install: [install/cursor.md](install/cursor.md).
+Then run Developer: Reload Window. Other ways to install: [install/cursor.md](install/cursor.md).
 
 ### Codex
 
