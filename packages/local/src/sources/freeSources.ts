@@ -9,6 +9,12 @@ import type {
   RemoteToolsPort,
 } from "@quietwinners/core";
 
+import {
+  extractFirstElementText,
+  findClosingTagAsciiCI,
+  indexOfOpenTagAsciiCI,
+  parseTagAttributes,
+} from "../html/scan.js";
 import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from "../net/safeFetch.js";
 import { decodeHtmlEntities, extractHtmlTitle, normalizeText } from "../verify/quoteVerifier.js";
 
@@ -36,87 +42,131 @@ interface RdapBootstrap {
 
 let rdapBootstrapCache: Map<string, string> | null = null;
 
-function extractMeta(html: string, nameOrProp: string): string | null {
-  const escaped = nameOrProp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const patterns = [
-    new RegExp(
-      `<meta\\s+[^>]*?(?:name|property)=["']${escaped}["'][^>]*?content=["']([^"']+)["']`,
-      "i",
-    ),
-    new RegExp(
-      `<meta\\s+[^>]*?content=["']([^"']+)["'][^>]*?(?:name|property)=["']${escaped}["']`,
-      "i",
-    ),
-  ];
-  for (const re of patterns) {
-    const match = html.match(re);
-    if (match?.[1]) {
-      const cleaned = normalizeText(decodeHtmlEntities(match[1]));
-      if (cleaned) return cleaned;
-    }
-  }
-  return null;
-}
-
-function extractCanonical(html: string): string | null {
-  const patterns = [
-    /<link\s+[^>]*?rel=["']canonical["'][^>]*?href=["']([^"']+)["']/i,
-    /<link\s+[^>]*?href=["']([^"']+)["'][^>]*?rel=["']canonical["']/i,
-  ];
-  for (const re of patterns) {
-    const match = html.match(re);
-    if (match?.[1]) return match[1].trim();
-  }
-  return null;
-}
-
-function extractJsonLd(html: string): Record<string, unknown>[] {
-  const out: Record<string, unknown>[] = [];
-  const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(html)) !== null) {
-    try {
-      const parsed = JSON.parse(match[1]!.trim()) as unknown;
-      if (Array.isArray(parsed)) {
-        for (const item of parsed) {
-          if (item && typeof item === "object" && !Array.isArray(item)) {
-            out.push(item as Record<string, unknown>);
-          }
-        }
-      } else if (parsed && typeof parsed === "object") {
-        const obj = parsed as Record<string, unknown>;
-        if (Array.isArray(obj["@graph"])) {
-          for (const g of obj["@graph"]) {
-            if (g && typeof g === "object" && !Array.isArray(g)) {
-              out.push(g as Record<string, unknown>);
-            }
-          }
-        }
-        out.push(obj);
+export function extractAllMeta(html: string, nameOrProp: string): string[] {
+  const target = nameOrProp.toLowerCase();
+  const out: string[] = [];
+  let pos = 0;
+  while (pos < html.length) {
+    const open = indexOfOpenTagAsciiCI(html, "meta", pos);
+    if (open < 0) break;
+    const gt = html.indexOf(">", open + 5);
+    if (gt < 0) break;
+    const attrs = parseTagAttributes(html.slice(open + 5, gt));
+    const key = (attrs.get("name") ?? attrs.get("property") ?? "").trim().toLowerCase();
+    if (key === target) {
+      const content = attrs.get("content");
+      if (content) {
+        const cleaned = normalizeText(decodeHtmlEntities(content));
+        if (cleaned) out.push(cleaned);
       }
-    } catch {
-      // Ignore malformed JSON-LD blocks on third-party websites.
     }
+    pos = gt + 1;
   }
   return out;
 }
 
-function extractHrefLinks(html: string, baseUrl: string): string[] {
-  const seen = new Set<string>();
-  const re = /<a\s+[^>]*href=["']([^"'#]+)["']/gi;
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(html)) !== null) {
-    const raw = match[1]?.trim();
-    if (!raw || raw.startsWith("mailto:") || raw.startsWith("tel:") || raw.startsWith("javascript:")) {
+export function extractMeta(html: string, nameOrProp: string): string | null {
+  return extractAllMeta(html, nameOrProp)[0] ?? null;
+}
+
+export function extractCanonical(html: string): string | null {
+  let pos = 0;
+  while (pos < html.length) {
+    const open = indexOfOpenTagAsciiCI(html, "link", pos);
+    if (open < 0) break;
+    const gt = html.indexOf(">", open + 5);
+    if (gt < 0) break;
+    const attrs = parseTagAttributes(html.slice(open + 5, gt));
+    const rel = (attrs.get("rel") ?? "").trim().toLowerCase();
+    if (rel && rel.split(/\s+/).includes("canonical")) {
+      const href = attrs.get("href")?.trim();
+      if (href) return href;
+    }
+    pos = gt + 1;
+  }
+  return null;
+}
+
+export function extractJsonLd(html: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  let pos = 0;
+  while (pos < html.length) {
+    const open = indexOfOpenTagAsciiCI(html, "script", pos);
+    if (open < 0) break;
+    const gt = html.indexOf(">", open + 7);
+    if (gt < 0) break;
+    if (gt > open + 1 && html.charCodeAt(gt - 1) === 47) {
+      pos = gt + 1;
       continue;
     }
-    try {
-      const resolved = new URL(raw, baseUrl).href;
-      seen.add(resolved);
-    } catch {
-      // Ignore malformed URLs.
+    const close = findClosingTagAsciiCI(html, "script", gt + 1);
+    if (close < 0) {
+      // Unclosed <script> consumes until EOF in linear time.
+      break;
     }
-    if (seen.size >= 400) break;
+    const closeGt = html.indexOf(">", close + 8);
+    const nextPos = closeGt < 0 ? html.length : closeGt + 1;
+
+    const attrs = parseTagAttributes(html.slice(open + 7, gt));
+    const type = (attrs.get("type") ?? "").trim().toLowerCase().split(";")[0]?.trim();
+    if (type === "application/ld+json") {
+      try {
+        const parsed = JSON.parse(html.slice(gt + 1, close).trim()) as unknown;
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (item && typeof item === "object" && !Array.isArray(item)) {
+              out.push(item as Record<string, unknown>);
+            }
+          }
+        } else if (parsed && typeof parsed === "object") {
+          const obj = parsed as Record<string, unknown>;
+          if (Array.isArray(obj["@graph"])) {
+            for (const g of obj["@graph"]) {
+              if (g && typeof g === "object" && !Array.isArray(g)) {
+                out.push(g as Record<string, unknown>);
+              }
+            }
+          }
+          out.push(obj);
+        }
+      } catch {
+        // Ignore malformed JSON-LD blocks on third-party websites.
+      }
+    }
+    pos = nextPos;
+  }
+  return out;
+}
+
+export function extractHrefLinks(html: string, baseUrl: string): string[] {
+  const seen = new Set<string>();
+  let pos = 0;
+  while (pos < html.length && seen.size < 400) {
+    const open = indexOfOpenTagAsciiCI(html, "a", pos);
+    if (open < 0) break;
+    const gt = html.indexOf(">", open + 2);
+    if (gt < 0) break;
+    const attrs = parseTagAttributes(html.slice(open + 2, gt));
+    const rawHref = attrs.get("href")?.trim();
+    if (rawHref) {
+      const hashIdx = rawHref.indexOf("#");
+      const raw = (hashIdx >= 0 ? rawHref.slice(0, hashIdx) : rawHref).trim();
+      const lowerRaw = raw.toLowerCase();
+      if (
+        raw &&
+        !lowerRaw.startsWith("mailto:") &&
+        !lowerRaw.startsWith("tel:") &&
+        !lowerRaw.startsWith("javascript:")
+      ) {
+        try {
+          const resolved = new URL(raw, baseUrl).href;
+          seen.add(resolved);
+        } catch {
+          // Ignore malformed URLs.
+        }
+      }
+    }
+    pos = gt + 1;
   }
   return [...seen];
 }
@@ -143,7 +193,7 @@ function makeObservation(
   };
 }
 
-function detectStack(headers: Headers, html: string): Array<{ category: string; name: string }> {
+export function detectStack(headers: Headers, html: string): Array<{ category: string; name: string }> {
   const found = new Map<string, { category: string; name: string }>();
   const add = (category: string, name: string) => {
     found.set(`${category}:${name}`, { category, name });
@@ -152,6 +202,7 @@ function detectStack(headers: Headers, html: string): Array<{ category: string; 
   const server = (headers.get("server") ?? "").toLowerCase();
   const poweredBy = (headers.get("x-powered-by") ?? "").toLowerCase();
   const via = (headers.get("via") ?? "").toLowerCase();
+  const generatorMeta = extractAllMeta(html, "generator").join(" ").toLowerCase();
 
   if (headers.get("cf-ray") || server.includes("cloudflare")) add("cdn", "Cloudflare");
   if (headers.get("x-vercel-id") || server.includes("vercel")) add("hosting", "Vercel");
@@ -167,13 +218,13 @@ function detectStack(headers: Headers, html: string): Array<{ category: string; 
   }
   if (html.includes("__NUXT__") || html.includes("/_nuxt/")) add("framework", "Nuxt");
   if (html.includes("data-sveltekit") || html.includes("__sveltekit")) add("framework", "SvelteKit");
-  if (html.includes("astro-island") || /meta[^>]+generator[^>]+Astro/i.test(html)) add("framework", "Astro");
-  if (html.includes("wp-content/") || /meta[^>]+generator[^>]+WordPress/i.test(html)) add("cms", "WordPress");
-  if (html.includes("w-webflow") || /meta[^>]+generator[^>]+Webflow/i.test(html)) add("cms", "Webflow");
-  if (html.includes("framerusercontent.com") || /meta[^>]+generator[^>]+Framer/i.test(html)) {
+  if (html.includes("astro-island") || generatorMeta.includes("astro")) add("framework", "Astro");
+  if (html.includes("wp-content/") || generatorMeta.includes("wordpress")) add("cms", "WordPress");
+  if (html.includes("w-webflow") || generatorMeta.includes("webflow")) add("cms", "Webflow");
+  if (html.includes("framerusercontent.com") || generatorMeta.includes("framer")) {
     add("cms", "Framer");
   }
-  if (html.includes("ghost-portal") || /meta[^>]+generator[^>]+Ghost/i.test(html)) add("cms", "Ghost");
+  if (html.includes("ghost-portal") || generatorMeta.includes("ghost")) add("cms", "Ghost");
   if (html.includes("js.stripe.com") || html.includes("checkout.stripe.com")) add("payments", "Stripe");
   if (html.includes("cdn.paddle.com") || html.includes("paddle.js")) add("payments", "Paddle");
   if (html.includes("lemonsqueezy.com")) add("payments", "Lemon Squeezy");
@@ -256,10 +307,20 @@ function extractAppStoreLinks(links: readonly string[]): {
   const apple = new Set<string>();
   const google = new Set<string>();
   for (const link of links) {
-    const appleMatch = link.match(/apps\.apple\.com\/[^"']*?\/id(\d+)/i);
-    if (appleMatch?.[1]) apple.add(appleMatch[1]);
-    const playMatch = link.match(/play\.google\.com\/store\/apps\/details\?[^"']*?id=([A-Za-z0-9._]+)/i);
-    if (playMatch?.[1]) google.add(playMatch[1]);
+    let parsed: URL;
+    try {
+      parsed = new URL(link);
+    } catch {
+      continue;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === "apps.apple.com") {
+      const appleMatch = /\/id(\d+)/i.exec(parsed.pathname);
+      if (appleMatch?.[1]) apple.add(appleMatch[1]);
+    } else if (host === "play.google.com" && parsed.pathname.startsWith("/store/apps/details")) {
+      const playId = parsed.searchParams.get("id")?.trim();
+      if (playId && /^[A-Za-z0-9._]+$/.test(playId)) google.add(playId);
+    }
   }
   return { appleIds: [...apple], googlePlayIds: [...google] };
 }
@@ -277,35 +338,59 @@ function toClusterTemplate(urlStr: string): string | null {
   return `/${parts[0]}/*`;
 }
 
-function parseSitemapUrls(xml: string): {
+export function parseSitemapUrls(xml: string): {
   childSitemaps: string[];
   entries: Array<{ loc: string; lastmod: string }>;
 } {
   const childSitemaps: string[] = [];
   const entries: Array<{ loc: string; lastmod: string }> = [];
 
-  if (/<sitemapindex\b/i.test(xml)) {
-    const re = /<sitemap\b[^>]*>([\s\S]*?)<\/sitemap>/gi;
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(xml)) !== null) {
-      const loc = match[1]?.match(/<loc[^>]*>([\s\S]*?)<\/loc>/i)?.[1]?.trim();
+  if (indexOfOpenTagAsciiCI(xml, "sitemapindex", 0) >= 0) {
+    let pos = 0;
+    while (pos < xml.length) {
+      const open = indexOfOpenTagAsciiCI(xml, "sitemap", pos);
+      if (open < 0) break;
+      const gt = xml.indexOf(">", open + 8);
+      if (gt < 0) break;
+      if (gt > open + 1 && xml.charCodeAt(gt - 1) === 47) {
+        pos = gt + 1;
+        continue;
+      }
+      const close = findClosingTagAsciiCI(xml, "sitemap", gt + 1);
+      if (close < 0) break;
+      const closeGt = xml.indexOf(">", close + 9);
+      const block = xml.slice(gt + 1, close);
+      const loc = extractFirstElementText(block, "loc")?.trim();
       if (loc) childSitemaps.push(decodeHtmlEntities(loc));
+      pos = closeGt < 0 ? xml.length : closeGt + 1;
     }
   }
 
-  const urlRe = /<url\b[^>]*>([\s\S]*?)<\/url>/gi;
-  let urlMatch: RegExpExecArray | null;
-  while ((urlMatch = urlRe.exec(xml)) !== null) {
-    const block = urlMatch[1] ?? "";
-    const loc = block.match(/<loc[^>]*>([\s\S]*?)<\/loc>/i)?.[1]?.trim();
-    const lastmod = block.match(/<lastmod[^>]*>([\s\S]*?)<\/lastmod>/i)?.[1]?.trim() ?? "";
+  let pos = 0;
+  while (pos < xml.length) {
+    const open = indexOfOpenTagAsciiCI(xml, "url", pos);
+    if (open < 0) break;
+    const gt = xml.indexOf(">", open + 4);
+    if (gt < 0) break;
+    if (gt > open + 1 && xml.charCodeAt(gt - 1) === 47) {
+      pos = gt + 1;
+      continue;
+    }
+    const close = findClosingTagAsciiCI(xml, "url", gt + 1);
+    if (close < 0) break;
+    const closeGt = xml.indexOf(">", close + 5);
+    const block = xml.slice(gt + 1, close);
+    const loc = extractFirstElementText(block, "loc")?.trim();
+    const lastmod = extractFirstElementText(block, "lastmod")?.trim() ?? "";
     if (loc) {
       entries.push({
         loc: decodeHtmlEntities(loc),
         lastmod: lastmod.slice(0, 10),
       });
     }
+    pos = closeGt < 0 ? xml.length : closeGt + 1;
   }
+
   return { childSitemaps, entries };
 }
 
@@ -1180,7 +1265,10 @@ export class LocalDataFetcher implements DataFetcherPort {
       out.push({
         question: q,
         status: "failed",
-        error: "Requires a connected Quiet Winners account (run `quietwinners login`).",
+        error:
+          q === "traffic.visits"
+            ? "Requires a connected Quiet Winners account (run `quietwinners login`) or a hosted teardown."
+            : "Not available in local self-hosted mode; run a hosted teardown or supply findings from host research.",
         asOf,
       });
     }
@@ -1210,13 +1298,13 @@ export class LocalDataFetcher implements DataFetcherPort {
               records: [],
             };
           }
-          // Only Hacker News Algolia is queried directly without credentials; other platforms require a connected account.
+          // Local self-hosted mode only queries Hacker News Algolia directly; other platforms are not available locally.
           if (platform && platform !== "hacker_news") {
             return {
               params,
               status: "failed",
               errorCode: "SOURCE_UNAVAILABLE",
-              summary: `Local public mentions support Hacker News only; platform "${platform}" requires a connected Quiet Winners account.`,
+              summary: `Local public mentions support Hacker News only; platform "${platform}" is not supported in local mode (use host research or a hosted teardown).`,
               records: [],
             };
           }
@@ -1238,7 +1326,7 @@ export class LocalDataFetcher implements DataFetcherPort {
       params,
       status: "failed",
       errorCode: "SOURCE_UNAVAILABLE",
-      summary: `Data source "${question}" requires a connected Quiet Winners account. Run \`quietwinners login\` or set QUIETWINNERS_TOKEN.`,
+      summary: `On-demand source "${question}" is not available in local self-hosted mode (use host research or a hosted teardown).`,
       records: [],
     }));
   }

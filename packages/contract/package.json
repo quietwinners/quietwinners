@@ -48,6 +48,6 @@
     "prepublishOnly": "node ../../scripts/check-package.mjs --release"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13.0"
   }
 }

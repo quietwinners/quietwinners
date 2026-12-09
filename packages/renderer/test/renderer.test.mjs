@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
@@ -24,6 +25,7 @@ import {
   renderDashboardHtml,
   renderKnowledgeBaseHtml,
   renderTeardownToHtml,
+  STANDALONE_SCRIPT_CSP_HASH,
 } from "../dist/ssr.js";
 
 function buildCompleteTeardown() {
@@ -970,11 +972,12 @@ test("ScreenshotFigure, MediaFigure, and ProductPanel media never fall back to r
   assert.match(resolved, /src="\/media\/local\.png"/);
 });
 
-test("SSR HTML wrappers emit strict Content-Security-Policy meta tag with configurable img-src", () => {
+test("SSR HTML wrappers emit strict hash-based Content-Security-Policy meta tag with configurable img-src", () => {
+  assert.match(STANDALONE_SCRIPT_CSP_HASH, /^'sha256-[A-Za-z0-9+/=]+'$/);
   const defaultCsp =
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
+    `default-src 'none'; style-src 'unsafe-inline'; script-src ${STANDALONE_SCRIPT_CSP_HASH}; img-src data:; base-uri 'none'; form-action 'none'`;
   const selfCsp =
-    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'";
+    `default-src 'none'; style-src 'unsafe-inline'; script-src ${STANDALONE_SCRIPT_CSP_HASH}; img-src 'self' data:; base-uri 'none'; form-action 'none'`;
 
   const expectedDefaultMeta = `<meta http-equiv="Content-Security-Policy" content="${defaultCsp}" />`;
   const expectedSelfMeta = `<meta http-equiv="Content-Security-Policy" content="${selfCsp}" />`;
@@ -983,7 +986,14 @@ test("SSR HTML wrappers emit strict Content-Security-Policy meta tag with config
   const dash = { sites: [], teardowns: [] };
   const kb = { site: "acme-tools.example", findings: [], evidence: [] };
 
-  assert.equal(exportTeardownHtml(td).includes(expectedDefaultMeta), true);
+  const exported = exportTeardownHtml(td);
+  assert.equal(exported.includes(expectedDefaultMeta), true);
+  assert.equal(exported.includes("script-src 'unsafe-inline'"), false);
+  const scriptMatch = exported.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch?.[1]);
+  const actualHash = `'sha256-${createHash("sha256").update(scriptMatch[1], "utf8").digest("base64")}'`;
+  assert.equal(actualHash, STANDALONE_SCRIPT_CSP_HASH);
+
   assert.equal(renderDashboardHtml(dash).includes(expectedDefaultMeta), true);
   assert.equal(renderKnowledgeBaseHtml(kb).includes(expectedDefaultMeta), true);
 

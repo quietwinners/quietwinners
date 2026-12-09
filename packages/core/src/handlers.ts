@@ -50,6 +50,7 @@ import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
 import type {
   CorePorts,
   NewEvidenceInput,
+  PlanTokenPayload,
   StoredEvidence,
   StoredFinding,
   StoredPlan,
@@ -405,6 +406,30 @@ async function handlePlanTeardown(
   );
 }
 
+const IN_FLIGHT_CONFIRMS = new WeakMap<CorePorts, Map<string, Promise<McpToolOutcome>>>();
+
+function getInFlightConfirms(ports: CorePorts): Map<string, Promise<McpToolOutcome>> {
+  let map = IN_FLIGHT_CONFIRMS.get(ports);
+  if (!map) {
+    map = new Map();
+    IN_FLIGHT_CONFIRMS.set(ports, map);
+  }
+  return map;
+}
+
+function outcomeFromExistingPlan(existing: StoredPlan): McpToolOutcome | null {
+  if (!isOpenPlanStatus(existing.status)) {
+    throw new McpToolError("PLAN_CLOSED", {
+      plan_id: existing.id,
+      status: existing.status,
+    });
+  }
+  if (existing.confirmResponse) {
+    return okOutcome(existing.confirmResponse, { notices: [notice("CACHED_RESULT")] });
+  }
+  return null;
+}
+
 async function handleConfirmTeardownPlan(
   ports: CorePorts,
   reg: Registry,
@@ -467,19 +492,42 @@ async function handleConfirmTeardownPlan(
   if (!verified.ok) throw new McpToolError(verified.code);
   const payload = verified.payload;
 
-  const existingByJti = await ports.kb.findPlanByJti(payload.jti);
-  if (existingByJti) {
-    if (!isOpenPlanStatus(existingByJti.status)) {
-      throw new McpToolError("PLAN_CLOSED", {
-        plan_id: existingByJti.id,
-        status: existingByJti.status,
-      });
-    }
-    if (existingByJti.confirmResponse) {
-      return okOutcome(existingByJti.confirmResponse, { notices: [notice("CACHED_RESULT")] });
+  const inFlightMap = getInFlightConfirms(ports);
+  const inFlight = inFlightMap.get(payload.jti);
+  if (inFlight) {
+    await inFlight.catch(() => undefined);
+    const settled = await ports.kb.findPlanByJti(payload.jti);
+    if (settled) {
+      const replay = outcomeFromExistingPlan(settled);
+      if (replay) return replay;
     }
   }
 
+  const runConfirm = (async () => {
+    const existingByJti = await ports.kb.findPlanByJti(payload.jti);
+    if (existingByJti) {
+      const replay = outcomeFromExistingPlan(existingByJti);
+      if (replay) return replay;
+    }
+    return executeConfirmPlan(ports, reg, args, payload, now);
+  })();
+  inFlightMap.set(payload.jti, runConfirm);
+  try {
+    return await runConfirm;
+  } finally {
+    if (inFlightMap.get(payload.jti) === runConfirm) {
+      inFlightMap.delete(payload.jti);
+    }
+  }
+}
+
+async function executeConfirmPlan(
+  ports: CorePorts,
+  reg: Registry,
+  args: Record<string, unknown>,
+  payload: PlanTokenPayload,
+  now: Date,
+): Promise<McpToolOutcome> {
   if (ports.kb.isSiteRestricted && (await ports.kb.isSiteRestricted(payload.host))) {
     throw new McpToolError("SITE_RESTRICTED");
   }
@@ -602,7 +650,18 @@ async function handleConfirmTeardownPlan(
     createdAt: now.toISOString(),
     closedAt: null,
   };
-  await ports.kb.createPlan(plan);
+  try {
+    await ports.kb.createPlan(plan);
+  } catch (err) {
+    // Handle cross-process races where another caller persisted the same token_jti first.
+    const raced = await ports.kb.findPlanByJti(payload.jti);
+    if (raced) {
+      if (quote.autoUnits > 0) await ports.billing.release(planId, quote.autoUnits);
+      const replay = outcomeFromExistingPlan(raced);
+      if (replay) return replay;
+    }
+    throw err;
+  }
 
   const planSources: StoredPlanSource[] = quote.auto.map((a) => ({
     planId,

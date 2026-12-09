@@ -11,9 +11,16 @@ import { fileURLToPath } from "node:url";
 import { handleMcpMessage, validateToolResult } from "@quietwinners/core";
 import {
   createLocalRuntime,
+  detectStack,
+  extractCanonical,
+  extractHrefLinks,
+  extractHtmlTitle,
+  extractJsonLd,
+  extractMeta,
   extractVisibleText,
   isPrivateOrReservedIp,
   LocalQuoteVerifier,
+  parseSitemapUrls,
   RemoteMcpClient,
   safeFetch,
   SafeFetchError,
@@ -127,6 +134,9 @@ describe("SSRF, timeout, ReDoS, and duplicate-ref safety", () => {
       "0:0:0:0:0:ffff:7f00:1",
       "::ffff:0:7f00:1",
       "64:ff9b::7f00:1",
+      "64:ff9b::a9fe:a9fe",
+      "64:ff9b::10.0.0.1",
+      "64:ff9b:1::8.8.8.8",
     ]) {
       assert.equal(isPrivateOrReservedIp(ip), true, `Expected ${ip} to be blocked`);
     }
@@ -141,12 +151,20 @@ describe("SSRF, timeout, ReDoS, and duplicate-ref safety", () => {
       "http://[0:0:0:0:0:ffff:7f00:1]/",
       "http://[::ffff:0:7f00:1]/",
       "http://[64:ff9b::7f00:1]/",
+      "http://[64:ff9b::169.254.169.254]/",
     ]) {
       const host = new URL(u).hostname.replace(/^\[|\]$/g, "");
       assert.equal(isPrivateOrReservedIp(host), true, `Expected URL ${u} (${host}) to be blocked`);
     }
 
-    for (const ip of ["1.1.1.1", "8.8.8.8", "93.184.216.34", "2606:4700:4700::1111"]) {
+    for (const ip of [
+      "1.1.1.1",
+      "8.8.8.8",
+      "93.184.216.34",
+      "2606:4700:4700::1111",
+      "64:ff9b::8.8.8.8",
+      "64:ff9b::5db8:d822",
+    ]) {
       assert.equal(isPrivateOrReservedIp(ip), false, `Expected ${ip} to be public`);
     }
   });
@@ -228,6 +246,119 @@ describe("SSRF, timeout, ReDoS, and duplicate-ref safety", () => {
     const elapsed = Date.now() - t0;
     assert.equal(typeof out, "string");
     assert.ok(elapsed < 250, `Expected linear-time extraction (<250ms), took ${elapsed}ms`);
+  });
+
+  it("preserves exact UTF-16 offsets when case-expanding Unicode chars precede title/script tags", async () => {
+    const html = `<!doctype html><html><head>${"İ".repeat(30)}<TITLE>Accurate Title</TITLE></head><body><SCRIPT type="application/json">{"secret":"SCRIPT ONLY QUOTE"}</SCRIPT><p>Visible paragraph quote</p></body></html>`;
+    assert.equal(extractHtmlTitle(html), "Accurate Title");
+    const visible = extractVisibleText(html, "text/html");
+    assert.ok(visible.includes("Visible paragraph quote"));
+    assert.ok(!visible.includes("SCRIPT ONLY QUOTE"));
+
+    const srv = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(html);
+    });
+    await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${srv.address().port}`;
+    try {
+      const v = new LocalQuoteVerifier({ allowPrivateHosts: true });
+      const out = await v.verifyQuotes([
+        { ref: "vis", url: `${base}/page`, quote: "Visible paragraph quote" },
+        { ref: "hid", url: `${base}/page`, quote: "SCRIPT ONLY QUOTE" },
+      ]);
+      assert.equal(out[0].status, "verified");
+      assert.equal(out[0].title, "Accurate Title");
+      assert.equal(out[1].status, "rejected");
+      assert.equal(out[1].reasonCode, "QUOTE_NOT_FOUND");
+    } finally {
+      await new Promise((r) => srv.close(() => r()));
+    }
+  });
+
+  it("aborts infinite redirect response bodies immediately instead of draining them", async () => {
+    let redirectSocketClosed = false;
+    const intervals = [];
+    const srv = createServer((req, res) => {
+      if (req.url === "/redirect") {
+        res.writeHead(302, {
+          location: "/dest",
+          "content-type": "text/plain",
+        });
+        res.write("x".repeat(4096));
+        const iv = setInterval(() => {
+          if (!res.destroyed) res.write("y".repeat(4096));
+        }, 15);
+        intervals.push(iv);
+        res.on("close", () => {
+          redirectSocketClosed = true;
+          clearInterval(iv);
+        });
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.end("destination ok");
+    });
+    await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${srv.address().port}`;
+    try {
+      const t0 = Date.now();
+      const res = await safeFetch(`${base}/redirect`, {
+        timeoutMs: 2000,
+        allowPrivateHosts: true,
+      });
+      const elapsed = Date.now() - t0;
+      assert.equal(res.status, 200);
+      assert.equal(res.text, "destination ok");
+      assert.ok(elapsed < 1000, `Redirect must not wait for infinite body (took ${elapsed}ms)`);
+      await new Promise((r) => setTimeout(r, 40));
+      assert.equal(redirectSocketClosed, true, "Redirect connection must be destroyed immediately");
+    } finally {
+      for (const iv of intervals) clearInterval(iv);
+      await new Promise((r) => srv.close(() => r()));
+    }
+  });
+
+  it("parses HTML metadata, stack hints, links, JSON-LD, and sitemaps in linear time on adversarial payloads", () => {
+    // 24+ KB adversarial inputs that previously triggered cubic/quadratic regex backtracking.
+    const cubicPayload = "meta generator ".repeat(1800);
+    const metaPayload = '<meta name="description" '.repeat(1200);
+    const linkPayload = '<link rel="canonical" '.repeat(1200);
+    const scriptPayload = '<script type="application/ld+json">'.repeat(1200);
+    const anchorPayload = '<a href="https://example.com/'.repeat(1200);
+    const sitemapPayload = "<sitemapindex><sitemap><loc>".repeat(1200) + "<url><loc>".repeat(1200);
+
+    const t0 = Date.now();
+    assert.deepEqual(detectStack(new Headers(), cubicPayload), []);
+    assert.equal(extractMeta(metaPayload, "description"), null);
+    assert.equal(extractCanonical(linkPayload), null);
+    assert.deepEqual(extractJsonLd(scriptPayload), []);
+    assert.deepEqual(extractHrefLinks(anchorPayload, "https://example.com/"), []);
+    const emptySm = parseSitemapUrls(sitemapPayload);
+    assert.deepEqual(emptySm.childSitemaps, []);
+    assert.deepEqual(emptySm.entries, []);
+    const elapsed = Date.now() - t0;
+    assert.ok(elapsed < 150, `Expected linear-time HTML/XML parsing (<150ms), took ${elapsed}ms`);
+
+    // Verify positive extraction behavior remains intact.
+    const validHtml = `<html><head>
+      <META NAME="generator" CONTENT="Astro v4.2" />
+      <meta property="og:description" content="Fast &amp; clean" />
+      <link rel="alternate canonical" href="https://acme.example/home" />
+      <script type="application/ld+json">{"@type":"Organization","name":"Acme"}</script>
+    </head><body><a href="/pricing#top">Pricing</a></body></html>`;
+    const stack = detectStack(new Headers(), validHtml);
+    assert.ok(stack.some((s) => s.name === "Astro"));
+    assert.equal(extractMeta(validHtml, "og:description"), "Fast & clean");
+    assert.equal(extractCanonical(validHtml), "https://acme.example/home");
+    assert.equal(extractJsonLd(validHtml).length, 1);
+    assert.deepEqual(extractHrefLinks(validHtml, "https://acme.example/"), ["https://acme.example/pricing"]);
+
+    const validXml = `<sitemapindex><sitemap><loc>https://acme.example/s1.xml</loc></sitemap></sitemapindex>
+      <urlset><url><loc>https://acme.example/a</loc><lastmod>2026-05-01T00:00:00Z</lastmod></url></urlset>`;
+    const sm = parseSitemapUrls(validXml);
+    assert.deepEqual(sm.childSitemaps, ["https://acme.example/s1.xml"]);
+    assert.deepEqual(sm.entries, [{ loc: "https://acme.example/a", lastmod: "2026-05-01" }]);
   });
 
   it("isolates quote verification results even when duplicate refs are passed directly", async () => {
@@ -400,10 +531,18 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(planOut.site, "acmemetrics.example");
       assert.equal(planOut.quote.credits, 0);
 
-      const confirmOut = await callToolChecked("confirm_teardown_plan", {
-        action: "confirm",
-        plan_token: planOut.plan_token,
-      });
+      // Concurrent confirm_teardown_plan with the same plan_token must never fail with INTERNAL_ERROR.
+      const [confirmOut, confirmRaceOut] = await Promise.all([
+        callToolChecked("confirm_teardown_plan", {
+          action: "confirm",
+          plan_token: planOut.plan_token,
+        }),
+        callToolChecked("confirm_teardown_plan", {
+          action: "confirm",
+          plan_token: planOut.plan_token,
+        }),
+      ]);
+      assert.equal(confirmRaceOut.plan_id, confirmOut.plan_id);
       assert.equal(typeof confirmOut.to_research, "number");
       const planId = String(confirmOut.plan_id);
       const taskId = String(confirmOut.task_id);
@@ -625,7 +764,10 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         // Dashboard, Site KB, Report, and Export HTML + CSP
         const dashRes = await fetch(`${httpSrv.url}/`);
         assert.equal(dashRes.status, 200);
-        assert.ok((dashRes.headers.get("content-security-policy") ?? "").includes("default-src 'none'"));
+        const dashCsp = dashRes.headers.get("content-security-policy") ?? "";
+        assert.ok(dashCsp.includes("default-src 'none'"));
+        assert.ok(!dashCsp.includes("script-src 'unsafe-inline'"), `CSP must use script hash, got: ${dashCsp}`);
+        assert.match(dashCsp, /script-src 'sha256-[A-Za-z0-9+/=]+'/);
         assert.ok((await dashRes.text()).includes("acmemetrics.example"));
 
         const reportRes = await fetch(`${httpSrv.url}/teardowns/${teardownId}`);
@@ -659,6 +801,10 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         assert.equal(redditQuery.results[0].status, "failed");
         assert.equal(redditQuery.results[0].error_code, "SOURCE_UNAVAILABLE");
+        assert.ok(
+          !redditQuery.results[0].summary.toLowerCase().includes("requires a connected"),
+          `social.mentions summary must not falsely claim login unlocks reddit: ${redditQuery.results[0].summary}`,
+        );
 
         const xQuery = await callToolChecked("query_data_source", {
           plan_id: fullPlanId,

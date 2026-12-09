@@ -10,6 +10,7 @@ import {
   getRendererCss,
   renderDashboardHtml,
   renderKnowledgeBaseHtml,
+  STANDALONE_SCRIPT_CSP_HASH,
 } from "@quietwinners/renderer/ssr";
 
 import { DEFAULT_VIEWER_HOST, DEFAULT_VIEWER_PORT } from "../config.js";
@@ -24,7 +25,7 @@ import {
 
 const MAX_MCP_BODY_BYTES = 4 * 1024 * 1024;
 const VIEWER_CSP =
-  "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  `default-src 'none'; style-src 'unsafe-inline'; script-src ${STANDALONE_SCRIPT_CSP_HASH}; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
 export interface LocalHttpServerOptions {
   host?: string;

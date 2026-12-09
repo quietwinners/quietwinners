@@ -1,5 +1,6 @@
 // Server-side HTML rendering and zero-network standalone HTML export backed by React SSR.
 
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -57,7 +58,7 @@ function sanitizeCspImgSrc(raw: string | undefined): string {
 
 function buildContentSecurityPolicy(cspImgSrc?: string): string {
   const imgSrc = sanitizeCspImgSrc(cspImgSrc);
-  return `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src ${imgSrc}; base-uri 'none'; form-action 'none'`;
+  return `default-src 'none'; style-src 'unsafe-inline'; script-src ${STANDALONE_SCRIPT_CSP_HASH}; img-src ${imgSrc}; base-uri 'none'; form-action 'none'`;
 }
 
 function safeCssForStyleTag(css: string): string {
@@ -167,6 +168,10 @@ const STANDALONE_INTERACTION_SCRIPT = `(function(){
     });
   }
 })();`;
+
+export const STANDALONE_SCRIPT_CSP_HASH = `'sha256-${createHash("sha256")
+  .update(STANDALONE_INTERACTION_SCRIPT, "utf8")
+  .digest("base64")}'`;
 
 function wrapDocument(opts: {
   title: string;

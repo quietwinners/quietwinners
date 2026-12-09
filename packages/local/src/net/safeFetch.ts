@@ -62,14 +62,13 @@ function buildBlockedList(): BlockList {
   bl.addSubnet("224.0.0.0", 4, "ipv4"); // multicast
   bl.addSubnet("240.0.0.0", 4, "ipv4"); // reserved / broadcast
 
-  // Non-public IPv6 ranges (IPv4-mapped ::ffff:0:0/96 is checked via embedded IPv4 extraction below
-  // because Node's BlockList maps IPv4 lookups onto ::ffff:0:0/96 automatically).
+  // Non-public IPv6 ranges (IPv4-mapped ::ffff:0:0/96 and NAT64 well-known 64:ff9b::/96 are checked
+  // via embedded IPv4 extraction below so public IPv4 addresses remain reachable over NAT64).
   bl.addAddress("::", "ipv6");
   bl.addAddress("::1", "ipv6");
   bl.addSubnet("::", 96, "ipv6"); // IPv4-compatible IPv6 (e.g. ::7f00:1)
   bl.addSubnet("::ffff:0:0:0", 96, "ipv6"); // IPv4-translated (SIIT)
-  bl.addSubnet("64:ff9b::", 96, "ipv6"); // NAT64 well-known prefix
-  bl.addSubnet("64:ff9b:1::", 48, "ipv6"); // NAT64 local-use prefix
+  bl.addSubnet("64:ff9b:1::", 48, "ipv6"); // NAT64 local-use prefix (RFC 8215)
   bl.addSubnet("100::", 64, "ipv6"); // discard-only
   bl.addSubnet("2001::", 23, "ipv6"); // IETF protocol / Teredo
   bl.addSubnet("2001:db8::", 32, "ipv6"); // documentation
@@ -122,19 +121,28 @@ export function isPrivateOrReservedIp(ip: string): boolean {
     return BLOCKED_IPS.check(clean, "ipv4");
   }
   if (family === 6) {
-    // Allow public IPv4-mapped IPv6 only if the embedded IPv4 is itself public; block all non-public embedded IPv4.
+    // Allow public IPv4-mapped (::ffff:0:0/96) and NAT64 well-known (64:ff9b::/96) IPv6 addresses
+    // only if the embedded IPv4 is itself public; block all non-public embedded IPv4 targets.
     const groups = expandIpv6(clean);
-    if (
-      groups &&
-      groups[0] === 0 &&
-      groups[1] === 0 &&
-      groups[2] === 0 &&
-      groups[3] === 0 &&
-      groups[4] === 0 &&
-      groups[5] === 0xffff
-    ) {
-      const v4 = `${groups[6]! >> 8}.${groups[6]! & 0xff}.${groups[7]! >> 8}.${groups[7]! & 0xff}`;
-      return BLOCKED_IPS.check(v4, "ipv4");
+    if (groups) {
+      const isIpv4Mapped =
+        groups[0] === 0 &&
+        groups[1] === 0 &&
+        groups[2] === 0 &&
+        groups[3] === 0 &&
+        groups[4] === 0 &&
+        groups[5] === 0xffff;
+      const isNat64WellKnown =
+        groups[0] === 0x0064 &&
+        groups[1] === 0xff9b &&
+        groups[2] === 0 &&
+        groups[3] === 0 &&
+        groups[4] === 0 &&
+        groups[5] === 0;
+      if (isIpv4Mapped || isNat64WellKnown) {
+        const v4 = `${groups[6]! >> 8}.${groups[6]! & 0xff}.${groups[7]! >> 8}.${groups[7]! & 0xff}`;
+        return BLOCKED_IPS.check(v4, "ipv4");
+      }
     }
     return BLOCKED_IPS.check(clean, "ipv6");
   }
@@ -319,10 +327,12 @@ function pinnedNodeRequest(
         }
 
         if (options.method === "HEAD" || (status >= 300 && status < 400 && headers.get("location"))) {
-          res.resume();
           if (!settled) {
             settled = true;
             clearTimeout(timer);
+            res.on("error", () => {});
+            res.destroy();
+            req.destroy();
             resolve({ status, headers, text: "" });
           }
           return;
@@ -425,10 +435,12 @@ export async function safeFetch(
         status = response.status;
         headers = response.headers;
         const isRedirect = status >= 300 && status < 400 && Boolean(headers.get("location"));
-        text =
-          method === "HEAD" || isRedirect
-            ? ""
-            : await readBoundedWebResponse(response, maxBytes, deadline, currentUrl.href);
+        if (method === "HEAD" || isRedirect) {
+          void response.body?.cancel().catch(() => {});
+          text = "";
+        } else {
+          text = await readBoundedWebResponse(response, maxBytes, deadline, currentUrl.href);
+        }
       } catch (error) {
         if (error instanceof SafeFetchError) throw error;
         if (error instanceof Error && error.name === "AbortError") {

@@ -1,6 +1,12 @@
 // SSRF-safe local quote verifier with linear-time HTML text extraction and per-item result isolation.
 import type { QuoteVerifierPort, QuoteVerifyRequest, QuoteVerifyResult } from "@quietwinners/core";
 
+import {
+  asciiLowerCode,
+  findClosingTagAsciiCI,
+  indexOfOpenTagAsciiCI,
+  isTagBoundary,
+} from "../html/scan.js";
 import { safeFetch, SafeFetchError, type SafeFetchOptions } from "../net/safeFetch.js";
 
 const NAMED_ENTITIES: Record<string, string> = {
@@ -41,19 +47,19 @@ export function decodeHtmlEntities(input: string): string {
 }
 
 export function extractHtmlTitle(html: string): string | undefined {
-  const lower = html.toLowerCase();
-  const open = lower.indexOf("<title");
+  const open = indexOfOpenTagAsciiCI(html, "title", 0);
   if (open < 0) return undefined;
   const gt = html.indexOf(">", open + 6);
-  if (gt < 0) return undefined;
-  const close = lower.indexOf("</title", gt + 1);
+  if (gt < 0 || (gt > open + 1 && html.charCodeAt(gt - 1) === 47)) return undefined;
+  const close = findClosingTagAsciiCI(html, "title", gt + 1);
   if (close < 0) return undefined;
   const cleaned = normalizeText(decodeHtmlEntities(html.slice(gt + 1, close)));
   return cleaned || undefined;
 }
 
 /**
- * Extracts visible text from HTML in strict O(n) linear time without backtracking regexes.
+ * Extracts visible text from HTML in strict O(n) linear time without backtracking regexes
+ * or whole-document toLowerCase() copies (preserving exact UTF-16 offsets across Unicode chars).
  * Strips HTML comments, non-visible container elements (script/style/noscript/svg/template), and tags.
  */
 export function extractVisibleText(raw: string, contentType: string | null): string {
@@ -63,7 +69,6 @@ export function extractVisibleText(raw: string, contentType: string | null): str
     contentType.includes("application/xhtml");
   if (!isHtml) return raw;
 
-  const lower = raw.toLowerCase();
   const len = raw.length;
   const parts: string[] = [];
   let i = 0;
@@ -93,35 +98,36 @@ export function extractVisibleText(raw: string, contentType: string | null): str
       break;
     }
 
-    // Parse tag name
+    // Parse ASCII-lowercased tag name directly from `raw` so offsets never drift on Unicode chars.
     let nameStart = lt + 1;
     while (nameStart < gt && raw.charCodeAt(nameStart) <= 32) nameStart += 1;
     let nameEnd = nameStart;
+    let tagName = "";
     while (nameEnd < gt) {
-      const ch = lower.charCodeAt(nameEnd);
-      if ((ch >= 97 && ch <= 122) || (ch >= 48 && ch <= 57)) {
+      const ch = asciiLowerCode(raw.charCodeAt(nameEnd));
+      if ((ch >= 97 && ch <= 122) || (ch >= 48 && ch <= 57) || ch === 45 || ch === 58) {
+        tagName += String.fromCharCode(ch);
         nameEnd += 1;
       } else {
         break;
       }
     }
-    const tagName = lower.slice(nameStart, nameEnd);
+    const hasBoundary = isTagBoundary(raw, nameEnd);
     parts.push(" ");
 
-    if (tagName && SKIP_BLOCK_TAGS.has(tagName)) {
+    if (tagName && hasBoundary && SKIP_BLOCK_TAGS.has(tagName)) {
       // Self-closing tag (e.g. <svg/>) does not consume a closing tag
       const isSelfClosing = gt > lt + 1 && raw.charCodeAt(gt - 1) === 47;
       if (isSelfClosing) {
         i = gt + 1;
         continue;
       }
-      const closeNeedle = `</${tagName}`;
-      const closeIdx = lower.indexOf(closeNeedle, gt + 1);
+      const closeIdx = findClosingTagAsciiCI(raw, tagName, gt + 1);
       if (closeIdx < 0) {
         // Unclosed script/style block consumes until EOF in linear time (matches HTML5 parsing)
         break;
       }
-      const closeGt = raw.indexOf(">", closeIdx + closeNeedle.length);
+      const closeGt = raw.indexOf(">", closeIdx + 2 + tagName.length);
       i = closeGt < 0 ? len : closeGt + 1;
       continue;
     }
