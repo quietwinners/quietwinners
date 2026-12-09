@@ -6,7 +6,7 @@ If you discover a security vulnerability in this repository or in the hosted Qui
 
 Send your report privately to:
 
-<!-- security contact: to be provided -->
+[security@quietwinners.com](mailto:security@quietwinners.com)
 
 ## Scope
 
