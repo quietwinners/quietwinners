@@ -916,6 +916,62 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       const diskHtml = readFileSync(exportedFile, "utf8");
       assert.ok(diskHtml.includes('http-equiv="Content-Security-Policy"'));
       assert.ok(diskHtml.includes("Acme Metrics targets solo founders"));
+
+      // 9. PLAN_CLOSED error payload follows contract field name plan_status (not status)
+      const cancelPlan = await callToolChecked("plan_teardown", {
+        site: "cancelcheck.example",
+        mode: "quick",
+        host: { browser: false, subagents: false },
+      });
+      const cancelConfirm = await callToolChecked("confirm_teardown_plan", {
+        action: "confirm",
+        plan_token: cancelPlan.plan_token,
+      });
+      await callToolChecked("confirm_teardown_plan", {
+        action: "cancel",
+        plan_id: cancelConfirm.plan_id,
+      });
+      for (const [tool, args] of [
+        ["confirm_teardown_plan", { action: "confirm", plan_token: cancelPlan.plan_token }],
+        ["confirm_teardown_plan", { action: "cancel", plan_id: cancelConfirm.plan_id }],
+        [
+          "confirm_teardown_plan",
+          { action: "raise_cap", plan_id: cancelConfirm.plan_id, confirm_code: "dummy-code" },
+        ],
+        [
+          "record_findings",
+          {
+            plan_id: cancelConfirm.plan_id,
+            assignment_id: cancelConfirm.assignments[0].assignment_id,
+            evidence: [
+              {
+                ref: "q1",
+                kind: "quote",
+                url: "https://cancelcheck.example/",
+                quote: "example",
+              },
+            ],
+          },
+        ],
+      ]) {
+        const reply = await handleMcpMessage(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: ++rpcSeq,
+            method: "tools/call",
+            params: { name: tool, arguments: args },
+          }),
+          runtime.dispatch,
+        );
+        assert.equal(reply.status, 200);
+        const res = reply.body.result;
+        assert.equal(res.isError, true, `${tool} on closed plan must fail`);
+        const err = JSON.parse(res.content[0].text).error;
+        assert.equal(err.code, "PLAN_CLOSED");
+        assert.equal(err.data.plan_id, cancelConfirm.plan_id);
+        assert.equal(err.data.plan_status, "cancelled");
+        assert.equal("status" in err.data, false);
+      }
     } finally {
       runtime.close();
       await mockSite.close();

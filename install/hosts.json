@@ -131,7 +131,7 @@
       "notes": [
         "Plugin commands carry the plugin name: /{{plugin}}:qw-teardown, /{{plugin}}:qw-site and /{{plugin}}:qw-board.",
         "Install either the plugin or the MCP server on its own, not both, so the tools are listed once.",
-        "If you copy the subagents manually alongside a standalone MCP server install, keep the server name {{server_name}} so their tool allowlist matches."
+        "If you copy the subagents manually alongside a standalone MCP server install, keep the server name {{server_name}} so their tool allowlist matches (connectors added via claude.ai use mcp__claude_ai_<name>__* prefixes and are not covered by the standalone allowlist)."
       ],
       "docs": [
         {

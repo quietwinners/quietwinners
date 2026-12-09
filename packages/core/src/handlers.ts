@@ -421,7 +421,7 @@ function outcomeFromExistingPlan(existing: StoredPlan): McpToolOutcome | null {
   if (!isOpenPlanStatus(existing.status)) {
     throw new McpToolError("PLAN_CLOSED", {
       plan_id: existing.id,
-      status: existing.status,
+      plan_status: existing.status,
     });
   }
   if (existing.confirmResponse) {
@@ -444,7 +444,7 @@ async function handleConfirmTeardownPlan(
     if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
     const nextState = nextPlanStatus(plan.status, { type: "cancel" });
     if (!nextState.ok) {
-      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
     }
     const released = Math.max(0, plan.reservedUnits - plan.spentUnits);
     if (released > 0) await ports.billing.release(plan.id, released);
@@ -467,7 +467,7 @@ async function handleConfirmTeardownPlan(
     const plan = await ports.kb.findPlanById(planId);
     if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
     if (!isOpenPlanStatus(plan.status)) {
-      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
     }
     const verified = await ports.billing.verifyCapCode(plan.id, code, now);
     if (!verified.ok) throw new McpToolError("CONFIRM_CODE_INVALID");
@@ -563,9 +563,26 @@ async function executeConfirmPlan(
   const assignments = planAssignments(reg, delta, payload.hostCaps);
 
   if (quote.totalUnits > payload.quoteUnits) {
+    const freshRange = capRangeUnits(quote);
+    const freshCap = Math.min(payload.maxUnits, freshRange.max);
+    const refreshed = await ports.billing.issuePlanToken(
+      {
+        host: payload.host,
+        scope: scoped.scope,
+        hostCaps: payload.hostCaps,
+        quoteUnits: quote.totalUnits,
+        reserveUnits: quote.autoUnits,
+        maxUnits: Math.max(freshRange.min, freshCap),
+        pricesVersion: prices.version,
+        skillVersion: payload.skillVersion,
+      },
+      now,
+    );
     throw new McpToolError("QUOTE_CHANGED", {
-      previous_credits: credits(payload.quoteUnits),
-      current_credits: credits(quote.totalUnits),
+      plan_token: refreshed.token,
+      plan_token_expires_at: refreshed.expiresAt.toISOString(),
+      quoted_credits: credits(payload.quoteUnits),
+      new_credits: credits(quote.totalUnits),
     });
   }
 
@@ -970,7 +987,7 @@ async function handleRecordFindings(
   const plan = await ports.kb.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
   if (!isOpenPlanStatus(plan.status)) {
-    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
 
   const assignment = plan.scope.assignments.find((a) => a.key === assignmentId);
@@ -1292,7 +1309,7 @@ async function handleQueryDataSource(
   const plan = await ports.kb.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
   if (!isOpenPlanStatus(plan.status)) {
-    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
 
   const paramProblems = checkQueryItems(reg, question, rawItems);
@@ -1312,7 +1329,10 @@ async function handleQueryDataSource(
 
   const qInfo = reg.questions.get(question)!;
   if (qInfo.maxItems && normalizedItems.length > qInfo.maxItems) {
-    throw new McpToolError("SOURCE_ITEM_LIMIT_REACHED", { max_items: qInfo.maxItems });
+    throw new McpToolError("SOURCE_ITEM_LIMIT_REACHED", {
+      question,
+      items_limit: qInfo.maxItems,
+    });
   }
 
   const now = ports.clock.now();
@@ -1326,10 +1346,10 @@ async function handleQueryDataSource(
     throw new McpToolError(
       "PLAN_CAP_REACHED",
       {
+        plan_id: plan.id,
         spent_credits: credits(plan.spentUnits),
         max_credits: credits(plan.maxUnits),
-        needed_credits: credits(estUnits),
-        suggested_max_credits: credits(proposed),
+        proposed_max_credits: credits(proposed),
         confirm_code: cap.code,
         confirm_code_expires_at: cap.expiresAt.toISOString(),
       },
@@ -1446,7 +1466,7 @@ async function handleRunSiteJudgment(
   const plan = await ports.kb.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
   if (!isOpenPlanStatus(plan.status)) {
-    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
 
   const maxLevel = planJudgmentLevel(reg, plan.scope.required, judgment);
@@ -1495,8 +1515,7 @@ async function handleRunSiteJudgment(
   if (counts.succeeded >= JUDGMENT_RUNS_LIMIT || counts.failed >= JUDGMENT_FAILURES_LIMIT) {
     throw new McpToolError("JUDGMENT_RUN_LIMIT_REACHED", {
       judgment,
-      succeeded: counts.succeeded,
-      failed: counts.failed,
+      runs_limit: JUDGMENT_RUNS_LIMIT,
     });
   }
 
@@ -1619,7 +1638,7 @@ async function handleSaveTeardownReport(
     });
   }
   if (!dryRun && plan.status === "not_accepted") {
-    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
   if (!dryRun && (plan.status === "collecting" || (plan.status === "awaiting_budget" && !plan.collectionFinishedAt))) {
     throw new McpToolError("INVALID_ARGUMENTS", {
@@ -1675,7 +1694,7 @@ async function handleSaveTeardownReport(
   if (lengthCheck.soft.length) notices.push(notice("SOFT_LIMIT_EXCEEDED"));
 
   if (!dryRun && lengthCheck.hard.length) {
-    throw new McpToolError("DRAFT_HARD_LIMIT_EXCEEDED", { errors: lengthCheck.hard });
+    throw new McpToolError("DRAFT_HARD_LIMIT_EXCEEDED", { violations: lengthCheck.hard });
   }
 
   const figuresPreview = figRes.resolved.map((f) => {

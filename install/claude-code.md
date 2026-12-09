@@ -94,7 +94,7 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 - Plugin commands carry the plugin name: /quietwinners:qw-teardown, /quietwinners:qw-site and /quietwinners:qw-board.
 - Install either the plugin or the MCP server on its own, not both, so the tools are listed once.
-- If you copy the subagents manually alongside a standalone MCP server install, keep the server name quietwinners so their tool allowlist matches.
+- If you copy the subagents manually alongside a standalone MCP server install, keep the server name quietwinners so their tool allowlist matches (connectors added via claude.ai use mcp__claude_ai_<name>__* prefixes and are not covered by the standalone allowlist).
 
 ## Official documentation
 
