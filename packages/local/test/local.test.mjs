@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { handleMcpMessage, validateToolResult } from "@quietwinners/core";
 import {
   createLocalRuntime,
+  decodeHtmlEntities,
   detectStack,
   extractCanonical,
   extractHrefLinks,
@@ -251,6 +252,7 @@ describe("SSRF, timeout, ReDoS, and duplicate-ref safety", () => {
   it("preserves exact UTF-16 offsets when case-expanding Unicode chars precede title/script tags", async () => {
     const html = `<!doctype html><html><head>${"İ".repeat(30)}<TITLE>Accurate Title</TITLE></head><body><SCRIPT type="application/json">{"secret":"SCRIPT ONLY QUOTE"}</SCRIPT><p>Visible paragraph quote</p></body></html>`;
     assert.equal(extractHtmlTitle(html), "Accurate Title");
+    assert.equal(decodeHtmlEntities("&#99999999; &#x99999999; &#65; &amp;"), "&#99999999; &#x99999999; A &");
     const visible = extractVisibleText(html, "text/html");
     assert.ok(visible.includes("Visible paragraph quote"));
     assert.ok(!visible.includes("SCRIPT ONLY QUOTE"));

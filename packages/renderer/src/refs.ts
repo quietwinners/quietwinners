@@ -46,7 +46,7 @@ export const COMPOSITE_MIN_DIMENSIONS = 3;
 const CITE_RE = /\[(e[1-9][0-9]*(?:\s*,\s*e[1-9][0-9]*)*)\]/g;
 const FIG_RE = /\[fig:([a-z][a-z0-9-]*)\]/g;
 const FIG_ANY_RE = /\[fig:([^\]]*)\]/g;
-const FIGURE_ONLY_RE = /^(?:\s*\[fig:[a-z][a-z0-9-]*\]\s*)+$/;
+const FIGURE_ONLY_RE = /^(?:\[fig:[a-z][a-z0-9-]*\]\s*)+$/;
 
 export function citedEvidence(text: string): string[] {
   const out: string[] = [];

@@ -18,6 +18,7 @@ import {
   handleMcpMessage,
   hostEffortTokens,
   inputsShaOf,
+  isFigureOnly,
   isOpenPlanStatus,
   judgmentInputs,
   judgmentsReadyToRun,
@@ -286,6 +287,15 @@ describe("validation, rules, judgments, and drafts", () => {
     assert.equal(textProblems(draft, new Set(["e1"])).length, 0);
     assert.equal(figureShapeProblems(draft.figures).length, 0);
     assert.equal(LEVEL_NAME[2], "deep");
+
+    // isFigureOnly must finish in linear time without exponential backtracking on adversarial input.
+    assert.equal(isFigureOnly("[fig:a] [fig:b]\n[fig:c]"), true);
+    assert.equal(isFigureOnly("  [fig:a]   [fig:b]  "), true);
+    const adversarial = `${"[fig:a] ".repeat(35)}!`;
+    const t0 = Date.now();
+    assert.equal(isFigureOnly(adversarial), false);
+    const elapsed = Date.now() - t0;
+    assert.ok(elapsed < 100, `Expected linear-time isFigureOnly (<100ms), took ${elapsed}ms`);
   });
 });
 

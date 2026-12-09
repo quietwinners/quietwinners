@@ -556,6 +556,10 @@ test("pure refs and model helpers work accurately", () => {
   assert.deepEqual(figurePointers("See [fig:traffic-fig] and [fig:seo-fig]."), ["traffic-fig", "seo-fig"]);
   assert.equal(isFigureOnly("  [fig:traffic-fig]  "), true);
   assert.equal(isFigureOnly("Text [fig:traffic-fig]"), false);
+  const adversarial = `${"[fig:traffic-fig] ".repeat(35)}!`;
+  const t0 = Date.now();
+  assert.equal(isFigureOnly(adversarial), false);
+  assert.ok(Date.now() - t0 < 100, "isFigureOnly must not backtrack exponentially");
   assert.equal(compositeScore({ replication: 8, traffic: 7, monetization: 6 }), 7);
   assert.equal(compositeScore({ replication: 8, traffic: 7 }), null);
   assert.equal(safeHttpUrl("https://example.com/ok"), "https://example.com/ok");
