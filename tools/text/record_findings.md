@@ -42,7 +42,7 @@ Full URL of the web page where the `quote` appears or the `observation` was made
 
 ### evidence[].quote
 
-**Keep the verbatim text in the source page's original language; never translate it.** Required when `kind` is `quote`; must match text on `url` verbatim or it is rejected (`QUOTE_NOT_FOUND`). Omit for `observation`.
+**Keep the verbatim text in the source page's original language; never translate it.** Required when `kind` is `quote`; must match text on `url` verbatim or it is rejected (`QUOTE_NOT_FOUND`). Keep each quote to a short, contiguous excerpt (up to 125 characters, or your fetch tool's verbatim excerpt limit if lower) without joining separate passages with ellipses. Omit for `observation`.
 
 ### evidence[].steps
 

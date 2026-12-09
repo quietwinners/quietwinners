@@ -42,7 +42,9 @@ const index = JSON.parse(read('tools/index.json'));
 const reg = JSON.parse(read('registry/registry.json'));
 const TOOLS = new Set(index.tools);
 const SERVER = index.server?.name;
-const MCP_PREFIX = `mcp__plugin_${PLUGIN}_${SERVER}__`;
+const MCP_PLUGIN_PREFIX = `mcp__plugin_${PLUGIN}_${SERVER}__`;
+const MCP_SERVER_PREFIX = `mcp__${SERVER}__`;
+const MCP_PREFIXES = [MCP_PLUGIN_PREFIX, MCP_SERVER_PREFIX];
 const TOOL_NAME = new RegExp(`^(${TOOL_VERBS.join('|')})(_[a-z]+)+$`);
 
 // Names that look like tool names but are not: parameter and result fields (plan_id, plan_token),
@@ -247,19 +249,31 @@ for (const [name, brief] of Object.entries(AGENT_BRIEFS)) {
   if (fm.name !== name) fail(`${file}: front matter name must be "${name}"`);
   if (!fm.description) fail(`${file}: front matter needs a description`);
   const listed = (fm.tools ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  const mcp = new Set();
+  const pluginMcp = new Set();
+  const serverMcp = new Set();
   for (const tool of listed) {
     if (BUILT_IN_TOOLS.has(tool)) continue;
-    if (tool.startsWith(MCP_PREFIX) && TOOLS.has(tool.slice(MCP_PREFIX.length))) mcp.add(tool.slice(MCP_PREFIX.length));
-    else fail(`${file}: "${tool}" is not a known tool (Quiet Winners tools are written ${MCP_PREFIX}<tool>)`);
+    if (tool.startsWith(MCP_PLUGIN_PREFIX) && TOOLS.has(tool.slice(MCP_PLUGIN_PREFIX.length))) {
+      pluginMcp.add(tool.slice(MCP_PLUGIN_PREFIX.length));
+    } else if (tool.startsWith(MCP_SERVER_PREFIX) && TOOLS.has(tool.slice(MCP_SERVER_PREFIX.length))) {
+      serverMcp.add(tool.slice(MCP_SERVER_PREFIX.length));
+    } else {
+      fail(`${file}: "${tool}" is not a known tool (Quiet Winners tools are written ${MCP_PREFIXES.map((p) => `${p}<tool>`).join(' or ')})`);
+    }
   }
   if (!exists(brief)) {
     fail(`${brief}: missing`);
     continue;
   }
   const briefText = read(brief);
-  for (const t of briefTools(briefText, 'Tools you may use')) if (TOOLS.has(t) && !mcp.has(t)) fail(`${file}: ${brief} allows ${t}, but the agent's tools leave it out`);
-  for (const t of briefTools(briefText, 'Tools you must not use')) if (mcp.has(t)) fail(`${file}: ${brief} forbids ${t}, but the agent's tools include it`);
+  for (const t of briefTools(briefText, 'Tools you may use')) {
+    if (!TOOLS.has(t)) continue;
+    if (!pluginMcp.has(t)) fail(`${file}: ${brief} allows ${t}, but the agent's tools leave out ${MCP_PLUGIN_PREFIX}${t}`);
+    if (!serverMcp.has(t)) fail(`${file}: ${brief} allows ${t}, but the agent's tools leave out ${MCP_SERVER_PREFIX}${t}`);
+  }
+  for (const t of briefTools(briefText, 'Tools you must not use')) {
+    if (pluginMcp.has(t) || serverMcp.has(t)) fail(`${file}: ${brief} forbids ${t}, but the agent's tools include it`);
+  }
 }
 for (const name of COMMANDS) {
   const file = `commands/${name}.md`;

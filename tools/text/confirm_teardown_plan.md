@@ -12,7 +12,7 @@ Call with `action` `confirm` only after the user approves the quote from `plan_t
 
 Confirming returns `status` `collecting` with `plan_id`, `task_id`, `retry_after_seconds`, finalized `assignments`, `agent_triggered_sources`, `reserved_credits`, and `max_credits`. While automatic sources collect, inspect the target site's homepage and pricing page, then call `get_task_result` or `get_site_knowledge_base` and dispatch `assignments`. Admission checks run first in the background; if the site is rejected, the task ends with `SITE_NOT_ACCEPTED`, closes the plan, and releases all reserved credits. If any automatic source fails, the finished task carries `PARTIAL_FAILURE` without charging for failed items; continue normally and retry overrideable sources via `query_data_source`.
 
-Confirming the same `plan_token` again returns the first result without charging twice. If the quote increased, no credits are charged and `QUOTE_CHANGED` returns a fresh `plan_token` to reconfirm with the user; an existing active plan for the same site returns `PLAN_ALREADY_ACTIVE` with its `plan_id` to resume. Once confirmed, calls inside the plan charge against `max_credits` without asking per call.
+Confirming the same `plan_token` again returns the first result without double charging while open, or `PLAN_CLOSED` once closed. If the quote rose, no credits are charged and `QUOTE_CHANGED` returns a fresh `plan_token` to reconfirm; an active plan for the same site returns `PLAN_ALREADY_ACTIVE` with its `plan_id` to resume. Once confirmed, calls inside the plan charge against `max_credits` without asking per call.
 
 Examples:
 ```json

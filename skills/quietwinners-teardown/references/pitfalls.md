@@ -10,11 +10,11 @@ The server fetches `url` and matches exact text in the source page's original la
 - **Bad (illustrative):** Page displays `"Pro Abonnement: 19 EUR pro Monat"` at `https://example.com/preise`; agent submits `quote: "Pro subscription: 19 EUR per month"`.
 - **Good (illustrative):** Submit `quote: "Pro Abonnement: 19 EUR pro Monat"` verbatim in `evidence` and write the finding `statement` in English: `"Pro costs 19 EUR per month."`
 
-### Quoting a search-result snippet instead of the source page
-Search snippets splice non-contiguous sentences with ellipses that never appear verbatim on the destination page.
+### Quoting a search-result snippet or exceeding a fetch tool's verbatim cap
+Search snippets splice non-contiguous sentences with ellipses that never appear verbatim on the destination page, and some fetch tools cap verbatim excerpts from unapproved domains (for example, at 125 characters). Keep every `quote` to a short, contiguous excerpt from the page (up to 125 characters, or your fetch tool's verbatim excerpt limit if lower).
 
-- **Bad (illustrative):** Copy `"example.com launched in 2024 ... reached 40k users"` from search results without opening the page.
-- **Good (illustrative):** Open `https://news.example.org/example-interview`, check the full sentence, and submit `"We launched example.com in March 2024 and crossed 40,000 signups in October."`
+- **Bad (illustrative):** Copy `"example.com launched in 2024 ... reached 40k users"` from search results without opening the page, or ask a fetch tool to paraphrase a long block into a fake quote.
+- **Good (illustrative):** Open `https://news.example.org/example-interview`, pick a concise contiguous line within the fetch tool's verbatim cap, and submit `"We launched example.com in March 2024 and crossed 40,000 signups in October."`
 
 ### Stretching one quote across unsupported claims
 Reusing one `evidence_id` across unrelated findings or sub-items leaves the extra claims ungrounded.

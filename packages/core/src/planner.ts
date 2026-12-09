@@ -475,6 +475,10 @@ export function agentQuestionCount(reg: Registry, req: ReadonlyMap<string, Level
   return [...req.keys()].filter((id) => AGENT_KINDS.has(reg.questions.get(id)!.kind)).length;
 }
 
+/**
+ * Rough estimate of cumulative host AI input context tokens read across turns (including repeated
+ * prompt-cached prefix reads), separate from Quiet Winners credits.
+ */
 export function hostEffortTokens(
   agentQuestions: number,
   researchGroups: number,

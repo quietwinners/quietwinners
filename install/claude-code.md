@@ -36,6 +36,19 @@ On older versions, add the marketplace first, then install the plugin:
 /plugin install quietwinners@quietwinners
 ```
 
+To load from a local checkout without the GitHub marketplace (for local development or testing), pass the folder for one session:
+
+```bash
+claude --plugin-dir /path/to/quietwinners
+```
+
+Or register a local checkout as a marketplace and install from it:
+
+```text
+/plugin marketplace add /path/to/quietwinners
+/plugin install quietwinners@quietwinners
+```
+
 To use only the tools, without the skills, add the MCP server on its own:
 
 ```bash
@@ -81,6 +94,7 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 - Plugin commands carry the plugin name: /quietwinners:qw-teardown, /quietwinners:qw-site and /quietwinners:qw-board.
 - Install either the plugin or the MCP server on its own, not both, so the tools are listed once.
+- If you copy the subagents manually alongside a standalone MCP server install, keep the server name quietwinners so their tool allowlist matches.
 
 ## Official documentation
 

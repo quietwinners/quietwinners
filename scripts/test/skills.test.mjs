@@ -37,6 +37,7 @@ const editJson = (dir, path, fn) => {
 };
 const TEARDOWN = 'skills/quietwinners-teardown';
 const PREFIX = 'mcp__plugin_quietwinners_quietwinners__';
+const SERVER_PREFIX = 'mcp__quietwinners__';
 
 test('the repository as committed passes', () => {
   const r = check(copy());
@@ -50,9 +51,11 @@ for (const [name, mutate, pattern] of [
   ['a main file over 5,000 tokens', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\n${'word '.repeat(4000)}\n`), /over the limit of 5000/],
   ['a link to a file that does not exist', (d) => edit(d, `${TEARDOWN}/SKILL.md`, (s) => `${s}\nSee [notes](references/notes.md).\n`), /links to skills\/quietwinners-teardown\/references\/notes\.md, which does not exist/],
   ['a tool that does not exist', (d) => edit(d, 'skills/quietwinners-board/SKILL.md', (s) => `${s}\nCall \`get_site_data\`.\n`), /"get_site_data" is not a tool/],
-  ['a research agent with a tool its brief forbids', (d) => edit(d, 'agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
-  ['a research agent missing a tool its brief allows', (d) => edit(d, 'agents/researcher.md', (s) => s.replace(`, ${PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave it out/],
-  ['an agent tool written without the plugin prefix', (d) => edit(d, 'agents/writer.md', (s) => s.replace(`${PREFIX}save_teardown_report`, 'mcp__quietwinners__save_teardown_report')), /"mcp__quietwinners__save_teardown_report" is not a known tool/],
+  ['a research agent with a tool its brief forbids (plugin prefix)', (d) => edit(d, 'agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
+  ['a research agent with a tool its brief forbids (standalone prefix)', (d) => edit(d, 'agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${SERVER_PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
+  ['a research agent missing a plugin-prefixed tool its brief allows', (d) => edit(d, 'agents/researcher.md', (s) => s.replace(`, ${PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave out mcp__plugin_quietwinners_quietwinners__record_findings/],
+  ['a research agent missing a standalone-prefixed tool its brief allows', (d) => edit(d, 'agents/researcher.md', (s) => s.replace(`, ${SERVER_PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave out mcp__quietwinners__record_findings/],
+  ['an agent tool with an unknown MCP prefix', (d) => edit(d, 'agents/writer.md', (s) => s.replace(`${PREFIX}save_teardown_report`, 'mcp__other__save_teardown_report')), /"mcp__other__save_teardown_report" is not a known tool/],
   ['a missing command', (d) => rmSync(join(d, 'commands', 'qw-site.md')), /commands\/qw-site\.md: missing/],
   ['an MCP address that differs from the contract', (d) => editJson(d, '.mcp.json', (m) => { m.mcpServers.quietwinners.url = 'https://example.com/mcp'; }), /\.mcp\.json: url must be/],
   ['a marketplace entry that does not point at this repository', (d) => editJson(d, '.claude-plugin/marketplace.json', (m) => { m.plugins[0].source = './plugin'; }), /the plugin source must be "\.\/"/],

@@ -71,6 +71,21 @@
           ]
         },
         {
+          "text": "To load from a local checkout without the GitHub marketplace (for local development or testing), pass the folder for one session:",
+          "lang": "bash",
+          "code": [
+            "claude --plugin-dir /path/to/{{plugin}}"
+          ]
+        },
+        {
+          "text": "Or register a local checkout as a marketplace and install from it:",
+          "lang": "text",
+          "code": [
+            "/plugin marketplace add /path/to/{{plugin}}",
+            "/plugin install {{plugin}}@{{marketplace}}"
+          ]
+        },
+        {
           "text": "To use only the tools, without the skills, add the MCP server on its own:",
           "lang": "bash",
           "code": [
@@ -115,7 +130,8 @@
       ],
       "notes": [
         "Plugin commands carry the plugin name: /{{plugin}}:qw-teardown, /{{plugin}}:qw-site and /{{plugin}}:qw-board.",
-        "Install either the plugin or the MCP server on its own, not both, so the tools are listed once."
+        "Install either the plugin or the MCP server on its own, not both, so the tools are listed once.",
+        "If you copy the subagents manually alongside a standalone MCP server install, keep the server name {{server_name}} so their tool allowlist matches."
       ],
       "docs": [
         {
