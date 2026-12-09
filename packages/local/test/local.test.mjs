@@ -1,0 +1,777 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer, request as httpRequest } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { PassThrough } from "node:stream";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { handleMcpMessage, validateToolResult } from "@quietwinners/core";
+import {
+  createLocalRuntime,
+  extractVisibleText,
+  isPrivateOrReservedIp,
+  LocalQuoteVerifier,
+  RemoteMcpClient,
+  safeFetch,
+  SafeFetchError,
+  startLocalHttpServer,
+  startStdioMcpServer,
+} from "../dist/index.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CLI_PATH = join(HERE, "..", "dist", "cli.js");
+
+function makeMockSiteServer() {
+  const html = `<!doctype html>
+<html>
+<head>
+  <title>Acme Metrics — Simple Web Analytics</title>
+  <meta name="description" content="Privacy-first web analytics built by a two-person bootstrapped team." />
+  <meta property="og:site_name" content="Acme Metrics" />
+  <script id="__NEXT_DATA__" type="application/json">{}</script>
+  <script src="https://js.stripe.com/v3/"></script>
+  <script src="https://plausible.io/js/script.js"></script>
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"Organization","name":"Acme Metrics","sameAs":["https://github.com/acmemetrics"]}
+  </script>
+</head>
+<body>
+  <h1>Privacy-first web analytics for solo founders</h1>
+  <p>Starter plans begin at $19 per month with unlimited sites and zero cookies.</p>
+  <a href="https://x.com/acmemetrics">X</a>
+  <a href="/pricing">Pricing</a>
+</body>
+</html>`;
+
+  const pricingHtml = `<!doctype html>
+<html>
+<head><title>Pricing — Acme Metrics</title></head>
+<body>
+  <h1>Simple pricing</h1>
+  <p>Starter tier costs $19/month for up to 100k monthly pageviews. Pro tier costs $49/month.</p>
+</body>
+</html>`;
+
+  return new Promise((resolve) => {
+    let baseUrl = "";
+    const server = createServer((req, res) => {
+      const path = (req.url ?? "/").split("?")[0];
+      if (path === "/" || path === "") {
+        res.writeHead(200, {
+          "content-type": "text/html; charset=utf-8",
+          "x-vercel-id": "iad1::mock123",
+        });
+        res.end(html);
+        return;
+      }
+      if (path === "/pricing") {
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        res.end(pricingHtml);
+        return;
+      }
+      if (path === "/robots.txt") {
+        res.writeHead(200, { "content-type": "text/plain" });
+        res.end(`User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`);
+        return;
+      }
+      if (path === "/sitemap.xml") {
+        res.writeHead(200, { "content-type": "application/xml" });
+        res.end(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://acmemetrics.example/blog/launch-post</loc><lastmod>2026-01-15</lastmod></url>
+  <url><loc>https://acmemetrics.example/blog/seo-guide</loc><lastmod>2026-04-20</lastmod></url>
+  <url><loc>https://acmemetrics.example/blog/analytics-compare</loc><lastmod>2026-06-01</lastmod></url>
+  <url><loc>https://acmemetrics.example/tools/utm-builder</loc><lastmod>2026-03-10</lastmod></url>
+  <url><loc>https://acmemetrics.example/tools/bounce-calc</loc><lastmod>2026-05-05</lastmod></url>
+  <url><loc>https://acmemetrics.example/pricing</loc><lastmod>2026-02-01</lastmod></url>
+</urlset>`);
+        return;
+      }
+      res.writeHead(404, { "content-type": "text/plain" });
+      res.end("Not found");
+    });
+
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      baseUrl = `http://127.0.0.1:${addr.port}`;
+      resolve({
+        baseUrl,
+        port: addr.port,
+        close: () => new Promise((r) => server.close(() => r())),
+      });
+    });
+  });
+}
+
+describe("SSRF, timeout, ReDoS, and duplicate-ref safety", () => {
+  it("blocks private, loopback, IPv4-mapped IPv6 hex, NAT64, and metadata IP ranges", () => {
+    for (const ip of [
+      "127.0.0.1",
+      "10.0.0.5",
+      "172.16.12.1",
+      "192.168.1.10",
+      "169.254.169.254",
+      "100.64.0.1",
+      "::1",
+      "fc00::1",
+      "fd12:3456::1",
+      "fe80::1",
+      "::ffff:127.0.0.1",
+      "::ffff:7f00:1",
+      "::ffff:a00:1",
+      "::ffff:a9fe:a9fe",
+      "::7f00:1",
+      "0:0:0:0:0:ffff:7f00:1",
+      "::ffff:0:7f00:1",
+      "64:ff9b::7f00:1",
+    ]) {
+      assert.equal(isPrivateOrReservedIp(ip), true, `Expected ${ip} to be blocked`);
+    }
+
+    for (const u of [
+      "http://[::ffff:127.0.0.1]/",
+      "http://[::ffff:10.0.0.1]/",
+      "http://[::ffff:169.254.169.254]/",
+      "http://0x7f.1/",
+      "http://2130706433/",
+      "http://[::7f00:1]/",
+      "http://[0:0:0:0:0:ffff:7f00:1]/",
+      "http://[::ffff:0:7f00:1]/",
+      "http://[64:ff9b::7f00:1]/",
+    ]) {
+      const host = new URL(u).hostname.replace(/^\[|\]$/g, "");
+      assert.equal(isPrivateOrReservedIp(host), true, `Expected URL ${u} (${host}) to be blocked`);
+    }
+
+    for (const ip of ["1.1.1.1", "8.8.8.8", "93.184.216.34", "2606:4700:4700::1111"]) {
+      assert.equal(isPrivateOrReservedIp(ip), false, `Expected ${ip} to be public`);
+    }
+  });
+
+  it("blocks direct loopback, IPv4-mapped IPv6 loopback, and private redirects", async () => {
+    const localSrv = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.end("<title>LOCAL-SECRET</title>");
+    });
+    await new Promise((r) => localSrv.listen(0, "127.0.0.1", r));
+    const port = localSrv.address().port;
+
+    try {
+      for (const u of [
+        `http://127.0.0.1:${port}/`,
+        `http://[::ffff:127.0.0.1]:${port}/`,
+        "http://169.254.169.254/latest/meta-data/",
+        "http://localhost:3000/",
+      ]) {
+        await assert.rejects(
+          () => safeFetch(u, { timeoutMs: 2000 }),
+          (err) => err instanceof SafeFetchError && err.code === "BLOCKED_HOST",
+          `Expected ${u} to be blocked`,
+        );
+      }
+
+      const fakeFetch = async () =>
+        new Response(null, {
+          status: 302,
+          headers: { location: "http://[::ffff:169.254.169.254]/latest/meta-data/" },
+        });
+      await assert.rejects(
+        () => safeFetch("https://93.184.216.34/start", { fetchImpl: fakeFetch }),
+        (err) => err instanceof SafeFetchError && err.code === "BLOCKED_HOST",
+      );
+    } finally {
+      await new Promise((r) => localSrv.close(() => r()));
+    }
+  });
+
+  it("enforces timeout across slow response body streaming", async () => {
+    const timers = [];
+    const slowSrv = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/html" });
+      res.write("<title>slow</title>");
+      let count = 0;
+      const iv = setInterval(() => {
+        count += 1;
+        if (!res.destroyed) res.write("a");
+        if (count >= 6) {
+          clearInterval(iv);
+          if (!res.destroyed) res.end();
+        }
+      }, 400);
+      timers.push(iv);
+      res.on("close", () => clearInterval(iv));
+    });
+    await new Promise((r) => slowSrv.listen(0, "127.0.0.1", r));
+    const port = slowSrv.address().port;
+
+    try {
+      const t0 = Date.now();
+      await assert.rejects(
+        () => safeFetch(`http://127.0.0.1:${port}/`, { timeoutMs: 600, allowPrivateHosts: true }),
+        (err) => err instanceof SafeFetchError && err.code === "TIMEOUT",
+      );
+      const elapsed = Date.now() - t0;
+      assert.ok(elapsed < 1500, `Expected timeout well under 1500ms, got ${elapsed}ms`);
+    } finally {
+      for (const iv of timers) clearInterval(iv);
+      await new Promise((r) => slowSrv.close(() => r()));
+    }
+  });
+
+  it("extracts visible text in linear time on pathological unclosed tags", () => {
+    const pathological = "<style>".repeat(Math.floor((1024 * 1024) / 7));
+    const t0 = Date.now();
+    const out = extractVisibleText(pathological, "text/html");
+    const elapsed = Date.now() - t0;
+    assert.equal(typeof out, "string");
+    assert.ok(elapsed < 250, `Expected linear-time extraction (<250ms), took ${elapsed}ms`);
+  });
+
+  it("isolates quote verification results even when duplicate refs are passed directly", async () => {
+    const srv = createServer((req, res) => {
+      const delay = req.url === "/real" ? 80 : 0;
+      setTimeout(() => {
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end(req.url === "/real" ? "<p>We grew to 10k users</p>" : "<p>nothing here</p>");
+      }, delay);
+    });
+    await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+    const base = `http://127.0.0.1:${srv.address().port}`;
+    try {
+      const v = new LocalQuoteVerifier({ allowPrivateHosts: true });
+      const out = await v.verifyQuotes([
+        { ref: "q1", url: `${base}/real`, quote: "We grew to 10k users" },
+        { ref: "q1", url: `${base}/other`, quote: "Fabricated revenue claim" },
+      ]);
+      assert.equal(out.length, 2);
+      assert.equal(out[0].status, "verified");
+      assert.equal(out[1].status, "rejected");
+      assert.equal(out[1].reasonCode, "QUOTE_NOT_FOUND");
+    } finally {
+      await new Promise((r) => srv.close(() => r()));
+    }
+  });
+});
+
+describe("Remote bridge error propagation and task forwarding", () => {
+  it("preserves hosted content-text error codes and forwards pending get_task_result", async () => {
+    const hostedErr = {
+      jsonrpc: "2.0",
+      id: "x",
+      result: {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              error: {
+                code: "INSUFFICIENT_CREDITS",
+                retryable: false,
+                message: "Not enough credits",
+                data: { balance_credits: 0, required_credits: 5 },
+              },
+            }),
+          },
+        ],
+      },
+    };
+    const client = new RemoteMcpClient({
+      apiUrl: "https://example.invalid/mcp",
+      token: "tok",
+      fetchImpl: async () =>
+        new Response(JSON.stringify(hostedErr), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    });
+    const errOut = await client.callTool("buy_teardown_report", {
+      site: "acme.example",
+      confirm_code: "abc",
+    });
+    assert.equal(errOut.type, "error");
+    assert.equal(errOut.code, "INSUFFICIENT_CREDITS");
+    assert.deepEqual(errOut.data, { balance_credits: 0, required_credits: 5 });
+
+    // Hosted pending task forwarding on get_task_result
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "tok",
+      apiUrl: "https://example.invalid/mcp",
+      remoteFetchImpl: async (_url, init) => {
+        const req = JSON.parse(String(init?.body ?? "{}"));
+        if (req.params?.name === "lookup_site_traffic") {
+          return new Response(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: req.id,
+              result: {
+                structuredContent: {
+                  status: "pending",
+                  task_id: "task_hosted123",
+                  retry_after_seconds: 15,
+                },
+                content: [],
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: req.id,
+            result: {
+              structuredContent: {
+                status: "done",
+                task_id: "task_hosted123",
+                tool: "lookup_site_traffic",
+                result: { site: "acme.example" },
+              },
+              content: [],
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+    try {
+      const r1 = await rt.dispatch("lookup_site_traffic", { site: "acme.example" });
+      assert.equal(r1.type, "ok");
+      assert.equal(r1.value.status, "pending");
+      const r2 = await rt.dispatch("get_task_result", { task_id: "task_hosted123" });
+      assert.equal(r2.type, "ok");
+      assert.equal(r2.value.status, "done");
+      assert.equal(r2.value.task_id, "task_hosted123");
+    } finally {
+      rt.close();
+    }
+  });
+});
+
+describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and stdio CLI", () => {
+  it("passes strict outputSchema checks across quick/full teardowns, viewer XSS/CSP/auth, and concurrent stdio", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-e2e-"));
+    const dbPath = join(tmpDir, "kb.db");
+    const mockSite = await makeMockSiteServer();
+
+    const runtime = createLocalRuntime({
+      dbPath,
+      token: null,
+      fetchOptions: { allowPrivateHosts: true },
+      dataFetcherOptions: {
+        disableExternalApis: true,
+        siteBaseUrl: () => mockSite.baseUrl,
+      },
+    });
+
+    let rpcSeq = 0;
+    async function callToolChecked(name, args) {
+      const reply = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++rpcSeq,
+          method: "tools/call",
+          params: { name, arguments: args },
+        }),
+        runtime.dispatch,
+      );
+      assert.equal(reply.status, 200);
+      const res = reply.body.result;
+      assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
+      const problems = validateToolResult(name, res.structuredContent);
+      assert.equal(
+        problems,
+        null,
+        `${name} outputSchema mismatch: ${JSON.stringify(problems)}`,
+      );
+      return res.structuredContent;
+    }
+
+    try {
+      // 1. Plan & confirm in stdio/default mode (before HTTP viewer starts) -> validates http:// URL & integer to_research
+      const planOut = await callToolChecked("plan_teardown", {
+        site: "acmemetrics.example",
+        mode: "quick",
+        host: { browser: false, subagents: false },
+      });
+      assert.equal(planOut.site, "acmemetrics.example");
+      assert.equal(planOut.quote.credits, 0);
+
+      const confirmOut = await callToolChecked("confirm_teardown_plan", {
+        action: "confirm",
+        plan_token: planOut.plan_token,
+      });
+      assert.equal(typeof confirmOut.to_research, "number");
+      const planId = String(confirmOut.plan_id);
+      const taskId = String(confirmOut.task_id);
+      const assignments = confirmOut.assignments;
+      assert.ok(assignments.length > 0);
+
+      const taskOut = await callToolChecked("get_task_result", { task_id: taskId });
+      assert.equal(taskOut.status, "done");
+
+      const kbAuto = await callToolChecked("get_site_knowledge_base", {
+        site: "acmemetrics.example",
+        plan_id: planId,
+        detail: "findings",
+        limit: 50,
+      });
+      const autoQuestions = new Set(kbAuto.findings.map((f) => f.question));
+      assert.ok(autoQuestions.has("admission.alive"));
+      assert.ok(autoQuestions.has("admission.identity"));
+
+      // 2. Reject duplicate ref in record_findings
+      const pricingAssign =
+        assignments.find((a) => a.questions.some((q) => q.startsWith("pricing."))) ??
+        assignments[0];
+      const dupReply = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++rpcSeq,
+          method: "tools/call",
+          params: {
+            name: "record_findings",
+            arguments: {
+              plan_id: planId,
+              assignment_id: pricingAssign.assignment_id,
+              evidence: [
+                { ref: "dup1", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: "Simple pricing" },
+                { ref: "dup1", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: "Fake quote" },
+              ],
+            },
+          },
+        }),
+        runtime.dispatch,
+      );
+      assert.equal(dupReply.body.result.isError, true);
+
+      // 3. Record findings with valid & fake quotes -> strictly matches record_findings outputSchema
+      const pricingQuestion = pricingAssign.questions.find((q) => q.startsWith("pricing.plans"))
+        ? "pricing.plans"
+        : pricingAssign.questions[0].split("@")[0];
+
+      const recOut = await callToolChecked("record_findings", {
+        plan_id: planId,
+        assignment_id: pricingAssign.assignment_id,
+        evidence: [
+          {
+            ref: "q_good",
+            kind: "quote",
+            url: `${mockSite.baseUrl}/pricing`,
+            quote: "Starter tier costs $19/month for up to 100k monthly pageviews.",
+          },
+          {
+            ref: "q_fake",
+            kind: "quote",
+            url: `${mockSite.baseUrl}/pricing`,
+            quote: "This fabricated quote definitely does not exist on the page.",
+          },
+        ],
+        findings: [
+          {
+            finding_id: "f-local-pricing",
+            question: pricingQuestion,
+            level: "quick",
+            status: "supported",
+            claim_type: "verified",
+            value:
+              pricingQuestion === "pricing.plans"
+                ? [
+                    {
+                      plan: "Starter",
+                      price: 19,
+                      currency: "USD",
+                      period: "month",
+                      limits: "Up to 100k monthly pageviews",
+                    },
+                  ]
+                : "Starter plan begins at $19 per month for solo founders.",
+            statement: "Acme Metrics offers a Starter plan at $19/month up to 100k pageviews.",
+            evidence: ["q_good"],
+          },
+        ],
+      });
+      const goodEv = recOut.evidence.find((e) => e.ref === "q_good");
+      const fakeEv = recOut.evidence.find((e) => e.ref === "q_fake");
+      assert.equal(goodEv.check, "verified");
+      assert.equal(fakeEv.check, "rejected");
+      assert.equal(fakeEv.reason_code, "QUOTE_NOT_FOUND");
+      assert.equal(recOut.findings[0].result, "accepted");
+      assert.equal(typeof recOut.progress.done, "number");
+      assert.equal(typeof recOut.progress.total, "number");
+
+      // 4. Save report (dry_run + save + replay) in stdio mode -> strictly validates http:// URL & outputSchema
+      const evId = goodEv.evidence_id;
+      const draftBase = {
+        plan_id: planId,
+        idempotency_key: "local-e2e-save-1",
+        language: "en",
+        one_pager: {
+          headline: "Acme Metrics targets solo founders with $19/mo privacy-first analytics",
+          why_it_grew: `Simple positioning and zero-cookie analytics appeal to indie builders [${evId}].`,
+          channels: `Direct product pages and programmatic blog/tool pages drive discovery [${evId}].`,
+          revenue: `Starter plan starts at $19/month up to 100k pageviews; Pro is $49/month [${evId}].`,
+          time_to_build: `Core analytics MVP is buildable in 4 to 6 weeks with standard web tooling [${evId}].`,
+          main_risk: `Crowded lightweight analytics market with low switching costs [${evId}].`,
+        },
+        chapters: [
+          {
+            key: "overview",
+            title: "Overview and Pricing",
+            sections: [
+              {
+                heading: "Entry Offer",
+                body: `Acme Metrics prices its Starter tier at $19/month [${evId}].`,
+                takeaway: `Transparent self-serve pricing removes sales friction [${evId}].`,
+              },
+            ],
+          },
+        ],
+        figures: [],
+      };
+
+      const dryOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: true });
+      assert.equal(dryOut.status, "checked");
+      assert.equal(dryOut.ok, true);
+
+      const saveOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: false });
+      assert.equal(saveOut.status, "saved");
+      assert.match(saveOut.url, /^http:\/\/127\.0\.0\.1:\d+\/teardowns\//);
+      const teardownId = String(saveOut.teardown_id);
+
+      const replayOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: false });
+      assert.equal(replayOut.replayed, true);
+      assert.equal(replayOut.teardown_id, teardownId);
+
+      // 5. Start local HTTP viewer + /mcp and test XSS escaping, CSP, bearer token, Host/Origin checks
+      const httpSrv = await startLocalHttpServer(runtime, {
+        host: "127.0.0.1",
+        port: 0,
+        enableMcp: true,
+      });
+
+      try {
+        await assert.rejects(
+          () => startLocalHttpServer(runtime, { host: "0.0.0.0", port: 0 }),
+          /Refusing to bind local viewer to non-loopback address/,
+        );
+
+        assert.ok(httpSrv.mcpToken && httpSrv.mcpToken.length >= 32);
+
+        // Reflected XSS test on /sites/<script...>
+        const xssPayload = encodeURIComponent('<script src="//evil.example/x.js"></script>');
+        const xssRes = await fetch(`${httpSrv.url}/sites/${xssPayload}`);
+        assert.equal(xssRes.status, 404);
+        assert.ok((xssRes.headers.get("content-security-policy") ?? "").includes("default-src 'none'"));
+        const xssHtml = await xssRes.text();
+        assert.ok(!xssHtml.includes("<script"), "404 page must HTML-escape path parameter");
+        assert.ok(xssHtml.includes("&lt;script"));
+
+        // /mcp requires startup bearer token even from same-origin!
+        const unauthMcp = await fetch(`${httpSrv.url}/mcp`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: httpSrv.url },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+        });
+        assert.equal(unauthMcp.status, 401);
+
+        const authMcp = await fetch(`${httpSrv.url}/mcp`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: `Bearer ${httpSrv.mcpToken}`,
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+        });
+        assert.equal(authMcp.status, 200);
+        const toolsJson = await authMcp.json();
+        assert.equal(toolsJson.result.tools.length, 14);
+
+        // Non-loopback Host header -> 403
+        const badHostStatus = await new Promise((resolve, reject) => {
+          const req = httpRequest(
+            {
+              hostname: "127.0.0.1",
+              port: httpSrv.port,
+              path: "/",
+              method: "GET",
+              headers: { Host: "evil.example.com" },
+            },
+            (res) => {
+              res.resume();
+              resolve(res.statusCode);
+            },
+          );
+          req.on("error", reject);
+          req.end();
+        });
+        assert.equal(badHostStatus, 403);
+
+        // Cross-origin POST /mcp -> 403 even with valid token
+        const badOrigin = await fetch(`${httpSrv.url}/mcp`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "https://evil.example.com",
+            authorization: `Bearer ${httpSrv.mcpToken}`,
+          },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "ping" }),
+        });
+        assert.equal(badOrigin.status, 403);
+
+        // Dashboard, Site KB, Report, and Export HTML + CSP
+        const dashRes = await fetch(`${httpSrv.url}/`);
+        assert.equal(dashRes.status, 200);
+        assert.ok((dashRes.headers.get("content-security-policy") ?? "").includes("default-src 'none'"));
+        assert.ok((await dashRes.text()).includes("acmemetrics.example"));
+
+        const reportRes = await fetch(`${httpSrv.url}/teardowns/${teardownId}`);
+        assert.equal(reportRes.status, 200);
+        const reportHtml = await reportRes.text();
+        assert.ok(reportHtml.includes('http-equiv="Content-Security-Policy"'));
+        assert.ok(reportHtml.includes("Acme Metrics targets solo founders"));
+
+        const exportRes = await fetch(`${httpSrv.url}/teardowns/${teardownId}/export`);
+        assert.equal(exportRes.status, 200);
+        assert.ok((exportRes.headers.get("content-disposition") ?? "").includes("attachment;"));
+
+        // 6. Full follow-up teardown + query_data_source outputSchema + cluster-panel
+        const fullPlan = await callToolChecked("plan_teardown", {
+          site: "acmemetrics.example",
+          mode: "full",
+          host: { browser: false, subagents: true },
+        });
+        assert.ok(fullPlan.scope.reused > 0);
+        const fullConf = await callToolChecked("confirm_teardown_plan", {
+          action: "confirm",
+          plan_token: fullPlan.plan_token,
+        });
+        const fullPlanId = String(fullConf.plan_id);
+
+        // social.mentions uses contract parameter `query` (platforms: reddit / x -> honest SOURCE_UNAVAILABLE offline)
+        const redditQuery = await callToolChecked("query_data_source", {
+          plan_id: fullPlanId,
+          question: "social.mentions",
+          items: [{ query: "acmemetrics", platform: "reddit", since: "2026-01-01" }],
+        });
+        assert.equal(redditQuery.results[0].status, "failed");
+        assert.equal(redditQuery.results[0].error_code, "SOURCE_UNAVAILABLE");
+
+        const xQuery = await callToolChecked("query_data_source", {
+          plan_id: fullPlanId,
+          question: "social.mentions",
+          items: [{ query: "acmemetrics", platform: "x", since: "2026-01-01" }],
+        });
+        assert.equal(xQuery.results[0].status, "failed");
+        assert.equal(xQuery.results[0].error_code, "SOURCE_UNAVAILABLE");
+
+        const fullSave = await callToolChecked("save_teardown_report", {
+          plan_id: fullPlanId,
+          idempotency_key: "local-e2e-full-1",
+          dry_run: false,
+          language: "en",
+          one_pager: draftBase.one_pager,
+          chapters: [
+            {
+              key: "growth",
+              title: "Growth and Page Clusters",
+              sections: [
+                {
+                  heading: "Programmatic Content",
+                  body: `The site publishes blog articles and utility tools [${evId}].\n\n[fig:clusters-1]`,
+                  takeaway: `Sitemap structure shows two active content clusters [${evId}].`,
+                },
+              ],
+            },
+          ],
+          figures: [
+            {
+              id: "clusters-1",
+              chapter: "growth",
+              kind: "data_block",
+              block: "cluster-panel",
+              title: "Sitemap Page Clusters",
+              takeaway: "Blog and tools directories account for most indexed paths.",
+            },
+          ],
+        });
+        const fullHtml = await (await fetch(`${httpSrv.url}/teardowns/${fullSave.teardown_id}`)).text();
+        assert.ok(fullHtml.includes("/blog/*"));
+        assert.ok(fullHtml.includes("/tools/*"));
+      } finally {
+        await httpSrv.close();
+      }
+
+      // 7. Concurrent stdio test: fast ping completes before slow tool call finishes
+      const inStream = new PassThrough();
+      const outStream = new PassThrough();
+      const order = [];
+      let buf = "";
+      outStream.on("data", (chunk) => {
+        buf += chunk.toString("utf8");
+        const lines = buf.split("\n");
+        buf = lines.pop() ?? "";
+        for (const l of lines) {
+          if (l.trim()) order.push(JSON.parse(l).id);
+        }
+      });
+      const stdioDone = startStdioMcpServer(
+        async (name, args) => {
+          if (name === "get_site_knowledge_base") {
+            await new Promise((r) => setTimeout(r, 150));
+          }
+          return runtime.dispatch(name, args);
+        },
+        { input: inStream, output: outStream },
+      );
+      inStream.write(
+        `${JSON.stringify({ jsonrpc: "2.0", id: "slow", method: "tools/call", params: { name: "get_site_knowledge_base", arguments: { site: "acmemetrics.example" } } })}\n`,
+      );
+      inStream.write(`${JSON.stringify({ jsonrpc: "2.0", id: "fast", method: "ping", params: {} })}\n`);
+      inStream.end();
+      await stdioDone;
+      assert.deepEqual(order, ["fast", "slow"], "Fast stdio ping must not block behind a slow call");
+
+      // 8. Real spawned stdio CLI + list/status/export commands
+      const stdioOutput = await new Promise((resolve, reject) => {
+        const child = spawn(process.execPath, [CLI_PATH, "mcp", "--db", dbPath], {
+          stdio: ["pipe", "pipe", "pipe"],
+        });
+        let stdout = "";
+        let stderr = "";
+        child.stdout.on("data", (d) => {
+          stdout += d.toString("utf8");
+        });
+        child.stderr.on("data", (d) => {
+          stderr += d.toString("utf8");
+        });
+        child.on("error", reject);
+        child.on("close", (code) => resolve({ code, stdout, stderr }));
+        child.stdin.write(
+          `${JSON.stringify({ jsonrpc: "2.0", id: "i1", method: "initialize", params: { protocolVersion: "2025-11-25" } })}\n`,
+        );
+        child.stdin.end();
+      });
+      assert.equal(stdioOutput.code, 0, stdioOutput.stderr);
+      assert.equal(JSON.parse(stdioOutput.stdout.trim()).id, "i1");
+
+      const exportedFile = join(tmpDir, "exported.html");
+      execFileSync(
+        process.execPath,
+        [CLI_PATH, "export", "acmemetrics.example", "--db", dbPath, "--out", exportedFile],
+        { encoding: "utf8" },
+      );
+      assert.ok(existsSync(exportedFile));
+      const diskHtml = readFileSync(exportedFile, "utf8");
+      assert.ok(diskHtml.includes('http-equiv="Content-Security-Policy"'));
+      assert.ok(diskHtml.includes("Acme Metrics targets solo founders"));
+    } finally {
+      runtime.close();
+      await mockSite.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

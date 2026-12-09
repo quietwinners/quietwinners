@@ -1,0 +1,276 @@
+/* Key fact cards, sparklines, number lists, and 5-axis scorecard radar. */
+
+.rq-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0.85rem;
+}
+
+.rq-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--qw-border);
+  background: var(--qw-surface);
+}
+
+.rq-fact-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.rq-fact-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--qw-ink-muted);
+}
+
+.rq-fact-val-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.rq-fact-val {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--qw-ink);
+}
+
+.rq-fact-spark {
+  margin-top: 0.1rem;
+}
+
+.rq-spark-area {
+  fill: var(--qw-accent);
+  fill-opacity: 0.14;
+}
+
+.rq-spark-line {
+  fill: none;
+  stroke: var(--qw-accent);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rq-spark-dot {
+  fill: var(--qw-accent);
+}
+
+.rq-fact-foot {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--qw-ink-muted);
+}
+
+.rq-numlist {
+  margin: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.rq-numlist-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--qw-border);
+}
+
+.rq-numlist-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.rq-numlist-label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.88rem;
+  color: var(--qw-ink-soft);
+}
+
+.rq-numlist-note {
+  font-size: 0.76rem;
+  color: var(--qw-ink-muted);
+}
+
+.rq-numlist-val {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.rq-radar-wrap {
+  display: grid;
+  grid-template-columns: minmax(260px, 330px) 1fr;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.25rem;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--qw-border);
+  background: var(--qw-surface);
+}
+
+.rq-radar-visual {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.rq-radar-svg {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+}
+
+.rq-radar-ring {
+  fill: none;
+  stroke: var(--qw-border);
+  stroke-width: 1;
+}
+
+.rq-radar-ring--outer {
+  stroke: var(--qw-border-strong);
+}
+
+.rq-radar-spoke {
+  stroke: var(--qw-border);
+  stroke-width: 1;
+}
+
+.rq-radar-shape {
+  fill: var(--qw-accent);
+  fill-opacity: 0.18;
+  stroke: var(--qw-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.rq-radar-dot {
+  fill: var(--qw-accent);
+  stroke: var(--qw-surface);
+  stroke-width: 1.5;
+}
+
+.rq-radar-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  fill: var(--qw-ink-soft);
+}
+
+.rq-radar-val {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  fill: var(--qw-accent-ink);
+}
+
+.rq-radar-composite {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background: var(--qw-surface-alt);
+  border: 1px solid var(--qw-border);
+}
+
+.rq-radar-composite-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--qw-ink-muted);
+}
+
+.rq-radar-composite-num {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--qw-ink);
+}
+
+.rq-radar-composite-max {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--qw-ink-muted);
+  margin-left: 0.1rem;
+}
+
+.rq-radar-list {
+  margin: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.rq-radar-row {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.rq-radar-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.rq-radar-row-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--qw-ink);
+}
+
+.rq-radar-row-score {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--qw-accent-ink);
+}
+
+.rq-radar-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--qw-surface-muted);
+  overflow: hidden;
+}
+
+.rq-radar-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--qw-accent);
+}
+
+.rq-radar-row-note {
+  margin: 0;
+  font-size: 0.81rem;
+  color: var(--qw-ink-muted);
+  line-height: 1.45;
+}
+
+.rq-radar-summary {
+  margin: 1rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--qw-border);
+  font-size: 0.88rem;
+  color: var(--qw-ink-soft);
+}

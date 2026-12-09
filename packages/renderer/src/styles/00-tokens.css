@@ -1,0 +1,115 @@
+/* Theme tokens for @quietwinners/renderer (light default + explicit dark mode). */
+
+:root {
+  --qw-bg: #fafaf9;
+  --qw-surface: #ffffff;
+  --qw-surface-alt: #f5f5f4;
+  --qw-surface-muted: #efefec;
+  --qw-border: #e5e5e0;
+  --qw-border-strong: #d4d4cd;
+  --qw-ink: #18181b;
+  --qw-ink-soft: #3f3f46;
+  --qw-ink-muted: #71717a;
+  --qw-accent: #0f766e;
+  --qw-accent-soft: #ccfbf1;
+  --qw-accent-ink: #115e59;
+  --qw-blue: #2563eb;
+  --qw-green: #15803d;
+  --qw-green-soft: #dcfce7;
+  --qw-amber: #b45309;
+  --qw-amber-soft: #fef3c7;
+  --qw-red: #b91c1c;
+  --qw-red-soft: #fee2e2;
+  --qw-star: #eab308;
+  --qw-star-empty: #e4e4e7;
+
+  --rq-series-1: #0f766e;
+  --rq-series-2: #2563eb;
+  --rq-series-3: #d97706;
+  --rq-series-4: #7c3aed;
+  --rq-series-5: #db2777;
+  --rq-series-6: #475569;
+
+  --card-radius: 13.5px;
+  --button-radius: 9px;
+  --control-touch-target: 2.75rem;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+[data-theme="dark"] {
+  --qw-bg: #0c0d0f;
+  --qw-surface: #14161a;
+  --qw-surface-alt: #1b1e24;
+  --qw-surface-muted: #232730;
+  --qw-border: #2a2f3a;
+  --qw-border-strong: #3a4150;
+  --qw-ink: #f4f4f5;
+  --qw-ink-soft: #d4d4d8;
+  --qw-ink-muted: #a1a1aa;
+  --qw-accent: #2dd4bf;
+  --qw-accent-soft: rgba(45, 212, 191, 0.14);
+  --qw-accent-ink: #5eead4;
+  --qw-blue: #60a5fa;
+  --qw-green: #4ade80;
+  --qw-green-soft: rgba(74, 222, 128, 0.14);
+  --qw-amber: #fbbf24;
+  --qw-amber-soft: rgba(251, 191, 36, 0.15);
+  --qw-red: #f87171;
+  --qw-red-soft: rgba(248, 113, 113, 0.16);
+  --qw-star: #facc15;
+  --qw-star-empty: #323742;
+
+  --rq-series-1: #2dd4bf;
+  --rq-series-2: #60a5fa;
+  --rq-series-3: #fbbf24;
+  --rq-series-4: #a78bfa;
+  --rq-series-5: #f472b6;
+  --rq-series-6: #94a3b8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --qw-bg: #0c0d0f;
+    --qw-surface: #14161a;
+    --qw-surface-alt: #1b1e24;
+    --qw-surface-muted: #232730;
+    --qw-border: #2a2f3a;
+    --qw-border-strong: #3a4150;
+    --qw-ink: #f4f4f5;
+    --qw-ink-soft: #d4d4d8;
+    --qw-ink-muted: #a1a1aa;
+    --qw-accent: #2dd4bf;
+    --qw-accent-soft: rgba(45, 212, 191, 0.14);
+    --qw-accent-ink: #5eead4;
+    --qw-blue: #60a5fa;
+    --qw-green: #4ade80;
+    --qw-green-soft: rgba(74, 222, 128, 0.14);
+    --qw-amber: #fbbf24;
+    --qw-amber-soft: rgba(251, 191, 36, 0.15);
+    --qw-red: #f87171;
+    --qw-red-soft: rgba(248, 113, 113, 0.16);
+    --qw-star: #facc15;
+    --qw-star-empty: #323742;
+
+    --rq-series-1: #2dd4bf;
+    --rq-series-2: #60a5fa;
+    --rq-series-3: #fbbf24;
+    --rq-series-4: #a78bfa;
+    --rq-series-5: #f472b6;
+    --rq-series-6: #94a3b8;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

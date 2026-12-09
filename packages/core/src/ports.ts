@@ -1,0 +1,370 @@
+// Six pluggable port interfaces separating pure teardown orchestration from storage, network, and billing.
+import type { McpToolName } from "./contract.js";
+import type { DraftChapter, OnePager, ResolvedFigure } from "./draft.js";
+import type { NormalizedSite } from "./host.js";
+import type { JudgmentUnit } from "./judgments.js";
+import type { McpToolOutcome } from "./outcome.js";
+import type { CanonicalParams } from "./params.js";
+import type { Assignment, HostCaps, PlanScope, PriceList } from "./planner.js";
+import type { PlanStatus } from "./planStatus.js";
+import type { LevelName, Registry } from "./registry.js";
+import type { ClaimType, FindingStatus, SubItemInput } from "./rules.js";
+
+export type KnowledgeBaseLayer = "official" | "private";
+export type FindingSource = "data_service" | "site" | "judgment" | "host" | "local";
+export type EvidenceCheck = "verified" | "host_quoted_unverified" | "observation" | "rejected";
+
+export interface StoredFinding {
+  id: string;
+  layer: KnowledgeBaseLayer;
+  host: string;
+  findingId: string;
+  version: number;
+  question: string;
+  param: string | null;
+  level: LevelName;
+  status: FindingStatus;
+  state: "pending" | "valid" | "rejected" | "superseded" | "withdrawn";
+  claimType: ClaimType | null;
+  value: unknown;
+  statement: string;
+  subItems: SubItemInput[] | null;
+  extra: Record<string, unknown> | null;
+  evidenceNos: string[];
+  source: FindingSource;
+  planId: string | null;
+  assignmentId: string | null;
+  asOf: string;
+  registryVersion: string;
+}
+
+export interface StoredEvidence {
+  id: string;
+  no: string;
+  layer: KnowledgeBaseLayer;
+  host: string;
+  kind: "quote" | "observation";
+  line: Record<string, unknown>;
+  url: string | null;
+  check: EvidenceCheck | null;
+  source: FindingSource;
+}
+
+export interface NewEvidenceInput {
+  kind: "quote" | "observation";
+  line: Record<string, unknown>;
+  url: string | null;
+  check: EvidenceCheck;
+  source: FindingSource;
+}
+
+export interface NewFindingInput {
+  layer: KnowledgeBaseLayer;
+  findingId: string;
+  question: string;
+  param: string | null;
+  level: LevelName;
+  status: FindingStatus;
+  state: "valid" | "rejected";
+  claimType: ClaimType | null;
+  value: unknown;
+  statement: string;
+  subItems: SubItemInput[] | null;
+  extra: Record<string, unknown> | null;
+  evidenceNos: string[];
+  source: FindingSource;
+  planId: string | null;
+  assignmentId: string | null;
+  asOf: string;
+  registryVersion: string;
+}
+
+export interface StoredPlanScope {
+  required: Record<string, LevelName>;
+  background: Record<string, LevelName>;
+  not_tested: Record<string, LevelName>;
+  assignments: Assignment[];
+}
+
+export interface StoredPlan {
+  id: string;
+  host: string;
+  tokenJti: string;
+  status: PlanStatus;
+  mode: string | null;
+  focus: string[];
+  units: string[];
+  hostCaps: HostCaps;
+  skillVersion: string | null;
+  registryVersion: string;
+  pricesVersion: string;
+  quoteUnits: number;
+  reservedUnits: number;
+  maxUnits: number;
+  spentUnits: number;
+  scope: StoredPlanScope;
+  taskId: string | null;
+  confirmResponse: Record<string, unknown> | null;
+  collectionFinishedAt: string | null;
+  createdAt: string;
+  closedAt: string | null;
+}
+
+export interface StoredPlanSource {
+  planId: string;
+  question: string;
+  priceUnits: number;
+  status: "queued" | "fetching" | "ok" | "not_found" | "reused" | "not_applicable" | "failed" | "cancelled";
+  asOf: string | null;
+  error: string | null;
+}
+
+export interface StoredTeardown {
+  id: string;
+  host: string;
+  planId: string;
+  idempotencyKey: string;
+  draftSha256: string;
+  language: string;
+  mode: string | null;
+  focus: string[];
+  units: string[];
+  onePager: OnePager;
+  keyFacts: Record<string, unknown>;
+  chapters: DraftChapter[];
+  figures: ResolvedFigure[];
+  dataBlocks: Record<string, unknown>;
+  scorecard: Record<string, unknown> | null;
+  coverage: {
+    questionsTotal: number;
+    questionsAnswered: number;
+    units: string[];
+    handsOn: "included" | "skipped_no_browser" | "not_in_scope";
+    missing: string[];
+    expired: string[];
+  };
+  evidenceNos: string[];
+  versions: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface StoredTask {
+  id: string;
+  tool: string;
+  status: "pending" | "done" | "failed";
+  result?: Record<string, unknown>;
+  error?: { code: string; retryable: boolean; message: string; data?: Record<string, unknown> };
+  progress?: { done: number; total: number; stage: string };
+  createdAt: string;
+}
+
+export interface OfficialReportMeta {
+  exists: boolean;
+  purchased: boolean;
+  published_at: string | null;
+  price_credits: number | null;
+}
+
+/** Port 1: Knowledge base, plan, evidence, panel, task, and saved teardown persistence. */
+export interface KnowledgeBasePort {
+  getFindings(host: string): Promise<StoredFinding[]>;
+  getEvidence(host: string): Promise<StoredEvidence[]>;
+  getPanels(host: string): Promise<Record<string, unknown>>;
+  storeEvidence(host: string, items: readonly NewEvidenceInput[]): Promise<StoredEvidence[]>;
+  writeFinding(host: string, finding: NewFindingInput): Promise<StoredFinding>;
+  countQuestionRejections(planId: string, question: string): Promise<number>;
+  findOpenPlan(host: string): Promise<StoredPlan | null>;
+  findPlanById(planId: string): Promise<StoredPlan | null>;
+  findPlanByJti(jti: string): Promise<StoredPlan | null>;
+  createPlan(plan: StoredPlan): Promise<StoredPlan>;
+  updatePlan(planId: string, patch: Partial<StoredPlan>): Promise<StoredPlan>;
+  upsertPlanSources(planId: string, sources: readonly StoredPlanSource[]): Promise<void>;
+  getPlanSources(planId: string): Promise<StoredPlanSource[]>;
+  updatePlanSource(
+    planId: string,
+    question: string,
+    patch: Partial<StoredPlanSource>,
+  ): Promise<void>;
+  savePanel(host: string, block: string, data: unknown): Promise<void>;
+  findTeardownByIdempotency(planId: string, key: string): Promise<StoredTeardown | null>;
+  saveTeardown(teardown: StoredTeardown): Promise<StoredTeardown>;
+  getTask(taskId: string): Promise<StoredTask | null>;
+  saveTask(task: StoredTask): Promise<void>;
+  countJudgmentRuns(
+    planId: string,
+    judgment: JudgmentUnit,
+  ): Promise<{ succeeded: number; failed: number }>;
+  findJudgmentCache(
+    planId: string,
+    judgment: JudgmentUnit,
+    level: LevelName,
+    inputsSha: string,
+  ): Promise<StoredFinding[] | null>;
+  recordJudgmentRun(run: {
+    planId: string;
+    judgment: JudgmentUnit;
+    level: LevelName;
+    inputsSha: string;
+    status: "ok" | "not_applicable" | "failed";
+    findingIds: string[];
+  }): Promise<void>;
+  isSiteRestricted?(host: string): Promise<boolean>;
+  isOnBoard?(host: string): Promise<boolean>;
+  officialReportInfo?(host: string): Promise<OfficialReportMeta>;
+  teardownUrl?(teardownId: string, host: string): string;
+}
+
+export interface QuoteVerifyRequest {
+  ref: string;
+  url: string;
+  quote: string;
+}
+
+export interface QuoteVerifyResult {
+  ref: string;
+  status: "verified" | "host_quoted_unverified" | "rejected";
+  reasonCode?: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS";
+  detail?: string;
+  title?: string;
+}
+
+/** Port 2: Verifies quotes submitted by the host AI against live public URLs. */
+export interface QuoteVerifierPort {
+  verifyQuotes(items: readonly QuoteVerifyRequest[]): Promise<QuoteVerifyResult[]>;
+}
+
+export interface CollectedSourceItem {
+  question: string;
+  status: "ok" | "not_found" | "not_applicable" | "failed";
+  value?: unknown;
+  claimType?: ClaimType | null;
+  statement?: string;
+  asOf?: string;
+  evidence?: NewEvidenceInput[];
+  panel?: { block: string; data: unknown };
+  error?: string;
+}
+
+export interface OnDemandQueryResult {
+  params: CanonicalParams;
+  status: "ok" | "not_found" | "not_applicable" | "cached" | "failed" | "rejected";
+  errorCode: "INVALID_ARGUMENTS" | "SITE_RESTRICTED" | "SOURCE_UNAVAILABLE" | "INTERNAL_ERROR" | null;
+  summary: string;
+  records: unknown[];
+  value?: unknown;
+  claimType?: ClaimType | null;
+  evidence?: NewEvidenceInput[];
+  chargedUnits?: number;
+}
+
+/** Port 3: Fetches automatic and on-demand public/remote data sources. */
+export interface DataFetcherPort {
+  precheck(site: NormalizedSite): Promise<{ verdict: "pass" | "unreachable" | "restricted" }>;
+  collectAuto(
+    site: NormalizedSite,
+    questions: readonly string[],
+  ): Promise<{ items: CollectedSourceItem[]; admissionRejected?: string }>;
+  queryOnDemand(
+    site: NormalizedSite,
+    question: string,
+    items: ReadonlyArray<CanonicalParams>,
+    planId: string,
+  ): Promise<OnDemandQueryResult[]>;
+}
+
+export interface JudgmentFindingOut {
+  question: string;
+  param: string | null;
+  level: LevelName;
+  status: FindingStatus;
+  claimType: ClaimType | null;
+  value: unknown;
+  statement: string;
+  evidenceNos: string[];
+  extra?: Record<string, unknown> | null;
+}
+
+export interface JudgmentRunRequest {
+  site: NormalizedSite;
+  planId: string;
+  judgment: JudgmentUnit;
+  level: LevelName;
+  inputs: StoredFinding[];
+  evidence: StoredEvidence[];
+  panels: Record<string, unknown>;
+}
+
+export type JudgmentRunResult =
+  | { status: "ok"; findings: JudgmentFindingOut[]; chargedUnits?: number }
+  | { status: "not_applicable"; findings: JudgmentFindingOut[] }
+  | { status: "unjudged"; reason: string; findings: JudgmentFindingOut[] }
+  | { status: "unavailable"; reason: string };
+
+/** Port 4: Executes revenue and growth-engine judgments (or marks unjudged offline). */
+export interface JudgmentRunnerPort {
+  runJudgment(request: JudgmentRunRequest): Promise<JudgmentRunResult>;
+}
+
+export interface PlanTokenPayload {
+  jti: string;
+  host: string;
+  scope: PlanScope;
+  hostCaps: HostCaps;
+  skillVersion: string | null;
+  quoteUnits: number;
+  reserveUnits: number;
+  maxUnits: number;
+  pricesVersion: string;
+}
+
+/** Port 5: Pricing, credit balance, reservation, charging, and signed plan/cap tokens. */
+export interface BillingPort {
+  priceList(reg: Registry): Promise<PriceList>;
+  balanceUnits(): Promise<number>;
+  reserve(planId: string, units: number): Promise<void>;
+  charge(planId: string, units: number, idempotencyKey: string): Promise<void>;
+  release(planId: string, units: number): Promise<void>;
+  issuePlanToken(payload: Omit<PlanTokenPayload, "jti">, now: Date): Promise<{
+    token: string;
+    expiresAt: Date;
+    jti: string;
+  }>;
+  verifyPlanToken(
+    token: string,
+    now: Date,
+  ): Promise<
+    | { ok: true; payload: PlanTokenPayload }
+    | { ok: false; code: "PLAN_TOKEN_INVALID" | "PLAN_TOKEN_EXPIRED" }
+  >;
+  issueCapCode(planId: string, newMaxUnits: number, now: Date): Promise<{
+    code: string;
+    expiresAt: Date;
+  }>;
+  verifyCapCode(
+    planId: string,
+    code: string,
+    now: Date,
+  ): Promise<{ ok: true; newMaxUnits: number } | { ok: false }>;
+}
+
+/** Port 6: Deterministic clock. */
+export interface ClockPort {
+  now(): Date;
+}
+
+/** Optional bridge to hosted Quiet Winners MCP tools when an account token is configured. */
+export interface RemoteToolsPort {
+  isConnected(): boolean;
+  callTool(name: McpToolName, args: Record<string, unknown>): Promise<McpToolOutcome>;
+}
+
+export interface CorePorts {
+  registry?: Registry;
+  kb: KnowledgeBasePort;
+  quoteVerifier: QuoteVerifierPort;
+  dataFetcher: DataFetcherPort;
+  judgmentRunner: JudgmentRunnerPort;
+  billing: BillingPort;
+  clock: ClockPort;
+  remote?: RemoteToolsPort;
+}

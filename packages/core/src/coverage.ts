@@ -1,0 +1,55 @@
+// Knowledge base coverage calculation over valid findings.
+import { isFresh, notFoundTtlDays, ttlDays } from "./freshness.js";
+import { type Level, LEVEL_RANK, type LevelName, type Registry } from "./registry.js";
+
+export interface CoverageFinding {
+  question: string;
+  param: string | null;
+  level: LevelName;
+  status: string;
+  asOf: string;
+}
+
+export interface KnowledgeBaseCoverage {
+  level(question: string): Level | 0;
+  staleLevel(question: string): Level | 0;
+}
+
+export function findingIsFresh(reg: Registry, finding: CoverageFinding, now: Date): boolean {
+  if (!reg.questions.has(finding.question)) return false;
+  const days = ttlDays(reg, finding.question);
+  return isFresh(finding.asOf, finding.status === "not_found" ? notFoundTtlDays(days) : days, now);
+}
+
+export function coverageOf(
+  reg: Registry,
+  findings: readonly CoverageFinding[],
+  now: Date,
+): KnowledgeBaseCoverage {
+  const fresh = new Map<string, Map<Level, Set<string>>>();
+  const stale = new Map<string, Map<Level, Set<string>>>();
+  for (const finding of findings) {
+    if (!reg.questions.has(finding.question)) continue;
+    const target = findingIsFresh(reg, finding, now) ? fresh : stale;
+    const byLevel = target.get(finding.question) ?? new Map<Level, Set<string>>();
+    const level = LEVEL_RANK[finding.level];
+    for (const l of [1, 2] as const) {
+      if (l > level) continue;
+      const params = byLevel.get(l) ?? new Set<string>();
+      params.add(finding.param ?? "");
+      byLevel.set(l, params);
+    }
+    target.set(finding.question, byLevel);
+  }
+  const reach = (table: Map<string, Map<Level, Set<string>>>, question: string): Level | 0 => {
+    const byLevel = table.get(question);
+    if (!byLevel) return 0;
+    const needed = reg.questions.get(question)?.paramMin ?? 1;
+    for (const l of [2, 1] as const) if ((byLevel.get(l)?.size ?? 0) >= needed) return l;
+    return 0;
+  };
+  return {
+    level: (question) => reach(fresh, question),
+    staleLevel: (question) => reach(stale, question),
+  };
+}

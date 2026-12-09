@@ -1,0 +1,110 @@
+// Pure judgment dependency, readiness, and input hashing helpers.
+import { createHash } from "node:crypto";
+
+import type { KnowledgeBaseCoverage } from "./coverage.js";
+import {
+  bump,
+  type Level,
+  LEVEL_NAME,
+  LEVEL_RANK,
+  type Registry,
+  type Requirement,
+  sortedIds,
+} from "./registry.js";
+
+export const JUDGMENT_UNITS = ["revenue", "engine"] as const;
+export type JudgmentUnit = (typeof JUDGMENT_UNITS)[number];
+
+export const JUDGMENT_RUNS_LIMIT = 2;
+export const JUDGMENT_FAILURES_LIMIT = 3;
+
+export function judgmentQuestions(reg: Registry, unit: JudgmentUnit): string[] {
+  return sortedIds(
+    reg,
+    [...reg.questions.values()].filter((q) => q.unit === unit).map((q) => q.id),
+  );
+}
+
+export function planJudgmentLevel(
+  reg: Registry,
+  required: Readonly<Record<string, "quick" | "deep">>,
+  unit: JudgmentUnit,
+): Level | null {
+  let level: Level | null = null;
+  for (const id of judgmentQuestions(reg, unit)) {
+    const name = required[id];
+    if (name && LEVEL_RANK[name] > (level ?? 0)) level = LEVEL_RANK[name];
+  }
+  return level;
+}
+
+export function plannedJudgmentQuestions(
+  reg: Registry,
+  required: Readonly<Record<string, "quick" | "deep">>,
+  unit: JudgmentUnit,
+): Requirement {
+  const out: Requirement = new Map();
+  for (const id of judgmentQuestions(reg, unit)) {
+    const name = required[id];
+    if (name) out.set(id, LEVEL_RANK[name]);
+  }
+  return out;
+}
+
+export function judgmentInputs(reg: Registry, unit: JudgmentUnit, level: Level): Requirement {
+  const out: Requirement = new Map();
+  for (const rule of reg.rules) {
+    if (reg.questions.get(rule.question)?.unit !== unit || rule.at > level) continue;
+    for (const [id, l] of rule.targets) if (reg.questions.get(id)?.unit !== unit) bump(out, id, l);
+  }
+  return out;
+}
+
+export function missingInputs(
+  reg: Registry,
+  inputs: ReadonlyMap<string, Level>,
+  coverage: Pick<KnowledgeBaseCoverage, "level">,
+): string[] {
+  return sortedIds(reg, inputs.keys()).flatMap((id) => {
+    const level = inputs.get(id)!;
+    return coverage.level(id) >= level ? [] : [`${id}@${LEVEL_NAME[level]}`];
+  });
+}
+
+export function judgmentsReadyToRun(
+  reg: Registry,
+  required: Readonly<Record<string, "quick" | "deep">>,
+  coverage: Pick<KnowledgeBaseCoverage, "level">,
+  only: ReadonlySet<string> | null = null,
+): Array<{ unit: JudgmentUnit; level: Level }> {
+  const out: Array<{ unit: JudgmentUnit; level: Level }> = [];
+  for (const unit of JUDGMENT_UNITS) {
+    const level = planJudgmentLevel(reg, required, unit);
+    if (!level) continue;
+    const planned = plannedJudgmentQuestions(reg, required, unit);
+    if (only && ![...planned.keys()].some((id) => only.has(id))) continue;
+    if ([...planned].every(([id, l]) => coverage.level(id) >= l)) continue;
+    if (missingInputs(reg, judgmentInputs(reg, unit, level), coverage).length) continue;
+    out.push({ unit, level });
+  }
+  return out;
+}
+
+export interface InputRef {
+  layer: "official" | "private";
+  finding_id: string;
+  version: number;
+}
+
+export function inputsShaOf(inputs: readonly InputRef[]): string {
+  const lines = [...inputs]
+    .sort((a, b) =>
+      a.finding_id === b.finding_id
+        ? a.layer.localeCompare(b.layer)
+        : a.finding_id < b.finding_id
+          ? -1
+          : 1,
+    )
+    .map((i) => `${i.layer}:${i.finding_id}:${i.version}`);
+  return createHash("sha256").update(lines.join("\n")).digest("hex").slice(0, 32);
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Checks the npm package built from this repository. It packs the package the way npm publish
-// does, installs the tarball into a new temporary project and imports every exported file from
-// there, so it sees what someone who installs the package sees.
+// Checks the contract npm package built from packages/contract. It packs the package the way
+// npm publish does, installs the tarball into a new temporary project and imports every exported
+// file from there, so it sees what someone who installs the package sees.
 //
 // Usage, run from anywhere:
 //   node <this repo>/scripts/check-package.mjs
@@ -23,6 +23,8 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const PKG_REL = 'packages/contract';
+const PKG_DIR = join(ROOT, 'packages', 'contract');
 const MANIFEST = 'contract/manifest.json';
 // npm adds these to every package, whatever "files" lists.
 const ALWAYS_PACKED = ['LICENSE', 'README.md', 'package.json'];
@@ -69,7 +71,7 @@ function npm(argv, cwd) {
 }
 const git = (argv, encoding) => run('git', ['-C', ROOT, ...argv], ROOT, encoding);
 const sha256 = (buf) => `sha256:${createHash('sha256').update(buf).digest('hex')}`;
-const readJson = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+const readJson = (base, path) => JSON.parse(readFileSync(join(base, path), 'utf8'));
 
 function cannotRun(message, result) {
   console.error(message);
@@ -138,8 +140,8 @@ process.stdout.write(JSON.stringify(result));
 `;
 
 function main() {
-  const pkg = readJson('package.json');
-  const manifest = readJson(MANIFEST);
+  const pkg = readJson(PKG_DIR, 'package.json');
+  const manifest = readJson(ROOT, MANIFEST);
   const contract = [...Object.keys(manifest.files), MANIFEST];
   const files = Array.isArray(pkg.files) ? pkg.files : [];
   const tag = `contract-v${pkg.version}`;
@@ -147,25 +149,23 @@ function main() {
   const problems = [];
   if (pkg.version !== manifest.interface_version || pkg.version !== manifest.registry_version) {
     problems.push(
-      `package.json has version ${pkg.version}, but the contract is interface ${manifest.interface_version} and registry ${manifest.registry_version}. The package version is the contract version: change them together.`,
+      `${PKG_REL}/package.json has version ${pkg.version}, but the contract is interface ${manifest.interface_version} and registry ${manifest.registry_version}. The package version is the contract version: change them together.`,
     );
   }
-  // While this package ships only the contract files, keep "files" and "exports" strictly scoped to
-  // them and leave the root export "." unset. Expand these checks when adding a CLI or runtime entry.
   problems.push(
     ...compare(
       files,
       contract,
-      (p) => `"files" in package.json leaves out the contract file ${p}.`,
-      (p) => `"files" in package.json lists ${p}, which is not a contract file.`,
+      (p) => `"files" in ${PKG_REL}/package.json leaves out the contract file ${p}.`,
+      (p) => `"files" in ${PKG_REL}/package.json lists ${p}, which is not a contract file.`,
     ),
   );
   const exportsWanted = Object.fromEntries([...contract, 'package.json'].map((p) => [`./${p}`, `./${p}`]));
   const exportsGiven = pkg.exports !== null && typeof pkg.exports === 'object' ? pkg.exports : {};
   for (const key of new Set([...Object.keys(exportsWanted), ...Object.keys(exportsGiven)])) {
-    if (!(key in exportsGiven)) problems.push(`"exports" in package.json has no entry for ${key}.`);
-    else if (!(key in exportsWanted)) problems.push(`"exports" in package.json exports ${key}, which is not a contract file.`);
-    else if (exportsGiven[key] !== exportsWanted[key]) problems.push(`"exports" in package.json maps ${key} to ${JSON.stringify(exportsGiven[key])}; map it to "${exportsWanted[key]}".`);
+    if (!(key in exportsGiven)) problems.push(`"exports" in ${PKG_REL}/package.json has no entry for ${key}.`);
+    else if (!(key in exportsWanted)) problems.push(`"exports" in ${PKG_REL}/package.json exports ${key}, which is not a contract file.`);
+    else if (exportsGiven[key] !== exportsWanted[key]) problems.push(`"exports" in ${PKG_REL}/package.json maps ${key} to ${JSON.stringify(exportsGiven[key])}; map it to "${exportsWanted[key]}".`);
   }
   if (problems.length) return fail(problems);
 
@@ -175,7 +175,8 @@ function main() {
     if (tagged.state === 'no-git') return cannotRun(`${ROOT} is not a git checkout, so the release check cannot compare the contract with tag ${tag}.`);
     if (tagged.state === 'missing') problems.push(`There is no tag ${tag}: tag the contract release before publishing it.`);
     for (const p of tagged.differing ?? []) problems.push(`${p} is not the same as at tag ${tag}: release the changed contract under a new version first.`);
-    const status = git(['--no-optional-locks', 'status', '--porcelain', '--untracked-files=all', '--', ...packedWanted]);
+    const trackedPaths = [...packedWanted.map((p) => `${PKG_REL}/${p}`), ...contract];
+    const status = git(['--no-optional-locks', 'status', '--porcelain', '--untracked-files=all', '--', ...trackedPaths]);
     if (status.error || status.status !== 0) return cannotRun('git status failed.', status);
     if (status.stdout.trim()) problems.push(`These files go into the package but have uncommitted changes:\n${status.stdout.trimEnd()}`);
     if (problems.length) return fail(problems);
@@ -183,7 +184,7 @@ function main() {
 
   const work = realpathSync(mkdtempSync(join(tmpdir(), 'qw-package-')));
   try {
-    const packed = npm(['pack', '--json', '--dry-run=false', '--ignore-scripts', '--pack-destination', work], ROOT);
+    const packed = npm(['pack', '--json', '--dry-run=false', '--ignore-scripts', '--pack-destination', work], PKG_DIR);
     if (packed.error || packed.status !== 0) return cannotRun('npm pack failed.', packed);
     let info;
     try {
@@ -220,13 +221,11 @@ function main() {
       ),
     );
     for (const p of ALWAYS_PACKED.filter((f) => onDisk.includes(f))) {
-      if (!readFileSync(join(dir, p)).equals(readFileSync(join(ROOT, p)))) problems.push(`${p} in the package differs from this repository.`);
+      if (!readFileSync(join(dir, p)).equals(readFileSync(join(PKG_DIR, p)))) problems.push(`${p} in the package differs from ${PKG_REL}.`);
     }
 
     writeFileSync(join(project, 'consumer.mjs'), CONSUMER);
     const exported = [...files, 'package.json'].map((p) => `${pkg.name}/${p}`);
-    // The package has no main entry, and files outside "exports" stay out of reach even when the
-    // package carries them.
     const hidden = [pkg.name, `${pkg.name}/README.md`, `${pkg.name}/tools/index.json`];
     const consumed = run(process.execPath, [join(project, 'consumer.mjs'), JSON.stringify(exported), JSON.stringify(hidden)], project);
     if (consumed.error || consumed.status !== 0) return cannotRun('The test project could not run its imports.', consumed);
@@ -242,7 +241,8 @@ function main() {
       if (path !== join(dir, ...p.split('/'))) problems.push(`${spec} resolves to ${path}, not to ${p} in the package.`);
       if (!got.same) problems.push(`Importing ${spec} as JSON gives different data from the file.`);
       const bytes = readFileSync(path);
-      if (!bytes.equals(readFileSync(join(ROOT, p)))) problems.push(`${p} in the package differs from this repository.`);
+      const sourcePath = p === 'package.json' ? join(PKG_DIR, p) : join(ROOT, p);
+      if (!bytes.equals(readFileSync(sourcePath))) problems.push(`${p} in the package differs from this repository.`);
       if (manifest.files[p] && sha256(bytes) !== manifest.files[p]) problems.push(`${p} in the package does not match its hash in ${MANIFEST}: run npm run build.`);
     }
     for (const spec of hidden) {
@@ -262,7 +262,7 @@ function main() {
     };
     console.log(tagNote[tagged.state]);
     if (release && pkg.private === true) {
-      console.log('Note: package.json still has "private": true, which blocks npm publish (npm publish --dry-run does not check this). Remove "private" in the release commit before publishing.');
+      console.log(`Note: ${PKG_REL}/package.json still has "private": true, which blocks npm publish (npm publish --dry-run does not check this). Remove "private" in the release commit before publishing.`);
     }
     return 0;
   } finally {

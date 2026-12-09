@@ -1,0 +1,261 @@
+// Mechanical acceptance checks for findings submitted through record_findings.
+import type { QuestionInfo } from "./registry.js";
+import { LEVEL_RANK } from "./registry.js";
+import { answerFormatProblems, type McpFieldProblem } from "./schema.js";
+
+export type FindingStatus = "supported" | "uncertain" | "refuted" | "not_found" | "not_applicable";
+export type ClaimType = "verified" | "self_reported" | "estimated";
+
+export interface SubItemInput {
+  id: string;
+  status?: "found" | "inferred" | "not_found";
+  answer: string;
+  evidence?: string[];
+}
+
+export interface FindingInput {
+  finding_id: string;
+  base_version?: number;
+  question: string;
+  param?: string;
+  level: "quick" | "deep";
+  status: FindingStatus;
+  claim_type?: ClaimType;
+  value?: unknown;
+  statement: string;
+  evidence?: string[];
+  sub_items?: SubItemInput[];
+  derivation?: string;
+  search_scope?: { source_types: string[]; queries?: string[] };
+  reason?: string;
+  event_date?: string;
+}
+
+export type FindingReasonCode =
+  | "INVALID_ARGUMENTS"
+  | "QUESTION_NOT_IN_PLAN"
+  | "QUESTION_REJECTION_LIMIT"
+  | "QUOTE_NOT_FOUND"
+  | "SITE_UNREACHABLE";
+
+export type EvidenceLookup =
+  | { found: true; kind: "quote" | "observation" }
+  | {
+      found: true;
+      rejected: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS";
+      detail?: string;
+    }
+  | { found: false };
+
+export interface RuleContext {
+  index: number;
+  rejectionLimitReached: boolean;
+  evidence(ref: string): EvidenceLookup;
+  candidateIds: ReadonlySet<string> | null;
+}
+
+export type FindingVerdict =
+  | { accepted: true }
+  | {
+      accepted: false;
+      reasonCode: FindingReasonCode;
+      problems: McpFieldProblem[];
+      methodRef: string | null;
+    };
+
+export const REJECTION_LIMIT = 3;
+const RESERVED_PREFIXES = ["board-", "d-", "official-"] as const;
+
+const ESTIMATED_JUDGMENT_UNITS: ReadonlySet<string> = new Set([
+  "build_time",
+  "direction_verdict",
+  "scores",
+]);
+
+const DIRECTION_PARAM_QUESTIONS: ReadonlySet<string> = new Set([
+  "directions.check",
+  "direction_verdict.verdict",
+]);
+
+export function methodRef(q: QuestionInfo): string | null {
+  return q.method ? `${q.method}#${q.id}` : null;
+}
+
+export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext): FindingVerdict {
+  const at = `findings[${ctx.index}]`;
+  const problems: McpFieldProblem[] = [];
+  const add = (path: string, problem: string, code?: string) =>
+    problems.push({ path: `${at}${path}`, problem, ...(code ? { code } : {}) });
+  const fromEvidence: { reason: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | null } = { reason: null };
+
+  if (RESERVED_PREFIXES.some((prefix) => f.finding_id.startsWith(prefix))) {
+    add(
+      ".finding_id",
+      "must not start with board-, d-, or official-; those prefixes are reserved for server-written findings",
+    );
+  }
+
+  if (!q.levels.includes(LEVEL_RANK[f.level])) {
+    add(
+      ".level",
+      `this question is answered at ${q.levels.map((l) => (l === 2 ? "deep" : "quick")).join(" or ")} only`,
+    );
+  }
+
+  if (q.param && !f.param) add(".param", `required: record one finding per ${q.param}`);
+  if (!q.param && f.param !== undefined) add(".param", "this question has no parameter");
+
+  if (ctx.rejectionLimitReached && f.status !== "uncertain" && f.status !== "not_found") {
+    return {
+      accepted: false,
+      reasonCode: "QUESTION_REJECTION_LIMIT",
+      problems: [
+        {
+          path: `${at}.status`,
+          problem: `this question was rejected ${REJECTION_LIMIT} times in this plan; record it as uncertain (with derivation) or not_found (with search_scope)`,
+        },
+      ],
+      methodRef: methodRef(q),
+    };
+  }
+
+  const hasValue = f.value !== undefined;
+  const hasEvidence = (f.evidence?.length ?? 0) > 0;
+  if (f.status === "not_found" || f.status === "not_applicable") {
+    if (hasValue) add(".value", `omit value when status is ${f.status}`);
+    if (f.claim_type !== undefined) {
+      add(".claim_type", `omit claim_type when status is ${f.status}`);
+    }
+  } else if (f.claim_type === undefined) {
+    add(".claim_type", "required: verified, self_reported or estimated");
+  }
+  if (f.status === "supported" && !hasValue) add(".value", "required when status is supported");
+  if ((f.status === "supported" || f.status === "refuted") && !hasEvidence) {
+    add(".evidence", `required when status is ${f.status}: cite at least one evidence_id or ref`);
+  }
+  if (f.status === "not_applicable" && !f.reason) {
+    add(".reason", "required when status is not_applicable");
+  }
+
+  if (hasValue) {
+    for (const problem of answerFormatProblems(q.id, f.value, `${at}.value`)) {
+      problems.push(problem);
+    }
+  }
+
+  const subItems = f.level === "deep" && q.subItems.length ? (f.sub_items ?? []) : [];
+  if (f.level === "deep" && q.subItems.length) {
+    const known = new Set(q.subItems);
+    const seen = new Set<string>();
+    subItems.forEach((item, k) => {
+      if (!known.has(item.id)) {
+        add(`.sub_items[${k}].id`, `not a sub-item of ${q.id}; use ${q.subItems.join(", ")}`);
+      } else if (seen.has(item.id)) {
+        add(`.sub_items[${k}].id`, "listed twice");
+      }
+      seen.add(item.id);
+      const status = item.status ?? "found";
+      if (status !== "not_found" && !(item.evidence?.length ?? 0)) {
+        add(`.sub_items[${k}].evidence`, `required when the sub-item is ${status}`);
+      }
+    });
+    const missing = q.subItems.filter((id) => !seen.has(id));
+    if (missing.length) {
+      add(".sub_items", `a deep answer needs every sub-item; missing ${missing.join(", ")}`);
+    }
+  }
+
+  const inferred = subItems.some((item) => item.status === "inferred");
+  const subNotFound = subItems.some((item) => item.status === "not_found");
+  if (!f.derivation && (f.status === "uncertain" || f.claim_type === "estimated" || inferred)) {
+    add(
+      ".derivation",
+      f.status === "uncertain"
+        ? "required when status is uncertain"
+        : f.claim_type === "estimated"
+          ? "required when claim_type is estimated"
+          : "required when a sub-item is inferred",
+    );
+  }
+  const scopeRequired = f.status === "not_found" || subNotFound;
+  if (scopeRequired && !f.search_scope) {
+    add(
+      ".search_scope",
+      f.status === "not_found"
+        ? "required when status is not_found"
+        : "required when a sub-item is not_found",
+    );
+  }
+  if (scopeRequired && f.search_scope) {
+    const checked = new Set(f.search_scope.source_types);
+    const skipped = q.sources.filter((source) => !checked.has(source));
+    if (skipped.length) {
+      add(
+        ".search_scope.source_types",
+        `list every source type this question requires checking; missing ${skipped.join(", ")}`,
+      );
+    }
+  }
+
+  const checkRefs = (refs: readonly string[] | undefined, path: string) => {
+    (refs ?? []).forEach((ref, j) => {
+      const found = ctx.evidence(ref);
+      if (!found.found) {
+        add(
+          `${path}[${j}]`,
+          /^e[1-9]\d*$/.test(ref)
+            ? "no such evidence_id in your knowledge base for this site"
+            : "no evidence with this ref in this call",
+        );
+      } else if ("rejected" in found) {
+        add(
+          `${path}[${j}]`,
+          `this evidence was rejected (${found.rejected})${found.detail ? `: ${found.detail}` : ""}`,
+        );
+        if (found.rejected !== "INVALID_ARGUMENTS" && !fromEvidence.reason) {
+          fromEvidence.reason = found.rejected;
+        }
+      }
+    });
+  };
+  checkRefs(f.evidence, ".evidence");
+  (f.sub_items ?? []).forEach((item, k) => checkRefs(item.evidence, `.sub_items[${k}].evidence`));
+
+  if (DIRECTION_PARAM_QUESTIONS.has(q.id) && f.param !== undefined) {
+    if (!ctx.candidateIds) {
+      add(".param", "record directions.candidates before the per-direction questions");
+    } else if (!ctx.candidateIds.has(f.param)) {
+      add(".param", "must equal the id of a candidate in directions.candidates");
+    }
+  }
+
+  if (
+    ESTIMATED_JUDGMENT_UNITS.has(q.unit) &&
+    f.claim_type !== undefined &&
+    f.claim_type !== "estimated"
+  ) {
+    add(".claim_type", "host judgments are estimates: use estimated");
+  }
+  if (q.unit === "scores") {
+    if (f.status !== "supported" && f.status !== "uncertain") {
+      add(".status", "a score is supported (1-5) or uncertain (undetermined)");
+    } else if (f.value === "undetermined" ? f.status !== "uncertain" : f.status !== "supported") {
+      add(".status", "use uncertain with the value undetermined, supported otherwise");
+    }
+  }
+  if (q.id === "hands_on.core_flow" && f.status === "supported") {
+    const observed = (f.evidence ?? []).some((ref) => {
+      const found = ctx.evidence(ref);
+      return found.found && "kind" in found && found.kind === "observation";
+    });
+    if (!observed) add(".evidence", "cite at least one hands-on observation (kind observation)");
+  }
+
+  if (!problems.length) return { accepted: true };
+  return {
+    accepted: false,
+    reasonCode: fromEvidence.reason ?? "INVALID_ARGUMENTS",
+    problems: problems.slice(0, 20),
+    methodRef: methodRef(q),
+  };
+}

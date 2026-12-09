@@ -1,0 +1,111 @@
+// Query parameter validation and canonicalization for query_data_source.
+import type { FieldProblem } from "./planner.js";
+import type { Registry } from "./registry.js";
+
+export type QueryKind = "on_demand" | "override";
+
+export function queryKind(reg: Registry, question: string): QueryKind | null {
+  const q = reg.questions.get(question);
+  if (!q || q.kind !== "data") return null;
+  if (q.fetchMode === "on_demand") return "on_demand";
+  if (q.fetchMode === "auto_on_confirm" && q.overrideParams.length) return "override";
+  return null;
+}
+
+export function checkQueryItems(
+  reg: Registry,
+  question: string,
+  items: ReadonlyArray<Record<string, unknown>>,
+): FieldProblem[] {
+  const kind = queryKind(reg, question);
+  const q = reg.questions.get(question);
+  if (!kind || !q) return [{ path: "question", problem: `"${question}" cannot be queried` }];
+  const problems: FieldProblem[] = [];
+  const allowed = new Set(kind === "on_demand" ? q.requiresParams : q.overrideParams);
+  for (const [i, item] of items.entries()) {
+    const fields = Object.keys(item).filter((k) => item[k] !== undefined);
+    for (const field of fields) {
+      if (!allowed.has(field)) {
+        problems.push({ path: `items[${i}].${field}`, problem: `not used by ${question}` });
+      }
+    }
+    if (kind === "on_demand") {
+      for (const field of q.requiresParams) {
+        if (!fields.includes(field)) {
+          problems.push({ path: `items[${i}].${field}`, problem: `required by ${question}` });
+        }
+      }
+    } else if (!fields.some((f) => allowed.has(f))) {
+      problems.push({
+        path: `items[${i}]`,
+        problem: `give one of ${[...allowed].map((f) => `\`${f}\``).join(", ")} for ${question}`,
+      });
+    }
+  }
+  return problems;
+}
+
+const PARAM_FIELDS = [
+  "host",
+  "keyword",
+  "country",
+  "language",
+  "name",
+  "url",
+  "query",
+  "platform",
+  "since",
+] as const;
+
+const TEXT_FIELDS: ReadonlySet<string> = new Set(["keyword", "query", "name"]);
+
+export type CanonicalParams = Record<string, string>;
+
+export function canonicalParams(
+  item: Readonly<Record<string, unknown>>,
+  deps: { normalizeHost(input: string): string | null },
+): { ok: true; params: CanonicalParams } | { ok: false; field: string; problem: string } {
+  const out: CanonicalParams = {};
+  for (const field of PARAM_FIELDS) {
+    const raw = item[field];
+    if (typeof raw !== "string") continue;
+    let value = raw;
+    if (field === "host") {
+      const host = deps.normalizeHost(raw);
+      if (!host) return { ok: false, field, problem: "not a valid host name" };
+      value = host;
+    } else if (TEXT_FIELDS.has(field)) {
+      value = raw.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
+    } else if (field === "country") {
+      value = raw.trim().toUpperCase();
+    } else if (field === "language") {
+      value = raw.trim().toLowerCase();
+    } else if (field === "url") {
+      const url = canonicalUrl(raw);
+      if (!url) return { ok: false, field, problem: "not a valid http(s) link" };
+      value = url;
+    } else {
+      value = raw.trim();
+    }
+    if (value) out[field] = value;
+  }
+  return { ok: true, params: out };
+}
+
+function canonicalUrl(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  url.hash = "";
+  const text = url.toString();
+  return text.endsWith("/") ? text.slice(0, -1) : text;
+}
+
+export function stableParamsJson(params: Readonly<CanonicalParams>): string {
+  const keys = Object.keys(params).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${JSON.stringify(params[k])}`).join(",")}}`;
+}

@@ -1,5 +1,5 @@
-// Tests for scripts/check-package.mjs, the check of the npm package: what the package may carry,
-// how a project imports it, and the stricter check npm publish runs first.
+// Tests for scripts/check-package.mjs, the check of the contract npm package under packages/contract:
+// what the package may carry, how a project imports it, and the stricter check npm publish runs first.
 // Run with: node --test scripts/test/*.test.mjs
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -11,8 +11,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-// A git hook exports GIT_DIR, GIT_INDEX_FILE and friends; child processes get them removed, as in
-// contract.test.mjs.
+const PKG_REL = join('packages', 'contract');
 const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -23,7 +22,11 @@ const temp = (prefix) => {
 };
 function copyRepo() {
   const dir = temp('package-test-');
-  for (const part of ['contract', 'registry', 'scripts', 'package.json', 'README.md', 'LICENSE']) cpSync(join(ROOT, part), join(dir, part), { recursive: true });
+  for (const part of ['contract', 'registry', 'scripts', 'README.md', 'LICENSE']) {
+    cpSync(join(ROOT, part), join(dir, part), { recursive: true });
+  }
+  mkdirSync(join(dir, 'packages'), { recursive: true });
+  cpSync(join(ROOT, PKG_REL), join(dir, PKG_REL), { recursive: true });
   return dir;
 }
 const check = (dir, args = [], env = ENV) => spawnSync(process.execPath, [join(dir, 'scripts', 'check-package.mjs'), ...args], { cwd: dir, encoding: 'utf8', env });
@@ -38,39 +41,38 @@ const sha256 = (buf) => `sha256:${createHash('sha256').update(buf).digest('hex')
 const gitIn = (dir) => (...args) =>
   execFileSync('git', ['-C', dir, '-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], { stdio: 'ignore', env: ENV });
 
-test('the package version, "files" and "exports" follow the contract', () => {
-  const pkg = json(join(ROOT, 'package.json'));
+test('the contract package version, "files" and "exports" follow the contract', () => {
+  const pkg = json(join(ROOT, PKG_REL, 'package.json'));
   const manifest = json(join(ROOT, 'contract', 'manifest.json'));
   const contract = [...Object.keys(manifest.files), 'contract/manifest.json'].sort();
   assert.equal(pkg.version, manifest.interface_version);
   assert.equal(pkg.version, manifest.registry_version);
   assert.deepEqual([...pkg.files].sort(), contract);
   assert.deepEqual(pkg.exports, Object.fromEntries([...contract, 'package.json'].map((p) => [`./${p}`, `./${p}`])));
-  // The check npm publish runs first.
   assert.match(pkg.scripts.prepublishOnly, /check-package\.mjs --release/);
 });
 
 test('a version that is not the contract version fails before anything is packed', () => {
   const dir = copyRepo();
-  edit(join(dir, 'package.json'), (p) => {
+  edit(join(dir, PKG_REL, 'package.json'), (p) => {
     p.version = '0.1.0';
   });
   const r = check(dir);
   assert.equal(r.status, 1, out(r));
-  assert.match(out(r), /package\.json has version 0\.1\.0, but the contract is interface \d+\.\d+\.\d+ and registry \d+\.\d+\.\d+/);
+  assert.match(out(r), /packages\/contract\/package\.json has version 0\.1\.0, but the contract is interface \d+\.\d+\.\d+ and registry \d+\.\d+\.\d+/);
 });
 
 test('"files" and "exports" cannot reach past the contract', () => {
   const cases = [
-    [(p) => p.files.push('docs/tools.md'), /"files" in package\.json lists docs\/tools\.md, which is not a contract file/],
-    [(p) => p.files.splice(p.files.indexOf('contract/snapshots.json'), 1), /"files" in package\.json leaves out the contract file contract\/snapshots\.json/],
-    [(p) => (p.exports['.'] = './contract/tools.json'), /"exports" in package\.json exports \., which is not a contract file/],
-    [(p) => delete p.exports['./registry/registry.json'], /"exports" in package\.json has no entry for \.\/registry\/registry\.json/],
+    [(p) => p.files.push('docs/tools.md'), /"files" in packages\/contract\/package\.json lists docs\/tools\.md, which is not a contract file/],
+    [(p) => p.files.splice(p.files.indexOf('contract/snapshots.json'), 1), /"files" in packages\/contract\/package\.json leaves out the contract file contract\/snapshots\.json/],
+    [(p) => (p.exports['.'] = './contract/tools.json'), /"exports" in packages\/contract\/package\.json exports \., which is not a contract file/],
+    [(p) => delete p.exports['./registry/registry.json'], /"exports" in packages\/contract\/package\.json has no entry for \.\/registry\/registry\.json/],
     [(p) => (p.exports['./contract/tools.json'] = './contract/answers.schema.json'), /maps \.\/contract\/tools\.json to "\.\/contract\/answers\.schema\.json"/],
   ];
   for (const [change, message] of cases) {
     const dir = copyRepo();
-    edit(join(dir, 'package.json'), change);
+    edit(join(dir, PKG_REL, 'package.json'), change);
     const r = check(dir);
     assert.equal(r.status, 1, out(r));
     assert.match(out(r), message);
@@ -79,16 +81,18 @@ test('"files" and "exports" cannot reach past the contract', () => {
 
 test('a file npm adds on its own, or a contract file that does not match the manifest, fails', () => {
   const withMain = copyRepo();
-  edit(join(withMain, 'package.json'), (p) => {
+  edit(join(withMain, PKG_REL, 'package.json'), (p) => {
     p.main = 'index.js';
   });
-  writeFileSync(join(withMain, 'index.js'), 'export {};\n');
+  writeFileSync(join(withMain, PKG_REL, 'index.js'), 'export {};\n');
   const main = check(withMain);
   assert.equal(main.status, 1, out(main));
   assert.match(out(main), /npm also packs index\.js, which "files" does not list/);
 
   const changed = copyRepo();
-  writeFileSync(join(changed, 'contract', 'snapshots.json'), `${readFileSync(join(changed, 'contract', 'snapshots.json'), 'utf8')}\n`);
+  const snap = `${readFileSync(join(changed, 'contract', 'snapshots.json'), 'utf8')}\n`;
+  writeFileSync(join(changed, 'contract', 'snapshots.json'), snap);
+  writeFileSync(join(changed, PKG_REL, 'contract', 'snapshots.json'), snap);
   const hash = check(changed);
   assert.equal(hash.status, 1, out(hash));
   assert.match(out(hash), /contract\/snapshots\.json in the package does not match its hash in contract\/manifest\.json/);
@@ -97,14 +101,12 @@ test('a file npm adds on its own, or a contract file that does not match the man
 test('the release check wants the tag of the version, the same contract files and a clean tree', () => {
   const repo = copyRepo();
   const git = gitIn(repo);
-  const tag = `contract-v${json(join(repo, 'package.json')).version}`;
+  const tag = `contract-v${json(join(repo, PKG_REL, 'package.json')).version}`;
   git('init', '-q');
   git('add', '-A');
   git('commit', '-q', '-m', 'release');
   git('tag', tag);
 
-  // A git hook exports GIT_* variables, and npm publish --dry-run exports npm_config_dry_run;
-  // the check must still look at its own repository and really pack and install.
   const other = temp('package-other-');
   gitIn(other)('init', '-q');
   const index = join(other, '.git', 'index');
@@ -118,24 +120,25 @@ test('the release check wants the tag of the version, the same contract files an
   assert.equal(readFileSync(index, 'utf8'), 'not a real index\n');
   assert.equal(readFileSync(join(other, '.git', 'config'), 'utf8'), config);
 
-  writeFileSync(join(repo, 'README.md'), 'Edited after the release.\n');
+  writeFileSync(join(repo, PKG_REL, 'README.md'), 'Edited after the release.\n');
   const dirty = check(repo, ['--release']);
   assert.equal(dirty.status, 1, out(dirty));
-  assert.match(out(dirty), /These files go into the package but have uncommitted changes:\n M README\.md/);
-  git('add', 'README.md');
+  assert.match(out(dirty), /These files go into the package but have uncommitted changes:\n M packages\/contract\/README\.md/);
+  git('add', join(PKG_REL, 'README.md'));
   const staged = check(repo, ['--release']);
   assert.equal(staged.status, 1, out(staged));
-  assert.match(out(staged), /These files go into the package but have uncommitted changes:\nM  README\.md/);
-  git('reset', '-q', 'HEAD', '--', 'README.md');
-  git('checkout', '--', 'README.md');
+  assert.match(out(staged), /These files go into the package but have uncommitted changes:\nM  packages\/contract\/README\.md/);
+  git('reset', '-q', 'HEAD', '--', join(PKG_REL, 'README.md'));
+  git('checkout', '--', join(PKG_REL, 'README.md'));
 
-  // A wording change under the released version number: everyday checks pass and say so, the
-  // release check refuses.
   const snapshots = join(repo, 'contract', 'snapshots.json');
-  writeFileSync(snapshots, `${readFileSync(snapshots, 'utf8')}\n`);
+  const updated = `${readFileSync(snapshots, 'utf8')}\n`;
+  writeFileSync(snapshots, updated);
+  writeFileSync(join(repo, PKG_REL, 'contract', 'snapshots.json'), updated);
   edit(join(repo, 'contract', 'manifest.json'), (m) => {
     m.files['contract/snapshots.json'] = sha256(readFileSync(snapshots));
   });
+  cpSync(join(repo, 'contract', 'manifest.json'), join(repo, PKG_REL, 'contract', 'manifest.json'));
   git('commit', '-q', '-am', 'change the contract');
   const everyday = check(repo);
   assert.equal(everyday.status, 0, out(everyday));
@@ -156,12 +159,15 @@ test('the release check cannot run outside a git checkout', () => {
   assert.equal(r.status, 2, out(r));
   assert.match(out(r), /is not a git checkout/);
 
-  // A directory sitting inside an unrelated parent git repository must not borrow the parent's git state.
   const outer = temp('package-outer-');
   gitIn(outer)('init', '-q');
   const nested = join(outer, 'nested');
   mkdirSync(nested);
-  for (const part of ['contract', 'registry', 'scripts', 'package.json', 'README.md', 'LICENSE']) cpSync(join(ROOT, part), join(nested, part), { recursive: true });
+  for (const part of ['contract', 'registry', 'scripts', 'README.md', 'LICENSE']) {
+    cpSync(join(ROOT, part), join(nested, part), { recursive: true });
+  }
+  mkdirSync(join(nested, 'packages'), { recursive: true });
+  cpSync(join(ROOT, PKG_REL), join(nested, PKG_REL), { recursive: true });
   const nestedRes = check(nested, ['--release']);
   assert.equal(nestedRes.status, 2, out(nestedRes));
   assert.match(out(nestedRes), /is not a git checkout/);

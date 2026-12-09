@@ -1,0 +1,1826 @@
+// Unified MCP tool handlers implemented once against the six pluggable ports.
+import { createHash, randomUUID } from "node:crypto";
+
+import { defaultRegistry, type McpToolName } from "./contract.js";
+import { coverageOf, findingIsFresh } from "./coverage.js";
+import {
+  checkLengths,
+  citedNumbers,
+  DEFAULT_LANGUAGE,
+  type Draft,
+  draftSha256,
+  figureShapeProblems,
+  resolveFigures,
+  textProblems,
+} from "./draft.js";
+import { checkAnalyzableHost, normalizeHost, type NormalizedSite } from "./host.js";
+import {
+  inputsShaOf,
+  JUDGMENT_FAILURES_LIMIT,
+  JUDGMENT_RUNS_LIMIT,
+  judgmentInputs,
+  judgmentsReadyToRun,
+  type JudgmentUnit,
+  missingInputs,
+  plannedJudgmentQuestions,
+  planJudgmentLevel,
+} from "./judgments.js";
+import {
+  type McpNextStep,
+  type McpNotice,
+  McpToolError,
+  type McpToolOutcome,
+  nextStep,
+  notice,
+  okOutcome,
+} from "./outcome.js";
+import { canonicalParams, checkQueryItems, stableParamsJson } from "./params.js";
+import {
+  agentQuestionCount,
+  capRangeUnits,
+  hostEffortTokens,
+  normalizeScope,
+  planAssignments,
+  planDelta,
+  proposedCapUnits,
+  quotePlan,
+  scopeRequirement,
+} from "./planner.js";
+import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
+import type {
+  CorePorts,
+  NewEvidenceInput,
+  StoredEvidence,
+  StoredFinding,
+  StoredPlan,
+  StoredPlanSource,
+} from "./ports.js";
+import {
+  AGENT_KINDS,
+  closeRequirement,
+  type Level,
+  LEVEL_NAME,
+  type LevelName,
+  mergeRequirements,
+  refsOf,
+  type Registry,
+  type Requirement,
+  requirementOf,
+  viewRequirement,
+} from "./registry.js";
+import {
+  checkFinding,
+  type EvidenceLookup,
+  type FindingInput,
+  methodRef,
+  REJECTION_LIMIT,
+} from "./rules.js";
+
+const UNITS_PER_CREDIT = 10;
+const credits = (units: number) => Math.round(units) / UNITS_PER_CREDIT;
+const unitsFromCredits = (value: number) => Math.round(value * UNITS_PER_CREDIT);
+
+function requireSite(raw: unknown, path = "site"): NormalizedSite {
+  const checked = checkAnalyzableHost(String(raw ?? ""));
+  if (!checked.ok) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [
+        {
+          path,
+          problem:
+            checked.problem === "shared_host"
+              ? "sites on shared hosting subdomains are not supported"
+              : "not a public website host name",
+        },
+      ],
+    });
+  }
+  return checked.site;
+}
+
+function levelsRecord(req: ReadonlyMap<string, Level>): Record<string, LevelName> {
+  return Object.fromEntries([...req].map(([id, l]) => [id, LEVEL_NAME[l]]));
+}
+
+function requirementFrom(record: Record<string, LevelName>): Requirement {
+  return new Map(Object.entries(record).map(([id, l]) => [id, l === "deep" ? 2 : 1] as const));
+}
+
+function encodeCursor(offset: number): string {
+  return Buffer.from(JSON.stringify({ o: offset }), "utf8").toString("base64url");
+}
+
+function decodeCursor(cursor: string): number | null {
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { o?: unknown };
+    return typeof parsed.o === "number" && Number.isInteger(parsed.o) && parsed.o >= 0
+      ? parsed.o
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function dataFindingId(question: string, paramsSha: string | null): string {
+  const base = `d-${question.replace(".", "-")}`;
+  return paramsSha ? `${base}-${paramsSha.slice(0, 12)}` : base;
+}
+
+function judgmentFindingId(question: string, param: string | null): string {
+  return dataFindingId(question, param ? createHash("sha256").update(param).digest("hex") : null);
+}
+
+function presentFinding(f: StoredFinding, reg: Registry, now: Date): Record<string, unknown> {
+  return {
+    finding_id: f.findingId,
+    version: f.version,
+    question: f.question,
+    param: f.param,
+    level: f.level,
+    status: f.status,
+    claim_type: f.claimType,
+    value: f.value ?? null,
+    statement: f.statement,
+    evidence: f.evidenceNos,
+    ...(f.subItems ? { sub_items: f.subItems } : {}),
+    fresh: findingIsFresh(reg, f, now),
+    as_of: f.asOf,
+    by: f.layer === "official" ? "official" : "you",
+  };
+}
+
+function questionFilter(reg: Registry, views: unknown, units: unknown): Set<string> | null {
+  const parts: Requirement[] = [];
+  if (Array.isArray(views)) {
+    for (const id of views) parts.push(closeRequirement(reg, viewRequirement(reg, String(id))));
+  }
+  if (Array.isArray(units)) {
+    for (const id of units) parts.push(requirementOf(reg, [`${String(id)}.*@deep`]));
+  }
+  return parts.length ? new Set(mergeRequirements(...parts).keys()) : null;
+}
+
+function filteredReq(req: Requirement, only: Set<string> | null): Requirement {
+  return only ? new Map([...req].filter(([id]) => only.has(id))) : req;
+}
+
+const AUTO_DATA_STATUS: Record<string, "ok" | "failed" | "pending" | "not_applicable"> = {
+  ok: "ok",
+  not_found: "ok",
+  reused: "ok",
+  not_applicable: "not_applicable",
+  failed: "failed",
+  cancelled: "failed",
+  queued: "pending",
+  fetching: "pending",
+};
+
+function buildKeyFacts(findings: readonly StoredFinding[]): Record<string, unknown> {
+  const latest = new Map<string, StoredFinding>();
+  for (const f of findings) {
+    if (f.state !== "valid") continue;
+    const prev = latest.get(f.question);
+    if (!prev || (prev.layer === "official" && f.layer === "private")) {
+      latest.set(f.question, f);
+    }
+  }
+  const pick = (q: string) => {
+    const f = latest.get(q);
+    if (!f) return null;
+    return {
+      status: f.status,
+      claim_type: f.claimType,
+      value: f.value,
+      statement: f.statement,
+      evidence: f.evidenceNos,
+      as_of: f.asOf,
+    };
+  };
+  return {
+    monthly_visits: pick("traffic.visits"),
+    revenue: pick("revenue.fact") ?? pick("revenue.estimate"),
+    engine: pick("engine.primary"),
+    registered: pick("timeline_data.registered"),
+    launch: pick("origin.launch"),
+    team_size: pick("team_data.headcount"),
+    top_dependency: pick("top_dependency.fact"),
+  };
+}
+
+function buildScorecard(findings: readonly StoredFinding[]): Record<string, unknown> | null {
+  const map: Record<string, string> = {
+    "scores.demand": "demand_validation",
+    "scores.growth": "growth_validation",
+    "scores.entry": "entry_room",
+    "scores.playbook": "playbook_learnability",
+    "scores.build": "build_ease",
+  };
+  const out: Record<string, unknown> = {};
+  let count = 0;
+  for (const [q, dim] of Object.entries(map)) {
+    const f = findings.find((x) => x.state === "valid" && x.question === q);
+    if (!f) continue;
+    count += 1;
+    const numeric = typeof f.value === "number" ? f.value : null;
+    const sentinel =
+      f.value === "undetermined" || f.value === "not_applicable" ? f.value : null;
+    out[dim] = {
+      rank: numeric,
+      sentinel,
+      basis: f.statement,
+      refs: f.evidenceNos,
+    };
+  }
+  return count > 0 ? out : null;
+}
+
+function newTaskId(): string {
+  return `task_${randomUUID().replace(/-/g, "").slice(0, 26)}`;
+}
+
+// ---- Individual Tool Implementations ----
+
+async function handlePlanTeardown(
+  ports: CorePorts,
+  reg: Registry,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const site = requireSite(args.site);
+  const hostCaps = args.host as { browser: boolean; subagents: boolean };
+  const scoped = normalizeScope(
+    reg,
+    {
+      mode: args.mode as string | undefined,
+      focus: args.focus as string[] | undefined,
+      units: args.units as string[] | undefined,
+    },
+    hostCaps,
+  );
+  if (!scoped.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: scoped.problems });
+  if (ports.kb.isSiteRestricted && (await ports.kb.isSiteRestricted(site.host))) {
+    throw new McpToolError("SITE_RESTRICTED");
+  }
+
+  const now = ports.clock.now();
+  const [findings, onBoard, prices, balance, open, official] = await Promise.all([
+    ports.kb.getFindings(site.host),
+    ports.kb.isOnBoard ? ports.kb.isOnBoard(site.host) : Promise.resolve(false),
+    ports.billing.priceList(reg),
+    ports.billing.balanceUnits(),
+    ports.kb.findOpenPlan(site.host),
+    ports.kb.officialReportInfo
+      ? ports.kb.officialReportInfo(site.host)
+      : Promise.resolve({ exists: false, purchased: false, published_at: null, price_credits: null }),
+  ]);
+
+  if (!onBoard) {
+    const pre = await ports.dataFetcher.precheck(site);
+    if (pre.verdict === "unreachable") throw new McpToolError("SITE_UNREACHABLE");
+    if (pre.verdict === "restricted") throw new McpToolError("SITE_RESTRICTED");
+  }
+
+  const coverage = coverageOf(reg, findings, now);
+  const scopeReq = scopeRequirement(reg, scoped.scope, hostCaps);
+  const delta = planDelta(reg, scopeReq, (q) => coverage.level(q));
+  const quote = quotePlan(reg, scopeReq, delta, prices);
+  const assignments = planAssignments(reg, delta, hostCaps);
+
+  const range = capRangeUnits(quote);
+  let maxUnits = range.max;
+  if (args.max_credits !== undefined) {
+    const asked = unitsFromCredits(Number(args.max_credits));
+    if (asked < range.min || asked > range.max) {
+      throw new McpToolError("MAX_CREDITS_OUT_OF_RANGE", {
+        min_credits: credits(range.min),
+        max_credits: credits(range.max),
+      });
+    }
+    maxUnits = asked;
+  }
+
+  const skill = typeof args.skill_version === "string" ? args.skill_version : null;
+  const { token, expiresAt } = await ports.billing.issuePlanToken(
+    {
+      host: site.host,
+      scope: scoped.scope,
+      hostCaps,
+      skillVersion: skill,
+      quoteUnits: quote.totalUnits,
+      reserveUnits: quote.autoUnits,
+      maxUnits,
+      pricesVersion: prices.version,
+    },
+    now,
+  );
+
+  const agentQuestions = agentQuestionCount(
+    reg,
+    mergeRequirements(delta.required, delta.background),
+  );
+  const effort = hostEffortTokens(
+    agentQuestions,
+    assignments.filter((a) => a.runner === "subagent").length,
+  );
+
+  const notices: McpNotice[] = [];
+  const next: McpNextStep[] = [];
+  if (!skill) {
+    notices.push(notice("SKILL_NOT_INSTALLED"));
+    next.push(nextStep("INSTALL_SKILL"));
+  }
+  if (official.purchased) notices.push(notice("OFFICIAL_REPORT_PURCHASED", "official_report"));
+  else if (official.exists) notices.push(notice("OFFICIAL_REPORT_AVAILABLE", "official_report"));
+  if (official.exists) next.push(nextStep("READ_OFFICIAL_REPORT", { site: site.host }));
+  if (open) {
+    notices.push(notice("ACTIVE_PLAN_EXISTS"));
+    next.push(nextStep("RESUME_ACTIVE_PLAN", { site: site.host, plan_id: open.id }));
+  }
+  if (scopeReq.handsOn === "skipped_no_browser") {
+    notices.push(notice("HANDS_ON_SKIPPED", "scope.hands_on"));
+  }
+  if (delta.background.size) {
+    notices.push(notice("BACKGROUND_QUESTIONS_ADDED", "scope.background"));
+  }
+  next.push(nextStep(quote.totalUnits === 0 ? "CONFIRM_FREE_PLAN" : "CONFIRM_AFTER_USER_AGREES"));
+
+  return okOutcome(
+    {
+      site: site.host,
+      on_board: onBoard,
+      scope: {
+        mode: scoped.scope.mode,
+        focus: scoped.scope.focus,
+        units: scoped.scope.units,
+        questions: scopeReq.required.size,
+        to_research: delta.required.size,
+        reused: delta.reused.length,
+        background: delta.background.size,
+        hands_on: scopeReq.handsOn,
+      },
+      assignments_preview: assignments.map((a) => ({
+        key: a.key,
+        title: a.title,
+        units: a.units,
+        question_count: a.questions.length,
+        method_files: a.methodFiles,
+        runner: a.runner,
+      })),
+      auto_fetched_on_confirm: quote.auto.map((a) => ({
+        question: a.question,
+        credits: credits(a.units),
+        reused: a.reused,
+      })),
+      agent_triggered_sources: quote.onDemand.map((o) => ({
+        question: o.question,
+        needs: o.needs,
+        after: o.after,
+        quote_items: o.quoteItems,
+        credits_per_item: credits(o.unitsPerItem),
+      })),
+      judgments: quote.judgments.map((j) => ({
+        judgment: j.judgment,
+        level: LEVEL_NAME[j.level],
+        credits: credits(j.units),
+        reused: j.reused,
+      })),
+      quote: {
+        credits: credits(quote.totalUnits),
+        reserve_on_confirm: credits(quote.autoUnits),
+        max_credits: credits(maxUnits),
+        max_credits_min: credits(range.min),
+        max_credits_max: credits(range.max),
+        balance_credits: credits(balance),
+        enough_balance: balance >= quote.totalUnits,
+      },
+      host_effort: {
+        questions: agentQuestions,
+        tokens_low: effort.low,
+        tokens_high: effort.high,
+      },
+      official_report: official,
+      plan_token: token,
+      plan_token_expires_at: expiresAt.toISOString(),
+    },
+    { notices, next },
+  );
+}
+
+async function handleConfirmTeardownPlan(
+  ports: CorePorts,
+  reg: Registry,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const action = String(args.action ?? "confirm");
+  const now = ports.clock.now();
+
+  if (action === "cancel") {
+    const planId = String(args.plan_id ?? "");
+    const plan = await ports.kb.findPlanById(planId);
+    if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+    const nextState = nextPlanStatus(plan.status, { type: "cancel" });
+    if (!nextState.ok) {
+      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+    }
+    const released = Math.max(0, plan.reservedUnits - plan.spentUnits);
+    if (released > 0) await ports.billing.release(plan.id, released);
+    await ports.kb.updatePlan(plan.id, {
+      status: nextState.status,
+      reservedUnits: plan.spentUnits,
+      closedAt: now.toISOString(),
+    });
+    return okOutcome({
+      status: "cancelled",
+      plan_id: plan.id,
+      spent_credits: credits(plan.spentUnits),
+      released_credits: credits(released),
+    });
+  }
+
+  if (action === "raise_cap") {
+    const planId = String(args.plan_id ?? "");
+    const code = String(args.confirm_code ?? "");
+    const plan = await ports.kb.findPlanById(planId);
+    if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+    if (!isOpenPlanStatus(plan.status)) {
+      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+    }
+    const verified = await ports.billing.verifyCapCode(plan.id, code, now);
+    if (!verified.ok) throw new McpToolError("CONFIRM_CODE_INVALID");
+    const nextState = nextPlanStatus(plan.status, {
+      type: "cap_raised",
+      collectionDone: plan.collectionFinishedAt !== null,
+    });
+    const status = nextState.ok ? nextState.status : plan.status;
+    await ports.kb.updatePlan(plan.id, { maxUnits: verified.newMaxUnits, status });
+    const balance = await ports.billing.balanceUnits();
+    return okOutcome({
+      status: "cap_raised",
+      plan_id: plan.id,
+      spent_credits: credits(plan.spentUnits),
+      max_credits: credits(verified.newMaxUnits),
+      balance_credits: credits(balance),
+    });
+  }
+
+  const token = String(args.plan_token ?? "");
+  const verified = await ports.billing.verifyPlanToken(token, now);
+  if (!verified.ok) throw new McpToolError(verified.code);
+  const payload = verified.payload;
+
+  const existingByJti = await ports.kb.findPlanByJti(payload.jti);
+  if (existingByJti) {
+    if (!isOpenPlanStatus(existingByJti.status)) {
+      throw new McpToolError("PLAN_CLOSED", {
+        plan_id: existingByJti.id,
+        status: existingByJti.status,
+      });
+    }
+    if (existingByJti.confirmResponse) {
+      return okOutcome(existingByJti.confirmResponse, { notices: [notice("CACHED_RESULT")] });
+    }
+  }
+
+  if (ports.kb.isSiteRestricted && (await ports.kb.isSiteRestricted(payload.host))) {
+    throw new McpToolError("SITE_RESTRICTED");
+  }
+
+  const existingOpen = await ports.kb.findOpenPlan(payload.host);
+  if (existingOpen) {
+    throw new McpToolError("PLAN_ALREADY_ACTIVE", {
+      plan_id: existingOpen.id,
+      site: payload.host,
+    });
+  }
+
+  const scoped = normalizeScope(
+    reg,
+    {
+      mode: payload.scope.mode ?? undefined,
+      focus: payload.scope.focus,
+      units: payload.scope.units,
+    },
+    payload.hostCaps,
+  );
+  if (!scoped.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: scoped.problems });
+
+  const [findings, prices, balance] = await Promise.all([
+    ports.kb.getFindings(payload.host),
+    ports.billing.priceList(reg),
+    ports.billing.balanceUnits(),
+  ]);
+  const coverage = coverageOf(reg, findings, now);
+  const scopeReq = scopeRequirement(reg, scoped.scope, payload.hostCaps);
+  const delta = planDelta(reg, scopeReq, (q) => coverage.level(q));
+  const quote = quotePlan(reg, scopeReq, delta, prices);
+  const assignments = planAssignments(reg, delta, payload.hostCaps);
+
+  if (quote.totalUnits > payload.quoteUnits) {
+    throw new McpToolError("QUOTE_CHANGED", {
+      previous_credits: credits(payload.quoteUnits),
+      current_credits: credits(quote.totalUnits),
+    });
+  }
+
+  const range = capRangeUnits(quote);
+  let maxUnits = Math.min(payload.maxUnits, range.max);
+  if (args.max_credits !== undefined) {
+    const asked = unitsFromCredits(Number(args.max_credits));
+    if (asked < range.min || asked > maxUnits) {
+      throw new McpToolError("MAX_CREDITS_OUT_OF_RANGE", {
+        min_credits: credits(range.min),
+        max_credits: credits(maxUnits),
+      });
+    }
+    maxUnits = asked;
+  }
+
+  if (balance < quote.autoUnits) {
+    throw new McpToolError("INSUFFICIENT_CREDITS", {
+      required_credits: credits(quote.autoUnits),
+      balance_credits: credits(balance),
+    });
+  }
+
+  const planId = randomUUID();
+  const taskId = newTaskId();
+  if (quote.autoUnits > 0) await ports.billing.reserve(planId, quote.autoUnits);
+
+  const responseValue: Record<string, unknown> = {
+    status: "collecting",
+    plan_id: planId,
+    site: payload.host,
+    mode: scoped.scope.mode,
+    task_id: taskId,
+    retry_after_seconds: 1,
+    eta_seconds: 5,
+    to_research: delta.required.size,
+    assignments: assignments.map((a) => ({
+      assignment_id: a.key,
+      title: a.title,
+      units: a.units,
+      questions: a.questions,
+      method_files: a.methodFiles,
+      runner: a.runner,
+    })),
+    agent_triggered_sources: quote.onDemand.map((o) => ({
+      question: o.question,
+      needs: o.needs,
+      after: o.after,
+      quote_items: o.quoteItems,
+      credits_per_item: credits(o.unitsPerItem),
+    })),
+    reserved_credits: credits(quote.autoUnits),
+    max_credits: credits(maxUnits),
+    balance_credits: credits(Math.max(0, balance - quote.autoUnits)),
+  };
+
+  const plan: StoredPlan = {
+    id: planId,
+    host: payload.host,
+    tokenJti: payload.jti,
+    status: "collecting",
+    mode: scoped.scope.mode,
+    focus: scoped.scope.focus,
+    units: scoped.scope.units,
+    hostCaps: payload.hostCaps,
+    skillVersion: payload.skillVersion,
+    registryVersion: reg.version,
+    pricesVersion: prices.version,
+    quoteUnits: quote.totalUnits,
+    reservedUnits: quote.autoUnits,
+    maxUnits,
+    spentUnits: 0,
+    scope: {
+      required: levelsRecord(scopeReq.required),
+      background: levelsRecord(scopeReq.background),
+      not_tested: levelsRecord(scopeReq.notTested),
+      assignments,
+    },
+    taskId,
+    confirmResponse: responseValue,
+    collectionFinishedAt: null,
+    createdAt: now.toISOString(),
+    closedAt: null,
+  };
+  await ports.kb.createPlan(plan);
+
+  const planSources: StoredPlanSource[] = quote.auto.map((a) => ({
+    planId,
+    question: a.question,
+    priceUnits: a.units,
+    status: a.reused ? "reused" : "queued",
+    asOf: null,
+    error: null,
+  }));
+  await ports.kb.upsertPlanSources(planId, planSources);
+
+  // Run automatic source collection and finalize task state cleanly.
+  const toCollect = quote.auto.filter((a) => !a.reused).map((a) => a.question);
+  const site = requireSite(payload.host);
+  const asOfToday = now.toISOString().slice(0, 10);
+  try {
+    const batch = await ports.dataFetcher.collectAuto(site, toCollect);
+    if (batch.admissionRejected) {
+      if (quote.autoUnits > 0) await ports.billing.release(planId, quote.autoUnits);
+      await ports.kb.updatePlan(planId, {
+        status: "not_accepted",
+        reservedUnits: 0,
+        closedAt: ports.clock.now().toISOString(),
+      });
+      await ports.kb.saveTask({
+        id: taskId,
+        tool: "confirm_teardown_plan",
+        status: "failed",
+        error: {
+          code: "SITE_NOT_ACCEPTED",
+          retryable: false,
+          message: batch.admissionRejected,
+        },
+        createdAt: now.toISOString(),
+      });
+    } else {
+      let spent = 0;
+      const byQ = new Map(batch.items.map((item) => [item.question, item]));
+      const resultsOut: Array<{ question: string; status: string }> = [];
+      for (const src of planSources) {
+        if (src.status === "reused") {
+          resultsOut.push({ question: src.question, status: "reused" });
+          continue;
+        }
+        const item = byQ.get(src.question);
+        if (!item || item.status === "failed") {
+          await ports.kb.updatePlanSource(planId, src.question, {
+            status: "failed",
+            error: item?.error ?? "source unavailable",
+          });
+          resultsOut.push({ question: src.question, status: "failed" });
+          continue;
+        }
+        const evRows = item.evidence?.length
+          ? await ports.kb.storeEvidence(payload.host, item.evidence)
+          : [];
+        if (item.panel) await ports.kb.savePanel(payload.host, item.panel.block, item.panel.data);
+        const statusMap = {
+          ok: "supported",
+          not_found: "not_found",
+          not_applicable: "not_applicable",
+        } as const;
+        await ports.kb.writeFinding(payload.host, {
+          layer: "private",
+          findingId: dataFindingId(src.question, null),
+          question: src.question,
+          param: null,
+          level: "quick",
+          status: statusMap[item.status],
+          state: "valid",
+          claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
+          value: item.status === "ok" ? (item.value ?? null) : null,
+          statement: item.statement ?? `${src.question}: ${item.status}`,
+          subItems: null,
+          extra: item.asOf ? { data_as_of: item.asOf } : null,
+          evidenceNos: evRows.map((e) => e.no),
+          source: "local",
+          planId,
+          assignmentId: null,
+          asOf: asOfToday,
+          registryVersion: reg.version,
+        });
+        await ports.kb.updatePlanSource(planId, src.question, {
+          status: item.status,
+          asOf: asOfToday,
+        });
+        if (item.status === "ok" || item.status === "not_found") {
+          spent += src.priceUnits;
+        }
+        resultsOut.push({ question: src.question, status: item.status });
+      }
+      const released = Math.max(0, quote.autoUnits - spent);
+      if (released > 0) await ports.billing.release(planId, released);
+      const finishedAt = ports.clock.now().toISOString();
+      await ports.kb.updatePlan(planId, {
+        status: "active",
+        spentUnits: spent,
+        reservedUnits: 0,
+        collectionFinishedAt: finishedAt,
+      });
+      await ports.kb.saveTask({
+        id: taskId,
+        tool: "confirm_teardown_plan",
+        status: "done",
+        result: {
+          plan_id: planId,
+          site: payload.host,
+          status: "active",
+          sources: resultsOut,
+          spent_credits: credits(spent),
+        },
+        createdAt: now.toISOString(),
+      });
+    }
+  } catch (error) {
+    if (quote.autoUnits > 0) await ports.billing.release(planId, quote.autoUnits);
+    await ports.kb.updatePlan(planId, {
+      status: "active",
+      reservedUnits: 0,
+      collectionFinishedAt: ports.clock.now().toISOString(),
+    });
+    await ports.kb.saveTask({
+      id: taskId,
+      tool: "confirm_teardown_plan",
+      status: "done",
+      result: {
+        plan_id: planId,
+        site: payload.host,
+        status: "active",
+        error: error instanceof Error ? error.message : String(error),
+      },
+      createdAt: now.toISOString(),
+    });
+  }
+
+  const next: McpNextStep[] = [nextStep("CHECK_TASK", { task_id: taskId })];
+  if (assignments.length) {
+    next.push(nextStep("DISPATCH_ASSIGNMENTS", { plan_id: planId }));
+  }
+  return okOutcome(responseValue, { next });
+}
+
+async function handleGetSiteKnowledgeBase(
+  ports: CorePorts,
+  reg: Registry,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const site = requireSite(args.site);
+  const now = ports.clock.now();
+  let plan: StoredPlan | null = null;
+  if (typeof args.plan_id === "string") {
+    plan = await ports.kb.findPlanById(args.plan_id);
+    if (!plan || plan.host !== site.host) {
+      throw new McpToolError("PLAN_NOT_FOUND", { plan_id: args.plan_id.slice(0, 64) });
+    }
+  } else {
+    plan = await ports.kb.findOpenPlan(site.host);
+  }
+  const findings = (await ports.kb.getFindings(site.host)).filter((f) => f.state === "valid");
+  const coverage = coverageOf(reg, findings, now);
+  const only = questionFilter(reg, args.views, args.units);
+  const planTarget = plan ? requirementFrom(plan.scope.required) : null;
+  const target = filteredReq(
+    planTarget ?? closeRequirement(reg, viewRequirement(reg, "complete")),
+    only,
+  );
+  const notTested = plan ? filteredReq(requirementFrom(plan.scope.not_tested), only) : new Map();
+
+  const splitGaps = (req: Requirement) => {
+    const miss: Requirement = new Map();
+    const exp: Requirement = new Map();
+    let done = 0;
+    for (const [id, level] of req) {
+      if (coverage.level(id) >= level) done += 1;
+      else if (coverage.staleLevel(id) >= level) exp.set(id, level);
+      else miss.set(id, level);
+    }
+    return { done, missing: miss, expired: exp };
+  };
+  const { done: answered, missing, expired } = splitGaps(target);
+  const planGaps =
+    planTarget && only ? splitGaps(planTarget) : { done: answered, missing, expired };
+
+  const sources = plan ? await ports.kb.getPlanSources(plan.id) : [];
+  const shownSources = sources.filter((s) => !only || only.has(s.question));
+
+  const value: Record<string, unknown> = {
+    site: site.host,
+    plan: plan
+      ? {
+          plan_id: plan.id,
+          status: plan.status,
+          mode: plan.mode,
+          spent_credits: credits(plan.spentUnits),
+          reserved_credits: credits(plan.reservedUnits),
+          max_credits: credits(plan.maxUnits),
+          collection: {
+            done: sources.filter(
+              (s) => AUTO_DATA_STATUS[s.status] === "ok" || s.status === "not_applicable",
+            ).length,
+            failed: sources.filter((s) => AUTO_DATA_STATUS[s.status] === "failed").length,
+            pending: sources.filter((s) => AUTO_DATA_STATUS[s.status] === "pending").length,
+          },
+        }
+      : null,
+    coverage: {
+      required: target.size,
+      answered,
+      missing: refsOf(reg, missing),
+      expired: refsOf(reg, expired),
+      not_tested: refsOf(reg, notTested),
+    },
+    auto_data: [...shownSources]
+      .sort((a, b) => reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order)
+      .map((s) => ({
+        question: s.question,
+        status: AUTO_DATA_STATUS[s.status] ?? "failed",
+        as_of: s.asOf,
+      })),
+    next_cursor: null,
+  };
+
+  if (args.detail === "findings") {
+    const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
+    if (offset === null) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: "cursor", problem: "not a cursor this server returned" }],
+      });
+    }
+    const limit = typeof args.limit === "number" ? args.limit : 20;
+    const list = findings
+      .filter((f) => reg.questions.has(f.question) && (!only || only.has(f.question)))
+      .sort(
+        (a, b) =>
+          reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order ||
+          (a.layer === b.layer ? 0 : a.layer === "official" ? -1 : 1) ||
+          (a.param ?? "").localeCompare(b.param ?? ""),
+      );
+    const pageItems = list.slice(offset, offset + limit);
+    value.findings = pageItems.map((f) => presentFinding(f, reg, now));
+    value.next_cursor = offset + limit < list.length ? encodeCursor(offset + limit) : null;
+  }
+
+  const next: McpNextStep[] = [];
+  if (plan) {
+    if (plan.status === "collecting" && plan.taskId) {
+      next.push(nextStep("CHECK_TASK", { task_id: plan.taskId }));
+    }
+    if (isOpenPlanStatus(plan.status)) {
+      const isHostAnswerable = (id: string) => {
+        const q = reg.questions.get(id);
+        return !!q && AGENT_KINDS.has(q.kind);
+      };
+      const isOnDemandData = (id: string) => {
+        const q = reg.questions.get(id);
+        return !!q && q.kind === "data" && q.fetchMode === "on_demand";
+      };
+      if ([...missing.keys(), ...expired.keys()].some(isHostAnswerable)) {
+        next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
+      }
+      const readyJ = judgmentsReadyToRun(reg, plan.scope.required, coverage, only);
+      for (const item of readyJ) {
+        const runs = await ports.kb.countJudgmentRuns(plan.id, item.unit);
+        if (runs.succeeded < JUDGMENT_RUNS_LIMIT && runs.failed < JUDGMENT_FAILURES_LIMIT) {
+          next.push(
+            nextStep("RUN_JUDGMENT", {
+              plan_id: plan.id,
+              judgment: item.unit,
+              level: LEVEL_NAME[item.level],
+            }),
+          );
+        }
+      }
+      const planOpen = [...planGaps.missing.keys(), ...planGaps.expired.keys()];
+      const hasPending =
+        readyJ.length > 0 ||
+        planOpen.some((id) => isHostAnswerable(id) || isOnDemandData(id));
+      if (plan.collectionFinishedAt !== null && !hasPending) {
+        next.push(nextStep("WRITE_FIGURES_FIRST", { plan_id: plan.id, dry_run: true }));
+      }
+    } else if (missing.size || expired.size) {
+      next.push(nextStep("REPLAN", { site: site.host }));
+    }
+  }
+  return okOutcome(value, next.length ? { next } : {});
+}
+
+async function handleRecordFindings(
+  ports: CorePorts,
+  reg: Registry,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const planId = String(args.plan_id ?? "");
+  const assignmentId = String(args.assignment_id ?? "");
+  const evidenceInputs = (Array.isArray(args.evidence) ? args.evidence : []) as Array<
+    Record<string, unknown>
+  >;
+  const findingInputs = (Array.isArray(args.findings) ? args.findings : []) as FindingInput[];
+
+  if (!evidenceInputs.length && !findingInputs.length) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "findings", problem: "provide at least one evidence item or finding" }],
+    });
+  }
+
+  const plan = await ports.kb.findPlanById(planId);
+  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+  if (!isOpenPlanStatus(plan.status)) {
+    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+  }
+
+  const assignment = plan.scope.assignments.find((a) => a.key === assignmentId);
+  if (!assignment) {
+    throw new McpToolError("ASSIGNMENT_MISMATCH", {
+      assignment_id: assignmentId,
+      allowed_assignments: plan.scope.assignments.map((a) => a.key),
+    });
+  }
+  const assignmentQuestions = new Set(assignment.questions.map((ref) => ref.split("@")[0]!));
+  const planQuestions = new Set([
+    ...Object.keys(plan.scope.required),
+    ...Object.keys(plan.scope.background),
+  ]);
+  for (const f of findingInputs) {
+    if (planQuestions.has(f.question) && !assignmentQuestions.has(f.question)) {
+      throw new McpToolError("ASSIGNMENT_MISMATCH", {
+        assignment_id: assignmentId,
+        question: f.question,
+      });
+    }
+  }
+
+  // Reject duplicate refs in the same evidence batch so one ref cannot mask another.
+  const seenRefs = new Set<string>();
+  const dupRefProblems: Array<{ path: string; problem: string }> = [];
+  evidenceInputs.forEach((rawEv, idx) => {
+    const ref = String(rawEv.ref ?? "");
+    if (seenRefs.has(ref)) {
+      dupRefProblems.push({ path: `evidence[${idx}].ref`, problem: `duplicate ref "${ref}" in batch` });
+    }
+    seenRefs.add(ref);
+  });
+  if (dupRefProblems.length) {
+    throw new McpToolError("INVALID_ARGUMENTS", { fields: dupRefProblems });
+  }
+
+  const now = ports.clock.now();
+  const asOfToday = now.toISOString().slice(0, 10);
+  const existingEvidence = await ports.kb.getEvidence(plan.host);
+  const evidenceByNo = new Map(existingEvidence.map((e) => [e.no, e]));
+
+  // Verify quotes in batch via QuoteVerifierPort
+  const quoteRequests = evidenceInputs
+    .filter((e) => e.kind === "quote")
+    .map((e) => ({
+      ref: String(e.ref),
+      url: String(e.url),
+      quote: String(e.quote),
+    }));
+  const verifyResults = quoteRequests.length
+    ? await ports.quoteVerifier.verifyQuotes(quoteRequests)
+    : [];
+  const verifyByRef = new Map(verifyResults.map((r) => [r.ref, r]));
+
+  const refToStored = new Map<string, StoredEvidence>();
+  const refRejected = new Map<
+    string,
+    { reasonCode: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS"; detail?: string }
+  >();
+  const evidenceOut: Array<Record<string, unknown>> = [];
+  const notices: McpNotice[] = [];
+  let hasUnverified = false;
+
+  const toStore: Array<{ ref: string; item: NewEvidenceInput }> = [];
+  for (const rawEv of evidenceInputs) {
+    const ref = String(rawEv.ref);
+    const kind = rawEv.kind === "observation" ? "observation" : "quote";
+    const url = typeof rawEv.url === "string" ? rawEv.url : null;
+    if (kind === "quote") {
+      const checked = verifyByRef.get(ref);
+      if (checked?.status === "rejected") {
+        const reasonCode = checked.reasonCode ?? "QUOTE_NOT_FOUND";
+        refRejected.set(ref, { reasonCode, detail: checked.detail });
+        evidenceOut.push({
+          ref,
+          evidence_id: null,
+          check: "rejected",
+          reason_code: reasonCode,
+          screenshot: "none",
+        });
+        continue;
+      }
+      const checkStatus =
+        checked?.status === "host_quoted_unverified" ? "host_quoted_unverified" : "verified";
+      if (checkStatus === "host_quoted_unverified") hasUnverified = true;
+      toStore.push({
+        ref,
+        item: {
+          kind: "quote",
+          url,
+          check: checkStatus,
+          source: "host",
+          line: {
+            kind: "quote",
+            url,
+            quote: rawEv.quote,
+            quote_lang: rawEv.quote_lang ?? null,
+            source_name: rawEv.source_name ?? null,
+            title: checked?.title ?? rawEv.title ?? null,
+            published_at: rawEv.published_at ?? null,
+            observed_at: asOfToday,
+            visibility: "public",
+          },
+        },
+      });
+    } else {
+      toStore.push({
+        ref,
+        item: {
+          kind: "observation",
+          url,
+          check: "observation",
+          source: "host",
+          line: {
+            kind: "observation",
+            url,
+            steps: rawEv.steps ?? [],
+            source_name: rawEv.source_name ?? null,
+            observed_at: asOfToday,
+            visibility: "public",
+          },
+        },
+      });
+    }
+  }
+
+  if (toStore.length) {
+    const stored = await ports.kb.storeEvidence(
+      plan.host,
+      toStore.map((x) => x.item),
+    );
+    toStore.forEach((entry, idx) => {
+      const ev = stored[idx]!;
+      refToStored.set(entry.ref, ev);
+      evidenceByNo.set(ev.no, ev);
+      evidenceOut.push({
+        ref: entry.ref,
+        evidence_id: ev.no,
+        check: ev.check ?? "verified",
+        screenshot: "none",
+      });
+    });
+  }
+  if (hasUnverified) notices.push(notice("QUOTE_UNVERIFIED"));
+
+  const currentFindings = (await ports.kb.getFindings(plan.host)).filter((f) => f.state === "valid");
+  const candidateFinding = currentFindings.find((f) => f.question === "directions.candidates");
+  const candidateIds =
+    candidateFinding && Array.isArray(candidateFinding.value)
+      ? new Set(
+          (candidateFinding.value as Array<{ id?: unknown }>)
+            .map((c) => (typeof c.id === "string" ? c.id : ""))
+            .filter(Boolean),
+        )
+      : null;
+
+  const lookupEvidence = (ref: string): EvidenceLookup => {
+    const rej = refRejected.get(ref);
+    if (rej) return { found: true, rejected: rej.reasonCode, detail: rej.detail };
+    const newly = refToStored.get(ref);
+    if (newly) return { found: true, kind: newly.kind };
+    const existing = evidenceByNo.get(ref);
+    if (existing) return { found: true, kind: existing.kind };
+    return { found: false };
+  };
+
+  const resolveNo = (ref: string): string => refToStored.get(ref)?.no ?? ref;
+  const findingsOut: Array<Record<string, unknown>> = [];
+
+  for (const [index, input] of findingInputs.entries()) {
+    const q = reg.questions.get(input.question);
+    if (!q || !planQuestions.has(input.question)) {
+      findingsOut.push({
+        finding_id: input.finding_id,
+        question: input.question,
+        param: input.param ?? null,
+        version: null,
+        result: "rejected",
+        reason_code: "QUESTION_NOT_IN_PLAN",
+        problems: [
+          {
+            path: `findings[${index}].question`,
+            problem: `"${input.question}" is not part of this teardown plan`,
+          },
+        ],
+        method_ref: q ? methodRef(q) : null,
+      });
+      continue;
+    }
+
+    const rejections = await ports.kb.countQuestionRejections(plan.id, input.question);
+    const verdict = checkFinding(q, input, {
+      index,
+      rejectionLimitReached: rejections >= REJECTION_LIMIT,
+      evidence: lookupEvidence,
+      candidateIds,
+    });
+
+    if (!verdict.accepted) {
+      await ports.kb.writeFinding(plan.host, {
+        layer: "private",
+        findingId: input.finding_id,
+        question: input.question,
+        param: input.param ?? null,
+        level: input.level,
+        status: input.status,
+        state: "rejected",
+        claimType: input.claim_type ?? null,
+        value: input.value ?? null,
+        statement: input.statement,
+        subItems: input.sub_items ?? null,
+        extra: { reason_code: verdict.reasonCode },
+        evidenceNos: [],
+        source: "host",
+        planId: plan.id,
+        assignmentId,
+        asOf: asOfToday,
+        registryVersion: reg.version,
+      });
+      findingsOut.push({
+        finding_id: input.finding_id,
+        question: input.question,
+        param: input.param ?? null,
+        version: null,
+        result: "rejected",
+        reason_code: verdict.reasonCode,
+        problems: verdict.problems,
+        method_ref: verdict.methodRef,
+      });
+      continue;
+    }
+
+    const resolvedEvNos = [...new Set((input.evidence ?? []).map(resolveNo))];
+    const resolvedSubs = input.sub_items
+      ? input.sub_items.map((sub) => ({
+          ...sub,
+          ...(sub.evidence ? { evidence: [...new Set(sub.evidence.map(resolveNo))] } : {}),
+        }))
+      : null;
+    const saved = await ports.kb.writeFinding(plan.host, {
+      layer: "private",
+      findingId: input.finding_id,
+      question: input.question,
+      param: input.param ?? null,
+      level: input.level,
+      status: input.status,
+      state: "valid",
+      claimType: input.claim_type ?? null,
+      value: input.value ?? null,
+      statement: input.statement,
+      subItems: resolvedSubs,
+      extra: {
+        ...(input.derivation ? { derivation: input.derivation } : {}),
+        ...(input.search_scope ? { search_scope: input.search_scope } : {}),
+        ...(input.reason ? { reason: input.reason } : {}),
+        ...(input.event_date ? { event_date: input.event_date } : {}),
+      },
+      evidenceNos: resolvedEvNos,
+      source: "host",
+      planId: plan.id,
+      assignmentId,
+      asOf: asOfToday,
+      registryVersion: reg.version,
+    });
+    findingsOut.push({
+      finding_id: saved.findingId,
+      question: saved.question,
+      param: saved.param,
+      version: saved.version,
+      result: "accepted",
+      reason_code: null,
+    });
+  }
+
+  const updatedFindings = (await ports.kb.getFindings(plan.host)).filter((f) => f.state === "valid");
+  const cov = coverageOf(reg, updatedFindings, now);
+  const assignReq = requirementOf(reg, assignment.questions);
+  let answered = 0;
+  const remaining: string[] = [];
+  for (const [id, level] of assignReq) {
+    if (cov.level(id) >= level) answered += 1;
+    else remaining.push(`${id}@${LEVEL_NAME[level]}`);
+  }
+
+  const next: McpNextStep[] = [];
+  if (remaining.length) {
+    next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
+  } else {
+    next.push(nextStep("CHECK_KNOWLEDGE_BASE", { site: plan.host, plan_id: plan.id }));
+  }
+
+  return okOutcome(
+    {
+      status: "done",
+      plan_id: plan.id,
+      assignment_id: assignmentId,
+      evidence: evidenceOut,
+      findings: findingsOut,
+      progress: {
+        done: answered,
+        total: assignReq.size,
+        missing: remaining,
+      },
+    },
+    { notices, next },
+  );
+}
+
+async function handleQueryDataSource(
+  ports: CorePorts,
+  reg: Registry,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const planId = String(args.plan_id ?? "");
+  const question = String(args.question ?? "");
+  const rawItems = (Array.isArray(args.items) ? args.items : []) as Array<Record<string, unknown>>;
+
+  const plan = await ports.kb.findPlanById(planId);
+  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+  if (!isOpenPlanStatus(plan.status)) {
+    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+  }
+
+  const paramProblems = checkQueryItems(reg, question, rawItems);
+  if (paramProblems.length) {
+    throw new McpToolError("INVALID_ARGUMENTS", { fields: paramProblems });
+  }
+
+  const normalizedItems = rawItems.map((item, idx) => {
+    const res = canonicalParams(item, { normalizeHost });
+    if (!res.ok) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: `items[${idx}].${res.field}`, problem: res.problem }],
+      });
+    }
+    return res.params;
+  });
+
+  const qInfo = reg.questions.get(question)!;
+  if (qInfo.maxItems && normalizedItems.length > qInfo.maxItems) {
+    throw new McpToolError("SOURCE_ITEM_LIMIT_REACHED", { max_items: qInfo.maxItems });
+  }
+
+  const now = ports.clock.now();
+  const prices = await ports.billing.priceList(reg);
+  const unitPrice = qInfo.cost === "free" || qInfo.cost === "host" ? 0 : (prices.data[question] ?? 0);
+  const estUnits = unitPrice * normalizedItems.length;
+  if (plan.spentUnits + estUnits > plan.maxUnits) {
+    const proposed = proposedCapUnits(plan.maxUnits, estUnits);
+    const cap = await ports.billing.issueCapCode(plan.id, proposed, now);
+    await ports.kb.updatePlan(plan.id, { status: "awaiting_budget" });
+    throw new McpToolError(
+      "PLAN_CAP_REACHED",
+      {
+        spent_credits: credits(plan.spentUnits),
+        max_credits: credits(plan.maxUnits),
+        needed_credits: credits(estUnits),
+        suggested_max_credits: credits(proposed),
+        confirm_code: cap.code,
+        confirm_code_expires_at: cap.expiresAt.toISOString(),
+      },
+      [
+        nextStep("RAISE_CAP_AFTER_USER_AGREES", {
+          plan_id: plan.id,
+          action: "raise_cap",
+          confirm_code: cap.code,
+        }),
+      ],
+    );
+  }
+
+  const site = requireSite(plan.host);
+  const results = await ports.dataFetcher.queryOnDemand(site, question, normalizedItems, plan.id);
+  const asOfToday = now.toISOString().slice(0, 10);
+  let totalCharged = 0;
+
+  const formattedResults = [];
+  for (const item of results) {
+    const paramsSha = createHash("sha256")
+      .update(stableParamsJson(item.params))
+      .digest("hex");
+    let evidenceId: string | null = null;
+    if (item.status === "ok" || item.status === "not_found" || item.status === "not_applicable") {
+      const evRows = item.evidence?.length
+        ? await ports.kb.storeEvidence(plan.host, item.evidence)
+        : [];
+      evidenceId = evRows[0]?.no ?? null;
+      const findingStatus =
+        item.status === "ok"
+          ? "supported"
+          : item.status === "not_found"
+            ? "not_found"
+            : "not_applicable";
+      await ports.kb.writeFinding(plan.host, {
+        layer: "private",
+        findingId: dataFindingId(question, paramsSha),
+        question,
+        param: item.params.host ?? stableParamsJson(item.params),
+        level: "quick",
+        status: findingStatus,
+        state: "valid",
+        claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
+        value: item.status === "ok" ? (item.value ?? item.records) : null,
+        statement: item.summary,
+        subItems: null,
+        extra: { params: item.params },
+        evidenceNos: evRows.map((e) => e.no),
+        source: "local",
+        planId: plan.id,
+        assignmentId: null,
+        asOf: asOfToday,
+        registryVersion: reg.version,
+      });
+      if (item.chargedUnits && item.chargedUnits > 0) {
+        totalCharged += item.chargedUnits;
+        await ports.billing.charge(plan.id, item.chargedUnits, `q:${plan.id}:${question}:${paramsSha}`);
+      }
+    }
+    const resultStatus =
+      item.status === "cached"
+        ? "cached"
+        : item.status === "failed"
+          ? "failed"
+          : item.status === "rejected"
+            ? "rejected"
+            : "ok";
+    formattedResults.push({
+      item: item.params,
+      status: resultStatus,
+      charged_credits: credits(item.chargedUnits ?? 0),
+      evidence_id: evidenceId,
+      summary: item.summary,
+      records: item.records,
+      total_records: item.records.length,
+      next_cursor: null,
+      error_code: item.errorCode,
+    });
+  }
+
+  const newSpent = plan.spentUnits + totalCharged;
+  if (totalCharged > 0) await ports.kb.updatePlan(plan.id, { spentUnits: newSpent });
+  const planFindings = (await ports.kb.getFindings(plan.host)).filter(
+    (f) => f.state === "valid" && f.planId === plan.id && f.question === question,
+  );
+  const itemsUsed = Math.max(planFindings.length, normalizedItems.length);
+
+  return okOutcome({
+    status: "done",
+    plan_id: plan.id,
+    question,
+    results: formattedResults,
+    charged_credits: credits(totalCharged),
+    plan: {
+      spent_credits: credits(newSpent),
+      max_credits: credits(plan.maxUnits),
+      items_used: itemsUsed,
+      items_limit: qInfo.maxItems ?? 100,
+    },
+  });
+}
+
+async function handleRunSiteJudgment(
+  ports: CorePorts,
+  reg: Registry,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const planId = String(args.plan_id ?? "");
+  const judgment = String(args.judgment ?? "") as JudgmentUnit;
+  const levelName = String(args.level ?? "quick") as LevelName;
+  const level: Level = levelName === "deep" ? 2 : 1;
+
+  const plan = await ports.kb.findPlanById(planId);
+  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+  if (!isOpenPlanStatus(plan.status)) {
+    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+  }
+
+  const maxLevel = planJudgmentLevel(reg, plan.scope.required, judgment);
+  if (!maxLevel || level > maxLevel) {
+    const firstQ = [...plannedJudgmentQuestions(reg, plan.scope.required, judgment).keys()][0] ?? `${judgment}.primary`;
+    throw new McpToolError("QUESTION_NOT_IN_PLAN", { question: firstQ });
+  }
+
+  const now = ports.clock.now();
+  const findings = (await ports.kb.getFindings(plan.host)).filter((f) => f.state === "valid");
+  const coverage = coverageOf(reg, findings, now);
+  const reqInputs = judgmentInputs(reg, judgment, level);
+  const missing = missingInputs(reg, reqInputs, coverage);
+  if (missing.length) {
+    throw new McpToolError(
+      "JUDGMENT_INPUTS_MISSING",
+      { missing },
+      [nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id })],
+    );
+  }
+
+  const relevantInputs = findings.filter(
+    (f) => reqInputs.has(f.question) && findingIsFresh(reg, f, now),
+  );
+  const inputsSha = inputsShaOf(
+    relevantInputs.map((f) => ({ layer: f.layer, finding_id: f.findingId, version: f.version })),
+  );
+
+  const cached = await ports.kb.findJudgmentCache(plan.id, judgment, levelName, inputsSha);
+  if (cached) {
+    return okOutcome(
+      {
+        status: "done",
+        plan_id: plan.id,
+        judgment,
+        level: levelName,
+        reused: true,
+        charged_credits: 0,
+        findings: cached.map((f) => presentFinding(f, reg, now)),
+      },
+      { notices: [notice("CACHED_RESULT")] },
+    );
+  }
+
+  const counts = await ports.kb.countJudgmentRuns(plan.id, judgment);
+  if (counts.succeeded >= JUDGMENT_RUNS_LIMIT || counts.failed >= JUDGMENT_FAILURES_LIMIT) {
+    throw new McpToolError("JUDGMENT_RUN_LIMIT_REACHED", {
+      judgment,
+      succeeded: counts.succeeded,
+      failed: counts.failed,
+    });
+  }
+
+  const [evidence, panels] = await Promise.all([
+    ports.kb.getEvidence(plan.host),
+    ports.kb.getPanels(plan.host),
+  ]);
+  const site = requireSite(plan.host);
+  const result = await ports.judgmentRunner.runJudgment({
+    site,
+    planId: plan.id,
+    judgment,
+    level: levelName,
+    inputs: relevantInputs,
+    evidence,
+    panels,
+  });
+
+  if (result.status === "unavailable") {
+    await ports.kb.recordJudgmentRun({
+      planId: plan.id,
+      judgment,
+      level: levelName,
+      inputsSha,
+      status: "failed",
+      findingIds: [],
+    });
+    throw new McpToolError("SERVICE_UNAVAILABLE", undefined, undefined, result.reason);
+  }
+
+  const asOfToday = now.toISOString().slice(0, 10);
+  const written: StoredFinding[] = [];
+  for (const f of result.findings) {
+    const saved = await ports.kb.writeFinding(plan.host, {
+      layer: "private",
+      findingId: judgmentFindingId(f.question, f.param),
+      question: f.question,
+      param: f.param,
+      level: f.level,
+      status: f.status,
+      state: "valid",
+      claimType: f.claimType,
+      value: f.value,
+      statement: f.statement,
+      subItems: null,
+      extra: { ...(f.extra ?? {}), inputs_sha: inputsSha },
+      evidenceNos: f.evidenceNos,
+      source: "judgment",
+      planId: plan.id,
+      assignmentId: null,
+      asOf: asOfToday,
+      registryVersion: reg.version,
+    });
+    written.push(saved);
+  }
+
+  const chargedUnits = result.status === "ok" ? (result.chargedUnits ?? 0) : 0;
+  if (chargedUnits > 0) {
+    await ports.billing.charge(plan.id, chargedUnits, `j:${plan.id}:${judgment}:${levelName}:${inputsSha}`);
+    await ports.kb.updatePlan(plan.id, { spentUnits: plan.spentUnits + chargedUnits });
+  }
+  await ports.kb.recordJudgmentRun({
+    planId: plan.id,
+    judgment,
+    level: levelName,
+    inputsSha,
+    status: result.status === "not_applicable" ? "not_applicable" : "ok",
+    findingIds: written.map((w) => w.findingId),
+  });
+
+  return okOutcome({
+    status: "done",
+    plan_id: plan.id,
+    judgment,
+    level: levelName,
+    reused: false,
+    charged_credits: credits(chargedUnits),
+    findings: written.map((f) => presentFinding(f, reg, now)),
+  });
+}
+
+async function handleSaveTeardownReport(
+  ports: CorePorts,
+  reg: Registry,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const draft = args as unknown as Draft;
+  const dryRun = draft.dry_run === true;
+  const language = draft.language ?? DEFAULT_LANGUAGE;
+
+  const plan = await ports.kb.findPlanById(draft.plan_id);
+  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: draft.plan_id });
+
+  const sha = draftSha256(draft);
+  const existing = await ports.kb.findTeardownByIdempotency(plan.id, draft.idempotency_key);
+  if (existing) {
+    if (existing.draftSha256 !== sha) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: "idempotency_key", problem: "already used for a different draft" }],
+      });
+    }
+    return okOutcome(
+      {
+        status: "saved",
+        plan_id: plan.id,
+        teardown_id: existing.id,
+        url: ports.kb.teardownUrl
+          ? ports.kb.teardownUrl(existing.id, plan.host)
+          : `http://127.0.0.1:3478/teardowns/${existing.id}`,
+        created_at: existing.createdAt,
+        replayed: true,
+      },
+      { notices: [notice("CACHED_RESULT")] },
+    );
+  }
+
+  if (!dryRun && !draft.one_pager) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "one_pager", problem: "required when dry_run is false" }],
+    });
+  }
+  if (!dryRun && plan.status === "not_accepted") {
+    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, status: plan.status });
+  }
+  if (!dryRun && (plan.status === "collecting" || (plan.status === "awaiting_budget" && !plan.collectionFinishedAt))) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "plan_id", problem: "cannot save while automatic data collection is still running" }],
+    });
+  }
+
+  const now = ports.clock.now();
+  const [findings, evidence, panels] = await Promise.all([
+    ports.kb.getFindings(plan.host),
+    ports.kb.getEvidence(plan.host),
+    ports.kb.getPanels(plan.host),
+  ]);
+  const validFindings = findings.filter((f) => f.state === "valid");
+  const evidenceByNo = new Map(evidence.map((e) => [e.no, e]));
+  const knownEvidenceNos = new Set(evidenceByNo.keys());
+  const availableBlocks = new Set(Object.keys(panels));
+
+  const lengthCheck = checkLengths(draft, language);
+  const textErrs = textProblems(draft, knownEvidenceNos);
+  const shapeErrs = figureShapeProblems(draft.figures ?? []);
+  const figRes = resolveFigures(draft, validFindings, evidenceByNo, availableBlocks);
+
+  const errors = [...lengthCheck.hard, ...textErrs, ...shapeErrs, ...figRes.problems];
+
+  const coverage = coverageOf(reg, validFindings, now);
+  const required = requirementFrom(plan.scope.required);
+  const missing: string[] = [];
+  const expired: string[] = [];
+  let answered = 0;
+  for (const [id, lvl] of required) {
+    if (coverage.level(id) >= lvl) answered += 1;
+    else if (coverage.staleLevel(id) >= lvl) expired.push(`${id}@${LEVEL_NAME[lvl]}`);
+    else missing.push(`${id}@${LEVEL_NAME[lvl]}`);
+  }
+
+  const warnings: Array<{ code: string; path: string; problem: string }> = [
+    ...lengthCheck.soft.map((w) => ({
+      code: w.code ?? "SOFT_LIMIT_EXCEEDED",
+      path: w.path,
+      problem: w.problem,
+    })),
+  ];
+  if (missing.length || expired.length) {
+    warnings.push({
+      code: "COVERAGE_GAPS",
+      path: "plan_id",
+      problem: `${missing.length} missing and ${expired.length} expired required question(s)`,
+    });
+  }
+
+  const notices: McpNotice[] = [];
+  if (lengthCheck.soft.length) notices.push(notice("SOFT_LIMIT_EXCEEDED"));
+
+  if (!dryRun && lengthCheck.hard.length) {
+    throw new McpToolError("DRAFT_HARD_LIMIT_EXCEEDED", { errors: lengthCheck.hard });
+  }
+
+  const figuresPreview = figRes.resolved.map((f) => {
+    const shows: Array<{ label: string; value: string; source?: string }> = [];
+    if (f.resolved.cells && f.rows) {
+      f.rows.forEach((row, r) => {
+        const rowCells = f.resolved.cells?.[r] ?? [];
+        rowCells.forEach((cell, c) => {
+          if (!cell) return;
+          const colLabel = f.columns?.[c] ? `${row.label} (${f.columns[c]})` : row.label;
+          shows.push({
+            label: colLabel,
+            value: cell.display,
+            ...(cell.source ? { source: cell.source } : {}),
+          });
+        });
+      });
+    }
+    if (f.resolved.refs) {
+      for (const r of f.resolved.refs) {
+        shows.push({
+          label: r.ref,
+          value: r.display,
+          ...(r.source ? { source: r.source } : {}),
+        });
+      }
+    }
+    return {
+      id: f.id,
+      title: f.title,
+      shows,
+    };
+  });
+
+  if (dryRun || errors.length > 0) {
+    const figuresOnly = !draft.one_pager && !(draft.chapters?.length);
+    const next: McpNextStep[] = [];
+    if (errors.length === 0 && !figuresOnly) {
+      next.push(nextStep("SAVE_AFTER_CHECK", { plan_id: plan.id, dry_run: false }));
+    }
+    return okOutcome(
+      {
+        status: "checked",
+        plan_id: plan.id,
+        ok: errors.length === 0,
+        errors,
+        warnings,
+        figures: figuresPreview,
+        ...(figuresOnly ? {} : { lengths: lengthCheck.lengths }),
+      },
+      { notices, next },
+    );
+  }
+
+  const teardownId = randomUUID();
+  const cited = [...new Set([...citedNumbers(draft), ...figRes.referencedEvidence])];
+  const createdAt = now.toISOString();
+  const saved = await ports.kb.saveTeardown({
+    id: teardownId,
+    host: plan.host,
+    planId: plan.id,
+    idempotencyKey: draft.idempotency_key,
+    draftSha256: sha,
+    language,
+    mode: plan.mode,
+    focus: plan.focus,
+    units: plan.units,
+    onePager: draft.one_pager!,
+    keyFacts: buildKeyFacts(validFindings),
+    chapters: draft.chapters ?? [],
+    figures: figRes.resolved,
+    dataBlocks: panels,
+    scorecard: draft.include_scorecard === false ? null : buildScorecard(validFindings),
+    coverage: {
+      questionsTotal: required.size,
+      questionsAnswered: answered,
+      units: [...new Set([...required.keys()].map((id) => reg.questions.get(id)!.unit))],
+      handsOn: Object.keys(plan.scope.not_tested).length
+        ? "skipped_no_browser"
+        : [...required.keys()].some((id) => id.startsWith("hands_on."))
+          ? "included"
+          : "not_in_scope",
+      missing,
+      expired,
+    },
+    evidenceNos: cited,
+    versions: { registry: reg.version },
+    createdAt,
+  });
+
+  if (plan.status === "active" || (plan.status === "awaiting_budget" && plan.collectionFinishedAt)) {
+    const nextState = nextPlanStatus(plan.status, { type: "complete" });
+    if (nextState.ok) {
+      const release = Math.max(0, plan.reservedUnits - plan.spentUnits);
+      if (release > 0) await ports.billing.release(plan.id, release);
+      await ports.kb.updatePlan(plan.id, {
+        status: nextState.status,
+        reservedUnits: 0,
+        closedAt: createdAt,
+      });
+    }
+  }
+
+  const url = ports.kb.teardownUrl
+    ? ports.kb.teardownUrl(saved.id, plan.host)
+    : `http://127.0.0.1:3478/teardowns/${saved.id}`;
+  return okOutcome(
+    {
+      status: "saved",
+      plan_id: plan.id,
+      teardown_id: saved.id,
+      url,
+      created_at: saved.createdAt,
+      replayed: false,
+    },
+    { notices, next: [nextStep("SHARE_LINK", { url })] },
+  );
+}
+
+async function handleGetTaskResult(
+  ports: CorePorts,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const taskId = String(args.task_id ?? "");
+  const task = await ports.kb.getTask(taskId);
+  if (!task) {
+    if (ports.remote?.isConnected()) {
+      return ports.remote.callTool("get_task_result", args);
+    }
+    throw new McpToolError("TASK_NOT_FOUND", { task_id: taskId });
+  }
+  if (task.status === "pending") {
+    return okOutcome({
+      status: "pending",
+      task_id: task.id,
+      retry_after_seconds: 5,
+      ...(task.progress ? { progress: task.progress } : {}),
+    });
+  }
+  if (task.status === "failed") {
+    return okOutcome({
+      status: "failed",
+      task_id: task.id,
+      tool: task.tool,
+      error: task.error ?? {
+        code: "INTERNAL_ERROR",
+        retryable: true,
+        message: "The background task failed",
+      },
+    });
+  }
+  return okOutcome({
+    status: "done",
+    task_id: task.id,
+    tool: task.tool,
+    result: task.result ?? {},
+  });
+}
+
+const HOSTED_ONLY_TOOLS = new Set<McpToolName>([
+  "search_leaderboard",
+  "get_teardown_report",
+  "buy_teardown_report",
+  "get_account_credits",
+  "lookup_site_traffic",
+  "request_hosted_teardown",
+]);
+
+/** Creates a unified MCP tool dispatcher backed by the six pluggable ports. */
+export function createToolDispatcher(ports: CorePorts) {
+  const reg = ports.registry ?? defaultRegistry();
+
+  return async (name: McpToolName, args: Record<string, unknown>): Promise<McpToolOutcome> => {
+    if (HOSTED_ONLY_TOOLS.has(name)) {
+      if (ports.remote?.isConnected()) {
+        return ports.remote.callTool(name, args);
+      }
+      throw new McpToolError(
+        name === "request_hosted_teardown" ? "HOSTED_UNAVAILABLE" : "SERVICE_UNAVAILABLE",
+        undefined,
+        undefined,
+        `${name} requires a connected Quiet Winners account. Run \`quietwinners login\` or set QUIETWINNERS_TOKEN.`,
+      );
+    }
+
+    switch (name) {
+      case "plan_teardown":
+        return handlePlanTeardown(ports, reg, args);
+      case "confirm_teardown_plan":
+        return handleConfirmTeardownPlan(ports, reg, args);
+      case "get_site_knowledge_base":
+        return handleGetSiteKnowledgeBase(ports, reg, args);
+      case "record_findings":
+        return handleRecordFindings(ports, reg, args);
+      case "query_data_source":
+        return handleQueryDataSource(ports, reg, args);
+      case "run_site_judgment":
+        return handleRunSiteJudgment(ports, reg, args);
+      case "save_teardown_report":
+        return handleSaveTeardownReport(ports, reg, args);
+      case "get_task_result":
+        return handleGetTaskResult(ports, args);
+      default:
+        throw new McpToolError("INTERNAL_ERROR", undefined, undefined, `Unhandled tool: ${name}`);
+    }
+  };
+}

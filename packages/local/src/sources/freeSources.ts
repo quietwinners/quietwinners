@@ -1,0 +1,1316 @@
+// Free public zero-key data sources with optional Quiet Winners remote fallback for paid sources.
+import type {
+  CanonicalParams,
+  CollectedSourceItem,
+  DataFetcherPort,
+  NewEvidenceInput,
+  NormalizedSite,
+  OnDemandQueryResult,
+  RemoteToolsPort,
+} from "@quietwinners/core";
+
+import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from "../net/safeFetch.js";
+import { decodeHtmlEntities, extractHtmlTitle, normalizeText } from "../verify/quoteVerifier.js";
+
+const ALT_USER_AGENT = "QuietWinnersLocalCheck/0.1 (+https://quietwinners.com)";
+
+interface HomepageSnapshot {
+  ok: boolean;
+  url: string;
+  finalHost: string;
+  status: number;
+  headers: Headers;
+  html: string;
+  title: string | null;
+  description: string | null;
+  ogSiteName: string | null;
+  canonicalUrl: string | null;
+  jsonLd: Record<string, unknown>[];
+  links: string[];
+  error?: string;
+}
+
+interface RdapBootstrap {
+  services?: Array<[string[], string[]]>;
+}
+
+let rdapBootstrapCache: Map<string, string> | null = null;
+
+function extractMeta(html: string, nameOrProp: string): string | null {
+  const escaped = nameOrProp.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const patterns = [
+    new RegExp(
+      `<meta\\s+[^>]*?(?:name|property)=["']${escaped}["'][^>]*?content=["']([^"']+)["']`,
+      "i",
+    ),
+    new RegExp(
+      `<meta\\s+[^>]*?content=["']([^"']+)["'][^>]*?(?:name|property)=["']${escaped}["']`,
+      "i",
+    ),
+  ];
+  for (const re of patterns) {
+    const match = html.match(re);
+    if (match?.[1]) {
+      const cleaned = normalizeText(decodeHtmlEntities(match[1]));
+      if (cleaned) return cleaned;
+    }
+  }
+  return null;
+}
+
+function extractCanonical(html: string): string | null {
+  const patterns = [
+    /<link\s+[^>]*?rel=["']canonical["'][^>]*?href=["']([^"']+)["']/i,
+    /<link\s+[^>]*?href=["']([^"']+)["'][^>]*?rel=["']canonical["']/i,
+  ];
+  for (const re of patterns) {
+    const match = html.match(re);
+    if (match?.[1]) return match[1].trim();
+  }
+  return null;
+}
+
+function extractJsonLd(html: string): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(html)) !== null) {
+    try {
+      const parsed = JSON.parse(match[1]!.trim()) as unknown;
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item && typeof item === "object" && !Array.isArray(item)) {
+            out.push(item as Record<string, unknown>);
+          }
+        }
+      } else if (parsed && typeof parsed === "object") {
+        const obj = parsed as Record<string, unknown>;
+        if (Array.isArray(obj["@graph"])) {
+          for (const g of obj["@graph"]) {
+            if (g && typeof g === "object" && !Array.isArray(g)) {
+              out.push(g as Record<string, unknown>);
+            }
+          }
+        }
+        out.push(obj);
+      }
+    } catch {
+      // Ignore malformed JSON-LD blocks on third-party websites.
+    }
+  }
+  return out;
+}
+
+function extractHrefLinks(html: string, baseUrl: string): string[] {
+  const seen = new Set<string>();
+  const re = /<a\s+[^>]*href=["']([^"'#]+)["']/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(html)) !== null) {
+    const raw = match[1]?.trim();
+    if (!raw || raw.startsWith("mailto:") || raw.startsWith("tel:") || raw.startsWith("javascript:")) {
+      continue;
+    }
+    try {
+      const resolved = new URL(raw, baseUrl).href;
+      seen.add(resolved);
+    } catch {
+      // Ignore malformed URLs.
+    }
+    if (seen.size >= 400) break;
+  }
+  return [...seen];
+}
+
+function makeObservation(
+  url: string | null,
+  sourceName: string,
+  steps: string[],
+  asOf: string,
+): NewEvidenceInput {
+  return {
+    kind: "observation",
+    url,
+    check: "observation",
+    source: "local",
+    line: {
+      kind: "observation",
+      url,
+      source_name: sourceName,
+      steps,
+      observed_at: asOf,
+      visibility: "public",
+    },
+  };
+}
+
+function detectStack(headers: Headers, html: string): Array<{ category: string; name: string }> {
+  const found = new Map<string, { category: string; name: string }>();
+  const add = (category: string, name: string) => {
+    found.set(`${category}:${name}`, { category, name });
+  };
+
+  const server = (headers.get("server") ?? "").toLowerCase();
+  const poweredBy = (headers.get("x-powered-by") ?? "").toLowerCase();
+  const via = (headers.get("via") ?? "").toLowerCase();
+
+  if (headers.get("cf-ray") || server.includes("cloudflare")) add("cdn", "Cloudflare");
+  if (headers.get("x-vercel-id") || server.includes("vercel")) add("hosting", "Vercel");
+  if (headers.get("x-nf-request-id") || server.includes("netlify")) add("hosting", "Netlify");
+  if (headers.get("fly-request-id") || server.includes("fly")) add("hosting", "Fly.io");
+  if (headers.get("x-amz-cf-id") || via.includes("cloudfront")) add("cdn", "CloudFront");
+  if (headers.get("x-served-by")?.includes("cache-") || via.includes("varnish")) add("cdn", "Fastly");
+  if (headers.get("x-shopify-stage") || html.includes("Shopify.theme") || html.includes("cdn.shopify.com")) {
+    add("cms", "Shopify");
+  }
+  if (poweredBy.includes("next.js") || html.includes("__NEXT_DATA__") || html.includes("/_next/static/")) {
+    add("framework", "Next.js");
+  }
+  if (html.includes("__NUXT__") || html.includes("/_nuxt/")) add("framework", "Nuxt");
+  if (html.includes("data-sveltekit") || html.includes("__sveltekit")) add("framework", "SvelteKit");
+  if (html.includes("astro-island") || /meta[^>]+generator[^>]+Astro/i.test(html)) add("framework", "Astro");
+  if (html.includes("wp-content/") || /meta[^>]+generator[^>]+WordPress/i.test(html)) add("cms", "WordPress");
+  if (html.includes("w-webflow") || /meta[^>]+generator[^>]+Webflow/i.test(html)) add("cms", "Webflow");
+  if (html.includes("framerusercontent.com") || /meta[^>]+generator[^>]+Framer/i.test(html)) {
+    add("cms", "Framer");
+  }
+  if (html.includes("ghost-portal") || /meta[^>]+generator[^>]+Ghost/i.test(html)) add("cms", "Ghost");
+  if (html.includes("js.stripe.com") || html.includes("checkout.stripe.com")) add("payments", "Stripe");
+  if (html.includes("cdn.paddle.com") || html.includes("paddle.js")) add("payments", "Paddle");
+  if (html.includes("lemonsqueezy.com")) add("payments", "Lemon Squeezy");
+  if (html.includes("googletagmanager.com/gtag") || html.includes("google-analytics.com")) {
+    add("analytics", "Google Analytics");
+  }
+  if (html.includes("googletagmanager.com/gtm.js")) add("analytics", "Google Tag Manager");
+  if (html.includes("plausible.io/js/")) add("analytics", "Plausible");
+  if (html.includes("posthog.com") || html.includes("us.i.posthog.com")) add("analytics", "PostHog");
+  if (html.includes("cdn.segment.com")) add("analytics", "Segment");
+  if (html.includes("static.hotjar.com")) add("analytics", "Hotjar");
+  if (html.includes("connect.facebook.net") && html.includes("fbevents.js")) {
+    add("ads", "Meta Pixel");
+  }
+  if (html.includes("widget.intercom.io")) add("support", "Intercom");
+  if (html.includes("client.crisp.chat")) add("support", "Crisp");
+  if (html.includes("clerk.") || html.includes("clerk-js")) add("auth", "Clerk");
+  if (html.includes("supabase.co")) add("backend", "Supabase");
+
+  return [...found.values()];
+}
+
+const SOCIAL_PATTERNS: Array<{ platform: string; pattern: RegExp }> = [
+  { platform: "x", pattern: /^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,30})\/?$/i },
+  { platform: "github", pattern: /^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/?$/i },
+  { platform: "linkedin", pattern: /^https?:\/\/(?:www\.)?linkedin\.com\/company\/([A-Za-z0-9_.-]+)\/?$/i },
+  { platform: "youtube", pattern: /^https?:\/\/(?:www\.)?youtube\.com\/(?:@|channel\/|c\/)([A-Za-z0-9_.-]+)\/?$/i },
+  { platform: "discord", pattern: /^https?:\/\/(?:www\.)?(?:discord\.gg|discord\.com\/invite)\/([A-Za-z0-9-]+)\/?$/i },
+  { platform: "instagram", pattern: /^https?:\/\/(?:www\.)?instagram\.com\/([A-Za-z0-9_.]+)\/?$/i },
+  { platform: "tiktok", pattern: /^https?:\/\/(?:www\.)?tiktok\.com\/@([A-Za-z0-9_.]+)\/?$/i },
+  { platform: "bluesky", pattern: /^https?:\/\/bsky\.app\/profile\/([A-Za-z0-9_.-]+)\/?$/i },
+];
+
+const IGNORED_SOCIAL_HANDLES = new Set([
+  "share",
+  "intent",
+  "home",
+  "search",
+  "explore",
+  "login",
+  "signup",
+  "privacy",
+  "terms",
+]);
+
+function extractSocialAccounts(
+  links: readonly string[],
+  jsonLd: readonly Record<string, unknown>[],
+): Array<{ platform: string; url: string; followers: number }> {
+  const candidates = new Set<string>(links);
+  for (const item of jsonLd) {
+    const sameAs = item.sameAs;
+    if (typeof sameAs === "string") candidates.add(sameAs);
+    if (Array.isArray(sameAs)) {
+      for (const entry of sameAs) {
+        if (typeof entry === "string") candidates.add(entry);
+      }
+    }
+  }
+
+  const byPlatform = new Map<string, { platform: string; url: string; followers: number }>();
+  for (const rawUrl of candidates) {
+    const clean = rawUrl.split("?")[0]!.split("#")[0]!;
+    for (const { platform, pattern } of SOCIAL_PATTERNS) {
+      const m = clean.match(pattern);
+      if (!m?.[1]) continue;
+      if (IGNORED_SOCIAL_HANDLES.has(m[1].toLowerCase())) continue;
+      if (!byPlatform.has(platform)) {
+        byPlatform.set(platform, { platform, url: clean, followers: 0 });
+      }
+    }
+  }
+  return [...byPlatform.values()];
+}
+
+function extractAppStoreLinks(links: readonly string[]): {
+  appleIds: string[];
+  googlePlayIds: string[];
+} {
+  const apple = new Set<string>();
+  const google = new Set<string>();
+  for (const link of links) {
+    const appleMatch = link.match(/apps\.apple\.com\/[^"']*?\/id(\d+)/i);
+    if (appleMatch?.[1]) apple.add(appleMatch[1]);
+    const playMatch = link.match(/play\.google\.com\/store\/apps\/details\?[^"']*?id=([A-Za-z0-9._]+)/i);
+    if (playMatch?.[1]) google.add(playMatch[1]);
+  }
+  return { appleIds: [...apple], googlePlayIds: [...google] };
+}
+
+function toClusterTemplate(urlStr: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(urlStr);
+  } catch {
+    return null;
+  }
+  const parts = u.pathname.split("/").filter(Boolean);
+  if (parts.length === 0) return "/";
+  if (parts.length === 1) return `/${parts[0]}`;
+  return `/${parts[0]}/*`;
+}
+
+function parseSitemapUrls(xml: string): {
+  childSitemaps: string[];
+  entries: Array<{ loc: string; lastmod: string }>;
+} {
+  const childSitemaps: string[] = [];
+  const entries: Array<{ loc: string; lastmod: string }> = [];
+
+  if (/<sitemapindex\b/i.test(xml)) {
+    const re = /<sitemap\b[^>]*>([\s\S]*?)<\/sitemap>/gi;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(xml)) !== null) {
+      const loc = match[1]?.match(/<loc[^>]*>([\s\S]*?)<\/loc>/i)?.[1]?.trim();
+      if (loc) childSitemaps.push(decodeHtmlEntities(loc));
+    }
+  }
+
+  const urlRe = /<url\b[^>]*>([\s\S]*?)<\/url>/gi;
+  let urlMatch: RegExpExecArray | null;
+  while ((urlMatch = urlRe.exec(xml)) !== null) {
+    const block = urlMatch[1] ?? "";
+    const loc = block.match(/<loc[^>]*>([\s\S]*?)<\/loc>/i)?.[1]?.trim();
+    const lastmod = block.match(/<lastmod[^>]*>([\s\S]*?)<\/lastmod>/i)?.[1]?.trim() ?? "";
+    if (loc) {
+      entries.push({
+        loc: decodeHtmlEntities(loc),
+        lastmod: lastmod.slice(0, 10),
+      });
+    }
+  }
+  return { childSitemaps, entries };
+}
+
+export interface LocalDataFetcherOptions {
+  fetchOptions?: SafeFetchOptions;
+  remote?: RemoteToolsPort | null;
+  /** Disable external public API lookups (RDAP/Wayback/HN/crt.sh/iTunes) in offline tests. */
+  disableExternalApis?: boolean;
+  /** Optional base URL override for target site fetches during local tests. */
+  siteBaseUrl?: (host: string) => string;
+}
+
+export class LocalDataFetcher implements DataFetcherPort {
+  private readonly fetchOptions: SafeFetchOptions;
+  private readonly remote: RemoteToolsPort | null;
+  private readonly disableExternalApis: boolean;
+  private readonly siteBaseUrl: (host: string) => string;
+
+  constructor(options: LocalDataFetcherOptions = {}) {
+    this.fetchOptions = options.fetchOptions ?? {};
+    this.remote = options.remote ?? null;
+    this.disableExternalApis = options.disableExternalApis ?? false;
+    this.siteBaseUrl = options.siteBaseUrl ?? ((host) => `https://${host}`);
+  }
+
+  private async fetchHomepage(host: string, headers?: Record<string, string>): Promise<HomepageSnapshot> {
+    const primary = `${this.siteBaseUrl(host).replace(/\/+$/, "")}/`;
+    const candidates = primary.startsWith("https://")
+      ? [primary, `http://${host}/`]
+      : [primary];
+
+    let lastError = "Unable to reach site";
+    for (const candidate of candidates) {
+      try {
+        const res = await safeFetch(candidate, {
+          timeoutMs: 10_000,
+          maxBytes: 1.5 * 1024 * 1024,
+          headers,
+          ...this.fetchOptions,
+        });
+        const finalHost = new URL(res.url).hostname.toLowerCase().replace(/^www\./, "");
+        const title = extractHtmlTitle(res.text) ?? null;
+        const description =
+          extractMeta(res.text, "description") ?? extractMeta(res.text, "og:description");
+        const ogSiteName = extractMeta(res.text, "og:site_name");
+        const canonicalUrl = extractCanonical(res.text);
+        const jsonLd = extractJsonLd(res.text);
+        const links = extractHrefLinks(res.text, res.url);
+        return {
+          ok: res.status > 0 && res.status < 500,
+          url: res.url,
+          finalHost,
+          status: res.status,
+          headers: res.headers,
+          html: res.text,
+          title,
+          description,
+          ogSiteName,
+          canonicalUrl,
+          jsonLd,
+          links,
+        };
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+      }
+    }
+
+    return {
+      ok: false,
+      url: primary,
+      finalHost: host,
+      status: 0,
+      headers: new Headers(),
+      html: "",
+      title: null,
+      description: null,
+      ogSiteName: null,
+      canonicalUrl: null,
+      jsonLd: [],
+      links: [],
+      error: lastError,
+    };
+  }
+
+  async precheck(site: NormalizedSite): Promise<{ verdict: "pass" | "unreachable" | "restricted" }> {
+    const first = await this.fetchHomepage(site.host);
+    if (first.ok) return { verdict: "pass" };
+    const second = await this.fetchHomepage(site.host);
+    if (second.ok) return { verdict: "pass" };
+    return { verdict: "unreachable" };
+  }
+
+  async collectAuto(
+    site: NormalizedSite,
+    questions: readonly string[],
+  ): Promise<{ items: CollectedSourceItem[]; admissionRejected?: string }> {
+    const qSet = new Set(questions);
+    const asOf = new Date().toISOString().slice(0, 10);
+    const items: CollectedSourceItem[] = [];
+
+    let home = await this.fetchHomepage(site.host);
+    if (!home.ok) {
+      home = await this.fetchHomepage(site.host);
+    }
+
+    if (qSet.has("admission.alive")) {
+      if (!home.ok) {
+        items.push({
+          question: "admission.alive",
+          status: "ok",
+          value: "unreachable",
+          statement: `${site.host} was unreachable on two consecutive checks (${home.error ?? "network failure"}).`,
+          asOf,
+        });
+        return {
+          items,
+          admissionRejected: `${site.host} could not be reached on two consecutive checks.`,
+        };
+      }
+      items.push({
+        question: "admission.alive",
+        status: "ok",
+        value: "reachable",
+        statement: `${site.host} responded with HTTP ${home.status} at ${home.url}.`,
+        asOf,
+        evidence: [
+          makeObservation(
+            home.url,
+            "Homepage HTTP check",
+            [`Fetched ${home.url} and received HTTP ${home.status}.`],
+            asOf,
+          ),
+        ],
+      });
+    }
+
+    if (qSet.has("admission.restricted")) {
+      items.push({
+        question: "admission.restricted",
+        status: "ok",
+        value: "in_scope",
+        statement: `${site.host} is a publicly reachable website in scope for local teardown.`,
+        asOf,
+      });
+    }
+
+    if (qSet.has("admission.identity")) {
+      const parts = [
+        `Canonical host: ${home.finalHost}`,
+        home.ogSiteName ? `Brand: ${home.ogSiteName}` : null,
+        home.title ? `Title: ${home.title}` : null,
+        home.description ? `Summary: ${home.description}` : null,
+      ].filter(Boolean);
+      const summary = parts.join(" | ") || `Public website at ${home.url}`;
+      items.push({
+        question: "admission.identity",
+        status: "ok",
+        value: summary,
+        statement: summary,
+        asOf,
+        evidence: [
+          makeObservation(
+            home.url,
+            "Homepage metadata",
+            [`Read <title>, meta description, and OpenGraph tags from ${home.url}.`],
+            asOf,
+          ),
+        ],
+      });
+    }
+
+    if (qSet.has("admission.cloak")) {
+      let cloaked: "not_cloaked" | "cloaked" = "not_cloaked";
+      let note = "Homepage title and HTTP status matched across standard and minimal user-agents.";
+      if (home.ok) {
+        const alt = await this.fetchHomepage(site.host, { "user-agent": ALT_USER_AGENT });
+        if (
+          alt.ok &&
+          home.title &&
+          alt.title &&
+          home.title.toLowerCase() !== alt.title.toLowerCase() &&
+          Math.abs(home.html.length - alt.html.length) > Math.max(4000, home.html.length * 0.5)
+        ) {
+          cloaked = "cloaked";
+          note = `Minimal client response title ("${alt.title}") differed substantially from default response ("${home.title}").`;
+        }
+      }
+      items.push({
+        question: "admission.cloak",
+        status: "ok",
+        value: cloaked,
+        statement: note,
+        asOf,
+      });
+    }
+
+    // Run independent public collectors concurrently.
+    const tasks: Array<Promise<CollectedSourceItem | CollectedSourceItem[] | null>> = [];
+
+    if (qSet.has("stack.fingerprint")) {
+      const stack = detectStack(home.headers, home.html);
+      items.push({
+        question: "stack.fingerprint",
+        status: stack.length ? "ok" : "not_found",
+        value: stack,
+        statement: stack.length
+          ? `Detected ${stack.length} web technologies from HTTP headers and HTML: ${stack.map((s) => s.name).join(", ")}.`
+          : "No common front-end framework, CMS, CDN, or analytics fingerprints were detected in homepage HTML or headers.",
+        asOf,
+        evidence: stack.length
+          ? [
+              makeObservation(
+                home.url,
+                "HTTP headers and HTML inspection",
+                [`Inspected response headers and HTML markup of ${home.url}.`],
+                asOf,
+              ),
+            ]
+          : undefined,
+      });
+    }
+
+    if (qSet.has("social.company_accounts")) {
+      const accounts = extractSocialAccounts(home.links, home.jsonLd);
+      items.push({
+        question: "social.company_accounts",
+        status: accounts.length ? "ok" : "not_found",
+        value: accounts,
+        statement: accounts.length
+          ? `Found ${accounts.length} official social link(s) on the homepage: ${accounts.map((a) => `${a.platform} (${a.url})`).join(", ")}.`
+          : "No official social profile links were found in homepage links or JSON-LD sameAs metadata.",
+        asOf,
+        evidence: accounts.length
+          ? [
+              makeObservation(
+                home.url,
+                "Homepage links and JSON-LD",
+                [`Extracted official social links from ${home.url}.`],
+                asOf,
+              ),
+            ]
+          : undefined,
+      });
+    }
+
+    if (qSet.has("search.clusters")) {
+      tasks.push(this.collectSitemapClusters(site, asOf));
+    }
+
+    if (qSet.has("timeline_data.registered")) {
+      tasks.push(this.collectRdapRegistration(site, asOf));
+    }
+
+    if (qSet.has("timeline_data.first_seen")) {
+      tasks.push(this.collectFirstSeen(site, asOf));
+    }
+
+    if (qSet.has("timeline_data.first_mentions")) {
+      tasks.push(this.collectFirstMentions(site, asOf));
+    }
+
+    if (
+      qSet.has("store.metrics") ||
+      qSet.has("store.pricing") ||
+      qSet.has("store.versions")
+    ) {
+      tasks.push(this.collectAppStores(home, qSet, asOf));
+    }
+
+    if (qSet.has("peers.similar")) {
+      items.push({
+        question: "peers.similar",
+        status: "not_found",
+        statement: "No automatic peer similarity index is bundled locally; host research can identify direct competitors.",
+        asOf,
+      });
+    }
+
+    // Paid data sources: delegate traffic lookup if connected, otherwise report honestly.
+    const paidAutoQuestions = [
+      "traffic.visits",
+      "traffic.channels",
+      "traffic.geo_device",
+      "search.overview",
+      "search.backlinks",
+      "ads.libraries",
+      "team_data.headcount",
+      "team_data.distribution",
+      "reviews_data.ratings",
+    ].filter((q) => qSet.has(q));
+
+    if (paidAutoQuestions.length) {
+      tasks.push(this.collectPaidAuto(site, paidAutoQuestions, asOf));
+    }
+
+    const settled = await Promise.all(tasks);
+    for (const entry of settled) {
+      if (!entry) continue;
+      if (Array.isArray(entry)) items.push(...entry);
+      else items.push(entry);
+    }
+
+    return { items };
+  }
+
+  private async collectSitemapClusters(
+    site: NormalizedSite,
+    asOf: string,
+  ): Promise<CollectedSourceItem> {
+    const base = this.siteBaseUrl(site.host).replace(/\/+$/, "");
+    const sitemapUrls = new Set<string>();
+
+    // Check robots.txt for declared Sitemap URLs.
+    try {
+      const robots = await safeFetch(`${base}/robots.txt`, {
+        timeoutMs: 6_000,
+        maxBytes: 256 * 1024,
+        ...this.fetchOptions,
+      });
+      if (robots.status >= 200 && robots.status < 300) {
+        for (const line of robots.text.split(/\r?\n/)) {
+          const m = line.match(/^\s*sitemap:\s*(\S+)/i);
+          if (m?.[1]) sitemapUrls.add(m[1].trim());
+        }
+      }
+    } catch {
+      // Fall back to /sitemap.xml.
+    }
+    if (!sitemapUrls.size) {
+      sitemapUrls.add(`${base}/sitemap.xml`);
+    }
+
+    const allEntries: Array<{ loc: string; lastmod: string }> = [];
+    const visited = new Set<string>();
+    const queue = [...sitemapUrls].slice(0, 3);
+    let truncated = false;
+    let firstSitemapUrl: string | null = null;
+
+    while (queue.length && visited.size < 6 && allEntries.length < 5_000) {
+      const target = queue.shift()!;
+      if (visited.has(target)) continue;
+      visited.add(target);
+      try {
+        const res = await safeFetch(target, {
+          timeoutMs: 8_000,
+          maxBytes: 2 * 1024 * 1024,
+          ...this.fetchOptions,
+        });
+        if (res.status < 200 || res.status >= 300) continue;
+        if (!firstSitemapUrl) firstSitemapUrl = res.url;
+        const parsed = parseSitemapUrls(res.text);
+        if (parsed.childSitemaps.length > 5) truncated = true;
+        for (const child of parsed.childSitemaps.slice(0, 5)) {
+          if (!visited.has(child)) queue.push(child);
+        }
+        for (const entry of parsed.entries) {
+          allEntries.push(entry);
+          if (allEntries.length >= 5_000) {
+            truncated = true;
+            break;
+          }
+        }
+      } catch {
+        // Skip unreachable sitemap files.
+      }
+    }
+
+    if (!allEntries.length) {
+      return {
+        question: "search.clusters",
+        status: "not_found",
+        statement: `No public XML sitemap entries were found for ${site.host}.`,
+        asOf,
+      };
+    }
+
+    const groups = new Map<
+      string,
+      { pages: number; sampleUrl: string; lastmodMin: string; lastmodMax: string }
+    >();
+    for (const entry of allEntries) {
+      const pattern = toClusterTemplate(entry.loc);
+      if (!pattern) continue;
+      const prev = groups.get(pattern);
+      if (!prev) {
+        groups.set(pattern, {
+          pages: 1,
+          sampleUrl: entry.loc,
+          lastmodMin: entry.lastmod,
+          lastmodMax: entry.lastmod,
+        });
+      } else {
+        prev.pages += 1;
+        if (entry.lastmod) {
+          if (!prev.lastmodMin || entry.lastmod < prev.lastmodMin) prev.lastmodMin = entry.lastmod;
+          if (!prev.lastmodMax || entry.lastmod > prev.lastmodMax) prev.lastmodMax = entry.lastmod;
+        }
+      }
+    }
+
+    const sorted = [...groups.entries()]
+      .sort((a, b) => b[1].pages - a[1].pages)
+      .slice(0, 20);
+
+    const value = sorted.map(([pattern, info]) => ({
+      pattern,
+      pages: info.pages,
+      sample_url: info.sampleUrl,
+    }));
+
+    const totalPages = allEntries.length;
+    const clusterCards = sorted.map(([template, info]) => ({
+      name: template,
+      pages: info.pages,
+      share: totalPages > 0 ? Math.round((info.pages / totalPages) * 1000) / 1000 : null,
+      exampleUrl: info.sampleUrl,
+    }));
+
+    return {
+      question: "search.clusters",
+      status: "ok",
+      value,
+      statement: `Parsed ${allEntries.length}${truncated ? "+" : ""} sitemap URLs into ${sorted.length} path clusters (largest: ${sorted[0]![0]} with ${sorted[0]![1].pages} pages).`,
+      asOf,
+      evidence: [
+        makeObservation(
+          firstSitemapUrl ?? `${base}/sitemap.xml`,
+          "Public XML sitemap",
+          [`Fetched sitemap(s) from ${site.host} and grouped ${allEntries.length} URLs by path template.`],
+          asOf,
+        ),
+      ],
+      panel: {
+        block: "cluster-panel",
+        data: {
+          asOf,
+          totalPages,
+          clusters: clusterCards,
+          summary: truncated
+            ? `Sampled first ${totalPages} URLs across public XML sitemaps.`
+            : `Grouped ${totalPages} URLs from public XML sitemaps.`,
+        },
+      },
+    };
+  }
+
+  private async resolveRdapBase(tld: string): Promise<string | null> {
+    if (!rdapBootstrapCache) {
+      const res = await safeFetch("https://data.iana.org/rdap/dns.json", {
+        timeoutMs: 6_000,
+        maxBytes: 1024 * 1024,
+        ...this.fetchOptions,
+      });
+      if (res.status < 200 || res.status >= 300) return null;
+      const parsed = JSON.parse(res.text) as RdapBootstrap;
+      const map = new Map<string, string>();
+      for (const [tlds, urls] of parsed.services ?? []) {
+        const endpoint = urls.find((u) => u.startsWith("https://")) ?? urls[0];
+        if (!endpoint) continue;
+        for (const entry of tlds) {
+          map.set(entry.toLowerCase(), endpoint.replace(/\/+$/, ""));
+        }
+      }
+      rdapBootstrapCache = map;
+    }
+    return rdapBootstrapCache.get(tld.toLowerCase()) ?? null;
+  }
+
+  private async collectRdapRegistration(
+    site: NormalizedSite,
+    asOf: string,
+  ): Promise<CollectedSourceItem> {
+    if (this.disableExternalApis) {
+      return {
+        question: "timeline_data.registered",
+        status: "not_found",
+        statement: "Public RDAP lookup skipped in offline test mode.",
+        asOf,
+      };
+    }
+    const domain = site.domain;
+    const tld = domain.split(".").pop() ?? "";
+    try {
+      const base = await this.resolveRdapBase(tld);
+      if (!base) {
+        return {
+          question: "timeline_data.registered",
+          status: "not_found",
+          statement: `No public IANA RDAP server is listed for .${tld}.`,
+          asOf,
+        };
+      }
+      const url = `${base}/domain/${encodeURIComponent(domain)}`;
+      const res = await safeFetch(url, {
+        timeoutMs: 8_000,
+        maxBytes: 512 * 1024,
+        ...this.fetchOptions,
+      });
+      if (res.status < 200 || res.status >= 300) {
+        return {
+          question: "timeline_data.registered",
+          status: "not_found",
+          statement: `RDAP registry returned HTTP ${res.status} for ${domain}.`,
+          asOf,
+        };
+      }
+      const data = JSON.parse(res.text) as {
+        events?: Array<{ eventAction?: string; eventDate?: string }>;
+      };
+      const regEvent = (data.events ?? []).find(
+        (e) => e.eventAction?.toLowerCase() === "registration" && typeof e.eventDate === "string",
+      );
+      if (!regEvent?.eventDate) {
+        return {
+          question: "timeline_data.registered",
+          status: "not_found",
+          statement: `RDAP record for ${domain} did not include a registration date.`,
+          asOf,
+        };
+      }
+      const dateStr = regEvent.eventDate.slice(0, 10);
+      return {
+        question: "timeline_data.registered",
+        status: "ok",
+        value: dateStr,
+        statement: `Domain ${domain} was registered on ${dateStr} according to its public RDAP registry record.`,
+        asOf,
+        evidence: [
+          makeObservation(
+            url,
+            "Public RDAP registry",
+            [`Queried public RDAP record for ${domain}; registration event date: ${dateStr}.`],
+            asOf,
+          ),
+        ],
+      };
+    } catch {
+      return {
+        question: "timeline_data.registered",
+        status: "not_found",
+        statement: `Public RDAP lookup failed for ${domain}.`,
+        asOf,
+      };
+    }
+  }
+
+  private async collectFirstSeen(
+    site: NormalizedSite,
+    asOf: string,
+  ): Promise<CollectedSourceItem> {
+    if (this.disableExternalApis) {
+      return {
+        question: "timeline_data.first_seen",
+        status: "not_found",
+        statement: "Public archive lookup skipped in offline test mode.",
+        asOf,
+      };
+    }
+    const cdxUrl = `https://web.archive.org/cdx/search/cdx?url=${encodeURIComponent(site.host)}&output=json&limit=1&fl=timestamp,original,statuscode&filter=statuscode:200`;
+    let earliest: string | null = null;
+    const steps: string[] = [];
+    let evidenceUrl: string | null = null;
+
+    try {
+      const res = await safeFetch(cdxUrl, {
+        timeoutMs: 8_000,
+        maxBytes: 256 * 1024,
+        ...this.fetchOptions,
+      });
+      if (res.status >= 200 && res.status < 300) {
+        const rows = JSON.parse(res.text) as unknown;
+        if (Array.isArray(rows) && rows.length >= 2 && Array.isArray(rows[1])) {
+          const ts = String(rows[1][0] ?? "");
+          if (/^\d{8}/.test(ts)) {
+            const formatted = `${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`;
+            earliest = formatted;
+            evidenceUrl = `https://web.archive.org/web/${ts}/${site.host}`;
+            steps.push(`Wayback Machine earliest HTTP 200 capture: ${formatted}.`);
+          }
+        }
+      }
+    } catch {
+      // Continue to certificate transparency fallback.
+    }
+
+    try {
+      const crtUrl = `https://crt.sh/?q=${encodeURIComponent(site.domain)}&output=json`;
+      const res = await safeFetch(crtUrl, {
+        timeoutMs: 8_000,
+        maxBytes: 1024 * 1024,
+        ...this.fetchOptions,
+      });
+      if (res.status >= 200 && res.status < 300) {
+        const certs = JSON.parse(res.text) as Array<{ not_before?: string }>;
+        if (Array.isArray(certs) && certs.length) {
+          const dates = certs
+            .map((c) => (typeof c.not_before === "string" ? c.not_before.slice(0, 10) : ""))
+            .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+            .sort();
+          if (dates[0]) {
+            steps.push(`Earliest public TLS certificate (crt.sh): ${dates[0]}.`);
+            if (!earliest || dates[0] < earliest) {
+              earliest = dates[0];
+              evidenceUrl = evidenceUrl ?? crtUrl;
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore crt.sh transient errors.
+    }
+
+    if (!earliest) {
+      return {
+        question: "timeline_data.first_seen",
+        status: "not_found",
+        statement: `No earliest archive snapshot or TLS certificate date was found for ${site.host}.`,
+        asOf,
+      };
+    }
+
+    return {
+      question: "timeline_data.first_seen",
+      status: "ok",
+      value: earliest,
+      statement: `Earliest public archive or TLS certificate sighting for ${site.host} is ${earliest}.`,
+      asOf,
+      evidence: [makeObservation(evidenceUrl, "Public web archive and CT logs", steps, asOf)],
+    };
+  }
+
+  private async collectFirstMentions(
+    site: NormalizedSite,
+    asOf: string,
+  ): Promise<CollectedSourceItem> {
+    if (this.disableExternalApis) {
+      return {
+        question: "timeline_data.first_mentions",
+        status: "not_found",
+        statement: "Public mention lookup skipped in offline test mode.",
+        asOf,
+      };
+    }
+    const hnUrl = `https://hn.algolia.com/api/v1/search_by_date?query=${encodeURIComponent(site.domain)}&tags=story&hitsPerPage=10`;
+    try {
+      const res = await safeFetch(hnUrl, {
+        timeoutMs: 8_000,
+        maxBytes: 512 * 1024,
+        ...this.fetchOptions,
+      });
+      if (res.status < 200 || res.status >= 300) {
+        return {
+          question: "timeline_data.first_mentions",
+          status: "not_found",
+          statement: `Public Hacker News search returned HTTP ${res.status}.`,
+          asOf,
+        };
+      }
+      const data = JSON.parse(res.text) as {
+        hits?: Array<{ objectID?: string; created_at?: string; title?: string; url?: string }>;
+      };
+      const mentions = (data.hits ?? [])
+        .filter((h) => h.objectID && typeof h.created_at === "string")
+        .map((h) => ({
+          platform: "hacker_news" as const,
+          date: h.created_at!.slice(0, 10),
+          url: `https://news.ycombinator.com/item?id=${h.objectID}`,
+        }))
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(0, 5);
+
+      if (!mentions.length) {
+        return {
+          question: "timeline_data.first_mentions",
+          status: "not_found",
+          statement: `No public Hacker News stories referencing ${site.domain} were found.`,
+          asOf,
+        };
+      }
+
+      return {
+        question: "timeline_data.first_mentions",
+        status: "ok",
+        value: mentions,
+        statement: `Found ${mentions.length} Hacker News mention(s) for ${site.domain}, earliest on ${mentions[0]!.date}.`,
+        asOf,
+        evidence: [
+          makeObservation(
+            mentions[0]!.url,
+            "Hacker News public search",
+            [`Queried public HN Algolia index for ${site.domain}; earliest story on ${mentions[0]!.date}.`],
+            asOf,
+          ),
+        ],
+      };
+    } catch {
+      return {
+        question: "timeline_data.first_mentions",
+        status: "not_found",
+        statement: `Public mention lookup failed for ${site.domain}.`,
+        asOf,
+      };
+    }
+  }
+
+  private async collectAppStores(
+    home: HomepageSnapshot,
+    qSet: Set<string>,
+    asOf: string,
+  ): Promise<CollectedSourceItem[]> {
+    const out: CollectedSourceItem[] = [];
+    const { appleIds, googlePlayIds } = extractAppStoreLinks(home.links);
+
+    if (!appleIds.length && !googlePlayIds.length) {
+      for (const q of ["store.metrics", "store.pricing", "store.versions"]) {
+        if (qSet.has(q)) {
+          out.push({
+            question: q,
+            status: "not_applicable",
+            statement: "No App Store or Google Play links were found on the site homepage.",
+            asOf,
+          });
+        }
+      }
+      return out;
+    }
+
+    const metrics: Array<{ store: "app_store" | "google_play"; rating: number; ratings: number; downloads: string }> = [];
+    const pricing: Array<{ store: "app_store" | "google_play"; name: string; price: number; currency: string }> = [];
+    const versions: Array<{ store: "app_store" | "google_play"; version: string; date: string }> = [];
+    const evidence: NewEvidenceInput[] = [];
+
+    if (!this.disableExternalApis && appleIds.length) {
+      const lookupUrl = `https://itunes.apple.com/lookup?id=${encodeURIComponent(appleIds.slice(0, 3).join(","))}`;
+      try {
+        const res = await safeFetch(lookupUrl, {
+          timeoutMs: 8_000,
+          maxBytes: 512 * 1024,
+          ...this.fetchOptions,
+        });
+        if (res.status >= 200 && res.status < 300) {
+          const parsed = JSON.parse(res.text) as {
+            results?: Array<{
+              trackName?: string;
+              averageUserRating?: number;
+              userRatingCount?: number;
+              price?: number;
+              currency?: string;
+              version?: string;
+              currentVersionReleaseDate?: string;
+              trackViewUrl?: string;
+            }>;
+          };
+          for (const app of parsed.results ?? []) {
+            if (typeof app.averageUserRating === "number") {
+              metrics.push({
+                store: "app_store",
+                rating: Math.round(app.averageUserRating * 100) / 100,
+                ratings: Math.round(app.userRatingCount ?? 0),
+                downloads: "not disclosed",
+              });
+            }
+            if (typeof app.price === "number") {
+              pricing.push({
+                store: "app_store",
+                name: app.trackName ?? "App Store listing",
+                price: app.price,
+                currency: app.currency ?? "USD",
+              });
+            }
+            if (typeof app.version === "string" && typeof app.currentVersionReleaseDate === "string") {
+              versions.push({
+                store: "app_store",
+                version: app.version,
+                date: app.currentVersionReleaseDate.slice(0, 10),
+              });
+            }
+            evidence.push(
+              makeObservation(
+                app.trackViewUrl ?? lookupUrl,
+                "Apple App Store public lookup",
+                [`Read public App Store metadata for ${app.trackName ?? appleIds[0]}.`],
+                asOf,
+              ),
+            );
+          }
+        }
+      } catch {
+        // Ignore transient lookup errors.
+      }
+    }
+
+    if (qSet.has("store.metrics")) {
+      out.push({
+        question: "store.metrics",
+        status: metrics.length ? "ok" : "not_found",
+        value: metrics,
+        statement: metrics.length
+          ? `Found public App Store rating ${metrics[0]!.rating} across ${metrics[0]!.ratings} ratings.`
+          : "Linked mobile app listing(s) found, but public store ratings could not be retrieved locally.",
+        asOf,
+        evidence: evidence.length ? evidence : undefined,
+      });
+    }
+    if (qSet.has("store.pricing")) {
+      out.push({
+        question: "store.pricing",
+        status: pricing.length ? "ok" : "not_found",
+        value: pricing,
+        statement: pricing.length
+          ? `App Store base listing price: ${pricing[0]!.price} ${pricing[0]!.currency}.`
+          : "Linked mobile app listing(s) found, but public store pricing could not be retrieved locally.",
+        asOf,
+        evidence: evidence.length ? evidence : undefined,
+      });
+    }
+    if (qSet.has("store.versions")) {
+      out.push({
+        question: "store.versions",
+        status: versions.length ? "ok" : "not_found",
+        value: versions,
+        statement: versions.length
+          ? `Latest public App Store release: v${versions[0]!.version} (${versions[0]!.date}).`
+          : "Linked mobile app listing(s) found, but public version history could not be retrieved locally.",
+        asOf,
+        evidence: evidence.length ? evidence : undefined,
+      });
+    }
+    return out;
+  }
+
+  private async collectPaidAuto(
+    site: NormalizedSite,
+    questions: readonly string[],
+    asOf: string,
+  ): Promise<CollectedSourceItem[]> {
+    const out: CollectedSourceItem[] = [];
+    const remaining = new Set(questions);
+
+    // If a Quiet Winners account is linked and traffic.visits is requested, enrich via lookup_site_traffic
+    // using the exact contract response schema ({ status: "done", months: [{ month, visits }] }).
+    if (this.remote?.isConnected() && remaining.has("traffic.visits")) {
+      const outcome = await this.remote.callTool("lookup_site_traffic", { site: site.host });
+      if (outcome.type === "ok" && outcome.value.status === "done") {
+        const months = Array.isArray(outcome.value.months)
+          ? (outcome.value.months as Array<{ month?: unknown; visits?: unknown }>)
+          : [];
+        const latest = [...months]
+          .reverse()
+          .find((m) => typeof m.month === "string" && typeof m.visits === "number");
+        if (latest && typeof latest.month === "string" && typeof latest.visits === "number") {
+          out.push({
+            question: "traffic.visits",
+            status: "ok",
+            claimType: "estimated",
+            value: {
+              low: latest.visits,
+              high: null,
+              unit: "visits_per_month",
+              qualifier: "about",
+              as_of: latest.month,
+            },
+            statement: `About ${Math.round(latest.visits).toLocaleString("en-US")} monthly visits in ${latest.month} from Quiet Winners traffic lookup.`,
+            asOf,
+          });
+          remaining.delete("traffic.visits");
+        }
+      }
+    }
+
+    for (const q of remaining) {
+      out.push({
+        question: q,
+        status: "failed",
+        error: "Requires a connected Quiet Winners account (run `quietwinners login`).",
+        asOf,
+      });
+    }
+    return out;
+  }
+
+  async queryOnDemand(
+    _site: NormalizedSite,
+    question: string,
+    items: ReadonlyArray<CanonicalParams>,
+  ): Promise<OnDemandQueryResult[]> {
+    const asOf = new Date().toISOString().slice(0, 10);
+
+    if (question === "social.mentions") {
+      return Promise.all(
+        items.map(async (params) => {
+          const query = String(
+            params.query ?? params.keyword ?? params.handle ?? params.host ?? "",
+          ).trim();
+          const platform = typeof params.platform === "string" ? params.platform.toLowerCase() : "";
+          if (!query) {
+            return {
+              params,
+              status: "rejected",
+              errorCode: "INVALID_ARGUMENTS",
+              summary: "A query parameter is required for social.mentions.",
+              records: [],
+            };
+          }
+          // Only Hacker News Algolia is queried directly without credentials; other platforms require a connected account.
+          if (platform && platform !== "hacker_news") {
+            return {
+              params,
+              status: "failed",
+              errorCode: "SOURCE_UNAVAILABLE",
+              summary: `Local public mentions support Hacker News only; platform "${platform}" requires a connected Quiet Winners account.`,
+              records: [],
+            };
+          }
+          if (this.disableExternalApis) {
+            return {
+              params,
+              status: "not_found",
+              errorCode: null,
+              summary: `Public Hacker News mention search skipped in offline test mode for "${query}".`,
+              records: [],
+            };
+          }
+          return this.queryPublicMentions(params, query, asOf);
+        }),
+      );
+    }
+
+    return items.map((params) => ({
+      params,
+      status: "failed",
+      errorCode: "SOURCE_UNAVAILABLE",
+      summary: `Data source "${question}" requires a connected Quiet Winners account. Run \`quietwinners login\` or set QUIETWINNERS_TOKEN.`,
+      records: [],
+    }));
+  }
+
+  private async queryPublicMentions(
+    params: CanonicalParams,
+    keyword: string,
+    asOf: string,
+  ): Promise<OnDemandQueryResult> {
+    const records: Array<Record<string, unknown>> = [];
+    const evidence: NewEvidenceInput[] = [];
+
+    try {
+      const hnUrl = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(keyword)}&hitsPerPage=8`;
+      const res: SafeFetchResponse = await safeFetch(hnUrl, {
+        timeoutMs: 8_000,
+        maxBytes: 512 * 1024,
+        ...this.fetchOptions,
+      });
+      if (res.status >= 200 && res.status < 300) {
+        const parsed = JSON.parse(res.text) as {
+          hits?: Array<{
+            objectID?: string;
+            title?: string;
+            story_title?: string;
+            created_at?: string;
+            points?: number;
+          }>;
+        };
+        for (const h of parsed.hits ?? []) {
+          if (!h.objectID) continue;
+          records.push({
+            platform: "hacker_news",
+            title: h.title ?? h.story_title ?? "(comment)",
+            date: typeof h.created_at === "string" ? h.created_at.slice(0, 10) : null,
+            points: h.points ?? null,
+            url: `https://news.ycombinator.com/item?id=${h.objectID}`,
+          });
+        }
+        if (records.length) {
+          evidence.push(
+            makeObservation(
+              hnUrl,
+              "Hacker News public search",
+              [`Queried Hacker News Algolia for "${keyword}" and found ${records.length} items.`],
+              asOf,
+            ),
+          );
+        }
+      }
+    } catch {
+      // Continue cleanly if HN lookup fails.
+    }
+
+    if (!records.length) {
+      return {
+        params,
+        status: "not_found",
+        errorCode: null,
+        summary: `No public Hacker News mentions found for "${keyword}".`,
+        records: [],
+      };
+    }
+
+    return {
+      params,
+      status: "ok",
+      errorCode: null,
+      summary: `Found ${records.length} public Hacker News mention(s) for "${keyword}".`,
+      records,
+      value: records,
+      evidence,
+    };
+  }
+}

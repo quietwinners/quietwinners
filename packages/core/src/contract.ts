@@ -1,0 +1,198 @@
+// Machine-readable MCP contract loader backed by @quietwinners/contract.
+import answersJson from "@quietwinners/contract/contract/answers.schema.json" with { type: "json" };
+import snapshotsJson from "@quietwinners/contract/contract/snapshots.json" with { type: "json" };
+import toolsJson from "@quietwinners/contract/contract/tools.json" with { type: "json" };
+import registryJson from "@quietwinners/contract/registry/registry.json" with { type: "json" };
+
+import { type RawRegistry, readRegistry, type Registry } from "./registry.js";
+
+export interface McpToolDefinition {
+  name: string;
+  title: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  outputSchema: Record<string, unknown>;
+  annotations?: Record<string, unknown>;
+  _meta?: Record<string, unknown>;
+}
+
+export interface McpToolTerms {
+  caller: "any" | "main" | "worker";
+  spends_credits: boolean;
+  slow: boolean;
+  errors: string[];
+  notices?: string[];
+  hints?: string[];
+  item_errors?: string[];
+  background_result?: Record<string, unknown>;
+  background_errors?: string[];
+}
+
+export interface CatalogError {
+  code: string;
+  retryable: boolean;
+  message: string;
+  data?: Record<string, unknown>;
+}
+
+export interface CatalogNotice {
+  code: string;
+  message: string;
+}
+
+export interface CatalogHint {
+  code: string;
+  tool?: string | null;
+  message: string;
+}
+
+interface McpContractFile {
+  interface_version: string;
+  registry_version: string;
+  mcp_spec: string;
+  server: {
+    name: string;
+    url: string;
+    title: string;
+    instructions: string;
+    skill_guide?: string;
+  };
+  tools: { definition: McpToolDefinition; contract: McpToolTerms }[];
+  errors: CatalogError[];
+  notices: CatalogNotice[];
+  hints: CatalogHint[];
+  schemas: Record<string, Record<string, unknown>>;
+}
+
+const contract = toolsJson as unknown as McpContractFile;
+
+export const MCP_TOOL_NAMES = [
+  "search_leaderboard",
+  "get_teardown_report",
+  "buy_teardown_report",
+  "get_account_credits",
+  "lookup_site_traffic",
+  "plan_teardown",
+  "confirm_teardown_plan",
+  "query_data_source",
+  "record_findings",
+  "run_site_judgment",
+  "get_site_knowledge_base",
+  "save_teardown_report",
+  "request_hosted_teardown",
+  "get_task_result",
+] as const;
+
+export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
+
+export const MCP_ERROR_CODES = [
+  "INVALID_ARGUMENTS",
+  "INSUFFICIENT_CREDITS",
+  "MEMBERSHIP_REQUIRED",
+  "RATE_LIMITED",
+  "DAILY_FREE_LIMIT_REACHED",
+  "DAILY_ROW_LIMIT_REACHED",
+  "FREE_POOL_PAUSED",
+  "NEW_SITE_HOURLY_LIMIT",
+  "CLIENT_OUTDATED",
+  "SITE_UNREACHABLE",
+  "SITE_RESTRICTED",
+  "SITE_NOT_ACCEPTED",
+  "REPORT_NOT_FOUND",
+  "CONFIRM_CODE_INVALID",
+  "PLAN_TOKEN_INVALID",
+  "PLAN_TOKEN_EXPIRED",
+  "QUOTE_CHANGED",
+  "MAX_CREDITS_OUT_OF_RANGE",
+  "PLAN_ALREADY_ACTIVE",
+  "PLAN_NOT_FOUND",
+  "PLAN_CLOSED",
+  "PLAN_CAP_REACHED",
+  "QUESTION_NOT_IN_PLAN",
+  "ASSIGNMENT_MISMATCH",
+  "QUESTION_REJECTION_LIMIT",
+  "QUOTE_NOT_FOUND",
+  "SOURCE_UNAVAILABLE",
+  "SOURCE_ITEM_LIMIT_REACHED",
+  "JUDGMENT_INPUTS_MISSING",
+  "JUDGMENT_RUN_LIMIT_REACHED",
+  "INTERNAL_ERROR",
+  "SERVICE_UNAVAILABLE",
+  "DRAFT_HARD_LIMIT_EXCEEDED",
+  "HOSTED_UNAVAILABLE",
+  "HOSTED_QUEUE_FULL",
+  "TASK_NOT_FOUND",
+] as const;
+
+export type McpErrorCode = (typeof MCP_ERROR_CODES)[number];
+
+const toolsByName = new Map<string, { definition: McpToolDefinition; contract: McpToolTerms }>(
+  contract.tools.map((entry) => [entry.definition.name, entry]),
+);
+const errorsByCode = new Map<string, CatalogError>(
+  contract.errors.map((entry) => [entry.code, entry]),
+);
+const noticesByCode = new Map<string, CatalogNotice>(
+  contract.notices.map((entry) => [entry.code, entry]),
+);
+const hintsByCode = new Map<string, CatalogHint>(
+  contract.hints.map((entry) => [entry.code, entry]),
+);
+
+export const MCP_CONTRACT = {
+  interfaceVersion: contract.interface_version,
+  registryVersion: contract.registry_version,
+  mcpSpec: contract.mcp_spec,
+  serverName: contract.server.name,
+  serverUrl: contract.server.url,
+  serverTitle: contract.server.title,
+  instructions: contract.server.instructions,
+  tools: contract.tools.map((entry) => entry.definition),
+} as const;
+
+export const ANSWERS_SCHEMA = answersJson as unknown as {
+  $defs: Record<string, Record<string, unknown>>;
+};
+export const CLOSURE_SNAPSHOTS = snapshotsJson as Record<string, unknown>;
+export const RAW_REGISTRY = registryJson as unknown as RawRegistry;
+
+let cachedRegistry: Registry | null = null;
+
+export function defaultRegistry(): Registry {
+  if (!cachedRegistry) cachedRegistry = readRegistry(RAW_REGISTRY);
+  return cachedRegistry;
+}
+
+export function isMcpToolName(name: string): name is McpToolName {
+  return toolsByName.has(name);
+}
+
+export function mcpToolDefinition(name: McpToolName): McpToolDefinition {
+  const entry = toolsByName.get(name);
+  if (!entry) throw new Error(`Unknown MCP tool: ${name}`);
+  return entry.definition;
+}
+
+export function mcpToolTerms(name: McpToolName): McpToolTerms {
+  const entry = toolsByName.get(name);
+  if (!entry) throw new Error(`Unknown MCP tool: ${name}`);
+  return entry.contract;
+}
+
+export function mcpErrorEntry(code: McpErrorCode): CatalogError {
+  const entry = errorsByCode.get(code);
+  if (!entry) throw new Error(`Unknown MCP error code: ${code}`);
+  return entry;
+}
+
+export function mcpNoticeMessage(code: string): string {
+  const entry = noticesByCode.get(code);
+  if (!entry) throw new Error(`Unknown MCP notice code: ${code}`);
+  return entry.message;
+}
+
+export function mcpHintEntry(code: string): { tool: string | null; message: string } {
+  const entry = hintsByCode.get(code);
+  if (!entry) throw new Error(`Unknown MCP hint code: ${code}`);
+  return { tool: entry.tool ?? null, message: entry.message };
+}

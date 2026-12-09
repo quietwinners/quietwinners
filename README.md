@@ -82,6 +82,52 @@ npx skills add quietwinners/quietwinners
 
 Then add the MCP server in your client's settings. Guides for OpenCode, Gemini CLI, VS Code, Antigravity, and other clients: [install/README.md](install/README.md).
 
+### Local and self-hosted mode
+
+Run the same Quiet Winners MCP tools locally with your own SQLite knowledge base, free public sources (homepage metadata, technology fingerprinting, XML sitemap clusters, public RDAP, archive/CT timelines, Hacker News mentions, and public App Store lookup), live verbatim quote verification, a localhost-only web viewer, and standalone offline HTML report export.
+
+Requires Node.js 22.13 or later (for built-in `node:sqlite`).
+
+> Note: The workspace npm packages are not yet published to the npm registry. Until the first npm release, run the local CLI directly from a cloned checkout of this repository:
+
+```bash
+git clone https://github.com/quietwinners/quietwinners
+cd quietwinners
+npm ci
+npm run build:packages
+
+# Run the local MCP server over stdio (default)
+node packages/local/dist/cli.js
+
+# Open the local web viewer at http://127.0.0.1:3478
+node packages/local/dist/cli.js serve
+
+# Optional: also expose a localhost-only Streamable HTTP MCP endpoint at /mcp
+# (prints a startup bearer token required in the Authorization header)
+node packages/local/dist/cli.js serve --mcp
+
+# Export a saved teardown as a single offline HTML file
+node packages/local/dist/cli.js export example.com --out example-teardown.html
+
+# Optional: connect a Quiet Winners account for hosted growth data and leaderboards
+node packages/local/dist/cli.js login
+```
+
+Point any stdio-capable MCP client at your local checkout:
+
+```json
+{
+  "mcpServers": {
+    "quietwinners": {
+      "command": "node",
+      "args": ["/path/to/quietwinners/packages/local/dist/cli.js", "mcp"]
+    }
+  }
+}
+```
+
+Local data is stored in `~/.quietwinners/knowledge-base.db` (configurable via `QUIETWINNERS_DB` or `--db`). Without a connected Quiet Winners account, paid data queries report as unavailable and server-side judgments are honestly recorded as unjudged.
+
 ### Manual MCP configuration (and ChatGPT)
 
 Point your MCP client at `https://mcp.quietwinners.com/mcp`. Clients connected without the skills installed (including ChatGPT) support the query tools only.
@@ -152,29 +198,35 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 
 Quiet Winners follows an open-core model:
 
-- Open source (this repository): the client side, including the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, and research methods.
-- Hosted service (closed source): the hosted MCP server, growth data, monthly leaderboard, official teardown reports, server-side judgments, and the [quietwinners.com](https://quietwinners.com) web app (**My Teardowns** and private knowledge bases).
+- Open source (this repository): the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, research methods, the core teardown engine (`@quietwinners/core`), the React report renderer (`@quietwinners/renderer`), and the local self-hosted MCP server, SQLite knowledge base, free public collectors, web viewer, and HTML exporter (`quietwinners`).
+- Hosted service (closed source): hosted growth data, monthly leaderboard, official teardown reports, server-side revenue and growth-engine judgments, and the [quietwinners.com](https://quietwinners.com) web app.
 
 Roadmap:
 
-- Current (`v0.1`): open-source client side paired with the hosted Quiet Winners MCP server; private site knowledge bases update on demand as you run initial or follow-up teardowns.
-- Planned (`v0.2`): local and self-hosted server mode.
+- Current (`v0.1`): open-source client skills, local self-hosted MCP server and viewer, plus the hosted Quiet Winners MCP service; private site knowledge bases update on demand across initial and follow-up teardowns.
 - Planned (post-launch): ongoing site monitoring and change alerts.
 
-## The contract on npm
+## Packages on npm
 
-The `quietwinners` package on npm carries the contract this repository defines: the question registry, the MCP tool definitions with their descriptions and error messages, the full set of questions each mode, shortcut, and view needs, and a JSON Schema for every answer. It is meant for developers who build against the Quiet Winners MCP server, for example a compatible client, an evaluation harness, or tests that check tool calls before they are sent. The package holds JSON files only, with no code to run.
+This repository is organized as npm workspaces under `packages/`:
+
+- `@quietwinners/contract`: JSON-only contract package carrying `registry/registry.json`, `contract/tools.json`, `contract/snapshots.json`, `contract/answers.schema.json`, and `contract/manifest.json` with zero runtime dependencies. Its version tracks the contract version.
+- `@quietwinners/core`: Pure TypeScript teardown planner, state machine, validation rules, dual-generation MCP protocol handler, and unified tool handlers behind six pluggable ports.
+- `@quietwinners/renderer`: Pure React report components, CSS stylesheets, local dashboard and knowledge-base views, SSR rendering, and zero-network standalone HTML export.
+- `quietwinners`: Local CLI and self-hosted MCP server (`stdio` and optional localhost Streamable HTTP), single-file SQLite knowledge base (`node:sqlite`), SSRF-safe live quote verifier, free public data collectors, and localhost report viewer.
+
+Once published to npm, the contract package can be installed standalone:
 
 ```bash
-npm install quietwinners
+npm install @quietwinners/contract
 ```
 
 ```js
-import tools from 'quietwinners/contract/tools.json' with { type: 'json' };
-import registry from 'quietwinners/registry/registry.json' with { type: 'json' };
+import tools from '@quietwinners/contract/contract/tools.json' with { type: 'json' };
+import registry from '@quietwinners/contract/registry/registry.json' with { type: 'json' };
 ```
 
-Each file keeps its path from this repository: `registry/registry.json`, `contract/tools.json`, `contract/snapshots.json`, `contract/answers.schema.json`, and `contract/manifest.json`, which records the contract versions and the SHA-256 of the other four files. The package version is the contract version. The contract only grows: a minor release adds tools, parameters, codes, or questions, a patch release changes wording, and nothing is renamed or removed. The plugins and skills have their own version numbers and are not part of the package.
+Each contract file keeps its repository path inside `@quietwinners/contract`. The contract only grows: a minor release adds tools, parameters, codes, or questions, a patch release changes wording, and nothing is renamed or removed. The plugins, skills, and workspace runtime packages keep their own version numbers.
 
 ## License and trademark
 

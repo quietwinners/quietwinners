@@ -1,0 +1,326 @@
+// Question registry loader, reference expansion, hard-dependency closure, and context rules.
+
+export type LevelName = "quick" | "deep";
+export type Level = 1 | 2;
+
+export const LEVEL_RANK: Readonly<Record<LevelName, Level>> = { quick: 1, deep: 2 };
+export const LEVEL_NAME: Readonly<Record<Level, LevelName>> = { 1: "quick", 2: "deep" };
+
+export type UnitKind = "data" | "judgment" | "host-judgment" | "research" | "hands-on";
+export type FetchMode = "auto_on_confirm" | "on_demand" | "derived";
+export type ContextPolicy = "none" | "free" | "all";
+
+const DEFAULT_LEVELS: Readonly<Record<UnitKind, readonly LevelName[]>> = {
+  data: ["quick"],
+  judgment: ["quick", "deep"],
+  "host-judgment": ["quick", "deep"],
+  research: ["quick", "deep"],
+  "hands-on": ["deep"],
+};
+
+export const AGENT_KINDS: ReadonlySet<UnitKind> = new Set([
+  "research",
+  "hands-on",
+  "host-judgment",
+]);
+
+const FREE_COSTS: ReadonlySet<string> = new Set(["free", "host"]);
+
+export interface RawUnit {
+  kind: UnitKind;
+  title: string;
+  cost: string;
+  ttl: string;
+  method?: string;
+  requires?: string;
+}
+
+export interface RawQuestion {
+  title: string;
+  answer: string;
+  levels?: LevelName[];
+  cost?: string;
+  ttl?: string;
+  fetch_mode?: FetchMode;
+  requires_params?: string[];
+  override_params?: string[];
+  quote_items?: number;
+  max_items?: number;
+  when?: string;
+  param?: string;
+  param_count?: { min: number; max?: number };
+  sources?: string[];
+  sub_items?: Array<{ id: string; title: string }>;
+}
+
+export interface RawRule {
+  when: string;
+  needs?: string[];
+  uses?: string[];
+}
+
+export interface RawPreset {
+  title: string;
+  status?: "planned";
+  deep?: string[];
+  needs?: string[];
+  include?: string[];
+  context: ContextPolicy;
+}
+
+export interface RawView {
+  title: string;
+  needs?: string[];
+  sameAs?: string;
+}
+
+export interface RawCapability {
+  title: string;
+  needs: string[];
+  optional?: string[];
+}
+
+export interface RawRegistry {
+  version: string;
+  units: Record<string, RawUnit>;
+  questions: Record<string, RawQuestion>;
+  root: string[];
+  rules: RawRule[];
+  context: RawRule[];
+  presets: Record<string, RawPreset>;
+  views: Record<string, RawView>;
+  capabilities: Record<string, RawCapability>;
+  conditions?: Record<string, string>;
+}
+
+export interface QuestionInfo {
+  id: string;
+  unit: string;
+  kind: UnitKind;
+  title: string;
+  levels: readonly Level[];
+  min: Level;
+  max: Level;
+  cost: string;
+  ttl: string;
+  fetchMode: FetchMode | null;
+  requiresParams: readonly string[];
+  overrideParams: readonly string[];
+  quoteItems: number | null;
+  maxItems: number | null;
+  when: string | null;
+  paramMin: number | null;
+  param: string | null;
+  subItems: readonly string[];
+  sources: readonly string[];
+  method: string | null;
+  order: number;
+}
+
+export interface Rule {
+  question: string;
+  at: Level;
+  targets: ReadonlyArray<readonly [string, Level]>;
+}
+
+export type Requirement = Map<string, Level>;
+
+export interface Registry {
+  version: string;
+  raw: RawRegistry;
+  questions: ReadonlyMap<string, QuestionInfo>;
+  rules: readonly Rule[];
+  contextRules: readonly Rule[];
+  root: Requirement;
+}
+
+export function readRegistry(raw: RawRegistry): Registry {
+  const questions = new Map<string, QuestionInfo>();
+  let order = 0;
+  for (const [id, q] of Object.entries(raw.questions)) {
+    const [unitId, name, extra] = id.split(".");
+    const unit = unitId ? raw.units[unitId] : undefined;
+    if (!unit || !name || extra !== undefined) throw new Error(`registry: bad question id ${id}`);
+    const levels = (q.levels ?? DEFAULT_LEVELS[unit.kind]).map((l) => LEVEL_RANK[l]);
+    if (!levels.length || levels.some((l) => l === undefined)) {
+      throw new Error(`registry: question ${id} has bad levels`);
+    }
+    questions.set(id, {
+      id,
+      unit: unitId!,
+      kind: unit.kind,
+      title: q.title,
+      levels,
+      min: Math.min(...levels) as Level,
+      max: Math.max(...levels) as Level,
+      cost: q.cost ?? unit.cost,
+      ttl: q.ttl ?? unit.ttl,
+      fetchMode: q.fetch_mode ?? null,
+      requiresParams: q.requires_params ?? [],
+      overrideParams: q.override_params ?? [],
+      quoteItems: q.quote_items ?? null,
+      maxItems: q.max_items ?? null,
+      when: q.when ?? null,
+      paramMin: q.param ? (q.param_count?.min ?? 1) : null,
+      param: q.param ?? null,
+      subItems: (q.sub_items ?? []).map((item) => item.id),
+      sources: q.sources ?? [],
+      method: unit.method ?? null,
+      order: order++,
+    });
+  }
+  const partial = { version: raw.version, raw, questions };
+  const rules = readRules(partial, raw.rules, "needs");
+  const contextRules = readRules(partial, raw.context, "uses");
+  return { ...partial, rules, contextRules, root: requirementOf(partial, raw.root) };
+}
+
+type RegistryCore = Pick<Registry, "raw" | "questions">;
+
+export function expandRef(reg: RegistryCore, ref: string): Array<[string, Level]> {
+  const m = /^([a-z_]+)\.([a-z_]+|\*)@(quick|deep)$/.exec(ref);
+  if (!m) throw new Error(`registry: cannot read reference "${ref}"`);
+  const [, unitId, name, levelName] = m as unknown as [string, string, string, LevelName];
+  const level = LEVEL_RANK[levelName];
+  if (!reg.raw.units[unitId]) throw new Error(`registry: unknown unit in "${ref}"`);
+  if (name === "*") {
+    const out: Array<[string, Level]> = [];
+    for (const q of reg.questions.values()) {
+      if (q.unit === unitId && q.min <= level) out.push([q.id, Math.min(level, q.max) as Level]);
+    }
+    return out;
+  }
+  const q = reg.questions.get(`${unitId}.${name}`);
+  if (!q) throw new Error(`registry: unknown question in "${ref}"`);
+  if (level < q.min) throw new Error(`registry: ${q.id} has no ${levelName} answer`);
+  return [[q.id, Math.min(level, q.max) as Level]];
+}
+
+export function bump(req: Requirement, id: string, level: Level): boolean {
+  if ((req.get(id) ?? 0) >= level) return false;
+  req.set(id, level);
+  return true;
+}
+
+export function requirementOf(reg: RegistryCore, refs: readonly string[] | undefined): Requirement {
+  const req: Requirement = new Map();
+  for (const ref of refs ?? []) for (const [id, l] of expandRef(reg, ref)) bump(req, id, l);
+  return req;
+}
+
+export function mergeRequirements(...reqs: ReadonlyArray<ReadonlyMap<string, Level>>): Requirement {
+  const out: Requirement = new Map();
+  for (const r of reqs) for (const [id, l] of r) bump(out, id, l);
+  return out;
+}
+
+function readRules(reg: RegistryCore, list: readonly RawRule[], field: "needs" | "uses"): Rule[] {
+  return list.map((r, i) => {
+    const when = expandRef(reg, r.when);
+    if (when.length !== 1) {
+      throw new Error(`registry: ${field} rule ${i} must name exactly one question`);
+    }
+    const [question, at] = when[0]!;
+    return { question, at, targets: [...requirementOf(reg, r[field])] };
+  });
+}
+
+export function closeRequirement(reg: Registry, start: ReadonlyMap<string, Level>): Requirement {
+  const req: Requirement = new Map(start);
+  if (req.size) for (const [id, l] of reg.root) bump(req, id, l);
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const r of reg.rules) {
+      if ((req.get(r.question) ?? 0) < r.at) continue;
+      for (const [id, l] of r.targets) if (bump(req, id, l)) changed = true;
+    }
+  }
+  return req;
+}
+
+export function missingFrom(
+  target: ReadonlyMap<string, Level>,
+  have: ReadonlyMap<string, Level>,
+): Requirement {
+  return new Map([...target].filter(([id, l]) => (have.get(id) ?? 0) < l));
+}
+
+function costsCredits(reg: Registry, req: ReadonlyMap<string, Level>): boolean {
+  return [...req.keys()].some((id) => !FREE_COSTS.has(reg.questions.get(id)!.cost));
+}
+
+export function contextFor(
+  reg: Registry,
+  closure: ReadonlyMap<string, Level>,
+  policy: ContextPolicy,
+): Requirement {
+  if (policy === "none") return new Map();
+  const extra: Requirement = new Map();
+  for (let changed = true; changed; ) {
+    changed = false;
+    const have = mergeRequirements(closure, extra);
+    for (const r of reg.contextRules) {
+      if ((have.get(r.question) ?? 0) < r.at) continue;
+      for (const [id, l] of r.targets) {
+        if ((have.get(id) ?? 0) >= l) continue;
+        const add = missingFrom(closeRequirement(reg, new Map([[id, l]])), have);
+        if (policy === "free" && costsCredits(reg, add)) continue;
+        for (const [aid, al] of add) if (bump(extra, aid, al)) changed = true;
+      }
+    }
+  }
+  return extra;
+}
+
+export function isOfferedPreset(reg: Registry, id: string): boolean {
+  const preset = reg.raw.presets[id];
+  return !!preset && preset.status !== "planned";
+}
+
+export function presetRequirement(reg: Registry, id: string): Requirement {
+  const preset = reg.raw.presets[id];
+  if (!preset) throw new Error(`registry: unknown preset ${id}`);
+  const parts: Requirement[] = [requirementOf(reg, preset.needs)];
+  for (const unitId of preset.deep ?? []) parts.push(requirementOf(reg, [`${unitId}.*@deep`]));
+  for (const viewId of preset.include ?? []) parts.push(viewRequirement(reg, viewId));
+  return mergeRequirements(...parts);
+}
+
+export function viewRequirement(reg: Registry, id: string): Requirement {
+  const view = reg.raw.views[id];
+  if (!view) throw new Error(`registry: unknown view ${id}`);
+  const own = requirementOf(reg, view.needs);
+  return view.sameAs ? mergeRequirements(presetRequirement(reg, view.sameAs), own) : own;
+}
+
+export function capabilityRequirement(
+  reg: Registry,
+  id: string,
+  options: { includeOptional: boolean },
+): Requirement {
+  const capability = reg.raw.capabilities[id];
+  if (!capability) throw new Error(`registry: unknown capability ${id}`);
+  const own = requirementOf(reg, capability.needs);
+  return options.includeOptional && capability.optional
+    ? mergeRequirements(own, requirementOf(reg, capability.optional))
+    : own;
+}
+
+export function presetContextPolicy(reg: Registry, id: string): ContextPolicy {
+  const preset = reg.raw.presets[id];
+  if (!preset) throw new Error(`registry: unknown preset ${id}`);
+  return preset.context;
+}
+
+export function refsOf(reg: Registry, req: ReadonlyMap<string, Level>): string[] {
+  return sortedIds(reg, req.keys()).map((id) => `${id}@${LEVEL_NAME[req.get(id)!]}`);
+}
+
+export function sortedIds(reg: Registry, ids: Iterable<string>): string[] {
+  return [...ids].sort((a, b) => reg.questions.get(a)!.order - reg.questions.get(b)!.order);
+}
+
+export function parseQuestionRef(ref: string): { question: string; level: Level } | null {
+  const m = /^([a-z][a-z_]*\.[a-z][a-z_]*)@(quick|deep)$/.exec(ref);
+  return m ? { question: m[1]!, level: LEVEL_RANK[m[2] as LevelName] } : null;
+}
