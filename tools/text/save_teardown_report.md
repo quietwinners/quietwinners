@@ -8,7 +8,7 @@ Validate or save a teardown report
 
 For the main agent or writing subagent (not research subagents): validate or save a draft to private Quiet Winners My Teardowns. Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan; record findings and judgments first. Unaccepted plans cannot save (`PLAN_CLOSED`); other states (including completed) can.
 
-Three passes: (1) `dry_run` true with `figures` only to check refs and read `shows`; (2) full `dry_run` true to fix `errors` and review `warnings`; (3) `dry_run` false to save and get `url`. Note unfillable gaps (failed auto-data, unrunnable judgments, admission gaps) in reader terms where needed and save; they stay in `coverage.missing` and `warnings`. Use `record_findings` for research.
+Four passes: (1) `dry_run` true with `figures` only to check refs and read `shows`; (2) `dry_run` true with `one_pager` only to check its combined length before drafting chapters; (3) full `dry_run` true to fix `errors` and review `warnings`; (4) `dry_run` false to save and get `url`. Note unfillable gaps (failed auto-data, unrunnable judgments, admission gaps) in reader terms where needed and save; they stay in `coverage.missing` and `warnings`. Use `record_findings` for research.
 
 No raw numbers in cells: numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take `f:` or `b:` `ref` (plus positive `value` constants on `calc` rows; lists go in `refs`). Evidence ids (e12) in cells quote in `table`, `bull_bear`, or `probe_log`; `text` is for labels. Verify prose numbers yourself (not server-checked). Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`) cap `one_pager`, subtitles, and headings; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x the soft limit. Reuse `idempotency_key` on retries.
 
@@ -26,7 +26,7 @@ Caller-generated stable key (8-64 characters) for this report save. Reuse the ex
 
 ### dry_run
 
-Set to true to validate without saving (returns `checked` with resolved `figures`, `errors`, `warnings` including any remaining gaps, and `lengths` showing each part's soft and hard limits). Pass only `figures` with `dry_run` true for the initial figure precheck; set to false for the final save, which marks the plan completed.
+Set to true to validate without saving (returns `checked` with resolved `figures`, `errors`, `warnings` including any remaining gaps, and `lengths` showing each part's soft and hard limits). Pass only `figures` with `dry_run` true for the initial figure precheck, or only `one_pager` to check its length; set to false for the final save, which marks the plan completed.
 
 ### language
 
@@ -34,7 +34,7 @@ Report language as a BCP 47 tag (such as en or zh-Hans). Write the report in the
 
 ### one_pager
 
-One-page executive summary, required when saving (`dry_run` false). Keep each of the five fields to one or two sentences with at least one evidence id (`[e12]`) per factual sentence; do not cite evidence in `headline`, and never place `[fig:...]` tags in `one_pager`. Bracketed evidence ids do not count toward the combined length limit checked in `dry_run`.
+One-page executive summary, required when saving (`dry_run` false). Keep the headline under 20 words (30 characters in Chinese) and each of the five fields to one sentence of about 30 words (65 characters in Chinese) so the whole summary fits the combined limit of 200 words (400 characters in Chinese), with at least one evidence id (`[e12]`) per factual sentence; do not cite evidence in `headline`, and never place `[fig:...]` tags in `one_pager`. Bracketed evidence ids do not count toward the combined length limit checked in `dry_run`.
 
 ### one_pager.headline
 
@@ -42,23 +42,23 @@ Single-sentence headline stating what the site is and the main takeaway (hard le
 
 ### one_pager.why_it_grew
 
-One or two sentences explaining why the site gained traction.
+One sentence explaining why the site gained traction.
 
 ### one_pager.channels
 
-One or two sentences summarizing the primary acquisition channels.
+One sentence summarizing the primary acquisition channels.
 
 ### one_pager.revenue
 
-One or two sentences summarizing revenue and its basis (verified, self-reported, or estimated).
+One sentence summarizing revenue and its basis (verified, self-reported, or estimated).
 
 ### one_pager.time_to_build
 
-One or two sentences estimating the effort required to build a first version.
+One sentence estimating the effort required to build a first version.
 
 ### one_pager.main_risk
 
-One or two sentences identifying the biggest dependency or risk.
+One sentence identifying the biggest dependency or risk.
 
 ### chapters
 

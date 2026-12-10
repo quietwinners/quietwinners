@@ -6,7 +6,7 @@ One or more arguments are invalid or incompatible; inspect `fields` in the error
 
 ## INSUFFICIENT_CREDITS
 
-Your credit balance is lower than `required_credits` for this action; add credits or reduce the scope before trying again.
+Your credit balance is lower than `required_credits` for this action. Add credits at `top_up_url`, pick a membership with monthly credits at `plans_url`, or reduce the scope, then try again.
 
 ## MEMBERSHIP_REQUIRED
 
@@ -14,7 +14,7 @@ This action requires a higher Quiet Winners membership tier (`required_tier`); u
 
 ## RATE_LIMITED
 
-Too many requests in a short window, or two slow background tasks are already running on your account (including `confirm_teardown_plan` collection and on-demand fetches). Wait `retry_after_seconds` and try again.
+Too many requests in a short window, or five slow background tasks are already running on your account (including `confirm_teardown_plan` collection and on-demand fetches). Wait `retry_after_seconds` and try again.
 
 ## DAILY_FREE_LIMIT_REACHED
 

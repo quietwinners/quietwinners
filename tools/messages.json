@@ -10,7 +10,9 @@
       "retryable": false,
       "data": {
         "balance_credits": { "$ref": "#/$defs/credits" },
-        "required_credits": { "$ref": "#/$defs/credits" }
+        "required_credits": { "$ref": "#/$defs/credits" },
+        "top_up_url": { "$ref": "#/$defs/url" },
+        "plans_url": { "$ref": "#/$defs/url" }
       }
     },
     "MEMBERSHIP_REQUIRED": {
@@ -251,6 +253,7 @@
     "SAVE_AFTER_CHECK": { "tool": "save_teardown_report" },
     "SHARE_LINK": { "tool": null },
     "OPEN_CONFIRM_PAGE": { "tool": null },
-    "REPLAN": { "tool": "plan_teardown" }
+    "REPLAN": { "tool": "plan_teardown" },
+    "ADD_CREDITS": { "tool": null }
   }
 }

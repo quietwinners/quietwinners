@@ -8,7 +8,7 @@ Record evidence and findings
 
 For research subagents (or main agent working directly or recording host-run judgments): batch-record evidence and findings in your private Quiet Winners knowledge base. Spends no credits; fetches public URLs to verify quotes; slow calls return `pending` with `task_id` for `get_task_result`.
 
-**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence before citing (or inline via `ref`). Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
+**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence before citing (or inline via `ref`). Each call takes up to 40 evidence items and 25 findings; split bigger batches across calls. Every finding needs a `statement` (up to 300 characters), and each sub-item `answer` can run to 500 characters. Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
 Evidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
 
@@ -26,7 +26,7 @@ Assignment id from the finalized `assignments` list returned by `confirm_teardow
 
 ### evidence
 
-Batch of verbatim page quotes or hands-on observations to verify and store before or alongside `findings`. Omit when findings only reference existing `evidence_id` values.
+Batch of verbatim page quotes or hands-on observations to verify and store before or alongside `findings`, up to 40 per call (send the rest in another call). Omit when findings only reference existing `evidence_id` values.
 
 ### evidence[].ref
 
@@ -50,11 +50,11 @@ Ordered steps taken and outcomes observed during a hands-on browser test. Requir
 
 ### evidence[].screenshot
 
-Set to true on a public page URL to queue a server-side screenshot stored as evidence. Omit or leave false when not needed; do not upload local images.
+Set to true only when the report should show this public page as an image; the server stores the capture as evidence. Most quotes need no screenshot, and repeated requests for the same page reuse the earlier capture. Do not upload local images.
 
 ### findings
 
-Batch of question answers to record for this assignment. Omit when registering `evidence` first to obtain permanent `evidence_id` values.
+Batch of question answers to record for this assignment, up to 25 per call. Omit when registering `evidence` first to obtain permanent `evidence_id` values.
 
 ### findings[].finding_id
 
@@ -90,7 +90,7 @@ Structured answer matching the question's registry answer format (for example a 
 
 ### findings[].statement
 
-One- or two-sentence factual conclusion summarizing the finding. Write in English by default; Chinese is allowed only when both the target site and report language are Chinese.
+One- or two-sentence factual conclusion summarizing the finding (required, up to 300 characters). Write in English by default; Chinese is allowed only when both the target site and report language are Chinese.
 
 ### findings[].evidence
 
@@ -110,7 +110,7 @@ Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (de
 
 ### findings[].sub_items[].answer
 
-Concise factual answer for this sub-item.
+Concise factual answer for this sub-item, up to 500 characters.
 
 ### findings[].sub_items[].evidence
 

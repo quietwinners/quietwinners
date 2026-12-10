@@ -95,3 +95,7 @@ Give `confirm_url` to the user so they can review options and confirm the hosted
 ## REPLAN
 
 Call `plan_teardown` to open a new teardown plan for the remaining work (fresh findings in the site's knowledge base are reused at no extra charge).
+
+## ADD_CREDITS
+
+Tell the user their balance is too low for this step, and share the links in `args`: `top_up_url` to buy credits and `plans_url` to compare memberships, which come with monthly credits.

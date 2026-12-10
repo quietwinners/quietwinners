@@ -55,7 +55,7 @@
                 "properties": {
                   "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
                   "status": { "$ref": "#/$defs/sub_item_status", "default": "found" },
-                  "answer": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "answer": { "type": "string", "minLength": 1, "maxLength": 500 },
                   "evidence": {
                     "type": "array",
                     "maxItems": 10,

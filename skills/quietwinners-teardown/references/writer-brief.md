@@ -1,6 +1,6 @@
 # Writing brief (template)
 
-For the main agent: fill every `{placeholder}` once all research and judgments are recorded, then dispatch one `writer` subagent for the whole report.
+For the main agent: fill every `{placeholder}` once all research and judgments are recorded, then dispatch one `writer` subagent for the whole report in the foreground and wait for its link before ending your turn (in non-interactive runs, some clients stop background subagents once the main turn ends).
 
 - Set `{writing_method_path}` to the absolute path of [writing.md](writing.md) in the installed skill directory.
 - Generate a fresh `{idempotency_key}` (8-64 chars) per draft.
@@ -39,6 +39,7 @@ Read the writing method in full before planning figures or drafting prose. It se
 
 Draft `one_pager` and in-scope chapters directly in `{language}` around the locked figures per `writing.md` (never draft in English and translate):
 
+- Write `one_pager` first: a headline under 20 words (30 characters in Chinese) and one sentence of about 30 words (65 characters in Chinese) per field. Precheck it alone with `save_teardown_report` (`dry_run` `true`, `one_pager` only) and fix any `DRAFT_HARD_LIMIT_EXCEEDED` before drafting chapters; a full draft that fails on the one-pager has to be sent again in full.
 - Submit `one_pager` plus deeply researched chapters for `find-a-direction` and `focus`-only plans (writing only sections backed by conclusions); pass `include_scorecard` `true` for `full`.
 - Cite `[e12]` / `[e12, e15]` on every factual sentence in chapters and the five `one_pager` fields (no citations in `headline`, no `[fig:...]` in `one_pager`), and match prose numbers against the knowledge base yourself (not server-checked in this version).
 - Place each figure once on a standalone `[fig:id]` paragraph inside its `figures[].chapter`, explain what figures do not show, and never add facts outside the knowledge base.
@@ -54,7 +55,7 @@ Present browser hands-on findings in words via a `probe_log` figure; never attac
 ## Tools you may use
 
 - `get_site_knowledge_base`: read coverage gaps (`detail` `gaps`), `auto_data` statuses, and recorded findings (`detail` `findings`) one view at a time.
-- `save_teardown_report`: run figures-only dry run, full dry run, and final save.
+- `save_teardown_report`: run the figures-only and one-pager-only dry runs, the full dry run, and the final save.
 - `get_task_result`: retrieve a `pending` `save_teardown_report` call after waiting `retry_after_seconds`.
 
 ## Tools you must not use

@@ -8,7 +8,7 @@ A teardown report goes to a founder, builder, or operator deciding whether a sit
 
 Required when saving (`dry_run: false`). Because `one_pager` renders on the web, in MCP responses, and in email, `headline` plus all five fields combined must stay within **200 words (non-Chinese)** or **400 characters (Chinese, `language` starting with `zh`)** (`DRAFT_HARD_LIMIT_EXCEEDED`). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) are stripped before counting.
 
-Write `headline` as one sentence and each field in one or two sentences from these knowledge base questions:
+Write `headline` as one sentence under 20 words (30 characters in Chinese) and each field as one sentence of about 30 words (65 characters in Chinese) from these knowledge base questions, then precheck `one_pager` alone (`dry_run` `true`, `one_pager` only) before drafting chapters:
 
 | Field | What it covers | Source questions |
 |---|---|---|
