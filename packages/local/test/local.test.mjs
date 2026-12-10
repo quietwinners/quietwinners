@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -1161,51 +1161,104 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
       assert.equal(appendOnly.dispositions_saved, 1);
       assert.equal(appendOnly.logs_appended, 1);
 
-      // 3. Profile updates require base_version and reject stale versions
+      // 3. Profile updates require base_version, reject whitespace-only values, and roll back atomically on conflict
       await callExpectError(
         "save_my_project",
         { project_id: projectId, pitch: "Missing lock version" },
         "INVALID_ARGUMENTS",
       );
+      await callExpectError(
+        "save_my_project",
+        { project_id: projectId, base_version: 1, name: "   " },
+        "INVALID_ARGUMENTS",
+      );
+      await callExpectError(
+        "save_my_project",
+        {
+          project_id: projectId,
+          append_logs: [{ log_type: "decision_note", note: "   \t  " }],
+        },
+        "INVALID_ARGUMENTS",
+      );
       const conflict = await callExpectError(
         "save_my_project",
-        { project_id: projectId, base_version: 99, pitch: "Stale lock" },
+        {
+          project_id: projectId,
+          base_version: 99,
+          pitch: "Stale lock",
+          dispositions: [{ site: "should-rollback.example", status: "core_rival" }],
+          append_logs: [{ log_type: "decision_note", note: "Must roll back on conflict" }],
+        },
         "PROJECT_VERSION_CONFLICT",
       );
       assert.equal(conflict.data.current_version, 1);
       assert.equal(conflict.data.expected_version, 99);
+      const afterConflict = await callChecked("get_my_projects", { project_id: projectId });
+      assert.equal(afterConflict.projects[0].dispositions.length, 3);
+      assert.equal(afterConflict.projects[0].recent_logs.length, 2);
+      assert.equal(
+        afterConflict.projects[0].dispositions.some((d) => d.site === "should-rollback.example"),
+        false,
+        "Stale base_version conflict must roll back dispositions atomically",
+      );
 
+      // Update profile: whitespace pitch normalizes to null, channels trim & dedupe
       const updated = await callChecked("save_my_project", {
         project_id: projectId,
         base_version: 1,
         stage: "scaling",
+        pitch: "   ",
+        channels: [" seo ", "reddit", "seo", "   "],
         updated_via: "cursor",
       });
       assert.equal(updated.base_version, 2);
       assert.equal(updated.updated_via, "cursor");
 
-      // 4. Read via get_my_projects with context_packet + matrix_snapshot
+      // 4. Read via get_my_projects with context_packet + matrix_snapshot + small logs_limit
       const listed = await callChecked("get_my_projects", {
         project_id: projectId,
         include_matrix: true,
+        logs_limit: 1,
       });
       assert.equal(listed.storage, "local");
       assert.equal(listed.projects.length, 1);
       const proj = listed.projects[0];
       assert.equal(proj.my_domain, "indiemetrics.example");
       assert.equal(proj.stage, "scaling");
+      assert.equal(proj.pitch, null);
+      assert.deepEqual(proj.channels, ["seo", "reddit"]);
       assert.equal(proj.base_version, 2);
       assert.equal(proj.updated_via, "cursor");
       assert.equal(proj.context_packet.updated_via, "cursor");
       assert.ok(proj.context_packet.approx_tokens > 0 && proj.context_packet.approx_tokens <= 800);
+      assert.ok(
+        proj.context_packet.text.includes("pb-free-tools [testing]"),
+        "context_packet must preserve active playbook status even when logs_limit is 1",
+      );
       assert.equal(proj.dispositions.length, 3);
-      assert.equal(proj.recent_logs.length, 2);
+      assert.equal(proj.recent_logs.length, 1);
       assert.deepEqual(proj.matrix_snapshot.columns, ["traffic.visits", "pricing.plans"]);
       const rivalRow = proj.matrix_snapshot.rows.find((r) => r.site === "rival.example");
       assert.ok(rivalRow);
       const pricingCell = rivalRow.cells.find((c) => c.question === "pricing.plans");
       assert.equal(pricingCell.status, "available");
       assert.equal(pricingCell.by, "you");
+
+      // 4b. Append >200 logs and verify atomic retention trim to 200
+      for (let batch = 0; batch < 11; batch += 1) {
+        const entries = Array.from({ length: 20 }, (_, j) => ({
+          log_type: "decision_note",
+          note: `Retention entry ${batch * 20 + j + 1}`,
+        }));
+        await callChecked("save_my_project", {
+          project_id: projectId,
+          append_logs: entries,
+        });
+      }
+      const retainedLogs = await runtime.kb.getProjectLogs(projectId, 200);
+      assert.equal(retainedLogs.length, 200);
+      assert.equal(retainedLogs[0].note, "Retention entry 220");
+      assert.equal(retainedLogs[199].note, "Retention entry 21");
 
       // 5. Soft archive & restore
       const archived = await callChecked("save_my_project", {
@@ -1226,7 +1279,7 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
       assert.equal(restored.project_status, "active");
       assert.equal(restored.base_version, 4);
 
-      // 6. PROJECT_FROZEN rejects all writes to frozen projects
+      // 6. PROJECT_FROZEN rejects all writes to frozen projects (including archived: false)
       runtime.kb.setProjectStatus(projectId, "frozen");
       const frozenErr = await callExpectError(
         "save_my_project",
@@ -1237,6 +1290,16 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
         "PROJECT_FROZEN",
       );
       assert.equal(frozenErr.data.project_id, projectId);
+      const frozenUnarchiveErr = await callExpectError(
+        "save_my_project",
+        {
+          project_id: projectId,
+          base_version: 4,
+          archived: false,
+        },
+        "PROJECT_FROZEN",
+      );
+      assert.equal(frozenUnarchiveErr.data.project_id, projectId);
 
       // Confirm ZERO remote HTTP calls were made by project tools despite remote token being set.
       assert.equal(remoteCalls, 0, "Project tools must stay 100% local in SQLite with zero upload");
@@ -1359,6 +1422,95 @@ Ship clean, fast calculators paired with a contextual CTA to your core product.
       assert.ok(detail.playbook.body_markdown.includes("Ship clean, fast calculators"));
       assert.equal(detail.stats, null);
       assert.deepEqual(detail.examples, []);
+
+      // 4. Uppercase .MD extension, unsafe .. filename rejection, and symlink escape blocking
+      writeFileSync(
+        join(playbooksDir, "UPPER-SEO.MD"),
+        `---
+title: Uppercase SEO Checklist
+summary: Checklist for scaling organic templates.
+growth_engine: seo
+stages: [scaling]
+budget_tiers: [high]
+---
+
+# Uppercase SEO Checklist
+
+Audit crawl budget and internal links.
+`,
+        "utf8",
+      );
+      writeFileSync(join(playbooksDir, "bad..id.md"), "# Should be ignored\n", "utf8");
+      const outsideSecret = join(tmpDir, "outside-secret.md");
+      writeFileSync(outsideSecret, "# SECRET OUTSIDE PLAYBOOKS DIR\n", "utf8");
+      symlinkSync(outsideSecret, join(playbooksDir, "escape-link.md"));
+
+      const upperSearch = await callChecked("search_playbooks", { query: "Checklist" });
+      assert.deepEqual(
+        upperSearch.playbooks.map((p) => p.playbook_id),
+        ["UPPER-SEO"],
+      );
+      const upperDetail = await callChecked("get_playbook", { playbook_id: "UPPER-SEO" });
+      assert.equal(upperDetail.playbook.title, "Uppercase SEO Checklist");
+
+      const allOffline = await callChecked("search_playbooks", {});
+      const allIds = allOffline.playbooks.map((p) => p.playbook_id);
+      assert.ok(!allIds.includes("bad..id"), "Filenames containing .. must be ignored");
+      assert.ok(!allIds.includes("escape-link"), "Symlinks escaping playbooksDir must be ignored");
+
+      const escapeGet = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++seq,
+          method: "tools/call",
+          params: { name: "get_playbook", arguments: { playbook_id: "escape-link" } },
+        }),
+        offlineRuntime.dispatch,
+      );
+      assert.equal(escapeGet.body.result.isError, true);
+      assert.equal(JSON.parse(escapeGet.body.result.content[0].text).error.code, "SERVICE_UNAVAILABLE");
+
+      // 5. Offline search_playbooks uses saved project pitch/stage/budget_tier when not overridden
+      const savedProj = await callChecked("save_my_project", {
+        name: "Calc Studio",
+        pitch: "Single-purpose calculators for solo founders",
+        stage: "launched",
+        budget_tier: "bootstrapped",
+      });
+      const byProject = await callChecked("search_playbooks", {
+        project_id: savedProj.project_id,
+      });
+      assert.deepEqual(
+        byProject.playbooks.map((p) => p.playbook_id),
+        ["free-calculators"],
+      );
+      const overriddenByArgs = await callChecked("search_playbooks", {
+        project_id: savedProj.project_id,
+        query: "Checklist",
+        stage: "scaling",
+        budget_tier: "high",
+      });
+      assert.deepEqual(
+        overriddenByArgs.playbooks.map((p) => p.playbook_id),
+        ["UPPER-SEO"],
+      );
+
+      // 6. Symlinked playbooksDir root itself still works while blocking escaping child symlinks
+      const linkedDir = join(tmpDir, "playbooks-symlink");
+      symlinkSync(playbooksDir, linkedDir);
+      const symlinkRootRuntime = createLocalRuntime({
+        dbPath: ":memory:",
+        playbooksDir: linkedDir,
+        token: null,
+      });
+      try {
+        const res = await symlinkRootRuntime.dispatch("search_playbooks", {});
+        assert.equal(res.type, "ok");
+        const ids = res.value.playbooks.map((p) => p.playbook_id).sort();
+        assert.deepEqual(ids, ["UPPER-SEO", "free-calculators"]);
+      } finally {
+        symlinkRootRuntime.close();
+      }
     } finally {
       offlineRuntime.close();
       rmSync(tmpDir, { recursive: true, force: true });

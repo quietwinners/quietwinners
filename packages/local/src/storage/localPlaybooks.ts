@@ -1,5 +1,5 @@
 // Local Markdown/YAML private playbook directory reader (zero network, zero upload).
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
 
 import type {
@@ -16,6 +16,11 @@ const VALID_BUDGETS = new Set<BudgetTier>(["bootstrapped", "low", "medium", "hig
 const MAX_PLAYBOOK_FILES = 200;
 const MAX_FILE_BYTES = 256 * 1024;
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+const EXT_PRIORITY = [".md", ".yaml", ".yml"] as const;
+
+function isSafeLocalId(id: string): boolean {
+  return SAFE_ID.test(id) && !id.includes("..");
+}
 
 function isInsideRoot(rootReal: string, candidateReal: string): boolean {
   const rel = relative(rootReal, candidateReal);
@@ -140,16 +145,20 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort {
     this.playbooksDir = resolve(playbooksDir);
   }
 
-  private loadAll(): LocalPlaybookDetail[] {
-    if (!existsSync(this.playbooksDir)) return [];
-    let rootReal: string;
+  private resolveRootReal(): string | null {
+    if (!existsSync(this.playbooksDir)) return null;
     try {
-      const stat = lstatSync(this.playbooksDir);
-      if (!stat.isDirectory()) return [];
-      rootReal = realpathSync(this.playbooksDir);
+      const stat = statSync(this.playbooksDir);
+      if (!stat.isDirectory()) return null;
+      return realpathSync(this.playbooksDir);
     } catch {
-      return [];
+      return null;
     }
+  }
+
+  private loadAll(): LocalPlaybookDetail[] {
+    const rootReal = this.resolveRootReal();
+    if (!rootReal) return [];
 
     const entries = readdirSync(this.playbooksDir, { withFileTypes: true }).sort((a, b) =>
       a.name.localeCompare(b.name),
@@ -158,10 +167,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort {
     const seenIds = new Set<string>();
     for (const entry of entries) {
       if (out.length >= MAX_PLAYBOOK_FILES) break;
-      const ext = extname(entry.name).toLowerCase();
+      const rawExt = extname(entry.name);
+      const ext = rawExt.toLowerCase();
       if (!ALLOWED_EXTENSIONS.has(ext)) continue;
-      const id = basename(entry.name, ext);
-      if (!SAFE_ID.test(id) || seenIds.has(id)) continue;
+      const id = basename(entry.name, rawExt);
+      if (!isSafeLocalId(id) || seenIds.has(id)) continue;
 
       const fullPath = join(this.playbooksDir, entry.name);
       try {
@@ -224,27 +234,32 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort {
   }
 
   async getLocalPlaybook(playbookId: string): Promise<LocalPlaybookDetail | null> {
-    if (!SAFE_ID.test(playbookId) || !existsSync(this.playbooksDir)) return null;
-    let rootReal: string;
-    try {
-      const stat = lstatSync(this.playbooksDir);
-      if (!stat.isDirectory()) return null;
-      rootReal = realpathSync(this.playbooksDir);
-    } catch {
-      return null;
-    }
+    if (!isSafeLocalId(playbookId)) return null;
+    const rootReal = this.resolveRootReal();
+    if (!rootReal) return null;
 
-    for (const ext of [".md", ".yaml", ".yml"]) {
-      const candidate = join(this.playbooksDir, `${playbookId}${ext}`);
-      if (!existsSync(candidate)) continue;
+    const entries = readdirSync(this.playbooksDir, { withFileTypes: true });
+    const matches: Array<{ name: string; ext: string; priority: number }> = [];
+    for (const entry of entries) {
+      const rawExt = extname(entry.name);
+      const ext = rawExt.toLowerCase();
+      if (!ALLOWED_EXTENSIONS.has(ext)) continue;
+      if (basename(entry.name, rawExt) !== playbookId) continue;
+      const priority = EXT_PRIORITY.indexOf(ext as (typeof EXT_PRIORITY)[number]);
+      matches.push({ name: entry.name, ext, priority: priority === -1 ? 99 : priority });
+    }
+    matches.sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name));
+
+    for (const match of matches) {
+      const candidate = join(this.playbooksDir, match.name);
       try {
         const real = realpathSync(candidate);
-        if (!isInsideRoot(rootReal, real)) return null;
+        if (!isInsideRoot(rootReal, real)) continue;
         const stat = lstatSync(real);
-        if (!stat.isFile() || stat.size > MAX_FILE_BYTES) return null;
-        return parsePlaybookFile(playbookId, ext, readFileSync(real, "utf8"));
+        if (!stat.isFile() || stat.size > MAX_FILE_BYTES) continue;
+        return parsePlaybookFile(playbookId, match.ext, readFileSync(real, "utf8"));
       } catch {
-        return null;
+        continue;
       }
     }
     return null;

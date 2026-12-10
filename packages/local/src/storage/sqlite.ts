@@ -1248,9 +1248,12 @@ export class SqliteKnowledgeBase implements KnowledgeBasePort, ProjectStorePort 
         input.updatedAt,
         retention,
       );
+      const createdRow = this.db
+        .prepare("SELECT * FROM projects WHERE id = ?")
+        .get(id) as Record<string, unknown> | undefined;
+      if (!createdRow) throw new Error(`Created project missing: ${id}`);
+      const created = rowToProject(createdRow);
       this.db.exec("COMMIT");
-      const created = await this.getProjectById(id);
-      if (!created) throw new Error(`Created project missing: ${id}`);
       return { project: created, dispositionsSaved, logsAppended };
     } catch (error) {
       this.db.exec("ROLLBACK");
@@ -1351,9 +1354,12 @@ export class SqliteKnowledgeBase implements KnowledgeBasePort, ProjectStorePort 
         retention,
       );
 
+      const updatedRow = this.db
+        .prepare("SELECT * FROM projects WHERE id = ?")
+        .get(current.id) as Record<string, unknown> | undefined;
+      if (!updatedRow) throw new Error(`Updated project missing: ${current.id}`);
+      const updated = rowToProject(updatedRow);
       this.db.exec("COMMIT");
-      const updated = await this.getProjectById(current.id);
-      if (!updated) throw new Error(`Updated project missing: ${current.id}`);
       return {
         ok: true,
         project: updated,

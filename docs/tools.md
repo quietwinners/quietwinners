@@ -595,7 +595,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 Returns: `storage`, `projects`, `account_defaults`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Errors: `INVALID_ARGUMENTS`, `PROJECT_NOT_FOUND`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
 ## save_my_project
 
@@ -643,7 +643,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 Returns: `storage`, `created`, `project_id`, `project_status`, `base_version`, `updated_at`, `updated_via`, `dispositions_saved`, `logs_appended`.
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `PROJECT_NOT_FOUND`, `PROJECT_FROZEN`, `PROJECT_VERSION_CONFLICT`, `PROJECT_LIMIT_REACHED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Errors: `INVALID_ARGUMENTS`, `PROJECT_NOT_FOUND`, `PROJECT_FROZEN`, `PROJECT_VERSION_CONFLICT`, `PROJECT_LIMIT_REACHED`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
 
 ## Errors
 

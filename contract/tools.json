@@ -8790,6 +8790,7 @@
           "INVALID_ARGUMENTS",
           "PROJECT_NOT_FOUND",
           "RATE_LIMITED",
+          "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
         "notices": [],
@@ -9269,6 +9270,7 @@
           "PROJECT_VERSION_CONFLICT",
           "PROJECT_LIMIT_REACHED",
           "RATE_LIMITED",
+          "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
         "notices": [],

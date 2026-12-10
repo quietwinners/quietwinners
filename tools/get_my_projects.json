@@ -34,7 +34,7 @@
     },
     "required": ["storage", "projects"]
   },
-  "errors": ["INVALID_ARGUMENTS", "PROJECT_NOT_FOUND", "RATE_LIMITED", "INTERNAL_ERROR"],
+  "errors": ["INVALID_ARGUMENTS", "PROJECT_NOT_FOUND", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
   "notices": [],
   "hints": ["TEARDOWN_THIS_SITE"]
 }

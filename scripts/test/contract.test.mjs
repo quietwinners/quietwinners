@@ -178,6 +178,10 @@ test('contract 1.3.0 defines data-month leaderboard issues, optional related_bri
 
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.ok(contract.errors.some((e) => e.code === 'PROJECT_FROZEN'));
+  for (const name of ['get_my_projects', 'save_my_project']) {
+    const entry = contract.tools.find((t) => t.definition.name === name);
+    assert.ok(entry.contract.errors.includes('SERVICE_UNAVAILABLE'), `${name} lists SERVICE_UNAVAILABLE`);
+  }
 });
 
 test('the manifest lists the hash of every contract file', () => {

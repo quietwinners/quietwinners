@@ -1883,8 +1883,9 @@ async function handleSearchPlaybooks(
     return ports.remote.callTool("search_playbooks", args);
   }
 
+  let project: StoredProject | null = null;
   if (typeof args.project_id === "string" && ports.projects) {
-    const project = await ports.projects.getProjectById(args.project_id);
+    project = await ports.projects.getProjectById(args.project_id);
     if (!project) {
       throw new McpToolError("PROJECT_NOT_FOUND", { project_id: args.project_id });
     }
@@ -1895,12 +1896,17 @@ async function handleSearchPlaybooks(
     args.context_override && typeof args.context_override === "object"
       ? (args.context_override as Record<string, unknown>)
       : null;
-  const queryParts = [
-    typeof args.query === "string" ? args.query.trim() : "",
-    typeof ctxOverride?.pitch === "string" ? ctxOverride.pitch.trim() : "",
-  ].filter(Boolean);
-  const stage = (args.stage ?? ctxOverride?.stage) as ProjectStage | undefined;
-  const budgetTier = (args.budget_tier ?? ctxOverride?.budget_tier) as BudgetTier | undefined;
+  const explicitQuery = typeof args.query === "string" ? args.query.trim() : "";
+  const overridePitch = typeof ctxOverride?.pitch === "string" ? ctxOverride.pitch.trim() : "";
+  const fallbackPitch = !explicitQuery && !overridePitch && project?.pitch ? project.pitch.trim() : "";
+  const queryParts = [explicitQuery, overridePitch, fallbackPitch].filter(Boolean);
+  const stage = (args.stage ?? ctxOverride?.stage ?? project?.stage ?? undefined) as
+    | ProjectStage
+    | undefined;
+  const budgetTier = (args.budget_tier ??
+    ctxOverride?.budget_tier ??
+    project?.budgetTier ??
+    undefined) as BudgetTier | undefined;
   const growthEngine =
     typeof args.growth_engine === "string" ? args.growth_engine.trim() : undefined;
 
@@ -2133,11 +2139,12 @@ async function handleGetMyProjects(
 
   const formatted = [];
   for (const project of projects) {
-    const [dispositions, recentLogs] = await Promise.all([
+    const [dispositions, packetLogs] = await Promise.all([
       ports.projects.getProjectDispositions(project.id),
-      ports.projects.getProjectLogs(project.id, logsLimit),
+      ports.projects.getProjectLogs(project.id, Math.max(logsLimit, 50)),
     ]);
-    const contextPacket = buildProjectContextPacket(project, dispositions, recentLogs);
+    const recentLogs = packetLogs.slice(0, logsLimit);
+    const contextPacket = buildProjectContextPacket(project, dispositions, packetLogs);
     const matrixSnapshot = includeMatrix
       ? await buildLocalMatrixSnapshot(ports, reg, project, dispositions)
       : null;
@@ -2199,7 +2206,23 @@ async function handleSaveMyProject(
     );
   }
 
+  const cleanChannels = (raw: unknown[]): string[] => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const item of raw) {
+      const trimmed = String(item).trim();
+      if (!trimmed || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      out.push(trimmed);
+    }
+    return out;
+  };
+
   const problems: Array<{ path: string; problem: string }> = [];
+
+  if (args.name !== undefined && String(args.name).trim().length === 0) {
+    problems.push({ path: "name", problem: "must not be empty" });
+  }
 
   let myDomain: string | undefined;
   if (args.my_domain !== undefined) {
@@ -2278,12 +2301,19 @@ async function handleSaveMyProject(
           host = normalized;
         }
       }
+      const note = String(entry.note ?? "").trim();
+      if (!note) {
+        problems.push({
+          path: `append_logs[${idx}].note`,
+          problem: "must not be empty",
+        });
+      }
       appendLogs.push({
         logType,
         playbookId,
         playbookStatus,
         host,
-        note: String(entry.note ?? "").trim(),
+        note,
         source: "ai_via_mcp",
       });
     });
@@ -2323,7 +2353,7 @@ async function handleSaveMyProject(
         markets: Array.isArray(args.markets) ? args.markets.map(String) : [],
         languages: Array.isArray(args.languages) ? args.languages.map(String) : [],
         budgetTier: (args.budget_tier as BudgetTier | undefined) ?? null,
-        channels: Array.isArray(args.channels) ? args.channels.map(String) : [],
+        channels: Array.isArray(args.channels) ? cleanChannels(args.channels) : [],
         exclusions: normalizeExclusions(args.exclusions as ProjectExclusions | undefined),
         matrixColumns: matrixColumns ?? [],
         updatedAt: nowIso,
@@ -2352,12 +2382,12 @@ async function handleSaveMyProject(
   const profilePatch: UpdateProjectProfilePatch = {};
   if (typeof args.name === "string") profilePatch.name = args.name.trim();
   if (myDomain !== undefined) profilePatch.myDomain = myDomain;
-  if (typeof args.pitch === "string") profilePatch.pitch = args.pitch.trim();
+  if (typeof args.pitch === "string") profilePatch.pitch = args.pitch.trim() || null;
   if (args.stage !== undefined) profilePatch.stage = args.stage as ProjectStage;
   if (Array.isArray(args.markets)) profilePatch.markets = args.markets.map(String);
   if (Array.isArray(args.languages)) profilePatch.languages = args.languages.map(String);
   if (args.budget_tier !== undefined) profilePatch.budgetTier = args.budget_tier as BudgetTier;
-  if (Array.isArray(args.channels)) profilePatch.channels = args.channels.map(String);
+  if (Array.isArray(args.channels)) profilePatch.channels = cleanChannels(args.channels);
   if (args.exclusions !== undefined) {
     profilePatch.exclusions = normalizeExclusions(args.exclusions as ProjectExclusions);
   }
