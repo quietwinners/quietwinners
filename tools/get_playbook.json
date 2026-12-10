@@ -1,0 +1,75 @@
+{
+  "name": "get_playbook",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "playbook_id": { "$ref": "#/$defs/playbook_id" },
+      "project_id": { "$ref": "#/$defs/project_id" },
+      "context_override": { "$ref": "#/$defs/context_override" },
+      "include_examples": { "type": "boolean", "default": true }
+    },
+    "required": ["playbook_id"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "source": { "type": "string", "enum": ["hosted", "local"] },
+      "playbook": {
+        "type": "object",
+        "properties": {
+          "playbook_id": { "$ref": "#/$defs/playbook_id" },
+          "title": { "type": "string" },
+          "summary": { "type": "string" },
+          "version": { "type": "integer", "minimum": 1 },
+          "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+          "growth_engine": { "type": ["string", "null"] },
+          "body_markdown": { "type": "string" },
+          "prerequisites": { "type": "array", "items": { "type": "string" } },
+          "steps": { "type": "array", "items": { "type": "string" } },
+          "risks": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["playbook_id", "title", "summary", "body_markdown"]
+      },
+      "stats": {
+        "type": ["object", "null"],
+        "properties": {
+          "period": { "$ref": "#/$defs/month" },
+          "candidate_denominator": { "type": "integer", "minimum": 0 },
+          "adopted_count": { "type": "integer", "minimum": 0 },
+          "adopted_board_rate": { "type": ["number", "null"] },
+          "non_adopted_board_rate": { "type": ["number", "null"] },
+          "tracked_growing_pct": { "type": ["number", "null"] },
+          "tracked_crash_pct": { "type": ["number", "null"] },
+          "tracked_recovery_pct": { "type": ["number", "null"] },
+          "note": { "type": ["string", "null"] }
+        },
+        "required": ["period", "candidate_denominator", "adopted_count"]
+      },
+      "examples": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "site": { "$ref": "#/$defs/host_name" },
+            "role": { "type": "string", "enum": ["benchmark", "crash", "recovery"] },
+            "period": { "$ref": "#/$defs/month" },
+            "summary": { "type": "string" },
+            "observed_changes": { "type": "array", "items": { "type": "string" } },
+            "evidence_urls": { "type": "array", "items": { "$ref": "#/$defs/url" } }
+          },
+          "required": ["site", "role", "period", "summary"]
+        }
+      }
+    },
+    "required": ["source", "playbook", "examples"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "MEMBERSHIP_REQUIRED", "PLAYBOOK_NOT_FOUND", "PROJECT_NOT_FOUND", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
+  "notices": [],
+  "hints": ["TEARDOWN_THIS_SITE", "CONNECT_ACCOUNT"]
+}

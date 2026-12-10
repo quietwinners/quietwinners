@@ -8,6 +8,7 @@ export * from "./server/http.js";
 export * from "./server/security.js";
 export * from "./server/stdio.js";
 export * from "./sources/freeSources.js";
+export * from "./storage/localPlaybooks.js";
 export * from "./storage/sqlite.js";
 export * from "./verify/quoteVerifier.js";
 export * from "./viewer/adapt.js";

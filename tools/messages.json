@@ -212,6 +212,41 @@
     "TASK_NOT_FOUND": {
       "retryable": false,
       "data": {}
+    },
+    "PLAYBOOK_NOT_FOUND": {
+      "retryable": false,
+      "data": {
+        "playbook_id": { "$ref": "#/$defs/playbook_id" }
+      }
+    },
+    "PROJECT_NOT_FOUND": {
+      "retryable": false,
+      "data": {
+        "project_id": { "$ref": "#/$defs/project_id" }
+      }
+    },
+    "PROJECT_FROZEN": {
+      "retryable": false,
+      "data": {
+        "project_id": { "$ref": "#/$defs/project_id" }
+      }
+    },
+    "PROJECT_VERSION_CONFLICT": {
+      "retryable": false,
+      "data": {
+        "project_id": { "$ref": "#/$defs/project_id" },
+        "expected_version": { "type": "integer", "minimum": 1 },
+        "current_version": { "type": "integer", "minimum": 1 },
+        "updated_at": { "$ref": "#/$defs/datetime" },
+        "updated_via": { "type": "string" }
+      }
+    },
+    "PROJECT_LIMIT_REACHED": {
+      "retryable": false,
+      "data": {
+        "max_projects": { "type": "integer", "minimum": 0 },
+        "active_projects": { "type": "integer", "minimum": 0 }
+      }
     }
   },
   "notices": {
@@ -254,6 +289,9 @@
     "SHARE_LINK": { "tool": null },
     "OPEN_CONFIRM_PAGE": { "tool": null },
     "REPLAN": { "tool": "plan_teardown" },
-    "ADD_CREDITS": { "tool": null }
+    "ADD_CREDITS": { "tool": null },
+    "READ_PLAYBOOK": { "tool": "get_playbook" },
+    "INSPECT_PROJECTS": { "tool": "get_my_projects" },
+    "CONNECT_ACCOUNT": { "tool": null }
   }
 }

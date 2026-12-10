@@ -16,6 +16,7 @@ export interface StoredLocalConfig {
 export interface LocalRuntimeConfig {
   dataDir: string;
   dbPath: string;
+  playbooksDir: string;
   configPath: string;
   apiUrl: string;
   token: string | null;
@@ -45,6 +46,19 @@ export function resolveDbPath(
     return raw === ":memory:" ? ":memory:" : resolve(raw);
   }
   return join(defaultDataDir(env), "knowledge-base.db");
+}
+
+export function resolvePlaybooksDir(
+  overridePath?: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  if (overridePath?.trim()) {
+    return resolve(overridePath.trim());
+  }
+  if (env.QUIETWINNERS_PLAYBOOKS_DIR?.trim()) {
+    return resolve(env.QUIETWINNERS_PLAYBOOKS_DIR.trim());
+  }
+  return join(defaultDataDir(env), "playbooks");
 }
 
 export function readStoredConfig(configPath = resolveConfigPath()): StoredLocalConfig {
@@ -102,6 +116,7 @@ export function clearStoredToken(configPath = resolveConfigPath()): boolean {
 export function loadLocalConfig(
   options: {
     dbPath?: string;
+    playbooksDir?: string;
     configPath?: string;
     token?: string | null;
     apiUrl?: string;
@@ -128,6 +143,7 @@ export function loadLocalConfig(
   return {
     dataDir,
     dbPath: resolveDbPath(options.dbPath, env),
+    playbooksDir: resolvePlaybooksDir(options.playbooksDir, env),
     configPath,
     apiUrl,
     token,

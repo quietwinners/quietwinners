@@ -99,3 +99,15 @@ Call `plan_teardown` to open a new teardown plan for the remaining work (fresh f
 ## ADD_CREDITS
 
 Tell the user their balance is too low for this step, and share the links in `args`: `top_up_url` to buy credits and `plans_url` to compare memberships, which come with monthly credits.
+
+## READ_PLAYBOOK
+
+Call `get_playbook` with a returned `playbook_id` to read the full playbook guide, cohort stats, and representative site examples.
+
+## INSPECT_PROJECTS
+
+Call `get_my_projects` to inspect the latest project profile, `base_version`, `updated_at`, and `updated_via` before updating.
+
+## CONNECT_ACCOUNT
+
+Connect a Quiet Winners account with `quietwinners login` (or an account token) to access hosted live playbooks, or store private Markdown or YAML playbooks locally.

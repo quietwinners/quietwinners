@@ -43,6 +43,490 @@
       "minLength": 1,
       "maxLength": 64
     },
+    "project_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "playbook_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "project_stage": {
+      "type": "string",
+      "enum": [
+        "exploring",
+        "pre_launch",
+        "launched",
+        "scaling"
+      ]
+    },
+    "budget_tier": {
+      "type": "string",
+      "enum": [
+        "bootstrapped",
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "site_disposition": {
+      "type": "string",
+      "enum": [
+        "core_rival",
+        "reference",
+        "dismissed",
+        "due_diligence"
+      ]
+    },
+    "playbook_status": {
+      "type": "string",
+      "enum": [
+        "considering",
+        "testing",
+        "working",
+        "dropped"
+      ]
+    },
+    "project_log_type": {
+      "type": "string",
+      "enum": [
+        "playbook_status",
+        "launch_change",
+        "decision_note"
+      ]
+    },
+    "project_source": {
+      "type": "string",
+      "enum": [
+        "user_ui",
+        "ai_via_mcp",
+        "local_cli"
+      ]
+    },
+    "attribution_confidence": {
+      "type": "string",
+      "enum": [
+        "confirmed",
+        "likely",
+        "possible"
+      ]
+    },
+    "project_exclusions": {
+      "type": "object",
+      "properties": {
+        "business_models": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "channels": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "site_types": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "notes": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "context_override": {
+      "type": "object",
+      "properties": {
+        "pitch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "stage": {
+          "$ref": "#/$defs/project_stage"
+        },
+        "markets": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/country"
+          }
+        },
+        "languages": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/language"
+          }
+        },
+        "budget_tier": {
+          "$ref": "#/$defs/budget_tier"
+        },
+        "channels": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "exclusions": {
+          "$ref": "#/$defs/project_exclusions"
+        }
+      },
+      "additionalProperties": false
+    },
+    "project_disposition": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "$ref": "#/$defs/host_name"
+        },
+        "status": {
+          "$ref": "#/$defs/site_disposition"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "$ref": "#/$defs/datetime"
+        }
+      },
+      "required": [
+        "site",
+        "status",
+        "updated_at"
+      ]
+    },
+    "project_log_entry": {
+      "type": "object",
+      "properties": {
+        "log_id": {
+          "type": "string"
+        },
+        "log_type": {
+          "$ref": "#/$defs/project_log_type"
+        },
+        "playbook_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/playbook_id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "playbook_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/playbook_status"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "site": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/host_name"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/project_source"
+        },
+        "created_at": {
+          "$ref": "#/$defs/datetime"
+        }
+      },
+      "required": [
+        "log_id",
+        "log_type",
+        "note",
+        "source",
+        "created_at"
+      ]
+    },
+    "matrix_snapshot": {
+      "type": "object",
+      "properties": {
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/question_id"
+          }
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "site": {
+                "$ref": "#/$defs/host_name"
+              },
+              "is_self": {
+                "type": "boolean"
+              },
+              "disposition": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/site_disposition"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "cells": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "question": {
+                      "$ref": "#/$defs/question_id"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "available",
+                        "missing"
+                      ]
+                    },
+                    "by": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "official",
+                            "you"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "statement": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "value": {},
+                    "as_of": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/date"
+                        },
+                        {
+                          "$ref": "#/$defs/month"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "question",
+                    "status"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "site",
+              "is_self",
+              "cells"
+            ]
+          }
+        }
+      },
+      "required": [
+        "columns",
+        "rows"
+      ]
+    },
+    "project_record": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "$ref": "#/$defs/project_id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "my_domain": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/host_name"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pitch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/project_stage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "markets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/country"
+          }
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/language"
+          }
+        },
+        "budget_tier": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/budget_tier"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclusions": {
+          "$ref": "#/$defs/project_exclusions"
+        },
+        "matrix_columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/question_id"
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "frozen",
+            "archived"
+          ]
+        },
+        "base_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "updated_at": {
+          "$ref": "#/$defs/datetime"
+        },
+        "updated_via": {
+          "type": "string"
+        },
+        "dispositions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/project_disposition"
+          }
+        },
+        "recent_logs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/project_log_entry"
+          }
+        },
+        "context_packet": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "approx_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "updated_at": {
+              "$ref": "#/$defs/datetime"
+            },
+            "updated_via": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "text",
+            "approx_tokens",
+            "updated_at",
+            "updated_via"
+          ]
+        },
+        "matrix_snapshot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/matrix_snapshot"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "name",
+        "status",
+        "base_version",
+        "updated_at",
+        "updated_via",
+        "context_packet"
+      ]
+    },
     "hosted_price_range": {
       "type": "object",
       "properties": {

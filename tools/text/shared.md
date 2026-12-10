@@ -15,3 +15,7 @@ Maximum number of items to return per page. Defaults and maximums vary by tool; 
 ## plan_id
 
 Plan id returned by `confirm_teardown_plan`. Pass it to every tool call made for that plan.
+
+## project_id
+
+Optional project id returned by `get_my_projects` or `save_my_project` to scope the request to one project.

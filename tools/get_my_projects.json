@@ -1,0 +1,40 @@
+{
+  "name": "get_my_projects",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "project_id": { "$ref": "#/$defs/project_id" },
+      "include_archived": { "type": "boolean", "default": false },
+      "include_matrix": { "type": "boolean", "default": false },
+      "logs_limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 15 }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "storage": { "type": "string", "enum": ["hosted", "local"] },
+      "projects": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/project_record" }
+      },
+      "account_defaults": {
+        "type": ["object", "null"],
+        "properties": {
+          "can_code": { "type": ["boolean", "null"] },
+          "default_language": { "anyOf": [{ "$ref": "#/$defs/language" }, { "type": "null" }] },
+          "default_teardown_mode": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "required": ["storage", "projects"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "PROJECT_NOT_FOUND", "RATE_LIMITED", "INTERNAL_ERROR"],
+  "notices": [],
+  "hints": ["TEARDOWN_THIS_SITE"]
+}

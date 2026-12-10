@@ -7,6 +7,18 @@ import type { McpToolOutcome } from "./outcome.js";
 import type { CanonicalParams } from "./params.js";
 import type { Assignment, HostCaps, PlanScope, PriceList } from "./planner.js";
 import type { PlanStatus } from "./planStatus.js";
+import type {
+  BudgetTier,
+  PlaybookStatus,
+  ProjectExclusions,
+  ProjectLogType,
+  ProjectSource,
+  ProjectStage,
+  SiteDispositionStatus,
+  StoredProject,
+  StoredProjectDisposition,
+  StoredProjectLog,
+} from "./projects.js";
 import type { LevelName, Registry } from "./registry.js";
 import type { ClaimType, FindingStatus, SubItemInput } from "./rules.js";
 
@@ -358,6 +370,130 @@ export interface RemoteToolsPort {
   callTool(name: McpToolName, args: Record<string, unknown>): Promise<McpToolOutcome>;
 }
 
+export interface CreateProjectInput {
+  name: string;
+  myDomain: string | null;
+  pitch: string | null;
+  stage: ProjectStage | null;
+  markets: string[];
+  languages: string[];
+  budgetTier: BudgetTier | null;
+  channels: string[];
+  exclusions: ProjectExclusions;
+  matrixColumns: string[];
+  updatedAt: string;
+  updatedVia: string;
+}
+
+export interface UpdateProjectProfilePatch {
+  name?: string;
+  myDomain?: string | null;
+  pitch?: string | null;
+  stage?: ProjectStage | null;
+  markets?: string[];
+  languages?: string[];
+  budgetTier?: BudgetTier | null;
+  channels?: string[];
+  exclusions?: ProjectExclusions;
+  matrixColumns?: string[];
+  status?: "active" | "archived";
+}
+
+export interface UpsertDispositionInput {
+  host: string;
+  status: SiteDispositionStatus;
+  reason: string | null;
+}
+
+export interface AppendProjectLogInput {
+  logType: ProjectLogType;
+  playbookId: string | null;
+  playbookStatus: PlaybookStatus | null;
+  host: string | null;
+  note: string;
+  source: ProjectSource;
+}
+
+export interface SaveProjectMutation {
+  projectId: string;
+  expectedBaseVersion?: number;
+  profilePatch?: UpdateProjectProfilePatch;
+  dispositions?: readonly UpsertDispositionInput[];
+  appendLogs?: readonly AppendProjectLogInput[];
+  updatedAt: string;
+  updatedVia: string;
+  logsRetentionLimit?: number;
+}
+
+export type SaveProjectResult =
+  | {
+      ok: true;
+      project: StoredProject;
+      dispositionsSaved: number;
+      logsAppended: number;
+    }
+  | { ok: false; code: "PROJECT_NOT_FOUND" }
+  | { ok: false; code: "PROJECT_FROZEN" }
+  | { ok: false; code: "PROJECT_ARCHIVED" }
+  | {
+      ok: false;
+      code: "PROJECT_VERSION_CONFLICT";
+      currentVersion: number;
+      updatedAt: string;
+      updatedVia: string;
+    };
+
+/** Optional project memory persistence port (100% local SQLite in self-hosted mode). */
+export interface ProjectStorePort {
+  readonly storage: "hosted" | "local";
+  listProjects(options?: { includeArchived?: boolean }): Promise<StoredProject[]>;
+  getProjectById(projectId: string): Promise<StoredProject | null>;
+  getProjectDispositions(projectId: string): Promise<StoredProjectDisposition[]>;
+  getProjectLogs(projectId: string, limit: number): Promise<StoredProjectLog[]>;
+  createProject(
+    input: CreateProjectInput,
+    options?: {
+      dispositions?: readonly UpsertDispositionInput[];
+      appendLogs?: readonly AppendProjectLogInput[];
+      logsRetentionLimit?: number;
+    },
+  ): Promise<{
+    project: StoredProject;
+    dispositionsSaved: number;
+    logsAppended: number;
+  }>;
+  mutateProject(mutation: SaveProjectMutation): Promise<SaveProjectResult>;
+}
+
+export interface LocalPlaybookSummary {
+  playbookId: string;
+  title: string;
+  summary: string;
+  growthEngine: string | null;
+  stages: ProjectStage[];
+  budgetTiers: BudgetTier[];
+}
+
+export interface LocalPlaybookDetail extends LocalPlaybookSummary {
+  bodyMarkdown: string;
+  prerequisites: string[];
+  steps: string[];
+  risks: string[];
+}
+
+/** Optional local Markdown/YAML playbook reader for offline self-hosted mode. */
+export interface LocalPlaybookStorePort {
+  readonly playbooksDir: string;
+  searchLocalPlaybooks(query: {
+    query?: string;
+    growthEngine?: string;
+    stage?: ProjectStage;
+    budgetTier?: BudgetTier;
+    limit: number;
+  }): Promise<LocalPlaybookSummary[]>;
+  getLocalPlaybook(playbookId: string): Promise<LocalPlaybookDetail | null>;
+}
+
 export interface CorePorts {
   registry?: Registry;
   kb: KnowledgeBasePort;
@@ -367,4 +503,6 @@ export interface CorePorts {
   billing: BillingPort;
   clock: ClockPort;
   remote?: RemoteToolsPort;
+  projects?: ProjectStorePort;
+  playbooks?: LocalPlaybookStorePort;
 }

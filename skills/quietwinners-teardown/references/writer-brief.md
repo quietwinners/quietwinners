@@ -67,6 +67,7 @@ Present browser hands-on findings in words via a `probe_log` figure; never attac
 - `run_site_judgment`: main agent only.
 - `buy_teardown_report`: main agent only.
 - `request_hosted_teardown`: main agent only.
+- `save_my_project`: main agent only (requires user confirmation).
 
 ## What to report back
 

@@ -12,11 +12,13 @@ import { loadLocalConfig, type LocalRuntimeConfig } from "./config.js";
 import type { SafeFetchOptions } from "./net/safeFetch.js";
 import { LocalJudgmentRunner, RemoteMcpClient } from "./remote/client.js";
 import { LocalDataFetcher, type LocalDataFetcherOptions } from "./sources/freeSources.js";
+import { LocalPlaybookStore } from "./storage/localPlaybooks.js";
 import { SqliteKnowledgeBase } from "./storage/sqlite.js";
 import { LocalQuoteVerifier } from "./verify/quoteVerifier.js";
 
 export interface LocalRuntimeOptions {
   dbPath?: string;
+  playbooksDir?: string;
   configPath?: string;
   token?: string | null;
   apiUrl?: string;
@@ -41,6 +43,7 @@ export interface LocalRuntime {
 export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRuntime {
   const config = loadLocalConfig({
     dbPath: options.dbPath,
+    playbooksDir: options.playbooksDir,
     configPath: options.configPath,
     token: options.token,
     apiUrl: options.apiUrl,
@@ -69,6 +72,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   });
   const judgmentRunner = new LocalJudgmentRunner(remote);
   const clock = { now: options.now ?? (() => new Date()) };
+  const playbooks = new LocalPlaybookStore(config.playbooksDir);
 
   const ports: CorePorts = {
     registry,
@@ -79,6 +83,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     billing,
     clock,
     remote,
+    projects: kb,
+    playbooks,
   };
 
   const dispatch = createToolDispatcher(ports);

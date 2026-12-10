@@ -10,6 +10,7 @@ export * from "./params.js";
 export * from "./planner.js";
 export * from "./planStatus.js";
 export * from "./ports.js";
+export * from "./projects.js";
 export * from "./protocol.js";
 export * from "./registry.js";
 export * from "./rules.js";

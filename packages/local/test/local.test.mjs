@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -560,6 +560,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         detail: "findings",
         limit: 50,
       });
+      assert.equal("related_brief" in kbAuto, false, "Local mode must omit related_brief");
       const autoQuestions = new Set(kbAuto.findings.map((f) => f.question));
       assert.ok(autoQuestions.has("admission.alive"));
       assert.ok(autoQuestions.has("admission.identity"));
@@ -729,7 +730,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         assert.equal(authMcp.status, 200);
         const toolsJson = await authMcp.json();
-        assert.equal(toolsJson.result.tools.length, 14);
+        assert.equal(toolsJson.result.tools.length, 18);
 
         // Non-loopback Host header -> 403
         const badHostStatus = await new Promise((resolve, reject) => {
@@ -975,6 +976,391 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
     } finally {
       runtime.close();
       await mockSite.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Local projects SQLite boundary and offline playbooks guidance", () => {
+  it("stores projects 100% locally in SQLite with optimistic locking, append-only logs, matrix snapshot, and PROJECT_FROZEN", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-projects-"));
+    const dbPath = join(tmpDir, "projects.db");
+    const playbooksDir = join(tmpDir, "playbooks");
+    let remoteCalls = 0;
+
+    // Even when a remote token is configured, get_my_projects and save_my_project must stay 100% local (zero upload).
+    const runtime = createLocalRuntime({
+      dbPath,
+      playbooksDir,
+      token: "tok-connected-test",
+      apiUrl: "https://example.invalid/mcp",
+      now: () => new Date("2026-12-10T18:00:00.000Z"),
+      remoteFetchImpl: async (_url, init) => {
+        remoteCalls += 1;
+        const req = JSON.parse(String(init?.body ?? "{}"));
+        if (req.params?.name === "search_playbooks") {
+          return new Response(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: req.id,
+              result: {
+                structuredContent: {
+                  as_of_month: "2026-11",
+                  source: "hosted",
+                  playbooks: [
+                    {
+                      playbook_id: "pb_cloud_1",
+                      title: "Free Utility Tool Cluster",
+                      summary: "Build free single-purpose tools targeting long-tail search queries.",
+                      requires_membership: true,
+                    },
+                  ],
+                  local_guidance: null,
+                },
+                content: [],
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: req.id,
+            result: {
+              isError: true,
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    error: {
+                      code: "PLAYBOOK_NOT_FOUND",
+                      retryable: false,
+                      message: "Not found",
+                      data: { playbook_id: String(req.params?.arguments?.playbook_id ?? "") },
+                    },
+                  }),
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+
+    let seq = 0;
+    async function callChecked(name, args) {
+      const reply = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++seq,
+          method: "tools/call",
+          params: { name, arguments: args },
+        }),
+        runtime.dispatch,
+      );
+      assert.equal(reply.status, 200);
+      const res = reply.body.result;
+      assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
+      const problems = validateToolResult(name, res.structuredContent);
+      assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
+      return res.structuredContent;
+    }
+
+    async function callExpectError(name, args, expectedCode) {
+      const reply = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++seq,
+          method: "tools/call",
+          params: { name, arguments: args },
+        }),
+        runtime.dispatch,
+      );
+      assert.equal(reply.status, 200);
+      const res = reply.body.result;
+      assert.equal(res.isError, true, `Expected error ${expectedCode} from ${name}`);
+      const payload = JSON.parse(res.content[0].text);
+      assert.equal(payload.error.code, expectedCode);
+      return payload.error;
+    }
+
+    try {
+      // Seed a local finding for rival.example so matrix_snapshot populates from local SQLite.
+      await runtime.kb.writeFinding("rival.example", {
+        layer: "private",
+        findingId: "f-rival-pricing",
+        question: "pricing.plans",
+        param: null,
+        level: "quick",
+        status: "supported",
+        state: "valid",
+        claimType: "verified",
+        value: [{ plan: "Pro", price: 29, currency: "USD", period: "month" }],
+        statement: "Pro plan is $29/month.",
+        subItems: null,
+        extra: null,
+        evidenceNos: [],
+        source: "local",
+        planId: null,
+        assignmentId: null,
+        asOf: "2026-12-10",
+        registryVersion: runtime.registry.version,
+      });
+
+      // 1. Create project locally
+      const created = await callChecked("save_my_project", {
+        name: "Indie Metrics",
+        my_domain: "https://www.indiemetrics.example/app",
+        pitch: "Zero-cookie analytics for solo SaaS builders.",
+        stage: "launched",
+        markets: ["US", "GB"],
+        languages: ["en"],
+        budget_tier: "bootstrapped",
+        channels: ["seo", "reddit"],
+        exclusions: { channels: ["paid ads"], site_types: ["mobile apps"] },
+        matrix_columns: ["traffic.visits", "pricing.plans"],
+        updated_via: "claude_code",
+        dispositions: [
+          { site: "https://rival.example/pricing", status: "core_rival", reason: "Direct competitor" },
+          { site: "bigcorp.example", status: "dismissed", reason: "VC-funded enterprise" },
+        ],
+        append_logs: [
+          {
+            log_type: "playbook_status",
+            playbook_id: "pb-free-tools",
+            playbook_status: "testing",
+            note: "Launched first two free SEO utilities.",
+          },
+        ],
+      });
+      assert.equal(created.storage, "local");
+      assert.equal(created.created, true);
+      assert.equal(created.project_status, "active");
+      assert.equal(created.base_version, 1);
+      assert.equal(created.updated_via, "claude_code");
+      assert.equal(created.dispositions_saved, 2);
+      assert.equal(created.logs_appended, 1);
+      const projectId = created.project_id;
+
+      // 2. Append-only logs and dispositions require NO base_version and do NOT bump base_version
+      const appendOnly = await callChecked("save_my_project", {
+        project_id: projectId,
+        dispositions: [{ site: "ref.example", status: "reference" }],
+        append_logs: [
+          {
+            log_type: "launch_change",
+            site: "indiemetrics.example",
+            note: "Added annual plan discount.",
+          },
+        ],
+      });
+      assert.equal(appendOnly.created, false);
+      assert.equal(appendOnly.base_version, 1);
+      assert.equal(appendOnly.dispositions_saved, 1);
+      assert.equal(appendOnly.logs_appended, 1);
+
+      // 3. Profile updates require base_version and reject stale versions
+      await callExpectError(
+        "save_my_project",
+        { project_id: projectId, pitch: "Missing lock version" },
+        "INVALID_ARGUMENTS",
+      );
+      const conflict = await callExpectError(
+        "save_my_project",
+        { project_id: projectId, base_version: 99, pitch: "Stale lock" },
+        "PROJECT_VERSION_CONFLICT",
+      );
+      assert.equal(conflict.data.current_version, 1);
+      assert.equal(conflict.data.expected_version, 99);
+
+      const updated = await callChecked("save_my_project", {
+        project_id: projectId,
+        base_version: 1,
+        stage: "scaling",
+        updated_via: "cursor",
+      });
+      assert.equal(updated.base_version, 2);
+      assert.equal(updated.updated_via, "cursor");
+
+      // 4. Read via get_my_projects with context_packet + matrix_snapshot
+      const listed = await callChecked("get_my_projects", {
+        project_id: projectId,
+        include_matrix: true,
+      });
+      assert.equal(listed.storage, "local");
+      assert.equal(listed.projects.length, 1);
+      const proj = listed.projects[0];
+      assert.equal(proj.my_domain, "indiemetrics.example");
+      assert.equal(proj.stage, "scaling");
+      assert.equal(proj.base_version, 2);
+      assert.equal(proj.updated_via, "cursor");
+      assert.equal(proj.context_packet.updated_via, "cursor");
+      assert.ok(proj.context_packet.approx_tokens > 0 && proj.context_packet.approx_tokens <= 800);
+      assert.equal(proj.dispositions.length, 3);
+      assert.equal(proj.recent_logs.length, 2);
+      assert.deepEqual(proj.matrix_snapshot.columns, ["traffic.visits", "pricing.plans"]);
+      const rivalRow = proj.matrix_snapshot.rows.find((r) => r.site === "rival.example");
+      assert.ok(rivalRow);
+      const pricingCell = rivalRow.cells.find((c) => c.question === "pricing.plans");
+      assert.equal(pricingCell.status, "available");
+      assert.equal(pricingCell.by, "you");
+
+      // 5. Soft archive & restore
+      const archived = await callChecked("save_my_project", {
+        project_id: projectId,
+        base_version: 2,
+        archived: true,
+      });
+      assert.equal(archived.project_status, "archived");
+      assert.equal(archived.base_version, 3);
+      assert.equal((await callChecked("get_my_projects", {})).projects.length, 0);
+      assert.equal((await callChecked("get_my_projects", { include_archived: true })).projects.length, 1);
+
+      const restored = await callChecked("save_my_project", {
+        project_id: projectId,
+        base_version: 3,
+        archived: false,
+      });
+      assert.equal(restored.project_status, "active");
+      assert.equal(restored.base_version, 4);
+
+      // 6. PROJECT_FROZEN rejects all writes to frozen projects
+      runtime.kb.setProjectStatus(projectId, "frozen");
+      const frozenErr = await callExpectError(
+        "save_my_project",
+        {
+          project_id: projectId,
+          append_logs: [{ log_type: "decision_note", note: "Should be rejected while frozen" }],
+        },
+        "PROJECT_FROZEN",
+      );
+      assert.equal(frozenErr.data.project_id, projectId);
+
+      // Confirm ZERO remote HTTP calls were made by project tools despite remote token being set.
+      assert.equal(remoteCalls, 0, "Project tools must stay 100% local in SQLite with zero upload");
+
+      // Connected search_playbooks forwards to remote
+      const remotePlaybooks = await callChecked("search_playbooks", { query: "utility tools" });
+      assert.equal(remotePlaybooks.source, "hosted");
+      assert.equal(remotePlaybooks.playbooks[0].playbook_id, "pb_cloud_1");
+      assert.equal(remoteCalls, 1);
+    } finally {
+      runtime.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("provides clear public guidance offline and reads local private playbooks safely", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-playbooks-"));
+    const playbooksDir = join(tmpDir, "playbooks");
+
+    const offlineRuntime = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+    });
+
+    let seq = 0;
+    async function callChecked(name, args) {
+      const reply = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++seq,
+          method: "tools/call",
+          params: { name, arguments: args },
+        }),
+        offlineRuntime.dispatch,
+      );
+      assert.equal(reply.status, 200);
+      const res = reply.body.result;
+      assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
+      const problems = validateToolResult(name, res.structuredContent);
+      assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
+      return res.structuredContent;
+    }
+
+    try {
+      // 1. Offline without any local playbook files -> returns clear guidance + CONNECT_ACCOUNT hint
+      const emptySearch = await callChecked("search_playbooks", { query: "seo" });
+      assert.equal(emptySearch.source, "local");
+      assert.deepEqual(emptySearch.playbooks, []);
+      assert.ok(emptySearch.local_guidance.includes("quietwinners login"));
+      assert.ok(emptySearch.local_guidance.includes("QUIETWINNERS_PLAYBOOKS_DIR"));
+      assert.ok(emptySearch.next.some((n) => n.hint === "CONNECT_ACCOUNT"));
+
+      const missingGet = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++seq,
+          method: "tools/call",
+          params: { name: "get_playbook", arguments: { playbook_id: "pb-live-only" } },
+        }),
+        offlineRuntime.dispatch,
+      );
+      assert.equal(missingGet.body.result.isError, true);
+      const missingErr = JSON.parse(missingGet.body.result.content[0].text).error;
+      assert.equal(missingErr.code, "SERVICE_UNAVAILABLE");
+      assert.ok(missingErr.message.includes("quietwinners login"));
+
+      // 2. Reject path traversal playbook_id
+      const traversal = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++seq,
+          method: "tools/call",
+          params: { name: "get_playbook", arguments: { playbook_id: "../etc/passwd" } },
+        }),
+        offlineRuntime.dispatch,
+      );
+      assert.equal(traversal.body.result.isError, true);
+      assert.equal(JSON.parse(traversal.body.result.content[0].text).error.code, "INVALID_ARGUMENTS");
+
+      // 3. Add a local private Markdown playbook and verify offline search + read
+      mkdirSync(playbooksDir, { recursive: true });
+      writeFileSync(
+        join(playbooksDir, "free-calculators.md"),
+        `---
+title: Free Calculator Micro-Tools
+summary: Capture high-intent search queries with single-purpose calculators.
+growth_engine: seo
+stages: [pre_launch, launched]
+budget_tiers: [bootstrapped, low]
+prerequisites:
+  - Clear calculation problem with recurring search demand
+steps:
+  - Build one fast standalone page per formula
+risks:
+  - Thin pages without utility can lose search rankings
+---
+
+# Free Calculator Micro-Tools
+
+Ship clean, fast calculators paired with a contextual CTA to your core product.
+`,
+        "utf8",
+      );
+
+      const found = await callChecked("search_playbooks", {
+        query: "calculators",
+        stage: "launched",
+        budget_tier: "bootstrapped",
+      });
+      assert.equal(found.source, "local");
+      assert.equal(found.playbooks.length, 1);
+      assert.equal(found.playbooks[0].playbook_id, "free-calculators");
+      assert.equal(found.playbooks[0].requires_membership, false);
+      assert.ok(found.local_guidance.includes("quietwinners login"));
+
+      const detail = await callChecked("get_playbook", { playbook_id: "free-calculators" });
+      assert.equal(detail.source, "local");
+      assert.equal(detail.playbook.title, "Free Calculator Micro-Tools");
+      assert.ok(detail.playbook.body_markdown.includes("Ship clean, fast calculators"));
+      assert.equal(detail.stats, null);
+      assert.deepEqual(detail.examples, []);
+    } finally {
+      offlineRuntime.close();
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });

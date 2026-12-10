@@ -3,6 +3,7 @@ import { describe, test } from "node:test";
 
 import {
   answerFormatProblems,
+  buildProjectContextPacket,
   capRangeUnits,
   checkAnalyzableHost,
   checkFinding,
@@ -11,6 +12,7 @@ import {
   classifyMcpRequest,
   CLOSURE_SNAPSHOTS,
   closeRequirement,
+  CONTEXT_PACKET_TOKEN_BUDGET,
   coverageOf,
   defaultCapUnits,
   defaultRegistry,
@@ -73,10 +75,10 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 103 questions and 14 tools", () => {
+  test("defaultRegistry loads all 103 questions and 18 tools", () => {
     assert.ok(reg.questions.size >= 100);
-    assert.equal(MCP_CONTRACT.tools.length, 14);
-    assert.equal(MCP_TOOL_NAMES.length, 14);
+    assert.equal(MCP_CONTRACT.tools.length, 18);
+    assert.equal(MCP_TOOL_NAMES.length, 18);
   });
 });
 
@@ -327,5 +329,102 @@ describe("dual-generation MCP protocol", () => {
 
     const badJson = classifyMcpRequest("{broken");
     assert.equal(badJson.kind, "reply");
+  });
+});
+
+describe("contract 1.3.0 playbooks and project memory validation", () => {
+  test("validates search_playbooks, get_playbook, get_my_projects, and save_my_project arguments", () => {
+    assert.equal(
+      validateToolArguments("search_playbooks", {
+        query: "programmatic SEO for solo SaaS",
+        context_override: {
+          stage: "launched",
+          budget_tier: "bootstrapped",
+          exclusions: { channels: ["paid ads"] },
+        },
+        limit: 8,
+      }),
+      null,
+    );
+    assert.ok(validateToolArguments("search_playbooks", { unknown_field: true }));
+
+    assert.equal(validateToolArguments("get_playbook", { playbook_id: "pb-seo-tools" }), null);
+    assert.ok(validateToolArguments("get_playbook", {}));
+
+    assert.equal(
+      validateToolArguments("get_my_projects", { include_matrix: true, logs_limit: 10 }),
+      null,
+    );
+    assert.equal(
+      validateToolArguments("save_my_project", {
+        name: "Acme Analytics",
+        stage: "launched",
+        dispositions: [{ site: "rival.example", status: "core_rival" }],
+        append_logs: [
+          {
+            log_type: "playbook_status",
+            playbook_id: "pb-seo-tools",
+            playbook_status: "testing",
+            note: "Shipped five free calculator pages.",
+          },
+        ],
+      }),
+      null,
+    );
+    assert.ok(
+      validateToolArguments("save_my_project", {
+        project_id: "proj_1",
+        dispositions: [{ site: "rival.example", status: "invalid_status" }],
+      }),
+    );
+  });
+
+  test("assembles project context packet within the ~800-token budget with freshness metadata", () => {
+    const project = {
+      id: "proj_budget_test",
+      name: "MetricBox",
+      myDomain: "metricbox.example",
+      pitch: "Lightweight web analytics for indie makers.",
+      stage: "launched",
+      markets: ["US", "GB"],
+      languages: ["en"],
+      budgetTier: "bootstrapped",
+      channels: ["seo", "reddit"],
+      exclusions: { channels: ["paid ads"], site_types: ["mobile apps"] },
+      matrixColumns: ["traffic.visits", "pricing.plans"],
+      status: "active",
+      baseVersion: 3,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-10T12:00:00.000Z",
+      updatedVia: "local_mcp",
+    };
+    const dispositions = Array.from({ length: 20 }, (_, i) => ({
+      projectId: project.id,
+      host: `rival-${i}.example`,
+      status: i % 2 === 0 ? "core_rival" : "dismissed",
+      reason: `Reason detail ${i} explaining why this site was classified this way.`,
+      updatedAt: "2026-12-10T12:00:00.000Z",
+    }));
+    const logs = Array.from({ length: 30 }, (_, i) => ({
+      id: `log_${i}`,
+      projectId: project.id,
+      logType: i === 0 ? "playbook_status" : "decision_note",
+      playbookId: i === 0 ? "pb-free-tools" : null,
+      playbookStatus: i === 0 ? "working" : null,
+      host: "rival-0.example",
+      note: `Detailed decision log entry number ${i} recording pricing and positioning changes across experiments.`,
+      source: "ai_via_mcp",
+      createdAt: `2026-12-10T10:${String(i).padStart(2, "0")}:00.000Z`,
+    }));
+
+    const packet = buildProjectContextPacket(project, dispositions, logs);
+    assert.ok(packet.approx_tokens <= CONTEXT_PACKET_TOKEN_BUDGET);
+    assert.equal(packet.updated_at, "2026-12-10T12:00:00.000Z");
+    assert.equal(packet.updated_via, "local_mcp");
+    assert.ok(packet.text.includes("MetricBox"));
+    assert.ok(packet.text.includes("2026-12-10T12:00:00.000Z"));
+    assert.ok(packet.text.includes("local_mcp"));
+    assert.ok(packet.text.includes("paid ads"));
+    assert.ok(packet.text.includes("pb-free-tools [working]"));
   });
 });

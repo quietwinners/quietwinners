@@ -44,6 +44,7 @@ Read every file above before researching. They define required sources, `value` 
 - `save_teardown_report`: writer only (runs after research and judgments finish).
 - `buy_teardown_report`: main agent only (spends credits outside this plan).
 - `request_hosted_teardown`: main agent only (handled outside this plan).
+- `save_my_project`: main agent only (requires user confirmation).
 
 ## How to record
 

@@ -5,19 +5,37 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type {
+  AppendProjectLogInput,
+  BudgetTier,
+  CreateProjectInput,
   JudgmentUnit,
   KnowledgeBasePort,
   LevelName,
   NewEvidenceInput,
   NewFindingInput,
   OfficialReportMeta,
+  PlaybookStatus,
+  ProjectExclusions,
+  ProjectLogType,
+  ProjectSource,
+  ProjectStage,
+  ProjectStatus,
+  ProjectStorePort,
+  SaveProjectMutation,
+  SaveProjectResult,
+  SiteDispositionStatus,
   StoredEvidence,
   StoredFinding,
   StoredPlan,
   StoredPlanSource,
+  StoredProject,
+  StoredProjectDisposition,
+  StoredProjectLog,
   StoredTask,
   StoredTeardown,
+  UpsertDispositionInput,
 } from "@quietwinners/core";
+import { DEFAULT_PROJECT_LOGS_RETENTION } from "@quietwinners/core";
 
 export interface SiteSummaryRow {
   host: string;
@@ -194,6 +212,54 @@ CREATE TABLE IF NOT EXISTS judgment_runs (
 
 CREATE INDEX IF NOT EXISTS idx_judgment_runs_lookup
   ON judgment_runs(plan_id, judgment, level, inputs_sha);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  my_domain TEXT,
+  pitch TEXT,
+  stage TEXT,
+  markets_json TEXT NOT NULL,
+  languages_json TEXT NOT NULL,
+  budget_tier TEXT,
+  channels_json TEXT NOT NULL,
+  exclusions_json TEXT NOT NULL,
+  matrix_columns_json TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  base_version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  updated_via TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS project_dispositions (
+  project_id TEXT NOT NULL,
+  host TEXT NOT NULL,
+  status TEXT NOT NULL,
+  reason TEXT,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, host),
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_dispositions_project
+  ON project_dispositions(project_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS project_logs (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  log_type TEXT NOT NULL,
+  playbook_id TEXT,
+  playbook_status TEXT,
+  host TEXT,
+  note TEXT NOT NULL,
+  source TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_logs_project_created
+  ON project_logs(project_id, created_at DESC);
 `;
 
 function parseJson<T>(raw: unknown, fallback: T): T {
@@ -319,7 +385,54 @@ function rowToTeardown(row: Record<string, unknown>): StoredTeardown {
   };
 }
 
-export class SqliteKnowledgeBase implements KnowledgeBasePort {
+function rowToProject(row: Record<string, unknown>): StoredProject {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    myDomain: row.my_domain === null ? null : String(row.my_domain),
+    pitch: row.pitch === null ? null : String(row.pitch),
+    stage: row.stage === null ? null : (String(row.stage) as ProjectStage),
+    markets: parseJson<string[]>(row.markets_json, []),
+    languages: parseJson<string[]>(row.languages_json, []),
+    budgetTier: row.budget_tier === null ? null : (String(row.budget_tier) as BudgetTier),
+    channels: parseJson<string[]>(row.channels_json, []),
+    exclusions: parseJson<ProjectExclusions>(row.exclusions_json, {}),
+    matrixColumns: parseJson<string[]>(row.matrix_columns_json, []),
+    status: String(row.status) as ProjectStatus,
+    baseVersion: Number(row.base_version),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+    updatedVia: String(row.updated_via),
+  };
+}
+
+function rowToProjectDisposition(row: Record<string, unknown>): StoredProjectDisposition {
+  return {
+    projectId: String(row.project_id),
+    host: String(row.host),
+    status: String(row.status) as SiteDispositionStatus,
+    reason: row.reason === null ? null : String(row.reason),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function rowToProjectLog(row: Record<string, unknown>): StoredProjectLog {
+  return {
+    id: String(row.id),
+    projectId: String(row.project_id),
+    logType: String(row.log_type) as ProjectLogType,
+    playbookId: row.playbook_id === null ? null : String(row.playbook_id),
+    playbookStatus:
+      row.playbook_status === null ? null : (String(row.playbook_status) as PlaybookStatus),
+    host: row.host === null ? null : String(row.host),
+    note: String(row.note),
+    source: String(row.source) as ProjectSource,
+    createdAt: String(row.created_at),
+  };
+}
+
+export class SqliteKnowledgeBase implements KnowledgeBasePort, ProjectStorePort {
+  readonly storage = "local" as const;
   readonly db: DatabaseSync;
   readonly dbPath: string;
   private viewerOrigin: string | null;
@@ -972,5 +1085,284 @@ export class SqliteKnowledgeBase implements KnowledgeBasePort {
       .replace(/\/.*$/, "")
       .replace(/^www\./, "");
     return this.getLatestTeardownForHost(cleanHost);
+  }
+
+  // ---- Local project memory (100% SQLite, zero upload) ----
+
+  async listProjects(options?: { includeArchived?: boolean }): Promise<StoredProject[]> {
+    const includeArchived = options?.includeArchived === true;
+    const rows = includeArchived
+      ? (this.db
+          .prepare("SELECT * FROM projects ORDER BY updated_at DESC, rowid DESC")
+          .all() as Record<string, unknown>[])
+      : (this.db
+          .prepare(
+            "SELECT * FROM projects WHERE status != 'archived' ORDER BY updated_at DESC, rowid DESC",
+          )
+          .all() as Record<string, unknown>[]);
+    return rows.map(rowToProject);
+  }
+
+  async getProjectById(projectId: string): Promise<StoredProject | null> {
+    const row = this.db
+      .prepare("SELECT * FROM projects WHERE id = ?")
+      .get(projectId) as Record<string, unknown> | undefined;
+    return row ? rowToProject(row) : null;
+  }
+
+  async getProjectDispositions(projectId: string): Promise<StoredProjectDisposition[]> {
+    const rows = this.db
+      .prepare(
+        "SELECT * FROM project_dispositions WHERE project_id = ? ORDER BY updated_at DESC, host ASC",
+      )
+      .all(projectId) as Record<string, unknown>[];
+    return rows.map(rowToProjectDisposition);
+  }
+
+  async getProjectLogs(projectId: string, limit: number): Promise<StoredProjectLog[]> {
+    const capped = Math.max(1, Math.min(200, Math.floor(limit)));
+    const rows = this.db
+      .prepare(
+        "SELECT * FROM project_logs WHERE project_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+      )
+      .all(projectId, capped) as Record<string, unknown>[];
+    return rows.map(rowToProjectLog);
+  }
+
+  setProjectStatus(projectId: string, status: ProjectStatus): boolean {
+    const res = this.db
+      .prepare("UPDATE projects SET status = ? WHERE id = ?")
+      .run(status, projectId);
+    return Number(res.changes) > 0;
+  }
+
+  private upsertDispositionsSync(
+    projectId: string,
+    dispositions: readonly UpsertDispositionInput[],
+    updatedAt: string,
+  ): number {
+    if (!dispositions.length) return 0;
+    const stmt = this.db.prepare(
+      `INSERT INTO project_dispositions (project_id, host, status, reason, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(project_id, host) DO UPDATE SET
+         status = excluded.status,
+         reason = excluded.reason,
+         updated_at = excluded.updated_at`,
+    );
+    for (const d of dispositions) {
+      stmt.run(projectId, d.host, d.status, d.reason, updatedAt);
+    }
+    return dispositions.length;
+  }
+
+  private appendLogsSync(
+    projectId: string,
+    logs: readonly AppendProjectLogInput[],
+    createdAt: string,
+    retentionLimit: number,
+  ): number {
+    if (!logs.length) return 0;
+    const stmt = this.db.prepare(
+      `INSERT INTO project_logs (
+        id, project_id, log_type, playbook_id, playbook_status, host, note, source, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const entry of logs) {
+      stmt.run(
+        `log_${randomUUID().replace(/-/g, "").slice(0, 20)}`,
+        projectId,
+        entry.logType,
+        entry.playbookId,
+        entry.playbookStatus,
+        entry.host,
+        entry.note,
+        entry.source,
+        createdAt,
+      );
+    }
+    const keep = Math.max(1, Math.floor(retentionLimit));
+    this.db
+      .prepare(
+        `DELETE FROM project_logs
+         WHERE project_id = ?
+           AND id NOT IN (
+             SELECT id FROM project_logs
+             WHERE project_id = ?
+             ORDER BY created_at DESC, rowid DESC
+             LIMIT ?
+           )`,
+      )
+      .run(projectId, projectId, keep);
+    return logs.length;
+  }
+
+  async createProject(
+    input: CreateProjectInput,
+    options?: {
+      dispositions?: readonly UpsertDispositionInput[];
+      appendLogs?: readonly AppendProjectLogInput[];
+      logsRetentionLimit?: number;
+    },
+  ): Promise<{
+    project: StoredProject;
+    dispositionsSaved: number;
+    logsAppended: number;
+  }> {
+    const id = `proj_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
+    const retention = options?.logsRetentionLimit ?? DEFAULT_PROJECT_LOGS_RETENTION;
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO projects (
+            id, name, my_domain, pitch, stage, markets_json, languages_json, budget_tier,
+            channels_json, exclusions_json, matrix_columns_json, status, base_version,
+            created_at, updated_at, updated_via
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?, ?)`,
+        )
+        .run(
+          id,
+          input.name,
+          input.myDomain,
+          input.pitch,
+          input.stage,
+          JSON.stringify(input.markets),
+          JSON.stringify(input.languages),
+          input.budgetTier,
+          JSON.stringify(input.channels),
+          JSON.stringify(input.exclusions),
+          JSON.stringify(input.matrixColumns),
+          input.updatedAt,
+          input.updatedAt,
+          input.updatedVia,
+        );
+      const dispositionsSaved = this.upsertDispositionsSync(
+        id,
+        options?.dispositions ?? [],
+        input.updatedAt,
+      );
+      const logsAppended = this.appendLogsSync(
+        id,
+        options?.appendLogs ?? [],
+        input.updatedAt,
+        retention,
+      );
+      this.db.exec("COMMIT");
+      const created = await this.getProjectById(id);
+      if (!created) throw new Error(`Created project missing: ${id}`);
+      return { project: created, dispositionsSaved, logsAppended };
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  async mutateProject(mutation: SaveProjectMutation): Promise<SaveProjectResult> {
+    const retention = mutation.logsRetentionLimit ?? DEFAULT_PROJECT_LOGS_RETENTION;
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const row = this.db
+        .prepare("SELECT * FROM projects WHERE id = ?")
+        .get(mutation.projectId) as Record<string, unknown> | undefined;
+      if (!row) {
+        this.db.exec("ROLLBACK");
+        return { ok: false, code: "PROJECT_NOT_FOUND" };
+      }
+      const current = rowToProject(row);
+      if (current.status === "frozen") {
+        this.db.exec("ROLLBACK");
+        return { ok: false, code: "PROJECT_FROZEN" };
+      }
+      const restoring = mutation.profilePatch?.status === "active";
+      if (current.status === "archived" && !restoring) {
+        this.db.exec("ROLLBACK");
+        return { ok: false, code: "PROJECT_ARCHIVED" };
+      }
+
+      const hasProfile = Boolean(
+        mutation.profilePatch && Object.keys(mutation.profilePatch).length > 0,
+      );
+      if (hasProfile) {
+        if (mutation.expectedBaseVersion !== current.baseVersion) {
+          this.db.exec("ROLLBACK");
+          return {
+            ok: false,
+            code: "PROJECT_VERSION_CONFLICT",
+            currentVersion: current.baseVersion,
+            updatedAt: current.updatedAt,
+            updatedVia: current.updatedVia,
+          };
+        }
+        const patch = mutation.profilePatch!;
+        const nextVersion = current.baseVersion + 1;
+        this.db
+          .prepare(
+            `UPDATE projects SET
+              name = ?,
+              my_domain = ?,
+              pitch = ?,
+              stage = ?,
+              markets_json = ?,
+              languages_json = ?,
+              budget_tier = ?,
+              channels_json = ?,
+              exclusions_json = ?,
+              matrix_columns_json = ?,
+              status = ?,
+              base_version = ?,
+              updated_at = ?,
+              updated_via = ?
+             WHERE id = ?`,
+          )
+          .run(
+            patch.name ?? current.name,
+            patch.myDomain !== undefined ? patch.myDomain : current.myDomain,
+            patch.pitch !== undefined ? patch.pitch : current.pitch,
+            patch.stage !== undefined ? patch.stage : current.stage,
+            JSON.stringify(patch.markets ?? current.markets),
+            JSON.stringify(patch.languages ?? current.languages),
+            patch.budgetTier !== undefined ? patch.budgetTier : current.budgetTier,
+            JSON.stringify(patch.channels ?? current.channels),
+            JSON.stringify(patch.exclusions ?? current.exclusions),
+            JSON.stringify(patch.matrixColumns ?? current.matrixColumns),
+            patch.status ?? current.status,
+            nextVersion,
+            mutation.updatedAt,
+            mutation.updatedVia,
+            current.id,
+          );
+      } else {
+        // Append-only logs and dispositions update freshness metadata without bumping base_version.
+        this.db
+          .prepare("UPDATE projects SET updated_at = ?, updated_via = ? WHERE id = ?")
+          .run(mutation.updatedAt, mutation.updatedVia, current.id);
+      }
+
+      const dispositionsSaved = this.upsertDispositionsSync(
+        current.id,
+        mutation.dispositions ?? [],
+        mutation.updatedAt,
+      );
+      const logsAppended = this.appendLogsSync(
+        current.id,
+        mutation.appendLogs ?? [],
+        mutation.updatedAt,
+        retention,
+      );
+
+      this.db.exec("COMMIT");
+      const updated = await this.getProjectById(current.id);
+      if (!updated) throw new Error(`Updated project missing: ${current.id}`);
+      return {
+        ok: true,
+        project: updated,
+        dispositionsSaved,
+        logsAppended,
+      };
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 }

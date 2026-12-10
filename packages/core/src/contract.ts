@@ -81,6 +81,10 @@ export const MCP_TOOL_NAMES = [
   "save_teardown_report",
   "request_hosted_teardown",
   "get_task_result",
+  "search_playbooks",
+  "get_playbook",
+  "get_my_projects",
+  "save_my_project",
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
@@ -122,6 +126,11 @@ export const MCP_ERROR_CODES = [
   "HOSTED_UNAVAILABLE",
   "HOSTED_QUEUE_FULL",
   "TASK_NOT_FOUND",
+  "PLAYBOOK_NOT_FOUND",
+  "PROJECT_NOT_FOUND",
+  "PROJECT_FROZEN",
+  "PROJECT_VERSION_CONFLICT",
+  "PROJECT_LIMIT_REACHED",
 ] as const;
 
 export type McpErrorCode = (typeof MCP_ERROR_CODES)[number];

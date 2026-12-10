@@ -143,3 +143,23 @@ You reached your limit (`max_pending`) of pending hosted teardown orders; wait f
 ## TASK_NOT_FOUND
 
 No background task with this `task_id` was found or its result has expired; check `get_site_knowledge_base` for current state or rerun the tool.
+
+## PLAYBOOK_NOT_FOUND
+
+No playbook with this `playbook_id` was found; call `search_playbooks` to list available playbooks.
+
+## PROJECT_NOT_FOUND
+
+No project with this `project_id` was found; call `get_my_projects` to list your projects or omit `project_id` to create a new one.
+
+## PROJECT_FROZEN
+
+This project is frozen in read-only mode because your account exceeds the active project limit for its current tier; switch active projects or upgrade before writing.
+
+## PROJECT_VERSION_CONFLICT
+
+This project changed since `base_version` (now at `current_version` via `updated_via`); call `get_my_projects`, reconcile differences with the user, and retry.
+
+## PROJECT_LIMIT_REACHED
+
+You reached the active project limit (`max_projects`) for your current tier; archive an existing project or upgrade your membership to create another.

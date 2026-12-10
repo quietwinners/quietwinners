@@ -22,7 +22,7 @@ If the user wants a deeper breakdown of how one website grew, makes money, compe
 Use `search_leaderboard` (read-only, no credits):
 
 - Call once without filters first to read the valid filter strings in `facets` (`category`, `growth_engine`, `market`), then pass exact values from `facets` when filtering.
-- Omit `issue` for the latest issue, or pass `YYYY-MM` for a past issue.
+- Omit `issue` for the latest issue, or pass `YYYY-MM` (data month, such as `2026-11` for November traffic data) for a past issue.
 - Free accounts see only the `open` rows shown on the free web leaderboard page (up to 20 rows), with `locked` rows redacted. Whenever `LOCKED_ROWS_HIDDEN` appears in `notices`, tell the user plainly that locked rows are hidden on the free tier so they do not mistake visible rows for the full list.
 - Filtering (`category`, `growth_engine`, `market`) and browsing past `issue` months require a paid membership (`MEMBERSHIP_REQUIRED`).
 - Paginate with `cursor` set to the prior response's `next_cursor` (`limit` 1-25).
@@ -51,6 +51,17 @@ Notes:
 
 - Reports already purchased on the web or via MCP return `already_owned` `true` at zero charge.
 - On `REPORT_NOT_FOUND`, no official report exists for that site; offer `quietwinners-teardown` or a hosted teardown (`request_hosted_teardown`).
+
+## Playbooks and project context
+
+- Growth playbooks: call `search_playbooks` (read-only, no credits) with `query`, `project_id`, or `context_override` to get compact candidate summaries, then call `get_playbook` for full guidance, cohort stats, and representative examples (hosted full guides require a Pro or Max membership; offline local mode reads local playbooks when configured and returns `local_guidance`).
+- Project context: call `get_my_projects` (read-only, no credits) to load saved project profiles, exclusions, site dispositions, recent logs, the ~800-token `context_packet` (`updated_at` and `updated_via`), and optional `matrix_snapshot` (`include_matrix` `true`).
+- Saving project memory (`save_my_project`, no credits, soft-archive only): always ask the user to confirm the exact changes before calling `save_my_project`, and never call `save_my_project` in scheduled or automated tasks. Pass `base_version` when updating profile fields or `archived` (`PROJECT_VERSION_CONFLICT` means refetch via `get_my_projects` and reconcile); appending `append_logs` or recording `dispositions` alone needs no `base_version`. On `PROJECT_FROZEN`, stop writing and inform the user that the project is read-only.
+- Four-level freshness arbitration between Quiet Winners project snapshots and local workspace/memory:
+  1. **Current-turn user statement**: what the user states in this turn overrides both saved snapshots and local files (pass `context_override` on read calls).
+  2. **Single-sided fill**: if only one side has project context (new device or no saved project yet), use that side.
+  3. **Compare recency on conflict**: compare Quiet Winners `updated_at` / `updated_via` against local repo commits or local memory timestamps and prefer the fresher side.
+  4. **Ask in one sentence and sync both sides**: when timestamps are close, local recency is unavailable, or plans diverge from shipped code, do not guess or silently overwrite; summarize both sides in one sentence, ask which is current, and sync both sides once confirmed (asking before calling `save_my_project`).
 
 ## Other options
 

@@ -1,0 +1,88 @@
+{
+  "name": "save_my_project",
+  "caller": "main",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "project_id": { "$ref": "#/$defs/project_id" },
+      "base_version": { "type": "integer", "minimum": 1 },
+      "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "my_domain": { "$ref": "#/$defs/site" },
+      "pitch": { "type": "string", "minLength": 1, "maxLength": 600 },
+      "stage": { "$ref": "#/$defs/project_stage" },
+      "markets": { "type": "array", "maxItems": 10, "uniqueItems": true, "items": { "$ref": "#/$defs/country" } },
+      "languages": { "type": "array", "maxItems": 10, "uniqueItems": true, "items": { "$ref": "#/$defs/language" } },
+      "budget_tier": { "$ref": "#/$defs/budget_tier" },
+      "channels": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
+      "exclusions": { "$ref": "#/$defs/project_exclusions" },
+      "matrix_columns": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/question_id" } },
+      "archived": { "type": "boolean" },
+      "updated_via": { "type": "string", "minLength": 1, "maxLength": 64 },
+      "dispositions": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 25,
+        "items": {
+          "type": "object",
+          "properties": {
+            "site": { "$ref": "#/$defs/site" },
+            "status": { "$ref": "#/$defs/site_disposition" },
+            "reason": { "type": "string", "minLength": 1, "maxLength": 300 }
+          },
+          "required": ["site", "status"],
+          "additionalProperties": false
+        }
+      },
+      "append_logs": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 20,
+        "items": {
+          "type": "object",
+          "properties": {
+            "log_type": { "$ref": "#/$defs/project_log_type" },
+            "playbook_id": { "$ref": "#/$defs/playbook_id" },
+            "playbook_status": { "$ref": "#/$defs/playbook_status" },
+            "site": { "$ref": "#/$defs/site" },
+            "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+          },
+          "required": ["log_type", "note"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "storage": { "type": "string", "enum": ["hosted", "local"] },
+      "created": { "type": "boolean" },
+      "project_id": { "$ref": "#/$defs/project_id" },
+      "project_status": { "type": "string", "enum": ["active", "archived"] },
+      "base_version": { "type": "integer", "minimum": 1 },
+      "updated_at": { "$ref": "#/$defs/datetime" },
+      "updated_via": { "type": "string" },
+      "dispositions_saved": { "type": "integer", "minimum": 0 },
+      "logs_appended": { "type": "integer", "minimum": 0 }
+    },
+    "required": [
+      "storage",
+      "created",
+      "project_id",
+      "project_status",
+      "base_version",
+      "updated_at",
+      "updated_via",
+      "dispositions_saved",
+      "logs_appended"
+    ]
+  },
+  "errors": ["INVALID_ARGUMENTS", "PROJECT_NOT_FOUND", "PROJECT_FROZEN", "PROJECT_VERSION_CONFLICT", "PROJECT_LIMIT_REACHED", "RATE_LIMITED", "INTERNAL_ERROR"],
+  "notices": [],
+  "hints": ["INSPECT_PROJECTS"]
+}

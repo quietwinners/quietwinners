@@ -78,6 +78,42 @@
         }
       },
       "findings": { "type": "array", "items": { "$ref": "#/$defs/finding_out" } },
+      "related_brief": {
+        "type": ["object", "null"],
+        "properties": {
+          "unverified_leads": { "type": "boolean" },
+          "as_of_month": { "anyOf": [{ "$ref": "#/$defs/month" }, { "type": "null" }] },
+          "summary": { "type": "string" },
+          "operators": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "operator_id": { "type": "string" },
+                "name": { "type": "string" },
+                "confidence": { "$ref": "#/$defs/attribution_confidence" },
+                "evidence_urls": { "type": "array", "items": { "$ref": "#/$defs/url" } }
+              },
+              "required": ["name", "confidence", "evidence_urls"]
+            }
+          },
+          "related_sites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "site": { "$ref": "#/$defs/host_name" },
+                "relationship": { "type": "string" },
+                "confidence": { "$ref": "#/$defs/attribution_confidence" },
+                "update_hint": { "type": ["string", "null"] },
+                "evidence_urls": { "type": "array", "items": { "$ref": "#/$defs/url" } }
+              },
+              "required": ["site", "relationship", "confidence", "evidence_urls"]
+            }
+          }
+        },
+        "required": ["unverified_leads", "summary"]
+      },
       "next_cursor": { "type": ["string", "null"] }
     },
     "required": ["site", "plan", "coverage", "next_cursor"]

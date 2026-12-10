@@ -18,7 +18,7 @@ Free accounts see only the `open` rows shown on the free web leaderboard page (u
 
 ### issue
 
-Leaderboard issue month in YYYY-MM format (publication month, such as `2026-05`). Omit to query the latest issue; past issues require a paid membership (`MEMBERSHIP_REQUIRED`).
+Leaderboard issue month in YYYY-MM format (data month, such as `2026-11` for November traffic data). Omit to query the latest issue; past issues require a paid membership (`MEMBERSHIP_REQUIRED`).
 
 ### site
 

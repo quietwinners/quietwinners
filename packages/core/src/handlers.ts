@@ -48,6 +48,7 @@ import {
 } from "./planner.js";
 import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
 import type {
+  AppendProjectLogInput,
   CorePorts,
   NewEvidenceInput,
   PlanTokenPayload,
@@ -55,7 +56,23 @@ import type {
   StoredFinding,
   StoredPlan,
   StoredPlanSource,
+  UpdateProjectProfilePatch,
+  UpsertDispositionInput,
 } from "./ports.js";
+import {
+  buildProjectContextPacket,
+  type BudgetTier,
+  DEFAULT_MATRIX_COLUMNS,
+  DEFAULT_PROJECT_LOGS_RETENTION,
+  normalizeExclusions,
+  type PlaybookStatus,
+  type ProjectExclusions,
+  type ProjectLogType,
+  type ProjectStage,
+  type SiteDispositionStatus,
+  type StoredProject,
+  type StoredProjectDisposition,
+} from "./projects.js";
 import {
   AGENT_KINDS,
   closeRequirement,
@@ -1854,6 +1871,581 @@ async function handleGetTaskResult(
   });
 }
 
+function isSafePlaybookId(id: string): boolean {
+  return id.length > 0 && id.length <= 80 && !/[\\/\0]/.test(id) && !id.includes("..");
+}
+
+async function handleSearchPlaybooks(
+  ports: CorePorts,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  if (ports.remote?.isConnected()) {
+    return ports.remote.callTool("search_playbooks", args);
+  }
+
+  if (typeof args.project_id === "string" && ports.projects) {
+    const project = await ports.projects.getProjectById(args.project_id);
+    if (!project) {
+      throw new McpToolError("PROJECT_NOT_FOUND", { project_id: args.project_id });
+    }
+  }
+
+  const limit = typeof args.limit === "number" ? args.limit : 8;
+  const ctxOverride =
+    args.context_override && typeof args.context_override === "object"
+      ? (args.context_override as Record<string, unknown>)
+      : null;
+  const queryParts = [
+    typeof args.query === "string" ? args.query.trim() : "",
+    typeof ctxOverride?.pitch === "string" ? ctxOverride.pitch.trim() : "",
+  ].filter(Boolean);
+  const stage = (args.stage ?? ctxOverride?.stage) as ProjectStage | undefined;
+  const budgetTier = (args.budget_tier ?? ctxOverride?.budget_tier) as BudgetTier | undefined;
+  const growthEngine =
+    typeof args.growth_engine === "string" ? args.growth_engine.trim() : undefined;
+
+  const localItems = ports.playbooks
+    ? await ports.playbooks.searchLocalPlaybooks({
+        query: queryParts.length ? queryParts.join(" ") : undefined,
+        growthEngine,
+        stage,
+        budgetTier,
+        limit,
+      })
+    : [];
+
+  const dirNote = ports.playbooks
+    ? `Offline mode reads only your own Markdown or YAML playbooks from ${ports.playbooks.playbooksDir} (configure with QUIETWINNERS_PLAYBOOKS_DIR).`
+    : "Offline mode has no local playbooks directory configured.";
+  const localGuidance =
+    `Live Quiet Winners playbooks with monthly cohort stats and benchmark examples require a connected Quiet Winners account (run \`quietwinners login\` or set QUIETWINNERS_TOKEN; full hosted playbook guides require a Pro or Max membership). ${dirNote}`;
+
+  const next: McpNextStep[] = [];
+  if (localItems.length > 0) {
+    next.push(nextStep("READ_PLAYBOOK", { playbook_id: localItems[0]!.playbookId }));
+  }
+  next.push(nextStep("CONNECT_ACCOUNT"));
+
+  return okOutcome(
+    {
+      as_of_month: null,
+      source: "local",
+      playbooks: localItems.map((item) => ({
+        playbook_id: item.playbookId,
+        title: item.title,
+        summary: item.summary,
+        growth_engine: item.growthEngine,
+        stages: item.stages,
+        budget_tiers: item.budgetTiers,
+        fit_reason: null,
+        stats_period: null,
+        adopted_count: null,
+        requires_membership: false,
+      })),
+      local_guidance: localGuidance,
+    },
+    { next },
+  );
+}
+
+async function handleGetPlaybook(
+  ports: CorePorts,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const playbookId = String(args.playbook_id ?? "").trim();
+  if (!isSafePlaybookId(playbookId)) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "playbook_id", problem: "invalid playbook identifier" }],
+    });
+  }
+
+  if (ports.remote?.isConnected()) {
+    const remoteOutcome = await ports.remote.callTool("get_playbook", args);
+    if (
+      remoteOutcome.type === "error" &&
+      remoteOutcome.code === "PLAYBOOK_NOT_FOUND" &&
+      ports.playbooks
+    ) {
+      const localMatch = await ports.playbooks.getLocalPlaybook(playbookId);
+      if (localMatch) {
+        return okOutcome({
+          source: "local",
+          playbook: {
+            playbook_id: localMatch.playbookId,
+            title: localMatch.title,
+            summary: localMatch.summary,
+            version: 1,
+            published_at: null,
+            growth_engine: localMatch.growthEngine,
+            body_markdown: localMatch.bodyMarkdown,
+            prerequisites: localMatch.prerequisites,
+            steps: localMatch.steps,
+            risks: localMatch.risks,
+          },
+          stats: null,
+          examples: [],
+        });
+      }
+    }
+    return remoteOutcome;
+  }
+
+  if (typeof args.project_id === "string" && ports.projects) {
+    const project = await ports.projects.getProjectById(args.project_id);
+    if (!project) {
+      throw new McpToolError("PROJECT_NOT_FOUND", { project_id: args.project_id });
+    }
+  }
+
+  const localPlaybook = ports.playbooks
+    ? await ports.playbooks.getLocalPlaybook(playbookId)
+    : null;
+  if (localPlaybook) {
+    return okOutcome({
+      source: "local",
+      playbook: {
+        playbook_id: localPlaybook.playbookId,
+        title: localPlaybook.title,
+        summary: localPlaybook.summary,
+        version: 1,
+        published_at: null,
+        growth_engine: localPlaybook.growthEngine,
+        body_markdown: localPlaybook.bodyMarkdown,
+        prerequisites: localPlaybook.prerequisites,
+        steps: localPlaybook.steps,
+        risks: localPlaybook.risks,
+      },
+      stats: null,
+      examples: [],
+    });
+  }
+
+  const dirHint = ports.playbooks
+    ? `No local playbook matching "${playbookId}" was found in ${ports.playbooks.playbooksDir} (configure with QUIETWINNERS_PLAYBOOKS_DIR).`
+    : "No local playbooks directory is configured.";
+  throw new McpToolError(
+    "SERVICE_UNAVAILABLE",
+    undefined,
+    [nextStep("CONNECT_ACCOUNT")],
+    `Live Quiet Winners playbooks require a connected Pro or Max account (run \`quietwinners login\` or set QUIETWINNERS_TOKEN). ${dirHint}`,
+  );
+}
+
+async function buildLocalMatrixSnapshot(
+  ports: CorePorts,
+  reg: Registry,
+  project: StoredProject,
+  dispositions: readonly StoredProjectDisposition[],
+): Promise<Record<string, unknown>> {
+  const columns = (
+    project.matrixColumns.length ? project.matrixColumns : [...DEFAULT_MATRIX_COLUMNS]
+  ).filter((q) => reg.questions.has(q));
+
+  const rowTargets: Array<{
+    site: string;
+    isSelf: boolean;
+    disposition: SiteDispositionStatus | null;
+  }> = [];
+  const seen = new Set<string>();
+  if (project.myDomain) {
+    seen.add(project.myDomain);
+    rowTargets.push({ site: project.myDomain, isSelf: true, disposition: null });
+  }
+  for (const d of dispositions) {
+    if (d.status !== "core_rival" || seen.has(d.host)) continue;
+    seen.add(d.host);
+    rowTargets.push({ site: d.host, isSelf: false, disposition: d.status });
+  }
+
+  const rows = [];
+  for (const target of rowTargets) {
+    const findings = (await ports.kb.getFindings(target.site)).filter((f) => f.state === "valid");
+    const latestByQ = new Map<string, StoredFinding>();
+    for (const f of findings) {
+      const prev = latestByQ.get(f.question);
+      if (!prev || (prev.layer === "official" && f.layer === "private")) {
+        latestByQ.set(f.question, f);
+      } else if (prev.layer === f.layer) {
+        latestByQ.set(f.question, f);
+      }
+    }
+    const cells = columns.map((question) => {
+      const found = latestByQ.get(question);
+      if (!found) {
+        return {
+          question,
+          status: "missing",
+          by: null,
+          statement: null,
+          value: null,
+          as_of: null,
+        };
+      }
+      return {
+        question,
+        status: "available",
+        by: found.layer === "official" ? "official" : "you",
+        statement: found.statement,
+        value: found.value ?? null,
+        as_of: found.asOf,
+      };
+    });
+    rows.push({
+      site: target.site,
+      is_self: target.isSelf,
+      disposition: target.disposition,
+      cells,
+    });
+  }
+
+  return { columns, rows };
+}
+
+async function handleGetMyProjects(
+  ports: CorePorts,
+  reg: Registry,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  if (!ports.projects) {
+    throw new McpToolError(
+      "SERVICE_UNAVAILABLE",
+      undefined,
+      undefined,
+      "Project storage is not configured in this runtime.",
+    );
+  }
+
+  const logsLimit = typeof args.logs_limit === "number" ? args.logs_limit : 15;
+  const includeMatrix = args.include_matrix === true;
+
+  let projects: StoredProject[];
+  if (typeof args.project_id === "string") {
+    const one = await ports.projects.getProjectById(args.project_id);
+    if (!one) {
+      throw new McpToolError("PROJECT_NOT_FOUND", { project_id: args.project_id });
+    }
+    projects = [one];
+  } else {
+    projects = await ports.projects.listProjects({
+      includeArchived: args.include_archived === true,
+    });
+  }
+
+  const formatted = [];
+  for (const project of projects) {
+    const [dispositions, recentLogs] = await Promise.all([
+      ports.projects.getProjectDispositions(project.id),
+      ports.projects.getProjectLogs(project.id, logsLimit),
+    ]);
+    const contextPacket = buildProjectContextPacket(project, dispositions, recentLogs);
+    const matrixSnapshot = includeMatrix
+      ? await buildLocalMatrixSnapshot(ports, reg, project, dispositions)
+      : null;
+
+    formatted.push({
+      project_id: project.id,
+      name: project.name,
+      my_domain: project.myDomain,
+      pitch: project.pitch,
+      stage: project.stage,
+      markets: project.markets,
+      languages: project.languages,
+      budget_tier: project.budgetTier,
+      channels: project.channels,
+      exclusions: project.exclusions,
+      matrix_columns: project.matrixColumns,
+      status: project.status,
+      base_version: project.baseVersion,
+      updated_at: project.updatedAt,
+      updated_via: project.updatedVia,
+      dispositions: dispositions.map((d) => ({
+        site: d.host,
+        status: d.status,
+        reason: d.reason,
+        updated_at: d.updatedAt,
+      })),
+      recent_logs: recentLogs.map((l) => ({
+        log_id: l.id,
+        log_type: l.logType,
+        playbook_id: l.playbookId,
+        playbook_status: l.playbookStatus,
+        site: l.host,
+        note: l.note,
+        source: l.source,
+        created_at: l.createdAt,
+      })),
+      context_packet: contextPacket,
+      ...(includeMatrix ? { matrix_snapshot: matrixSnapshot } : {}),
+    });
+  }
+
+  return okOutcome({
+    storage: ports.projects.storage,
+    projects: formatted,
+  });
+}
+
+async function handleSaveMyProject(
+  ports: CorePorts,
+  reg: Registry,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  if (!ports.projects) {
+    throw new McpToolError(
+      "SERVICE_UNAVAILABLE",
+      undefined,
+      undefined,
+      "Project storage is not configured in this runtime.",
+    );
+  }
+
+  const problems: Array<{ path: string; problem: string }> = [];
+
+  let myDomain: string | undefined;
+  if (args.my_domain !== undefined) {
+    const host = normalizeHost(String(args.my_domain));
+    if (!host) problems.push({ path: "my_domain", problem: "not a public website host name" });
+    else myDomain = host;
+  }
+
+  let matrixColumns: string[] | undefined;
+  if (Array.isArray(args.matrix_columns)) {
+    matrixColumns = [];
+    args.matrix_columns.forEach((raw, idx) => {
+      const q = String(raw);
+      if (!reg.questions.has(q)) {
+        problems.push({ path: `matrix_columns[${idx}]`, problem: `unknown question id "${q}"` });
+      } else {
+        matrixColumns!.push(q);
+      }
+    });
+  }
+
+  const dispositions: UpsertDispositionInput[] = [];
+  if (Array.isArray(args.dispositions)) {
+    args.dispositions.forEach((raw, idx) => {
+      const entry = raw as Record<string, unknown>;
+      const host = normalizeHost(String(entry.site ?? ""));
+      if (!host) {
+        problems.push({
+          path: `dispositions[${idx}].site`,
+          problem: "not a public website host name",
+        });
+      } else {
+        dispositions.push({
+          host,
+          status: String(entry.status) as SiteDispositionStatus,
+          reason: typeof entry.reason === "string" ? entry.reason.trim() || null : null,
+        });
+      }
+    });
+  }
+
+  const appendLogs: AppendProjectLogInput[] = [];
+  if (Array.isArray(args.append_logs)) {
+    args.append_logs.forEach((raw, idx) => {
+      const entry = raw as Record<string, unknown>;
+      const logType = String(entry.log_type) as ProjectLogType;
+      const playbookId =
+        typeof entry.playbook_id === "string" ? entry.playbook_id.trim() || null : null;
+      const playbookStatus =
+        typeof entry.playbook_status === "string"
+          ? (entry.playbook_status as PlaybookStatus)
+          : null;
+      if (logType === "playbook_status") {
+        if (!playbookId) {
+          problems.push({
+            path: `append_logs[${idx}].playbook_id`,
+            problem: "required when log_type is playbook_status",
+          });
+        }
+        if (!playbookStatus) {
+          problems.push({
+            path: `append_logs[${idx}].playbook_status`,
+            problem: "required when log_type is playbook_status",
+          });
+        }
+      }
+      let host: string | null = null;
+      if (entry.site !== undefined) {
+        const normalized = normalizeHost(String(entry.site));
+        if (!normalized) {
+          problems.push({
+            path: `append_logs[${idx}].site`,
+            problem: "not a public website host name",
+          });
+        } else {
+          host = normalized;
+        }
+      }
+      appendLogs.push({
+        logType,
+        playbookId,
+        playbookStatus,
+        host,
+        note: String(entry.note ?? "").trim(),
+        source: "ai_via_mcp",
+      });
+    });
+  }
+
+  if (problems.length) {
+    throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
+  }
+
+  const nowIso = ports.clock.now().toISOString();
+  const updatedVia =
+    typeof args.updated_via === "string" && args.updated_via.trim()
+      ? args.updated_via.trim()
+      : ports.projects.storage === "local"
+        ? "local_mcp"
+        : "mcp";
+
+  const isCreate = args.project_id === undefined;
+  if (isCreate) {
+    const name = typeof args.name === "string" ? args.name.trim() : "";
+    if (!name) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: "name", problem: "required when creating a new project" }],
+      });
+    }
+    if (args.archived === true) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: "archived", problem: "cannot create a project as archived" }],
+      });
+    }
+    const created = await ports.projects.createProject(
+      {
+        name,
+        myDomain: myDomain ?? null,
+        pitch: typeof args.pitch === "string" ? args.pitch.trim() || null : null,
+        stage: (args.stage as ProjectStage | undefined) ?? null,
+        markets: Array.isArray(args.markets) ? args.markets.map(String) : [],
+        languages: Array.isArray(args.languages) ? args.languages.map(String) : [],
+        budgetTier: (args.budget_tier as BudgetTier | undefined) ?? null,
+        channels: Array.isArray(args.channels) ? args.channels.map(String) : [],
+        exclusions: normalizeExclusions(args.exclusions as ProjectExclusions | undefined),
+        matrixColumns: matrixColumns ?? [],
+        updatedAt: nowIso,
+        updatedVia,
+      },
+      {
+        dispositions,
+        appendLogs,
+        logsRetentionLimit: DEFAULT_PROJECT_LOGS_RETENTION,
+      },
+    );
+    return okOutcome({
+      storage: ports.projects.storage,
+      created: true,
+      project_id: created.project.id,
+      project_status: created.project.status === "archived" ? "archived" : "active",
+      base_version: created.project.baseVersion,
+      updated_at: created.project.updatedAt,
+      updated_via: created.project.updatedVia,
+      dispositions_saved: created.dispositionsSaved,
+      logs_appended: created.logsAppended,
+    });
+  }
+
+  const projectId = String(args.project_id);
+  const profilePatch: UpdateProjectProfilePatch = {};
+  if (typeof args.name === "string") profilePatch.name = args.name.trim();
+  if (myDomain !== undefined) profilePatch.myDomain = myDomain;
+  if (typeof args.pitch === "string") profilePatch.pitch = args.pitch.trim();
+  if (args.stage !== undefined) profilePatch.stage = args.stage as ProjectStage;
+  if (Array.isArray(args.markets)) profilePatch.markets = args.markets.map(String);
+  if (Array.isArray(args.languages)) profilePatch.languages = args.languages.map(String);
+  if (args.budget_tier !== undefined) profilePatch.budgetTier = args.budget_tier as BudgetTier;
+  if (Array.isArray(args.channels)) profilePatch.channels = args.channels.map(String);
+  if (args.exclusions !== undefined) {
+    profilePatch.exclusions = normalizeExclusions(args.exclusions as ProjectExclusions);
+  }
+  if (matrixColumns !== undefined) profilePatch.matrixColumns = matrixColumns;
+  if (args.archived === true) profilePatch.status = "archived";
+  else if (args.archived === false) profilePatch.status = "active";
+
+  const hasProfileMutation = Object.keys(profilePatch).length > 0;
+  const hasSubMutation = dispositions.length > 0 || appendLogs.length > 0;
+  if (!hasProfileMutation && !hasSubMutation) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [
+        {
+          path: "project_id",
+          problem: "provide at least one profile field, archived flag, disposition, or log entry",
+        },
+      ],
+    });
+  }
+
+  if (hasProfileMutation && args.base_version === undefined) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [
+        {
+          path: "base_version",
+          problem: "required when updating project profile fields or archived status",
+        },
+      ],
+    });
+  }
+
+  const expectedBaseVersion =
+    args.base_version !== undefined ? Number(args.base_version) : undefined;
+  const result = await ports.projects.mutateProject({
+    projectId,
+    expectedBaseVersion,
+    profilePatch: hasProfileMutation ? profilePatch : undefined,
+    dispositions,
+    appendLogs,
+    updatedAt: nowIso,
+    updatedVia,
+    logsRetentionLimit: DEFAULT_PROJECT_LOGS_RETENTION,
+  });
+
+  if (!result.ok) {
+    if (result.code === "PROJECT_NOT_FOUND") {
+      throw new McpToolError("PROJECT_NOT_FOUND", { project_id: projectId });
+    }
+    if (result.code === "PROJECT_FROZEN") {
+      throw new McpToolError("PROJECT_FROZEN", { project_id: projectId });
+    }
+    if (result.code === "PROJECT_ARCHIVED") {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [
+          {
+            path: "archived",
+            problem:
+              "project is archived; set archived to false with base_version to restore before editing",
+          },
+        ],
+      });
+    }
+    throw new McpToolError(
+      "PROJECT_VERSION_CONFLICT",
+      {
+        project_id: projectId,
+        expected_version: expectedBaseVersion ?? 0,
+        current_version: result.currentVersion,
+        updated_at: result.updatedAt,
+        updated_via: result.updatedVia,
+      },
+      [nextStep("INSPECT_PROJECTS", { project_id: projectId })],
+    );
+  }
+
+  return okOutcome({
+    storage: ports.projects.storage,
+    created: false,
+    project_id: result.project.id,
+    project_status: result.project.status === "archived" ? "archived" : "active",
+    base_version: result.project.baseVersion,
+    updated_at: result.project.updatedAt,
+    updated_via: result.project.updatedVia,
+    dispositions_saved: result.dispositionsSaved,
+    logs_appended: result.logsAppended,
+  });
+}
+
 const HOSTED_ONLY_TOOLS = new Set<McpToolName>([
   "search_leaderboard",
   "get_teardown_report",
@@ -1863,7 +2455,7 @@ const HOSTED_ONLY_TOOLS = new Set<McpToolName>([
   "request_hosted_teardown",
 ]);
 
-/** Creates a unified MCP tool dispatcher backed by the six pluggable ports. */
+/** Creates a unified MCP tool dispatcher backed by the pluggable ports. */
 export function createToolDispatcher(ports: CorePorts) {
   const reg = ports.registry ?? defaultRegistry();
 
@@ -1897,6 +2489,14 @@ export function createToolDispatcher(ports: CorePorts) {
         return handleSaveTeardownReport(ports, reg, args);
       case "get_task_result":
         return handleGetTaskResult(ports, args);
+      case "search_playbooks":
+        return handleSearchPlaybooks(ports, args);
+      case "get_playbook":
+        return handleGetPlaybook(ports, args);
+      case "get_my_projects":
+        return handleGetMyProjects(ports, reg, args);
+      case "save_my_project":
+        return handleSaveMyProject(ports, reg, args);
       default:
         throw new McpToolError("INTERNAL_ERROR", undefined, undefined, `Unhandled tool: ${name}`);
     }

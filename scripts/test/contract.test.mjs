@@ -161,6 +161,25 @@ test('every tool can answer with the general internal error', () => {
   assert.equal(json(join(ROOT, 'tools', 'messages.json')).errors.INTERNAL_ERROR.retryable, true);
 });
 
+test('contract 1.3.0 defines data-month leaderboard issues, optional related_brief, and the four playbook/project tools', () => {
+  const tools = builtTools();
+  assert.match(tools.search_leaderboard.inputSchema.properties.issue.description, /data month/i);
+  assert.doesNotMatch(tools.search_leaderboard.inputSchema.properties.issue.description, /publication month/i);
+
+  const kbOut = tools.get_site_knowledge_base.outputSchema;
+  assert.ok('related_brief' in kbOut.properties, 'get_site_knowledge_base has optional related_brief');
+  assert.ok(!kbOut.required.includes('related_brief'), 'related_brief must stay optional');
+
+  assert.equal(tools.search_playbooks.annotations.readOnlyHint, true);
+  assert.equal(tools.get_playbook.annotations.readOnlyHint, true);
+  assert.equal(tools.get_my_projects.annotations.readOnlyHint, true);
+  assert.equal(tools.save_my_project.annotations.readOnlyHint, false);
+  assert.equal(tools.save_my_project.annotations.destructiveHint, false);
+
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  assert.ok(contract.errors.some((e) => e.code === 'PROJECT_FROZEN'));
+});
+
 test('the manifest lists the hash of every contract file', () => {
   const manifest = json(join(ROOT, 'contract', 'manifest.json'));
   assert.ok(Object.keys(manifest.files).length >= 4);

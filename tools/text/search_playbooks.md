@@ -1,0 +1,83 @@
+# search_playbooks
+
+## Title
+
+Search growth playbooks
+
+## Description
+
+Search Quiet Winners growth playbooks matching a product pitch, stage, budget tier, growth engine, or saved project context. Read-only and spends no credits.
+
+Use this tool when the user asks which growth tactics fit their product, wants alternatives to a channel they ruled out, or needs compact candidate playbooks before reading one in full with `get_playbook`. Pass `project_id` to match against a saved project, or pass `context_override` when live workspace context or what the user said in this turn is fresher than the saved snapshot.
+
+Returns compact summaries (`playbook_id`, `title`, `summary`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Full hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.
+
+## Parameters
+
+### query
+
+Optional plain-language description of the product, audience, or growth goal to match playbooks against.
+
+### context_override
+
+Optional live product context that temporarily overrides the saved project snapshot for this call without modifying saved project memory.
+
+### context_override.pitch
+
+Optional one- or two-sentence summary of the product and target users.
+
+### context_override.stage
+
+Optional product lifecycle stage: `exploring`, `pre_launch`, `launched`, or `scaling`.
+
+### context_override.markets
+
+Optional list of two-letter ISO country codes (such as US or GB) for target markets.
+
+### context_override.languages
+
+Optional list of BCP 47 language tags (such as en or es) for target languages.
+
+### context_override.budget_tier
+
+Optional marketing budget tier: `bootstrapped`, `low`, `medium`, or `high`.
+
+### context_override.channels
+
+Optional list of acquisition channels already active or available (such as seo, newsletter, or reddit).
+
+### context_override.exclusions
+
+Optional structured constraints describing models, channels, or site types to exclude from recommendations.
+
+### context_override.exclusions.business_models
+
+Optional list of business models to rule out (such as enterprise sales or hardware).
+
+### context_override.exclusions.channels
+
+Optional list of marketing channels to rule out (such as paid ads or cold email).
+
+### context_override.exclusions.site_types
+
+Optional list of site or product categories to exclude (such as mobile apps or marketplaces).
+
+### context_override.exclusions.notes
+
+Optional short plain-language exclusion notes for constraints not covered by the lists above.
+
+### category
+
+Optional site category filter to narrow matching playbooks.
+
+### growth_engine
+
+Optional growth-engine filter (such as seo, paid, or social) to narrow matching playbooks.
+
+### stage
+
+Optional product stage filter: `exploring`, `pre_launch`, `launched`, or `scaling`.
+
+### budget_tier
+
+Optional budget tier filter: `bootstrapped`, `low`, `medium`, or `high`.
