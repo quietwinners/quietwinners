@@ -25,7 +25,7 @@ This unit covers two `@deep`-only browser-testing questions: `hands_on.core_flow
   3. Prepare realistic, representative test input (clean synthetic data, never private user data) and define upfront what counts as a "first usable result" (for example, downloading a formatted PDF invoice, generating a runnable export, or publishing a working preview).
   4. Run **one** core flow by default. If the first attempt fails because of a fixable test mistake on your side (wrong input format, task scoped too broadly), fix the input and retry once.
   5. While walking the flow, note exact signup/onboarding friction, free-tier quotas, and the precise click where any paywall or upgrade modal appears; these observations also support `pricing.free_boundary`, `product.core`, and `conversion.path`.
-  6. Submit the walkthrough via `record_findings` using an evidence entry with `kind: "observation"`, `url` (`http://` or `https://`, main entry or final public page URL), and `steps` (up to 12 concise step strings, max 300 chars each). Set `screenshot: true` only on public pages you want the server to capture.
+  6. Submit the walkthrough via `record_findings` using an evidence entry with `kind: "observation"`, `url` (`http://` or `https://`, main entry or final public page URL), and `steps` (up to 12 concise step strings, max 300 chars each). Set `screenshot: true` only on public pages you want the server to capture; each new screenshot costs credits.
 - **Required sources**: `browser_test`.
 - **Status**:
   - `supported` (`claim_type: "verified"`): the core flow completed and produced (or clearly failed to produce due to product behavior) a first usable result.

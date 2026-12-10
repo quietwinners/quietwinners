@@ -1,7 +1,7 @@
 {
   "name": "record_findings",
   "caller": "worker",
-  "spends_credits": false,
+  "spends_credits": true,
   "slow": true,
   "always_load": false,
   "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true },
@@ -142,7 +142,8 @@
           },
           "required": ["question", "items"]
         }
-      }
+      },
+      "charged_credits": { "$ref": "#/$defs/credits" }
     },
     "required": ["plan_id", "assignment_id", "evidence", "findings", "progress"]
   },

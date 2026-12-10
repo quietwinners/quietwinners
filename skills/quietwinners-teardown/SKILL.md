@@ -51,6 +51,7 @@ Follow these steps in order, and follow `next` hints in tool responses.
    - If `ACTIVE_PLAN_EXISTS` is in `notices` (or `next` says `RESUME_ACTIVE_PLAN`), resume the active plan with `get_site_knowledge_base` instead of confirming a new quote.
    - If `official_report.purchased` is `true`, suggest reading it first with `get_teardown_report`; the quote already reuses its findings (chart data is still fetched and charged). If `official_report.exists` is `true` and `purchased` is `false`, mention it and quote its `price_credits`.
 2. **Ask**: in one message, state the chosen `mode` (or `focus`), what it delivers, exact `quote.credits` and `quote.balance_credits` verbatim, and rough host AI usage from `host_effort` (`tokens_low`-`tokens_high`, a rough estimate of cumulative host AI input context tokens read across turns — mostly prompt-cached reads, separate from Quiet Winners credits, and varying by client).
+   - The quote covers screenshots taken after confirming; research screenshots and quote checks are charged as used (`usage_charges`).
    - If `quote.enough_balance` is `false`, tell the user their balance is too low before asking to confirm: offer a narrower scope or lower `max_credits`, and share `top_up_url` and `plans_url` from the `ADD_CREDITS` hint.
    - If `quote.credits` is `0` (`CONFIRM_FREE_PLAN`), confirm directly without asking.
    - If the user wants a lower cap, re-call `plan_teardown` with `max_credits` inside `quote.max_credits_min` to `quote.max_credits_max`.

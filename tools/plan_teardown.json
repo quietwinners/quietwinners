@@ -78,6 +78,21 @@
         }
       },
       "agent_triggered_sources": { "type": "array", "items": { "$ref": "#/$defs/agent_source" } },
+      "usage_charges": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "kind": { "type": "string", "enum": ["site_screenshots", "evidence_screenshots", "quote_check_fetches"] },
+            "credits_per_item": { "$ref": "#/$defs/credits" },
+            "quote_items": { "type": "integer", "minimum": 0 },
+            "credits": { "$ref": "#/$defs/credits" },
+            "max_items": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["kind", "credits_per_item", "quote_items", "credits", "max_items"],
+          "additionalProperties": false
+        }
+      },
       "judgments": {
         "type": "array",
         "items": {

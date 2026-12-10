@@ -1,6 +1,6 @@
 {
-  "interface_version": "1.1.0",
-  "registry_version": "1.1.0",
+  "interface_version": "1.2.0",
+  "registry_version": "1.2.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -1911,7 +1911,7 @@
       "definition": {
         "name": "plan_teardown",
         "title": "Plan and quote a site teardown",
-        "description": "For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners website teardown, returning a signed `plan_token`. Read-only: creates no plan and reserves or spends no credits.\n\nUse this tool when the user asks to tear down a site, learn how it grew or makes money, or decide whether to build something like it. Do not use it for a standalone traffic or domain-age check (`lookup_site_traffic`), to read an existing official report (`get_teardown_report`), or when the user wants Quiet Winners to run a hosted teardown (`request_hosted_teardown`).\n\nReturns `scope` (questions to research vs. findings reused from the site's knowledge base, which holds your own earlier findings, leaderboard facts, and the official report's findings once you own it; plus `hands_on` status), `assignments_preview` (preview only; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (collected after confirm; do not query manually), `agent_triggered_sources` (paid sources queried via `query_data_source`), `judgments`, `quote`, `host_effort` (`questions` plus `tokens_low`-`tokens_high`: rough cumulative host input tokens across turns, mostly prompt-cached reads, separate from credits), `official_report`, and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`).\n\nShare `quote.credits` and `quote.balance_credits` verbatim with the user; call `confirm_teardown_plan` with `plan_token` only after approval (confirm directly without asking if `quote.credits` is 0). If `official_report.purchased` is true, suggest reading it first; the quote already reflects owning it, because the plan reuses the report's findings. Data that draws this teardown's charts (traffic, search, ads, app stores) is still fetched and charged. If `quote.enough_balance` is false, follow `ADD_CREDITS` and share its links.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host\":{\"browser\":false,\"subagents\":false}}\n{\"site\":\"example.com\",\"mode\":\"full\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n```",
+        "description": "For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners website teardown, returning a signed `plan_token`. Read-only: creates no plan and reserves or spends no credits.\n\nUse this tool when the user asks to tear down a site, learn how it grew or makes money, or decide whether to build something like it. Do not use it for a standalone traffic or domain-age check (`lookup_site_traffic`), to read an existing official report (`get_teardown_report`), or when the user wants Quiet Winners to run a hosted teardown (`request_hosted_teardown`).\n\nReturns `scope` (questions to research vs. findings reused from the knowledge base: yours, leaderboard facts, and an owned official report's; plus `hands_on` status), `assignments_preview` (preview only; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (collected after confirm; do not query manually), `agent_triggered_sources` (paid sources queried via `query_data_source`), `usage_charges` (server work billed as used, with per-plan `max_items`: `site_screenshots` taken after confirming are in the quote; `evidence_screenshots` and `quote_check_fetches` from `record_findings` are not), `judgments`, `quote`, `host_effort` (`questions` plus `tokens_low`-`tokens_high`: rough cumulative host input tokens across turns, mostly prompt-cached reads, separate from credits), `official_report`, and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`).\n\nShare `quote.credits` and `quote.balance_credits` verbatim with the user; call `confirm_teardown_plan` with `plan_token` only after approval (confirm directly without asking if `quote.credits` is 0). If `official_report.purchased` is true, suggest reading it first; the quote already reuses its findings, while chart data (traffic, search, ads, app stores) is still fetched and charged. If `quote.enough_balance` is false, share the `ADD_CREDITS` links.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host\":{\"browser\":false,\"subagents\":false}}\n{\"site\":\"example.com\",\"mode\":\"full\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -2184,6 +2184,46 @@
                   "needs",
                   "quote_items"
                 ]
+              }
+            },
+            "usage_charges": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "site_screenshots",
+                      "evidence_screenshots",
+                      "quote_check_fetches"
+                    ]
+                  },
+                  "credits_per_item": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "quote_items": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "credits": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "max_items": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "kind",
+                  "credits_per_item",
+                  "quote_items",
+                  "credits",
+                  "max_items"
+                ],
+                "additionalProperties": false
               }
             },
             "judgments": {
@@ -3573,7 +3613,7 @@
       "definition": {
         "name": "record_findings",
         "title": "Record evidence and findings",
-        "description": "For research subagents (or main agent working directly or recording host-run judgments): batch-record evidence and findings in your private Quiet Winners knowledge base. Spends no credits; fetches public URLs to verify quotes; slow calls return `pending` with `task_id` for `get_task_result`.\n\n**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence before citing (or inline via `ref`). Each call takes up to 40 evidence items and 25 findings; split bigger batches across calls. Every finding needs a `statement` (up to 300 characters), and each sub-item `answer` can run to 500 characters. Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).\n\nEvidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"evidence\":[{\"ref\":\"q1\",\"kind\":\"quote\",\"url\":\"https://example.com/pricing\",\"quote\":\"Pro starts at $19/mo\"}],\"findings\":[{\"finding_id\":\"f1\",\"question\":\"pricing.plans\",\"level\":\"quick\",\"status\":\"supported\",\"claim_type\":\"verified\",\"value\":[{\"plan\":\"Pro\",\"price\":19,\"currency\":\"USD\",\"period\":\"month\"}],\"statement\":\"Paid plans start at $19/month.\",\"evidence\":[\"q1\"]}]}\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"findings\":[{\"finding_id\":\"f2\",\"question\":\"usage.retention_outcome\",\"level\":\"deep\",\"status\":\"not_found\",\"statement\":\"No public retention data found.\",\"search_scope\":{\"source_types\":[\"community\",\"review_sites\",\"our_data\"],\"queries\":[\"example.com churn\"]}}]}\n```",
+        "description": "For research subagents (or main agent working directly or recording host-run judgments): batch-record evidence and findings in your private Quiet Winners knowledge base. Fetches public URLs to verify quotes; charges only new screenshots and paid quote-check fetches (`usage_charges`) within the cap, and past the cap skips the screenshot or stores the quote as `host_quoted_unverified`; slow calls return `pending` with `task_id` for `get_task_result`.\n\n**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence before citing (or inline via `ref`). Per call: up to 40 evidence items and 25 findings (split bigger batches); every finding needs a `statement` (300 characters max); sub-item answers run to 500 characters. Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).\n\nEvidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress`, `suggested_queries` for `query_data_source`, and `charged_credits` for this call.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"evidence\":[{\"ref\":\"q1\",\"kind\":\"quote\",\"url\":\"https://example.com/pricing\",\"quote\":\"Pro starts at $19/mo\"}],\"findings\":[{\"finding_id\":\"f1\",\"question\":\"pricing.plans\",\"level\":\"quick\",\"status\":\"supported\",\"claim_type\":\"verified\",\"value\":[{\"plan\":\"Pro\",\"price\":19,\"currency\":\"USD\",\"period\":\"month\"}],\"statement\":\"Paid plans start at $19/month.\",\"evidence\":[\"q1\"]}]}\n{\"plan_id\":\"plan_123\",\"assignment_id\":\"asgn_1\",\"findings\":[{\"finding_id\":\"f2\",\"question\":\"usage.retention_outcome\",\"level\":\"deep\",\"status\":\"not_found\",\"statement\":\"No public retention data found.\",\"search_scope\":{\"source_types\":[\"community\",\"review_sites\",\"our_data\"],\"queries\":[\"example.com churn\"]}}]}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -3632,7 +3672,7 @@
                     }
                   },
                   "screenshot": {
-                    "description": "Set to true only when the report should show this public page as an image; the server stores the capture as evidence. Most quotes need no screenshot, and repeated requests for the same page reuse the earlier capture. Do not upload local images.",
+                    "description": "Set to true only when the report should show this public page as an image; the server stores the capture as evidence and charges for each new capture. Most quotes need no screenshot, and repeated requests for the same page reuse the earlier capture at no charge. Do not upload local images.",
                     "type": "boolean",
                     "default": false
                   }
@@ -4190,6 +4230,10 @@
                       "items"
                     ]
                   }
+                },
+                "charged_credits": {
+                  "type": "number",
+                  "minimum": 0
                 }
               },
               "required": [
@@ -4262,7 +4306,7 @@
       },
       "contract": {
         "caller": "worker",
-        "spends_credits": false,
+        "spends_credits": true,
         "slow": true,
         "errors": [
           "INVALID_ARGUMENTS",
@@ -5309,7 +5353,7 @@
       "definition": {
         "name": "save_teardown_report",
         "title": "Validate or save a teardown report",
-        "description": "For the main agent or writing subagent (not research subagents): validate or save a draft to private Quiet Winners My Teardowns. Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan; record findings and judgments first. Unaccepted plans cannot save (`PLAN_CLOSED`); other states (including completed) can.\n\nFour passes: (1) `dry_run` true with `figures` only to check refs and read `shows`; (2) `dry_run` true with `one_pager` only to check its combined length before drafting chapters; (3) full `dry_run` true to fix `errors` and review `warnings`; (4) `dry_run` false to save and get `url`. Note unfillable gaps (failed auto-data, unrunnable judgments, admission gaps) in reader terms where needed and save; they stay in `coverage.missing` and `warnings`. Use `record_findings` for research.\n\nNo raw numbers in cells: numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take `f:` or `b:` `ref` (plus positive `value` constants on `calc` rows; lists go in `refs`). Evidence ids (e12) in cells quote in `table`, `bull_bear`, or `probe_log`; `text` is for labels. Verify prose numbers yourself (not server-checked). Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`) cap `one_pager`, subtitles, and headings; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x the soft limit. Reuse `idempotency_key` on retries.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":true,\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Search drives most visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":false,\"language\":\"en\",\"one_pager\":{\"headline\":\"Template SEO drives self-serve growth.\",\"why_it_grew\":\"Landing pages capture search demand [e4, e7].\",\"channels\":\"Organic search leads; paid ads are minor [e5, e8].\",\"revenue\":\"Estimated from traffic and pricing [e3, e9].\",\"time_to_build\":\"A few weeks for a paid MVP [e10].\",\"main_risk\":\"Reliance on search rankings [e5, e11].\"}}\n```",
+        "description": "For the main agent or writing subagent (not research subagents): validate or save a draft to private Quiet Winners My Teardowns. Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan; record findings and judgments first. Unaccepted plans cannot save (`PLAN_CLOSED`); other states (including completed) can.\n\nFour passes: (1) `dry_run` true with `figures` only to check refs and read `shows`; (2) `one_pager`-only `dry_run` to check its length; (3) full `dry_run` true to fix `errors` and review `warnings`; (4) `dry_run` false to save and get `url`. Note unfillable gaps (failed auto-data, unrunnable judgments, admission gaps) in reader terms where needed and save; they stay in `coverage.missing` and `warnings`. Use `record_findings` for research.\n\nNo raw numbers in cells: numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take `f:` or `b:` `ref` (plus positive `value` constants on `calc` rows; lists go in `refs`). Evidence ids (e12) in cells quote in `table`, `bull_bear`, or `probe_log`; `text` is for labels. Verify prose numbers yourself (not server-checked). Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`) cap `one_pager`, subtitles, and headings; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x the soft limit. Reuse `idempotency_key` on retries.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":true,\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Search drives most visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":false,\"language\":\"en\",\"one_pager\":{\"headline\":\"Template SEO drives self-serve growth.\",\"why_it_grew\":\"Landing pages capture search demand [e4, e7].\",\"channels\":\"Organic search leads; paid ads are minor [e5, e8].\",\"revenue\":\"Estimated from traffic and pricing [e3, e9].\",\"time_to_build\":\"A few weeks for a paid MVP [e10].\",\"main_risk\":\"Reliance on search rankings [e5, e11].\"}}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {

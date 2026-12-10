@@ -6,11 +6,11 @@ Record evidence and findings
 
 ## Description
 
-For research subagents (or main agent working directly or recording host-run judgments): batch-record evidence and findings in your private Quiet Winners knowledge base. Spends no credits; fetches public URLs to verify quotes; slow calls return `pending` with `task_id` for `get_task_result`.
+For research subagents (or main agent working directly or recording host-run judgments): batch-record evidence and findings in your private Quiet Winners knowledge base. Fetches public URLs to verify quotes; charges only new screenshots and paid quote-check fetches (`usage_charges`) within the cap, and past the cap skips the screenshot or stores the quote as `host_quoted_unverified`; slow calls return `pending` with `task_id` for `get_task_result`.
 
-**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence before citing (or inline via `ref`). Each call takes up to 40 evidence items and 25 findings; split bigger batches across calls. Every finding needs a `statement` (up to 300 characters), and each sub-item `answer` can run to 500 characters. Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
+**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence before citing (or inline via `ref`). Per call: up to 40 evidence items and 25 findings (split bigger batches); every finding needs a `statement` (300 characters max); sub-item answers run to 500 characters. Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
-Evidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
+Evidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress`, `suggested_queries` for `query_data_source`, and `charged_credits` for this call.
 
 Examples:
 ```json
@@ -50,7 +50,7 @@ Ordered steps taken and outcomes observed during a hands-on browser test. Requir
 
 ### evidence[].screenshot
 
-Set to true only when the report should show this public page as an image; the server stores the capture as evidence. Most quotes need no screenshot, and repeated requests for the same page reuse the earlier capture. Do not upload local images.
+Set to true only when the report should show this public page as an image; the server stores the capture as evidence and charges for each new capture. Most quotes need no screenshot, and repeated requests for the same page reuse the earlier capture at no charge. Do not upload local images.
 
 ### findings
 
