@@ -1,0 +1,211 @@
+// Shared HTTP transport, Retry-After handling, and error formatting for optional BYOK adapters.
+import type { OfficialByokProviderId, ProviderFetchOutcome } from "@quietwinners/core";
+
+import { parseRetryAfterSeconds } from "../remote/client.js";
+
+export type ProviderErrorOutcome = Extract<ProviderFetchOutcome, { status: "error" }>;
+
+export interface ByokAdapterOptions {
+  apiKey?: string | null;
+  enabled?: boolean;
+  baseUrl?: string;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  now?: () => Date;
+}
+
+export interface ByokRequestContext {
+  providerId: OfficialByokProviderId;
+  displayName: string;
+  envVarName: string;
+  fetchImpl: typeof fetch;
+  timeoutMs: number;
+  now: () => Date;
+}
+
+export type ByokHttpResult =
+  | { ok: true; status: number; text: string; headers: Headers }
+  | { ok: false; outcome: ProviderErrorOutcome };
+
+export function makeByokError(
+  providerId: OfficialByokProviderId,
+  code: string,
+  retryable: boolean,
+  message: string,
+  retryAfterSeconds?: number,
+): ProviderErrorOutcome {
+  return {
+    status: "error",
+    providerId,
+    tier: "byok",
+    code,
+    retryable,
+    message,
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+  };
+}
+
+export async function performByokHttpRequest(
+  ctx: ByokRequestContext,
+  url: string,
+  init: RequestInit = {},
+): Promise<ByokHttpResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ctx.timeoutMs);
+  try {
+    const res = await ctx.fetchImpl(url, {
+      ...init,
+      signal: controller.signal,
+    });
+    const text = await res.text();
+
+    if (res.status === 401) {
+      return {
+        ok: false,
+        outcome: makeByokError(
+          ctx.providerId,
+          "AUTH_INVALID",
+          false,
+          `${ctx.displayName} rejected your API key (HTTP 401). Check ${ctx.envVarName} or ~/.quietwinners/providers.json, or connect Quiet Winners Cloud with \`quietwinners login\`.`,
+        ),
+      };
+    }
+
+    if (res.status === 403) {
+      return {
+        ok: false,
+        outcome: makeByokError(
+          ctx.providerId,
+          "AUTH_FORBIDDEN",
+          false,
+          `${ctx.displayName} denied access to this endpoint (HTTP 403). Verify your ${ctx.displayName} plan permissions or remove the per-question override in ~/.quietwinners/providers.json.`,
+        ),
+      };
+    }
+
+    if (res.status === 429) {
+      const retryAfterSeconds = parseRetryAfterSeconds(res.headers.get("retry-after"), ctx.now());
+      const waitNote =
+        retryAfterSeconds !== null
+          ? `Retry after ${retryAfterSeconds} second${retryAfterSeconds === 1 ? "" : "s"}.`
+          : "Wait before retrying.";
+      return {
+        ok: false,
+        outcome: makeByokError(
+          ctx.providerId,
+          "RATE_LIMITED",
+          true,
+          `${ctx.displayName} rate limit exceeded (HTTP 429). ${waitNote} No other paid provider was called automatically.`,
+          retryAfterSeconds ?? undefined,
+        ),
+      };
+    }
+
+    if (res.status >= 500 && res.status <= 599) {
+      return {
+        ok: false,
+        outcome: makeByokError(
+          ctx.providerId,
+          "UPSTREAM_ERROR",
+          true,
+          `${ctx.displayName} returned HTTP ${res.status}. Try again later or switch providers explicitly in ~/.quietwinners/providers.json.`,
+        ),
+      };
+    }
+
+    if (res.status < 200 || res.status >= 300) {
+      return {
+        ok: false,
+        outcome: makeByokError(
+          ctx.providerId,
+          "UPSTREAM_ERROR",
+          false,
+          `${ctx.displayName} returned HTTP ${res.status}. Check request parameters or provider settings.`,
+        ),
+      };
+    }
+
+    return { ok: true, status: res.status, text, headers: res.headers };
+  } catch (error) {
+    const isTimeout = error instanceof Error && error.name === "AbortError";
+    const rawMsg = error instanceof Error ? error.message : String(error);
+    const safeMsg = rawMsg.replace(/([?&](?:api_key|key)=)[^&\s]+/gi, "$1[REDACTED]");
+    return {
+      ok: false,
+      outcome: makeByokError(
+        ctx.providerId,
+        isTimeout ? "TIMEOUT" : "NETWORK_ERROR",
+        true,
+        `${ctx.displayName} request failed: ${safeMsg}`,
+      ),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function parseByokJsonObject(
+  providerId: OfficialByokProviderId,
+  displayName: string,
+  text: string,
+): { ok: true; data: Record<string, unknown> } | { ok: false; outcome: ProviderErrorOutcome } {
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return {
+        ok: false,
+        outcome: makeByokError(
+          providerId,
+          "MALFORMED_RESPONSE",
+          false,
+          `${displayName} returned a JSON value that is not an object.`,
+        ),
+      };
+    }
+    return { ok: true, data: parsed as Record<string, unknown> };
+  } catch {
+    return {
+      ok: false,
+      outcome: makeByokError(
+        providerId,
+        "MALFORMED_RESPONSE",
+        false,
+        `${displayName} returned a non-JSON response body.`,
+      ),
+    };
+  }
+}
+
+export function normalizeDomainParam(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/.*$/, "")
+    .replace(/^www\./, "");
+}
+
+export function isBrandedKeyword(keyword: string, host: string): boolean {
+  const brand = normalizeDomainParam(host).split(".")[0] ?? "";
+  if (brand.length < 3) return false;
+  return keyword.toLowerCase().includes(brand);
+}
+
+/** Returns YYYY-MM range covering the last 3 completed calendar months for deterministic API queries. */
+export function recentCompletedMonthRange(now: Date): {
+  startMonth: string;
+  endMonth: string;
+  snapshotDate: string;
+} {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth(); // 0-indexed
+  const endDate = new Date(Date.UTC(year, month - 1, 1));
+  const startDate = new Date(Date.UTC(year, month - 3, 1));
+  const fmtMonth = (d: Date) =>
+    `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  return {
+    startMonth: fmtMonth(startDate),
+    endMonth: fmtMonth(endDate),
+    snapshotDate: now.toISOString().slice(0, 10),
+  };
+}

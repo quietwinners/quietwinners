@@ -193,6 +193,122 @@ function makeObservation(
   };
 }
 
+export interface LlmsTxtSummary {
+  url: string;
+  title: string | null;
+  summary: string | null;
+  links: string[];
+}
+
+const PAYMENT_PROCESSOR_SIGNATURES: ReadonlyArray<{ name: string; markers: readonly string[] }> = [
+  {
+    name: "Stripe",
+    markers: ["js.stripe.com", "checkout.stripe.com", "buy.stripe.com", "billing.stripe.com"],
+  },
+  {
+    name: "Paddle",
+    markers: [
+      "cdn.paddle.com",
+      "paddle.js",
+      "checkout.paddle.com",
+      "buy.paddle.com",
+      "paddle.initialize",
+    ],
+  },
+  {
+    name: "Lemon Squeezy",
+    markers: ["lemonsqueezy.com", "assets.lemonsqueezy.com/lemon.js", "createlemonsqueezy"],
+  },
+  {
+    name: "PayPal",
+    markers: ["paypal.com/sdk/js", "paypalobjects.com"],
+  },
+  {
+    name: "Braintree",
+    markers: ["js.braintreegateway.com"],
+  },
+  {
+    name: "Gumroad",
+    markers: ["gumroad.com/js/gumroad.js", "gumroad.com/l/"],
+  },
+  {
+    name: "Chargebee",
+    markers: ["js.chargebee.com"],
+  },
+  {
+    name: "Polar",
+    markers: ["polar.sh/checkout", "api.polar.sh"],
+  },
+  {
+    name: "FastSpring",
+    markers: ["sbl.onfastspring.com"],
+  },
+];
+
+/** Extracts lightweight payment-processor fingerprint hints from public page HTML. */
+export function detectPaymentProcessors(html: string): string[] {
+  const lower = html.toLowerCase();
+  const matched: string[] = [];
+  for (const sig of PAYMENT_PROCESSOR_SIGNATURES) {
+    if (sig.markers.some((marker) => lower.includes(marker))) {
+      matched.push(sig.name);
+    }
+  }
+  return matched;
+}
+
+/** Parses a public /llms.txt document (linear scan, rejects HTML error pages). */
+export function parseLlmsTxt(raw: string, url: string): LlmsTxtSummary | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const head = trimmed.slice(0, 256).toLowerCase();
+  if (head.startsWith("<!doctype html") || head.startsWith("<html") || head.includes("<body")) {
+    return null;
+  }
+
+  let title: string | null = null;
+  let summary: string | null = null;
+  const links: string[] = [];
+  const seenLinks = new Set<string>();
+
+  for (const rawLine of trimmed.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (!title && line.startsWith("# ")) {
+      const candidate = normalizeText(line.slice(2));
+      if (candidate) title = candidate;
+      continue;
+    }
+    if (!summary && line.startsWith("> ")) {
+      const candidate = normalizeText(line.slice(2));
+      if (candidate) summary = candidate;
+      continue;
+    }
+    // Extract markdown links: [label](https://...)
+    let cursor = 0;
+    while (cursor < line.length && links.length < 25) {
+      const openParen = line.indexOf("](", cursor);
+      if (openParen < 0) break;
+      const closeParen = line.indexOf(")", openParen + 2);
+      if (closeParen < 0) break;
+      const href = line.slice(openParen + 2, closeParen).trim().split(/\s+/)[0] ?? "";
+      if (href.startsWith("http://") || href.startsWith("https://")) {
+        if (!seenLinks.has(href)) {
+          seenLinks.add(href);
+          links.push(href);
+        }
+      }
+      cursor = closeParen + 1;
+    }
+  }
+
+  if (!title && !summary && links.length === 0) {
+    summary = normalizeText(trimmed.slice(0, 240)) || null;
+  }
+
+  return { url, title, summary, links };
+}
+
 export function detectStack(headers: Headers, html: string): Array<{ category: string; name: string }> {
   const found = new Map<string, { category: string; name: string }>();
   const add = (category: string, name: string) => {
@@ -225,9 +341,9 @@ export function detectStack(headers: Headers, html: string): Array<{ category: s
     add("cms", "Framer");
   }
   if (html.includes("ghost-portal") || generatorMeta.includes("ghost")) add("cms", "Ghost");
-  if (html.includes("js.stripe.com") || html.includes("checkout.stripe.com")) add("payments", "Stripe");
-  if (html.includes("cdn.paddle.com") || html.includes("paddle.js")) add("payments", "Paddle");
-  if (html.includes("lemonsqueezy.com")) add("payments", "Lemon Squeezy");
+  for (const processor of detectPaymentProcessors(html)) {
+    add("payments", processor);
+  }
   if (html.includes("googletagmanager.com/gtag") || html.includes("google-analytics.com")) {
     add("analytics", "Google Analytics");
   }
@@ -475,6 +591,23 @@ export class LocalDataFetcher implements DataFetcherPort {
     };
   }
 
+  async fetchLlmsTxt(host: string): Promise<LlmsTxtSummary | null> {
+    const base = this.siteBaseUrl(host).replace(/\/+$/, "");
+    const targetUrl = `${base}/llms.txt`;
+    try {
+      const res = await safeFetch(targetUrl, {
+        timeoutMs: 5_000,
+        maxBytes: 128 * 1024,
+        headers: { accept: "text/plain, text/markdown;q=0.9, */*;q=0.1" },
+        ...this.fetchOptions,
+      });
+      if (res.status < 200 || res.status >= 300) return null;
+      return parseLlmsTxt(res.text, res.url);
+    } catch {
+      return null;
+    }
+  }
+
   async precheck(site: NormalizedSite): Promise<{ verdict: "pass" | "unreachable" | "restricted" }> {
     const first = await this.fetchHomepage(site.host);
     if (first.ok) return { verdict: "pass" };
@@ -538,27 +671,44 @@ export class LocalDataFetcher implements DataFetcherPort {
     }
 
     if (qSet.has("admission.identity")) {
+      const llms = home.ok ? await this.fetchLlmsTxt(site.host) : null;
       const parts = [
         `Canonical host: ${home.finalHost}`,
         home.ogSiteName ? `Brand: ${home.ogSiteName}` : null,
         home.title ? `Title: ${home.title}` : null,
         home.description ? `Summary: ${home.description}` : null,
+        llms
+          ? `llms.txt: ${llms.summary ?? llms.title ?? "present"} (${llms.links.length} links)`
+          : null,
       ].filter(Boolean);
       const summary = parts.join(" | ") || `Public website at ${home.url}`;
+      const evidence: NewEvidenceInput[] = [
+        makeObservation(
+          home.url,
+          "Homepage metadata",
+          [`Read <title>, meta description, and OpenGraph tags from ${home.url}.`],
+          asOf,
+        ),
+      ];
+      if (llms) {
+        evidence.push(
+          makeObservation(
+            llms.url,
+            "Public llms.txt",
+            [
+              `Fetched ${llms.url}${llms.title ? ` (heading: "${llms.title}")` : ""} with ${llms.links.length} documented link(s).`,
+            ],
+            asOf,
+          ),
+        );
+      }
       items.push({
         question: "admission.identity",
         status: "ok",
         value: summary,
         statement: summary,
         asOf,
-        evidence: [
-          makeObservation(
-            home.url,
-            "Homepage metadata",
-            [`Read <title>, meta description, and OpenGraph tags from ${home.url}.`],
-            asOf,
-          ),
-        ],
+        evidence,
       });
     }
 

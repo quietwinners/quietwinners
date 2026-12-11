@@ -63,7 +63,49 @@ export interface SqliteSiteResearchOptions {
   viewerOrigin?: string | null;
 }
 
-const SCHEMA_SQL = `
+export type RemoteTaskStatus = "pending" | "done" | "failed" | "expired";
+
+export interface StoredRemoteTask {
+  taskId: string;
+  toolName: string;
+  host: string;
+  questions: string[];
+  status: RemoteTaskStatus;
+  retryAfterSeconds: number | null;
+  result: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RemoteTaskStore {
+  saveRemoteTask(task: StoredRemoteTask): void;
+  getRemoteTask(taskId: string): StoredRemoteTask | null;
+  findResumableRemoteTask(
+    toolName: string,
+    host: string,
+    questions: readonly string[],
+    nowIso?: string,
+    maxAgeHours?: number,
+  ): StoredRemoteTask | null;
+  updateRemoteTask(
+    taskId: string,
+    patch: {
+      status: RemoteTaskStatus;
+      retryAfterSeconds?: number | null;
+      result?: Record<string, unknown> | null;
+      updatedAt?: string;
+    },
+  ): void;
+  expireStaleRemoteTasks(nowIso?: string, maxAgeHours?: number): number;
+}
+
+export interface SqliteMigration {
+  version: number;
+  name: string;
+  sql: string;
+}
+
+const BASELINE_V1_SQL = `
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
@@ -260,7 +302,106 @@ CREATE TABLE IF NOT EXISTS project_logs (
 
 CREATE INDEX IF NOT EXISTS idx_project_logs_project_created
   ON project_logs(project_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS remote_tasks (
+  task_id TEXT PRIMARY KEY,
+  tool_name TEXT NOT NULL,
+  host TEXT NOT NULL,
+  questions_json TEXT NOT NULL,
+  status TEXT NOT NULL,
+  retry_after_seconds INTEGER,
+  result_json TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_remote_tasks_lookup
+  ON remote_tasks(tool_name, host, status, created_at DESC);
 `;
+
+export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
+  {
+    version: 1,
+    name: "baseline_and_remote_tasks",
+    sql: BASELINE_V1_SQL,
+  },
+];
+
+export const LATEST_SCHEMA_VERSION = SQLITE_MIGRATIONS[SQLITE_MIGRATIONS.length - 1]!.version;
+
+export function getSqliteUserVersion(db: DatabaseSync): number {
+  const row = db.prepare("PRAGMA user_version").get() as { user_version?: number } | undefined;
+  return Number(row?.user_version ?? 0);
+}
+
+/**
+ * Applies sequential PRAGMA user_version migrations idempotently inside transactions.
+ * Databases created before versioning (user_version = 0) upgrade smoothly without losing rows.
+ */
+export function runSqliteMigrations(
+  db: DatabaseSync,
+  migrations: readonly SqliteMigration[] = SQLITE_MIGRATIONS,
+): number {
+  const ordered = [...migrations].sort((a, b) => a.version - b.version);
+  for (let i = 0; i < ordered.length; i += 1) {
+    const m = ordered[i]!;
+    if (!Number.isInteger(m.version) || m.version < 1) {
+      throw new Error(`Invalid SQLite migration version: ${String(m.version)}`);
+    }
+    if (i > 0 && m.version <= ordered[i - 1]!.version) {
+      throw new Error(`Duplicate SQLite migration version: ${m.version}`);
+    }
+  }
+
+  const latest = ordered.length ? ordered[ordered.length - 1]!.version : 0;
+  let current = getSqliteUserVersion(db);
+  if (current > latest) {
+    throw new Error(
+      `Local SQLite schema version ${current} is newer than supported version ${latest}. Upgrade the quietwinners CLI.`,
+    );
+  }
+
+  for (const migration of ordered) {
+    if (migration.version <= current) continue;
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(migration.sql);
+      db.exec(`PRAGMA user_version = ${migration.version};`);
+      db.exec("COMMIT");
+      current = migration.version;
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  return current;
+}
+
+function canonicalQuestionsJson(questions: readonly string[]): string {
+  const normalized = [...new Set(questions.map((q) => q.trim()).filter(Boolean))].sort();
+  return JSON.stringify(normalized);
+}
+
+function rowToRemoteTask(row: Record<string, unknown>): StoredRemoteTask {
+  return {
+    taskId: String(row.task_id),
+    toolName: String(row.tool_name),
+    host: String(row.host),
+    questions: parseJson<string[]>(row.questions_json, []),
+    status: String(row.status) as RemoteTaskStatus,
+    retryAfterSeconds:
+      row.retry_after_seconds === null || row.retry_after_seconds === undefined
+        ? null
+        : Number(row.retry_after_seconds),
+    result:
+      row.result_json === null || row.result_json === undefined
+        ? null
+        : parseJson<Record<string, unknown> | null>(row.result_json, null),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
 
 function parseJson<T>(raw: unknown, fallback: T): T {
   if (typeof raw !== "string") return fallback;
@@ -431,7 +572,9 @@ function rowToProjectLog(row: Record<string, unknown>): StoredProjectLog {
   };
 }
 
-export class SqliteSiteResearchStore implements SiteResearchPort, ProjectStorePort {
+export class SqliteSiteResearchStore
+  implements SiteResearchPort, ProjectStorePort, RemoteTaskStore
+{
   readonly storage = "local" as const;
   readonly db: DatabaseSync;
   readonly dbPath: string;
@@ -449,7 +592,11 @@ export class SqliteSiteResearchStore implements SiteResearchPort, ProjectStorePo
     }
     this.db.exec("PRAGMA busy_timeout = 5000;");
     this.db.exec("PRAGMA foreign_keys = ON;");
-    this.db.exec(SCHEMA_SQL);
+    runSqliteMigrations(this.db);
+  }
+
+  getSchemaVersion(): number {
+    return getSqliteUserVersion(this.db);
   }
 
   setViewerOrigin(origin: string | null): void {
@@ -1370,5 +1517,121 @@ export class SqliteSiteResearchStore implements SiteResearchPort, ProjectStorePo
       this.db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  // ---- Persisted remote async tasks (24-hour cross-restart resume) ----
+
+  saveRemoteTask(task: StoredRemoteTask): void {
+    const questionsJson = canonicalQuestionsJson(task.questions);
+    this.db
+      .prepare(
+        `INSERT INTO remote_tasks (
+          task_id, tool_name, host, questions_json, status, retry_after_seconds,
+          result_json, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(task_id) DO UPDATE SET
+          status = excluded.status,
+          retry_after_seconds = excluded.retry_after_seconds,
+          result_json = excluded.result_json,
+          updated_at = excluded.updated_at`,
+      )
+      .run(
+        task.taskId,
+        task.toolName,
+        task.host.toLowerCase(),
+        questionsJson,
+        task.status,
+        task.retryAfterSeconds,
+        task.result ? JSON.stringify(task.result) : null,
+        task.createdAt,
+        task.updatedAt,
+      );
+  }
+
+  getRemoteTask(taskId: string): StoredRemoteTask | null {
+    const row = this.db
+      .prepare("SELECT * FROM remote_tasks WHERE task_id = ?")
+      .get(taskId) as Record<string, unknown> | undefined;
+    return row ? rowToRemoteTask(row) : null;
+  }
+
+  findResumableRemoteTask(
+    toolName: string,
+    host: string,
+    questions: readonly string[],
+    nowIso = new Date().toISOString(),
+    maxAgeHours = 24,
+  ): StoredRemoteTask | null {
+    const questionsJson = canonicalQuestionsJson(questions);
+    const normalizedHost = host.toLowerCase();
+    const row = this.db
+      .prepare(
+        `SELECT * FROM remote_tasks
+         WHERE tool_name = ? AND host = ? AND questions_json = ? AND status = 'pending'
+         ORDER BY created_at DESC LIMIT 1`,
+      )
+      .get(toolName, normalizedHost, questionsJson) as Record<string, unknown> | undefined;
+    if (!row) return null;
+    const task = rowToRemoteTask(row);
+    const createdMs = Date.parse(task.createdAt);
+    const nowMs = Date.parse(nowIso);
+    const maxAgeMs = Math.max(1, maxAgeHours) * 60 * 60 * 1000;
+    if (!Number.isFinite(createdMs) || !Number.isFinite(nowMs) || nowMs - createdMs > maxAgeMs) {
+      this.updateRemoteTask(task.taskId, {
+        status: "expired",
+        updatedAt: nowIso,
+      });
+      return null;
+    }
+    return task;
+  }
+
+  updateRemoteTask(
+    taskId: string,
+    patch: {
+      status: RemoteTaskStatus;
+      retryAfterSeconds?: number | null;
+      result?: Record<string, unknown> | null;
+      updatedAt?: string;
+    },
+  ): void {
+    const current = this.getRemoteTask(taskId);
+    if (!current) return;
+    this.db
+      .prepare(
+        `UPDATE remote_tasks SET
+          status = ?,
+          retry_after_seconds = ?,
+          result_json = ?,
+          updated_at = ?
+         WHERE task_id = ?`,
+      )
+      .run(
+        patch.status,
+        patch.retryAfterSeconds !== undefined ? patch.retryAfterSeconds : current.retryAfterSeconds,
+        patch.result !== undefined
+          ? patch.result
+            ? JSON.stringify(patch.result)
+            : null
+          : current.result
+            ? JSON.stringify(current.result)
+            : null,
+        patch.updatedAt ?? new Date().toISOString(),
+        taskId,
+      );
+  }
+
+  expireStaleRemoteTasks(nowIso = new Date().toISOString(), maxAgeHours = 24): number {
+    const nowMs = Date.parse(nowIso);
+    if (!Number.isFinite(nowMs)) return 0;
+    const cutoffIso = new Date(nowMs - Math.max(1, maxAgeHours) * 60 * 60 * 1000).toISOString();
+    const res = this.db
+      .prepare(
+        `UPDATE remote_tasks
+         SET status = 'expired', updated_at = ?
+         WHERE status = 'pending' AND created_at < ?`,
+      )
+      .run(nowIso, cutoffIso);
+    return Number(res.changes ?? 0);
   }
 }

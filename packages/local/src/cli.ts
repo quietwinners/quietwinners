@@ -19,6 +19,7 @@ import { createLocalRuntime } from "./runtime.js";
 import { startLocalHttpServer } from "./server/http.js";
 import { sanitizeExportFilename } from "./server/security.js";
 import { startStdioMcpServer } from "./server/stdio.js";
+import { formatLocalStatus } from "./status.js";
 import { toRendererTeardown } from "./viewer/adapt.js";
 
 const VERSION = "0.1.0";
@@ -243,13 +244,18 @@ async function runCli(argv: readonly string[]): Promise<number> {
     try {
       const sites = runtime.siteResearch.listSites();
       const teardowns = runtime.siteResearch.listTeardowns();
-      process.stdout.write(`Database: ${runtime.config.dbPath}\n`);
-      process.stdout.write(`Sites: ${sites.length} | Saved teardowns: ${teardowns.length}\n`);
-      if (runtime.remote.isConnected()) {
-        process.stdout.write(`Quiet Winners account: connected (${runtime.config.apiUrl})\n`);
-      } else {
-        process.stdout.write("Quiet Winners account: not connected (offline local mode)\n");
-      }
+      const providersConfig = await runtime.providersConfigStore.read();
+      const providers = await runtime.listProviders();
+      const report = formatLocalStatus({
+        config: runtime.config,
+        schemaVersion: runtime.siteResearch.getSchemaVersion(),
+        sitesCount: sites.length,
+        teardownsCount: teardowns.length,
+        cloudConnected: runtime.remote.isConnected(),
+        providersConfig,
+        providers,
+      });
+      process.stdout.write(report);
       return 0;
     } finally {
       runtime.close();

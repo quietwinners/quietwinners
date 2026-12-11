@@ -84,7 +84,7 @@ Then add the MCP server in your client's settings. Guides for OpenCode, Gemini C
 
 ### Local and self-hosted mode
 
-Run the same Quiet Winners MCP tools locally with your own SQLite site research store, free public sources (homepage metadata, technology fingerprinting, XML sitemap clusters, public RDAP, archive/CT timelines, Hacker News mentions, and public App Store lookup), live verbatim quote verification, a localhost-only web viewer, and standalone offline HTML report export.
+Run the same Quiet Winners MCP tools locally with your own SQLite site research store, free public sources (homepage metadata, `/llms.txt`, technology and payment-processor fingerprinting, XML sitemap clusters, public RDAP, archive/CT timelines, Hacker News mentions, and public App Store lookup), live verbatim quote verification, a localhost-only web viewer, and standalone offline HTML report export.
 
 Requires Node.js 22.13 or later (for built-in `node:sqlite`).
 
@@ -109,8 +109,11 @@ node packages/local/dist/cli.js serve --mcp
 # Export a saved teardown as a single offline HTML file
 node packages/local/dist/cli.js export example.com --out example-teardown.html
 
-# Optional: connect a Quiet Winners account for hosted growth data and leaderboards
+# Recommended for paid data: connect Quiet Winners Cloud with a single token
 node packages/local/dist/cli.js login
+
+# Inspect local storage and provider status (never prints secret keys)
+node packages/local/dist/cli.js status
 ```
 
 Point any stdio-capable MCP client at your local checkout:
@@ -126,7 +129,28 @@ Point any stdio-capable MCP client at your local checkout:
 }
 ```
 
-Local data is stored in `~/.quietwinners/quietwinners.db` (configurable via `QUIETWINNERS_DB` or `--db`). Without a connected Quiet Winners account, paid data queries report as unavailable and server-side judgments are honestly recorded as unjudged.
+Local data is stored in `~/.quietwinners/quietwinners.db` (configurable via `QUIETWINNERS_DB` or `--db`).
+
+#### Data providers in local mode
+
+`query_site_data` routes requests across four provider tiers in order:
+
+1. **Free public sources** (zero keys required): homepage metadata, `/llms.txt`, technology and payment-processor fingerprints, XML sitemap clusters, RDAP, archive/CT timelines, Hacker News mentions, and App Store lookups.
+2. **Quiet Winners Cloud** (recommended single-key default for paid data): run `quietwinners login` or set `QUIETWINNERS_TOKEN` to access Quiet Winners' hosted data service through one token, with automatic slow-task polling and 24-hour local resume in SQLite.
+3. **Optional bring-your-own-key (BYOK) backup adapters**: if you prefer to query third-party vendor APIs directly with your own subscriptions, configure keys via environment variables or `~/.quietwinners/providers.json` (permissions `0600`), with optional per-question `questionOverrides`.
+4. **Custom providers**: register your own `DataSourceProvider` plugins programmatically on the local runtime.
+
+Only unconfigured tiers fall through to the next tier. If a configured provider returns an error (such as an expired token, invalid key, insufficient credits, or a rate limit), the local runtime stops and returns that error with next-step guidance instead of silently spending money on another tier.
+
+| Optional BYOK adapter | Environment variable | Official API docs | Verification status |
+|---|---|---|---|
+| Firecrawl | `FIRECRAWL_API_KEY` | [docs.firecrawl.dev](https://docs.firecrawl.dev/) | Free-tier verifiable |
+| Tavily | `TAVILY_API_KEY` | [docs.tavily.com](https://docs.tavily.com/) | Free-tier verifiable |
+| Similarweb | `SIMILARWEB_API_KEY` | [docs.similarweb.com](https://docs.similarweb.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
+| Ahrefs | `AHREFS_API_KEY` | [docs.ahrefs.com](https://docs.ahrefs.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
+| Semrush | `SEMRUSH_API_KEY` | [developer.semrush.com](https://developer.semrush.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
+
+Without a connected Quiet Winners Cloud account or an optional BYOK key for the requested question, paid data queries report as unconfigured and server-side judgments are honestly recorded as unjudged. See [packages/local/README.md](packages/local/README.md) for provider configuration details.
 
 ### Manual MCP configuration (and ChatGPT)
 

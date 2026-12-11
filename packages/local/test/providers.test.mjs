@@ -1,0 +1,1363 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import {
+  handleMcpMessage,
+  routeProviderFetch,
+  validateToolResult,
+} from "@quietwinners/core";
+import {
+  AhrefsProvider,
+  AUTH_EXPIRED_MESSAGE,
+  createLocalRuntime,
+  detectPaymentProcessors,
+  detectStack,
+  FileProviderConfigStore,
+  FirecrawlProvider,
+  formatLocalStatus,
+  getSqliteUserVersion,
+  LATEST_SCHEMA_VERSION,
+  parseLlmsTxt,
+  parseRetryAfterSeconds,
+  QuietWinnersCloudProvider,
+  RemoteMcpClient,
+  runSqliteMigrations,
+  SemrushProvider,
+  SimilarwebProvider,
+  SQLITE_MIGRATIONS,
+  SqliteSiteResearchStore,
+  TavilyProvider,
+  writeStoredConfig,
+} from "../dist/index.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CLI_PATH = join(HERE, "..", "dist", "cli.js");
+
+function mcpJsonResponse(id, structuredContent) {
+  return new Response(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        structuredContent,
+        content: [{ type: "text", text: JSON.stringify(structuredContent) }],
+      },
+    }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  );
+}
+
+function mcpErrorResponse(id, code, message, data) {
+  return new Response(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({
+              error: {
+                code,
+                retryable: false,
+                message,
+                ...(data ? { data } : {}),
+              },
+            }),
+          },
+        ],
+      },
+    }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  );
+}
+
+async function callChecked(dispatch, name, args) {
+  const reply = await handleMcpMessage(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: args },
+    }),
+    dispatch,
+  );
+  assert.equal(reply.status, 200);
+  const res = reply.body.result;
+  assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
+  const problems = validateToolResult(name, res.structuredContent);
+  assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
+  return res.structuredContent;
+}
+
+async function callExpectError(dispatch, name, args) {
+  const reply = await handleMcpMessage(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: args },
+    }),
+    dispatch,
+  );
+  assert.equal(reply.status, 200);
+  const res = reply.body.result;
+  assert.equal(res.isError, true, `Expected error from ${name}`);
+  return JSON.parse(res.content[0].text).error;
+}
+
+describe("SQLite PRAGMA user_version migrations and remote_tasks persistence", () => {
+  it("upgrades an existing user_version=0 database to v1 without data loss and runs idempotently", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-mig-"));
+    const dbPath = join(tmpDir, "quietwinners.db");
+    try {
+      // Seed a legacy pre-versioned SQLite DB (user_version = 0) with existing rows.
+      const legacy = new DatabaseSync(dbPath);
+      legacy.exec(`
+        CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        INSERT INTO meta (key, value) VALUES ('billing_hmac_secret', 'legacy-secret-hex');
+        CREATE TABLE projects (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          my_domain TEXT,
+          pitch TEXT,
+          stage TEXT,
+          markets_json TEXT NOT NULL,
+          languages_json TEXT NOT NULL,
+          budget_tier TEXT,
+          channels_json TEXT NOT NULL,
+          exclusions_json TEXT NOT NULL,
+          matrix_columns_json TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'active',
+          base_version INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_via TEXT NOT NULL
+        );
+        INSERT INTO projects VALUES (
+          'proj_legacy1', 'Legacy Project', 'legacy.example', 'Legacy pitch', 'launched',
+          '["US"]', '["en"]', 'bootstrapped', '["seo"]', '{}', '[]', 'active', 1,
+          '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', 'local_mcp'
+        );
+      `);
+      assert.equal(getSqliteUserVersion(legacy), 0);
+      legacy.close();
+
+      // Open through SqliteSiteResearchStore: must migrate smoothly to v1.
+      const store = new SqliteSiteResearchStore({ dbPath });
+      try {
+        assert.equal(store.getSchemaVersion(), LATEST_SCHEMA_VERSION);
+        assert.equal(store.getOrCreateSecret("billing_hmac_secret"), "legacy-secret-hex");
+        const proj = await store.getProjectById("proj_legacy1");
+        assert.ok(proj);
+        assert.equal(proj.name, "Legacy Project");
+
+        // Verify remote_tasks table works immediately after upgrade.
+        store.saveRemoteTask({
+          taskId: "task_migrated_1",
+          toolName: "query_site_data",
+          host: "legacy.example",
+          questions: ["traffic.visits"],
+          status: "pending",
+          retryAfterSeconds: 15,
+          result: null,
+          createdAt: "2026-12-11T10:00:00.000Z",
+          updatedAt: "2026-12-11T10:00:00.000Z",
+        });
+        const loaded = store.getRemoteTask("task_migrated_1");
+        assert.ok(loaded);
+        assert.equal(loaded.status, "pending");
+      } finally {
+        store.close();
+      }
+
+      // Re-opening is idempotent and preserves both legacy rows and remote_tasks.
+      const reopened = new SqliteSiteResearchStore({ dbPath });
+      try {
+        assert.equal(reopened.getSchemaVersion(), LATEST_SCHEMA_VERSION);
+        assert.equal((await reopened.getProjectById("proj_legacy1"))?.name, "Legacy Project");
+        assert.equal(reopened.getRemoteTask("task_migrated_1")?.host, "legacy.example");
+
+        // Forward migration to a synthetic v2 applies cleanly and rolls back on SQL failure.
+        const versionAfterV2 = runSqliteMigrations(reopened.db, [
+          ...SQLITE_MIGRATIONS,
+          {
+            version: 2,
+            name: "test_forward_v2",
+            sql: "CREATE TABLE test_v2_marker (id TEXT PRIMARY KEY);",
+          },
+        ]);
+        assert.equal(versionAfterV2, 2);
+        assert.equal(getSqliteUserVersion(reopened.db), 2);
+
+        assert.throws(() =>
+          runSqliteMigrations(reopened.db, [
+            ...SQLITE_MIGRATIONS,
+            {
+              version: 2,
+              name: "test_forward_v2",
+              sql: "CREATE TABLE test_v2_marker (id TEXT PRIMARY KEY);",
+            },
+            {
+              version: 3,
+              name: "broken_v3",
+              sql: "THIS IS INVALID SQL;",
+            },
+          ]),
+        );
+        assert.equal(getSqliteUserVersion(reopened.db), 2);
+      } finally {
+        reopened.close();
+      }
+
+      // Opening a DB whose user_version is newer than supported throws a clear upgrade error.
+      assert.throws(
+        () => new SqliteSiteResearchStore({ dbPath }),
+        /newer than supported version/,
+      );
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Free public sources: llms.txt and payment processor fingerprints", () => {
+  it("parses public /llms.txt, ignores HTML fallbacks, and detects payment processors", async () => {
+    const html = `<!doctype html>
+      <html>
+        <head>
+          <script src="https://js.stripe.com/v3/"></script>
+          <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+          <script src="https://assets.lemonsqueezy.com/lemon.js"></script>
+          <script src="https://www.paypal.com/sdk/js?client-id=demo"></script>
+          <script src="https://js.chargebee.com/v2/chargebee.js"></script>
+          <a href="https://polar.sh/checkout/demo">Checkout</a>
+        </head>
+        <body></body>
+      </html>`;
+    const processors = detectPaymentProcessors(html);
+    assert.deepEqual(processors, [
+      "Stripe",
+      "Paddle",
+      "Lemon Squeezy",
+      "PayPal",
+      "Chargebee",
+      "Polar",
+    ]);
+    const stack = detectStack(new Headers(), html);
+    assert.ok(stack.some((s) => s.category === "payments" && s.name === "Stripe"));
+    assert.ok(stack.some((s) => s.category === "payments" && s.name === "Paddle"));
+    assert.ok(stack.some((s) => s.category === "payments" && s.name === "Lemon Squeezy"));
+
+    assert.equal(parseLlmsTxt("<!DOCTYPE html><html><body>404</body></html>", "https://a.example/llms.txt"), null);
+    const parsedLlms = parseLlmsTxt(
+      "# Acme Docs\n> Lightweight analytics for solo builders.\n\n- [Pricing](https://acme.example/pricing)\n- [API](https://acme.example/api)\n",
+      "https://acme.example/llms.txt",
+    );
+    assert.ok(parsedLlms);
+    assert.equal(parsedLlms.title, "Acme Docs");
+    assert.equal(parsedLlms.summary, "Lightweight analytics for solo builders.");
+    assert.deepEqual(parsedLlms.links, ["https://acme.example/pricing", "https://acme.example/api"]);
+
+    // End-to-end free tier via query_site_data offline (zero keys).
+    const srv = createServer((req, res) => {
+      if (req.url === "/llms.txt") {
+        res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+        res.end("# Acme Analytics\n> Zero-cookie web metrics.\n- [Guide](https://acme.example/guide)\n");
+        return;
+      }
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(
+        `<!doctype html><html><head><title>Acme Analytics</title><script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script></head><body>Hello</body></html>`,
+      );
+    });
+    await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+    const baseUrl = `http://127.0.0.1:${srv.address().port}`;
+    const runtime = createLocalRuntime({
+      dbPath: ":memory:",
+      token: null,
+      fetchOptions: { allowPrivateHosts: true },
+      dataFetcherOptions: {
+        disableExternalApis: true,
+        siteBaseUrl: () => baseUrl,
+      },
+    });
+    try {
+      const out = await callChecked(runtime.dispatch, "query_site_data", {
+        host: "acme.example",
+        questions: ["admission.identity", "stack.fingerprint"],
+      });
+      assert.equal(out.status, "done");
+      assert.equal(out.provider, "free_public");
+      assert.equal(out.charged_credits, 0);
+      const idRes = out.results.find((r) => r.question === "admission.identity");
+      assert.equal(idRes.status, "ok");
+      assert.ok(String(idRes.value).includes("llms.txt: Zero-cookie web metrics."));
+      const stackRes = out.results.find((r) => r.question === "stack.fingerprint");
+      assert.equal(stackRes.status, "ok");
+      assert.ok(stackRes.value.some((s) => s.category === "payments" && s.name === "Paddle"));
+    } finally {
+      runtime.close();
+      await new Promise((r) => srv.close(() => r()));
+    }
+  });
+});
+
+describe("Resilient RemoteMcpClient and QuietWinnersCloudProvider", () => {
+  it("parses Retry-After seconds and HTTP-date values accurately", () => {
+    const fixedNow = new Date("2026-12-11T12:00:00.000Z");
+    assert.equal(parseRetryAfterSeconds("12", fixedNow), 12);
+    assert.equal(parseRetryAfterSeconds("0", fixedNow), 1);
+    assert.equal(parseRetryAfterSeconds("Fri, 11 Dec 2026 12:00:30 GMT", fixedNow), 30);
+    assert.equal(parseRetryAfterSeconds("not-a-date", fixedNow), null);
+    assert.equal(parseRetryAfterSeconds(null, fixedNow), null);
+  });
+
+  it("handles sync cloud responses, persists normalized findings in SQLite, and never retries credit-spending failures", async () => {
+    let calls = 0;
+    const runtime = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "tok-sync",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      remoteFetchImpl: async (_url, init) => {
+        calls += 1;
+        const req = JSON.parse(String(init?.body ?? "{}"));
+        assert.equal(req.params.name, "query_site_data");
+        return mcpJsonResponse(req.id, {
+          status: "done",
+          host: "acme.example",
+          provider: "quietwinners_cloud",
+          charged_credits: 2.4,
+          balance_credits: 47.6,
+          results: [
+            {
+              question: "traffic.visits",
+              status: "ok",
+              charged_credits: 2.4,
+              as_of: "2026-11-30",
+              value: { low: 85000, high: null, unit: "visits_per_month", qualifier: "about" },
+              summary: "About 85,000 monthly visits in 2026-11.",
+              records: [{ month: "2026-11", visits: 85000 }],
+            },
+          ],
+        });
+      },
+    });
+    try {
+      const out = await callChecked(runtime.dispatch, "query_site_data", {
+        host: "acme.example",
+        questions: ["traffic.visits"],
+        max_credits: 5,
+      });
+      assert.equal(out.status, "done");
+      assert.equal(out.provider, "quietwinners_cloud");
+      assert.equal(out.charged_credits, 2.4);
+      assert.equal(calls, 1);
+
+      const storedFindings = await runtime.siteResearch.getFindings("acme.example");
+      assert.equal(storedFindings.length, 1);
+      assert.equal(storedFindings[0].question, "traffic.visits");
+      assert.equal(storedFindings[0].source, "data_service");
+      const storedEvidence = await runtime.siteResearch.getEvidence("acme.example");
+      assert.equal(storedEvidence.length, 1);
+      assert.equal(storedEvidence[0].line.source_name, "Quiet Winners Cloud");
+    } finally {
+      runtime.close();
+    }
+
+    // Non-idempotent credit-spending call encountering HTTP 500 must NOT auto-retry.
+    let spendAttempts = 0;
+    const client = new RemoteMcpClient({
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      token: "tok-sync",
+      sleep: async () => {},
+      fetchImpl: async () => {
+        spendAttempts += 1;
+        return new Response("Internal Server Error", { status: 500 });
+      },
+    });
+    const failed = await client.callTool("query_site_data", {
+      host: "acme.example",
+      questions: ["traffic.visits"],
+    });
+    assert.equal(failed.type, "error");
+    assert.equal(spendAttempts, 1, "Credit-spending call must never be blindly retried");
+  });
+
+  it("classifies HTTP 401 as AUTH_EXPIRED and HTTP 403 distinctly from transient 5xx without retrying", async () => {
+    let calls401 = 0;
+    const client401 = new RemoteMcpClient({
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      token: "tok-expired",
+      sleep: async () => {},
+      fetchImpl: async () => {
+        calls401 += 1;
+        return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+      },
+    });
+    const cloud401 = new QuietWinnersCloudProvider({ remote: client401 });
+    const out401 = await cloud401.fetch({ host: "acme.example", questions: ["traffic.visits"] });
+    assert.equal(out401.status, "error");
+    assert.equal(out401.code, "AUTH_EXPIRED");
+    assert.equal(out401.retryable, false);
+    assert.equal(out401.message, AUTH_EXPIRED_MESSAGE);
+    assert.equal(calls401, 1);
+
+    // 401 during get_task_result polling must also not retry.
+    const poll401 = await client401.callTool("get_task_result", { task_id: "task_x" });
+    assert.equal(poll401.type, "error");
+    assert.equal(poll401.data?.auth_error, "AUTH_EXPIRED");
+    assert.equal(poll401.message, AUTH_EXPIRED_MESSAGE);
+    assert.equal(calls401, 2);
+
+    // 403 returns distinct non-retryable INSUFFICIENT_SCOPE.
+    let calls403 = 0;
+    const client403 = new RemoteMcpClient({
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      token: "tok-readonly",
+      sleep: async () => {},
+      fetchImpl: async () => {
+        calls403 += 1;
+        return new Response("Forbidden", { status: 403 });
+      },
+    });
+    const out403 = await client403.callTool("get_task_result", { task_id: "task_x" });
+    assert.equal(out403.type, "error");
+    assert.equal(out403.code, "INSUFFICIENT_SCOPE");
+    assert.equal(out403.data?.auth_error, "AUTH_FORBIDDEN");
+    assert.equal(calls403, 1);
+  });
+
+  it("polls slow tasks respecting retry_after_seconds, applies exponential backoff and Retry-After on transient poll errors, and resumes across restarts within 24h", async () => {
+    const sleeps = [];
+    const fixedNow = new Date("2026-12-11T10:00:00.000Z");
+    let step = 0;
+
+    const runtime = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "tok-poll",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      now: () => fixedNow,
+      remoteSleep: async (ms) => {
+        sleeps.push(ms);
+      },
+      remoteBaseRetryDelayMs: 500,
+      remoteMaxPollRetries: 3,
+      remoteMaxPollDurationMs: 120_000,
+      remoteFetchImpl: async (_url, init) => {
+        const req = JSON.parse(String(init?.body ?? "{}"));
+        step += 1;
+        if (step === 1) {
+          assert.equal(req.params.name, "query_site_data");
+          return mcpJsonResponse(req.id, {
+            status: "pending",
+            task_id: "task_slow_1",
+            retry_after_seconds: 15,
+            eta_seconds: 45,
+          });
+        }
+        assert.equal(req.params.name, "get_task_result");
+        assert.equal(req.params.arguments.task_id, "task_slow_1");
+        if (step === 2) {
+          // Transient 503 -> exponential backoff 500ms
+          return new Response("Service Unavailable", { status: 503 });
+        }
+        if (step === 3) {
+          // HTTP 429 with Retry-After -> 7s
+          return new Response("Too Many Requests", {
+            status: 429,
+            headers: { "retry-after": "7" },
+          });
+        }
+        if (step === 4) {
+          // Still pending, server says retry in 10s
+          return mcpJsonResponse(req.id, {
+            status: "pending",
+            task_id: "task_slow_1",
+            retry_after_seconds: 10,
+          });
+        }
+        // Final poll completes!
+        return mcpJsonResponse(req.id, {
+          status: "done",
+          task_id: "task_slow_1",
+          tool: "query_site_data",
+          result: {
+            host: "slowsite.example",
+            charged_credits: 3,
+            results: [
+              {
+                question: "traffic.visits",
+                status: "ok",
+                charged_credits: 3,
+                as_of: "2026-11-30",
+                value: { low: 140000, high: null, unit: "visits_per_month" },
+                summary: "About 140,000 monthly visits.",
+              },
+            ],
+          },
+        });
+      },
+    });
+
+    try {
+      const out = await callChecked(runtime.dispatch, "query_site_data", {
+        host: "slowsite.example",
+        questions: ["traffic.visits"],
+      });
+      assert.equal(out.status, "done");
+      assert.equal(out.results[0].status, "ok");
+      assert.deepEqual(sleeps, [15_000, 500, 7_000, 10_000]);
+
+      const storedTask = runtime.siteResearch.getRemoteTask("task_slow_1");
+      assert.ok(storedTask);
+      assert.equal(storedTask.status, "done");
+      assert.equal(storedTask.host, "slowsite.example");
+    } finally {
+      runtime.close();
+    }
+
+    // Test cross-restart 24h resume using a real on-disk SQLite file.
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-resume-24h-"));
+    const dbPath = join(tmpDir, "quietwinners.db");
+    try {
+      // Process 1: initiates slow task and returns pending without blocking (waitForCompletion: false).
+      let proc1Calls = 0;
+      const rt1 = createLocalRuntime({
+        dbPath,
+        token: "tok-resume",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        now: () => new Date("2026-12-11T08:00:00.000Z"),
+        remoteWaitForCompletion: false,
+        remoteFetchImpl: async (_url, init) => {
+          proc1Calls += 1;
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          return mcpJsonResponse(req.id, {
+            status: "pending",
+            task_id: "task_restart_abc",
+            retry_after_seconds: 15,
+          });
+        },
+      });
+      try {
+        const pendingOut = await callChecked(rt1.dispatch, "query_site_data", {
+          host: "resume.example",
+          questions: ["traffic.visits", "traffic.channels"],
+        });
+        assert.equal(pendingOut.status, "pending");
+        assert.equal(pendingOut.task_id, "task_restart_abc");
+        assert.equal(proc1Calls, 1);
+      } finally {
+        rt1.close();
+      }
+
+      // Process 2 (6 hours later, within 24h window): re-invokes query_site_data for same host+questions.
+      // Must resume get_task_result directly WITHOUT re-sending query_site_data!
+      const proc2ToolsCalled = [];
+      const rt2 = createLocalRuntime({
+        dbPath,
+        token: "tok-resume",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        now: () => new Date("2026-12-11T14:00:00.000Z"),
+        remoteSleep: async () => {},
+        remoteFetchImpl: async (_url, init) => {
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          proc2ToolsCalled.push(req.params.name);
+          assert.equal(req.params.name, "get_task_result");
+          assert.equal(req.params.arguments.task_id, "task_restart_abc");
+          return mcpJsonResponse(req.id, {
+            status: "done",
+            task_id: "task_restart_abc",
+            tool: "query_site_data",
+            result: {
+              host: "resume.example",
+              charged_credits: 2.4,
+              results: [
+                { question: "traffic.visits", status: "ok", charged_credits: 2.4, as_of: "2026-11-30", value: { low: 50000 } },
+                { question: "traffic.channels", status: "ok", charged_credits: 0, as_of: "2026-11-30", value: [{ channel: "Direct", share: 0.6 }] },
+              ],
+            },
+          });
+        },
+      });
+      try {
+        const resumedOut = await callChecked(rt2.dispatch, "query_site_data", {
+          host: "resume.example",
+          questions: ["traffic.channels", "traffic.visits"], // reversed order still matches canonical key!
+        });
+        assert.equal(resumedOut.status, "done");
+        assert.deepEqual(proc2ToolsCalled, ["get_task_result"]);
+        assert.equal(rt2.siteResearch.getRemoteTask("task_restart_abc")?.status, "done");
+
+        // Process 3 (>24 hours later): a stale pending task is marked expired instead of resumed.
+        rt2.siteResearch.saveRemoteTask({
+          taskId: "task_stale_old",
+          toolName: "query_site_data",
+          host: "old.example",
+          questions: ["traffic.visits"],
+          status: "pending",
+          retryAfterSeconds: 15,
+          result: null,
+          createdAt: "2026-12-09T00:00:00.000Z",
+          updatedAt: "2026-12-09T00:00:00.000Z",
+        });
+        const expiredRes = await rt2.remote.resumeRemoteTask("task_stale_old");
+        assert.equal(expiredRes.type, "error");
+        assert.equal(expiredRes.code, "TASK_NOT_FOUND");
+        assert.equal(rt2.siteResearch.getRemoteTask("task_stale_old")?.status, "expired");
+
+        // Direct get_task_result on a completed persisted task returns cached result without calling remote.
+        const callsBeforeCached = proc2ToolsCalled.length;
+        const cachedTaskOut = await callChecked(rt2.dispatch, "get_task_result", {
+          task_id: "task_restart_abc",
+        });
+        assert.equal(cachedTaskOut.status, "done");
+        assert.equal(cachedTaskOut.task_id, "task_restart_abc");
+        assert.equal(proc2ToolsCalled.length, callsBeforeCached);
+      } finally {
+        rt2.close();
+      }
+
+      // Timeout budget exhaustion during slow polling keeps task pending in SQLite for later resume.
+      const rtBudget = createLocalRuntime({
+        dbPath,
+        token: "tok-budget",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        now: () => new Date("2026-12-11T15:00:00.000Z"),
+        remoteSleep: async () => {},
+        remoteMaxPollDurationMs: 10_000,
+        remoteFetchImpl: async (_url, init) => {
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          return mcpJsonResponse(req.id, {
+            status: "pending",
+            task_id: "task_budget_pending",
+            retry_after_seconds: 15,
+          });
+        },
+      });
+      try {
+        const pendingBudgetOut = await callChecked(rtBudget.dispatch, "query_site_data", {
+          host: "budget-slow.example",
+          questions: ["traffic.visits"],
+        });
+        assert.equal(pendingBudgetOut.status, "pending");
+        assert.equal(pendingBudgetOut.task_id, "task_budget_pending");
+        assert.equal(rtBudget.siteResearch.getRemoteTask("task_budget_pending")?.status, "pending");
+      } finally {
+        rtBudget.close();
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Optional BYOK official API adapters (offline official-doc fixtures)", () => {
+  const fixedNow = () => new Date("2026-12-11T12:00:00.000Z");
+
+  // Helper verifying standard 401 / 429 Retry-After / 500 / malformed error behavior on any BYOK adapter.
+  async function assertStandardByokErrorHandling(makeProvider, question) {
+    // 401 Unauthorized
+    const p401 = makeProvider(async () => new Response("Unauthorized", { status: 401 }));
+    const r401 = await p401.fetch({ host: "example.com", questions: [question] });
+    assert.equal(r401.status, "error");
+    assert.equal(r401.code, "AUTH_INVALID");
+    assert.equal(r401.retryable, false);
+
+    // 429 with numeric Retry-After
+    const p429Sec = makeProvider(
+      async () => new Response("Rate limit", { status: 429, headers: { "retry-after": "18" } }),
+    );
+    const r429Sec = await p429Sec.fetch({ host: "example.com", questions: [question] });
+    assert.equal(r429Sec.status, "error");
+    assert.equal(r429Sec.code, "RATE_LIMITED");
+    assert.equal(r429Sec.retryable, true);
+    assert.equal(r429Sec.retryAfterSeconds, 18);
+
+    // 429 with HTTP-date Retry-After
+    const p429Date = makeProvider(
+      async () =>
+        new Response("Rate limit", {
+          status: 429,
+          headers: { "retry-after": "Fri, 11 Dec 2026 12:01:00 GMT" },
+        }),
+    );
+    const r429Date = await p429Date.fetch({ host: "example.com", questions: [question] });
+    assert.equal(r429Date.status, "error");
+    assert.equal(r429Date.code, "RATE_LIMITED");
+    assert.equal(r429Date.retryAfterSeconds, 60);
+
+    // 500 Server Error
+    const p500 = makeProvider(async () => new Response("Internal error", { status: 500 }));
+    const r500 = await p500.fetch({ host: "example.com", questions: [question] });
+    assert.equal(r500.status, "error");
+    assert.equal(r500.code, "UPSTREAM_ERROR");
+    assert.equal(r500.retryable, true);
+
+    // Malformed payload
+    const pBad = makeProvider(async () => new Response("not-valid-payload", { status: 200 }));
+    const rBad = await pBad.fetch({ host: "example.com", questions: [question] });
+    assert.equal(rBad.status, "error");
+    assert.equal(rBad.code, "MALFORMED_RESPONSE");
+    assert.equal(rBad.retryable, false);
+  }
+
+  it("SimilarwebProvider parses official API docs fixtures for visits, channels, and geo plus error cases", async () => {
+    // Official API docs fixture modeled on https://docs.similarweb.com/ (captured 2026-12-11):
+    // - GET /v1/website/{domain}/total-traffic-and-engagement/visits
+    // - GET /v1/website/{domain}/traffic-sources/overview-share
+    // - GET /v4/website/{domain}/geo/traffic-by-country
+    const visitsFixture = {
+      meta: {
+        request: { granularity: "Monthly", country: "world", start_date: "2026-09", end_date: "2026-11" },
+        status: "Success",
+        last_updated: "2026-12-05",
+      },
+      visits: [
+        { date: "2026-09-01", visits: 110452.0 },
+        { date: "2026-10-01", visits: 124800.0 },
+        { date: "2026-11-01", visits: 152300.0 },
+      ],
+    };
+    const channelsFixture = {
+      meta: { status: "Success", last_updated: "2026-12-05" },
+      overview: [
+        { domain: "acme.example", source_type: "Direct", share: 0.5512, visits: 83948.0 },
+        { domain: "acme.example", source_type: "Organic Search", share: 0.3145, visits: 47898.0 },
+        { domain: "acme.example", source_type: "Social", share: 0.1343, visits: 20454.0 },
+      ],
+    };
+    const geoFixture = {
+      meta: { status: "Success", last_updated: "2026-12-05" },
+      records: [
+        { country: 840, country_code: "us", country_name: "United States", traffic_share: 0.621, visits: 94578 },
+        { country: 826, country_code: "gb", country_name: "United Kingdom", traffic_share: 0.142, visits: 21626 },
+      ],
+    };
+
+    const provider = new SimilarwebProvider({
+      apiKey: "test-similarweb-key",
+      now: fixedNow,
+      fetchImpl: async (url) => {
+        const u = String(url);
+        if (u.includes("/total-traffic-and-engagement/visits")) {
+          return new Response(JSON.stringify(visitsFixture), { status: 200 });
+        }
+        if (u.includes("/traffic-sources/overview-share")) {
+          return new Response(JSON.stringify(channelsFixture), { status: 200 });
+        }
+        if (u.includes("/geo/traffic-by-country")) {
+          return new Response(JSON.stringify(geoFixture), { status: 200 });
+        }
+        return new Response("Not found", { status: 404 });
+      },
+    });
+
+    const out = await provider.fetch({
+      host: "acme.example",
+      questions: ["traffic.visits", "traffic.channels", "traffic.geo_device", "traffic.rivals"],
+      params: { host: "rival.example" },
+    });
+    assert.equal(out.status, "done");
+    assert.equal(out.providerId, "similarweb");
+    assert.equal(out.results[0].value.low, 152300);
+    assert.equal(out.results[0].asOf, "2026-12-05");
+    assert.equal(out.results[1].value[0].channel, "Direct");
+    assert.equal(out.results[1].value[0].share, 0.5512);
+    assert.equal(out.results[2].value[0].kind, "country");
+    assert.equal(out.results[2].value[0].name, "United States");
+    assert.equal(out.results[3].question, "traffic.rivals");
+    assert.equal(out.results[3].value.low, 152300);
+
+    // Network errors that echo URL query parameters must redact api_key.
+    const leakKey = "secret-sw-query-key-999";
+    const netErrProvider = new SimilarwebProvider({
+      apiKey: leakKey,
+      now: fixedNow,
+      fetchImpl: async (url) => {
+        throw new Error(`connect ECONNREFUSED ${String(url)}`);
+      },
+    });
+    const netErr = await netErrProvider.fetch({ host: "acme.example", questions: ["traffic.visits"] });
+    assert.equal(netErr.status, "error");
+    assert.equal(netErr.code, "NETWORK_ERROR");
+    assert.equal(netErr.message.includes(leakKey), false);
+    assert.ok(netErr.message.includes("[REDACTED]"));
+
+    await assertStandardByokErrorHandling(
+      (fetchImpl) => new SimilarwebProvider({ apiKey: "test-similarweb-key", now: fixedNow, fetchImpl }),
+      "traffic.visits",
+    );
+  });
+
+  it("AhrefsProvider parses official API v3 docs fixtures for overview, backlinks, and rankings plus error cases", async () => {
+    // Official API docs fixture modeled on https://docs.ahrefs.com/ (captured 2026-12-11):
+    // - GET /v3/site-explorer/metrics
+    // - GET /v3/site-explorer/organic-keywords
+    // - GET /v3/site-explorer/refdomains
+    const metricsFixture = {
+      metrics: {
+        org_traffic: 48200,
+        org_cost: 92000,
+        org_keywords: 3420,
+        org_keywords_1_3: 215,
+      },
+    };
+    const organicKeywordsFixture = {
+      organic_keywords: [
+        {
+          keyword: "privacy web analytics",
+          position: 2,
+          volume: 14000,
+          traffic: 4900,
+          url: "https://acme.example/privacy-analytics",
+        },
+        {
+          keyword: "acme analytics",
+          position: 1,
+          volume: 3200,
+          traffic: 2100,
+          url: "https://acme.example/",
+        },
+      ],
+    };
+    const refdomainsFixture = {
+      refdomains: [
+        { domain: "techcrunch.com", domain_rating: 93.5, links_to_target: 4, traffic_domain: 4200000 },
+        { domain: "smashingmagazine.com", domain_rating: 89.2, links_to_target: 2, traffic_domain: 910000 },
+      ],
+    };
+
+    const provider = new AhrefsProvider({
+      apiKey: "test-ahrefs-key",
+      now: fixedNow,
+      fetchImpl: async (url, init) => {
+        assert.equal(init?.headers?.authorization, "Bearer test-ahrefs-key");
+        const u = String(url);
+        if (u.includes("/v3/site-explorer/metrics")) {
+          return new Response(JSON.stringify(metricsFixture), { status: 200 });
+        }
+        if (u.includes("/v3/site-explorer/organic-keywords")) {
+          return new Response(JSON.stringify(organicKeywordsFixture), { status: 200 });
+        }
+        if (u.includes("/v3/site-explorer/refdomains")) {
+          return new Response(JSON.stringify(refdomainsFixture), { status: 200 });
+        }
+        return new Response("Not found", { status: 404 });
+      },
+    });
+
+    const out = await provider.fetch({
+      host: "acme.example",
+      questions: ["search.overview", "search.backlinks", "search.rankings"],
+      params: { keyword: "privacy", country: "us", language: "en" },
+    });
+    assert.equal(out.status, "done");
+    assert.equal(out.results[0].value.length, 2);
+    assert.equal(out.results[0].value[1].branded, true);
+    assert.equal(out.results[1].value[0].source, "techcrunch.com");
+    assert.equal(out.results[2].value.length, 1);
+    assert.equal(out.results[2].value[0].keyword, "privacy web analytics");
+    assert.equal(out.results[2].value[0].position, 2);
+
+    await assertStandardByokErrorHandling(
+      (fetchImpl) => new AhrefsProvider({ apiKey: "test-ahrefs-key", now: fixedNow, fetchImpl }),
+      "search.backlinks",
+    );
+  });
+
+  it("SemrushProvider parses official CSV docs fixtures and Semrush text error codes plus HTTP errors", async () => {
+    // Official API docs fixture modeled on https://developer.semrush.com/ (captured 2026-12-11):
+    // - type=domain_rank (semicolon-delimited CSV)
+    // - type=domain_organic (semicolon-delimited CSV: Ph;Po;Nq;Ur)
+    // - type=phrase_this (semicolon-delimited CSV: Ph;Nq;Cp;Co;Nr)
+    const domainRankCsv =
+      "Database;Domain;Rank;Organic Keywords;Organic Traffic;Organic Cost;Adwords Keywords;Adwords Traffic;Adwords Cost\n" +
+      "us;acme.example;18420;4250;61200;84500;12;340;1200\n";
+    const domainOrganicCsv =
+      "Ph;Po;Nq;Ur\n" +
+      "cookie free analytics;3;8100;https://acme.example/cookie-free\n" +
+      "acme metrics;1;1900;https://acme.example/\n";
+    const phraseCsv = "Ph;Nq;Cp;Co;Nr\ncookie free analytics;8100;4.25;0.41;1250000\n";
+
+    const provider = new SemrushProvider({
+      apiKey: "test-semrush-key",
+      now: fixedNow,
+      fetchImpl: async (url) => {
+        const u = String(url);
+        if (u.includes("type=domain_rank")) return new Response(domainRankCsv, { status: 200 });
+        if (u.includes("type=domain_organic")) return new Response(domainOrganicCsv, { status: 200 });
+        if (u.includes("type=phrase_this")) return new Response(phraseCsv, { status: 200 });
+        return new Response("ERROR 50 :: NOTHING FOUND", { status: 200 });
+      },
+    });
+
+    const out = await provider.fetch({
+      host: "acme.example",
+      questions: ["search.overview", "search.rankings", "demand_terms.volume"],
+      params: { keyword: "cookie free analytics", country: "us", language: "en" },
+    });
+    assert.equal(out.status, "done");
+    assert.equal(out.results[0].status, "ok");
+    assert.equal(out.results[0].value[0].keyword, "cookie free analytics");
+    assert.equal(out.results[0].value[1].branded, true);
+    assert.equal(out.results[1].value[0].position, 3);
+    assert.equal(out.results[2].value[0].volume, 8100);
+
+    // Semrush plain-text ERROR 50 -> not_found; ERROR 120 -> AUTH_INVALID.
+    const notFoundP = new SemrushProvider({
+      apiKey: "test-semrush-key",
+      now: fixedNow,
+      fetchImpl: async () => new Response("ERROR 50 :: NOTHING FOUND", { status: 200 }),
+    });
+    const nfOut = await notFoundP.fetch({ host: "tiny.example", questions: ["search.overview"] });
+    assert.equal(nfOut.status, "done");
+    assert.equal(nfOut.results[0].status, "not_found");
+
+    const badKeyP = new SemrushProvider({
+      apiKey: "test-semrush-key",
+      now: fixedNow,
+      fetchImpl: async () => new Response("ERROR 120 :: WRONG KEY - ID PAIR", { status: 200 }),
+    });
+    const bkOut = await badKeyP.fetch({ host: "acme.example", questions: ["search.overview"] });
+    assert.equal(bkOut.status, "error");
+    assert.equal(bkOut.code, "AUTH_INVALID");
+
+    await assertStandardByokErrorHandling(
+      (fetchImpl) => new SemrushProvider({ apiKey: "test-semrush-key", now: fixedNow, fetchImpl }),
+      "search.overview",
+    );
+  });
+
+  it("FirecrawlProvider parses official /v1/scrape docs fixture plus error cases", async () => {
+    // Official API docs fixture modeled on https://docs.firecrawl.dev/ (captured 2026-12-11):
+    // - POST /v1/scrape -> { success: true, data: { markdown, metadata } }
+    const scrapeFixture = {
+      success: true,
+      data: {
+        markdown: "# Pricing\n\nStarter: $19/month up to 100k pageviews.\nPro: $49/month up to 1M pageviews.",
+        metadata: {
+          title: "Pricing | Acme Analytics",
+          description: "Simple transparent pricing.",
+          language: "en",
+          sourceURL: "https://acme.example/pricing",
+          statusCode: 200,
+          error: null,
+        },
+      },
+    };
+
+    const provider = new FirecrawlProvider({
+      apiKey: "test-firecrawl-key",
+      now: fixedNow,
+      fetchImpl: async (url, init) => {
+        assert.equal(String(url), "https://api.firecrawl.dev/v1/scrape");
+        assert.equal(init?.headers?.authorization, "Bearer test-firecrawl-key");
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        assert.equal(body.url, "https://acme.example/pricing");
+        return new Response(JSON.stringify(scrapeFixture), { status: 200 });
+      },
+    });
+
+    const out = await provider.fetch({
+      host: "acme.example",
+      questions: ["pricing.plans"],
+    });
+    assert.equal(out.status, "done");
+    assert.equal(out.results[0].status, "ok");
+    assert.ok(out.results[0].value.markdown.includes("Starter: $19/month"));
+    assert.equal(out.results[0].value.url, "https://acme.example/pricing");
+
+    await assertStandardByokErrorHandling(
+      (fetchImpl) => new FirecrawlProvider({ apiKey: "test-firecrawl-key", now: fixedNow, fetchImpl }),
+      "pricing.plans",
+    );
+  });
+
+  it("TavilyProvider parses official POST /search docs fixture plus error cases", async () => {
+    // Official API docs fixture modeled on https://docs.tavily.com/ (captured 2026-12-11):
+    // - POST /search -> { query, results: [{ title, url, content, score, published_date }] }
+    const searchFixture = {
+      query: 'site:reddit.com "acme.example"',
+      answer: null,
+      images: [],
+      results: [
+        {
+          title: "Switched to Acme Analytics from GA4 - r/SaaS",
+          url: "https://www.reddit.com/r/SaaS/comments/abc123/switched_to_acme/",
+          content: "Zero cookie banner needed and loads in 1KB.",
+          score: 0.89,
+          raw_content: null,
+          published_date: "Tue, 08 Dec 2026 14:30:00 GMT",
+        },
+      ],
+      response_time: "1.12",
+    };
+
+    const provider = new TavilyProvider({
+      apiKey: "test-tavily-key",
+      now: fixedNow,
+      fetchImpl: async (url, init) => {
+        assert.equal(String(url), "https://api.tavily.com/search");
+        assert.equal(init?.headers?.authorization, "Bearer test-tavily-key");
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        assert.ok(body.query.includes("site:reddit.com"));
+        return new Response(JSON.stringify(searchFixture), { status: 200 });
+      },
+    });
+
+    const out = await provider.fetch({
+      host: "acme.example",
+      questions: ["social.mentions"],
+      params: { platform: "reddit", query: '"acme.example"' },
+    });
+    assert.equal(out.status, "done");
+    assert.equal(out.results[0].status, "ok");
+    assert.equal(out.results[0].value[0].platform, "reddit");
+    assert.equal(out.results[0].value[0].date, "2026-12-08");
+    assert.ok(out.results[0].value[0].text.includes("Zero cookie banner"));
+
+    await assertStandardByokErrorHandling(
+      (fetchImpl) => new TavilyProvider({ apiKey: "test-tavily-key", now: fixedNow, fetchImpl }),
+      "social.mentions",
+    );
+  });
+});
+
+describe("4-tier routing, strict no-silent-fallback, per-question overrides, and custom tier", () => {
+  it("never silently falls through from a failing configured Cloud provider to a configured BYOK provider", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-no-fallback-"));
+    const providersPath = join(tmpDir, "providers.json");
+    try {
+      const store = new FileProviderConfigStore(providersPath);
+      await store.write({
+        version: 1,
+        cloud: { enabled: true },
+        byok: {
+          similarweb: { enabled: true, apiKey: "test-sw-backup-key" },
+        },
+        questionOverrides: {},
+      });
+
+      let cloudCalls = 0;
+      let byokCalls = 0;
+      const runtime = createLocalRuntime({
+        dbPath: ":memory:",
+        providersConfigPath: providersPath,
+        token: "tok-cloud",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        remoteFetchImpl: async (_url, init) => {
+          cloudCalls += 1;
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          return mcpErrorResponse(req.id, "INSUFFICIENT_CREDITS", "Not enough credits.");
+        },
+        byokFetchImpl: async () => {
+          byokCalls += 1;
+          return new Response("should not be called", { status: 200 });
+        },
+      });
+      try {
+        const err = await callExpectError(runtime.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["traffic.visits"],
+        });
+        assert.equal(err.code, "INSUFFICIENT_CREDITS");
+        assert.equal(cloudCalls, 1);
+        assert.equal(byokCalls, 0, "Must never silently fall through to spend on BYOK after Cloud error");
+      } finally {
+        runtime.close();
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("supports per-question BYOK override and enforces no-silent-fallback back to Cloud on BYOK failure", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-override-"));
+    const providersPath = join(tmpDir, "providers.json");
+    try {
+      const store = new FileProviderConfigStore(providersPath);
+      await store.write({
+        version: 1,
+        cloud: { enabled: true },
+        byok: {
+          similarweb: { enabled: true, apiKey: "test-sw-key" },
+        },
+        questionOverrides: {
+          "traffic.visits": "similarweb",
+        },
+      });
+
+      let cloudCalls = 0;
+      let swCalls = 0;
+      const runtime = createLocalRuntime({
+        dbPath: ":memory:",
+        providersConfigPath: providersPath,
+        token: "tok-cloud",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        remoteFetchImpl: async (_url, init) => {
+          cloudCalls += 1;
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          return mcpJsonResponse(req.id, {
+            status: "done",
+            host: "acme.example",
+            charged_credits: 1.5,
+            results: [
+              {
+                question: "traffic.channels",
+                status: "ok",
+                charged_credits: 1.5,
+                as_of: "2026-11-30",
+                value: [{ channel: "Organic Search", share: 0.72 }],
+              },
+            ],
+          });
+        },
+        byokFetchImpl: async () => {
+          swCalls += 1;
+          return new Response(
+            JSON.stringify({
+              meta: { status: "Success", last_updated: "2026-12-05" },
+              visits: [{ date: "2026-11-01", visits: 99000 }],
+            }),
+            { status: 200 },
+          );
+        },
+      });
+
+      try {
+        // Mixed batch: traffic.visits -> Similarweb override, traffic.channels -> Cloud default.
+        const out = await callChecked(runtime.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["traffic.visits", "traffic.channels"],
+        });
+        assert.equal(out.status, "done");
+        assert.equal(swCalls, 1);
+        assert.equal(cloudCalls, 1);
+        assert.equal(out.results[0].question, "traffic.visits");
+        assert.equal(out.results[0].value.low, 99000);
+        assert.equal(out.results[1].question, "traffic.channels");
+        assert.equal(out.results[1].value[0].channel, "Organic Search");
+      } finally {
+        runtime.close();
+      }
+
+      // If overridden BYOK fails with 429, Cloud must NOT be called silently.
+      let cloudCallsOnFail = 0;
+      const failRuntime = createLocalRuntime({
+        dbPath: ":memory:",
+        providersConfigPath: providersPath,
+        token: "tok-cloud",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        remoteFetchImpl: async () => {
+          cloudCallsOnFail += 1;
+          return new Response("should not be called", { status: 200 });
+        },
+        byokFetchImpl: async () =>
+          new Response("rate limited", { status: 429, headers: { "retry-after": "30" } }),
+      });
+      try {
+        const err = await callExpectError(failRuntime.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["traffic.visits"],
+        });
+        assert.equal(err.code, "RATE_LIMITED");
+        assert.equal(err.data.retry_after_seconds, 30);
+        assert.equal(cloudCallsOnFail, 0);
+      } finally {
+        failRuntime.close();
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("falls through only on unconfigured tiers and supports Tier 4 custom provider registration", async () => {
+    const runtime = createLocalRuntime({
+      dbPath: ":memory:",
+      token: null,
+      env: {},
+    });
+    try {
+      // Without Cloud, BYOK, or custom provider -> clear unconfigured guidance.
+      const uncfgErr = await callExpectError(runtime.dispatch, "query_site_data", {
+        host: "acme.example",
+        questions: ["ads.libraries"],
+      });
+      assert.equal(uncfgErr.code, "SERVICE_UNAVAILABLE");
+      assert.ok(uncfgErr.message.includes("quietwinners login"));
+
+      // Register Tier 4 custom provider -> unconfigured Cloud & BYOK fall through to custom tier.
+      runtime.registerProvider({
+        id: "my_custom_ads",
+        tier: "custom",
+        displayName: "Custom Ads Plugin",
+        supportsQuestion: (q) => q === "ads.libraries",
+        isConfigured: () => true,
+        async fetch(req) {
+          return {
+            status: "done",
+            providerId: "my_custom_ads",
+            tier: "custom",
+            chargedCredits: 0,
+            results: [
+              {
+                question: "ads.libraries",
+                status: "ok",
+                chargedCredits: 0,
+                asOf: "2026-12-11",
+                value: [{ library: "meta", active_ads: 14 }],
+                summary: `Found 14 active ads for ${req.host} via Custom Ads Plugin.`,
+              },
+            ],
+          };
+        },
+      });
+
+      const out = await callChecked(runtime.dispatch, "query_site_data", {
+        host: "acme.example",
+        questions: ["ads.libraries"],
+      });
+      assert.equal(out.status, "done");
+      assert.equal(out.provider, "my_custom_ads");
+      assert.equal(out.results[0].value[0].active_ads, 14);
+    } finally {
+      runtime.close();
+    }
+
+    // Direct routeProviderFetch check: unconfigured Cloud skips to configured BYOK.
+    const sw = new SimilarwebProvider({
+      apiKey: "test-sw-key",
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            meta: { status: "Success", last_updated: "2026-12-05" },
+            visits: [{ date: "2026-11-01", visits: 42000 }],
+          }),
+          { status: 200 },
+        ),
+    });
+    const uncfgCloud = new QuietWinnersCloudProvider({
+      remote: new RemoteMcpClient({ apiUrl: "https://mcp.quietwinners.test/mcp", token: null }),
+    });
+    const routed = await routeProviderFetch(
+      { host: "acme.example", questions: ["traffic.visits"] },
+      [uncfgCloud, sw],
+    );
+    assert.equal(routed.status, "done");
+    assert.equal(routed.providerId, "similarweb");
+  });
+});
+
+describe("ProviderConfigStore permissions and CLI status secret redaction", () => {
+  it("writes providers.json with 0600 permissions, validates schema, and never leaks secrets in status output", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-status-redact-"));
+    const dbPath = join(tmpDir, "quietwinners.db");
+    const configPath = join(tmpDir, "config.json");
+    const providersPath = join(tmpDir, "providers.json");
+
+    const secrets = {
+      cloudToken: "secret-cloud-token-alpha-987654",
+      similarwebKey: "secret-similarweb-key-beta-111222",
+      ahrefsKey: "secret-ahrefs-key-gamma-333444",
+      semrushKey: "secret-semrush-key-delta-555666",
+      firecrawlKey: "secret-firecrawl-key-epsilon-777888",
+      tavilyKey: "secret-tavily-key-zeta-999000",
+    };
+
+    try {
+      writeStoredConfig({ token: secrets.cloudToken, apiUrl: "https://mcp.quietwinners.test/mcp" }, configPath);
+      const store = new FileProviderConfigStore(providersPath);
+      await store.write({
+        version: 1,
+        cloud: { enabled: true },
+        byok: {
+          similarweb: { enabled: true, apiKey: secrets.similarwebKey },
+          ahrefs: { enabled: false, apiKey: secrets.ahrefsKey },
+          firecrawl: { enabled: true, apiKey: secrets.firecrawlKey },
+        },
+        questionOverrides: {
+          "pricing.plans": "firecrawl",
+          "traffic.visits": "similarweb",
+        },
+      });
+
+      if (process.platform !== "win32") {
+        assert.equal(statSync(providersPath).mode & 0o777, 0o600);
+      }
+
+      // Invalid config is rejected before writing.
+      await assert.rejects(
+        () => store.write({ version: 2 }),
+        /Invalid providers configuration/,
+      );
+
+      // Run real CLI `quietwinners status` with both file-stored and env-supplied keys.
+      const stdout = execFileSync(process.execPath, [CLI_PATH, "status", "--db", dbPath], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          QUIETWINNERS_HOME: tmpDir,
+          QUIETWINNERS_TOKEN: secrets.cloudToken,
+          SEMRUSH_API_KEY: secrets.semrushKey,
+          TAVILY_API_KEY: secrets.tavilyKey,
+          SIMILARWEB_API_KEY: "",
+          AHREFS_API_KEY: "",
+          FIRECRAWL_API_KEY: "",
+        },
+      });
+
+      assert.ok(stdout.includes("schema v1"));
+      assert.ok(stdout.includes("Quiet Winners Cloud: connected"));
+      assert.ok(stdout.includes("similarweb: configured (providers.json)"));
+      assert.ok(stdout.includes("ahrefs: disabled"));
+      assert.ok(stdout.includes("semrush: configured (env SEMRUSH_API_KEY)"));
+      assert.ok(stdout.includes("firecrawl: configured (providers.json)"));
+      assert.ok(stdout.includes("tavily: configured (env TAVILY_API_KEY)"));
+      assert.ok(stdout.includes("pricing.plans -> firecrawl"));
+      assert.ok(stdout.includes("traffic.visits -> similarweb"));
+
+      for (const [label, secretValue] of Object.entries(secrets)) {
+        assert.equal(
+          stdout.includes(secretValue),
+          false,
+          `CLI status output leaked secret ${label}!`,
+        );
+      }
+
+      // Direct unit check on formatLocalStatus as well.
+      const cfg = await store.read();
+      const formatted = formatLocalStatus({
+        config: {
+          dataDir: tmpDir,
+          dbPath,
+          playbooksDir: join(tmpDir, "playbooks"),
+          configPath,
+          providersConfigPath: providersPath,
+          apiUrl: "https://mcp.quietwinners.test/mcp",
+          token: secrets.cloudToken,
+          viewerOrigin: null,
+        },
+        schemaVersion: 1,
+        sitesCount: 2,
+        teardownsCount: 1,
+        cloudConnected: true,
+        providersConfig: cfg,
+        env: { TAVILY_API_KEY: secrets.tavilyKey },
+      });
+      for (const secretValue of Object.values(secrets)) {
+        assert.equal(formatted.includes(secretValue), false);
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

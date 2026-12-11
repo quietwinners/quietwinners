@@ -13,20 +13,98 @@ import type {
 } from "@quietwinners/core";
 import { errorOutcome, MCP_ERROR_CODES, okOutcome } from "@quietwinners/core";
 
+import type { RemoteTaskStore } from "../storage/sqlite.js";
+
+export const AUTH_EXPIRED_MESSAGE =
+  "Your token has expired or is no longer valid. Run quietwinners login or create a new token.";
+
+export const AUTH_FORBIDDEN_MESSAGE =
+  "Access denied by Quiet Winners Cloud (HTTP 403). Check your token permissions or create a token with the required scope.";
+
+export const DEFAULT_POLL_RETRY_AFTER_SECONDS = 15;
+export const DEFAULT_MAX_POLL_DURATION_MS = 120_000;
+export const DEFAULT_RESUME_WINDOW_HOURS = 24;
+
 export interface RemoteClientOptions {
   apiUrl: string;
   token: string | null;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  taskStore?: RemoteTaskStore | null;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => Date;
+  /** Maximum transient retry attempts on idempotent get_task_result polling (default 3). */
+  maxPollRetries?: number;
+  /** Base exponential backoff delay in ms for transient poll failures (default 500). */
+  baseRetryDelayMs?: number;
+  /** Maximum total wait time in ms when polling a slow remote task (default 120000). */
+  maxPollDurationMs?: number;
+}
+
+export interface SlowToolCallOptions {
+  host?: string;
+  questions?: readonly string[];
+  taskStore?: RemoteTaskStore | null;
+  maxWaitMs?: number;
+  waitForCompletion?: boolean;
+  resumeWindowHours?: number;
+}
+
+export interface ResumeTaskOptions {
+  taskStore?: RemoteTaskStore | null;
+  maxWaitMs?: number;
+  resumeWindowHours?: number;
 }
 
 const KNOWN_ERROR_CODES = new Set<string>(MCP_ERROR_CODES);
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 function parseKnownErrorCode(raw: unknown): McpErrorCode {
   if (typeof raw === "string" && KNOWN_ERROR_CODES.has(raw)) {
     return raw as McpErrorCode;
   }
   return "SERVICE_UNAVAILABLE";
+}
+
+function parsePositiveSeconds(raw: unknown, fallback: number): number {
+  if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
+    return Math.max(1, Math.ceil(raw));
+  }
+  return fallback;
+}
+
+/**
+ * Parses an HTTP Retry-After header value (delta-seconds or HTTP-date) into whole seconds >= 1.
+ * Returns null if the header is absent or malformed.
+ */
+export function parseRetryAfterSeconds(
+  headerValue: string | null | undefined,
+  now: Date = new Date(),
+): number | null {
+  if (!headerValue) return null;
+  const trimmed = headerValue.trim();
+  if (!trimmed) return null;
+
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const num = Number(trimmed);
+    if (!Number.isFinite(num) || num < 0) return null;
+    return Math.max(1, Math.ceil(num));
+  }
+
+  const parsedDateMs = Date.parse(trimmed);
+  if (Number.isFinite(parsedDateMs)) {
+    const diffSeconds = Math.ceil((parsedDateMs - now.getTime()) / 1000);
+    return Math.max(1, diffSeconds);
+  }
+
+  return null;
 }
 
 function parseErrorFromContent(result: Record<string, unknown>): McpToolOutcome | null {
@@ -60,24 +138,58 @@ function parseErrorFromContent(result: Record<string, unknown>): McpToolOutcome 
   return null;
 }
 
+async function tryReadJson(res: Response): Promise<Record<string, unknown> | null> {
+  try {
+    const parsed = (await res.json()) as unknown;
+    return isObjectRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function isTransientOutcome(outcome: McpToolOutcome): boolean {
+  if (outcome.type !== "error") return false;
+  if (outcome.data?.auth_error === "AUTH_EXPIRED" || outcome.data?.auth_error === "AUTH_FORBIDDEN") {
+    return false;
+  }
+  if (outcome.code === "RATE_LIMITED") return true;
+  if (outcome.data?.transient === true) return true;
+  return false;
+}
+
 export class RemoteMcpClient implements RemoteToolsPort {
   readonly apiUrl: string;
   private readonly token: string | null;
   private readonly fetchFn: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly taskStore: RemoteTaskStore | null;
+  private readonly sleepFn: (ms: number) => Promise<void>;
+  private readonly nowFn: () => Date;
+  private readonly maxPollRetries: number;
+  private readonly baseRetryDelayMs: number;
+  private readonly maxPollDurationMs: number;
 
   constructor(options: RemoteClientOptions) {
     this.apiUrl = options.apiUrl;
     this.token = options.token;
     this.fetchFn = options.fetchImpl ?? fetch;
     this.timeoutMs = options.timeoutMs ?? 20_000;
+    this.taskStore = options.taskStore ?? null;
+    this.sleepFn = options.sleep ?? defaultSleep;
+    this.nowFn = options.now ?? (() => new Date());
+    this.maxPollRetries = options.maxPollRetries ?? 3;
+    this.baseRetryDelayMs = options.baseRetryDelayMs ?? 500;
+    this.maxPollDurationMs = options.maxPollDurationMs ?? DEFAULT_MAX_POLL_DURATION_MS;
   }
 
   isConnected(): boolean {
     return Boolean(this.token && this.token.trim().length > 0);
   }
 
-  async callTool(name: McpToolName, args: Record<string, unknown>): Promise<McpToolOutcome> {
+  private async executeSingleToolCall(
+    name: McpToolName,
+    args: Record<string, unknown>,
+  ): Promise<McpToolOutcome> {
     if (!this.isConnected()) {
       return errorOutcome(
         "SERVICE_UNAVAILABLE",
@@ -110,30 +222,84 @@ export class RemoteMcpClient implements RemoteToolsPort {
         }),
       });
 
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401) {
         return errorOutcome(
           "SERVICE_UNAVAILABLE",
+          { auth_error: "AUTH_EXPIRED", http_status: 401, transient: false },
           undefined,
+          AUTH_EXPIRED_MESSAGE,
+        );
+      }
+
+      if (res.status === 403) {
+        const body = await tryReadJson(res);
+        const bodyErr = body && isObjectRecord(body.error) ? body.error : null;
+        const explicitCode =
+          bodyErr && typeof bodyErr.code === "string" && KNOWN_ERROR_CODES.has(bodyErr.code)
+            ? (bodyErr.code as McpErrorCode)
+            : "INSUFFICIENT_SCOPE";
+        const message =
+          bodyErr && typeof bodyErr.message === "string" && bodyErr.message.trim()
+            ? bodyErr.message
+            : AUTH_FORBIDDEN_MESSAGE;
+        return errorOutcome(
+          explicitCode,
+          { auth_error: "AUTH_FORBIDDEN", http_status: 403, transient: false },
           undefined,
-          "Remote Quiet Winners authentication failed. Run `quietwinners login` with a valid token.",
+          message,
         );
       }
 
       if (res.status === 429) {
+        const retryAfterSeconds = parseRetryAfterSeconds(
+          res.headers.get("retry-after"),
+          this.nowFn(),
+        );
+        const data: Record<string, unknown> = {
+          http_status: 429,
+          transient: true,
+          ...(retryAfterSeconds !== null ? { retry_after_seconds: retryAfterSeconds } : {}),
+        };
+        const waitHint =
+          retryAfterSeconds !== null
+            ? `Retry after ${retryAfterSeconds} second${retryAfterSeconds === 1 ? "" : "s"}.`
+            : "Wait a moment and try again.";
         return errorOutcome(
           "RATE_LIMITED",
+          data,
           undefined,
-          undefined,
-          "Remote Quiet Winners rate limit exceeded. Wait a moment and try again.",
+          `Remote Quiet Winners rate limit exceeded (HTTP 429). ${waitHint}`,
         );
       }
 
-      const body = (await res.json()) as Record<string, unknown>;
-      if (body.error && typeof body.error === "object") {
-        const err = body.error as { message?: string };
+      if (res.status >= 500 && res.status <= 599) {
         return errorOutcome(
           "SERVICE_UNAVAILABLE",
+          { http_status: res.status, transient: true },
           undefined,
+          `Remote Quiet Winners server returned HTTP ${res.status}.`,
+        );
+      }
+
+      const body = await tryReadJson(res);
+      if (!body) {
+        return errorOutcome(
+          "SERVICE_UNAVAILABLE",
+          { http_status: res.status, transient: res.status >= 500 },
+          undefined,
+          `Unexpected non-JSON response from remote Quiet Winners server (HTTP ${res.status})`,
+        );
+      }
+
+      if (body.error && typeof body.error === "object") {
+        const err = body.error as { message?: string; code?: unknown };
+        const knownCode =
+          typeof err.code === "string" && KNOWN_ERROR_CODES.has(err.code)
+            ? (err.code as McpErrorCode)
+            : "SERVICE_UNAVAILABLE";
+        return errorOutcome(
+          knownCode,
+          { http_status: res.status, transient: false },
           undefined,
           err.message ?? `Remote MCP returned HTTP ${res.status}`,
         );
@@ -143,7 +309,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
       if (!result || typeof result !== "object") {
         return errorOutcome(
           "SERVICE_UNAVAILABLE",
-          undefined,
+          { http_status: res.status, transient: false },
           undefined,
           "Unexpected response format from remote Quiet Winners server",
         );
@@ -220,13 +386,294 @@ export class RemoteMcpClient implements RemoteToolsPort {
     } catch (error) {
       return errorOutcome(
         "SERVICE_UNAVAILABLE",
-        undefined,
+        { transient: true, network_error: true },
         undefined,
         `Could not reach remote Quiet Winners server: ${error instanceof Error ? error.message : String(error)}`,
       );
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /**
+   * Calls an idempotent get_task_result poll with exponential backoff on transient 5xx/network
+   * failures and Retry-After handling on 429. Never used for non-idempotent credit-spending calls.
+   */
+  private async pollTaskResultWithTransientRetry(
+    taskId: string,
+    budget: { waitedMs: number; maxWaitMs: number },
+  ): Promise<McpToolOutcome> {
+    let lastOutcome: McpToolOutcome | null = null;
+    for (let attempt = 0; attempt <= this.maxPollRetries; attempt += 1) {
+      const outcome = await this.executeSingleToolCall("get_task_result", { task_id: taskId });
+      if (outcome.type === "ok" || !isTransientOutcome(outcome)) {
+        return outcome;
+      }
+      lastOutcome = outcome;
+      if (attempt === this.maxPollRetries) break;
+
+      const retryAfterSec =
+        typeof outcome.data?.retry_after_seconds === "number"
+          ? outcome.data.retry_after_seconds
+          : null;
+      const delayMs =
+        retryAfterSec !== null
+          ? retryAfterSec * 1000
+          : this.baseRetryDelayMs * 2 ** attempt;
+      if (budget.waitedMs + delayMs > budget.maxWaitMs) {
+        return lastOutcome;
+      }
+      await this.sleepFn(delayMs);
+      budget.waitedMs += delayMs;
+    }
+    return (
+      lastOutcome ??
+      errorOutcome("SERVICE_UNAVAILABLE", { transient: true }, undefined, "Task polling failed.")
+    );
+  }
+
+  /**
+   * Calls a remote MCP tool. Only idempotent `get_task_result` calls perform transient retries;
+   * credit-spending tools execute once without blind retries.
+   */
+  async callTool(name: McpToolName, args: Record<string, unknown>): Promise<McpToolOutcome> {
+    if (name === "get_task_result" && typeof args.task_id === "string") {
+      return this.pollTaskResultWithTransientRetry(args.task_id, {
+        waitedMs: 0,
+        maxWaitMs: this.maxPollDurationMs,
+      });
+    }
+    return this.executeSingleToolCall(name, args);
+  }
+
+  private async pollRemoteTaskLoop(
+    taskId: string,
+    initialRetryAfterSeconds: number,
+    options: {
+      taskStore: RemoteTaskStore | null;
+      maxWaitMs: number;
+      pollImmediately: boolean;
+      initialEtaSeconds?: number | null;
+    },
+  ): Promise<McpToolOutcome> {
+    const budget = { waitedMs: 0, maxWaitMs: Math.max(0, options.maxWaitMs) };
+    let retryAfterSeconds = Math.max(1, initialRetryAfterSeconds);
+    let etaSeconds = options.initialEtaSeconds ?? null;
+    let firstPass = true;
+
+    while (true) {
+      if (!(firstPass && options.pollImmediately)) {
+        const waitMs = retryAfterSeconds * 1000;
+        if (budget.waitedMs + waitMs > budget.maxWaitMs) {
+          return okOutcome({
+            status: "pending",
+            task_id: taskId,
+            retry_after_seconds: retryAfterSeconds,
+            ...(etaSeconds !== null ? { eta_seconds: etaSeconds } : {}),
+          });
+        }
+        await this.sleepFn(waitMs);
+        budget.waitedMs += waitMs;
+      }
+      firstPass = false;
+
+      const polled = await this.pollTaskResultWithTransientRetry(taskId, budget);
+      const nowIso = this.nowFn().toISOString();
+
+      if (polled.type === "error") {
+        if (polled.code === "TASK_NOT_FOUND") {
+          options.taskStore?.updateRemoteTask(taskId, {
+            status: "expired",
+            updatedAt: nowIso,
+          });
+        }
+        return polled;
+      }
+
+      const val = polled.value;
+      if (val.status === "pending") {
+        retryAfterSeconds = parsePositiveSeconds(val.retry_after_seconds, retryAfterSeconds);
+        etaSeconds = typeof val.eta_seconds === "number" ? val.eta_seconds : etaSeconds;
+        options.taskStore?.updateRemoteTask(taskId, {
+          status: "pending",
+          retryAfterSeconds,
+          updatedAt: nowIso,
+        });
+        continue;
+      }
+
+      if (val.status === "done") {
+        const resultBody = isObjectRecord(val.result) ? val.result : val;
+        options.taskStore?.updateRemoteTask(taskId, {
+          status: "done",
+          result: resultBody,
+          updatedAt: nowIso,
+        });
+        return okOutcome(resultBody);
+      }
+
+      if (val.status === "failed") {
+        const errObj = isObjectRecord(val.error) ? val.error : {};
+        const code = parseKnownErrorCode(errObj.code);
+        const message =
+          typeof errObj.message === "string" && errObj.message.trim()
+            ? errObj.message
+            : "Remote background task failed.";
+        const data = isObjectRecord(errObj.data) ? errObj.data : undefined;
+        options.taskStore?.updateRemoteTask(taskId, {
+          status: "failed",
+          result: errObj,
+          updatedAt: nowIso,
+        });
+        return errorOutcome(code, data, undefined, message);
+      }
+
+      return errorOutcome(
+        "SERVICE_UNAVAILABLE",
+        undefined,
+        undefined,
+        "Unexpected get_task_result status returned by remote Quiet Winners server.",
+      );
+    }
+  }
+
+  /**
+   * Executes a slow remote tool with persisted task_id support and automatic polling via
+   * get_task_result. If a matching pending task exists in local SQLite within the resume window
+   * (default 24 hours), resumes polling it instead of re-sending the credit-spending request.
+   */
+  async callSlowToolWithPolling(
+    name: McpToolName,
+    args: Record<string, unknown>,
+    options: SlowToolCallOptions = {},
+  ): Promise<McpToolOutcome> {
+    const taskStore = options.taskStore !== undefined ? options.taskStore : this.taskStore;
+    const maxWaitMs = options.maxWaitMs ?? this.maxPollDurationMs;
+    const waitForCompletion = options.waitForCompletion ?? true;
+    const resumeWindowHours = options.resumeWindowHours ?? DEFAULT_RESUME_WINDOW_HOURS;
+    const nowIso = this.nowFn().toISOString();
+
+    const hasParams = isObjectRecord(args.params) && Object.keys(args.params).length > 0;
+    if (taskStore && options.host && options.questions?.length && !hasParams) {
+      const existing = taskStore.findResumableRemoteTask(
+        name,
+        options.host,
+        options.questions,
+        nowIso,
+        resumeWindowHours,
+      );
+      if (existing) {
+        if (!waitForCompletion) {
+          return okOutcome({
+            status: "pending",
+            task_id: existing.taskId,
+            retry_after_seconds: existing.retryAfterSeconds ?? DEFAULT_POLL_RETRY_AFTER_SECONDS,
+          });
+        }
+        return this.pollRemoteTaskLoop(
+          existing.taskId,
+          existing.retryAfterSeconds ?? DEFAULT_POLL_RETRY_AFTER_SECONDS,
+          {
+            taskStore,
+            maxWaitMs,
+            pollImmediately: true,
+          },
+        );
+      }
+    }
+
+    const initial = await this.executeSingleToolCall(name, args);
+    if (initial.type === "error") return initial;
+
+    if (initial.value.status === "pending" && typeof initial.value.task_id === "string") {
+      const taskId = initial.value.task_id;
+      const retryAfterSeconds = parsePositiveSeconds(
+        initial.value.retry_after_seconds,
+        DEFAULT_POLL_RETRY_AFTER_SECONDS,
+      );
+      const etaSeconds =
+        typeof initial.value.eta_seconds === "number" ? initial.value.eta_seconds : null;
+
+      taskStore?.saveRemoteTask({
+        taskId,
+        toolName: name,
+        host: options.host ?? String(args.host ?? args.site ?? ""),
+        questions: [...(options.questions ?? [])],
+        status: "pending",
+        retryAfterSeconds,
+        result: null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      if (!waitForCompletion) {
+        return okOutcome({
+          status: "pending",
+          task_id: taskId,
+          retry_after_seconds: retryAfterSeconds,
+          ...(etaSeconds !== null ? { eta_seconds: etaSeconds } : {}),
+        });
+      }
+
+      return this.pollRemoteTaskLoop(taskId, retryAfterSeconds, {
+        taskStore,
+        maxWaitMs,
+        pollImmediately: false,
+        initialEtaSeconds: etaSeconds,
+      });
+    }
+
+    return initial;
+  }
+
+  /**
+   * Resumes a previously persisted remote task_id within the 24-hour window after a restart.
+   */
+  async resumeRemoteTask(
+    taskId: string,
+    options: ResumeTaskOptions = {},
+  ): Promise<McpToolOutcome> {
+    const taskStore = options.taskStore !== undefined ? options.taskStore : this.taskStore;
+    const maxWaitMs = options.maxWaitMs ?? this.maxPollDurationMs;
+    const resumeWindowHours = options.resumeWindowHours ?? DEFAULT_RESUME_WINDOW_HOURS;
+    const now = this.nowFn();
+    const nowIso = now.toISOString();
+
+    const stored = taskStore?.getRemoteTask(taskId) ?? null;
+    if (stored) {
+      if (stored.status === "done" && stored.result) {
+        return okOutcome(stored.result);
+      }
+      if (stored.status === "expired") {
+        return errorOutcome(
+          "TASK_NOT_FOUND",
+          undefined,
+          undefined,
+          "Remote task expired after 24 hours. Start a fresh query.",
+        );
+      }
+      const createdMs = Date.parse(stored.createdAt);
+      const maxAgeMs = Math.max(1, resumeWindowHours) * 60 * 60 * 1000;
+      if (Number.isFinite(createdMs) && now.getTime() - createdMs > maxAgeMs) {
+        taskStore?.updateRemoteTask(taskId, { status: "expired", updatedAt: nowIso });
+        return errorOutcome(
+          "TASK_NOT_FOUND",
+          undefined,
+          undefined,
+          "Remote task expired after 24 hours. Start a fresh query.",
+        );
+      }
+    }
+
+    return this.pollRemoteTaskLoop(
+      taskId,
+      stored?.retryAfterSeconds ?? DEFAULT_POLL_RETRY_AFTER_SECONDS,
+      {
+        taskStore,
+        maxWaitMs,
+        pollImmediately: true,
+      },
+    );
   }
 
   async verifyConnection(): Promise<

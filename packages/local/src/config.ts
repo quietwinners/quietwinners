@@ -18,6 +18,7 @@ export interface LocalRuntimeConfig {
   dbPath: string;
   playbooksDir: string;
   configPath: string;
+  providersConfigPath: string;
   apiUrl: string;
   token: string | null;
   viewerOrigin: string | null;
@@ -32,6 +33,19 @@ export function defaultDataDir(env: NodeJS.ProcessEnv = process.env): string {
 
 export function resolveConfigPath(env: NodeJS.ProcessEnv = process.env): string {
   return join(defaultDataDir(env), "config.json");
+}
+
+export function resolveProvidersConfigPath(
+  overridePath?: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  if (overridePath?.trim()) {
+    return resolve(overridePath.trim());
+  }
+  if (env.QUIETWINNERS_PROVIDERS_CONFIG?.trim()) {
+    return resolve(env.QUIETWINNERS_PROVIDERS_CONFIG.trim());
+  }
+  return join(defaultDataDir(env), "providers.json");
 }
 
 export function resolveDbPath(
@@ -118,6 +132,7 @@ export function loadLocalConfig(
     dbPath?: string;
     playbooksDir?: string;
     configPath?: string;
+    providersConfigPath?: string;
     token?: string | null;
     apiUrl?: string;
     viewerOrigin?: string | null;
@@ -126,6 +141,7 @@ export function loadLocalConfig(
 ): LocalRuntimeConfig {
   const dataDir = defaultDataDir(env);
   const configPath = options.configPath ?? resolveConfigPath(env);
+  const providersConfigPath = resolveProvidersConfigPath(options.providersConfigPath, env);
   const stored = readStoredConfig(configPath);
   const envToken = env.QUIETWINNERS_TOKEN?.trim() || null;
   const token =
@@ -145,6 +161,7 @@ export function loadLocalConfig(
     dbPath: resolveDbPath(options.dbPath, env),
     playbooksDir: resolvePlaybooksDir(options.playbooksDir, env),
     configPath,
+    providersConfigPath,
     apiUrl,
     token,
     viewerOrigin,

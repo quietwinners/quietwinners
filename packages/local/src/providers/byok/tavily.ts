@@ -1,0 +1,260 @@
+// Optional user-supplied BYOK adapter for the official Tavily Search API.
+// Official API docs: https://docs.tavily.com/ (captured 2026-12-11)
+import type {
+  DataSourceProvider,
+  ProviderFetchOutcome,
+  ProviderFetchRequest,
+  ProviderQuestionResult,
+} from "@quietwinners/core";
+
+import {
+  makeByokError,
+  normalizeDomainParam,
+  parseByokJsonObject,
+  performByokHttpRequest,
+  type ByokAdapterOptions,
+  type ByokRequestContext,
+} from "../httpHelpers.js";
+
+const DEFAULT_BASE_URL = "https://api.tavily.com";
+
+const SUPPORTED_QUESTIONS: ReadonlySet<string> = new Set([
+  "social.mentions",
+  "timeline_data.first_mentions",
+  "peers.similar",
+  "reviews_data.ratings",
+  "founder.identity",
+]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function formatDateFromPublished(raw: unknown, fallback: string): string {
+  if (typeof raw !== "string" || !raw.trim()) return fallback;
+  const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(raw.trim());
+  if (isoMatch?.[1]) return isoMatch[1];
+  const parsedMs = Date.parse(raw);
+  if (Number.isFinite(parsedMs)) {
+    return new Date(parsedMs).toISOString().slice(0, 10);
+  }
+  return fallback;
+}
+
+function buildQueryForQuestion(
+  host: string,
+  question: string,
+  params?: Readonly<Record<string, string>>,
+): string {
+  const customQuery = params?.query?.trim();
+  const platform = params?.platform?.trim().toLowerCase();
+  if (question === "social.mentions") {
+    const base = customQuery || `"${host}"`;
+    if (platform === "reddit") return `site:reddit.com ${base}`;
+    if (platform === "x") return `(site:x.com OR site:twitter.com) ${base}`;
+    return base;
+  }
+  if (question === "timeline_data.first_mentions") {
+    return customQuery || `"${host}" launch OR "Show HN" OR "Product Hunt"`;
+  }
+  if (question === "peers.similar") {
+    return customQuery || `"${host}" alternatives OR competitors`;
+  }
+  if (question === "reviews_data.ratings") {
+    return customQuery || `"${host}" reviews rating`;
+  }
+  if (question === "founder.identity") {
+    return customQuery || `"${host}" founder OR "built by" OR "made by"`;
+  }
+  return customQuery || host;
+}
+
+function detectPlatform(url: string, fallbackPlatform?: string): "reddit" | "x" | "web" {
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+    if (hostname === "reddit.com" || hostname.endsWith(".reddit.com")) return "reddit";
+    if (hostname === "x.com" || hostname.endsWith(".x.com") || hostname === "twitter.com" || hostname.endsWith(".twitter.com")) {
+      return "x";
+    }
+  } catch {
+    // Ignore malformed URLs.
+  }
+  if (fallbackPlatform === "reddit" || fallbackPlatform === "x") return fallbackPlatform;
+  return "web";
+}
+
+export class TavilyProvider implements DataSourceProvider {
+  readonly id = "tavily" as const;
+  readonly tier = "byok" as const;
+  readonly displayName = "Tavily (BYOK)";
+
+  private readonly apiKey: string | null;
+  private readonly enabled: boolean;
+  private readonly baseUrl: string;
+  private readonly ctx: ByokRequestContext;
+
+  constructor(options: ByokAdapterOptions = {}) {
+    this.apiKey = options.apiKey?.trim() || null;
+    this.enabled = options.enabled ?? true;
+    this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.ctx = {
+      providerId: this.id,
+      displayName: this.displayName,
+      envVarName: "TAVILY_API_KEY",
+      fetchImpl: options.fetchImpl ?? fetch,
+      timeoutMs: options.timeoutMs ?? 15_000,
+      now: options.now ?? (() => new Date()),
+    };
+  }
+
+  supportsQuestion(question: string): boolean {
+    return SUPPORTED_QUESTIONS.has(question);
+  }
+
+  isConfigured(): boolean {
+    return this.enabled && Boolean(this.apiKey);
+  }
+
+  private async runQuery(
+    query: string,
+  ): Promise<
+    | {
+        ok: true;
+        answer: string | null;
+        results: Array<{
+          title: string;
+          url: string;
+          content: string;
+          score: number | null;
+          publishedDate: string | null;
+        }>;
+      }
+    | { ok: false; outcome: Extract<ProviderFetchOutcome, { status: "error" }> }
+  > {
+    const httpRes = await performByokHttpRequest(this.ctx, `${this.baseUrl}/search`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        authorization: `Bearer ${this.apiKey}`,
+      },
+      body: JSON.stringify({
+        query,
+        search_depth: "basic",
+        include_answer: false,
+        max_results: 8,
+      }),
+    });
+    if (!httpRes.ok) return httpRes;
+
+    const parsed = parseByokJsonObject(this.id, this.displayName, httpRes.text);
+    if (!parsed.ok) return parsed;
+
+    if (!Array.isArray(parsed.data.results)) {
+      return {
+        ok: false,
+        outcome: makeByokError(
+          this.id,
+          "MALFORMED_RESPONSE",
+          false,
+          `${this.displayName} search response is missing the expected results array.`,
+        ),
+      };
+    }
+
+    const out: Array<{
+      title: string;
+      url: string;
+      content: string;
+      score: number | null;
+      publishedDate: string | null;
+    }> = [];
+
+    for (const raw of parsed.data.results) {
+      if (!isRecord(raw)) continue;
+      if (typeof raw.url !== "string" || !raw.url.trim()) continue;
+      const title = typeof raw.title === "string" ? raw.title.trim() : "";
+      const content = typeof raw.content === "string" ? raw.content.trim() : "";
+      const score = typeof raw.score === "number" && Number.isFinite(raw.score) ? raw.score : null;
+      const publishedDate = typeof raw.published_date === "string" ? raw.published_date : null;
+      out.push({ title, url: raw.url.trim(), content, score, publishedDate });
+    }
+
+    return {
+      ok: true,
+      answer: typeof parsed.data.answer === "string" ? parsed.data.answer : null,
+      results: out,
+    };
+  }
+
+  async fetch(request: ProviderFetchRequest): Promise<ProviderFetchOutcome> {
+    if (!this.isConfigured()) {
+      return {
+        status: "unconfigured",
+        providerId: this.id,
+        tier: this.tier,
+        reason: "Tavily BYOK adapter is not configured. Set TAVILY_API_KEY or add it to ~/.quietwinners/providers.json.",
+      };
+    }
+
+    const domain = normalizeDomainParam(request.host);
+    const snapshotDate = this.ctx.now().toISOString().slice(0, 10);
+    const requestedPlatform = request.params?.platform?.trim().toLowerCase();
+    const results: ProviderQuestionResult[] = [];
+
+    for (const question of request.questions) {
+      const query = buildQueryForQuestion(domain, question, request.params);
+      const res = await this.runQuery(query);
+      if (!res.ok) return res.outcome;
+
+      if (res.results.length === 0) {
+        results.push({
+          question,
+          status: "not_found",
+          chargedCredits: 0,
+          asOf: snapshotDate,
+          summary: `Tavily returned no search results for "${query}".`,
+          records: [],
+        });
+        continue;
+      }
+
+      const records = res.results.map((item) => ({
+        title: item.title,
+        url: item.url,
+        content: item.content,
+        date: formatDateFromPublished(item.publishedDate, snapshotDate),
+        ...(item.score !== null ? { score: item.score } : {}),
+        platform: detectPlatform(item.url, requestedPlatform),
+      }));
+
+      let value: unknown = records;
+      if (question === "social.mentions") {
+        value = records.map((r) => ({
+          platform: r.platform,
+          url: r.url,
+          date: r.date,
+          text: r.content || r.title,
+        }));
+      }
+
+      results.push({
+        question,
+        status: "ok",
+        chargedCredits: 0,
+        asOf: snapshotDate,
+        value,
+        summary: `Found ${records.length} web evidence result(s) for "${query}" (Tavily BYOK).`,
+        records,
+      });
+    }
+
+    return {
+      status: "done",
+      providerId: this.id,
+      tier: this.tier,
+      results,
+      chargedCredits: 0,
+    };
+  }
+}
