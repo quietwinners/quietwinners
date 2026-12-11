@@ -259,6 +259,8 @@ export interface SettingsPayload {
     apiUrl: string;
     tokenSource: "env" | "config" | "none";
     tokenConfigured: boolean;
+    storedTokenConfigured?: boolean;
+    envTokenNotice?: string | null;
   };
   monthlyUsage: {
     estimatedMonthlyCredits: number;

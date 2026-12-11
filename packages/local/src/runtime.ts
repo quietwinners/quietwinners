@@ -116,14 +116,18 @@ const LOCAL_WATCHLIST_OFFLINE_NOTE =
   "Local watchlist is stored in SQLite with zero billing and no background polling daemon. Connect Quiet Winners Cloud with `quietwinners login` for scheduled monitoring.";
 
 function findLocalProjectIdInArgs(args: Record<string, unknown>): string | null {
-  if (typeof args.project_id === "string" && isLocalProjectId(args.project_id)) {
-    return args.project_id;
+  if (typeof args.project_id === "string") {
+    const trimmed = args.project_id.trim();
+    if (isLocalProjectId(trimmed)) return trimmed;
   }
   for (const key of ["link_project_ids", "unlink_project_ids"] as const) {
     const list = args[key];
     if (!Array.isArray(list)) continue;
     for (const id of list) {
-      if (typeof id === "string" && isLocalProjectId(id)) return id;
+      if (typeof id === "string") {
+        const trimmed = id.trim();
+        if (isLocalProjectId(trimmed)) return trimmed;
+      }
     }
   }
   return null;

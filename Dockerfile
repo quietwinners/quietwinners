@@ -26,7 +26,7 @@ ENV QUIETWINNERS_HOST=0.0.0.0
 ENV QUIETWINNERS_PORT=3478
 ENV QUIETWINNERS_ENABLE_MCP=true
 
-RUN mkdir -p /data && chown -R node:node /data /app
+RUN mkdir -p /data && chown -R node:node /data /app && chmod 700 /data
 
 COPY --chown=node:node --from=builder /app/package.json ./package.json
 COPY --chown=node:node --from=builder /app/node_modules ./node_modules

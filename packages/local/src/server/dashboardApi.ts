@@ -1,9 +1,12 @@
 // Read and mutation helpers backing the local web dashboard JSON API (/api/*).
 // Secrets (cloud tokens and BYOK API keys) are strictly write-only and never echoed back.
 import {
+  McpToolError,
   OFFICIAL_BYOK_PROVIDERS,
   checkAnalyzableHost,
   normalizeHost,
+  type McpToolName,
+  type McpToolOutcome,
   type OfficialByokProviderId,
   type StoredFinding,
   type StoredProvidersConfig,
@@ -21,6 +24,7 @@ import { clearStoredToken, readStoredConfig, writeStoredConfig } from "../config
 import {
   buildEffectiveRedactedProvidersStatus,
   OFFICIAL_BYOK_ENV_VARS,
+  ProvidersConfigError,
   resolveByokCredentials,
 } from "../providers/configStore.js";
 import type { LocalRuntime } from "../runtime.js";
@@ -38,6 +42,19 @@ const VALID_BYOK_SET = new Set<string>(OFFICIAL_BYOK_PROVIDERS);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function safeDispatch(
+  runtime: LocalRuntime,
+  name: McpToolName,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  try {
+    return await runtime.dispatch(name, args);
+  } catch (err) {
+    if (err instanceof McpToolError) return err.toOutcome();
+    throw err;
+  }
 }
 
 function isSafeHttpOriginOrUrl(raw: string): boolean {
@@ -202,7 +219,7 @@ export async function buildBootstrapPayload(
   runtime: LocalRuntime,
   authRequired: boolean,
 ): Promise<Record<string, unknown>> {
-  const projectsOutcome = await runtime.dispatch("get_my_projects", {
+  const projectsOutcome = await safeDispatch(runtime, "get_my_projects", {
     include_matrix: true,
     logs_limit: 50,
   });
@@ -438,8 +455,8 @@ export async function buildWatchlistPayload(
   }
 
   const [listOutcome, updatesOutcome] = await Promise.all([
-    runtime.dispatch("get_watchlist", watchListArgs),
-    runtime.dispatch("get_watch_updates", updatesArgs),
+    safeDispatch(runtime, "get_watchlist", watchListArgs),
+    safeDispatch(runtime, "get_watch_updates", updatesArgs),
   ]);
 
   const listVal =
@@ -517,15 +534,25 @@ export async function buildSettingsPayload(
   const providersConfig = await runtime.providersConfigStore.read();
   const redacted = buildEffectiveRedactedProvidersStatus(providersConfig, env);
   const storedCfg = readStoredConfig(runtime.config.configPath);
-  const envTokenPresent = Boolean(env.QUIETWINNERS_TOKEN?.trim());
-  const configTokenPresent = Boolean(storedCfg.token?.trim());
-  const tokenSource: "env" | "config" | "none" = envTokenPresent
-    ? "env"
-    : configTokenPresent
-      ? "config"
-      : runtime.remote.isConnected()
+  const envToken = env.QUIETWINNERS_TOKEN?.trim() || null;
+  const storedToken = storedCfg.token?.trim() || null;
+  const activeToken = runtime.config.token?.trim() || null;
+  const connected = runtime.remote.isConnected();
+  const tokenSource: "env" | "config" | "none" =
+    !connected || !activeToken
+      ? "none"
+      : storedToken && activeToken === storedToken && activeToken !== envToken
         ? "config"
-        : "none";
+        : envToken && activeToken === envToken
+          ? "env"
+          : "config";
+  const storedTokenConfigured = Boolean(storedToken);
+  const envTokenNotice =
+    envToken && storedToken
+      ? tokenSource === "config"
+        ? "QUIETWINNERS_TOKEN is set in the environment and will take precedence over the saved config token on restart."
+        : "QUIETWINNERS_TOKEN is set in the environment and currently overrides the saved config token."
+      : null;
 
   const localWatches = runtime.siteResearch.listLocalWatches({ includeStopped: false });
   const localActiveItems = localWatches.reduce(
@@ -574,11 +601,13 @@ export async function buildSettingsPayload(
 
   return {
     cloud: {
-      connected: runtime.remote.isConnected(),
+      connected,
       enabled: providersConfig.cloud?.enabled ?? true,
       apiUrl: runtime.config.apiUrl,
       tokenSource,
-      tokenConfigured: runtime.remote.isConnected(),
+      tokenConfigured: connected,
+      storedTokenConfigured,
+      envTokenNotice,
     },
     monthlyUsage: {
       estimatedMonthlyCredits,
@@ -604,7 +633,15 @@ export async function applyCloudSettingsUpdate(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ ok: true; settings: Record<string, unknown> } | { ok: false; status: number; error: string }> {
   const action = typeof body.action === "string" ? body.action : "save";
-  const providersConfig = await runtime.providersConfigStore.read();
+  let providersConfig: StoredProvidersConfig;
+  try {
+    providersConfig = await runtime.providersConfigStore.read();
+  } catch (err) {
+    if (err instanceof ProvidersConfigError) {
+      return { ok: false, status: 400, error: err.message };
+    }
+    throw err;
+  }
 
   if (action === "disconnect") {
     clearStoredToken(runtime.config.configPath);
@@ -622,7 +659,14 @@ export async function applyCloudSettingsUpdate(
         enabled,
       },
     };
-    await runtime.providersConfigStore.write(nextCfg);
+    try {
+      await runtime.providersConfigStore.write(nextCfg);
+    } catch (err) {
+      if (err instanceof ProvidersConfigError) {
+        return { ok: false, status: 400, error: err.message };
+      }
+      throw err;
+    }
     return { ok: true, settings: await buildSettingsPayload(runtime, env) };
   }
 
@@ -632,6 +676,23 @@ export async function applyCloudSettingsUpdate(
       : runtime.config.apiUrl;
   if (!isSafeHttpOriginOrUrl(rawApiUrl)) {
     return { ok: false, status: 400, error: "Invalid Quiet Winners Cloud MCP endpoint URL." };
+  }
+
+  const enabled = typeof body.enabled === "boolean" ? body.enabled : (providersConfig.cloud?.enabled ?? true);
+  try {
+    await runtime.providersConfigStore.write({
+      ...providersConfig,
+      cloud: {
+        ...(providersConfig.cloud ?? { enabled: true }),
+        enabled,
+        apiUrl: rawApiUrl,
+      },
+    });
+  } catch (err) {
+    if (err instanceof ProvidersConfigError) {
+      return { ok: false, status: 400, error: err.message };
+    }
+    throw err;
   }
 
   const newToken = typeof body.token === "string" && body.token.trim() ? body.token.trim() : null;
@@ -646,16 +707,6 @@ export async function applyCloudSettingsUpdate(
   const effectiveToken = newToken ?? env.QUIETWINNERS_TOKEN?.trim() ?? currentStored.token ?? null;
   runtime.updateCloudCredentials(effectiveToken, rawApiUrl);
 
-  const enabled = typeof body.enabled === "boolean" ? body.enabled : (providersConfig.cloud?.enabled ?? true);
-  await runtime.providersConfigStore.write({
-    ...providersConfig,
-    cloud: {
-      ...(providersConfig.cloud ?? { enabled: true }),
-      enabled,
-      apiUrl: rawApiUrl,
-    },
-  });
-
   return { ok: true, settings: await buildSettingsPayload(runtime, env) };
 }
 
@@ -669,7 +720,15 @@ export async function applyByokProviderUpdate(
     return { ok: false, status: 400, error: `Unsupported BYOK provider "${providerId}".` };
   }
   const typedId = providerId as OfficialByokProviderId;
-  const current = await runtime.providersConfigStore.read();
+  let current: StoredProvidersConfig;
+  try {
+    current = await runtime.providersConfigStore.read();
+  } catch (err) {
+    if (err instanceof ProvidersConfigError) {
+      return { ok: false, status: 400, error: err.message };
+    }
+    throw err;
+  }
   const prevEntry = current.byok?.[typedId];
 
   const enabled = typeof body.enabled === "boolean" ? body.enabled : (prevEntry?.enabled ?? true);
@@ -704,7 +763,14 @@ export async function applyByokProviderUpdate(
       [typedId]: nextEntry,
     },
   };
-  await runtime.providersConfigStore.write(nextConfig);
+  try {
+    await runtime.providersConfigStore.write(nextConfig);
+  } catch (err) {
+    if (err instanceof ProvidersConfigError) {
+      return { ok: false, status: 400, error: err.message };
+    }
+    throw err;
+  }
   return { ok: true, settings: await buildSettingsPayload(runtime, env) };
 }
 

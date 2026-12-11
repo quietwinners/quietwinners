@@ -139,7 +139,7 @@ export function BriefLogsView({
         base_version: project.base_version,
         name: name.trim(),
         ...(myDomain.trim() ? { my_domain: myDomain.trim() } : {}),
-        pitch,
+        ...(pitch.trim() ? { pitch: pitch.trim() } : {}),
         ...(stage ? { stage } : {}),
         ...(budgetTier ? { budget_tier: budgetTier } : {}),
         markets: markets

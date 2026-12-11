@@ -5,7 +5,16 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { handleMcpMessage, type McpHeaderReader, type McpToolOutcome } from "@quietwinners/core";
+import {
+  errorOutcome,
+  handleMcpMessage,
+  McpToolError,
+  normalizeHost,
+  validateToolArguments,
+  type McpHeaderReader,
+  type McpToolName,
+  type McpToolOutcome,
+} from "@quietwinners/core";
 import type { ConnectionStatus } from "@quietwinners/renderer";
 import {
   escapeHtml,
@@ -247,6 +256,38 @@ function connectionStatusOf(runtime: LocalRuntime): ConnectionStatus {
   };
 }
 
+function safeDecodeUriComponent(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function dispatchHttpTool(
+  runtime: LocalRuntime,
+  name: McpToolName,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const problems = validateToolArguments(name, args);
+  if (problems) {
+    return errorOutcome(
+      "INVALID_ARGUMENTS",
+      { fields: problems },
+      undefined,
+      problems.map((p) => (p.path ? `${p.path}: ${p.problem}` : p.problem)).join("; "),
+    );
+  }
+  try {
+    return await runtime.dispatch(name, args);
+  } catch (err) {
+    if (err instanceof McpToolError) {
+      return err.toOutcome();
+    }
+    throw err;
+  }
+}
+
 function sendToolOutcomeAsHttpJson(res: ServerResponse, outcome: McpToolOutcome): void {
   if (outcome.type === "ok") {
     sendJson(res, 200, outcome.value);
@@ -261,7 +302,7 @@ function sendToolOutcomeAsHttpJson(res: ServerResponse, outcome: McpToolOutcome)
           ? 409
           : outcome.code === "RATE_LIMITED"
             ? 429
-            : outcome.code === "INSUFFICIENT_SCOPE"
+            : outcome.code === "INSUFFICIENT_SCOPE" || outcome.code === "PROJECT_FROZEN"
               ? 403
               : 422;
   sendJson(res, status, {
@@ -385,6 +426,10 @@ export async function startLocalHttpServer(
 
   const renderSpaShell = (res: ServerResponse, status: number, authenticated: boolean): void => {
     if (!spaTemplate) {
+      if (!authenticated) {
+        sendJson(res, 401, { error: "Authentication required." });
+        return;
+      }
       sendHtml(
         res,
         status,
@@ -418,23 +463,33 @@ export async function startLocalHttpServer(
   };
 
   const server = createServer(async (req, res) => {
-    const policy = currentPolicy();
-    const method = (req.method ?? "GET").toUpperCase();
-    const parsedUrl = new URL(
-      req.url ?? "/",
-      publicOrigin ? publicOrigin.origin : `http://127.0.0.1:${boundPort}`,
-    );
-    const pathname = parsedUrl.pathname;
-
-    const sec = checkRequestSecurity(req, policy, {
-      allowLoopbackHealthProbe: method === "GET" && pathname === "/health",
-    });
-    if (!sec.ok) {
-      sendJson(res, 403, { error: sec.reason });
-      return;
-    }
-
     try {
+      const policy = currentPolicy();
+      const method = (req.method ?? "GET").toUpperCase();
+      const baseOrigin = publicOrigin ? publicOrigin.origin : `http://127.0.0.1:${boundPort}`;
+      const rawReqUrl = req.url ?? "/";
+      let parsedUrl: URL;
+      try {
+        if (rawReqUrl.startsWith("//")) {
+          throw new Error("Protocol-relative request target is not allowed.");
+        }
+        parsedUrl = new URL(rawReqUrl, baseOrigin);
+        if (parsedUrl.origin !== baseOrigin) {
+          throw new Error("Cross-origin request target is not allowed.");
+        }
+      } catch {
+        sendJson(res, 400, { error: "Malformed request URL." });
+        return;
+      }
+      const pathname = parsedUrl.pathname;
+
+      const sec = checkRequestSecurity(req, policy, {
+        allowLoopbackHealthProbe: method === "GET" && pathname === "/health",
+      });
+      if (!sec.ok) {
+        sendJson(res, 403, { error: sec.reason });
+        return;
+      }
       // 1. Minimal health check: strictly { "ok": true } with zero host/version/config leakage.
       if (pathname === "/health") {
         if (method !== "GET") {
@@ -632,7 +687,7 @@ export async function startLocalHttpServer(
         }
 
         if (method === "GET" && pathname === "/api/projects") {
-          const out = await runtime.dispatch("get_my_projects", {
+          const out = await dispatchHttpTool(runtime, "get_my_projects", {
             include_matrix: true,
             logs_limit: 50,
           });
@@ -722,7 +777,7 @@ export async function startLocalHttpServer(
 
           if (pathname === "/api/projects") {
             const { color, ...projectArgs } = body;
-            const out = await runtime.dispatch("save_my_project", {
+            const out = await dispatchHttpTool(runtime, "save_my_project", {
               ...projectArgs,
               updated_via: "user_ui",
             });
@@ -747,8 +802,12 @@ export async function startLocalHttpServer(
 
           const projUpdateMatch = pathname.match(/^\/api\/projects\/([^/]+)\/update$/);
           if (projUpdateMatch?.[1]) {
-            const projectId = decodeURIComponent(projUpdateMatch[1]);
-            const out = await runtime.dispatch("save_my_project", {
+            const projectId = safeDecodeUriComponent(projUpdateMatch[1]);
+            if (projectId === null) {
+              sendJson(res, 400, { error: "Invalid project ID path parameter." });
+              return;
+            }
+            const out = await dispatchHttpTool(runtime, "save_my_project", {
               ...body,
               project_id: projectId,
               updated_via: "user_ui",
@@ -759,14 +818,18 @@ export async function startLocalHttpServer(
 
           const projDispMatch = pathname.match(/^\/api\/projects\/([^/]+)\/dispositions$/);
           if (projDispMatch?.[1]) {
-            const projectId = decodeURIComponent(projDispMatch[1]);
+            const projectId = safeDecodeUriComponent(projDispMatch[1]);
+            if (projectId === null) {
+              sendJson(res, 400, { error: "Invalid project ID path parameter." });
+              return;
+            }
             const site = validateMutationSiteParam(body.site);
             if (!site) {
               sendJson(res, 400, { error: "Provide a valid public website domain." });
               return;
             }
             const status = typeof body.status === "string" ? body.status : "core_rival";
-            const out = await runtime.dispatch("save_my_project", {
+            const out = await dispatchHttpTool(runtime, "save_my_project", {
               project_id: projectId,
               dispositions: [
                 {
@@ -785,8 +848,12 @@ export async function startLocalHttpServer(
 
           const projLogMatch = pathname.match(/^\/api\/projects\/([^/]+)\/logs$/);
           if (projLogMatch?.[1]) {
-            const projectId = decodeURIComponent(projLogMatch[1]);
-            const out = await runtime.dispatch("save_my_project", {
+            const projectId = safeDecodeUriComponent(projLogMatch[1]);
+            if (projectId === null) {
+              sendJson(res, 400, { error: "Invalid project ID path parameter." });
+              return;
+            }
+            const out = await dispatchHttpTool(runtime, "save_my_project", {
               project_id: projectId,
               append_logs: [body],
               updated_via: "user_ui",
@@ -797,8 +864,12 @@ export async function startLocalHttpServer(
 
           const siteQueryMatch = pathname.match(/^\/api\/sites\/([^/]+)\/query$/);
           if (siteQueryMatch?.[1]) {
-            const hostParam = decodeURIComponent(siteQueryMatch[1]);
-            const out = await runtime.dispatch("query_site_data", {
+            const hostParam = safeDecodeUriComponent(siteQueryMatch[1]);
+            if (hostParam === null) {
+              sendJson(res, 400, { error: "Invalid site hostname path parameter." });
+              return;
+            }
+            const out = await dispatchHttpTool(runtime, "query_site_data", {
               host: hostParam,
               questions: Array.isArray(body.questions) ? body.questions : [],
               ...(typeof body.params === "object" && body.params !== null
@@ -812,20 +883,24 @@ export async function startLocalHttpServer(
 
           const siteCompareMatch = pathname.match(/^\/api\/sites\/([^/]+)\/compare$/);
           if (siteCompareMatch?.[1]) {
-            const hostParam = decodeURIComponent(siteCompareMatch[1]);
+            const hostParam = safeDecodeUriComponent(siteCompareMatch[1]);
+            if (hostParam === null) {
+              sendJson(res, 400, { error: "Invalid site hostname path parameter." });
+              return;
+            }
             const diffs = runtime.siteResearch.recordLocalComparisonDiffs(hostParam);
             sendJson(res, 200, { recordedDiffs: diffs.length, diffs });
             return;
           }
 
           if (pathname === "/api/watchlist") {
-            const out = await runtime.dispatch("update_watchlist", body);
+            const out = await dispatchHttpTool(runtime, "update_watchlist", body);
             sendToolOutcomeAsHttpJson(res, out);
             return;
           }
 
           if (pathname === "/api/watch-feedback") {
-            const out = await runtime.dispatch("record_watch_feedback", body);
+            const out = await dispatchHttpTool(runtime, "record_watch_feedback", body);
             sendToolOutcomeAsHttpJson(res, out);
             return;
           }
@@ -882,6 +957,7 @@ export async function startLocalHttpServer(
           "content-disposition": `attachment; filename="${filename}"`,
           "content-security-policy": VIEWER_CSP,
           "x-content-type-options": "nosniff",
+          "cache-control": "no-store",
         });
         res.end(html);
         return;
@@ -932,10 +1008,8 @@ export async function startLocalHttpServer(
           renderSpaShell(res, 200, false);
           return;
         }
-        let hostParam: string;
-        try {
-          hostParam = decodeURIComponent(siteMatch[1]).toLowerCase();
-        } catch {
+        const rawHost = safeDecodeUriComponent(siteMatch[1]);
+        if (rawHost === null) {
           sendHtml(
             res,
             400,
@@ -943,19 +1017,36 @@ export async function startLocalHttpServer(
           );
           return;
         }
+        const normalizedHost = normalizeHost(rawHost) ?? rawHost.trim().toLowerCase();
+        const canonicalHost = runtime.siteResearch.resolveCanonicalHost(normalizedHost);
         const [findings, evidence] = await Promise.all([
-          runtime.siteResearch.getFindings(hostParam),
-          runtime.siteResearch.getEvidence(hostParam),
+          runtime.siteResearch.getFindings(canonicalHost),
+          runtime.siteResearch.getEvidence(canonicalHost),
         ]);
-        const plans = runtime.siteResearch.listPlans(hostParam);
-        const teardowns = runtime.siteResearch.listTeardowns(hostParam);
-        const diffs = runtime.siteResearch.listSiteDiffs({ host: hostParam, includeArchived: true, limit: 1 });
-        const watch = runtime.siteResearch.getLocalWatchByHost(hostParam);
-        if (!findings.length && !evidence.length && !plans.length && !teardowns.length && !diffs.length && !watch) {
+        const plans = runtime.siteResearch.listPlans(canonicalHost);
+        const teardowns = runtime.siteResearch.listTeardowns(canonicalHost);
+        const diffs = runtime.siteResearch.listSiteDiffs({
+          host: canonicalHost,
+          includeArchived: true,
+          limit: 1,
+        });
+        const watch = runtime.siteResearch.getLocalWatchByHost(canonicalHost);
+        const hasDisposition = runtime.siteResearch
+          .listAllProjectDispositions()
+          .some((d) => d.host === canonicalHost);
+        if (
+          !findings.length &&
+          !evidence.length &&
+          !plans.length &&
+          !teardowns.length &&
+          !diffs.length &&
+          !watch &&
+          !hasDisposition
+        ) {
           sendHtml(
             res,
             404,
-            `<!doctype html><html><body><h1>Site not found</h1><p>No local site research records found for ${escapeHtml(hostParam)}.</p><p><a href="/">Back to dashboard</a></p></body></html>`,
+            `<!doctype html><html><body><h1>Site not found</h1><p>No local site research records found for ${escapeHtml(rawHost.toLowerCase())}.</p><p><a href="/">Back to dashboard</a></p></body></html>`,
           );
           return;
         }
@@ -965,7 +1056,7 @@ export async function startLocalHttpServer(
         }
         const html = renderSiteResearchHtml(
           toSiteResearchData({
-            host: hostParam,
+            host: canonicalHost,
             registry: runtime.registry,
             findings,
             evidence,
@@ -994,9 +1085,13 @@ export async function startLocalHttpServer(
         `<!doctype html><html><body><h1>Not found</h1><p><a href="/">Back to dashboard</a></p></body></html>`,
       );
     } catch (error) {
-      sendJson(res, 500, {
-        error: error instanceof Error ? error.message : "Internal server error",
-      });
+      if (!res.headersSent) {
+        sendJson(res, 500, {
+          error: error instanceof Error ? error.message : "Internal server error",
+        });
+      } else if (!res.writableEnded) {
+        res.end();
+      }
     }
   });
 

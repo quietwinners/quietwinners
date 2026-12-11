@@ -2231,102 +2231,109 @@ export class SqliteSiteResearchStore
 
     const created: StoredSiteDiff[] = [];
 
-    for (const [question, next] of latestValid.entries()) {
-      let prevValue: unknown = undefined;
-      let prevStatement: string | null = null;
-      let hasBaseline = false;
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const [question, next] of latestValid.entries()) {
+        let prevValue: unknown = undefined;
+        let prevStatement: string | null = null;
+        let hasBaseline = false;
 
-      if (options.previousFindings) {
-        const prev = explicitPrev.get(question);
-        if (prev) {
-          hasBaseline = true;
-          prevValue = prev.value;
-          prevStatement = prev.statement;
-        }
-      } else {
-        const lastObs = this.db
-          .prepare(
-            `SELECT value_json, statement FROM site_observations
-             WHERE host = ? AND question = ?
-             ORDER BY created_at DESC, rowid DESC LIMIT 1`,
-          )
-          .get(canonical, question) as { value_json?: string | null; statement?: string | null } | undefined;
-        if (lastObs) {
-          hasBaseline = true;
-          prevValue =
-            lastObs.value_json === null || lastObs.value_json === undefined
-              ? null
-              : parseJson<unknown>(lastObs.value_json, null);
-          prevStatement = lastObs.statement ?? null;
+        if (options.previousFindings) {
+          const prev = explicitPrev.get(question);
+          if (prev) {
+            hasBaseline = true;
+            prevValue = prev.value;
+            prevStatement = prev.statement;
+          }
         } else {
-          const prevSuperseded = this.db
+          const lastObs = this.db
             .prepare(
-              `SELECT value_json, statement FROM findings
-               WHERE host = ? AND question = ? AND state = 'superseded'
-               ORDER BY version DESC, created_at DESC LIMIT 1`,
+              `SELECT value_json, statement FROM site_observations
+               WHERE host = ? AND question = ?
+               ORDER BY created_at DESC, rowid DESC LIMIT 1`,
             )
-            .get(canonical, question) as
-            | { value_json?: string | null; statement?: string | null }
-            | undefined;
-          if (prevSuperseded) {
+            .get(canonical, question) as { value_json?: string | null; statement?: string | null } | undefined;
+          if (lastObs) {
             hasBaseline = true;
             prevValue =
-              prevSuperseded.value_json === null || prevSuperseded.value_json === undefined
+              lastObs.value_json === null || lastObs.value_json === undefined
                 ? null
-                : parseJson<unknown>(prevSuperseded.value_json, null);
-            prevStatement = prevSuperseded.statement ?? null;
+                : parseJson<unknown>(lastObs.value_json, null);
+            prevStatement = lastObs.statement ?? null;
+          } else {
+            const prevSuperseded = this.db
+              .prepare(
+                `SELECT value_json, statement FROM findings
+                 WHERE host = ? AND question = ? AND state = 'superseded'
+                 ORDER BY version DESC, created_at DESC LIMIT 1`,
+              )
+              .get(canonical, question) as
+              | { value_json?: string | null; statement?: string | null }
+              | undefined;
+            if (prevSuperseded) {
+              hasBaseline = true;
+              prevValue =
+                prevSuperseded.value_json === null || prevSuperseded.value_json === undefined
+                  ? null
+                  : parseJson<unknown>(prevSuperseded.value_json, null);
+              prevStatement = prevSuperseded.statement ?? null;
+            }
           }
         }
-      }
 
-      const nextValue = next.value ?? null;
-      const nextMonth = /^\d{4}-(0[1-9]|1[0-2])/.test(next.asOf) ? next.asOf.slice(0, 7) : dataMonth;
+        const nextValue = next.value ?? null;
+        const nextMonth = /^\d{4}-(0[1-9]|1[0-2])/.test(next.asOf) ? next.asOf.slice(0, 7) : dataMonth;
 
-      if (hasBaseline) {
-        const prevSig = stableValueSignature(prevValue, prevStatement);
-        const nextSig = stableValueSignature(nextValue, next.statement);
-        if (prevSig !== nextSig) {
-          const built = classifyLocalDiff(canonical, question, prevValue, nextValue, prevStatement, next.statement);
-          const diff = this.recordSiteDiff({
+        if (hasBaseline) {
+          const prevSig = stableValueSignature(prevValue, prevStatement);
+          const nextSig = stableValueSignature(nextValue, next.statement);
+          if (prevSig !== nextSig) {
+            const built = classifyLocalDiff(canonical, question, prevValue, nextValue, prevStatement, next.statement);
+            const diff = this.recordSiteDiff({
+              host: canonical,
+              diffType: built.diffType,
+              question,
+              dataMonth: nextMonth,
+              summary: built.summary,
+              before: prevValue ?? prevStatement,
+              after: nextValue ?? next.statement,
+              structuredDiff: built.structuredDiff,
+              evidenceNos: next.evidenceNos,
+              detail: {
+                source: "local_comparison",
+                before_statement: prevStatement,
+                after_statement: next.statement,
+                ...(built.structuredDiff ? { structured_diff: built.structuredDiff } : {}),
+              },
+              createdAt: nowIso,
+            });
+            created.push(diff);
+          }
+        }
+
+        // Update latest local observation baseline only when none exists or value changed.
+        const prevObsSig = hasBaseline ? stableValueSignature(prevValue, prevStatement) : null;
+        const currSig = stableValueSignature(nextValue, next.statement);
+        if (!hasBaseline || prevObsSig !== currSig) {
+          this.recordSiteObservation({
             host: canonical,
-            diffType: built.diffType,
-            question,
             dataMonth: nextMonth,
-            summary: built.summary,
-            before: prevValue ?? prevStatement,
-            after: nextValue ?? next.statement,
-            structuredDiff: built.structuredDiff,
-            evidenceNos: next.evidenceNos,
-            detail: {
-              source: "local_comparison",
-              before_statement: prevStatement,
-              after_statement: next.statement,
-              ...(built.structuredDiff ? { structured_diff: built.structuredDiff } : {}),
-            },
+            question,
+            value: nextValue,
+            statement: next.statement,
+            source: next.source,
+            observedAt: next.asOf,
             createdAt: nowIso,
           });
-          created.push(diff);
         }
       }
 
-      // Update latest local observation baseline only when none exists or value changed.
-      const prevObsSig = hasBaseline ? stableValueSignature(prevValue, prevStatement) : null;
-      const currSig = stableValueSignature(nextValue, next.statement);
-      if (!hasBaseline || prevObsSig !== currSig) {
-        this.recordSiteObservation({
-          host: canonical,
-          dataMonth: nextMonth,
-          question,
-          value: nextValue,
-          statement: next.statement,
-          source: next.source,
-          observedAt: next.asOf,
-          createdAt: nowIso,
-        });
-      }
+      this.db.exec("COMMIT");
+      return created;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
     }
-
-    return created;
   }
 
   // ---- Local watches (v2: local_watches + local_project_watches) ----
@@ -2449,11 +2456,18 @@ export class SqliteSiteResearchStore
         }
       }
 
-      const existingRow = (
-        input.watchId
-          ? this.db.prepare("SELECT * FROM local_watches WHERE id = ?").get(input.watchId)
-          : this.db.prepare("SELECT * FROM local_watches WHERE target_key = ?").get(canonical)
-      ) as Record<string, unknown> | undefined;
+      const byIdRow = input.watchId
+        ? (this.db.prepare("SELECT * FROM local_watches WHERE id = ?").get(input.watchId) as
+            | Record<string, unknown>
+            | undefined)
+        : undefined;
+      const matchingIdRow =
+        byIdRow && String(byIdRow.target_key) === canonical ? byIdRow : undefined;
+      const existingRow =
+        matchingIdRow ??
+        (this.db.prepare("SELECT * FROM local_watches WHERE target_key = ?").get(canonical) as
+          | Record<string, unknown>
+          | undefined);
 
       let watchId: string;
       let accountPinned: boolean;
@@ -2768,14 +2782,17 @@ function stableValueSignature(value: unknown, statement: string | null): string 
 }
 
 function stableSerialize(value: unknown): string {
+  if (value === undefined) return "null";
   if (value === null || typeof value !== "object") {
     return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
-    return `[${value.map((item) => stableSerialize(item)).join(",")}]`;
+    return `[${value.map((item) => (item === undefined ? "null" : stableSerialize(item))).join(",")}]`;
   }
   const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj).sort();
+  const keys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableSerialize(obj[k])}`).join(",")}}`;
 }
 

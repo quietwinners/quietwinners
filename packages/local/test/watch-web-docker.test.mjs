@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
+import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -16,6 +17,11 @@ import {
   SqliteSiteResearchStore,
   startLocalHttpServer,
 } from "../dist/index.js";
+import {
+  IpRateLimiter,
+  isExactMatchingLocalOrigin,
+  parsePublicOriginUrl,
+} from "../dist/server/security.js";
 
 function mcpOkResponse(id, structuredContent) {
   return new Response(
@@ -1056,6 +1062,499 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       } finally {
         await httpRemote.close();
       }
+    } finally {
+      rt.close();
+    }
+  });
+});
+
+function sendRawTcpRequest(port, rawRequest) {
+  return new Promise((resolveReq, rejectReq) => {
+    const socket = createConnection({ host: "127.0.0.1", port }, () => {
+      socket.write(rawRequest);
+    });
+    const chunks = [];
+    socket.on("data", (chunk) => chunks.push(chunk));
+    socket.on("end", () => resolveReq(Buffer.concat(chunks).toString("utf8")));
+    socket.on("error", rejectReq);
+  });
+}
+
+describe("Security and correctness regressions", () => {
+  it("validates public origin URLs and loopback origins strictly and bounds IpRateLimiter memory", () => {
+    for (const badPublicUrl of [
+      "https:qw.example.com",
+      "https://qw.example.com?",
+      "https://qw.example.com#",
+      "https://@qw.example.com",
+      "https://user:pass@qw.example.com",
+      "https://qw.example.com\\",
+      "https://qw.example.com/",
+      "https://qw.example.com/subpath",
+      "ftp://qw.example.com",
+    ]) {
+      assert.equal(
+        parsePublicOriginUrl(badPublicUrl),
+        null,
+        `parsePublicOriginUrl must reject ${badPublicUrl}`,
+      );
+    }
+    assert.equal(parsePublicOriginUrl("https://qw.example.com")?.origin, "https://qw.example.com");
+    assert.equal(
+      parsePublicOriginUrl("http://192.168.1.50:3478")?.origin,
+      "http://192.168.1.50:3478",
+    );
+
+    for (const badLocalOrigin of [
+      "https://127.0.0.1:3478",
+      "http:127.0.0.1:3478",
+      "http://127.0.0.1:3478/",
+      "http://127.0.0.1:3478?",
+      "http://127.0.0.1:3478#",
+      "http://@127.0.0.1:3478",
+      "http://user@127.0.0.1:3478",
+      "http://127.0.0.1:3478\\",
+      "http://127.0.0.1:9999",
+    ]) {
+      assert.equal(
+        isExactMatchingLocalOrigin(badLocalOrigin, 3478),
+        false,
+        `isExactMatchingLocalOrigin must reject ${badLocalOrigin}`,
+      );
+    }
+    assert.equal(isExactMatchingLocalOrigin("http://127.0.0.1:3478", 3478), true);
+    assert.equal(isExactMatchingLocalOrigin("http://localhost:3478", 3478), true);
+
+    const limiter = new IpRateLimiter(5, 60_000, 50);
+    for (let i = 0; i < 200; i += 1) {
+      const res = limiter.checkAndConsume(`198.51.100.${i}`, 10_000);
+      assert.equal(res.allowed, true);
+    }
+    assert.ok(limiter.size <= 50, `Expected limiter size <= 50, got ${limiter.size}`);
+  });
+
+  it("handles malformed request URLs with 400 without crashing and prevents unauth fallback data leaks", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-sec-regress-"));
+    const rt = createLocalRuntime({
+      dbPath: join(tmpDir, "quietwinners.db"),
+      configPath: join(tmpDir, "config.json"),
+      providersConfigPath: join(tmpDir, "providers.json"),
+      token: null,
+      env: {},
+    });
+    const strongToken = "b".repeat(48);
+
+    try {
+      await rt.siteResearch.writeFinding("private-rival.example", {
+        layer: "private",
+        findingId: "f-traffic-visits",
+        question: "traffic.visits",
+        param: null,
+        level: "quick",
+        status: "supported",
+        state: "valid",
+        claimType: "verified",
+        value: { low: 50000 },
+        statement: "Secret Rival Traffic",
+        subItems: null,
+        extra: null,
+        evidenceNos: [],
+        source: "local",
+        planId: null,
+        assignmentId: null,
+        asOf: "2026-12-01",
+        registryVersion: "1.4.0",
+      });
+      await rt.siteResearch.saveTeardown({
+        id: "td_priv_1",
+        host: "private-rival.example",
+        planId: "plan_priv_1",
+        idempotencyKey: "idem_priv_1",
+        draftSha256: "sha_priv_1",
+        language: "en",
+        mode: "quick",
+        focus: [],
+        units: [],
+        onePager: {
+          headline: "Secret Rival Revenue Breakdown",
+          takeaways: ["Private notes."],
+        },
+        keyFacts: {},
+        chapters: [
+          {
+            key: "overview",
+            title: "Overview",
+            sections: [{ heading: "Summary", body: "Private notes." }],
+          },
+        ],
+        figures: [],
+        dataBlocks: [],
+        scorecard: null,
+        coverage: { questionsAnswered: 0, questionsTotal: 0, missing: [] },
+        evidenceNos: [],
+        versions: { registry: "1.4.0", interface: "1.4.0", minSkillVersion: null },
+        createdAt: "2026-12-11T10:00:00.000Z",
+      });
+
+      // 1. Loopback server survives malformed request targets cleanly with 400.
+      const loopSrv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: {} });
+      try {
+        for (const badTarget of ["//[bad", "//127.0.0.1:99999/", "//evil.example/health"]) {
+          const rawRes = await sendRawTcpRequest(
+            loopSrv.port,
+            `GET ${badTarget} HTTP/1.1\r\nHost: 127.0.0.1:${loopSrv.port}\r\nConnection: close\r\n\r\n`,
+          );
+          assert.match(rawRes, /^HTTP\/1\.1 400 /, `Expected 400 for ${badTarget}, got: ${rawRes.slice(0, 120)}`);
+          assert.ok(rawRes.includes("Malformed request URL"));
+        }
+        const alive = await fetch(`${loopSrv.url}/health`);
+        assert.equal(alive.status, 200);
+        assert.deepEqual(await alive.json(), { ok: true });
+      } finally {
+        await loopSrv.close();
+      }
+
+      // 2. Non-loopback server with webDistDir: null returns 401 and leaks zero private data when unauthenticated.
+      const remoteNoSpa = await startLocalHttpServer(rt, {
+        host: "0.0.0.0",
+        port: 0,
+        authToken: strongToken,
+        publicUrl: "https://qw.example.com",
+        webDistDir: null,
+        env: {},
+      });
+      try {
+        const unauthRoot = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: remoteNoSpa.port,
+          path: "/",
+          method: "GET",
+          headers: { Host: "qw.example.com" },
+        });
+        assert.equal(unauthRoot.status, 401);
+        assert.equal(unauthRoot.text.includes("private-rival.example"), false);
+        assert.equal(unauthRoot.text.includes("Secret Rival Revenue Breakdown"), false);
+
+        const unauthSite = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: remoteNoSpa.port,
+          path: "/sites/private-rival.example",
+          method: "GET",
+          headers: { Host: "qw.example.com" },
+        });
+        assert.equal(unauthSite.status, 401);
+        assert.equal(unauthSite.text.includes("private-rival.example"), false);
+
+        const authedRoot = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: remoteNoSpa.port,
+          path: "/",
+          method: "GET",
+          headers: { Host: "qw.example.com", Authorization: `Bearer ${strongToken}` },
+        });
+        assert.equal(authedRoot.status, 200);
+        assert.ok(authedRoot.text.includes("private-rival.example"));
+      } finally {
+        await remoteNoSpa.close();
+      }
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("validates /api/* POST args, maps McpToolError and ProvidersConfigError cleanly, and guards decodeURIComponent", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-api-errors-"));
+    const envWithToken = { QUIETWINNERS_TOKEN: "env-secret-token-value" };
+    const rt = createLocalRuntime({
+      dbPath: join(tmpDir, "quietwinners.db"),
+      configPath: join(tmpDir, "config.json"),
+      providersConfigPath: join(tmpDir, "providers.json"),
+      env: envWithToken,
+    });
+    const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: envWithToken });
+
+    try {
+      // Invalid enum args -> 400 INVALID_ARGUMENTS (not 500).
+      const badStage = await fetch(`${srv.url}/api/projects`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ name: "Invalid Stage Project", stage: "bogus_stage" }),
+      });
+      assert.equal(badStage.status, 400);
+      const badStageBody = await badStage.json();
+      assert.equal(badStageBody.code, "INVALID_ARGUMENTS");
+
+      const badFeedback = await fetch(`${srv.url}/api/watch-feedback`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ action: "bogus_action" }),
+      });
+      assert.equal(badFeedback.status, 400);
+      assert.equal((await badFeedback.json()).code, "INVALID_ARGUMENTS");
+
+      // Valid project + stale base_version -> 409 PROJECT_VERSION_CONFLICT; unknown project -> 404.
+      const createdRes = await fetch(`${srv.url}/api/projects`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ name: "Conflict Test Project" }),
+      });
+      assert.equal(createdRes.status, 200);
+      const created = await createdRes.json();
+
+      const conflictRes = await fetch(
+        `${srv.url}/api/projects/${encodeURIComponent(created.project_id)}/update`,
+        {
+          method: "POST",
+          headers: { origin: srv.url, "content-type": "application/json" },
+          body: JSON.stringify({ base_version: 99, name: "Stale Update" }),
+        },
+      );
+      assert.equal(conflictRes.status, 409);
+      assert.equal((await conflictRes.json()).code, "PROJECT_VERSION_CONFLICT");
+
+      const missingRes = await fetch(`${srv.url}/api/projects/proj_missing_xyz/update`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ base_version: 1, name: "Missing" }),
+      });
+      assert.equal(missingRes.status, 404);
+      assert.equal((await missingRes.json()).code, "PROJECT_NOT_FOUND");
+
+      // Malformed percent-encoding on all 5 POST parameterized routes -> 400 (never 500).
+      for (const badPath of [
+        "/api/projects/%E0%A4%A/update",
+        "/api/projects/%E0%A4%A/dispositions",
+        "/api/projects/%E0%A4%A/logs",
+        "/api/sites/%E0%A4%A/query",
+        "/api/sites/%E0%A4%A/compare",
+      ]) {
+        const res = await fetch(`${srv.url}${badPath}`, {
+          method: "POST",
+          headers: { origin: srv.url, "content-type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        assert.equal(res.status, 400, `Expected 400 for malformed path ${badPath}`);
+      }
+
+      // Overlong BYOK key and cloud URL -> ProvidersConfigError mapped to 400 (not 500).
+      const overlongByok = await fetch(`${srv.url}/api/settings/providers`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ providerId: "ahrefs", enabled: true, apiKey: "k".repeat(600) }),
+      });
+      assert.equal(overlongByok.status, 400);
+
+      const overlongCloud = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          apiUrl: `https://mcp.quietwinners.com/${"a".repeat(600)}`,
+        }),
+      });
+      assert.equal(overlongCloud.status, 400);
+
+      // Disposition-only and aliased /sites/:host refresh routes return 200; export sets cache-control: no-store.
+      const addDisp = await fetch(
+        `${srv.url}/api/projects/${encodeURIComponent(created.project_id)}/dispositions`,
+        {
+          method: "POST",
+          headers: { origin: srv.url, "content-type": "application/json" },
+          body: JSON.stringify({ site: "disp-only.example", status: "core_rival" }),
+        },
+      );
+      assert.equal(addDisp.status, 200);
+      rt.siteResearch.upsertSiteAlias("old-disp-alias.example", "disp-only.example", "redirect");
+
+      const dispPage = await fetch(`${srv.url}/sites/disp-only.example`);
+      assert.equal(dispPage.status, 200);
+      const aliasPage = await fetch(`${srv.url}/sites/old-disp-alias.example`);
+      assert.equal(aliasPage.status, 200);
+      const missingPage = await fetch(`${srv.url}/sites/does-not-exist-anywhere.example`);
+      assert.equal(missingPage.status, 404);
+
+      const td = await rt.siteResearch.saveTeardown({
+        id: "td_export_1",
+        host: "disp-only.example",
+        planId: "plan_export_1",
+        idempotencyKey: "idem_export_1",
+        draftSha256: "sha_export_1",
+        language: "en",
+        mode: "quick",
+        focus: [],
+        units: [],
+        onePager: { headline: "Export Header Check", takeaways: ["Body."] },
+        keyFacts: {},
+        chapters: [
+          {
+            key: "overview",
+            title: "Overview",
+            sections: [{ heading: "Summary", body: "Body." }],
+          },
+        ],
+        figures: [],
+        dataBlocks: [],
+        scorecard: null,
+        coverage: { questionsAnswered: 0, questionsTotal: 0, missing: [] },
+        evidenceNos: [],
+        versions: { registry: "1.4.0", interface: "1.4.0", minSkillVersion: null },
+        createdAt: "2026-12-11T10:00:00.000Z",
+      });
+      const exportRes = await fetch(`${srv.url}/teardowns/${encodeURIComponent(td.id)}/export`);
+      assert.equal(exportRes.status, 200);
+      assert.equal(exportRes.headers.get("cache-control"), "no-store");
+
+      // Cloud token precedence alignment: saving a config token while env token exists reports accurate source + notice and allows disconnect.
+      const initialSettings = await (await fetch(`${srv.url}/api/settings`)).json();
+      assert.equal(initialSettings.cloud.tokenSource, "env");
+      assert.equal(initialSettings.cloud.storedTokenConfigured, false);
+
+      const savedSettingsRes = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ action: "save", token: "ui-config-token-secret" }),
+      });
+      assert.equal(savedSettingsRes.status, 200);
+      const savedSettingsText = await savedSettingsRes.text();
+      assert.equal(savedSettingsText.includes("ui-config-token-secret"), false);
+      assert.equal(savedSettingsText.includes("env-secret-token-value"), false);
+      const savedSettings = JSON.parse(savedSettingsText);
+      assert.equal(savedSettings.cloud.tokenSource, "config");
+      assert.equal(savedSettings.cloud.storedTokenConfigured, true);
+      assert.match(savedSettings.cloud.envTokenNotice ?? "", /QUIETWINNERS_TOKEN/);
+
+      const disconnectedRes = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ action: "disconnect" }),
+      });
+      assert.equal(disconnectedRes.status, 200);
+      const disconnected = await disconnectedRes.json();
+      assert.equal(disconnected.cloud.tokenSource, "env");
+      assert.equal(disconnected.cloud.storedTokenConfigured, false);
+      assert.equal(disconnected.cloud.envTokenNotice, null);
+    } finally {
+      await srv.close();
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("blocks leading-whitespace local proj_ bypasses in connected mode and handles stableSerialize/unknown watchId cleanly", async () => {
+    const hostedCalls = [];
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "cloud-pat-whitespace-test",
+      remoteFetchImpl: async (_url, init) => {
+        const req = JSON.parse(String(init.body));
+        hostedCalls.push(req);
+        return mcpOkResponse(req.id, { ok: true });
+      },
+    });
+
+    try {
+      // 1. Leading/trailing whitespace on proj_ IDs must still return WATCH_LOCAL_PROJECT_NOT_ALLOWED with 0 cloud calls.
+      const wsLink = await rt.dispatch("update_watchlist", {
+        action: "upsert",
+        site: "example.com",
+        link_project_ids: [" proj_123"],
+      });
+      assert.equal(wsLink.type, "error");
+      assert.equal(wsLink.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
+
+      const wsUnlink = await rt.dispatch("update_watchlist", {
+        action: "upsert",
+        site: "example.com",
+        unlink_project_ids: ["\tproj_123 "],
+      });
+      assert.equal(wsUnlink.type, "error");
+      assert.equal(wsUnlink.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
+
+      const wsProj = await rt.dispatch("update_watchlist", {
+        action: "upsert",
+        site: "example.com",
+        project_id: " proj_123",
+      });
+      assert.equal(wsProj.type, "error");
+      assert.equal(wsProj.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
+
+      const wsFb = await rt.dispatch("record_watch_feedback", {
+        action: "mute",
+        scope: "project",
+        project_id: " proj_123",
+        scope_json: { host: "example.com" },
+      });
+      assert.equal(wsFb.type, "error");
+      assert.equal(wsFb.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
+
+      const wsList = await rt.dispatch("get_watchlist", { project_id: " proj_123" });
+      assert.equal(wsList.type, "error");
+      assert.equal(wsList.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
+      assert.equal(hostedCalls.length, 0);
+
+      // 2. stableSerialize omits undefined keys so JSON round-tripping produces zero spurious diffs.
+      await rt.siteResearch.writeFinding("stable.example", {
+        layer: "private",
+        findingId: "f-pricing-1",
+        question: "pricing.plans",
+        param: null,
+        level: "quick",
+        status: "supported",
+        state: "valid",
+        claimType: "verified",
+        value: { plan: "Starter", price: 10 },
+        statement: "Starter $10/mo",
+        subItems: null,
+        extra: null,
+        evidenceNos: [],
+        source: "local",
+        planId: null,
+        assignmentId: null,
+        asOf: "2026-12-01",
+        registryVersion: "1.4.0",
+      });
+      assert.equal(rt.siteResearch.recordLocalComparisonDiffs("stable.example").length, 0);
+
+      await rt.siteResearch.writeFinding("stable.example", {
+        layer: "private",
+        findingId: "f-pricing-1",
+        question: "pricing.plans",
+        param: null,
+        level: "quick",
+        status: "supported",
+        state: "valid",
+        claimType: "verified",
+        value: { plan: "Starter", price: 10, unused: undefined },
+        statement: "Starter $10/mo",
+        subItems: null,
+        extra: null,
+        evidenceNos: [],
+        source: "local",
+        planId: null,
+        assignmentId: null,
+        asOf: "2026-12-02",
+        registryVersion: "1.4.0",
+      });
+      assert.equal(rt.siteResearch.recordLocalComparisonDiffs("stable.example").length, 0);
+
+      // 3. upsertLocalWatch with an unknown watchId for an already-watched site falls back cleanly instead of throwing UNIQUE constraint.
+      const firstWatch = rt.siteResearch.upsertLocalWatch({
+        action: "upsert",
+        site: "stable.example",
+        accountPinned: true,
+      });
+      assert.equal(firstWatch.ok, true);
+      const updatedWatch = rt.siteResearch.upsertLocalWatch({
+        action: "upsert",
+        site: "stable.example",
+        watchId: "watch_unknown_id_999",
+        accountPinned: true,
+        items: [{ itemKind: "page_check", question: "pricing", frequency: "weekly" }],
+      });
+      assert.equal(updatedWatch.ok, true);
+      assert.equal(updatedWatch.watch.watchId, firstWatch.watch.watchId);
+      assert.equal(updatedWatch.watch.items.length, 1);
     } finally {
       rt.close();
     }

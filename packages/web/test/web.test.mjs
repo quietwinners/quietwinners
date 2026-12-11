@@ -69,6 +69,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       const { buildMatrixViewModel } = await vite.ssrLoadModule("/src/matrixAdapter.ts");
       const { Sidebar } = await vite.ssrLoadModule("/src/components/Sidebar.tsx");
       const { LoginGate } = await vite.ssrLoadModule("/src/components/LoginGate.tsx");
+      const { InspectorDrawer } = await vite.ssrLoadModule("/src/components/InspectorDrawer.tsx");
       const { App } = await vite.ssrLoadModule("/src/App.tsx");
 
       // Routing checks
@@ -229,6 +230,62 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       const appHtml = renderToString(React.createElement(App));
       assert.ok(appHtml.includes("qw-ui"));
       assert.ok(appHtml.includes("Quiet Winners"));
+
+      // InspectorDrawer must reject javascript:, data:, and file: URIs while rendering safe https: links.
+      const findingInspectorHtml = renderToString(
+        React.createElement(InspectorDrawer, {
+          payload: {
+            kind: "live_finding",
+            host: "acme.example",
+            finding: {
+              id: "f_1",
+              question: "pricing.plans",
+              label: "Pricing",
+              summary: "Pro tier at $29/mo",
+              section: "Pricing",
+              source: "local",
+              period: "2026-12",
+              evidence: [
+                { id: "e1", ref: "e1", label: "JS XSS", url: "javascript:alert(1)" },
+                { id: "e2", ref: "e2", label: "Data URI", url: "data:text/html,<script>alert(1)</script>" },
+                { id: "e3", ref: "e3", label: "File URI", url: "file:///etc/passwd" },
+                { id: "e4", ref: "e4", label: "Valid HTTPS", url: "https://acme.example/pricing" },
+              ],
+            },
+          },
+          onClose: () => {},
+          onNavigate: () => {},
+        }),
+      );
+      assert.equal(findingInspectorHtml.includes('href="javascript:'), false);
+      assert.equal(findingInspectorHtml.includes('href="data:'), false);
+      assert.equal(findingInspectorHtml.includes('href="file:'), false);
+      assert.ok(findingInspectorHtml.includes('href="https://acme.example/pricing"'));
+
+      const unsafeEvidenceHtml = renderToString(
+        React.createElement(InspectorDrawer, {
+          payload: {
+            kind: "evidence",
+            ref: { id: "e5", ref: "e5", label: "Unsafe Ref", url: "javascript:alert(2)" },
+          },
+          onClose: () => {},
+          onNavigate: () => {},
+        }),
+      );
+      assert.equal(unsafeEvidenceHtml.includes("href="), false);
+      assert.ok(unsafeEvidenceHtml.includes("javascript:alert(2)"));
+
+      const safeEvidenceHtml = renderToString(
+        React.createElement(InspectorDrawer, {
+          payload: {
+            kind: "evidence",
+            ref: { id: "e6", ref: "e6", label: "Safe Ref", url: "https://acme.example/proof" },
+          },
+          onClose: () => {},
+          onNavigate: () => {},
+        }),
+      );
+      assert.ok(safeEvidenceHtml.includes('href="https://acme.example/proof"'));
     } finally {
       await vite.close();
     }

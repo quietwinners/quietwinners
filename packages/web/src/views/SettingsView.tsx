@@ -251,6 +251,10 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
                 </div>
               </div>
 
+              {settings.cloud.envTokenNotice ? (
+                <div className="qw-notice">{settings.cloud.envTokenNotice}</div>
+              ) : null}
+
               <div className="qw-row" style={{ justifyContent: "space-between" }}>
                 <label className="qw-row" style={{ fontSize: 13 }}>
                   <input
@@ -263,7 +267,7 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
                 </label>
 
                 <div className="qw-row">
-                  {settings.cloud.tokenSource === "config" ? (
+                  {settings.cloud.storedTokenConfigured || settings.cloud.tokenSource === "config" ? (
                     <button
                       type="button"
                       className="qw-btn-danger"

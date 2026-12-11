@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 
 import {
   RendererProvider,
+  sanitizeRendererHref,
   type RendererLinkProps,
   type WorkspaceInspectPayload,
   type WorkspacePeekPayload,
@@ -152,17 +153,25 @@ export function App() {
 
   const renderLink = useCallback(
     ({ href, children, className, title, target, rel, external, onClick }: RendererLinkProps) => {
-      if (!external && isSpaInternalPath(href)) {
+      const safeHref = sanitizeRendererHref(href, external === true);
+      if (!safeHref) {
+        return (
+          <span className={className} title={title}>
+            {children}
+          </span>
+        );
+      }
+      if (!external && isSpaInternalPath(safeHref)) {
         return (
           <a
-            href={href}
+            href={safeHref}
             className={className}
             title={title}
             onClick={(e) => {
               onClick?.(e);
               if (!e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
                 e.preventDefault();
-                navigate(href);
+                navigate(safeHref);
               }
             }}
           >
@@ -172,7 +181,7 @@ export function App() {
       }
       return (
         <a
-          href={href}
+          href={safeHref}
           className={className}
           title={title}
           target={target ?? (external ? "_blank" : undefined)}
@@ -370,6 +379,7 @@ export function App() {
                     host={route.host}
                     sites={bootstrap.sites}
                     activeProjectId={activeProjectId}
+                    connected={bootstrap.connection.connected}
                     onNavigate={navigate}
                     onInspect={setInspectPayload}
                     onPeek={setPeekPayload}

@@ -10,6 +10,7 @@ export const SESSION_COOKIE_NAME = "quietwinners_session";
 export const DEFAULT_SESSION_TTL_SECONDS = 12 * 60 * 60;
 export const DEFAULT_LOGIN_RATE_LIMIT_MAX = 5;
 export const DEFAULT_LOGIN_RATE_LIMIT_WINDOW_MS = 60_000;
+export const DEFAULT_LOGIN_RATE_LIMIT_MAX_ENTRIES = 10_000;
 
 export interface ParsedPublicOrigin {
   origin: string;
@@ -68,13 +69,19 @@ export function validateAuthToken(raw: string | undefined): string | null {
 }
 
 /**
- * Strictly validates QUIETWINNERS_PUBLIC_URL as an http:// or https:// origin with no path ambiguity,
- * userinfo, query string, or fragment.
+ * Strictly validates QUIETWINNERS_PUBLIC_URL as an http:// or https:// origin with no trailing
+ * slash, path, userinfo, query string, fragment, or backslash ambiguity.
  */
 export function parsePublicOriginUrl(raw: string | undefined): ParsedPublicOrigin | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   if (!trimmed || /[\s\u0000-\u001f\u007f]/.test(trimmed)) return null;
+  if (!/^https?:\/\//i.test(trimmed)) return null;
+  if (/[?#@\\]/.test(trimmed)) return null;
+  const schemeSep = trimmed.indexOf("://");
+  const afterScheme = trimmed.slice(schemeSep + 3);
+  if (!afterScheme || afterScheme.includes("/")) return null;
+
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
@@ -84,12 +91,7 @@ export function parsePublicOriginUrl(raw: string | undefined): ParsedPublicOrigi
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
   if (parsed.username || parsed.password) return null;
   if (parsed.search || parsed.hash) return null;
-  // Reject non-root paths (e.g. https://example.com/app or https://example.com//).
   if (parsed.pathname !== "/" && parsed.pathname !== "") return null;
-  // Also reject ambiguous multi-slash trailing paths on raw input (e.g. https://example.com//).
-  const afterScheme = trimmed.slice(parsed.protocol.length + 2);
-  const slashIdx = afterScheme.indexOf("/");
-  if (slashIdx >= 0 && afterScheme.slice(slashIdx) !== "/") return null;
   if (!parsed.hostname) return null;
 
   const isHttps = parsed.protocol === "https:";
@@ -168,19 +170,26 @@ export function isAllowedLocalOriginHeader(
   return isExactMatchingLocalOrigin(originHeader, expectedPort);
 }
 
-/** Requires a present Origin header that strictly matches the local loopback port. */
+/** Requires a present plain-HTTP Origin header that strictly matches the local loopback port. */
 export function isExactMatchingLocalOrigin(
   originHeader: string | undefined,
   expectedPort: number,
 ): boolean {
-  if (!originHeader) return false;
+  if (typeof originHeader !== "string") return false;
+  const trimmed = originHeader.trim();
+  if (!trimmed || /[\s\u0000-\u001f\u007f]/.test(trimmed)) return false;
+  if (!/^http:\/\//i.test(trimmed)) return false;
+  if (/[?#@\\]/.test(trimmed)) return false;
+  const afterScheme = trimmed.slice("http://".length);
+  if (!afterScheme || afterScheme.includes("/")) return false;
   try {
-    const parsed = new URL(originHeader);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:") return false;
+    if (parsed.username || parsed.password) return false;
     if (parsed.pathname !== "/" || parsed.search || parsed.hash) return false;
     const host = parsed.hostname.toLowerCase();
     if (!LOOPBACK_HOSTS.has(host) && !LOOPBACK_HOSTS.has(`[${host}]`)) return false;
-    const port = parsed.port ? Number(parsed.port) : parsed.protocol === "https:" ? 443 : 80;
+    const port = parsed.port ? Number(parsed.port) : 80;
     return port === expectedPort;
   } catch {
     return false;
@@ -367,14 +376,33 @@ export function formatSessionSetCookieHeader(
 export class IpRateLimiter {
   private readonly maxAttempts: number;
   private readonly windowMs: number;
+  private readonly maxEntries: number;
   private readonly hits = new Map<string, number[]>();
+  private lastPruneMs = 0;
 
   constructor(
     maxAttempts = DEFAULT_LOGIN_RATE_LIMIT_MAX,
     windowMs = DEFAULT_LOGIN_RATE_LIMIT_WINDOW_MS,
+    maxEntries = DEFAULT_LOGIN_RATE_LIMIT_MAX_ENTRIES,
   ) {
     this.maxAttempts = Math.max(1, Math.floor(maxAttempts));
     this.windowMs = Math.max(1000, Math.floor(windowMs));
+    this.maxEntries = Math.max(1, Math.floor(maxEntries));
+  }
+
+  get size(): number {
+    return this.hits.size;
+  }
+
+  private pruneStaleEntries(cutoff: number, nowMs: number): void {
+    const minSweepInterval = Math.max(500, Math.floor(this.windowMs / 2));
+    if (nowMs - this.lastPruneMs < minSweepInterval) return;
+    this.lastPruneMs = nowMs;
+    for (const [ip, timestamps] of this.hits.entries()) {
+      const fresh = timestamps.filter((ts) => ts > cutoff);
+      if (fresh.length === 0) this.hits.delete(ip);
+      else this.hits.set(ip, fresh);
+    }
   }
 
   checkAndConsume(
@@ -383,26 +411,32 @@ export class IpRateLimiter {
   ): { allowed: true } | { allowed: false; retryAfterSeconds: number } {
     const key = clientIp.trim().toLowerCase() || "unknown";
     const cutoff = nowMs - this.windowMs;
-    const prev = (this.hits.get(key) ?? []).filter((ts) => ts > cutoff);
+    const existing = this.hits.get(key);
+    const prev = existing ? existing.filter((ts) => ts > cutoff) : [];
 
     if (prev.length >= this.maxAttempts) {
+      // Refresh LRU position so active throttled IPs are not prematurely evicted.
+      this.hits.delete(key);
       this.hits.set(key, prev);
       const oldest = prev[0]!;
       const retryAfterSeconds = Math.max(1, Math.ceil((oldest + this.windowMs - nowMs) / 1000));
       return { allowed: false, retryAfterSeconds };
     }
 
-    prev.push(nowMs);
-    this.hits.set(key, prev);
-
-    // Opportunistically prune stale IP entries to keep memory bounded.
-    if (this.hits.size > 1000) {
-      for (const [ip, timestamps] of this.hits.entries()) {
-        const fresh = timestamps.filter((ts) => ts > cutoff);
-        if (fresh.length === 0) this.hits.delete(ip);
-        else this.hits.set(ip, fresh);
+    if (!this.hits.has(key) && this.hits.size >= this.maxEntries) {
+      this.pruneStaleEntries(cutoff, nowMs);
+      while (this.hits.size >= this.maxEntries) {
+        const oldestKey = this.hits.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.hits.delete(oldestKey);
       }
+    } else if (this.hits.size > Math.floor(this.maxEntries / 2)) {
+      this.pruneStaleEntries(cutoff, nowMs);
     }
+
+    prev.push(nowMs);
+    this.hits.delete(key);
+    this.hits.set(key, prev);
 
     return { allowed: true };
   }

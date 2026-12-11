@@ -1,5 +1,9 @@
 import { X } from "lucide-react";
-import type { WorkspaceInspectPayload, WorkspacePeekPayload } from "@quietwinners/renderer";
+import {
+  RendererLink,
+  type WorkspaceInspectPayload,
+  type WorkspacePeekPayload,
+} from "@quietwinners/renderer";
 
 export function InspectorDrawer({
   payload,
@@ -81,15 +85,11 @@ export function InspectorDrawer({
                     </div>
                     {ev.excerpt ? <p className="qw-page-sub">{ev.excerpt}</p> : null}
                     {ev.url ? (
-                      <a
-                        href={ev.url}
-                        target="_blank"
-                        rel="nofollow noopener noreferrer"
-                        className="qw-spec-link"
-                        style={{ fontSize: 12 }}
-                      >
-                        {ev.url}
-                      </a>
+                      <div style={{ fontSize: 12, wordBreak: "break-all" }}>
+                        <RendererLink href={ev.url} external className="qw-spec-link">
+                          {ev.url}
+                        </RendererLink>
+                      </div>
                     ) : null}
                   </div>
                 ))}
@@ -105,15 +105,11 @@ export function InspectorDrawer({
             </div>
             {payload.ref.excerpt ? <div className="qw-panel">{payload.ref.excerpt}</div> : null}
             {payload.ref.url ? (
-              <a
-                href={payload.ref.url}
-                target="_blank"
-                rel="nofollow noopener noreferrer"
-                className="qw-spec-link"
-                style={{ fontSize: 12 }}
-              >
-                {payload.ref.url}
-              </a>
+              <div style={{ fontSize: 12, wordBreak: "break-all" }}>
+                <RendererLink href={payload.ref.url} external className="qw-spec-link">
+                  {payload.ref.url}
+                </RendererLink>
+              </div>
             ) : null}
           </div>
         ) : null}

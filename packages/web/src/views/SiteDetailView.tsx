@@ -1,6 +1,7 @@
 import { Download, ExternalLink, Eye, GitCompare, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { isLocalProjectId } from "@quietwinners/core/browser";
 import {
   SiteLiveCardGrid,
   SiteTimelineFeed,
@@ -16,6 +17,7 @@ export function SiteDetailView({
   host,
   sites,
   activeProjectId,
+  connected,
   onNavigate,
   onInspect,
   onPeek,
@@ -24,6 +26,7 @@ export function SiteDetailView({
   host: string | null;
   sites: readonly SiteSummaryItem[];
   activeProjectId: string | null;
+  connected: boolean;
   onNavigate: (href: string) => void;
   onInspect: (payload: WorkspaceInspectPayload) => void;
   onPeek: (payload: WorkspacePeekPayload) => void;
@@ -185,11 +188,13 @@ export function SiteDetailView({
     setError(null);
     try {
       const isWatched = detail?.watch && detail.watch.status === "active";
+      const canLinkProject =
+        Boolean(activeProjectId) && (!connected || !isLocalProjectId(activeProjectId!));
       await apiPost("/api/watchlist", {
         action: isWatched ? "stop" : "upsert",
         site: host,
-        ...(activeProjectId && !isWatched ? { link_project_ids: [activeProjectId] } : {}),
-        ...(!activeProjectId && !isWatched ? { account_pinned: true } : {}),
+        ...(!isWatched && canLinkProject ? { link_project_ids: [activeProjectId] } : {}),
+        ...(!isWatched && !canLinkProject ? { account_pinned: true } : {}),
       });
       const refreshed = await apiGet<SiteDetailPayload>(`/api/sites/${encodeURIComponent(host)}`);
       setDetail(refreshed);
