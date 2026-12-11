@@ -11144,7 +11144,8 @@
         "notices": [],
         "hints": [
           "INSPECT_WATCHLIST",
-          "ADD_CREDITS"
+          "ADD_CREDITS",
+          "CONNECT_ACCOUNT"
         ]
       }
     },
@@ -11495,7 +11496,8 @@
         ],
         "notices": [],
         "hints": [
-          "INSPECT_WATCHLIST"
+          "INSPECT_WATCHLIST",
+          "CONNECT_ACCOUNT"
         ]
       }
     },

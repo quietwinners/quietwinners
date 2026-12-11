@@ -263,14 +263,17 @@ export function resolveProviderCandidates(
  * Executes a provider fetch along the resolved tier chain with strict failure semantics:
  * only unconfigured providers fall through to the next tier. A configured provider that fails
  * returns its error immediately instead of silently falling through to spend on another tier.
+ *
+ * For multi-question batches, every candidate provider must support all requested questions.
+ * If questions map to different `questionOverrides` targets (or only a subset has an override),
+ * returns `INVALID_ARGUMENTS` so callers split or group questions via `resolveProviderCandidates`.
  */
 export async function routeProviderFetch(
   request: ProviderFetchRequest,
   providers: readonly DataSourceProvider[],
   config: Pick<StoredProvidersConfig, "tierOrder" | "questionOverrides"> = {},
 ): Promise<ProviderFetchOutcome> {
-  const firstQuestion = request.questions[0];
-  if (!firstQuestion) {
+  if (request.questions.length === 0) {
     return {
       status: "error",
       providerId: "free_public",
@@ -281,7 +284,44 @@ export async function routeProviderFetch(
     };
   }
 
-  const candidates = resolveProviderCandidates(firstQuestion, providers, config);
+  const overrides = config.questionOverrides ?? {};
+  const overrideTargets = new Set<string | null>();
+  for (const question of request.questions) {
+    const raw = overrides[question];
+    const normalized = typeof raw === "string" && raw.trim().length > 0 ? raw.trim() : null;
+    overrideTargets.add(normalized);
+  }
+  if (overrideTargets.size > 1) {
+    return {
+      status: "error",
+      providerId: "free_public",
+      tier: "free",
+      code: "INVALID_ARGUMENTS",
+      retryable: false,
+      message:
+        "Requested questions resolve to different questionOverrides providers; group or split questions per provider using resolveProviderCandidates before calling routeProviderFetch.",
+    };
+  }
+
+  const sharedOverrideId = [...overrideTargets][0] ?? null;
+  const supported = providers.filter((p) => request.questions.every((q) => p.supportsQuestion(q)));
+  const tierOrder = config.tierOrder?.length ? config.tierOrder : PROVIDER_TIERS;
+  const tierRank = new Map<ProviderTier, number>(tierOrder.map((t, i) => [t, i]));
+  const effectiveOverrideId =
+    sharedOverrideId && supported.some((p) => p.id === sharedOverrideId)
+      ? sharedOverrideId
+      : null;
+
+  const candidates = [...supported].sort((a, b) => {
+    if (effectiveOverrideId) {
+      if (a.id === effectiveOverrideId && b.id !== effectiveOverrideId) return -1;
+      if (b.id === effectiveOverrideId && a.id !== effectiveOverrideId) return 1;
+    }
+    const rankA = tierRank.get(a.tier) ?? PROVIDER_TIERS.length;
+    const rankB = tierRank.get(b.tier) ?? PROVIDER_TIERS.length;
+    return rankA - rankB;
+  });
+
   let lastUnconfigured: ProviderFetchOutcome | null = null;
 
   for (const provider of candidates) {
@@ -308,7 +348,7 @@ export async function routeProviderFetch(
       status: "unconfigured",
       providerId: "quietwinners_cloud",
       tier: "cloud",
-      reason: "No configured provider supports the requested question.",
+      reason: "No configured provider supports all requested questions.",
     }
   );
 }

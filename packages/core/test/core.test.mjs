@@ -590,19 +590,54 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
     const itemAccountPinned = { ...itemBothProjects, accountLevel: true };
     assert.equal(isWatchUpdateVisible(itemAccountPinned, [muteP1, muteP2]), true);
 
+    // Summary view: hidden when accountLevel is false and projectIds is empty (no active destination)
+    assert.equal(
+      isWatchUpdateMuted({ ...itemBothProjects, accountLevel: false, projectIds: [] }, []),
+      true,
+    );
+    assert.equal(
+      isWatchUpdateVisible({ ...itemBothProjects, accountLevel: false, projectIds: [] }, []),
+      false,
+    );
+    assert.equal(
+      isWatchUpdateVisible({ ...itemBothProjects, accountLevel: true, projectIds: [] }, []),
+      true,
+    );
+
     // Account mute vetoes EVERYTHING (single-project, summary, and account_pinned!)
     assert.equal(isWatchUpdateMuted(itemBothProjects, [muteAccount], { projectId: "p2" }), true);
     assert.equal(isWatchUpdateMuted(itemAccountPinned, [muteAccount]), true);
 
-    // Deterministic mute rule canonical JSON & hash
+    // Host normalization and non-finite impactScore handling in mute matcher
     assert.equal(
-      canonicalMuteScopeJson({ host: "Example.COM", diffType: "site_down" }),
+      doesMuteRuleMatch(
+        { host: "https://www.Rival.Example/pricing" },
+        { ...itemBothProjects, host: "rival.example" },
+      ),
+      true,
+    );
+    assert.equal(
+      doesMuteRuleMatch({ minImpactScore: 50 }, { ...itemBothProjects, impactScore: Number.NaN }),
+      false,
+    );
+    assert.equal(
+      doesMuteRuleMatch(
+        { minImpactScore: 50 },
+        { ...itemBothProjects, impactScore: Number.NEGATIVE_INFINITY },
+      ),
+      false,
+    );
+
+    // Deterministic mute rule canonical JSON & UTF-8 FNV-1a hash
+    assert.equal(
+      canonicalMuteScopeJson({ host: "https://www.Example.COM/path", diffType: "site_down" }),
       '{"diff_type":"site_down","host":"example.com"}',
     );
     assert.equal(
-      muteRuleHash({ host: "Example.COM", diffType: "site_down" }),
+      muteRuleHash({ host: "https://www.Example.COM/", diffType: "site_down" }),
       muteRuleHash({ diffType: "site_down", host: "example.com" }),
     );
+    assert.match(muteRuleHash({ diffType: "pricing_changed", host: "caf\u00e9.example" }), /^[0-9a-f]{16}$/);
   });
 
   test("contextPack prefers authoritative playbookStates and trims to budget", () => {
@@ -716,6 +751,91 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
       { questionOverrides: { "search.overview": "ahrefs" } },
     );
     assert.equal(overridden[0]?.id, "ahrefs");
+
+    // Multi-question batch skips providers with partial support and routes to a provider supporting all questions
+    let freeBatchCalled = false;
+    const freePartial = {
+      id: "free_public",
+      tier: "free",
+      displayName: "Free Public",
+      supportsQuestion: (q) => q === "admission.alive",
+      isConfigured: () => true,
+      fetch: async () => {
+        freeBatchCalled = true;
+        return { status: "done", providerId: "free_public", tier: "free", results: [] };
+      },
+    };
+    const cloudAll = {
+      id: "quietwinners_cloud",
+      tier: "cloud",
+      displayName: "Quiet Winners Cloud",
+      supportsQuestion: () => true,
+      isConfigured: () => true,
+      fetch: async (req) => ({
+        status: "done",
+        providerId: "quietwinners_cloud",
+        tier: "cloud",
+        results: req.questions.map((question) => ({ question, ok: true })),
+      }),
+    };
+    const ahrefsSearch = {
+      id: "ahrefs",
+      tier: "byok",
+      displayName: "Ahrefs BYOK",
+      supportsQuestion: (q) => q.startsWith("search."),
+      isConfigured: () => true,
+      fetch: async (req) => ({
+        status: "done",
+        providerId: "ahrefs",
+        tier: "byok",
+        results: req.questions.map((question) => ({ question, ok: true })),
+      }),
+    };
+
+    const batchOutcome = await routeProviderFetch(
+      { host: "example.com", questions: ["admission.alive", "traffic.visits"] },
+      [freePartial, cloudAll, ahrefsSearch],
+    );
+    assert.equal(batchOutcome.status, "done");
+    assert.equal(batchOutcome.providerId, "quietwinners_cloud");
+    assert.equal(freeBatchCalled, false);
+
+    // Non-index-0 questionOverrides mismatch returns INVALID_ARGUMENTS instead of silently ignoring index >= 1
+    const mixedOverrideOutcome = await routeProviderFetch(
+      { host: "example.com", questions: ["admission.alive", "traffic.visits"] },
+      [freePartial, cloudAll, ahrefsSearch],
+      { questionOverrides: { "traffic.visits": "ahrefs" } },
+    );
+    assert.equal(mixedOverrideOutcome.status, "error");
+    assert.equal(mixedOverrideOutcome.code, "INVALID_ARGUMENTS");
+    assert.match(mixedOverrideOutcome.message, /resolveProviderCandidates/);
+
+    // Conflicting overrides across questions in a batch also return INVALID_ARGUMENTS
+    const conflictOverrideOutcome = await routeProviderFetch(
+      { host: "example.com", questions: ["search.overview", "search.backlinks"] },
+      [cloudAll, ahrefsSearch],
+      { questionOverrides: { "search.overview": "ahrefs", "search.backlinks": "semrush" } },
+    );
+    assert.equal(conflictOverrideOutcome.status, "error");
+    assert.equal(conflictOverrideOutcome.code, "INVALID_ARGUMENTS");
+
+    // Identical override across all questions in a batch applies when the provider supports every question
+    const sharedOverrideOutcome = await routeProviderFetch(
+      { host: "example.com", questions: ["search.overview", "search.backlinks"] },
+      [cloudAll, ahrefsSearch],
+      { questionOverrides: { "search.overview": "ahrefs", "search.backlinks": "ahrefs" } },
+    );
+    assert.equal(sharedOverrideOutcome.status, "done");
+    assert.equal(sharedOverrideOutcome.providerId, "ahrefs");
+
+    // Shared override that does not support all batch questions is not selected; falls back to full-batch provider
+    const unsupportedOverrideOutcome = await routeProviderFetch(
+      { host: "example.com", questions: ["search.overview", "traffic.visits"] },
+      [cloudAll, ahrefsSearch],
+      { questionOverrides: { "search.overview": "ahrefs", "traffic.visits": "ahrefs" } },
+    );
+    assert.equal(unsupportedOverrideOutcome.status, "done");
+    assert.equal(unsupportedOverrideOutcome.providerId, "quietwinners_cloud");
   });
 
   test("validates 1.4.0 tool arguments and forward-extensible watch update results", () => {

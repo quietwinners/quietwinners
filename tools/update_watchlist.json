@@ -126,5 +126,5 @@
     "INTERNAL_ERROR"
   ],
   "notices": [],
-  "hints": ["INSPECT_WATCHLIST", "ADD_CREDITS"]
+  "hints": ["INSPECT_WATCHLIST", "ADD_CREDITS", "CONNECT_ACCOUNT"]
 }

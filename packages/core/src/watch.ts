@@ -1,5 +1,8 @@
 // Pure, browser-safe watchlist helpers: fixed schedules, callback cost estimation, cursors, and mute matching.
+import { normalizeHost } from "./host.js";
 import type { WatchFrequency } from "./registry.js";
+
+const UTF8_ENCODER = new TextEncoder();
 
 export const KNOWN_WATCH_DIFF_TYPES = [
   "pricing_changed",
@@ -275,6 +278,10 @@ export interface WatchUpdateCandidate {
   accountLevel: boolean;
 }
 
+function normalizeMuteHost(host: string): string {
+  return normalizeHost(host) ?? host.trim().toLowerCase();
+}
+
 /** Produces a canonical JSON key for a mute rule scope (useful for deduplication). */
 export function canonicalMuteScopeJson(scope: WatchMuteScope): string {
   const normalized: Record<string, string | number> = {};
@@ -282,7 +289,7 @@ export function canonicalMuteScopeJson(scope: WatchMuteScope): string {
     normalized.diff_type = scope.diffType.trim();
   }
   if (typeof scope.host === "string" && scope.host.trim()) {
-    normalized.host = scope.host.trim().toLowerCase();
+    normalized.host = normalizeMuteHost(scope.host);
   }
   if (typeof scope.minImpactScore === "number" && Number.isFinite(scope.minImpactScore)) {
     normalized.min_impact_score = scope.minImpactScore;
@@ -294,14 +301,14 @@ export function canonicalMuteScopeJson(scope: WatchMuteScope): string {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${JSON.stringify(normalized[k])}`).join(",")}}`;
 }
 
-/** Pure, browser-safe FNV-1a 64-bit hex fingerprint for deduplicating mute rules. */
+/** Pure, browser-safe FNV-1a 64-bit hex fingerprint over UTF-8 bytes for deduplicating mute rules. */
 export function muteRuleHash(scope: WatchMuteScope): string {
-  const text = canonicalMuteScopeJson(scope);
+  const bytes = UTF8_ENCODER.encode(canonicalMuteScopeJson(scope));
   let hash = 0xcbf29ce484222325n;
   const prime = 0x100000001b3n;
   const mask = 0xffffffffffffffffn;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= BigInt(text.charCodeAt(i));
+  for (const byte of bytes) {
+    hash ^= BigInt(byte);
     hash = (hash * prime) & mask;
   }
   return hash.toString(16).padStart(16, "0");
@@ -316,7 +323,7 @@ export function doesMuteRuleMatch(
 
   if (typeof match.host === "string" && match.host.trim()) {
     hasCriterion = true;
-    if (!item.host || item.host.trim().toLowerCase() !== match.host.trim().toLowerCase()) {
+    if (!item.host || normalizeMuteHost(item.host) !== normalizeMuteHost(match.host)) {
       return false;
     }
   }
@@ -330,7 +337,11 @@ export function doesMuteRuleMatch(
   }
   if (typeof match.minImpactScore === "number" && Number.isFinite(match.minImpactScore)) {
     hasCriterion = true;
-    if (typeof item.impactScore !== "number" || item.impactScore >= match.minImpactScore) {
+    if (
+      typeof item.impactScore !== "number" ||
+      !Number.isFinite(item.impactScore) ||
+      item.impactScore >= match.minImpactScore
+    ) {
       return false;
     }
   }
@@ -374,9 +385,9 @@ export function isWatchUpdateMuted(
   }
 
   // 3. All-Projects summary view: visible if accountLevel is true, or at least one linked
-  // active project destination is unmuted (or if there are no project destinations at all).
+  // active project destination is unmuted. Items with neither are hidden (muted).
   if (item.accountLevel) return false;
-  if (item.projectIds.length === 0) return false;
+  if (item.projectIds.length === 0) return true;
 
   for (const pid of item.projectIds) {
     const mutedInProject = rules.some(
