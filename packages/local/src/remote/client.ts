@@ -22,7 +22,10 @@ export const AUTH_FORBIDDEN_MESSAGE =
   "Access denied by Quiet Winners Cloud (HTTP 403). Check your token permissions or create a token with the required scope.";
 
 export const DEFAULT_POLL_RETRY_AFTER_SECONDS = 15;
+export const MAX_RETRY_AFTER_SECONDS = 300;
+export const MAX_SLEEP_MS = MAX_RETRY_AFTER_SECONDS * 1000;
 export const DEFAULT_MAX_POLL_DURATION_MS = 120_000;
+export const MAX_POLL_DURATION_MS = 600_000;
 export const DEFAULT_RESUME_WINDOW_HOURS = 24;
 
 export interface RemoteClientOptions {
@@ -37,13 +40,14 @@ export interface RemoteClientOptions {
   maxPollRetries?: number;
   /** Base exponential backoff delay in ms for transient poll failures (default 500). */
   baseRetryDelayMs?: number;
-  /** Maximum total wait time in ms when polling a slow remote task (default 120000). */
+  /** Maximum total wait time in ms when polling a slow remote task (default 120000, max 600000). */
   maxPollDurationMs?: number;
 }
 
 export interface SlowToolCallOptions {
   host?: string;
   questions?: readonly string[];
+  params?: Readonly<Record<string, string>> | null;
   taskStore?: RemoteTaskStore | null;
   maxWaitMs?: number;
   waitForCompletion?: boolean;
@@ -73,18 +77,24 @@ function parseKnownErrorCode(raw: unknown): McpErrorCode {
   return "SERVICE_UNAVAILABLE";
 }
 
-function parsePositiveSeconds(raw: unknown, fallback: number): number {
-  if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
-    return Math.max(1, Math.ceil(raw));
-  }
-  return fallback;
+function clampMaxWaitMs(raw: number | undefined, fallback = DEFAULT_MAX_POLL_DURATION_MS): number {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return fallback;
+  return Math.min(MAX_POLL_DURATION_MS, Math.max(0, Math.floor(raw)));
 }
 
-/**
- * Parses an HTTP Retry-After header value (delta-seconds or HTTP-date) into whole seconds >= 1.
- * Returns null if the header is absent or malformed.
- */
-export function parseRetryAfterSeconds(
+function parsePositiveSeconds(
+  raw: unknown,
+  fallback: number,
+  maxSeconds = MAX_RETRY_AFTER_SECONDS,
+): number {
+  const safeMax = Math.max(1, Math.floor(maxSeconds));
+  if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
+    return Math.min(safeMax, Math.max(1, Math.ceil(raw)));
+  }
+  return Math.min(safeMax, Math.max(1, Math.ceil(fallback)));
+}
+
+function parseRawRetryAfterSeconds(
   headerValue: string | null | undefined,
   now: Date = new Date(),
 ): number | null {
@@ -92,19 +102,46 @@ export function parseRetryAfterSeconds(
   const trimmed = headerValue.trim();
   if (!trimmed) return null;
 
-  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+  // Handle delta-seconds explicitly and reject negative/scientific/pure numeric strings before Date.parse.
+  if (/^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(trimmed)) {
+    if (trimmed.startsWith("-") || /[eE]/.test(trimmed)) return null;
     const num = Number(trimmed);
     if (!Number.isFinite(num) || num < 0) return null;
-    return Math.max(1, Math.ceil(num));
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, Math.ceil(num)));
   }
+  if (trimmed.startsWith("-")) return null;
 
   const parsedDateMs = Date.parse(trimmed);
   if (Number.isFinite(parsedDateMs)) {
     const diffSeconds = Math.ceil((parsedDateMs - now.getTime()) / 1000);
-    return Math.max(1, diffSeconds);
+    return Math.min(Number.MAX_SAFE_INTEGER, Math.max(1, diffSeconds));
   }
 
   return null;
+}
+
+/**
+ * Parses an HTTP Retry-After header value (delta-seconds or HTTP-date) into whole seconds
+ * bounded to [1, maxSeconds] (default 300). Returns null if absent, negative, or malformed.
+ */
+export function parseRetryAfterSeconds(
+  headerValue: string | null | undefined,
+  now: Date = new Date(),
+  maxSeconds = MAX_RETRY_AFTER_SECONDS,
+): number | null {
+  const raw = parseRawRetryAfterSeconds(headerValue, now);
+  if (raw === null) return null;
+  const safeMax = Math.max(1, Math.floor(maxSeconds));
+  return Math.min(safeMax, raw);
+}
+
+function extractStringParams(raw: unknown): Record<string, string> {
+  if (!isObjectRecord(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === "string") out[k] = v;
+  }
+  return out;
 }
 
 function parseErrorFromContent(result: Record<string, unknown>): McpToolOutcome | null {
@@ -177,9 +214,12 @@ export class RemoteMcpClient implements RemoteToolsPort {
     this.taskStore = options.taskStore ?? null;
     this.sleepFn = options.sleep ?? defaultSleep;
     this.nowFn = options.now ?? (() => new Date());
-    this.maxPollRetries = options.maxPollRetries ?? 3;
-    this.baseRetryDelayMs = options.baseRetryDelayMs ?? 500;
-    this.maxPollDurationMs = options.maxPollDurationMs ?? DEFAULT_MAX_POLL_DURATION_MS;
+    this.maxPollRetries = Math.min(10, Math.max(0, Math.floor(options.maxPollRetries ?? 3)));
+    this.baseRetryDelayMs = Math.min(
+      MAX_SLEEP_MS,
+      Math.max(0, Math.floor(options.baseRetryDelayMs ?? 500)),
+    );
+    this.maxPollDurationMs = clampMaxWaitMs(options.maxPollDurationMs);
   }
 
   isConnected(): boolean {
@@ -251,14 +291,18 @@ export class RemoteMcpClient implements RemoteToolsPort {
       }
 
       if (res.status === 429) {
-        const retryAfterSeconds = parseRetryAfterSeconds(
+        const rawRetryAfter = parseRawRetryAfterSeconds(
           res.headers.get("retry-after"),
           this.nowFn(),
         );
+        const retryAfterSeconds =
+          rawRetryAfter !== null ? Math.min(MAX_RETRY_AFTER_SECONDS, rawRetryAfter) : null;
+        const exceedsCeiling = rawRetryAfter !== null && rawRetryAfter > MAX_RETRY_AFTER_SECONDS;
         const data: Record<string, unknown> = {
           http_status: 429,
           transient: true,
           ...(retryAfterSeconds !== null ? { retry_after_seconds: retryAfterSeconds } : {}),
+          ...(exceedsCeiling ? { retry_after_exceeds_ceiling: true } : {}),
         };
         const waitHint =
           retryAfterSeconds !== null
@@ -412,6 +456,10 @@ export class RemoteMcpClient implements RemoteToolsPort {
       lastOutcome = outcome;
       if (attempt === this.maxPollRetries) break;
 
+      if (outcome.code === "RATE_LIMITED" && outcome.data?.retry_after_exceeds_ceiling === true) {
+        return outcome;
+      }
+
       const retryAfterSec =
         typeof outcome.data?.retry_after_seconds === "number"
           ? outcome.data.retry_after_seconds
@@ -419,8 +467,8 @@ export class RemoteMcpClient implements RemoteToolsPort {
       const delayMs =
         retryAfterSec !== null
           ? retryAfterSec * 1000
-          : this.baseRetryDelayMs * 2 ** attempt;
-      if (budget.waitedMs + delayMs > budget.maxWaitMs) {
+          : Math.min(MAX_SLEEP_MS, this.baseRetryDelayMs * 2 ** attempt);
+      if (delayMs > MAX_SLEEP_MS || budget.waitedMs + delayMs > budget.maxWaitMs) {
         return lastOutcome;
       }
       await this.sleepFn(delayMs);
@@ -456,15 +504,18 @@ export class RemoteMcpClient implements RemoteToolsPort {
       initialEtaSeconds?: number | null;
     },
   ): Promise<McpToolOutcome> {
-    const budget = { waitedMs: 0, maxWaitMs: Math.max(0, options.maxWaitMs) };
-    let retryAfterSeconds = Math.max(1, initialRetryAfterSeconds);
+    const budget = { waitedMs: 0, maxWaitMs: clampMaxWaitMs(options.maxWaitMs) };
+    let retryAfterSeconds = parsePositiveSeconds(
+      initialRetryAfterSeconds,
+      DEFAULT_POLL_RETRY_AFTER_SECONDS,
+    );
     let etaSeconds = options.initialEtaSeconds ?? null;
     let firstPass = true;
 
     while (true) {
       if (!(firstPass && options.pollImmediately)) {
         const waitMs = retryAfterSeconds * 1000;
-        if (budget.waitedMs + waitMs > budget.maxWaitMs) {
+        if (waitMs > MAX_SLEEP_MS || budget.waitedMs + waitMs > budget.maxWaitMs) {
           return okOutcome({
             status: "pending",
             task_id: taskId,
@@ -548,17 +599,20 @@ export class RemoteMcpClient implements RemoteToolsPort {
     options: SlowToolCallOptions = {},
   ): Promise<McpToolOutcome> {
     const taskStore = options.taskStore !== undefined ? options.taskStore : this.taskStore;
-    const maxWaitMs = options.maxWaitMs ?? this.maxPollDurationMs;
+    const maxWaitMs = clampMaxWaitMs(options.maxWaitMs, this.maxPollDurationMs);
     const waitForCompletion = options.waitForCompletion ?? true;
     const resumeWindowHours = options.resumeWindowHours ?? DEFAULT_RESUME_WINDOW_HOURS;
     const nowIso = this.nowFn().toISOString();
+    const normalizedParams = extractStringParams(
+      options.params !== undefined ? options.params : args.params,
+    );
 
-    const hasParams = isObjectRecord(args.params) && Object.keys(args.params).length > 0;
-    if (taskStore && options.host && options.questions?.length && !hasParams) {
+    if (taskStore && options.host && options.questions?.length) {
       const existing = taskStore.findResumableRemoteTask(
         name,
         options.host,
         options.questions,
+        normalizedParams,
         nowIso,
         resumeWindowHours,
       );
@@ -599,6 +653,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
         toolName: name,
         host: options.host ?? String(args.host ?? args.site ?? ""),
         questions: [...(options.questions ?? [])],
+        params: normalizedParams,
         status: "pending",
         retryAfterSeconds,
         result: null,
@@ -634,7 +689,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
     options: ResumeTaskOptions = {},
   ): Promise<McpToolOutcome> {
     const taskStore = options.taskStore !== undefined ? options.taskStore : this.taskStore;
-    const maxWaitMs = options.maxWaitMs ?? this.maxPollDurationMs;
+    const maxWaitMs = clampMaxWaitMs(options.maxWaitMs, this.maxPollDurationMs);
     const resumeWindowHours = options.resumeWindowHours ?? DEFAULT_RESUME_WINDOW_HOURS;
     const now = this.nowFn();
     const nowIso = now.toISOString();
@@ -643,6 +698,17 @@ export class RemoteMcpClient implements RemoteToolsPort {
     if (stored) {
       if (stored.status === "done" && stored.result) {
         return okOutcome(stored.result);
+      }
+      if (stored.status === "failed") {
+        const errObj = stored.result ?? {};
+        return errorOutcome(
+          parseKnownErrorCode(errObj.code),
+          isObjectRecord(errObj.data) ? errObj.data : undefined,
+          undefined,
+          typeof errObj.message === "string" && errObj.message.trim()
+            ? errObj.message
+            : "Remote background task failed.",
+        );
       }
       if (stored.status === "expired") {
         return errorOutcome(

@@ -32,6 +32,7 @@ export * from "./cloudProvider.js";
 export * from "./configStore.js";
 export * from "./freePublicProvider.js";
 export * from "./httpHelpers.js";
+export * from "./persist.js";
 
 export interface BuildProvidersOptions {
   dataFetcher: LocalDataFetcher;
@@ -61,6 +62,7 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
     taskStore: options.taskStore ?? options.siteResearch,
     maxPollDurationMs: options.maxPollDurationMs,
     waitForCompletion: options.waitForCompletion,
+    now,
   });
 
   const swCreds = resolveByokCredentials("similarweb", options.config, env);
@@ -115,6 +117,7 @@ export type MultiProviderFetchOutcome =
   | {
       status: "done";
       providerIds: string[];
+      providerByQuestion: Record<string, string>;
       results: ProviderQuestionResult[];
       chargedCredits: number;
     }
@@ -158,6 +161,7 @@ export async function routeQuestionsAcrossProviders(
   }
 
   const byQuestion = new Map<string, ProviderQuestionResult>();
+  const providerByQuestion: Record<string, string> = {};
   const providerIds: string[] = [];
   let totalChargedCredits = 0;
 
@@ -179,8 +183,12 @@ export async function routeQuestionsAcrossProviders(
       providerIds.push(outcome.providerId);
     }
     totalChargedCredits += outcome.chargedCredits ?? 0;
+    for (const q of groupQuestions) {
+      providerByQuestion[q] = outcome.providerId;
+    }
     for (const item of outcome.results) {
       byQuestion.set(item.question, item);
+      providerByQuestion[item.question] = outcome.providerId;
     }
   }
 
@@ -198,6 +206,7 @@ export async function routeQuestionsAcrossProviders(
   return {
     status: "done",
     providerIds,
+    providerByQuestion,
     results: orderedResults,
     chargedCredits: Math.round(totalChargedCredits * 100) / 100,
   };

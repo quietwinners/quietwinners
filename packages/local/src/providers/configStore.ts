@@ -31,6 +31,18 @@ export interface ResolvedByokCredentials {
   source: "env" | "config" | "disabled" | "none";
 }
 
+/** Raised when an existing providers.json file cannot be parsed or fails schema validation. */
+export class ProvidersConfigError extends Error {
+  readonly code = "INVALID_PROVIDERS_CONFIG" as const;
+  readonly filePath: string;
+
+  constructor(filePath: string, message: string) {
+    super(message);
+    this.name = "ProvidersConfigError";
+    this.filePath = filePath;
+  }
+}
+
 export class FileProviderConfigStore implements ProviderConfigStore {
   readonly filePath: string;
 
@@ -42,24 +54,48 @@ export class FileProviderConfigStore implements ProviderConfigStore {
     if (!existsSync(this.filePath)) {
       return defaultProvidersConfig();
     }
+
+    let rawText: string;
     try {
-      const parsed = JSON.parse(readFileSync(this.filePath, "utf8")) as unknown;
-      const problems = validateProvidersConfig(parsed);
-      if (problems.length > 0) {
+      rawText = readFileSync(this.filePath, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
         return defaultProvidersConfig();
       }
-      const cfg = parsed as StoredProvidersConfig;
-      return {
-        version: 1,
-        tierOrder: cfg.tierOrder?.length ? [...cfg.tierOrder] : defaultProvidersConfig().tierOrder,
-        cloud: cfg.cloud ? { ...cfg.cloud } : { enabled: true },
-        byok: cfg.byok ? { ...cfg.byok } : {},
-        custom: cfg.custom ? { ...cfg.custom } : {},
-        questionOverrides: cfg.questionOverrides ? { ...cfg.questionOverrides } : {},
-      };
-    } catch {
-      return defaultProvidersConfig();
+      throw new ProvidersConfigError(
+        this.filePath,
+        `Could not read providers configuration at ${this.filePath}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch (error) {
+      throw new ProvidersConfigError(
+        this.filePath,
+        `Malformed JSON in providers configuration at ${this.filePath}: ${error instanceof Error ? error.message : String(error)}. Fix or remove the file instead of falling back to defaults.`,
+      );
+    }
+
+    const problems = validateProvidersConfig(parsed);
+    if (problems.length > 0) {
+      const detail = problems.map((p) => `${p.path || "config"}: ${p.problem}`).join("; ");
+      throw new ProvidersConfigError(
+        this.filePath,
+        `Invalid providers configuration at ${this.filePath}: ${detail}. Fix or remove the file instead of falling back to defaults.`,
+      );
+    }
+
+    const cfg = parsed as StoredProvidersConfig;
+    return {
+      version: 1,
+      tierOrder: cfg.tierOrder?.length ? [...cfg.tierOrder] : defaultProvidersConfig().tierOrder,
+      cloud: cfg.cloud ? { ...cfg.cloud } : { enabled: true },
+      byok: cfg.byok ? { ...cfg.byok } : {},
+      custom: cfg.custom ? { ...cfg.custom } : {},
+      questionOverrides: cfg.questionOverrides ? { ...cfg.questionOverrides } : {},
+    };
   }
 
   async read(): Promise<StoredProvidersConfig> {
@@ -70,7 +106,10 @@ export class FileProviderConfigStore implements ProviderConfigStore {
     const problems = validateProvidersConfig(config);
     if (problems.length > 0) {
       const detail = problems.map((p) => `${p.path || "config"}: ${p.problem}`).join("; ");
-      throw new Error(`Invalid providers configuration: ${detail}`);
+      throw new ProvidersConfigError(
+        this.filePath,
+        `Invalid providers configuration: ${detail}`,
+      );
     }
     mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 });
     writeFileSync(this.filePath, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });

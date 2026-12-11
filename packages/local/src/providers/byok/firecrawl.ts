@@ -9,9 +9,11 @@ import type {
 
 import {
   makeByokError,
-  normalizeDomainParam,
   parseByokJsonObject,
   performByokHttpRequest,
+  redactSecretText,
+  validatePublicHost,
+  validatePublicUrl,
   type ByokAdapterOptions,
   type ByokRequestContext,
 } from "../httpHelpers.js";
@@ -33,18 +35,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function resolveTargetUrl(host: string, question: string, rawParamUrl?: string): string | null {
-  if (rawParamUrl?.trim()) {
-    try {
-      const parsed = new URL(rawParamUrl.trim());
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-        return parsed.href;
-      }
-      return null;
-    } catch {
-      return null;
-    }
+  if (rawParamUrl !== undefined) {
+    return validatePublicUrl(rawParamUrl);
   }
-  const cleanHost = normalizeDomainParam(host);
+  const cleanHost = validatePublicHost(host);
+  if (!cleanHost) return null;
   if (question.startsWith("pricing.")) {
     return `https://${cleanHost}/pricing`;
   }
@@ -69,6 +64,7 @@ export class FirecrawlProvider implements DataSourceProvider {
       providerId: this.id,
       displayName: this.displayName,
       envVarName: "FIRECRAWL_API_KEY",
+      apiKey: this.apiKey,
       fetchImpl: options.fetchImpl ?? fetch,
       timeoutMs: options.timeoutMs ?? 25_000,
       now: options.now ?? (() => new Date()),
@@ -117,13 +113,18 @@ export class FirecrawlProvider implements DataSourceProvider {
     if (!parsed.ok) return parsed;
 
     if (parsed.data.success === false) {
-      const errMsg =
+      const rawErrMsg =
         typeof parsed.data.error === "string" && parsed.data.error.trim()
           ? parsed.data.error.trim()
           : "Firecrawl scrape failed.";
       return {
         ok: false,
-        outcome: makeByokError(this.id, "UPSTREAM_ERROR", false, `${this.displayName}: ${errMsg}`),
+        outcome: makeByokError(
+          this.id,
+          "UPSTREAM_ERROR",
+          false,
+          `${this.displayName}: ${redactSecretText(rawErrMsg, this.apiKey)}`,
+        ),
       };
     }
 
@@ -179,6 +180,16 @@ export class FirecrawlProvider implements DataSourceProvider {
       };
     }
 
+    const validatedHost = validatePublicHost(request.host);
+    if (!validatedHost) {
+      return makeByokError(
+        this.id,
+        "INVALID_ARGUMENTS",
+        false,
+        `${this.displayName} requires a valid public website host.`,
+      );
+    }
+
     const snapshotDate = this.ctx.now().toISOString().slice(0, 10);
     const results: ProviderQuestionResult[] = [];
     const scrapeCache = new Map<
@@ -196,13 +207,13 @@ export class FirecrawlProvider implements DataSourceProvider {
     >();
 
     for (const question of request.questions) {
-      const targetUrl = resolveTargetUrl(request.host, question, request.params?.url);
+      const targetUrl = resolveTargetUrl(validatedHost, question, request.params?.url);
       if (!targetUrl) {
         return makeByokError(
           this.id,
           "INVALID_ARGUMENTS",
           false,
-          `${this.displayName} requires a valid http or https URL parameter.`,
+          `${this.displayName} requires a valid public http or https URL.`,
         );
       }
 

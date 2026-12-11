@@ -16,6 +16,11 @@ import {
 } from "../remote/client.js";
 import type { RemoteTaskStore, SqliteSiteResearchStore } from "../storage/sqlite.js";
 
+import {
+  normalizeCloudQuestionResult,
+  persistProviderResultsToSiteResearch,
+} from "./persist.js";
+
 export interface QuietWinnersCloudProviderOptions {
   remote: RemoteMcpClient;
   enabled?: boolean;
@@ -24,46 +29,7 @@ export interface QuietWinnersCloudProviderOptions {
   taskStore?: RemoteTaskStore | null;
   maxPollDurationMs?: number;
   waitForCompletion?: boolean;
-}
-
-const VALID_ITEM_STATUSES = new Set<ProviderQuestionResult["status"]>([
-  "ok",
-  "cached",
-  "not_found",
-  "not_applicable",
-  "failed",
-  "rejected",
-]);
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function normalizeQuestionResult(raw: unknown): ProviderQuestionResult | null {
-  if (!isRecord(raw) || typeof raw.question !== "string") return null;
-  const status =
-    typeof raw.status === "string" &&
-    VALID_ITEM_STATUSES.has(raw.status as ProviderQuestionResult["status"])
-      ? (raw.status as ProviderQuestionResult["status"])
-      : "failed";
-  const chargedCredits =
-    typeof raw.charged_credits === "number" && Number.isFinite(raw.charged_credits)
-      ? raw.charged_credits
-      : 0;
-  const asOf = typeof raw.as_of === "string" ? raw.as_of : null;
-  const summary = typeof raw.summary === "string" ? raw.summary : null;
-  const errorCode = typeof raw.error_code === "string" ? raw.error_code : null;
-  const records = Array.isArray(raw.records) ? raw.records : undefined;
-  return {
-    question: raw.question,
-    status,
-    chargedCredits,
-    asOf,
-    ...(raw.value !== undefined ? { value: raw.value } : {}),
-    summary,
-    ...(records ? { records } : {}),
-    errorCode,
-  };
+  now?: () => Date;
 }
 
 function buildErrorGuidance(code: string, message: string): string {
@@ -94,6 +60,7 @@ export class QuietWinnersCloudProvider implements DataSourceProvider {
   private readonly taskStore: RemoteTaskStore | null;
   private readonly maxPollDurationMs: number;
   private readonly waitForCompletion: boolean;
+  private readonly nowFn: () => Date;
 
   constructor(options: QuietWinnersCloudProviderOptions) {
     this.remote = options.remote;
@@ -103,6 +70,7 @@ export class QuietWinnersCloudProvider implements DataSourceProvider {
     this.taskStore = options.taskStore ?? options.siteResearch ?? null;
     this.maxPollDurationMs = options.maxPollDurationMs ?? DEFAULT_MAX_POLL_DURATION_MS;
     this.waitForCompletion = options.waitForCompletion ?? true;
+    this.nowFn = options.now ?? (() => new Date());
   }
 
   supportsQuestion(question: string): boolean {
@@ -113,74 +81,6 @@ export class QuietWinnersCloudProvider implements DataSourceProvider {
 
   isConfigured(): boolean {
     return this.enabled && this.remote.isConnected();
-  }
-
-  private async persistResultsLocally(
-    host: string,
-    results: readonly ProviderQuestionResult[],
-  ): Promise<void> {
-    if (!this.siteResearch) return;
-    const today = new Date().toISOString().slice(0, 10);
-    for (const item of results) {
-      if (
-        item.status !== "ok" &&
-        item.status !== "cached" &&
-        item.status !== "not_found" &&
-        item.status !== "not_applicable"
-      ) {
-        continue;
-      }
-      const asOf = item.asOf && /^\d{4}-\d{2}-\d{2}$/.test(item.asOf) ? item.asOf : today;
-      const evidenceRows = await this.siteResearch.storeEvidence(host, [
-        {
-          kind: "observation",
-          url: `https://${host}`,
-          check: "observation",
-          source: "data_service",
-          line: {
-            kind: "observation",
-            url: `https://${host}`,
-            source_name: "Quiet Winners Cloud",
-            steps: [
-              item.summary ??
-                `Fetched ${item.question} for ${host} via Quiet Winners Cloud (${item.status}).`,
-            ],
-            observed_at: asOf,
-            visibility: "public",
-          },
-        },
-      ]);
-      const findingStatus =
-        item.status === "ok" || item.status === "cached"
-          ? "supported"
-          : item.status === "not_found"
-            ? "not_found"
-            : "not_applicable";
-      await this.siteResearch.writeFinding(host, {
-        layer: "private",
-        findingId: `d-${item.question.replace(".", "-")}`,
-        question: item.question,
-        param: null,
-        level: "quick",
-        status: findingStatus,
-        state: "valid",
-        claimType: findingStatus === "supported" ? "estimated" : null,
-        value: findingStatus === "supported" ? (item.value ?? null) : null,
-        statement: item.summary ?? `${item.question}: ${item.status}`,
-        subItems: null,
-        extra: {
-          provider: this.id,
-          data_as_of: asOf,
-          ...(item.records ? { records_count: item.records.length } : {}),
-        },
-        evidenceNos: evidenceRows.map((e) => e.no),
-        source: "data_service",
-        planId: null,
-        assignmentId: null,
-        asOf,
-        registryVersion: this.registry.version,
-      });
-    }
   }
 
   async fetch(request: ProviderFetchRequest): Promise<ProviderFetchOutcome> {
@@ -206,6 +106,7 @@ export class QuietWinnersCloudProvider implements DataSourceProvider {
     const outcome = await this.remote.callSlowToolWithPolling("query_site_data", args, {
       host: request.host,
       questions: request.questions,
+      params: request.params,
       taskStore: this.taskStore,
       maxWaitMs: this.maxPollDurationMs,
       waitForCompletion: this.waitForCompletion,
@@ -266,7 +167,7 @@ export class QuietWinnersCloudProvider implements DataSourceProvider {
 
     const results: ProviderQuestionResult[] = [];
     for (const rawItem of val.results) {
-      const parsed = normalizeQuestionResult(rawItem);
+      const parsed = normalizeCloudQuestionResult(rawItem);
       if (parsed) results.push(parsed);
     }
 
@@ -275,7 +176,19 @@ export class QuietWinnersCloudProvider implements DataSourceProvider {
         ? val.charged_credits
         : results.reduce((sum, r) => sum + (r.chargedCredits ?? 0), 0);
 
-    await this.persistResultsLocally(request.host, results);
+    if (this.siteResearch) {
+      await persistProviderResultsToSiteResearch({
+        siteResearch: this.siteResearch,
+        registry: this.registry,
+        host: request.host,
+        providerId: this.id,
+        sourceName: this.displayName,
+        findingSource: "data_service",
+        results,
+        params: request.params,
+        now: this.nowFn(),
+      });
+    }
 
     return {
       status: "done",

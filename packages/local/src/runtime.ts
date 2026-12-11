@@ -26,9 +26,16 @@ import type { SafeFetchOptions } from "./net/safeFetch.js";
 import {
   buildProviderChain,
   FileProviderConfigStore,
+  normalizeCloudQuestionResult,
+  persistProviderResultsToSiteResearch,
+  ProvidersConfigError,
   routeQuestionsAcrossProviders,
 } from "./providers/index.js";
-import { LocalJudgmentRunner, RemoteMcpClient } from "./remote/client.js";
+import {
+  DEFAULT_RESUME_WINDOW_HOURS,
+  LocalJudgmentRunner,
+  RemoteMcpClient,
+} from "./remote/client.js";
 import { LocalDataFetcher, type LocalDataFetcherOptions } from "./sources/freeSources.js";
 import { LocalPlaybookStore } from "./storage/localPlaybooks.js";
 import { SqliteSiteResearchStore } from "./storage/sqlite.js";
@@ -166,73 +173,23 @@ function formatContractQuestionResult(item: ProviderQuestionResult): Record<stri
   };
 }
 
-async function persistLocalProviderResults(
-  siteResearch: SqliteSiteResearchStore,
-  registry: Registry,
-  host: string,
-  providerLabel: string,
-  results: readonly ProviderQuestionResult[],
-  now: Date,
-): Promise<void> {
-  const today = now.toISOString().slice(0, 10);
-  for (const item of results) {
-    if (
-      item.status !== "ok" &&
-      item.status !== "cached" &&
-      item.status !== "not_found" &&
-      item.status !== "not_applicable"
-    ) {
-      continue;
-    }
-    const asOf = normalizeIsoDate(item.asOf) ?? today;
-    const evidenceRows = await siteResearch.storeEvidence(host, [
-      {
-        kind: "observation",
-        url: `https://${host}`,
-        check: "observation",
-        source: "local",
-        line: {
-          kind: "observation",
-          url: `https://${host}`,
-          source_name: providerLabel,
-          steps: [
-            item.summary ?? `Fetched ${item.question} for ${host} via ${providerLabel} (${item.status}).`,
-          ],
-          observed_at: asOf,
-          visibility: "public",
-        },
-      },
-    ]);
-    const findingStatus =
-      item.status === "ok" || item.status === "cached"
-        ? "supported"
-        : item.status === "not_found"
-          ? "not_found"
-          : "not_applicable";
-    await siteResearch.writeFinding(host, {
-      layer: "private",
-      findingId: `d-${item.question.replace(".", "-")}`,
-      question: item.question,
-      param: null,
-      level: "quick",
-      status: findingStatus,
-      state: "valid",
-      claimType: findingStatus === "supported" ? "estimated" : null,
-      value: findingStatus === "supported" ? (item.value ?? null) : null,
-      statement: item.summary ?? `${item.question}: ${item.status}`,
-      subItems: null,
-      extra: {
-        provider: providerLabel,
-        data_as_of: asOf,
-      },
-      evidenceNos: evidenceRows.map((e) => e.no),
-      source: "local",
-      planId: null,
-      assignmentId: null,
-      asOf,
-      registryVersion: registry.version,
-    });
-  }
+function normalizeFailedTaskErrorBody(raw: Record<string, unknown> | null): Record<string, unknown> {
+  const obj = raw ?? {};
+  const code =
+    typeof obj.code === "string" && KNOWN_MCP_ERROR_CODES.has(obj.code)
+      ? obj.code
+      : "SERVICE_UNAVAILABLE";
+  const retryable = typeof obj.retryable === "boolean" ? obj.retryable : false;
+  const message =
+    typeof obj.message === "string" && obj.message.trim()
+      ? obj.message
+      : "Remote background task failed.";
+  return {
+    code,
+    retryable,
+    message,
+    ...(isRecord(obj.data) ? { data: obj.data } : {}),
+  };
 }
 
 export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRuntime {
@@ -380,7 +337,23 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           ? args.max_credits
           : undefined;
 
-      const { config: providerCfg, providers } = await resolveProviders();
+      let resolved: { config: StoredProvidersConfig; providers: DataSourceProvider[] };
+      try {
+        resolved = await resolveProviders();
+      } catch (error) {
+        if (error instanceof ProvidersConfigError) {
+          return errorOutcome(
+            "INVALID_ARGUMENTS",
+            {
+              fields: [{ path: "providers.json", problem: error.message }],
+            },
+            undefined,
+            error.message,
+          );
+        }
+        throw error;
+      }
+
       const routed = await routeQuestionsAcrossProviders(
         {
           host: checked.site.host,
@@ -388,8 +361,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           ...(params && Object.keys(params).length > 0 ? { params } : {}),
           ...(maxCredits !== undefined ? { maxCredits } : {}),
         },
-        providers,
-        providerCfg,
+        resolved.providers,
+        resolved.config,
       );
 
       if (routed.status === "unconfigured") {
@@ -419,18 +392,24 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         );
       }
 
-      // Persist local/BYOK/custom results into SQLite (QuietWinnersCloudProvider already persists its own results).
-      const hasOnlyCloud =
-        routed.providerIds.length === 1 && routed.providerIds[0] === "quietwinners_cloud";
-      if (!hasOnlyCloud) {
-        await persistLocalProviderResults(
+      // Persist each non-cloud item with its exact per-question provider provenance
+      // (QuietWinnersCloudProvider already persists its own results with source_name "Quiet Winners Cloud").
+      const now = nowFn();
+      for (const item of routed.results) {
+        const itemProviderId =
+          routed.providerByQuestion[item.question] ?? routed.providerIds[0] ?? "local";
+        if (itemProviderId === "quietwinners_cloud") continue;
+        await persistProviderResultsToSiteResearch({
           siteResearch,
           registry,
-          checked.site.host,
-          routed.providerIds.join(","),
-          routed.results,
-          nowFn(),
-        );
+          host: checked.site.host,
+          providerId: itemProviderId,
+          sourceName: itemProviderId,
+          findingSource: "local",
+          results: [item],
+          params,
+          now,
+        });
       }
 
       const formattedResults = routed.results.map(formatContractQuestionResult);
@@ -453,12 +432,23 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       if (!localTask) {
         const remoteTask = siteResearch.getRemoteTask(args.task_id);
         if (remoteTask) {
+          const now = nowFn();
+          const nowIso = now.toISOString();
+
           if (remoteTask.status === "done" && remoteTask.result) {
             return okOutcome({
               status: "done",
               task_id: remoteTask.taskId,
               tool: remoteTask.toolName,
               result: remoteTask.result,
+            });
+          }
+          if (remoteTask.status === "failed") {
+            return okOutcome({
+              status: "failed",
+              task_id: remoteTask.taskId,
+              tool: remoteTask.toolName,
+              error: normalizeFailedTaskErrorBody(remoteTask.result),
             });
           }
           if (remoteTask.status === "expired") {
@@ -469,6 +459,23 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
               "Remote task expired after 24 hours. Start a fresh query.",
             );
           }
+
+          // Enforce the 24-hour expiry window before contacting the remote server.
+          const createdMs = Date.parse(remoteTask.createdAt);
+          const maxAgeMs = DEFAULT_RESUME_WINDOW_HOURS * 60 * 60 * 1000;
+          if (!Number.isFinite(createdMs) || now.getTime() - createdMs > maxAgeMs) {
+            siteResearch.updateRemoteTask(remoteTask.taskId, {
+              status: "expired",
+              updatedAt: nowIso,
+            });
+            return errorOutcome(
+              "TASK_NOT_FOUND",
+              undefined,
+              undefined,
+              "Remote task expired after 24 hours. Start a fresh query.",
+            );
+          }
+
           if (remote.isConnected()) {
             const polled = await remote.callTool("get_task_result", args);
             const updatedAt = nowFn().toISOString();
@@ -488,6 +495,30 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
                 result: resultObj,
                 updatedAt,
               });
+              if (remoteTask.toolName === "query_site_data" && Array.isArray(resultObj.results)) {
+                const normalizedItems: ProviderQuestionResult[] = [];
+                for (const rawItem of resultObj.results) {
+                  const parsed = normalizeCloudQuestionResult(rawItem);
+                  if (parsed) normalizedItems.push(parsed);
+                }
+                const targetHost =
+                  typeof resultObj.host === "string" && resultObj.host.trim()
+                    ? resultObj.host.trim()
+                    : remoteTask.host;
+                if (targetHost && normalizedItems.length > 0) {
+                  await persistProviderResultsToSiteResearch({
+                    siteResearch,
+                    registry,
+                    host: targetHost,
+                    providerId: "quietwinners_cloud",
+                    sourceName: "Quiet Winners Cloud",
+                    findingSource: "data_service",
+                    results: normalizedItems,
+                    params: remoteTask.params,
+                    now: nowFn(),
+                  });
+                }
+              }
             } else if (polled.value.status === "failed") {
               const errObj = isRecord(polled.value.error) ? polled.value.error : {};
               siteResearch.updateRemoteTask(remoteTask.taskId, {

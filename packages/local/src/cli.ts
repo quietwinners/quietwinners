@@ -14,6 +14,7 @@ import {
   loadLocalConfig,
   writeStoredConfig,
 } from "./config.js";
+import { ProvidersConfigError } from "./providers/configStore.js";
 import { RemoteMcpClient } from "./remote/client.js";
 import { createLocalRuntime } from "./runtime.js";
 import { startLocalHttpServer } from "./server/http.js";
@@ -244,7 +245,16 @@ async function runCli(argv: readonly string[]): Promise<number> {
     try {
       const sites = runtime.siteResearch.listSites();
       const teardowns = runtime.siteResearch.listTeardowns();
-      const providersConfig = await runtime.providersConfigStore.read();
+      let providersConfig;
+      try {
+        providersConfig = await runtime.providersConfigStore.read();
+      } catch (error) {
+        if (error instanceof ProvidersConfigError) {
+          process.stderr.write(`${error.message}\n`);
+          return 1;
+        }
+        throw error;
+      }
       const providers = await runtime.listProviders();
       const report = formatLocalStatus({
         config: runtime.config,

@@ -10,8 +10,9 @@ import type {
 import {
   isBrandedKeyword,
   makeByokError,
-  normalizeDomainParam,
   performByokHttpRequest,
+  redactSecretText,
+  validatePublicHost,
   type ByokAdapterOptions,
   type ByokRequestContext,
 } from "../httpHelpers.js";
@@ -78,6 +79,7 @@ export class SemrushProvider implements DataSourceProvider {
       providerId: this.id,
       displayName: this.displayName,
       envVarName: "SEMRUSH_API_KEY",
+      apiKey: this.apiKey,
       fetchImpl: options.fetchImpl ?? fetch,
       timeoutMs: options.timeoutMs ?? 15_000,
       now: options.now ?? (() => new Date()),
@@ -111,6 +113,7 @@ export class SemrushProvider implements DataSourceProvider {
     if (!httpRes.ok) return httpRes;
 
     const trimmed = httpRes.text.trim();
+    const safeTrimmed = redactSecretText(trimmed, this.apiKey);
     if (/^ERROR\s+50\b/i.test(trimmed)) {
       return { ok: true, notFound: true };
     }
@@ -121,7 +124,7 @@ export class SemrushProvider implements DataSourceProvider {
           this.id,
           "AUTH_INVALID",
           false,
-          `${this.displayName} rejected your API key (${trimmed.slice(0, 120)}). Check SEMRUSH_API_KEY or ~/.quietwinners/providers.json.`,
+          `${this.displayName} rejected your API key (${safeTrimmed.slice(0, 120)}). Check SEMRUSH_API_KEY or ~/.quietwinners/providers.json.`,
         ),
       };
     }
@@ -132,7 +135,7 @@ export class SemrushProvider implements DataSourceProvider {
           this.id,
           "INSUFFICIENT_CREDITS",
           false,
-          `${this.displayName} API unit balance exhausted (${trimmed.slice(0, 120)}). No other paid provider was called automatically.`,
+          `${this.displayName} API unit balance exhausted (${safeTrimmed.slice(0, 120)}). No other paid provider was called automatically.`,
         ),
       };
     }
@@ -143,7 +146,7 @@ export class SemrushProvider implements DataSourceProvider {
           this.id,
           "UPSTREAM_ERROR",
           false,
-          `${this.displayName} returned an API error: ${trimmed.slice(0, 160)}`,
+          `${this.displayName} returned an API error: ${safeTrimmed.slice(0, 160)}`,
         ),
       };
     }
@@ -426,7 +429,15 @@ export class SemrushProvider implements DataSourceProvider {
       };
     }
 
-    const domain = normalizeDomainParam(request.host);
+    const domain = validatePublicHost(request.host);
+    if (!domain) {
+      return makeByokError(
+        this.id,
+        "INVALID_ARGUMENTS",
+        false,
+        `${this.displayName} requires a valid public website host.`,
+      );
+    }
     const database = request.params?.country?.trim().toLowerCase() || "us";
     const language = request.params?.language?.trim().toLowerCase() || "en";
     const keyword = request.params?.keyword?.trim() || null;

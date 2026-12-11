@@ -70,6 +70,7 @@ export interface StoredRemoteTask {
   toolName: string;
   host: string;
   questions: string[];
+  params?: Record<string, string> | null;
   status: RemoteTaskStatus;
   retryAfterSeconds: number | null;
   result: Record<string, unknown> | null;
@@ -84,6 +85,7 @@ export interface RemoteTaskStore {
     toolName: string,
     host: string,
     questions: readonly string[],
+    params?: Readonly<Record<string, string>> | null,
     nowIso?: string,
     maxAgeHours?: number,
   ): StoredRemoteTask | null;
@@ -308,6 +310,7 @@ CREATE TABLE IF NOT EXISTS remote_tasks (
   tool_name TEXT NOT NULL,
   host TEXT NOT NULL,
   questions_json TEXT NOT NULL,
+  params_json TEXT NOT NULL DEFAULT '{}',
   status TEXT NOT NULL,
   retry_after_seconds INTEGER,
   result_json TEXT,
@@ -316,7 +319,7 @@ CREATE TABLE IF NOT EXISTS remote_tasks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_remote_tasks_lookup
-  ON remote_tasks(tool_name, host, status, created_at DESC);
+  ON remote_tasks(tool_name, host, questions_json, params_json, status, created_at DESC);
 `;
 
 export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
@@ -383,12 +386,30 @@ function canonicalQuestionsJson(questions: readonly string[]): string {
   return JSON.stringify(normalized);
 }
 
+/** Returns deterministic JSON for query params (sorted keys, "{}" when empty or absent). */
+export function canonicalParamsJson(
+  params?: Readonly<Record<string, string>> | null,
+): string {
+  if (!params || typeof params !== "object") return "{}";
+  const keys = Object.keys(params)
+    .filter((k) => typeof params[k] === "string")
+    .sort();
+  if (keys.length === 0) return "{}";
+  const ordered: Record<string, string> = {};
+  for (const key of keys) {
+    ordered[key] = params[key]!;
+  }
+  return JSON.stringify(ordered);
+}
+
 function rowToRemoteTask(row: Record<string, unknown>): StoredRemoteTask {
+  const parsedParams = parseJson<Record<string, string>>(row.params_json, {});
   return {
     taskId: String(row.task_id),
     toolName: String(row.tool_name),
     host: String(row.host),
     questions: parseJson<string[]>(row.questions_json, []),
+    params: Object.keys(parsedParams).length > 0 ? parsedParams : {},
     status: String(row.status) as RemoteTaskStatus,
     retryAfterSeconds:
       row.retry_after_seconds === null || row.retry_after_seconds === undefined
@@ -1523,13 +1544,15 @@ export class SqliteSiteResearchStore
 
   saveRemoteTask(task: StoredRemoteTask): void {
     const questionsJson = canonicalQuestionsJson(task.questions);
+    const paramsJson = canonicalParamsJson(task.params);
     this.db
       .prepare(
         `INSERT INTO remote_tasks (
-          task_id, tool_name, host, questions_json, status, retry_after_seconds,
+          task_id, tool_name, host, questions_json, params_json, status, retry_after_seconds,
           result_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(task_id) DO UPDATE SET
+          params_json = excluded.params_json,
           status = excluded.status,
           retry_after_seconds = excluded.retry_after_seconds,
           result_json = excluded.result_json,
@@ -1540,6 +1563,7 @@ export class SqliteSiteResearchStore
         task.toolName,
         task.host.toLowerCase(),
         questionsJson,
+        paramsJson,
         task.status,
         task.retryAfterSeconds,
         task.result ? JSON.stringify(task.result) : null,
@@ -1559,18 +1583,22 @@ export class SqliteSiteResearchStore
     toolName: string,
     host: string,
     questions: readonly string[],
+    params: Readonly<Record<string, string>> | null = null,
     nowIso = new Date().toISOString(),
     maxAgeHours = 24,
   ): StoredRemoteTask | null {
     const questionsJson = canonicalQuestionsJson(questions);
+    const paramsJson = canonicalParamsJson(params);
     const normalizedHost = host.toLowerCase();
     const row = this.db
       .prepare(
         `SELECT * FROM remote_tasks
-         WHERE tool_name = ? AND host = ? AND questions_json = ? AND status = 'pending'
+         WHERE tool_name = ? AND host = ? AND questions_json = ? AND params_json = ? AND status = 'pending'
          ORDER BY created_at DESC LIMIT 1`,
       )
-      .get(toolName, normalizedHost, questionsJson) as Record<string, unknown> | undefined;
+      .get(toolName, normalizedHost, questionsJson, paramsJson) as
+      | Record<string, unknown>
+      | undefined;
     if (!row) return null;
     const task = rowToRemoteTask(row);
     const createdMs = Date.parse(task.createdAt);
@@ -1595,27 +1623,23 @@ export class SqliteSiteResearchStore
       updatedAt?: string;
     },
   ): void {
-    const current = this.getRemoteTask(taskId);
-    if (!current) return;
+    const hasRetry = patch.retryAfterSeconds !== undefined ? 1 : 0;
+    const hasResult = patch.result !== undefined ? 1 : 0;
     this.db
       .prepare(
         `UPDATE remote_tasks SET
           status = ?,
-          retry_after_seconds = ?,
-          result_json = ?,
+          retry_after_seconds = CASE WHEN ? = 1 THEN ? ELSE retry_after_seconds END,
+          result_json = CASE WHEN ? = 1 THEN ? ELSE result_json END,
           updated_at = ?
          WHERE task_id = ?`,
       )
       .run(
         patch.status,
-        patch.retryAfterSeconds !== undefined ? patch.retryAfterSeconds : current.retryAfterSeconds,
-        patch.result !== undefined
-          ? patch.result
-            ? JSON.stringify(patch.result)
-            : null
-          : current.result
-            ? JSON.stringify(current.result)
-            : null,
+        hasRetry,
+        hasRetry ? patch.retryAfterSeconds! : null,
+        hasResult,
+        hasResult && patch.result ? JSON.stringify(patch.result) : null,
         patch.updatedAt ?? new Date().toISOString(),
         taskId,
       );

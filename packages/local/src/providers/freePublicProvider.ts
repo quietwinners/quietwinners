@@ -15,7 +15,6 @@ export const FREE_PUBLIC_QUESTIONS: ReadonlySet<string> = new Set([
   "admission.identity",
   "admission.cloak",
   "stack.fingerprint",
-  "social.company_accounts",
   "search.clusters",
   "timeline_data.registered",
   "timeline_data.first_seen",

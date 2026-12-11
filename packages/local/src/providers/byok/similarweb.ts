@@ -9,10 +9,11 @@ import type {
 
 import {
   makeByokError,
-  normalizeDomainParam,
   parseByokJsonObject,
   performByokHttpRequest,
   recentCompletedMonthRange,
+  redactSecretText,
+  validatePublicHost,
   type ByokAdapterOptions,
   type ByokRequestContext,
 } from "../httpHelpers.js";
@@ -55,6 +56,7 @@ export class SimilarwebProvider implements DataSourceProvider {
       providerId: this.id,
       displayName: this.displayName,
       envVarName: "SIMILARWEB_API_KEY",
+      apiKey: this.apiKey,
       fetchImpl: options.fetchImpl ?? fetch,
       timeoutMs: options.timeoutMs ?? 15_000,
       now: options.now ?? (() => new Date()),
@@ -91,13 +93,18 @@ export class SimilarwebProvider implements DataSourceProvider {
 
     const meta = isRecord(parsed.data.meta) ? parsed.data.meta : null;
     if (meta && typeof meta.status === "string" && meta.status.toLowerCase() === "error") {
-      const msg =
+      const rawMsg =
         typeof meta.error_message === "string" && meta.error_message.trim()
           ? meta.error_message.trim()
           : "Similarweb API returned an error status.";
       return {
         ok: false,
-        outcome: makeByokError(this.id, "UPSTREAM_ERROR", false, `${this.displayName}: ${msg}`),
+        outcome: makeByokError(
+          this.id,
+          "UPSTREAM_ERROR",
+          false,
+          `${this.displayName}: ${redactSecretText(rawMsg, this.apiKey)}`,
+        ),
       };
     }
 
@@ -360,7 +367,15 @@ export class SimilarwebProvider implements DataSourceProvider {
       };
     }
 
-    const domain = normalizeDomainParam(request.host);
+    const domain = validatePublicHost(request.host);
+    if (!domain) {
+      return makeByokError(
+        this.id,
+        "INVALID_ARGUMENTS",
+        false,
+        `${this.displayName} requires a valid public website host.`,
+      );
+    }
     const country = request.params?.country?.trim().toLowerCase() || "world";
     const range = recentCompletedMonthRange(this.ctx.now());
     const results: ProviderQuestionResult[] = [];
@@ -371,7 +386,16 @@ export class SimilarwebProvider implements DataSourceProvider {
         if (!res.ok) return res.outcome;
         results.push(res.item);
       } else if (question === "traffic.rivals") {
-        const rivalDomain = request.params?.host ? normalizeDomainParam(request.params.host) : domain;
+        const rawRival = request.params?.host;
+        const rivalDomain = rawRival !== undefined ? validatePublicHost(rawRival) : domain;
+        if (!rivalDomain) {
+          return makeByokError(
+            this.id,
+            "INVALID_ARGUMENTS",
+            false,
+            `${this.displayName} requires a valid public website host in params.host.`,
+          );
+        }
         const res = await this.fetchVisits(rivalDomain, "traffic.rivals", country, range);
         if (!res.ok) return res.outcome;
         results.push(res.item);

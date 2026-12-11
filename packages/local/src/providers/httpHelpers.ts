@@ -1,5 +1,9 @@
-// Shared HTTP transport, Retry-After handling, and error formatting for optional BYOK adapters.
-import type { OfficialByokProviderId, ProviderFetchOutcome } from "@quietwinners/core";
+// Shared HTTP transport, Retry-After handling, host/URL validation, and secret redaction for optional BYOK adapters.
+import {
+  normalizeHost,
+  type OfficialByokProviderId,
+  type ProviderFetchOutcome,
+} from "@quietwinners/core";
 
 import { parseRetryAfterSeconds } from "../remote/client.js";
 
@@ -18,6 +22,7 @@ export interface ByokRequestContext {
   providerId: OfficialByokProviderId;
   displayName: string;
   envVarName: string;
+  apiKey?: string | null;
   fetchImpl: typeof fetch;
   timeoutMs: number;
   now: () => Date;
@@ -26,6 +31,61 @@ export interface ByokRequestContext {
 export type ByokHttpResult =
   | { ok: true; status: number; text: string; headers: Headers }
   | { ok: false; outcome: ProviderErrorOutcome };
+
+/**
+ * Redacts query-parameter secrets and any literal or URL-encoded occurrences of `secret`
+ * so credentials never leak through upstream error responses or transport errors.
+ */
+export function redactSecretText(text: string, secret?: string | null): string {
+  let out = text.replace(/([?&](?:api_key|apikey|key|token)=)[^&\s"'<>]+/gi, "$1[REDACTED]");
+  const trimmed = secret?.trim();
+  if (trimmed) {
+    out = out.split(trimmed).join("[REDACTED]");
+    const encoded = encodeURIComponent(trimmed);
+    if (encoded && encoded !== trimmed) {
+      out = out.split(encoded).join("[REDACTED]");
+    }
+  }
+  return out;
+}
+
+/**
+ * Validates and normalizes a public website hostname using `@quietwinners/core`'s `normalizeHost`.
+ * Rejects path traversal (`..`, `.`), query/fragment/userinfo characters, localhost, `.local`,
+ * `.internal`, and raw IPv4/IPv6 literals.
+ */
+export function validatePublicHost(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  if (/[?#@\\]/.test(trimmed) || trimmed.includes("..")) return null;
+  const hasScheme = /^https?:\/\//i.test(trimmed);
+  if (!hasScheme && trimmed.includes("/")) return null;
+  const normalized = normalizeHost(trimmed);
+  if (!normalized) return null;
+  if (normalized === "internal" || normalized.endsWith(".internal")) return null;
+  return normalized;
+}
+
+/**
+ * Validates an http(s) URL for external scraping, requiring a valid public hostname via
+ * `normalizeHost` and rejecting private/loopback/IP targets and embedded credentials.
+ */
+export function validatePublicUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+  if (parsed.username || parsed.password) return null;
+  const normalizedHost = normalizeHost(parsed.hostname);
+  if (!normalizedHost) return null;
+  if (normalizedHost === "internal" || normalizedHost.endsWith(".internal")) return null;
+  return parsed.href;
+}
 
 export function makeByokError(
   providerId: OfficialByokProviderId,
@@ -129,7 +189,7 @@ export async function performByokHttpRequest(
   } catch (error) {
     const isTimeout = error instanceof Error && error.name === "AbortError";
     const rawMsg = error instanceof Error ? error.message : String(error);
-    const safeMsg = rawMsg.replace(/([?&](?:api_key|key)=)[^&\s]+/gi, "$1[REDACTED]");
+    const safeMsg = redactSecretText(rawMsg, ctx.apiKey);
     return {
       ok: false,
       outcome: makeByokError(

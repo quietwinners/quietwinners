@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -22,11 +22,16 @@ import {
   FileProviderConfigStore,
   FirecrawlProvider,
   formatLocalStatus,
+  FreePublicProvider,
   getSqliteUserVersion,
   LATEST_SCHEMA_VERSION,
+  LocalDataFetcher,
+  MAX_RETRY_AFTER_SECONDS,
   parseLlmsTxt,
   parseRetryAfterSeconds,
+  ProvidersConfigError,
   QuietWinnersCloudProvider,
+  redactSecretText,
   RemoteMcpClient,
   runSqliteMigrations,
   SemrushProvider,
@@ -1146,6 +1151,24 @@ describe("4-tier routing, strict no-silent-fallback, per-question overrides, and
         assert.equal(out.results[0].value.low, 99000);
         assert.equal(out.results[1].question, "traffic.channels");
         assert.equal(out.results[1].value[0].channel, "Organic Search");
+
+        // Verify SQLite findings and evidence keep exact per-question provenance with zero overwrites or duplicates.
+        const storedFindings = await runtime.siteResearch.getFindings("acme.example");
+        assert.equal(storedFindings.length, 2);
+        const visitsFinding = storedFindings.find((f) => f.question === "traffic.visits");
+        const channelsFinding = storedFindings.find((f) => f.question === "traffic.channels");
+        assert.ok(visitsFinding);
+        assert.ok(channelsFinding);
+        assert.equal(visitsFinding.source, "local");
+        assert.equal(visitsFinding.extra?.provider, "similarweb");
+        assert.equal(channelsFinding.source, "data_service");
+        assert.equal(channelsFinding.extra?.provider, "quietwinners_cloud");
+
+        const storedEvidence = await runtime.siteResearch.getEvidence("acme.example");
+        assert.equal(storedEvidence.length, 2);
+        const evByNo = new Map(storedEvidence.map((e) => [e.no, e]));
+        assert.equal(evByNo.get(visitsFinding.evidenceNos[0])?.line.source_name, "similarweb");
+        assert.equal(evByNo.get(channelsFinding.evidenceNos[0])?.line.source_name, "Quiet Winners Cloud");
       } finally {
         runtime.close();
       }
@@ -1355,6 +1378,527 @@ describe("ProviderConfigStore permissions and CLI status secret redaction", () =
       });
       for (const secretValue of Object.values(secrets)) {
         assert.equal(formatted.includes(secretValue), false);
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Security, Retry-After bounds, params resume, and strict config regressions", () => {
+  it("matches remote_tasks by canonical params_json across restarts and ignores non-matching params", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-params-resume-"));
+    const dbPath = join(tmpDir, "quietwinners.db");
+    try {
+      const rt1 = createLocalRuntime({
+        dbPath,
+        token: "tok-prm",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        now: () => new Date("2026-12-11T08:00:00.000Z"),
+        remoteWaitForCompletion: false,
+        remoteFetchImpl: async (_url, init) => {
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          assert.equal(req.params.name, "query_site_data");
+          return mcpJsonResponse(req.id, {
+            status: "pending",
+            task_id: "task_params_alpha",
+            retry_after_seconds: 15,
+          });
+        },
+      });
+      try {
+        const pending = await callChecked(rt1.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["search.rankings"],
+          params: { keyword: "analytics", country: "US" },
+        });
+        assert.equal(pending.status, "pending");
+        assert.equal(pending.task_id, "task_params_alpha");
+        assert.deepEqual(rt1.siteResearch.getRemoteTask("task_params_alpha")?.params, {
+          country: "US",
+          keyword: "analytics",
+        });
+
+        // Atomic updateRemoteTask preserves unspecified fields.
+        rt1.siteResearch.updateRemoteTask("task_params_alpha", {
+          status: "pending",
+          updatedAt: "2026-12-11T08:01:00.000Z",
+        });
+        assert.equal(rt1.siteResearch.getRemoteTask("task_params_alpha")?.retryAfterSeconds, 15);
+      } finally {
+        rt1.close();
+      }
+
+      // Process 2: different params and omitted params must NOT resume task_params_alpha.
+      const rt2Calls = [];
+      const rt2 = createLocalRuntime({
+        dbPath,
+        token: "tok-prm",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        now: () => new Date("2026-12-11T10:00:00.000Z"),
+        remoteSleep: async () => {},
+        remoteFetchImpl: async (_url, init) => {
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          rt2Calls.push({ tool: req.params.name, args: req.params.arguments });
+          if (req.params.name === "query_site_data") {
+            return mcpJsonResponse(req.id, {
+              status: "done",
+              host: "acme.example",
+              charged_credits: 1,
+              results: [
+                {
+                  question: "search.rankings",
+                  status: "ok",
+                  charged_credits: 1,
+                  as_of: "2026-12-11",
+                  value: [{ keyword: "other", position: 5 }],
+                },
+              ],
+            });
+          }
+          assert.equal(req.params.name, "get_task_result");
+          assert.equal(req.params.arguments.task_id, "task_params_alpha");
+          return mcpJsonResponse(req.id, {
+            status: "done",
+            task_id: "task_params_alpha",
+            tool: "query_site_data",
+            result: {
+              host: "acme.example",
+              charged_credits: 1,
+              results: [
+                {
+                  question: "search.rankings",
+                  status: "ok",
+                  charged_credits: 1,
+                  as_of: "2026-12-11",
+                  value: [{ keyword: "analytics", position: 2 }],
+                },
+              ],
+            },
+          });
+        },
+      });
+      try {
+        // Different params -> fresh query_site_data call.
+        await callChecked(rt2.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["search.rankings"],
+          params: { keyword: "metrics", country: "US" },
+        });
+        assert.equal(rt2Calls[0].tool, "query_site_data");
+
+        // Omitted params -> fresh query_site_data call.
+        await callChecked(rt2.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["search.rankings"],
+        });
+        assert.equal(rt2Calls[1].tool, "query_site_data");
+
+        // Matching params with reversed key order -> resumes task_params_alpha via get_task_result!
+        const resumed = await callChecked(rt2.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["search.rankings"],
+          params: { country: "US", keyword: "analytics" },
+        });
+        assert.equal(resumed.status, "done");
+        assert.equal(rt2Calls[2].tool, "get_task_result");
+        assert.equal(rt2Calls[2].args.task_id, "task_params_alpha");
+      } finally {
+        rt2.close();
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("caps Retry-After, rejects negative values before Date.parse, and aborts 429 retries above ceiling immediately", async () => {
+    const fixedNow = new Date("2026-12-11T12:00:00.000Z");
+    assert.equal(parseRetryAfterSeconds("-5", fixedNow), null);
+    assert.equal(parseRetryAfterSeconds("-120", fixedNow), null);
+    assert.equal(parseRetryAfterSeconds("1e9", fixedNow), null);
+    assert.equal(parseRetryAfterSeconds("999999999", fixedNow), MAX_RETRY_AFTER_SECONDS);
+    assert.equal(
+      parseRetryAfterSeconds("Tue, 11 Dec 2035 12:00:00 GMT", fixedNow),
+      MAX_RETRY_AFTER_SECONDS,
+    );
+
+    // 429 with huge numeric Retry-After during polling must return RATE_LIMITED immediately without sleeping.
+    for (const headerVal of ["999999999", "Tue, 11 Dec 2035 12:00:00 GMT"]) {
+      const sleeps = [];
+      let attempts = 0;
+      const client = new RemoteMcpClient({
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        token: "tok-cap",
+        now: () => fixedNow,
+        sleep: async (ms) => {
+          sleeps.push(ms);
+        },
+        maxPollDurationMs: 600_000,
+        fetchImpl: async () => {
+          attempts += 1;
+          return new Response("Too Many Requests", {
+            status: 429,
+            headers: { "retry-after": headerVal },
+          });
+        },
+      });
+      const out = await client.callTool("get_task_result", { task_id: "task_rl" });
+      assert.equal(out.type, "error");
+      assert.equal(out.code, "RATE_LIMITED");
+      assert.equal(attempts, 1, `Must not hammer server for Retry-After: ${headerVal}`);
+      assert.deepEqual(sleeps, [], `Must not sleep for excessive Retry-After: ${headerVal}`);
+    }
+  });
+
+  it("blocks path traversal in Similarweb params.host, SSRF URLs in Firecrawl params.url, and invalid hosts across all BYOK adapters", async () => {
+    let fetchCalled = 0;
+    const guardFetch = async () => {
+      fetchCalled += 1;
+      return new Response("should not be called", { status: 200 });
+    };
+
+    const sw = new SimilarwebProvider({ apiKey: "sw-k", fetchImpl: guardFetch });
+    for (const badHost of ["..", ".", "localhost", "app.local", "127.0.0.1", "[::1]", "a.com?x=1", "u@a.com"]) {
+      const res = await sw.fetch({
+        host: "acme.example",
+        questions: ["traffic.rivals"],
+        params: { host: badHost },
+      });
+      assert.equal(res.status, "error", `Expected Similarweb to reject params.host="${badHost}"`);
+      assert.equal(res.code, "INVALID_ARGUMENTS");
+    }
+
+    const fc = new FirecrawlProvider({ apiKey: "fc-k", fetchImpl: guardFetch });
+    for (const badUrl of [
+      "http://169.254.169.254/latest/meta-data/",
+      "http://127.0.0.1:3478/",
+      "http://localhost:3478/mcp",
+      "http://service.internal/secret",
+      "http://user:pass@acme.example/",
+      "file:///etc/passwd",
+    ]) {
+      const res = await fc.fetch({
+        host: "acme.example",
+        questions: ["pricing.plans"],
+        params: { url: badUrl },
+      });
+      assert.equal(res.status, "error", `Expected Firecrawl to reject params.url="${badUrl}"`);
+      assert.equal(res.code, "INVALID_ARGUMENTS");
+    }
+
+    // All 5 BYOK adapters reject invalid request.host before making any HTTP call.
+    const adapters = [
+      [sw, "traffic.visits"],
+      [new AhrefsProvider({ apiKey: "ah-k", fetchImpl: guardFetch }), "search.backlinks"],
+      [new SemrushProvider({ apiKey: "sr-k", fetchImpl: guardFetch }), "search.overview"],
+      [fc, "pricing.plans"],
+      [new TavilyProvider({ apiKey: "tv-k", fetchImpl: guardFetch }), "social.mentions"],
+    ];
+    for (const [adapter, question] of adapters) {
+      const badRes = await adapter.fetch({ host: "../etc/passwd", questions: [question] });
+      assert.equal(badRes.status, "error");
+      assert.equal(badRes.code, "INVALID_ARGUMENTS");
+    }
+    assert.equal(fetchCalled, 0, "Invalid hosts/URLs must be rejected before issuing HTTP requests");
+  });
+
+  it("redacts both raw and URL-encoded API keys echoed in BYOK upstream error responses", async () => {
+    const rawKey = "byok+key/with=special&chars";
+    const encodedKey = encodeURIComponent(rawKey);
+    const cleaned = redactSecretText(
+      `Upstream failed for key ${rawKey} and encoded ${encodedKey} at ?apikey=other999`,
+      rawKey,
+    );
+    assert.equal(cleaned.includes(rawKey), false);
+    assert.equal(cleaned.includes(encodedKey), false);
+    assert.equal(cleaned.includes("other999"), false);
+
+    // Upstream error echoes across all 5 BYOK adapters.
+    const sw = new SimilarwebProvider({
+      apiKey: rawKey,
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({ meta: { status: "Error", error_message: `Bad key ${rawKey} (${encodedKey})` } }),
+          { status: 200 },
+        ),
+    });
+    const swErr = await sw.fetch({ host: "acme.example", questions: ["traffic.visits"] });
+    assert.equal(swErr.status, "error");
+    assert.equal(swErr.message.includes(rawKey), false);
+    assert.equal(swErr.message.includes(encodedKey), false);
+
+    const ahrefs = new AhrefsProvider({
+      apiKey: rawKey,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ error: `Invalid token ${rawKey} / ${encodedKey}` }), { status: 200 }),
+    });
+    const ahrefsErr = await ahrefs.fetch({ host: "acme.example", questions: ["search.backlinks"] });
+    assert.equal(ahrefsErr.status, "error");
+    assert.equal(ahrefsErr.message.includes(rawKey), false);
+    assert.equal(ahrefsErr.message.includes(encodedKey), false);
+
+    const semrush = new SemrushProvider({
+      apiKey: rawKey,
+      fetchImpl: async () =>
+        new Response(`ERROR 120 :: WRONG KEY ${rawKey} ${encodedKey}`, { status: 200 }),
+    });
+    const srErr = await semrush.fetch({ host: "acme.example", questions: ["search.overview"] });
+    assert.equal(srErr.status, "error");
+    assert.equal(srErr.message.includes(rawKey), false);
+    assert.equal(srErr.message.includes(encodedKey), false);
+
+    const firecrawl = new FirecrawlProvider({
+      apiKey: rawKey,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ success: false, error: `Denied for ${rawKey} (${encodedKey})` }), {
+          status: 200,
+        }),
+    });
+    const fcErr = await firecrawl.fetch({ host: "acme.example", questions: ["pricing.plans"] });
+    assert.equal(fcErr.status, "error");
+    assert.equal(fcErr.message.includes(rawKey), false);
+    assert.equal(fcErr.message.includes(encodedKey), false);
+
+    const tavily = new TavilyProvider({
+      apiKey: rawKey,
+      fetchImpl: async () =>
+        new Response(JSON.stringify({ error: `Rejected ${rawKey} (${encodedKey})` }), { status: 200 }),
+    });
+    const tvErr = await tavily.fetch({ host: "acme.example", questions: ["social.mentions"] });
+    assert.equal(tvErr.status, "error");
+    assert.equal(tvErr.message.includes(rawKey), false);
+    assert.equal(tvErr.message.includes(encodedKey), false);
+  });
+
+  it("handles direct get_task_result 24h expiry, cached failed tasks, and SQLite persistence on completion", async () => {
+    let remoteCalls = 0;
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "tok-gtr",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      now: () => new Date("2026-12-11T12:00:00.000Z"),
+      remoteFetchImpl: async (_url, init) => {
+        remoteCalls += 1;
+        const req = JSON.parse(String(init?.body ?? "{}"));
+        assert.equal(req.params.name, "get_task_result");
+        return mcpJsonResponse(req.id, {
+          status: "done",
+          task_id: "task_direct_done",
+          tool: "query_site_data",
+          result: {
+            host: "direct.example",
+            charged_credits: 2,
+            results: [
+              {
+                question: "traffic.rivals",
+                status: "ok",
+                charged_credits: 2,
+                as_of: "2026-12-11",
+                value: { low: 32000, high: null, unit: "visits_per_month" },
+                summary: "Rival visits 32,000/mo.",
+              },
+            ],
+          },
+        });
+      },
+    });
+    try {
+      // 1. Persisted pending task older than 24h expires locally without calling remote.
+      rt.siteResearch.saveRemoteTask({
+        taskId: "task_old_25h",
+        toolName: "query_site_data",
+        host: "direct.example",
+        questions: ["traffic.visits"],
+        status: "pending",
+        retryAfterSeconds: 15,
+        result: null,
+        createdAt: "2026-12-10T10:00:00.000Z",
+        updatedAt: "2026-12-10T10:00:00.000Z",
+      });
+      const expErr = await callExpectError(rt.dispatch, "get_task_result", {
+        task_id: "task_old_25h",
+      });
+      assert.equal(expErr.code, "TASK_NOT_FOUND");
+      assert.equal(rt.siteResearch.getRemoteTask("task_old_25h")?.status, "expired");
+      assert.equal(remoteCalls, 0);
+
+      // 2. Persisted failed task returns contract-valid failed status without re-polling remote.
+      rt.siteResearch.saveRemoteTask({
+        taskId: "task_cached_fail",
+        toolName: "query_site_data",
+        host: "direct.example",
+        questions: ["traffic.visits"],
+        status: "failed",
+        retryAfterSeconds: 15,
+        result: { code: "SOURCE_UNAVAILABLE", retryable: true, message: "Upstream timed out." },
+        createdAt: "2026-12-11T11:00:00.000Z",
+        updatedAt: "2026-12-11T11:05:00.000Z",
+      });
+      const failedOut = await callChecked(rt.dispatch, "get_task_result", {
+        task_id: "task_cached_fail",
+      });
+      assert.equal(failedOut.status, "failed");
+      assert.equal(failedOut.error.code, "SOURCE_UNAVAILABLE");
+      assert.equal(remoteCalls, 0);
+
+      // 3. Direct get_task_result completing a pending query_site_data task persists findings into SQLite.
+      rt.siteResearch.saveRemoteTask({
+        taskId: "task_direct_done",
+        toolName: "query_site_data",
+        host: "direct.example",
+        questions: ["traffic.rivals"],
+        params: { host: "rival-a.example" },
+        status: "pending",
+        retryAfterSeconds: 15,
+        result: null,
+        createdAt: "2026-12-11T11:30:00.000Z",
+        updatedAt: "2026-12-11T11:30:00.000Z",
+      });
+      const doneOut = await callChecked(rt.dispatch, "get_task_result", {
+        task_id: "task_direct_done",
+      });
+      assert.equal(doneOut.status, "done");
+      assert.equal(remoteCalls, 1);
+      const findings = await rt.siteResearch.getFindings("direct.example");
+      assert.equal(findings.length, 1);
+      assert.equal(findings[0].question, "traffic.rivals");
+      assert.equal(findings[0].param, "rival-a.example");
+      assert.match(findings[0].findingId, /^d-traffic-rivals-[a-f0-9]{12}$/);
+    } finally {
+      rt.close();
+    }
+  });
+
+  it("does not shadow paid social.company_accounts in FreePublicProvider and isolates parameterized findingIds", async () => {
+    const freeProvider = new FreePublicProvider(new LocalDataFetcher({ disableExternalApis: true }));
+    assert.equal(freeProvider.supportsQuestion("social.company_accounts"), false);
+    assert.equal(freeProvider.supportsQuestion("admission.alive"), true);
+
+    const cloudCalls = [];
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "tok-soc",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      remoteFetchImpl: async (_url, init) => {
+        const req = JSON.parse(String(init?.body ?? "{}"));
+        cloudCalls.push(req.params.arguments);
+        const q = req.params.arguments.questions[0];
+        if (q === "social.company_accounts") {
+          return mcpJsonResponse(req.id, {
+            status: "done",
+            host: "acme.example",
+            charged_credits: 1,
+            results: [
+              {
+                question: "social.company_accounts",
+                status: "ok",
+                charged_credits: 1,
+                as_of: "2026-12-11",
+                value: [{ platform: "x", url: "https://x.com/acme", followers: 18400 }],
+                summary: "X account has 18,400 followers.",
+              },
+            ],
+          });
+        }
+        const rivalHost = req.params.arguments.params?.host ?? "unknown.example";
+        return mcpJsonResponse(req.id, {
+          status: "done",
+          host: "acme.example",
+          charged_credits: 1,
+          results: [
+            {
+              question: "traffic.rivals",
+              status: "ok",
+              charged_credits: 1,
+              as_of: "2026-12-11",
+              value: { low: rivalHost === "rival-a.example" ? 10000 : 25000, unit: "visits_per_month" },
+              summary: `Traffic for ${rivalHost}.`,
+            },
+          ],
+        });
+      },
+    });
+    try {
+      // social.company_accounts routes to Cloud instead of FreePublicProvider.
+      const socOut = await callChecked(rt.dispatch, "query_site_data", {
+        host: "acme.example",
+        questions: ["social.company_accounts"],
+      });
+      assert.equal(socOut.provider, "quietwinners_cloud");
+      assert.equal(socOut.results[0].value[0].followers, 18400);
+
+      // Two parameterized traffic.rivals queries produce two distinct valid findings without overwriting each other.
+      await callChecked(rt.dispatch, "query_site_data", {
+        host: "acme.example",
+        questions: ["traffic.rivals"],
+        params: { host: "rival-a.example" },
+      });
+      await callChecked(rt.dispatch, "query_site_data", {
+        host: "acme.example",
+        questions: ["traffic.rivals"],
+        params: { host: "rival-b.example" },
+      });
+
+      const validRivals = (await rt.siteResearch.getFindings("acme.example")).filter(
+        (f) => f.question === "traffic.rivals" && f.state === "valid",
+      );
+      assert.equal(validRivals.length, 2);
+      assert.notEqual(validRivals[0].findingId, validRivals[1].findingId);
+      assert.deepEqual(
+        validRivals.map((f) => f.param).sort(),
+        ["rival-a.example", "rival-b.example"],
+      );
+    } finally {
+      rt.close();
+    }
+  });
+
+  it("raises a strict error on malformed or schema-invalid providers.json instead of silently falling back to defaults", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-corrupt-cfg-"));
+    const providersPath = join(tmpDir, "providers.json");
+    const dbPath = join(tmpDir, "quietwinners.db");
+    try {
+      for (const badContent of ["{not-valid-json", JSON.stringify({ version: 99, cloud: { enabled: false } })]) {
+        writeFileSync(providersPath, badContent, "utf8");
+        const store = new FileProviderConfigStore(providersPath);
+        await assert.rejects(() => store.read(), (err) => err instanceof ProvidersConfigError);
+
+        let cloudCalled = 0;
+        const rt = createLocalRuntime({
+          dbPath: ":memory:",
+          providersConfigPath: providersPath,
+          token: "tok-cfg",
+          apiUrl: "https://mcp.quietwinners.test/mcp",
+          remoteFetchImpl: async () => {
+            cloudCalled += 1;
+            return new Response("should not be called", { status: 200 });
+          },
+        });
+        try {
+          const err = await callExpectError(rt.dispatch, "query_site_data", {
+            host: "acme.example",
+            questions: ["traffic.visits"],
+          });
+          assert.equal(err.code, "INVALID_ARGUMENTS");
+          assert.equal(cloudCalled, 0, "Corrupt providers.json must never silently re-enable Cloud");
+        } finally {
+          rt.close();
+        }
+
+        // CLI status must also exit non-zero instead of silently reporting default Cloud config.
+        assert.throws(
+          () =>
+            execFileSync(process.execPath, [CLI_PATH, "status", "--db", dbPath], {
+              encoding: "utf8",
+              stdio: ["ignore", "pipe", "pipe"],
+              env: {
+                ...process.env,
+                QUIETWINNERS_HOME: tmpDir,
+                QUIETWINNERS_PROVIDERS_CONFIG: providersPath,
+              },
+            }),
+          (err) => err.status === 1 && String(err.stderr).includes("providers configuration"),
+        );
       }
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });

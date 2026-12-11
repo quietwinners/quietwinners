@@ -9,9 +9,10 @@ import type {
 
 import {
   makeByokError,
-  normalizeDomainParam,
   parseByokJsonObject,
   performByokHttpRequest,
+  redactSecretText,
+  validatePublicHost,
   type ByokAdapterOptions,
   type ByokRequestContext,
 } from "../httpHelpers.js";
@@ -101,6 +102,7 @@ export class TavilyProvider implements DataSourceProvider {
       providerId: this.id,
       displayName: this.displayName,
       envVarName: "TAVILY_API_KEY",
+      apiKey: this.apiKey,
       fetchImpl: options.fetchImpl ?? fetch,
       timeoutMs: options.timeoutMs ?? 15_000,
       now: options.now ?? (() => new Date()),
@@ -150,6 +152,18 @@ export class TavilyProvider implements DataSourceProvider {
     const parsed = parseByokJsonObject(this.id, this.displayName, httpRes.text);
     if (!parsed.ok) return parsed;
 
+    if (typeof parsed.data.error === "string" && parsed.data.error.trim()) {
+      return {
+        ok: false,
+        outcome: makeByokError(
+          this.id,
+          "UPSTREAM_ERROR",
+          false,
+          `${this.displayName}: ${redactSecretText(parsed.data.error.trim(), this.apiKey)}`,
+        ),
+      };
+    }
+
     if (!Array.isArray(parsed.data.results)) {
       return {
         ok: false,
@@ -197,7 +211,15 @@ export class TavilyProvider implements DataSourceProvider {
       };
     }
 
-    const domain = normalizeDomainParam(request.host);
+    const domain = validatePublicHost(request.host);
+    if (!domain) {
+      return makeByokError(
+        this.id,
+        "INVALID_ARGUMENTS",
+        false,
+        `${this.displayName} requires a valid public website host.`,
+      );
+    }
     const snapshotDate = this.ctx.now().toISOString().slice(0, 10);
     const requestedPlatform = request.params?.platform?.trim().toLowerCase();
     const results: ProviderQuestionResult[] = [];

@@ -13,6 +13,8 @@ import {
   normalizeDomainParam,
   parseByokJsonObject,
   performByokHttpRequest,
+  redactSecretText,
+  validatePublicHost,
   type ByokAdapterOptions,
   type ByokRequestContext,
 } from "../httpHelpers.js";
@@ -47,6 +49,7 @@ export class AhrefsProvider implements DataSourceProvider {
       providerId: this.id,
       displayName: this.displayName,
       envVarName: "AHREFS_API_KEY",
+      apiKey: this.apiKey,
       fetchImpl: options.fetchImpl ?? fetch,
       timeoutMs: options.timeoutMs ?? 15_000,
       now: options.now ?? (() => new Date()),
@@ -88,7 +91,7 @@ export class AhrefsProvider implements DataSourceProvider {
           this.id,
           "UPSTREAM_ERROR",
           false,
-          `${this.displayName}: ${parsed.data.error.trim()}`,
+          `${this.displayName}: ${redactSecretText(parsed.data.error.trim(), this.apiKey)}`,
         ),
       };
     }
@@ -375,7 +378,15 @@ export class AhrefsProvider implements DataSourceProvider {
       };
     }
 
-    const domain = normalizeDomainParam(request.host);
+    const domain = validatePublicHost(request.host);
+    if (!domain) {
+      return makeByokError(
+        this.id,
+        "INVALID_ARGUMENTS",
+        false,
+        `${this.displayName} requires a valid public website host.`,
+      );
+    }
     const snapshotDate = this.ctx.now().toISOString().slice(0, 10);
     const results: ProviderQuestionResult[] = [];
 
