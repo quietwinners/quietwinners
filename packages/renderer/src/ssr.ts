@@ -17,6 +17,7 @@ import type {
 import { DashboardView, SiteResearchView } from "./viewer.js";
 
 let cachedCss: string | null = null;
+let cachedWorkspaceCss: string | null = null;
 
 /**
  * Loads the bundled renderer CSS emitted alongside the compiled package (`dist/styles.css`).
@@ -32,6 +33,21 @@ export function getRendererCss(): string {
 }
 
 export const RENDERER_CSS: string = getRendererCss();
+
+/**
+ * Loads the isolated workspace CSS emitted alongside the compiled package (`dist/workspace.css`).
+ */
+export function getWorkspaceCss(): string {
+  if (cachedWorkspaceCss !== null) return cachedWorkspaceCss;
+  try {
+    cachedWorkspaceCss = readFileSync(new URL("./workspace.css", import.meta.url), "utf8");
+    return cachedWorkspaceCss;
+  } catch {
+    return "";
+  }
+}
+
+export const WORKSPACE_CSS: string = getWorkspaceCss();
 
 export function escapeHtml(input: string): string {
   return input

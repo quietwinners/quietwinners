@@ -1,0 +1,983 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+
+import {
+  classifyTimelineDiffType,
+  ComparisonMatrixTable,
+  computeNewSinceDividerIndex,
+  DEFAULT_MESSAGES,
+  PlaybookCardView,
+  RendererProvider,
+  resolveNextTimelineSelection,
+  SiteLiveCardGrid,
+  SiteTimelineFeed,
+  useRendererContext,
+} from "../dist/index.js";
+import { getWorkspaceCss, WORKSPACE_CSS } from "../dist/ssr.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const PKG_ROOT = resolve(HERE, "..");
+const REPO_ROOT = resolve(PKG_ROOT, "../..");
+
+/**
+ * Renders a React tree with renderToString under both a pure SSR environment
+ * (window/document undefined) and a simulated client environment, asserting
+ * byte-for-byte hydration parity and zero React console errors or warnings.
+ */
+function assertSsrAndHydrationParity(elementFactory) {
+  const errors = [];
+  const origError = console.error;
+  const origWarn = console.warn;
+  console.error = (...args) => errors.push(args.map(String).join(" "));
+  console.warn = (...args) => errors.push(args.map(String).join(" "));
+
+  const hadWindow = "window" in globalThis;
+  const origWindow = globalThis.window;
+  const hadDocument = "document" in globalThis;
+  const origDocument = globalThis.document;
+
+  try {
+    // Pass 1: Pure server render
+    delete globalThis.window;
+    delete globalThis.document;
+    const serverHtml = renderToString(elementFactory());
+
+    // Pass 2: Repeat server render to confirm determinism (no Date.now/Math.random drift)
+    const serverHtmlRepeat = renderToString(elementFactory());
+    assert.equal(serverHtml, serverHtmlRepeat, "SSR output must be deterministic");
+
+    // Pass 3: Simulated client initial render for React hydration consistency
+    globalThis.window = {
+      matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    };
+    globalThis.document = {
+      getElementById: () => null,
+    };
+    const clientHtml = renderToString(elementFactory());
+
+    assert.equal(
+      clientHtml,
+      serverHtml,
+      "Initial client render must match SSR HTML byte-for-byte to avoid React hydration mismatches",
+    );
+    assert.deepEqual(errors, [], `Unexpected console errors/warnings during render: ${errors.join("; ")}`);
+    return serverHtml;
+  } finally {
+    console.error = origError;
+    console.warn = origWarn;
+    if (hadWindow) globalThis.window = origWindow;
+    else delete globalThis.window;
+    if (hadDocument) globalThis.document = origDocument;
+    else delete globalThis.document;
+  }
+}
+
+/**
+ * Extracts all style rule selectors and @keyframes names from CSS text,
+ * descending into @media and @supports blocks while skipping comments.
+ */
+function parseCssStructure(cssText) {
+  const stripped = cssText.replace(/\/\*[\s\S]*?\*\//g, "");
+  const selectors = [];
+  const keyframeNames = [];
+  const customPropDecls = [];
+  const customPropRefs = [];
+
+  for (const m of stripped.matchAll(/var\(\s*(--[A-Za-z0-9_-]+)/g)) {
+    customPropRefs.push(m[1]);
+  }
+
+  function walkBlock(src, startIndex, insideKeyframes) {
+    let i = startIndex;
+    let buf = "";
+    while (i < src.length) {
+      const ch = src[i];
+      if (ch === "}") {
+        return i + 1;
+      }
+      if (ch === "{") {
+        const prelude = buf.trim();
+        buf = "";
+        if (prelude.startsWith("@keyframes") || prelude.startsWith("@-webkit-keyframes")) {
+          const name = prelude.replace(/^@(?:-webkit-)?keyframes\s+/, "").trim();
+          keyframeNames.push(name);
+          i = walkBlock(src, i + 1, true);
+        } else if (prelude.startsWith("@media") || prelude.startsWith("@supports") || prelude.startsWith("@layer")) {
+          i = walkBlock(src, i + 1, false);
+        } else {
+          if (!insideKeyframes && prelude.length > 0) {
+            // Split selector list on top-level commas (outside [...] and (...))
+            let depthBracket = 0;
+            let depthParen = 0;
+            let current = "";
+            for (const c of prelude) {
+              if (c === "[") depthBracket += 1;
+              else if (c === "]") depthBracket = Math.max(0, depthBracket - 1);
+              else if (c === "(") depthParen += 1;
+              else if (c === ")") depthParen = Math.max(0, depthParen - 1);
+              if (c === "," && depthBracket === 0 && depthParen === 0) {
+                if (current.trim()) selectors.push(current.trim());
+                current = "";
+              } else {
+                current += c;
+              }
+            }
+            if (current.trim()) selectors.push(current.trim());
+          }
+          // Inspect declaration body for CSS custom property definitions
+          const bodyStart = i + 1;
+          let depth = 1;
+          i += 1;
+          while (i < src.length && depth > 0) {
+            if (src[i] === "{") depth += 1;
+            else if (src[i] === "}") depth -= 1;
+            i += 1;
+          }
+          const body = src.slice(bodyStart, i - 1);
+          for (const decl of body.split(";")) {
+            const m = /^\s*(--[A-Za-z0-9_-]+)\s*:/.exec(decl);
+            if (m) customPropDecls.push(m[1]);
+          }
+        }
+        continue;
+      }
+      if (ch === ";" && buf.trim().startsWith("@")) {
+        buf = "";
+        i += 1;
+        continue;
+      }
+      buf += ch;
+      i += 1;
+    }
+    return i;
+  }
+
+  walkBlock(stripped, 0, false);
+  return { selectors, keyframeNames, customPropDecls, customPropRefs };
+}
+
+test("RendererProvider & useRendererContext inject renderLink, ScrollContainer, formatters, and messages", () => {
+  function Probe() {
+    const ctx = useRendererContext();
+    return createElement(
+      "div",
+      { className: "qw-ui" },
+      createElement(
+        ctx.ScrollContainer,
+        { axis: "x", "data-test-scroll": "yes" },
+        ctx.renderLink({ href: "/sites/acme", children: ctx.t("workspace.matrix.siteColumn") }),
+        createElement("span", { "data-num": "1" }, ctx.formatters.formatNumber(13000)),
+        createElement("span", { "data-cur": "1" }, ctx.formatters.formatCurrency(49, "USD")),
+        createElement("span", { "data-pct": "1" }, ctx.formatters.formatPercent(14.5)),
+        createElement("span", { "data-date": "1" }, ctx.formatters.formatDate("2026-11-15")),
+        createElement("span", { "data-month": "1" }, ctx.formatters.formatMonth("2026-11")),
+      ),
+    );
+  }
+
+  const CustomScroll = ({ children, ...rest }) =>
+    createElement("section", { ...rest, "data-custom-scroll": "smooth" }, children);
+
+  const html = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      {
+        locale: "en",
+        messages: { "workspace.matrix.siteColumn": "Target Domain" },
+        ScrollContainer: CustomScroll,
+        renderLink: ({ href, children }) =>
+          createElement("a", { href: `/en${href}`, "data-framework-link": "router" }, children),
+        formatters: {
+          formatMonth: (val) => `M(${String(val)})`,
+        },
+      },
+      createElement(Probe),
+    ),
+  );
+
+  assert.match(html, /data-custom-scroll="smooth"/);
+  assert.match(html, /data-framework-link="router"/);
+  assert.match(html, /href="\/en\/sites\/acme"/);
+  assert.match(html, /Target Domain/);
+  assert.match(html, /13,000/);
+  assert.match(html, /\$49/);
+  assert.match(html, /14\.5%/);
+  assert.match(html, /Nov 15, 2026/);
+  assert.match(html, /M\(2026-11\)/);
+});
+
+test("ComparisonMatrixTable renders sticky spec table, all 4 cellStatus states, sparklines, data bars, slots, and mobile cards with SSR/hydration parity", () => {
+  const columns = [
+    {
+      key: "traffic.visits",
+      label: "Monthly Visits",
+      columnType: "traffic",
+      period: "2026-11",
+      watchActive: true,
+      watchFrequencyLabel: "1x/mo",
+    },
+    {
+      key: "pricing.plans",
+      label: "Pricing",
+      columnType: "pricing",
+      period: "2026-11",
+      watchActive: true,
+      watchFrequencyLabel: "4x/mo",
+    },
+    {
+      key: "search.overview",
+      label: "Organic Keywords",
+      columnType: "seo",
+      period: "2026-11",
+    },
+    {
+      key: "ads.libraries",
+      label: "Active Ads",
+      columnType: "ads",
+    },
+  ];
+
+  const rows = [
+    {
+      host: "mytool.example",
+      isOwnSite: true,
+      href: "/sites/mytool",
+      cells: {
+        "traffic.visits": {
+          layer: "official",
+          display: "42k",
+          period: "2026-11",
+          sparkline: [18000, 22000, 27000, 31000, 38000, 42000],
+          relativeRatio: 0.25,
+          cellStatus: "idle",
+        },
+        "pricing.plans": {
+          layer: "local",
+          display: "$19/mo",
+          period: "2026-11",
+          cellStatus: "fresh",
+        },
+        "search.overview": {
+          layer: "official",
+          numericValue: 120,
+          numericKind: "number",
+          relativeRatio: 0.14,
+          cellStatus: "running",
+        },
+        "ads.libraries": {
+          layer: "empty",
+          cellStatus: "failed_refunded",
+        },
+      },
+    },
+    {
+      host: "rival.example",
+      slug: "rival-example",
+      href: "/sites/rival-example",
+      riskIndicator: { tone: "risk", label: "Pricing changed this month" },
+      cells: {
+        "traffic.visits": {
+          layer: "official",
+          display: "180k",
+          period: "2026-11",
+          sparkline: [90000, 110000, 125000, 145000, 165000, 180000],
+          relativeRatio: 1.0,
+          cellStatus: "idle",
+          evidence: [{ ref: "e1", label: "Traffic panel", url: "https://rival.example/stats" }],
+        },
+        "pricing.plans": {
+          layer: "your_ai",
+          display: "$49/mo",
+          period: "2026-11",
+          evidence: [{ ref: "e2", label: "Pricing page", url: "https://rival.example/pricing" }],
+        },
+        "search.overview": {
+          layer: "official",
+          numericValue: 840,
+          numericKind: "number",
+          relativeRatio: 1.0,
+        },
+        "ads.libraries": {
+          layer: "empty",
+        },
+      },
+    },
+  ];
+
+  const html = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      {
+        renderLink: ({ href, children, className }) =>
+          createElement("a", { href, className, "data-link-slot": "custom" }, children),
+      },
+      createElement(ComparisonMatrixTable, {
+        columns,
+        rows,
+        dispositionTabs: [
+          { id: "core_rival", label: "Core Rivals", count: 5 },
+          { id: "reference", label: "Reference", count: 2 },
+        ],
+        activeDisposition: "core_rival",
+        columnPresets: [
+          {
+            id: "overview",
+            label: "Overview",
+            columns: ["traffic.visits", "pricing.plans", "search.overview", "ads.libraries"],
+          },
+          { id: "pricing", label: "Pricing", columns: ["pricing.plans"] },
+        ],
+        activePresetId: "overview",
+        onInspect: () => {},
+        onPeek: () => {},
+        headerActionSlot: (col) =>
+          createElement("button", { type: "button", "data-col-action": col.key }, "Refresh"),
+        cellActionSlot: ({ row, column }) =>
+          createElement("button", { type: "button", "data-cell-action": `${row.host}:${column.key}` }, "Act"),
+        rowHoverActionsSlot: (row) =>
+          createElement("button", { type: "button", "data-row-hover": row.host }, "Compare"),
+        sharedWatchBadgeSlot: (row) =>
+          row.host === "rival.example"
+            ? createElement("span", { "data-shared-watch": "true" }, "Watched in 2 projects")
+            : null,
+        libraryMatchBannerSlot: createElement("div", { "data-library-banner": "true" }, "2 reports in library"),
+        actionBridgeSlot: createElement("button", { type: "button", "data-action-bridge": "true" }, "Act with AI"),
+        accessNoticeSlot: createElement("div", { "data-access-notice": "true" }, "Workspace notice"),
+      }),
+    ),
+  );
+
+  // Scoped root + desktop & mobile views
+  assert.match(html, /class="qw-ui qw-matrix"/);
+  assert.match(html, /qw-matrix-desktop/);
+  assert.match(html, /qw-matrix-mobile/);
+
+  // Tabs, presets, watch dots, risk dot, sparkline, 3px data bar
+  assert.match(html, /Core Rivals/);
+  assert.match(html, /qw-watch-dot/);
+  assert.match(html, /4x\/mo/);
+  assert.match(html, /qw-risk-dot--risk/);
+  assert.match(html, /qw-sparkline--up/);
+  assert.match(html, /qw-matrix-databar-fill" style="width:100%"/);
+
+  // 2px layer accents
+  assert.match(html, /data-layer="official"/);
+  assert.match(html, /data-layer="local"/);
+
+  // All 4 cellStatus states
+  assert.match(html, /data-cell-status="idle"/);
+  assert.match(html, /data-cell-status="running"/);
+  assert.match(html, /data-cell-status="fresh"/);
+  assert.match(html, /data-cell-status="failed_refunded"/);
+  assert.match(html, /Updating\.\.\./);
+  assert.match(html, /Unavailable \(reversed\)/);
+
+  // All 7 slot families
+  assert.match(html, /data-col-action="traffic\.visits"/);
+  assert.match(html, /data-cell-action="rival\.example:pricing\.plans"/);
+  assert.match(html, /data-row-hover="rival\.example"/);
+  assert.match(html, /data-shared-watch="true"/);
+  assert.match(html, /data-library-banner="true"/);
+  assert.match(html, /data-action-bridge="true"/);
+  assert.match(html, /data-access-notice="true"/);
+  assert.match(html, /data-link-slot="custom"/);
+});
+
+test("SiteLiveCardGrid places objective hard data strictly above summary insights and separates official vs private layers", () => {
+  const html = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteLiveCardGrid, {
+        site: {
+          host: "converter.example",
+          title: "Converter Studio",
+          summary: "Browser-based document utility.",
+          category: "Utility",
+          period: "2026-11",
+        },
+        metrics: [
+          {
+            id: "m-visits",
+            label: "Monthly Visits",
+            value: "1.45M",
+            delta: "+24%",
+            deltaTone: "positive",
+            period: "2026-11",
+            source: "official",
+            sparkline: [800000, 920000, 1100000, 1200000, 1340000, 1450000],
+            evidence: [{ ref: "e1", label: "Traffic snapshot", url: "https://converter.example/stats" }],
+          },
+        ],
+        findings: [
+          {
+            id: "f-seo",
+            question: "search.overview",
+            label: "Organic Search Footprint",
+            section: "Acquisition & SEO",
+            displayValue: "18,400 keywords",
+            summary: "Non-branded utility pages drive 82% of traffic [e1].",
+            source: "official",
+            period: "2026-11",
+            evidence: [{ ref: "e1", label: "Keyword export", url: "https://converter.example/seo" }],
+          },
+        ],
+        summaryInsights: [
+          {
+            id: "ins-1",
+            heading: "Growth Pattern Summary",
+            body: "Programmatic utility templates scale cleanly with low maintenance [e1].",
+            period: "2026-11",
+            evidence: [{ ref: "e1", label: "Keyword export", url: "https://converter.example/seo" }],
+          },
+        ],
+        operators: [
+          {
+            name: "Studio North LLC",
+            tier: "confirmed",
+            summary: "Listed in checkout footer and terms page.",
+            period: "2026-11",
+            evidence: [{ ref: "e2", label: "Terms page", url: "https://converter.example/terms" }],
+          },
+          {
+            name: "Alex Mercer",
+            tier: "likely",
+            summary: "Two independent build threads match domain launch dates.",
+            period: "2026-11",
+            evidence: [{ ref: "e3", label: "Launch post", url: "https://forum.example/p/1" }],
+          },
+        ],
+        privateFindings: [
+          {
+            id: "pf-1",
+            question: "pricing.plans",
+            label: "Local Pricing Notes",
+            summary: "Tested annual checkout flow; 20% discount applied automatically [e4].",
+            source: "local",
+            period: "2026-11",
+            evidence: [{ ref: "e4", label: "Local check" }],
+          },
+        ],
+        onInspect: () => {},
+        onPeek: () => {},
+        cellActionSlot: (finding) =>
+          createElement("button", { type: "button", "data-finding-action": finding.id }, "Refresh"),
+        sharedWatchBadgeSlot: createElement("span", { "data-shared-watch": "live" }, "Watched"),
+        actionBridgeSlot: createElement("button", { type: "button", "data-bridge": "live" }, "Export"),
+        accessNoticeSlot: createElement("div", { "data-notice": "live" }, "Snapshot notice"),
+      }),
+    ),
+  );
+
+  assert.match(html, /class="qw-ui qw-live-card"/);
+
+  // Strict ordering: objective hard metrics -> official findings -> summary insights -> private layer
+  const metricsPos = html.indexOf('data-section-kind="metrics"');
+  const findingsPos = html.indexOf('data-section-kind="findings"');
+  const insightsPos = html.indexOf('data-section-kind="insights"');
+  const privateDividerPos = html.indexOf("qw-live-layer-divider");
+  const privateSectionPos = html.indexOf('data-section-kind="private"');
+
+  assert.ok(metricsPos > 0, "metrics section must render");
+  assert.ok(findingsPos > metricsPos, "findings section must follow metrics");
+  assert.ok(insightsPos > findingsPos, "summary insights must render strictly after objective hard data");
+  assert.ok(privateDividerPos > insightsPos, "private layer divider must separate official and private layers");
+  assert.ok(privateSectionPos > privateDividerPos, "private section must follow divider");
+
+  // Evidence chips, attribution tiers, and slots
+  assert.match(html, /\[e1\]/);
+  assert.match(html, /qw-tier-badge--confirmed/);
+  assert.match(html, /qw-tier-badge--likely/);
+  assert.match(html, /data-finding-action="f-seo"/);
+  assert.match(html, /data-shared-watch="live"/);
+  assert.match(html, /data-bridge="live"/);
+  assert.match(html, /data-notice="live"/);
+});
+
+test("PlaybookCardView renders list/grid and detail views with prevalence bars, trajectory bars, cutoff disclaimer, and two-column examples", () => {
+  const samplePlaybook = {
+    id: "pb-001",
+    slug: "programmatic-tool-pages",
+    title: "Programmatic Single-Purpose Tool Pages",
+    summary: "Ship dedicated conversion routes for each format pair to capture non-branded search intent.",
+    version: 3,
+    source: "official",
+    href: "/playbooks/programmatic-tool-pages",
+    tags: [
+      { key: "type:utility", label: "Utilities" },
+      { key: "stage:seeking_growth", label: "Seeking growth" },
+    ],
+    latestStats: {
+      period: "2026-11",
+      candidateDenominator: 13000,
+      adoptedCount: 1840,
+      adoptedBoardRate: 0.184,
+      nonAdoptedBoardRate: 0.062,
+      trackGrowingPct: 0.42,
+      trackCrashPct: 0.19,
+      trackRecoveryPct: 0.11,
+    },
+  };
+
+  const listHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "list",
+        layout: "grid",
+        items: [samplePlaybook],
+        itemBadgeSlot: () => createElement("span", { "data-item-badge": "1" }, "Featured"),
+        accessNoticeSlot: createElement("div", { "data-list-notice": "1" }, "List note"),
+      }),
+    ),
+  );
+
+  assert.match(listHtml, /class="qw-ui qw-playbook qw-playbook--list"/);
+  assert.match(listHtml, /qw-pb-list--grid/);
+  assert.match(listHtml, /Programmatic Single-Purpose Tool Pages/);
+  assert.match(listHtml, /1,840 of 13,000 candidate sites/);
+  assert.match(listHtml, /18\.4%/);
+  assert.match(listHtml, /6\.2%/);
+  assert.match(listHtml, /data-item-badge="1"/);
+
+  const detailHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: samplePlaybook,
+        backHref: "/playbooks",
+        statusSelectorSlot: createElement("select", { "data-status-selector": "working" }),
+        actionBridgeSlot: createElement("button", { type: "button", "data-pb-bridge": "1" }, "Export Spec"),
+        accessNoticeSlot: createElement("div", { "data-pb-notice": "1" }, "Detail notice"),
+        onInspect: () => {},
+        detail: {
+          mechanismMd: "Build static landing pages around **high-intent format pairs**.",
+          prerequisites: ["Client-side processing keeps per-visit compute near zero."],
+          steps: [
+            { title: "Map top 50 format pairs", detailMd: "Validate search demand before coding templates." },
+          ],
+          boundaries: ["Thin boilerplate pages lose rankings during core updates."],
+          risksMd: "Search updates can compress long-tail traffic quickly.",
+          examples: [
+            {
+              period: "2026-11",
+              host: "fastpdf.example",
+              href: "/sites/fastpdf",
+              role: "benchmark",
+              summary: "Scaled to 1.2M visits across 280 converter pages [e1].",
+              detail: { monthly_visits: "1.2M", pages: 280 },
+              evidenceRefs: [{ ref: "e1", label: "Traffic panel", url: "https://fastpdf.example/stats" }],
+            },
+            {
+              period: "2026-11",
+              host: "thinconv.example",
+              role: "crash",
+              summary: "Lost 64% organic traffic after template duplication [e2].",
+              evidenceRefs: [{ ref: "e2", label: "Traffic history", url: "https://thinconv.example/hist" }],
+            },
+            {
+              period: "2026-11",
+              host: "reboundtool.example",
+              role: "recovery",
+              summary: "Pruned low-use routes and recovered 48% of prior traffic [e3].",
+              evidenceRefs: [{ ref: "e3", label: "Recovery snapshot" }],
+            },
+          ],
+        },
+      }),
+    ),
+  );
+
+  assert.match(detailHtml, /class="qw-ui qw-playbook qw-playbook--detail"/);
+  assert.match(detailHtml, /Candidate Pool Prevalence/);
+  assert.match(detailHtml, /Tracking Pool Distribution/);
+  assert.match(detailHtml, /42%/);
+  assert.match(detailHtml, /19%/);
+  assert.match(detailHtml, /11%/);
+  assert.match(detailHtml, /Through Nov 2026/);
+  assert.match(detailHtml, /do not imply causation/);
+  // Zero win-rate or causal claims
+  assert.equal(/win[\s-]?rate/i.test(detailHtml), false);
+  // Two-column example comparison
+  assert.match(detailHtml, /data-examples-column="benchmarks"[\s\S]*fastpdf\.example/);
+  assert.match(detailHtml, /data-examples-column="crashes"[\s\S]*thinconv\.example[\s\S]*reboundtool\.example/);
+  // Slots
+  assert.match(detailHtml, /data-status-selector="working"/);
+  assert.match(detailHtml, /data-pb-bridge="1"/);
+  assert.match(detailHtml, /data-pb-notice="1"/);
+});
+
+test("SiteTimelineFeed renders pricing structuredDiff, variants, collapsible promos, unknown diff_type fallback, insight split, divider, and keyboard navigation", () => {
+  const items = [
+    {
+      id: "diff-1",
+      host: "rival.example",
+      siteHref: "/sites/rival",
+      diffType: "pricing_changed",
+      questionOrMetric: "Pricing Page",
+      period: "2026-11",
+      occurredAt: "2026-11-20T12:00:00Z",
+      summary: "Pro tier rose from $29 to $49 and free tier was removed [e1].",
+      beforeText: "Free + Pro $29/mo",
+      afterText: "Pro $49/mo only",
+      structuredDiff: {
+        headline: "Pro plan increased 69%; Free plan removed",
+        rows: [
+          { plan: "Free", before: "$0/mo", after: "Removed", changeKind: "removed" },
+          { plan: "Pro", before: "$29/mo", after: "$49/mo", changeKind: "increased" },
+        ],
+      },
+      objectiveInsight: "Moving upmarket increases average revenue per account while narrowing top-of-funnel signup volume [e1].",
+      contextTakeaway: "Consider highlighting your $19 starter plan in comparison landing pages.",
+      source: "official",
+      projectTag: { name: "PDF Tool", color: "#783afb" },
+      evidence: [
+        {
+          ref: "e1",
+          label: "Pricing page capture",
+          url: "https://rival.example/pricing",
+          excerpt: "Pro plan is now $49 per month billed monthly.",
+        },
+      ],
+    },
+    {
+      id: "diff-2",
+      host: "splitprice.example",
+      diffType: "pricing_variants_detected",
+      variantKind: "suspected_ab_test",
+      period: "2026-11",
+      occurredAt: "2026-11-18T08:00:00Z",
+      summary: "Two distinct Pro prices ($19 and $29) observed on repeated direct checks.",
+      source: "official",
+    },
+    {
+      id: "diff-3",
+      host: "globalapp.example",
+      diffType: "pricing_variants_detected",
+      variantKind: "regional_or_variant_pricing",
+      period: "2026-11",
+      occurredAt: "2026-11-12T08:00:00Z",
+      summary: "Different price sets observed across request profiles.",
+      source: "official",
+    },
+    {
+      id: "diff-4",
+      host: "future.example",
+      diffType: "future_checkout_funnel_shift_2028",
+      period: "2026-11",
+      occurredAt: "2026-11-05T08:00:00Z",
+      summary: "Checkout switched to annual-first toggle.",
+      source: "official",
+    },
+    {
+      id: "diff-5",
+      host: "flashsale.example",
+      diffType: "pricing_promo_detected",
+      period: "2026-11",
+      occurredAt: "2026-11-04T08:00:00Z",
+      summary: "24-hour holiday banner reverted to baseline pricing.",
+      source: "official",
+    },
+  ];
+
+  // Test helper classification + divider + keyboard triage logic directly
+  assert.equal(classifyTimelineDiffType("pricing_changed").known, true);
+  assert.equal(classifyTimelineDiffType("pricing_promo_detected").lowPriority, true);
+  const unknownMeta = classifyTimelineDiffType("future_checkout_funnel_shift_2028");
+  assert.equal(unknownMeta.known, false);
+  assert.equal(unknownMeta.tone, "neutral");
+
+  assert.equal(computeNewSinceDividerIndex(items, "2026-11-15T00:00:00Z"), 2);
+  assert.equal(
+    computeNewSinceDividerIndex([
+      { ...items[0], isNewAfterDivider: true },
+      { ...items[1], isNewAfterDivider: false },
+    ]),
+    1,
+  );
+
+  assert.equal(resolveNextTimelineSelection(items, "diff-1", "ArrowDown")?.id, "diff-2");
+  assert.equal(resolveNextTimelineSelection(items, "diff-2", "j")?.id, "diff-3");
+  assert.equal(resolveNextTimelineSelection(items, "diff-2", "ArrowUp")?.id, "diff-1");
+  assert.equal(resolveNextTimelineSelection(items, "diff-2", "k")?.id, "diff-1");
+  assert.equal(resolveNextTimelineSelection(items, "diff-1", "ArrowUp")?.id, "diff-1");
+
+  // Split triage view with SSR/hydration parity
+  const splitHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteTimelineFeed, {
+        items,
+        layout: "split",
+        selectedId: "diff-1",
+        lastVisitAt: "2026-11-15T00:00:00Z",
+        onSelect: () => {},
+        onInspect: () => {},
+        itemActionSlot: (item) =>
+          createElement("button", { type: "button", "data-item-action": item.id }, "Archive"),
+        actionBridgeSlot: (item) =>
+          createElement("button", { type: "button", "data-bridge-item": item.id }, "Act with AI"),
+        accessNoticeSlot: createElement("div", { "data-feed-notice": "1" }, "Feed notice"),
+      }),
+    ),
+  );
+
+  assert.match(splitHtml, /class="qw-ui qw-timeline"/);
+  assert.match(splitHtml, /qw-timeline-split/);
+  // New since your last visit divider
+  assert.match(splitHtml, /New since your last visit/);
+  // 3-column structuredDiff table
+  assert.match(splitHtml, /qw-pricing-diff-table/);
+  assert.match(splitHtml, /<th scope="col">Plan<\/th>/);
+  assert.match(splitHtml, /<th scope="col">Before<\/th>/);
+  assert.match(splitHtml, /<th scope="col">After<\/th>/);
+  assert.match(splitHtml, /Removed/);
+  assert.match(splitHtml, /\$49\/mo/);
+  // Physical split between objective analysis and project-context takeaway
+  assert.match(splitHtml, /data-insight-layer="objective"/);
+  assert.match(splitHtml, /data-insight-layer="context"/);
+  // Variant distinction
+  assert.match(splitHtml, /possible A\/B test/);
+  assert.match(splitHtml, /variant pricing/);
+  // Unknown future diff_type rendered gracefully with neutral badge
+  assert.match(splitHtml, /Observed update: Future checkout funnel shift 2028/);
+  // Low-priority promo collapsed behind toggle
+  assert.match(splitHtml, /Show 1 temporary promo update/);
+  assert.equal(splitHtml.includes("24-hour holiday banner"), false);
+  // Slots
+  assert.match(splitHtml, /data-item-action="diff-1"/);
+  assert.match(splitHtml, /data-bridge-item="diff-1"/);
+  assert.match(splitHtml, /data-feed-notice="1"/);
+
+  // Unknown diff_type selected directly in detail pane
+  const unknownSelectedHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteTimelineFeed, {
+        items,
+        selectedId: "diff-4",
+      }),
+    ),
+  );
+  assert.match(unknownSelectedHtml, /data-diff-known="false"/);
+  assert.match(unknownSelectedHtml, /data-diff-tone="neutral"/);
+  assert.match(unknownSelectedHtml, /Checkout switched to annual-first toggle/);
+});
+
+test("All 4 workspace components escape untrusted XSS payloads and block unsafe URLs and Markdown images", () => {
+  const xss = '<script>alert("xss")</script><img src=x onerror=alert(1)>';
+  const badUrl = "javascript:alert(2)";
+  const badDataUrl = "data:text/html,<script>alert(3)</script>";
+
+  const matrixHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(ComparisonMatrixTable, {
+        columns: [{ key: "pricing", label: xss }],
+        rows: [
+          {
+            host: `evil.example${xss}`,
+            href: badUrl,
+            cells: {
+              pricing: {
+                layer: "official",
+                display: xss,
+                evidence: [{ ref: "e1", label: xss, url: badDataUrl }],
+              },
+            },
+          },
+        ],
+      }),
+    ),
+  );
+
+  const liveHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteLiveCardGrid, {
+        site: { host: "evil.example", title: xss, summary: xss },
+        findings: [
+          {
+            id: "f1",
+            question: "pricing.plans",
+            label: xss,
+            summary: xss,
+            source: "official",
+            evidence: [{ ref: "e1", label: xss, url: badUrl }],
+          },
+        ],
+      }),
+    ),
+  );
+
+  const playbookHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        backHref: badUrl,
+        playbook: { id: "p1", slug: "p1", title: xss, summary: xss },
+        detail: {
+          mechanismMd: `Hello ${xss} ![tracker](https://attacker.example/pixel.gif) [Bad](javascript:alert(4)) [Good](https://safe.example/doc)`,
+          prerequisites: [xss],
+          steps: [{ title: xss, detailMd: `![img](https://attacker.example/a.png) ${xss}` }],
+          boundaries: [xss],
+          examples: [
+            {
+              period: "2026-11",
+              host: "ex.example",
+              href: badUrl,
+              role: "benchmark",
+              summary: xss,
+              evidenceRefs: [{ ref: "e1", label: xss, url: "vbscript:msgbox(1)" }],
+            },
+          ],
+        },
+      }),
+    ),
+  );
+
+  const timelineHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteTimelineFeed, {
+        items: [
+          {
+            id: "t1",
+            host: "evil.example",
+            siteHref: badUrl,
+            diffType: xss,
+            period: "2026-11",
+            summary: xss,
+            objectiveInsight: xss,
+            contextTakeaway: xss,
+            structuredDiff: {
+              headline: xss,
+              rows: [{ plan: xss, before: xss, after: xss }],
+            },
+            evidence: [{ ref: "e1", label: xss, url: badDataUrl, excerpt: xss }],
+          },
+        ],
+      }),
+    ),
+  );
+
+  for (const [name, html] of [
+    ["ComparisonMatrixTable", matrixHtml],
+    ["SiteLiveCardGrid", liveHtml],
+    ["PlaybookCardView", playbookHtml],
+    ["SiteTimelineFeed", timelineHtml],
+  ]) {
+    assert.equal(html.includes("<script"), false, `${name} must escape <script>`);
+    assert.equal(html.includes("<img"), false, `${name} must not render untrusted <img>`);
+    assert.equal(/<[^>]*\bonerror\s*=/i.test(html), false, `${name} must not emit onerror attr`);
+    assert.equal(html.includes('href="javascript:'), false, `${name} must block javascript: href`);
+    assert.equal(html.includes('href="data:'), false, `${name} must block data: href`);
+    assert.equal(html.includes('href="vbscript:'), false, `${name} must block vbscript: href`);
+    assert.equal(html.includes("attacker.example"), false, `${name} must strip remote Markdown images`);
+  }
+  assert.match(playbookHtml, /href="https:\/\/safe\.example\/doc"/);
+});
+
+test("dist/workspace.css enforces strict .qw-ui CSS isolation with zero :root, zero legacy classes, and only --qw-* variables", () => {
+  const cssPath = join(PKG_ROOT, "dist", "workspace.css");
+  assert.ok(existsSync(cssPath), "dist/workspace.css must be built");
+  const css = readFileSync(cssPath, "utf8");
+  assert.ok(css.length > 2000, "dist/workspace.css should contain workspace styles");
+  assert.equal(getWorkspaceCss(), css);
+  assert.equal(WORKSPACE_CSS, css);
+
+  // Zero :root declarations anywhere
+  assert.equal(/:root\b/.test(css), false, "dist/workspace.css must contain zero :root rules");
+
+  // Zero legacy report/teardown class prefixes
+  assert.equal(/\.(?:mt|rq)-[a-z0-9_-]+/i.test(css), false, "dist/workspace.css must not contain .mt- or .rq- classes");
+
+  // Zero global variable definitions like --card-radius, --font-sans, --button-radius
+  assert.equal(/--(?:card-radius|button-radius|font-sans|font-display|font-mono)\s*:/.test(css), false);
+
+  const parsed = parseCssStructure(css);
+  assert.ok(parsed.selectors.length > 50, "expected parsed workspace CSS rules");
+
+  // Every single rule selector (top-level and inside @media) must start with .qw-ui
+  for (const selector of parsed.selectors) {
+    assert.ok(
+      selector.startsWith(".qw-ui"),
+      `Unscoped selector found in dist/workspace.css: "${selector}"`,
+    );
+  }
+
+  // Every @keyframes name must be prefixed qw-ui-
+  for (const name of parsed.keyframeNames) {
+    assert.ok(
+      name.startsWith("qw-ui-"),
+      `Unscoped @keyframes name found in dist/workspace.css: "${name}"`,
+    );
+  }
+
+  // Every declared and referenced CSS custom property must start with --qw-
+  for (const prop of [...parsed.customPropDecls, ...parsed.customPropRefs]) {
+    assert.ok(
+      prop.startsWith("--qw-"),
+      `Non --qw-* CSS custom property found in dist/workspace.css: "${prop}"`,
+    );
+  }
+});
+
+test("Default workspace English messages contain zero em-dash characters", () => {
+  for (const [key, value] of Object.entries(DEFAULT_MESSAGES)) {
+    if (!key.startsWith("workspace.")) continue;
+    assert.equal(
+      value.includes("\u2014"),
+      false,
+      `Workspace message "${key}" must not contain em-dash characters`,
+    );
+  }
+});
+
+test("scripts/sync-packages.mjs copies dist/workspace.css and rewrites ./workspace.css export cleanly", () => {
+  const target = mkdtempSync(join(tmpdir(), "qw-renderer-sync-"));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("GIT_")));
+  try {
+    const res = spawnSync(
+      process.execPath,
+      [join(REPO_ROOT, "scripts", "sync-packages.mjs"), "--to", target, "--packages", "renderer"],
+      { encoding: "utf8", env },
+    );
+    assert.equal(res.status, 0, `${res.stdout}\n${res.stderr}`);
+
+    const syncedPkg = JSON.parse(readFileSync(join(target, "renderer", "package.json"), "utf8"));
+    assert.equal(syncedPkg.exports["./styles.css"], "./compiled/styles.css");
+    assert.equal(syncedPkg.exports["./workspace.css"], "./compiled/workspace.css");
+    assert.ok(existsSync(join(target, "renderer", "compiled", "workspace.css")));
+
+    const manifest = JSON.parse(readFileSync(join(target, "renderer", "manifest.json"), "utf8"));
+    assert.ok("compiled/workspace.css" in manifest.files);
+
+    const check = spawnSync(
+      process.execPath,
+      [join(REPO_ROOT, "scripts", "sync-packages.mjs"), "--check", target, "--packages", "renderer"],
+      { encoding: "utf8", env },
+    );
+    assert.equal(check.status, 0, `${check.stdout}\n${check.stderr}`);
+  } finally {
+    rmSync(target, { recursive: true, force: true });
+  }
+});

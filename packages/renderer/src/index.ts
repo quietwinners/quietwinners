@@ -36,3 +36,11 @@ export * from "./components/TeardownView.js";
 
 // Local Viewer React Views (SSR and standalone HTML export live in "@quietwinners/renderer/ssr")
 export * from "./viewer.js";
+
+// Shared Pure Presentational Workspace Components (.qw-ui isolated styles in "@quietwinners/renderer/workspace.css")
+export * from "./workspaceTypes.js";
+export * from "./components/workspace/WorkspacePrimitives.js";
+export * from "./components/workspace/ComparisonMatrixTable.js";
+export * from "./components/workspace/SiteLiveCardGrid.js";
+export * from "./components/workspace/PlaybookCardView.js";
+export * from "./components/workspace/SiteTimelineFeed.js";

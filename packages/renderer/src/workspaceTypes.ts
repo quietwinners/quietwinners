@@ -1,0 +1,395 @@
+// Public TypeScript contracts for shared pure presentational workspace components.
+// Components are framework-agnostic and accept optional slots for host-specific actions and notices.
+
+import type { ReactNode } from "react";
+
+import type { WorkspaceFormatters } from "./format.js";
+
+export type WorkspaceSourceLayer = "official" | "your_ai" | "local" | "ai" | "empty";
+
+export interface WorkspaceEvidenceRef {
+  id?: string;
+  ref?: string;
+  label: string;
+  url?: string | null;
+  source?: string | null;
+  asOf?: string | null;
+  excerpt?: string | null;
+}
+
+export type MatrixCellAsyncStatus = "idle" | "running" | "fresh" | "failed_refunded";
+
+export type MatrixColumnType =
+  | "traffic"
+  | "seo"
+  | "pricing"
+  | "ads"
+  | "team"
+  | "tech"
+  | "reviews"
+  | "metric"
+  | "analysis"
+  | "custom";
+
+export interface ComparisonMatrixColumn {
+  key: string;
+  label: string;
+  columnType?: MatrixColumnType;
+  /** Optional reference month (YYYY-MM) displayed in the column header. */
+  period?: string | null;
+  /** True when the column has an active scheduled watch. */
+  watchActive?: boolean;
+  /** Optional short watch cadence label next to the active dot (e.g. "4x/mo"). */
+  watchFrequencyLabel?: string | null;
+  /** Optional helper tooltip shown on hover. */
+  description?: string | null;
+}
+
+export interface ComparisonMatrixCell {
+  question?: string;
+  layer: WorkspaceSourceLayer;
+  display?: string | null;
+  /** Optional numeric value formatted with formatters when display is omitted. */
+  numericValue?: number | null;
+  numericKind?: "number" | "currency" | "percent";
+  currency?: string;
+  /** Fact period (YYYY-MM). */
+  period?: string | null;
+  /** Optional 6-month numeric series rendered as a 48px inline SVG sparkline. */
+  sparkline?: readonly (number | null)[];
+  /** Relative 0..1 ratio within the column for the 3px subtle bottom data bar. */
+  relativeRatio?: number | null;
+  /** 4-state async refresh status for cell-level feedback. */
+  cellStatus?: MatrixCellAsyncStatus;
+  /** Optional status label override for running/fresh/failed states. */
+  statusNote?: string | null;
+  /** Evidence references supporting this cell. */
+  evidence?: readonly WorkspaceEvidenceRef[];
+}
+
+export interface SiteRiskIndicator {
+  tone: "risk" | "pending" | "info";
+  label: string;
+}
+
+export interface ComparisonMatrixRow {
+  host: string;
+  slug?: string | null;
+  title?: string | null;
+  href?: string | null;
+  /** Marks this row as the pinned baseline reference site ("You"). */
+  isOwnSite?: boolean;
+  disposition?: string | null;
+  riskIndicator?: SiteRiskIndicator | null;
+  cells: Readonly<Record<string, ComparisonMatrixCell | undefined>>;
+}
+
+export interface ComparisonDispositionTab {
+  id: string;
+  label: string;
+  count?: number;
+}
+
+export interface ComparisonColumnPreset {
+  id: string;
+  label: string;
+  columns: readonly string[];
+}
+
+export interface SiteLiveMetricItem {
+  id: string;
+  label: string;
+  value: string;
+  delta?: string | null;
+  deltaTone?: "positive" | "negative" | "neutral";
+  period?: string | null;
+  source?: Exclude<WorkspaceSourceLayer, "empty">;
+  sparkline?: readonly (number | null)[];
+  evidence?: readonly WorkspaceEvidenceRef[];
+}
+
+export interface SiteLiveFindingItem {
+  id: string;
+  question: string;
+  label: string;
+  summary: string;
+  /** Optional section heading for grouping observations in the spec sheet. */
+  section?: string | null;
+  source: Exclude<WorkspaceSourceLayer, "empty">;
+  period?: string | null;
+  displayValue?: string | null;
+  evidence: readonly WorkspaceEvidenceRef[];
+}
+
+export type SiteAttributionTier = "confirmed" | "likely" | "possible";
+
+export interface SiteOperatorItem {
+  name: string;
+  tier: SiteAttributionTier;
+  summary?: string | null;
+  period?: string | null;
+  href?: string | null;
+  evidence: readonly WorkspaceEvidenceRef[];
+}
+
+export interface SiteLiveSummaryInsight {
+  id?: string;
+  heading?: string;
+  body: string;
+  period?: string | null;
+  evidence?: readonly WorkspaceEvidenceRef[];
+}
+
+export interface SiteLiveCardSiteMeta {
+  host: string;
+  displayHost?: string | null;
+  slug?: string | null;
+  title?: string | null;
+  summary?: string | null;
+  category?: string | null;
+  period?: string | null;
+}
+
+export interface PlaybookStatsData {
+  /** Explicit cutoff month (YYYY-MM). */
+  period: string;
+  /** Candidate pool denominator (e.g. 13000). */
+  candidateDenominator: number;
+  adoptedCount: number;
+  /** 0..1 ratio by default (or 0..100 when statsScale="percent"). */
+  adoptedBoardRate: number;
+  nonAdoptedBoardRate: number;
+  trackGrowingPct?: number | null;
+  trackCrashPct?: number | null;
+  trackRecoveryPct?: number | null;
+}
+
+export interface PlaybookTagData {
+  key: string;
+  label: string;
+}
+
+export interface PlaybookSummaryData {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  version?: number | null;
+  source?: "official" | "local";
+  href?: string | null;
+  tags?: readonly PlaybookTagData[];
+  latestStats?: PlaybookStatsData | null;
+}
+
+export type PlaybookExampleRole = "benchmark" | "crash" | "recovery" | "hosted_teardown";
+
+export interface PlaybookExampleData {
+  period: string;
+  host: string;
+  href?: string | null;
+  role: PlaybookExampleRole;
+  summary?: string | null;
+  detail?: Readonly<Record<string, unknown>>;
+  evidenceRefs?: readonly WorkspaceEvidenceRef[];
+}
+
+export interface PlaybookDetailData {
+  mechanismMd: string;
+  prerequisites: readonly string[];
+  steps: readonly { title: string; detailMd: string }[];
+  boundaries: readonly string[];
+  risksMd?: string | null;
+  examples?: readonly PlaybookExampleData[];
+}
+
+export interface StructuredPricingDiffRow {
+  plan: string;
+  before: string | null;
+  after: string | null;
+  changeKind?: "added" | "removed" | "increased" | "decreased" | "changed" | "unchanged";
+}
+
+export interface StructuredPricingDiff {
+  headline?: string | null;
+  currency?: string | null;
+  rows: readonly StructuredPricingDiffRow[];
+}
+
+export type TimelinePricingVariantKind =
+  | "suspected_ab_test"
+  | "regional_or_variant_pricing"
+  | (string & {});
+
+export interface SiteTimelineItem {
+  id: string;
+  host: string;
+  siteHref?: string | null;
+  /** Forward-extensible diff type; unknown strings render a graceful neutral update card. */
+  diffType: string;
+  questionOrMetric?: string | null;
+  /** Fact period (YYYY-MM). */
+  period: string;
+  /** Optional ISO timestamp compared deterministically against lastVisitAt. */
+  occurredAt?: string | null;
+  /** Explicit marker indicating this item is newer than the last-visit divider. */
+  isNewAfterDivider?: boolean;
+  summary: string;
+  beforeText?: string | null;
+  afterText?: string | null;
+  /** Distinguishes suspected_ab_test vs regional_or_variant_pricing for pricing_variants_detected. */
+  variantKind?: TimelinePricingVariantKind | null;
+  /** Optional 3-column structured pricing comparison table (Plan | Before | After). */
+  structuredDiff?: StructuredPricingDiff | null;
+  /** Objective event-level analysis. */
+  objectiveInsight?: string | null;
+  /** Context-specific takeaway rendered in a visually distinct block. */
+  contextTakeaway?: string | null;
+  source?: Exclude<WorkspaceSourceLayer, "empty">;
+  archived?: boolean;
+  projectTag?: { name: string; color?: string | null } | null;
+  evidence?: readonly WorkspaceEvidenceRef[];
+}
+
+export type WorkspaceInspectPayload =
+  | {
+      kind: "matrix_cell";
+      host: string;
+      columnKey: string;
+      cell?: ComparisonMatrixCell;
+      row: ComparisonMatrixRow;
+    }
+  | {
+      kind: "matrix_row";
+      host: string;
+      row: ComparisonMatrixRow;
+    }
+  | {
+      kind: "live_metric";
+      host: string;
+      metric: SiteLiveMetricItem;
+    }
+  | {
+      kind: "live_finding";
+      host: string;
+      finding: SiteLiveFindingItem;
+    }
+  | {
+      kind: "live_operator";
+      host: string;
+      operator: SiteOperatorItem;
+    }
+  | {
+      kind: "playbook_example";
+      playbookSlug: string;
+      example: PlaybookExampleData;
+    }
+  | {
+      kind: "timeline_item";
+      item: SiteTimelineItem;
+    }
+  | {
+      kind: "evidence";
+      ref: WorkspaceEvidenceRef;
+      contextId?: string;
+    };
+
+export interface WorkspacePeekPayload {
+  kind: "site" | "cell" | "finding" | "playbook";
+  host?: string;
+  slug?: string | null;
+  title?: string;
+  summary?: string | null;
+  columnKey?: string;
+  period?: string | null;
+}
+
+export interface ComparisonMatrixTableProps {
+  columns: readonly ComparisonMatrixColumn[];
+  rows: readonly ComparisonMatrixRow[];
+  dispositionTabs?: readonly ComparisonDispositionTab[];
+  activeDisposition?: string;
+  onDispositionChange?: (dispositionId: string) => void;
+  columnPresets?: readonly ComparisonColumnPreset[];
+  activePresetId?: string;
+  onPresetChange?: (presetId: string) => void;
+  onInspect?: (payload: WorkspaceInspectPayload) => void;
+  onPeek?: (payload: WorkspacePeekPayload) => void;
+  toolbarSlot?: ReactNode;
+  headerActionSlot?: (column: ComparisonMatrixColumn) => ReactNode;
+  cellActionSlot?: (context: {
+    row: ComparisonMatrixRow;
+    column: ComparisonMatrixColumn;
+    cell?: ComparisonMatrixCell;
+  }) => ReactNode;
+  rowHoverActionsSlot?: (row: ComparisonMatrixRow) => ReactNode;
+  sharedWatchBadgeSlot?: (row: ComparisonMatrixRow) => ReactNode;
+  libraryMatchBannerSlot?: ReactNode;
+  actionBridgeSlot?: ReactNode;
+  accessNoticeSlot?: ReactNode;
+  emptySlot?: ReactNode;
+  formatters?: Partial<WorkspaceFormatters>;
+  className?: string;
+}
+
+export interface SiteLiveCardGridProps {
+  site: SiteLiveCardSiteMeta;
+  metrics?: readonly SiteLiveMetricItem[];
+  findings: readonly SiteLiveFindingItem[];
+  summaryInsights?: readonly SiteLiveSummaryInsight[];
+  recentChanges?: readonly SiteTimelineItem[];
+  operators?: readonly SiteOperatorItem[];
+  privateFindings?: readonly SiteLiveFindingItem[];
+  showPrivateSection?: boolean;
+  onInspect?: (payload: WorkspaceInspectPayload) => void;
+  onPeek?: (payload: WorkspacePeekPayload) => void;
+  headerMetaSlot?: ReactNode;
+  cellActionSlot?: (finding: SiteLiveFindingItem) => ReactNode;
+  sharedWatchBadgeSlot?: ReactNode;
+  actionBridgeSlot?: ReactNode;
+  accessNoticeSlot?: ReactNode;
+  changesNoticeSlot?: ReactNode;
+  formatters?: Partial<WorkspaceFormatters>;
+  className?: string;
+}
+
+export interface PlaybookCardViewProps {
+  mode?: "list" | "detail";
+  items?: readonly PlaybookSummaryData[];
+  layout?: "list" | "grid";
+  playbook?: PlaybookSummaryData | null;
+  detail?: PlaybookDetailData | null;
+  statsScale?: "ratio" | "percent";
+  backHref?: string | null;
+  backLabel?: string | null;
+  filterBarSlot?: ReactNode;
+  emptySlot?: ReactNode;
+  itemHref?: (item: PlaybookSummaryData) => string;
+  itemBadgeSlot?: (item: PlaybookSummaryData) => ReactNode;
+  onSelectPlaybook?: (item: PlaybookSummaryData) => void;
+  onInspect?: (payload: WorkspaceInspectPayload) => void;
+  onPeek?: (payload: WorkspacePeekPayload) => void;
+  statusSelectorSlot?: ReactNode;
+  actionBridgeSlot?: ReactNode;
+  accessNoticeSlot?: ReactNode;
+  formatters?: Partial<WorkspaceFormatters>;
+  className?: string;
+}
+
+export interface SiteTimelineFeedProps {
+  items: readonly SiteTimelineItem[];
+  layout?: "split" | "list";
+  selectedId?: string | null;
+  defaultSelectedId?: string | null;
+  onSelect?: (id: string, item: SiteTimelineItem) => void;
+  lastVisitAt?: string | null;
+  collapseLowPriorityPromos?: boolean;
+  onInspect?: (payload: WorkspaceInspectPayload) => void;
+  topAlertSlot?: ReactNode;
+  filterBarSlot?: ReactNode;
+  itemActionSlot?: (item: SiteTimelineItem) => ReactNode;
+  actionBridgeSlot?: ReactNode | ((item: SiteTimelineItem) => ReactNode);
+  accessNoticeSlot?: ReactNode;
+  emptySlot?: ReactNode;
+  formatters?: Partial<WorkspaceFormatters>;
+  className?: string;
+}
