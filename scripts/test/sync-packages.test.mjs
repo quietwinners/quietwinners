@@ -1,0 +1,207 @@
+// Round-trip, tamper-detection, drift, and hook-safety tests for scripts/sync-packages.mjs.
+// Run with: node --test scripts/test/sync-packages.test.mjs
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+// Strip git hook variables so child processes never act on the repository running a hook.
+const ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+const made = [];
+after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+const temp = (prefix) => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  made.push(dir);
+  return dir;
+};
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
+const sha256 = (path) => `sha256:${createHash('sha256').update(readFileSync(path)).digest('hex')}`;
+const out = (r) => `${r.stdout}\n${r.stderr}`;
+const runSync = (repoRoot, ...args) =>
+  spawnSync(process.execPath, [join(repoRoot, 'scripts', 'sync-packages.mjs'), ...args], {
+    encoding: 'utf8',
+    env: ENV,
+  });
+
+function copyBuiltSourceRepo() {
+  const dir = temp('sync-pkg-src-');
+  for (const part of ['contract', 'registry', 'scripts']) {
+    cpSync(join(ROOT, part), join(dir, part), { recursive: true });
+  }
+  for (const name of ['contract', 'core', 'renderer']) {
+    const src = join(ROOT, 'packages', name);
+    const dst = join(dir, 'packages', name);
+    mkdirSync(dst, { recursive: true });
+    for (const item of ['package.json', 'LICENSE', 'README.md', 'contract', 'registry', 'dist']) {
+      if (existsSync(join(src, item))) {
+        cpSync(join(src, item), join(dst, item), { recursive: true });
+      }
+    }
+  }
+  return dir;
+}
+
+test('round-trips all three packages into compiled/ with workspace:* rewrites and verified disk SHA-256 manifests', () => {
+  const target = temp('sync-pkg-dst-');
+  const to = runSync(ROOT, '--to', target);
+  assert.equal(to.status, 0, out(to));
+
+  const check = runSync(ROOT, '--check', target);
+  assert.equal(check.status, 0, out(check));
+
+  // Verify rewritten exports, workspace:* dependencies, compiled/ layout, and disk hashes.
+  const coreDir = join(target, 'core');
+  assert.ok(existsSync(join(coreDir, 'compiled', 'index.js')));
+  assert.ok(existsSync(join(coreDir, 'compiled', 'index.d.ts')));
+  assert.ok(existsSync(join(coreDir, 'compiled', 'browser.js')));
+  assert.ok(existsSync(join(coreDir, 'compiled', 'browser.d.ts')));
+  assert.equal(existsSync(join(coreDir, 'dist')), false, 'must place built files in compiled/, not dist/');
+
+  const corePkg = json(join(coreDir, 'package.json'));
+  assert.equal(corePkg.private, true);
+  assert.equal(corePkg.exports['.'].import, './compiled/index.js');
+  assert.equal(corePkg.exports['.'].types, './compiled/index.d.ts');
+  assert.equal(corePkg.exports['./browser'].import, './compiled/browser.js');
+  assert.equal(corePkg.exports['./browser'].types, './compiled/browser.d.ts');
+  assert.equal(corePkg.dependencies['@quietwinners/contract'], 'workspace:*');
+  assert.equal('scripts' in corePkg, false);
+
+  const rendererDir = join(target, 'renderer');
+  const rendererPkg = json(join(rendererDir, 'package.json'));
+  assert.equal(rendererPkg.exports['.'].import, './compiled/index.js');
+  assert.equal(rendererPkg.exports['./ssr'].import, './compiled/ssr.js');
+  assert.equal(rendererPkg.exports['./styles.css'], './compiled/styles.css');
+  assert.ok(existsSync(join(rendererDir, 'compiled', 'styles.css')));
+
+  const contractDir = join(target, 'contract');
+  const contractPkg = json(join(contractDir, 'package.json'));
+  assert.equal(contractPkg.version, json(join(ROOT, 'contract', 'manifest.json')).interface_version);
+  assert.equal(contractPkg.exports['./contract/tools.json'], './contract/tools.json');
+
+  // Every manifest must carry source.commit and exact SHA-256 over final rewritten files on disk.
+  for (const subdir of ['contract', 'core', 'renderer']) {
+    const dir = join(target, subdir);
+    const manifest = json(join(dir, 'manifest.json'));
+    assert.ok(manifest.source.commit && manifest.source.commit.length >= 7, `${subdir} missing source.commit`);
+    assert.ok(Object.keys(manifest.files).length >= 5, `${subdir} manifest too small`);
+    assert.ok('package.json' in manifest.files, `${subdir} manifest must hash rewritten package.json`);
+    for (const [rel, hash] of Object.entries(manifest.files)) {
+      assert.equal(sha256(join(dir, rel)), hash, `${subdir}/${rel} hash mismatch`);
+    }
+  }
+});
+
+test('detects edited compiled files, edited package.json, deleted files, extra files, and tampered manifests', () => {
+  const target = temp('sync-pkg-tamper-');
+  assert.equal(runSync(ROOT, '--to', target).status, 0);
+
+  // 1. Tamper compiled JS file
+  writeFileSync(join(target, 'core', 'compiled', 'watch.js'), '// tampered\n');
+  const editedJs = runSync(ROOT, '--check', target);
+  assert.equal(editedJs.status, 1);
+  assert.match(out(editedJs), /compiled\/watch\.js was changed after it was synced/);
+
+  // 2. Tamper rewritten package.json
+  assert.equal(runSync(ROOT, '--to', target).status, 0);
+  const pkgPath = join(target, 'core', 'package.json');
+  const pkg = json(pkgPath);
+  pkg.dependencies['@quietwinners/contract'] = '1.0.0';
+  writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+  const editedPkg = runSync(ROOT, '--check', target);
+  assert.equal(editedPkg.status, 1);
+  assert.match(out(editedPkg), /package\.json was changed after it was synced/);
+
+  // 3. Delete a synced file
+  assert.equal(runSync(ROOT, '--to', target).status, 0);
+  rmSync(join(target, 'renderer', 'compiled', 'styles.css'));
+  const deleted = runSync(ROOT, '--check', target);
+  assert.equal(deleted.status, 1);
+  assert.match(out(deleted), /compiled\/styles\.css is missing from the copy/);
+
+  // 4. Add an unexpected extra file
+  assert.equal(runSync(ROOT, '--to', target).status, 0);
+  writeFileSync(join(target, 'core', 'compiled', 'stray.js'), 'export const x = 1;\n');
+  const extra = runSync(ROOT, '--check', target);
+  assert.equal(extra.status, 1);
+  assert.match(out(extra), /compiled\/stray\.js exists on disk but is not listed in manifest\.json/);
+
+  // 5. Tamper manifest.json directly to match edited file (must still fail against source)
+  assert.equal(runSync(ROOT, '--to', target).status, 0);
+  const watchPath = join(target, 'core', 'compiled', 'watch.js');
+  writeFileSync(watchPath, '// forged\n');
+  const manifestPath = join(target, 'core', 'manifest.json');
+  const manifest = json(manifestPath);
+  manifest.files['compiled/watch.js'] = sha256(watchPath);
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const forged = runSync(ROOT, '--check', target);
+  assert.equal(forged.status, 1);
+  assert.match(out(forged), /compiled\/watch\.js differs from this repository/);
+});
+
+test('detects source drift and refuses unbuilt packages', () => {
+  const repo = copyBuiltSourceRepo();
+  const target = temp('sync-pkg-drift-');
+  assert.equal(runSync(repo, '--to', target).status, 0);
+
+  // Modify source artifact after sync -> --check detects drift
+  writeFileSync(join(repo, 'packages', 'core', 'dist', 'watch.js'), '// rebuilt upstream\n');
+  const drifted = runSync(repo, '--check', target);
+  assert.equal(drifted.status, 1);
+  assert.match(out(drifted), /compiled\/watch\.js differs from this repository/);
+
+  // Remove dist/ -> --to refuses to sync
+  rmSync(join(repo, 'packages', 'core', 'dist'), { recursive: true, force: true });
+  const unbuilt = runSync(repo, '--to', target);
+  assert.equal(unbuilt.status, 1);
+  assert.match(out(unbuilt), /packages\/core\/dist has no built artifacts/);
+});
+
+test('supports --packages subset, --prefix, and --map custom directory mapping', () => {
+  const target = temp('sync-pkg-custom-');
+  const to = runSync(ROOT, '--to', target, '--packages', 'contract,core', '--map', 'contract=pkg-contract,core=pkg-core');
+  assert.equal(to.status, 0, out(to));
+  assert.ok(existsSync(join(target, 'pkg-contract', 'manifest.json')));
+  assert.ok(existsSync(join(target, 'pkg-core', 'compiled', 'browser.js')));
+  assert.equal(existsSync(join(target, 'renderer')), false);
+
+  const ok = runSync(ROOT, '--check', target, '--packages', 'contract,core', '--map', 'contract=pkg-contract,core=pkg-core');
+  assert.equal(ok.status, 0, out(ok));
+
+  const prefixed = temp('sync-pkg-prefix-');
+  const toPrefixed = runSync(ROOT, '--to', prefixed, '--prefix', 'quietwinners-');
+  assert.equal(toPrefixed.status, 0, out(toPrefixed));
+  assert.ok(existsSync(join(prefixed, 'quietwinners-contract', 'manifest.json')));
+  assert.ok(existsSync(join(prefixed, 'quietwinners-core', 'compiled', 'browser.js')));
+  assert.ok(existsSync(join(prefixed, 'quietwinners-renderer', 'compiled', 'styles.css')));
+  assert.equal(runSync(ROOT, '--check', prefixed, '--prefix', 'quietwinners-').status, 0);
+});
+
+test('ignores git variables exported by hooks', () => {
+  const other = temp('sync-pkg-other-repo-');
+  execFileSync(
+    'git',
+    ['-C', other, '-c', 'user.name=test', '-c', 'user.email=test@example.com', 'init', '-q'],
+    { stdio: 'ignore', env: ENV },
+  );
+  const beforeConfig = readFileSync(join(other, '.git', 'config'), 'utf8');
+  const hookEnv = {
+    ...ENV,
+    GIT_DIR: join(other, '.git'),
+    GIT_INDEX_FILE: join(other, '.git', 'index'),
+    GIT_WORK_TREE: other,
+  };
+  const target = temp('sync-pkg-hook-dst-');
+  const to = spawnSync(process.execPath, [join(ROOT, 'scripts', 'sync-packages.mjs'), '--to', target], {
+    encoding: 'utf8',
+    env: hookEnv,
+  });
+  assert.equal(to.status, 0, out(to));
+  assert.ok(json(join(target, 'core', 'manifest.json')).source.commit);
+  assert.equal(readFileSync(join(other, '.git', 'config'), 'utf8'), beforeConfig);
+});
