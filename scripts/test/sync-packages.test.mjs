@@ -205,3 +205,20 @@ test('ignores git variables exported by hooks', () => {
   assert.ok(json(join(target, 'core', 'manifest.json')).source.commit);
   assert.equal(readFileSync(join(other, '.git', 'config'), 'utf8'), beforeConfig);
 });
+
+test('ignores workspace node_modules inside synced package directories while still failing on stray files', () => {
+  const target = temp('sync-pkg-nm-');
+  assert.equal(runSync(ROOT, '--to', target).status, 0);
+
+  const nmBin = join(target, 'core', 'node_modules', '.bin');
+  mkdirSync(nmBin, { recursive: true });
+  writeFileSync(join(nmBin, 'example'), '#!/usr/bin/env node\n');
+
+  const ok = runSync(ROOT, '--check', target);
+  assert.equal(ok.status, 0, out(ok));
+
+  writeFileSync(join(target, 'core', 'stray.txt'), 'unexpected\n');
+  const fail = runSync(ROOT, '--check', target);
+  assert.equal(fail.status, 1);
+  assert.match(out(fail), /stray\.txt exists on disk but is not listed in manifest\.json/);
+});

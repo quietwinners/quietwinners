@@ -119,6 +119,7 @@ function walkFiles(dir, base = dir, out = []) {
   for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (entry.name === 'node_modules') continue;
       walkFiles(full, base, out);
     } else if (entry.isFile()) {
       out.push(relative(base, full).split(sep).join('/'));
