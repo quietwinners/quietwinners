@@ -97,6 +97,8 @@
       "data": {
         "plan_token": { "$ref": "#/$defs/plan_token" },
         "plan_token_expires_at": { "$ref": "#/$defs/datetime" },
+        "confirm_token": { "$ref": "#/$defs/confirm_token" },
+        "confirm_token_expires_at": { "$ref": "#/$defs/datetime" },
         "quoted_credits": { "$ref": "#/$defs/credits" },
         "new_credits": { "$ref": "#/$defs/credits" }
       }
@@ -247,6 +249,69 @@
         "max_projects": { "type": "integer", "minimum": 0 },
         "active_projects": { "type": "integer", "minimum": 0 }
       }
+    },
+    "INSUFFICIENT_SCOPE": {
+      "retryable": false,
+      "data": {
+        "required_scope": { "type": "string" }
+      }
+    },
+    "WATCHES_NOT_AVAILABLE": {
+      "retryable": false,
+      "data": {}
+    },
+    "WATCH_LIMIT_REACHED": {
+      "retryable": false,
+      "data": {
+        "max_sites": { "type": "integer", "minimum": 0 },
+        "active_sites": { "type": "integer", "minimum": 0 },
+        "cooldown_sites": { "type": "integer", "minimum": 0 },
+        "next_slot_available_at": { "$ref": "#/$defs/datetime" },
+        "plans_url": { "$ref": "#/$defs/url" }
+      }
+    },
+    "WATCH_SWAP_COOLDOWN": {
+      "retryable": false,
+      "data": {
+        "cooldown_days": { "type": "integer", "minimum": 1 },
+        "next_slot_available_at": { "$ref": "#/$defs/datetime" }
+      }
+    },
+    "WATCH_LAST_UNLINK_ACTION_REQUIRED": {
+      "retryable": false,
+      "data": {
+        "watch_id": { "$ref": "#/$defs/watch_id" },
+        "site": { "$ref": "#/$defs/host_name" }
+      }
+    },
+    "WATCH_QUESTION_FREQUENCY_NOT_ALLOWED": {
+      "retryable": false,
+      "data": {
+        "question": { "type": "string" },
+        "watch_detect": {
+          "type": "string",
+          "enum": ["public_page", "auto_data", "on_demand_data", "not_watchable", "host_ai_only"]
+        },
+        "max_frequency": { "$ref": "#/$defs/watch_frequency" }
+      }
+    },
+    "WATCH_LOCAL_PROJECT_NOT_ALLOWED": {
+      "retryable": false,
+      "data": {
+        "project_id": { "$ref": "#/$defs/project_id" }
+      }
+    },
+    "PAT_DAILY_LIMIT_REACHED": {
+      "retryable": false,
+      "data": {
+        "daily_limit_credits": { "$ref": "#/$defs/credits" },
+        "spent_today_credits": { "$ref": "#/$defs/credits" },
+        "resets_at": { "$ref": "#/$defs/datetime" }
+      }
+    },
+    "PAT_CANNOT_CREATE_PAID_WATCH": {
+      "retryable": false,
+      "data": {}
     }
   },
   "notices": {
@@ -292,6 +357,8 @@
     "ADD_CREDITS": { "tool": null },
     "READ_PLAYBOOK": { "tool": "get_playbook" },
     "INSPECT_PROJECTS": { "tool": "get_my_projects" },
-    "CONNECT_ACCOUNT": { "tool": null }
+    "CONNECT_ACCOUNT": { "tool": null },
+    "INSPECT_WATCHLIST": { "tool": "get_watchlist" },
+    "CONFIRM_WATCHLIST_AFTER_USER_AGREES": { "tool": "update_watchlist" }
   }
 }

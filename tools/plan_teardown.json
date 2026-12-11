@@ -24,6 +24,13 @@
         "maxItems": 15,
         "uniqueItems": true
       },
+      "force_refresh_questions": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/question_id" },
+        "minItems": 1,
+        "maxItems": 30,
+        "uniqueItems": true
+      },
       "max_credits": { "$ref": "#/$defs/credits" },
       "host": { "$ref": "#/$defs/host" },
       "skill_version": { "$ref": "#/$defs/semver" }

@@ -45,6 +45,9 @@ Read every file above before researching. They define required sources, `value` 
 - `buy_teardown_report`: main agent only (spends credits outside this plan).
 - `request_hosted_teardown`: main agent only (handled outside this plan).
 - `save_my_project`: main agent only (requires user confirmation).
+- `update_watchlist`: main agent only (manages recurring watches and requires user approval).
+- `record_watch_feedback`: main agent only (triage outside this teardown plan).
+- `query_site_data`: outside this teardown plan (use `query_data_source` inside the active plan).
 
 ## How to record
 

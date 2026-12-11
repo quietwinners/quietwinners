@@ -6,7 +6,7 @@ Install the Quiet Winners plugin from this repository. Codex reads the same mark
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
 - The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
 
 ## Install
@@ -64,6 +64,16 @@ codex mcp remove quietwinners
 ## Check that it works
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
+
+## Scheduled watch checks
+
+For recurring Codex automations, authenticate with a read-only personal access token from Quiet Winners API Access settings and restrict the task prompt to `get_watch_updates`:
+
+```text
+Run `get_watch_updates` with the last stored cursor and report new watched-site changes concisely.
+Keep this run read-only; do not edit project memory or spend credits.
+On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated in API Access settings.
+```
 
 ## Good to know
 

@@ -100,6 +100,7 @@ Each assignment names exact files in `method_files`. Read only those files; neve
 - Drafting and figures: [references/writing.md](references/writing.md)
 - Cross-unit pitfalls and examples: [references/pitfalls.md](references/pitfalls.md)
 - Project context, playbooks, and memory rules: [references/projects.md](references/projects.md)
+- Watchlists, updates, and scheduled checks: [references/watches.md](references/watches.md)
 
 When `record_findings` rejects a finding, reread the exact section named in `method_ref` before revising.
 

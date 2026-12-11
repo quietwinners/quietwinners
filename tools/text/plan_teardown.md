@@ -35,6 +35,10 @@ Shortcut entry points when the user asks one or two targeted questions: `who-bui
 
 Additional research units to upgrade to `deep` on top of `mode` (accepts research units, plus `hands_on` when `host.browser` is true). Omit unless expanding specific units; cannot be combined with `quick`.
 
+### force_refresh_questions
+
+Optional list of question ids to fetch fresh instead of reusing recent findings from site research. Forced refreshes bypass fresh-finding reuse and are quoted and charged at current prices; free questions with upstream collection cost cannot be force-refreshed.
+
 ### max_credits
 
 Optional custom credit cap for the plan. Must stay within the allowed range (`quote.max_credits_min` to `quote.max_credits_max`, at least the credits reserved on confirm and no higher than the default cap; otherwise returns `MAX_CREDITS_OUT_OF_RANGE`). Call `plan_teardown` again with a new value to change the cap before confirming.

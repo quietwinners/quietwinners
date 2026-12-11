@@ -85,6 +85,11 @@ export const MCP_TOOL_NAMES = [
   "get_playbook",
   "get_my_projects",
   "save_my_project",
+  "get_watch_updates",
+  "get_watchlist",
+  "update_watchlist",
+  "record_watch_feedback",
+  "query_site_data",
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
@@ -131,6 +136,15 @@ export const MCP_ERROR_CODES = [
   "PROJECT_FROZEN",
   "PROJECT_VERSION_CONFLICT",
   "PROJECT_LIMIT_REACHED",
+  "INSUFFICIENT_SCOPE",
+  "WATCHES_NOT_AVAILABLE",
+  "WATCH_LIMIT_REACHED",
+  "WATCH_SWAP_COOLDOWN",
+  "WATCH_LAST_UNLINK_ACTION_REQUIRED",
+  "WATCH_QUESTION_FREQUENCY_NOT_ALLOWED",
+  "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
+  "PAT_DAILY_LIMIT_REACHED",
+  "PAT_CANNOT_CREATE_PAID_WATCH",
 ] as const;
 
 export type McpErrorCode = (typeof MCP_ERROR_CODES)[number];

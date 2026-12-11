@@ -84,6 +84,10 @@ function guide(host) {
     items.forEach((item, i) => lines.push(step(item, `${where} ${section}[${i}]`), ''));
   }
   lines.push(`## ${labels.try}`, '', fill(host.try ?? labels.try_text, where), '');
+  if (host.scheduled_tasks?.length) {
+    lines.push(`## ${labels.scheduled_tasks}`, '');
+    host.scheduled_tasks.forEach((item, i) => lines.push(step(item, `${where} scheduled_tasks[${i}]`), ''));
+  }
   if (host.notes?.length) {
     lines.push(`## ${labels.notes}`, '');
     for (const note of host.notes) lines.push(`- ${fill(note, where)}`);
@@ -108,7 +112,7 @@ function overview(hosts) {
 
 // ---------------------------------------------------------------- checks on the data
 
-for (const key of ['generated', 'gets', 'requirements', 'install', 'sign_in', 'update', 'remove', 'try', 'try_text', 'notes', 'docs', 'index_title', 'index_intro', 'host']) {
+for (const key of ['generated', 'gets', 'requirements', 'install', 'sign_in', 'update', 'remove', 'try', 'try_text', 'scheduled_tasks', 'notes', 'docs', 'index_title', 'index_intro', 'host']) {
   if (typeof labels[key] !== 'string' || !labels[key]) fail(`install/hosts.json: labels.${key} is missing`);
 }
 for (const key of ['parts', 'short', 'tiers']) if (typeof labels[key] !== 'object') fail(`install/hosts.json: labels.${key} is missing`);

@@ -76,6 +76,8 @@
   },
   "errors": [
     "INVALID_ARGUMENTS",
+    "INSUFFICIENT_SCOPE",
+    "PAT_DAILY_LIMIT_REACHED",
     "PLAN_NOT_FOUND",
     "PLAN_CLOSED",
     "QUESTION_NOT_IN_PLAN",

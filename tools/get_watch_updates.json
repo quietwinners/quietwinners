@@ -1,0 +1,70 @@
+{
+  "name": "get_watch_updates",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "project_id": { "$ref": "#/$defs/project_id" },
+      "cursor": { "$ref": "#/$defs/cursor" },
+      "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 },
+      "include_archived": { "type": "boolean", "default": false }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "storage": { "type": "string", "enum": ["hosted", "local"] },
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "diff_source": { "$ref": "#/$defs/watch_diff_source" },
+            "diff_type": { "$ref": "#/$defs/watch_diff_type" },
+            "host": { "anyOf": [{ "$ref": "#/$defs/host_name" }, { "type": "null" }] },
+            "project_ids": { "type": "array", "items": { "$ref": "#/$defs/project_id" } },
+            "account_level": { "type": "boolean" },
+            "data_month": { "anyOf": [{ "$ref": "#/$defs/month" }, { "type": "null" }] },
+            "summary": { "type": "string" },
+            "variant_kind": { "anyOf": [{ "$ref": "#/$defs/pricing_variant_kind" }, { "type": "null" }] },
+            "question": { "type": ["string", "null"] },
+            "insight": { "type": ["object", "null"] },
+            "detail": { "type": ["object", "null"] },
+            "archived": { "type": "boolean" },
+            "created_at": { "$ref": "#/$defs/datetime" }
+          },
+          "required": [
+            "id",
+            "diff_source",
+            "diff_type",
+            "host",
+            "project_ids",
+            "account_level",
+            "data_month",
+            "summary",
+            "created_at"
+          ]
+        }
+      },
+      "next_cursor": { "type": ["string", "null"] }
+    },
+    "required": ["storage", "items", "next_cursor"]
+  },
+  "errors": [
+    "INVALID_ARGUMENTS",
+    "WATCHES_NOT_AVAILABLE",
+    "PROJECT_NOT_FOUND",
+    "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
+    "RATE_LIMITED",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR"
+  ],
+  "notices": [],
+  "hints": ["INSPECT_WATCHLIST", "CONNECT_ACCOUNT"]
+}

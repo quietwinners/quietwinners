@@ -11,7 +11,7 @@
     },
     "gets": "What you get",
     "parts": {
-      "tools": "The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups and teardown plans.",
+      "tools": "The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.",
       "skills": "The teardown and leaderboard skills, which tell your agent how to research a site and write the report.",
       "commands": "Three slash commands: qw-teardown, qw-site and qw-board.",
       "subagents": "The research and writing subagents the teardown skill hands work to."
@@ -29,6 +29,7 @@
     "remove": "Remove",
     "try": "Check that it works",
     "try_text": "Ask your agent: \"Which sites are growing fastest on Quiet Winners this month?\" It should call the leaderboard tool and list sites.",
+    "scheduled_tasks": "Scheduled watch checks",
     "notes": "Good to know",
     "docs": "Official documentation"
   },
@@ -128,6 +129,17 @@
           ]
         }
       ],
+      "scheduled_tasks": [
+        {
+          "text": "Create a read-only personal access token in Quiet Winners API Access settings so unattended runs cannot write project memory or spend credits. Point your scheduled job at a prompt that calls only `get_watch_updates`:",
+          "lang": "text",
+          "code": [
+            "Call Quiet Winners `get_watch_updates` using the saved cursor (omit cursor on the first run) and summarize any material rival changes for this repo.",
+            "Do not call write tools or credit-spending tools. Save the new `next_cursor` locally.",
+            "If the server returns HTTP 401, stop and tell me that my read-only personal access token may have reached its 1-year expiry and needs to be regenerated in API Access settings."
+          ]
+        }
+      ],
       "notes": [
         "Plugin commands carry the plugin name: /{{plugin}}:qw-teardown, /{{plugin}}:qw-site and /{{plugin}}:qw-board.",
         "Install either the plugin or the MCP server on its own, not both, so the tools are listed once.",
@@ -212,6 +224,17 @@
           ]
         }
       ],
+      "scheduled_tasks": [
+        {
+          "text": "For recurring Codex automations, authenticate with a read-only personal access token from Quiet Winners API Access settings and restrict the task prompt to `get_watch_updates`:",
+          "lang": "text",
+          "code": [
+            "Run `get_watch_updates` with the last stored cursor and report new watched-site changes concisely.",
+            "Keep this run read-only; do not edit project memory or spend credits.",
+            "On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated in API Access settings."
+          ]
+        }
+      ],
       "notes": [
         "Plugins are available on ChatGPT Plus, Pro, Business and Enterprise plans.",
         "Codex uses a skill when your request matches its description; you can also type $ to pick one."
@@ -281,6 +304,16 @@
           "lang": "bash",
           "code": [
             "rm -r ~/.cursor/plugins/local/{{plugin}}"
+          ]
+        }
+      ],
+      "scheduled_tasks": [
+        {
+          "text": "For scheduled background runs, use a read-only personal access token from Quiet Winners API Access settings and call only `get_watch_updates` by default:",
+          "lang": "text",
+          "code": [
+            "Call `get_watch_updates` with the last cursor, summarize material changes, and store `next_cursor`.",
+            "Never call write or credit-spending tools. On HTTP 401, alert me that the read-only token may have expired (tokens expire after up to 1 year) and needs to be regenerated."
           ]
         }
       ],
@@ -405,6 +438,17 @@
           "lang": "bash",
           "code": [
             "rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quietwinners-board"
+          ]
+        }
+      ],
+      "scheduled_tasks": [
+        {
+          "text": "When setting up a recurring Antigravity automation, use a read-only personal access token from Quiet Winners API Access settings and default only to `get_watch_updates`:",
+          "lang": "text",
+          "code": [
+            "Call Quiet Winners `get_watch_updates` using the stored cursor, report material watched-site updates, and save `next_cursor`.",
+            "Do not call memory-writing or credit-spending tools.",
+            "If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated in API Access settings."
           ]
         }
       ],
@@ -756,6 +800,17 @@
           "lang": "bash",
           "code": [
             "npx skills remove {{repo}}"
+          ]
+        }
+      ],
+      "scheduled_tasks": [
+        {
+          "text": "For headless or cron-driven agents, configure a read-only personal access token from Quiet Winners API Access settings and limit scheduled prompts to `get_watch_updates`:",
+          "lang": "text",
+          "code": [
+            "Poll Quiet Winners `get_watch_updates` with the previous cursor, summarize material updates, and save `next_cursor`.",
+            "Keep scheduled runs strictly read-only; do not call write tools or credit-spending tools.",
+            "On HTTP 401, report that the read-only personal access token may have expired (up to 1 year lifetime) and needs to be regenerated in API Access settings."
           ]
         }
       ],

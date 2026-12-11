@@ -26,6 +26,7 @@ export interface ScopeInput {
   mode?: string;
   focus?: readonly string[];
   units?: readonly string[];
+  forceRefreshQuestions?: readonly string[];
 }
 
 export interface HostCaps {
@@ -37,6 +38,7 @@ export interface PlanScope {
   mode: string | null;
   focus: string[];
   units: string[];
+  forceRefreshQuestions?: string[];
 }
 
 export interface FieldProblem {
@@ -46,6 +48,30 @@ export interface FieldProblem {
 
 const uniqueSorted = (values: readonly string[] | undefined) => [...new Set(values ?? [])].sort();
 
+export function validateForceRefreshQuestions(
+  reg: Registry,
+  questions: readonly string[] | undefined,
+  options: { allowFree?: boolean } = {},
+): FieldProblem[] {
+  const problems: FieldProblem[] = [];
+  const allowFree = options.allowFree ?? true;
+  for (const [i, id] of (questions ?? []).entries()) {
+    const q = reg.questions.get(id);
+    if (!q) {
+      problems.push({
+        path: `force_refresh_questions[${i}]`,
+        problem: `"${id}" is not a known question`,
+      });
+    } else if (!allowFree && isFreeQuestion(reg, id)) {
+      problems.push({
+        path: `force_refresh_questions[${i}]`,
+        problem: `"${id}" cannot be force-refreshed`,
+      });
+    }
+  }
+  return problems;
+}
+
 export function normalizeScope(
   reg: Registry,
   input: ScopeInput,
@@ -54,6 +80,7 @@ export function normalizeScope(
   const problems: FieldProblem[] = [];
   const focus = uniqueSorted(input.focus);
   const units = uniqueSorted(input.units);
+  const forceRefreshQuestions = uniqueSorted(input.forceRefreshQuestions);
   if (input.mode !== undefined && !isOfferedPreset(reg, input.mode)) {
     problems.push({ path: "mode", problem: `"${input.mode}" is not an available mode` });
   }
@@ -73,9 +100,18 @@ export function normalizeScope(
       problems.push({ path: `units[${i}]`, problem: "`hands_on` needs `host.browser` true" });
     }
   }
+  problems.push(...validateForceRefreshQuestions(reg, input.forceRefreshQuestions));
   if (problems.length) return { ok: false, problems };
   const mode = input.mode ?? (focus.length ? null : DEFAULT_MODE);
-  return { ok: true, scope: { mode, focus, units } };
+  return {
+    ok: true,
+    scope: {
+      mode,
+      focus,
+      units,
+      ...(forceRefreshQuestions.length ? { forceRefreshQuestions } : {}),
+    },
+  };
 }
 
 export type HandsOnStatus = "included" | "skipped_no_browser" | "not_in_scope";
@@ -132,19 +168,28 @@ export interface PlanDelta {
   reused: string[];
 }
 
+export interface PlanDeltaOptions {
+  /** Question ids that must be re-collected even when fresh findings exist. */
+  forceRefreshQuestions?: readonly string[];
+}
+
 export function planDelta(
   reg: Registry,
   scope: ScopeRequirement,
   coverage: CoverageLevel,
+  options: PlanDeltaOptions = {},
 ): PlanDelta {
+  const forceRefresh = new Set(options.forceRefreshQuestions ?? []);
   const required: Requirement = new Map();
   const reused: string[] = [];
   for (const [id, level] of scope.required) {
-    if (!reg.root.has(id) && coverage(id) >= level) reused.push(id);
+    if (!reg.root.has(id) && !forceRefresh.has(id) && coverage(id) >= level) reused.push(id);
     else required.set(id, level);
   }
   const background: Requirement = new Map();
-  for (const [id, level] of scope.background) if (coverage(id) < level) background.set(id, level);
+  for (const [id, level] of scope.background) {
+    if (forceRefresh.has(id) || coverage(id) < level) background.set(id, level);
+  }
   return { required, background, reused: sortedIds(reg, reused) };
 }
 
@@ -183,7 +228,22 @@ export interface PlanQuote {
   autoUnits: number;
   onDemandUnits: number;
   judgmentUnits: number;
+  usageUnits?: number;
+  siteScreenshots?: number;
   totalUnits: number;
+}
+
+/**
+ * Optional pricing strategy hooks injected by a host runtime to customize how
+ * data questions are quoted without embedding billing rules in the core package.
+ */
+export interface PricingStrategy {
+  /** Overrides the unit price quoted for a single auto-fetched data question. */
+  quoteAutoUnits?(reg: Registry, prices: PriceList, question: string): number;
+  /** Overrides the per-item unit price quoted for an on-demand data question. */
+  quoteOnDemandItemUnits?(reg: Registry, prices: PriceList, question: string): number;
+  /** Optional post-processing pass over auto-fetched source quotes before totals are summed. */
+  adjustAutoQuotes?(reg: Registry, prices: PriceList, quotes: AutoSourceQuote[]): void;
 }
 
 export function isFreeQuestion(reg: Registry, question: string): boolean {
@@ -210,7 +270,16 @@ export function quotePlan(
   scope: ScopeRequirement,
   delta: PlanDelta,
   prices: PriceList,
+  strategy?: PricingStrategy,
 ): PlanQuote {
+  const quoteAuto = (id: string) =>
+    strategy?.quoteAutoUnits
+      ? strategy.quoteAutoUnits(reg, prices, id)
+      : dataQuestionUnits(reg, prices, id);
+  const quoteOnDemandItem = (id: string) =>
+    strategy?.quoteOnDemandItemUnits
+      ? strategy.quoteOnDemandItemUnits(reg, prices, id)
+      : dataQuestionUnits(reg, prices, id);
   const auto: AutoSourceQuote[] = [];
   const onDemand: OnDemandQuote[] = [];
   const judgmentUnits = new Map<string, { all: Level[]; open: Level[] }>();
@@ -220,7 +289,7 @@ export function quotePlan(
     if (isAutoSource(q)) {
       auto.push({
         question: id,
-        units: open ? dataQuestionUnits(reg, prices, id) : 0,
+        units: open ? quoteAuto(id) : 0,
         reused: !open,
         background: false,
       });
@@ -230,7 +299,7 @@ export function quotePlan(
         needs: [...q.requiresParams],
         after: prerequisitesOf(reg, id),
         quoteItems: q.quoteItems ?? 1,
-        unitsPerItem: dataQuestionUnits(reg, prices, id),
+        unitsPerItem: quoteOnDemandItem(id),
       });
     } else if (q.kind === "judgment") {
       const entry = judgmentUnits.get(q.unit) ?? { all: [], open: [] };
@@ -243,12 +312,13 @@ export function quotePlan(
     if (isAutoSource(reg.questions.get(id)!)) {
       auto.push({
         question: id,
-        units: dataQuestionUnits(reg, prices, id),
+        units: quoteAuto(id),
         reused: false,
         background: true,
       });
     }
   }
+  strategy?.adjustAutoQuotes?.(reg, prices, auto);
   const judgments: JudgmentQuote[] = [...judgmentUnits].map(([unit, levels]) => {
     const reused = levels.open.length === 0;
     const level = Math.max(...(reused ? levels.all : levels.open)) as Level;

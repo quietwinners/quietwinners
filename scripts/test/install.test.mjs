@@ -84,3 +84,16 @@ test('a guide that no host produces fails the check', () => {
   assert.equal(r.status, 1);
   assert.match(r.out, /install\/old-agent\.md: no host in install\/hosts\.json produces it/);
 });
+
+test('scheduled task templates default only to get_watch_updates with read-only token and 401 expiry guidance', () => {
+  const data = JSON.parse(readFileSync(join(ROOT, 'install', 'hosts.json'), 'utf8'));
+  const withSchedules = data.hosts.filter((h) => Array.isArray(h.scheduled_tasks) && h.scheduled_tasks.length > 0);
+  assert.ok(withSchedules.length >= 4, 'expected scheduled task templates on major hosts');
+  for (const host of withSchedules) {
+    const joined = host.scheduled_tasks.map((s) => `${s.text}\n${(s.code ?? []).join('\n')}`).join('\n');
+    assert.match(joined, /get_watch_updates/, `${host.id} must call get_watch_updates`);
+    assert.doesNotMatch(joined, /lookup_site_traffic|search_playbooks/, `${host.id} must not default scheduled checks to free-quota tools`);
+    assert.match(joined, /read-only/i, `${host.id} must specify a read-only personal access token`);
+    assert.match(joined, /401/, `${host.id} must document HTTP 401 token expiry handling`);
+  }
+});

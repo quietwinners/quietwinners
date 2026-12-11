@@ -1,3 +1,4 @@
+export * from "./contextPack.js";
 export * from "./contract.js";
 export * from "./coverage.js";
 export * from "./draft.js";
@@ -12,6 +13,8 @@ export * from "./planStatus.js";
 export * from "./ports.js";
 export * from "./projects.js";
 export * from "./protocol.js";
+export * from "./providers.js";
 export * from "./registry.js";
 export * from "./rules.js";
 export * from "./schema.js";
+export * from "./watch.js";

@@ -6,7 +6,7 @@ Add the Quiet Winners MCP server to Antigravity and copy in the two skills. The 
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
 - The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
 
 ## Install
@@ -66,6 +66,16 @@ rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quie
 ## Check that it works
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
+
+## Scheduled watch checks
+
+When setting up a recurring Antigravity automation, use a read-only personal access token from Quiet Winners API Access settings and default only to `get_watch_updates`:
+
+```text
+Call Quiet Winners `get_watch_updates` using the stored cursor, report material watched-site updates, and save `next_cursor`.
+Do not call memory-writing or credit-spending tools.
+If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated in API Access settings.
+```
 
 ## Good to know
 

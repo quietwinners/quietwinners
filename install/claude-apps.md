@@ -6,7 +6,7 @@ Add the Quiet Winners marketplace to Claude to get the skills and the tools in c
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
 - The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
 - Three slash commands: qw-teardown, qw-site and qw-board.
 

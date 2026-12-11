@@ -62,11 +62,11 @@ This `plan_token` is invalid or belongs to another account; call `plan_teardown`
 
 ## PLAN_TOKEN_EXPIRED
 
-This `plan_token` has expired; call `plan_teardown` again to get a fresh quote and confirm it with the user.
+This confirmation token has expired; call `plan_teardown` or `get_watchlist` (with `preview_cost`) to get a fresh quote and confirm it with the user.
 
 ## QUOTE_CHANGED
 
-The estimated cost increased before confirmation, so no credits were charged; share the updated quote with the user and confirm with the new `plan_token`.
+The estimated cost increased before confirmation, so no credits were charged; share the updated quote with the user and confirm with the new `plan_token` or `confirm_token`.
 
 ## MAX_CREDITS_OUT_OF_RANGE
 
@@ -163,3 +163,39 @@ This project changed since `base_version` (now at `current_version` via `updated
 ## PROJECT_LIMIT_REACHED
 
 You reached the active project limit (`max_projects`) for your current tier; archive an existing project or upgrade your membership to create another.
+
+## INSUFFICIENT_SCOPE
+
+This access token lacks the required scope (`required_scope`) for write or credit-spending tools. Use an OAuth session or create a read-and-write personal access token in API Access settings.
+
+## WATCHES_NOT_AVAILABLE
+
+Watchlist monitoring is not enabled on this server right now. Check back later or run an on-demand teardown with `plan_teardown`.
+
+## WATCH_LIMIT_REACHED
+
+Your account reached its watched site limit (`active_sites` active plus `cooldown_sites` in cooldown out of `max_sites`). Stop an existing watch, wait until `next_slot_available_at`, or upgrade your plan at `plans_url`.
+
+## WATCH_SWAP_COOLDOWN
+
+All watched site slots are occupied by active watches or recently stopped sites still inside the `cooldown_days`-day swap cooldown. Add a new site after `next_slot_available_at` or resume a recently stopped site.
+
+## WATCH_LAST_UNLINK_ACTION_REQUIRED
+
+Unlinking the last project on a non-pinned watch needs an explicit choice. Ask the user to pick `on_last_unlink` `stop` or `keep_account_level`, then retry `update_watchlist`.
+
+## WATCH_QUESTION_FREQUENCY_NOT_ALLOWED
+
+This question cannot run on the requested watch schedule. Inspect `watch_detect` and `max_frequency` in the error data; `host_ai_only` questions are followed up by your own AI rather than recurring cloud schedules.
+
+## WATCH_LOCAL_PROJECT_NOT_ALLOWED
+
+Local project `project_id` cannot be linked to hosted cloud watches or feedback. Select or create a hosted project via `get_my_projects`, or manage an account-level watch without a local project id.
+
+## PAT_DAILY_LIMIT_REACHED
+
+This personal access token reached its daily credit cap (`spent_today_credits` of `daily_limit_credits` credits used). Wait until `resets_at` (00:00 UTC) or adjust the daily cap in API Access settings.
+
+## PAT_CANNOT_CREATE_PAID_WATCH
+
+Personal access tokens with a daily credit cap cannot create recurring paid watches. Confirm recurring paid monitoring on the web Watchlist page or with an uncapped authorization.

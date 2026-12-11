@@ -67,6 +67,16 @@ for (const [name, mutate, pattern] of [
   ['a data block drawn from a research question', (r) => { r.blocks['ads-panel'].needs = ['acquisition.paid_read@deep']; }, /blocks\.ads-panel: acquisition\.paid_read is not a data question/],
   ['a data block without any data question', (r) => { delete r.blocks['product-panel'].uses; }, /blocks\.product-panel: needs or uses must name at least one data question/],
   ['a condition no question uses', (r) => { r.conditions['has-website'] = 'The site has a website.'; }, /has-website is not used by any question/],
+  ['an unknown watch_detect value', (r) => { r.questions['traffic.visits'].watch_detect = 'cron'; }, /watch_detect must be one of/],
+  ['an unknown watch_pricing_basis value', (r) => { r.questions['traffic.visits'].watch_pricing_basis = 'credits'; }, /watch_pricing_basis must be one of/],
+  ['a default frequency faster than max frequency', (r) => { r.questions['traffic.visits'].watch_default_frequency = 'weekly'; }, /exceeds watch_max_frequency/],
+  ['a non-watchable question with a frequency', (r) => { r.questions['revenue.estimate'].watch_max_frequency = 'monthly'; }, /must set watch_default_frequency and watch_max_frequency to null/],
+  ['an agent question marked watchable', (r) => {
+    r.questions['pricing.plans'].watch_detect = 'public_page';
+    r.questions['pricing.plans'].watch_default_frequency = 'weekly';
+    r.questions['pricing.plans'].watch_max_frequency = 'weekly';
+    r.questions['pricing.plans'].watch_pricing_basis = 'by_price_list';
+  }, /agent questions must set watch_detect to host_ai_only/],
 ]) {
   test(`the check rejects ${name}`, () => {
     const r = check(copy(mutate));

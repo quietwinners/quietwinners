@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "levels": {
     "quick": "quick: from our data plus at most a page or two; answers the main question only",
     "deep": "deep: every sub-item answered, each with evidence checked on the original page"
@@ -58,32 +58,166 @@
     "direct-majority": "Direct visits are more than half of all visits, according to the traffic channel shares.",
     "has-directions": "Candidate directions were recorded. When directions.candidates is not applicable (the site has shut down, charges by deception or is a scam), there is nothing to check per direction."
   },
-  "root": ["admission.alive@quick", "admission.restricted@quick", "admission.identity@quick", "admission.cloak@quick"],
+  "root": [
+    "admission.alive@quick",
+    "admission.restricted@quick",
+    "admission.identity@quick",
+    "admission.cloak@quick"
+  ],
   "units": {
-    "admission": { "kind": "data", "title": "Admission and identity", "cost": "free", "ttl": "month" },
-    "timeline_data": { "kind": "data", "title": "Timeline data", "cost": "free", "ttl": "static" },
-    "traffic": { "kind": "data", "title": "Traffic", "cost": "paid-data", "ttl": "month" },
-    "search": { "kind": "data", "title": "Search footprint", "cost": "paid-data", "ttl": "month" },
-    "ads": { "kind": "data", "title": "Ad libraries", "cost": "paid-data", "ttl": "month" },
-    "store": { "kind": "data", "title": "App stores", "cost": "free", "ttl": "month" },
-    "social": { "kind": "data", "title": "Accounts and mentions", "cost": "paid-data", "ttl": "month" },
-    "team_data": { "kind": "data", "title": "Team profile", "cost": "paid-data", "ttl": "half-year" },
-    "stack": { "kind": "data", "title": "Tech stack", "cost": "free", "ttl": "month" },
-    "reviews_data": { "kind": "data", "title": "Review baseline", "cost": "paid-data", "ttl": "month" },
-    "peers": { "kind": "data", "title": "Similar sites", "cost": "free", "ttl": "month" },
-    "demand_terms": { "kind": "data", "title": "Demand keywords", "cost": "paid-data", "ttl": "month" },
-    "revenue": { "kind": "judgment", "title": "Revenue estimate", "cost": "judgment", "ttl": "derived" },
-    "engine": { "kind": "judgment", "title": "Growth engine", "cost": "judgment", "ttl": "derived" },
-    "traction": { "kind": "data", "title": "Time to traction", "cost": "free", "ttl": "month" },
-    "top_dependency": { "kind": "host-judgment", "title": "Top dependency", "cost": "host", "ttl": "derived", "method": "references/judgment.md" },
-    "build_time": { "kind": "host-judgment", "title": "Time to build", "cost": "host", "ttl": "quarter", "method": "references/judgment.md" },
-    "direction_verdict": { "kind": "host-judgment", "title": "Direction verdicts", "cost": "host", "ttl": "derived", "method": "references/judgment.md" },
-    "scores": { "kind": "host-judgment", "title": "Scorecard", "cost": "host", "ttl": "derived", "method": "references/judgment.md" },
-    "origin": { "kind": "research", "title": "Launch and early days", "cost": "host", "ttl": "static", "method": "references/origin.md" },
-    "team": { "kind": "research", "title": "Founders and team", "cost": "host", "ttl": "half-year", "method": "references/team.md" },
-    "audience": { "kind": "research", "title": "Who uses it and for what", "cost": "host", "ttl": "quarter", "method": "references/audience.md" },
-    "usage": { "kind": "research", "title": "Usage and reputation", "cost": "host", "ttl": "quarter", "method": "references/usage.md" },
-    "pricing": { "kind": "research", "title": "Pricing and plans", "cost": "host", "ttl": "quarter", "method": "references/pricing.md" },
+    "admission": {
+      "kind": "data",
+      "title": "Admission and identity",
+      "cost": "free",
+      "ttl": "month"
+    },
+    "timeline_data": {
+      "kind": "data",
+      "title": "Timeline data",
+      "cost": "free",
+      "ttl": "static"
+    },
+    "traffic": {
+      "kind": "data",
+      "title": "Traffic",
+      "cost": "paid-data",
+      "ttl": "month"
+    },
+    "search": {
+      "kind": "data",
+      "title": "Search footprint",
+      "cost": "paid-data",
+      "ttl": "month"
+    },
+    "ads": {
+      "kind": "data",
+      "title": "Ad libraries",
+      "cost": "paid-data",
+      "ttl": "month"
+    },
+    "store": {
+      "kind": "data",
+      "title": "App stores",
+      "cost": "free",
+      "ttl": "month"
+    },
+    "social": {
+      "kind": "data",
+      "title": "Accounts and mentions",
+      "cost": "paid-data",
+      "ttl": "month"
+    },
+    "team_data": {
+      "kind": "data",
+      "title": "Team profile",
+      "cost": "paid-data",
+      "ttl": "half-year"
+    },
+    "stack": {
+      "kind": "data",
+      "title": "Tech stack",
+      "cost": "free",
+      "ttl": "month"
+    },
+    "reviews_data": {
+      "kind": "data",
+      "title": "Review baseline",
+      "cost": "paid-data",
+      "ttl": "month"
+    },
+    "peers": {
+      "kind": "data",
+      "title": "Similar sites",
+      "cost": "free",
+      "ttl": "month"
+    },
+    "demand_terms": {
+      "kind": "data",
+      "title": "Demand keywords",
+      "cost": "paid-data",
+      "ttl": "month"
+    },
+    "revenue": {
+      "kind": "judgment",
+      "title": "Revenue estimate",
+      "cost": "judgment",
+      "ttl": "derived"
+    },
+    "engine": {
+      "kind": "judgment",
+      "title": "Growth engine",
+      "cost": "judgment",
+      "ttl": "derived"
+    },
+    "traction": {
+      "kind": "data",
+      "title": "Time to traction",
+      "cost": "free",
+      "ttl": "month"
+    },
+    "top_dependency": {
+      "kind": "host-judgment",
+      "title": "Top dependency",
+      "cost": "host",
+      "ttl": "derived",
+      "method": "references/judgment.md"
+    },
+    "build_time": {
+      "kind": "host-judgment",
+      "title": "Time to build",
+      "cost": "host",
+      "ttl": "quarter",
+      "method": "references/judgment.md"
+    },
+    "direction_verdict": {
+      "kind": "host-judgment",
+      "title": "Direction verdicts",
+      "cost": "host",
+      "ttl": "derived",
+      "method": "references/judgment.md"
+    },
+    "scores": {
+      "kind": "host-judgment",
+      "title": "Scorecard",
+      "cost": "host",
+      "ttl": "derived",
+      "method": "references/judgment.md"
+    },
+    "origin": {
+      "kind": "research",
+      "title": "Launch and early days",
+      "cost": "host",
+      "ttl": "static",
+      "method": "references/origin.md"
+    },
+    "team": {
+      "kind": "research",
+      "title": "Founders and team",
+      "cost": "host",
+      "ttl": "half-year",
+      "method": "references/team.md"
+    },
+    "audience": {
+      "kind": "research",
+      "title": "Who uses it and for what",
+      "cost": "host",
+      "ttl": "quarter",
+      "method": "references/audience.md"
+    },
+    "usage": {
+      "kind": "research",
+      "title": "Usage and reputation",
+      "cost": "host",
+      "ttl": "quarter",
+      "method": "references/usage.md"
+    },
+    "pricing": {
+      "kind": "research",
+      "title": "Pricing and plans",
+      "cost": "host",
+      "ttl": "quarter",
+      "method": "references/pricing.md"
+    },
     "revenue_claims": {
       "kind": "research",
       "title": "Revenue claims and payment evidence",
@@ -91,198 +225,629 @@
       "ttl": "month",
       "method": "references/revenue-claims.md"
     },
-    "acquisition": { "kind": "research", "title": "Acquisition channels", "cost": "host", "ttl": "month", "method": "references/acquisition.md" },
-    "conversion": { "kind": "research", "title": "Conversion and persuasion", "cost": "host", "ttl": "quarter", "method": "references/conversion.md" },
-    "product": { "kind": "research", "title": "Product and releases", "cost": "host", "ttl": "quarter", "method": "references/product.md" },
-    "build": { "kind": "research", "title": "Build cost", "cost": "host", "ttl": "quarter", "method": "references/build.md" },
-    "rivals": { "kind": "research", "title": "Rivals and alternatives", "cost": "host", "ttl": "quarter", "method": "references/rivals.md" },
-    "category": { "kind": "research", "title": "Category and timing", "cost": "host", "ttl": "year", "method": "references/category.md" },
-    "deps": { "kind": "research", "title": "Dependencies and platform rules", "cost": "host", "ttl": "half-year", "method": "references/deps.md" },
-    "directions": { "kind": "research", "title": "Entry directions", "cost": "host", "ttl": "quarter", "method": "references/directions.md" },
-    "hands_on": { "kind": "hands-on", "title": "Hands-on test", "cost": "host", "ttl": "quarter", "requires": "browser", "method": "references/hands-on.md" }
+    "acquisition": {
+      "kind": "research",
+      "title": "Acquisition channels",
+      "cost": "host",
+      "ttl": "month",
+      "method": "references/acquisition.md"
+    },
+    "conversion": {
+      "kind": "research",
+      "title": "Conversion and persuasion",
+      "cost": "host",
+      "ttl": "quarter",
+      "method": "references/conversion.md"
+    },
+    "product": {
+      "kind": "research",
+      "title": "Product and releases",
+      "cost": "host",
+      "ttl": "quarter",
+      "method": "references/product.md"
+    },
+    "build": {
+      "kind": "research",
+      "title": "Build cost",
+      "cost": "host",
+      "ttl": "quarter",
+      "method": "references/build.md"
+    },
+    "rivals": {
+      "kind": "research",
+      "title": "Rivals and alternatives",
+      "cost": "host",
+      "ttl": "quarter",
+      "method": "references/rivals.md"
+    },
+    "category": {
+      "kind": "research",
+      "title": "Category and timing",
+      "cost": "host",
+      "ttl": "year",
+      "method": "references/category.md"
+    },
+    "deps": {
+      "kind": "research",
+      "title": "Dependencies and platform rules",
+      "cost": "host",
+      "ttl": "half-year",
+      "method": "references/deps.md"
+    },
+    "directions": {
+      "kind": "research",
+      "title": "Entry directions",
+      "cost": "host",
+      "ttl": "quarter",
+      "method": "references/directions.md"
+    },
+    "hands_on": {
+      "kind": "hands-on",
+      "title": "Hands-on test",
+      "cost": "host",
+      "ttl": "quarter",
+      "requires": "browser",
+      "method": "references/hands-on.md"
+    }
   },
   "questions": {
     "admission.alive": {
       "title": "Is the site reachable (down only after two failed checks in a row)",
       "answer": "enum",
       "fetch_mode": "auto_on_confirm",
-      "format": { "values": ["reachable", "unreachable"] }
+      "format": {
+        "values": [
+          "reachable",
+          "unreachable"
+        ]
+      },
+      "watch_detect": "public_page",
+      "watch_default_frequency": "weekly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "free"
     },
     "admission.restricted": {
       "title": "Is the site restricted or out of scope, such as a private individual's site",
       "answer": "enum",
       "fetch_mode": "auto_on_confirm",
-      "format": { "values": ["in_scope", "restricted", "out_of_scope"] }
+      "format": {
+        "values": [
+          "in_scope",
+          "restricted",
+          "out_of_scope"
+        ]
+      },
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
-    "admission.identity": { "title": "Canonical host, one-line summary, category and operator hints", "answer": "text", "fetch_mode": "auto_on_confirm" },
+    "admission.identity": {
+      "title": "Canonical host, one-line summary, category and operator hints",
+      "answer": "text",
+      "fetch_mode": "auto_on_confirm",
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
+    },
     "admission.cloak": {
       "title": "Does the site show crawlers different content than people",
       "answer": "enum",
       "fetch_mode": "auto_on_confirm",
-      "format": { "values": ["not_cloaked", "cloaked"] }
+      "format": {
+        "values": [
+          "not_cloaked",
+          "cloaked"
+        ]
+      },
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
-    "timeline_data.registered": { "title": "Domain registration date, from the registry record only", "answer": "date", "fetch_mode": "auto_on_confirm" },
-    "timeline_data.first_seen": { "title": "First archive snapshot and first certificate", "answer": "date", "fetch_mode": "auto_on_confirm" },
+    "timeline_data.registered": {
+      "title": "Domain registration date, from the registry record only",
+      "answer": "date",
+      "fetch_mode": "auto_on_confirm",
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
+    },
+    "timeline_data.first_seen": {
+      "title": "First archive snapshot and first certificate",
+      "answer": "date",
+      "fetch_mode": "auto_on_confirm",
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
+    },
     "timeline_data.first_mentions": {
       "title": "First mentions on Hacker News, Product Hunt and Reddit",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "format": { "item": { "platform": { "enum": ["hacker_news", "product_hunt", "reddit"] }, "date": "date", "url": "url" } }
+      "format": {
+        "item": {
+          "platform": {
+            "enum": [
+              "hacker_news",
+              "product_hunt",
+              "reddit"
+            ]
+          },
+          "date": "date",
+          "url": "url"
+        }
+      },
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "traffic.visits": {
       "title": "Monthly visits and trend",
       "answer": "number-range",
       "fetch_mode": "auto_on_confirm",
-      "format": { "unit": "visits_per_month" }
+      "format": {
+        "unit": "visits_per_month"
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "monthly",
+      "watch_pricing_basis": "by_price_list"
     },
     "traffic.channels": {
       "title": "Traffic channel mix",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "format": { "item": { "channel": "text", "share": "number" } }
+      "format": {
+        "item": {
+          "channel": "text",
+          "share": "number"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "monthly",
+      "watch_pricing_basis": "by_price_list"
     },
     "traffic.geo_device": {
       "title": "Geography and devices",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "format": { "item": { "kind": { "enum": ["country", "device"] }, "name": "text", "share": "number" } }
+      "format": {
+        "item": {
+          "kind": {
+            "enum": [
+              "country",
+              "device"
+            ]
+          },
+          "name": "text",
+          "share": "number"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "monthly",
+      "watch_pricing_basis": "by_price_list"
     },
     "traffic.rivals": {
       "title": "Monthly visits of each rival",
       "answer": "number-range",
       "param": "rival",
       "fetch_mode": "on_demand",
-      "requires_params": ["host"],
+      "requires_params": [
+        "host"
+      ],
       "quote_items": 5,
       "max_items": 15,
-      "param_count": { "min": 1, "max": 5},
-      "format": { "unit": "visits_per_month" }
+      "param_count": {
+        "min": 1,
+        "max": 5
+      },
+      "format": {
+        "unit": "visits_per_month"
+      },
+      "watch_detect": "on_demand_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "monthly",
+      "watch_pricing_basis": "by_price_list"
     },
     "search.overview": {
       "title": "Organic search overview, top keywords and branded share",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "format": { "item": { "keyword": "text", "branded": "boolean", "position": "integer", "url": "url" } }
+      "format": {
+        "item": {
+          "keyword": "text",
+          "branded": "boolean",
+          "position": "integer",
+          "url": "url"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "biweekly",
+      "watch_pricing_basis": "by_price_list"
     },
     "search.rankings": {
       "title": "Exact rankings for key terms",
       "answer": "list",
       "fetch_mode": "on_demand",
-      "requires_params": ["keyword", "country", "language"],
+      "requires_params": [
+        "keyword",
+        "country",
+        "language"
+      ],
       "quote_items": 10,
       "max_items": 15,
-      "format": { "item": { "keyword": "text", "country": "text", "language": "text", "position": "integer", "url": "url" } }
+      "format": {
+        "item": {
+          "keyword": "text",
+          "country": "text",
+          "language": "text",
+          "position": "integer",
+          "url": "url"
+        }
+      },
+      "watch_detect": "on_demand_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "by_price_list"
     },
     "search.clusters": {
       "title": "Programmatic page clusters",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "format": { "item": { "pattern": "text", "pages": "integer", "sample_url": "url" } }
+      "format": {
+        "item": {
+          "pattern": "text",
+          "pages": "integer",
+          "sample_url": "url"
+        }
+      },
+      "watch_detect": "public_page",
+      "watch_default_frequency": "weekly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "free"
     },
-    "search.backlinks": { "title": "Backlinks", "answer": "list", "fetch_mode": "auto_on_confirm", "format": { "item": { "source": "host", "url": "url" } }},
+    "search.backlinks": {
+      "title": "Backlinks",
+      "answer": "list",
+      "fetch_mode": "auto_on_confirm",
+      "format": {
+        "item": {
+          "source": "host",
+          "url": "url"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "biweekly",
+      "watch_pricing_basis": "by_price_list"
+    },
     "ads.libraries": {
       "title": "Ads by advertiser: active, stopped and time windows",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "override_params": ["name", "url"],
-      "format": { "item": { "platform": "text", "status": { "enum": ["active", "stopped"] }, "first_seen": "date", "last_seen": "date" } }
+      "override_params": [
+        "name",
+        "url"
+      ],
+      "format": {
+        "item": {
+          "platform": "text",
+          "status": {
+            "enum": [
+              "active",
+              "stopped"
+            ]
+          },
+          "first_seen": "date",
+          "last_seen": "date"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "by_price_list"
     },
     "store.metrics": {
       "title": "Ratings, reviews, downloads and star distribution",
       "answer": "list",
       "when": "has-app",
       "fetch_mode": "auto_on_confirm",
-      "override_params": ["url"],
-      "format": { "item": { "store": { "enum": ["app_store", "google_play"] }, "rating": "number", "ratings": "integer", "downloads": "text" } }
+      "override_params": [
+        "url"
+      ],
+      "format": {
+        "item": {
+          "store": {
+            "enum": [
+              "app_store",
+              "google_play"
+            ]
+          },
+          "rating": "number",
+          "ratings": "integer",
+          "downloads": "text"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "free"
     },
     "store.pricing": {
       "title": "Store prices and in-app purchases",
       "answer": "list",
       "when": "has-app",
       "fetch_mode": "auto_on_confirm",
-      "override_params": ["url"],
-      "format": { "item": { "store": { "enum": ["app_store", "google_play"] }, "name": "text", "price": "number", "currency": "text" } }
+      "override_params": [
+        "url"
+      ],
+      "format": {
+        "item": {
+          "store": {
+            "enum": [
+              "app_store",
+              "google_play"
+            ]
+          },
+          "name": "text",
+          "price": "number",
+          "currency": "text"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "free"
     },
     "store.versions": {
       "title": "Version history",
       "answer": "list",
       "when": "has-app",
       "fetch_mode": "auto_on_confirm",
-      "override_params": ["url"],
-      "format": { "item": { "store": { "enum": ["app_store", "google_play"] }, "version": "text", "date": "date" } }
+      "override_params": [
+        "url"
+      ],
+      "format": {
+        "item": {
+          "store": {
+            "enum": [
+              "app_store",
+              "google_play"
+            ]
+          },
+          "version": "text",
+          "date": "date"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "free"
     },
     "social.company_accounts": {
       "title": "Company social accounts and follower counts",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "override_params": ["url"],
-      "format": { "item": { "platform": "text", "url": "url", "followers": "integer" } }
+      "override_params": [
+        "url"
+      ],
+      "format": {
+        "item": {
+          "platform": "text",
+          "url": "url",
+          "followers": "integer"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "by_price_list"
     },
     "social.founder_accounts": {
       "title": "Founder social accounts and follower counts",
       "answer": "list",
       "fetch_mode": "on_demand",
-      "requires_params": ["name", "url"],
+      "requires_params": [
+        "name",
+        "url"
+      ],
       "quote_items": 2,
       "max_items": 6,
-      "format": { "item": { "name": "text", "platform": "text", "url": "url", "followers": "integer" } }
+      "format": {
+        "item": {
+          "name": "text",
+          "platform": "text",
+          "url": "url",
+          "followers": "integer"
+        }
+      },
+      "watch_detect": "on_demand_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "by_price_list"
     },
     "social.mentions": {
       "title": "Mentions and quotes",
       "answer": "list",
       "fetch_mode": "on_demand",
-      "requires_params": ["query", "platform", "since"],
+      "requires_params": [
+        "query",
+        "platform",
+        "since"
+      ],
       "quote_items": 2,
       "max_items": 6,
-      "format": { "item": { "platform": { "enum": ["reddit", "x"] }, "url": "url", "date": "date", "text": "text" } }
+      "format": {
+        "item": {
+          "platform": {
+            "enum": [
+              "reddit",
+              "x"
+            ]
+          },
+          "url": "url",
+          "date": "date",
+          "text": "text"
+        }
+      },
+      "watch_detect": "on_demand_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "by_price_list"
     },
     "team_data.headcount": {
       "title": "Company page headcount (not the number of employees)",
       "answer": "number-range",
       "fetch_mode": "auto_on_confirm",
-      "override_params": ["url"],
-      "format": { "unit": "people" }
+      "override_params": [
+        "url"
+      ],
+      "format": {
+        "unit": "people"
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "biweekly",
+      "watch_pricing_basis": "by_price_list"
     },
     "team_data.distribution": {
       "title": "Roles, locations and join years",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "override_params": ["url"],
-      "format": { "item": { "kind": { "enum": ["role", "location", "join_year"] }, "name": "text", "count": "integer" } }
+      "override_params": [
+        "url"
+      ],
+      "format": {
+        "item": {
+          "kind": {
+            "enum": [
+              "role",
+              "location",
+              "join_year"
+            ]
+          },
+          "name": "text",
+          "count": "integer"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "biweekly",
+      "watch_pricing_basis": "by_price_list"
     },
     "stack.fingerprint": {
       "title": "Front-end framework, CMS, payments, analytics and ad tags, CDN",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "format": { "item": { "category": "text", "name": "text" } }
+      "format": {
+        "item": {
+          "category": "text",
+          "name": "text"
+        }
+      },
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "reviews_data.ratings": {
       "title": "Third-party review ratings and counts",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "override_params": ["url"],
-      "format": { "item": { "site": "host", "rating": "number", "reviews": "integer", "url": "url" } }
+      "override_params": [
+        "url"
+      ],
+      "format": {
+        "item": {
+          "site": "host",
+          "rating": "number",
+          "reviews": "integer",
+          "url": "url"
+        }
+      },
+      "watch_detect": "auto_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "by_price_list"
     },
     "peers.similar": {
       "title": "Similar sites in our index",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
-      "format": { "item": { "site": "host", "reason": "text" } }
+      "format": {
+        "item": {
+          "site": "host",
+          "reason": "text"
+        }
+      },
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "demand_terms.volume": {
       "title": "Search volume and trend of the category's demand keywords",
       "answer": "list",
       "fetch_mode": "on_demand",
-      "requires_params": ["keyword", "country", "language"],
+      "requires_params": [
+        "keyword",
+        "country",
+        "language"
+      ],
       "quote_items": 10,
       "max_items": 15,
       "format": {
-        "item": { "keyword": "text", "country": "text", "language": "text", "volume": "integer", "trend": { "enum": ["growing", "stable", "declining"] } }
-      }
+        "item": {
+          "keyword": "text",
+          "country": "text",
+          "language": "text",
+          "volume": "integer",
+          "trend": {
+            "enum": [
+              "growing",
+              "stable",
+              "declining"
+            ]
+          }
+        }
+      },
+      "watch_detect": "on_demand_data",
+      "watch_default_frequency": "monthly",
+      "watch_max_frequency": "weekly",
+      "watch_pricing_basis": "by_price_list"
     },
-    "revenue.estimate": { "title": "Model estimate for each revenue line", "answer": "money-range" },
-    "revenue.fact": { "title": "Headline revenue: amount, period and how far it is verified", "answer": "money-range" },
-    "engine.primary": { "title": "Primary growth engine and when it was last shown to work", "answer": "text" },
+    "revenue.estimate": {
+      "title": "Model estimate for each revenue line",
+      "answer": "money-range",
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
+    },
+    "revenue.fact": {
+      "title": "Headline revenue: amount, period and how far it is verified",
+      "answer": "money-range",
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
+    },
+    "engine.primary": {
+      "title": "Primary growth engine and when it was last shown to work",
+      "answer": "text",
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
+    },
     "engine.site_type": {
       "title": "Site type and playbook",
       "answer": "enum",
@@ -307,302 +872,941 @@
           "media_news",
           "adult"
         ]
-      }
+      },
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "traction.time": {
       "title": "Time from launch to clear traction, estimated from the traffic history, registration date and first archive snapshot",
       "answer": "duration",
-      "fetch_mode": "derived"
+      "fetch_mode": "derived",
+      "watch_detect": "not_watchable",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "top_dependency.fact": {
       "title": "The dependency with the biggest impact on the business, and how exposed it is",
       "answer": "text",
       "sub_items": [
-        { "id": "target", "title": "The dependency with the biggest impact on the business" },
-        { "id": "kind", "title": "Its kind: search, social_platform, app_store, marketplace, paid_ads, ai_model, partner, key_person, other" },
-        { "id": "exposure", "title": "How exposed the business is, stated as a fact such as a share of traffic" }
+        {
+          "id": "target",
+          "title": "The dependency with the biggest impact on the business"
+        },
+        {
+          "id": "kind",
+          "title": "Its kind: search, social_platform, app_store, marketplace, paid_ads, ai_model, partner, key_person, other"
+        },
+        {
+          "id": "exposure",
+          "title": "How exposed the business is, stated as a fact such as a share of traffic"
+        }
       ],
-      "sources": ["our_data", "platform_policies"]
+      "sources": [
+        "our_data",
+        "platform_policies"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "build_time.estimate": {
       "title": "Steps, time and cost for one person with an AI coding assistant to ship a first paid version",
       "answer": "text",
       "sub_items": [
-        { "id": "steps", "title": "The steps to a first paid version" },
-        { "id": "time", "title": "The time it takes one person with an AI coding assistant" },
-        { "id": "cost", "title": "The money it costs, including accounts and licenses" }
+        {
+          "id": "steps",
+          "title": "The steps to a first paid version"
+        },
+        {
+          "id": "time",
+          "title": "The time it takes one person with an AI coding assistant"
+        },
+        {
+          "id": "cost",
+          "title": "The money it costs, including accounts and licenses"
+        }
       ],
-      "sources": ["our_data"]
+      "sources": [
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "direction_verdict.verdict": {
       "title": "Verdict for each candidate direction",
       "answer": "enum",
       "param": "direction",
-      "levels": ["deep"],
-      "param_count": { "min": 3},
+      "levels": [
+        "deep"
+      ],
+      "param_count": {
+        "min": 3
+      },
       "when": "has-directions",
-      "format": { "values": ["open", "taken", "insufficient"] },
-      "sub_items": [{"id": "basis", "title": "Why the direction is open, taken or not supported by enough evidence, from the three checks"}],
-      "sources": ["our_data"]
+      "format": {
+        "values": [
+          "open",
+          "taken",
+          "insufficient"
+        ]
+      },
+      "sub_items": [
+        {
+          "id": "basis",
+          "title": "Why the direction is open, taken or not supported by enough evidence, from the three checks"
+        }
+      ],
+      "sources": [
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "scores.demand": {
       "title": "Demand validation score",
       "answer": "enum",
-      "format": { "values": [1, 2, 3, 4, 5, "undetermined"] },
-      "sub_items": [{"id": "basis", "title": "The reasons for the score, taken from recorded answers"}],
-      "sources": ["our_data"]
+      "format": {
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          "undetermined"
+        ]
+      },
+      "sub_items": [
+        {
+          "id": "basis",
+          "title": "The reasons for the score, taken from recorded answers"
+        }
+      ],
+      "sources": [
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "scores.growth": {
       "title": "Growth validation score",
       "answer": "enum",
-      "format": { "values": [1, 2, 3, 4, 5, "undetermined"] },
-      "sub_items": [{"id": "basis", "title": "The reasons for the score, taken from recorded answers"}],
-      "sources": ["our_data"]
+      "format": {
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          "undetermined"
+        ]
+      },
+      "sub_items": [
+        {
+          "id": "basis",
+          "title": "The reasons for the score, taken from recorded answers"
+        }
+      ],
+      "sources": [
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "scores.entry": {
       "title": "Room to enter score",
       "answer": "enum",
-      "format": { "values": [1, 2, 3, 4, 5, "undetermined"] },
-      "sub_items": [{"id": "basis", "title": "The reasons for the score, taken from recorded answers"}],
-      "sources": ["our_data"]
+      "format": {
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          "undetermined"
+        ]
+      },
+      "sub_items": [
+        {
+          "id": "basis",
+          "title": "The reasons for the score, taken from recorded answers"
+        }
+      ],
+      "sources": [
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "scores.playbook": {
       "title": "Playbook learnability score",
       "answer": "enum",
-      "format": { "values": [1, 2, 3, 4, 5, "undetermined", "not_applicable"] },
-      "sub_items": [{"id": "basis", "title": "The reasons for the score, taken from recorded answers"}],
-      "sources": ["our_data"]
+      "format": {
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          "undetermined",
+          "not_applicable"
+        ]
+      },
+      "sub_items": [
+        {
+          "id": "basis",
+          "title": "The reasons for the score, taken from recorded answers"
+        }
+      ],
+      "sources": [
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "scores.build": {
       "title": "Ease of building score",
       "answer": "enum",
-      "format": { "values": [1, 2, 3, 4, 5, "undetermined"] },
-      "sub_items": [{"id": "basis", "title": "The reasons for the score, taken from recorded answers"}],
-      "sources": ["our_data"]
+      "format": {
+        "values": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          "undetermined"
+        ]
+      },
+      "sub_items": [
+        {
+          "id": "basis",
+          "title": "The reasons for the score, taken from recorded answers"
+        }
+      ],
+      "sources": [
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "origin.launch": {
       "title": "Launch date",
       "answer": "date",
-      "format": { "precision": "day" },
+      "format": {
+        "precision": "day"
+      },
       "sub_items": [
-        { "id": "first_public", "title": "When the product first became publicly usable" },
-        { "id": "dating", "title": "Which record dates it: a launch post, an archive snapshot, the registration or a first mention" }
+        {
+          "id": "first_public",
+          "title": "When the product first became publicly usable"
+        },
+        {
+          "id": "dating",
+          "title": "Which record dates it: a launch post, an archive snapshot, the registration or a first mention"
+        }
       ],
-      "sources": ["own_site", "launch_platforms", "web_archive", "news"]
+      "sources": [
+        "own_site",
+        "launch_platforms",
+        "web_archive",
+        "news"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "origin.cold_start": {
       "title": "Cold start: where it first launched and how it was received",
       "answer": "text",
       "sub_items": [
-        { "id": "first_channel", "title": "Where it first launched or was first shared" },
-        { "id": "reception", "title": "How it was received: votes, comments, sign-ups or press" },
-        { "id": "early_users", "title": "Who the first users were and how they found it" }
+        {
+          "id": "first_channel",
+          "title": "Where it first launched or was first shared"
+        },
+        {
+          "id": "reception",
+          "title": "How it was received: votes, comments, sign-ups or press"
+        },
+        {
+          "id": "early_users",
+          "title": "Who the first users were and how they found it"
+        }
       ],
-      "sources": ["launch_platforms", "community", "founder_accounts", "news"]
+      "sources": [
+        "launch_platforms",
+        "community",
+        "founder_accounts",
+        "news"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "origin.pivots": {
       "title": "Pivots: new audience, new business model, new owner",
       "answer": "list",
       "ttl": "quarter",
-      "format": { "item": { "date": "date", "kind": { "enum": ["audience", "business_model", "owner", "product"] }, "change": "text" } },
+      "format": {
+        "item": {
+          "date": "date",
+          "kind": {
+            "enum": [
+              "audience",
+              "business_model",
+              "owner",
+              "product"
+            ]
+          },
+          "change": "text"
+        }
+      },
       "sub_items": [
-        { "id": "events", "title": "Each change of audience, business model, product or owner, with its date" },
-        { "id": "effect", "title": "Whether traffic or users changed after each one" }
+        {
+          "id": "events",
+          "title": "Each change of audience, business model, product or owner, with its date"
+        },
+        {
+          "id": "effect",
+          "title": "Whether traffic or users changed after each one"
+        }
       ],
-      "sources": ["own_site", "web_archive", "news", "founder_accounts"]
+      "sources": [
+        "own_site",
+        "web_archive",
+        "news",
+        "founder_accounts"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "origin.migration": {
       "title": "Whether traffic came from an old domain or legacy momentum (only when in doubt)",
       "answer": "enum",
-      "levels": ["deep"],
-      "format": { "values": ["none", "old_domain", "legacy_momentum", "unclear"] },
-      "sub_items": [
-        { "id": "signals", "title": "Signals of an old domain or an earlier audience: redirects, a rebrand or a prior product" },
-        { "id": "curve", "title": "Whether the traffic curve starts before the current product launched" }
+      "levels": [
+        "deep"
       ],
-      "sources": ["web_archive", "news", "own_site", "our_data"]
+      "format": {
+        "values": [
+          "none",
+          "old_domain",
+          "legacy_momentum",
+          "unclear"
+        ]
+      },
+      "sub_items": [
+        {
+          "id": "signals",
+          "title": "Signals of an old domain or an earlier audience: redirects, a rebrand or a prior product"
+        },
+        {
+          "id": "curve",
+          "title": "Whether the traffic curve starts before the current product launched"
+        }
+      ],
+      "sources": [
+        "web_archive",
+        "news",
+        "own_site",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "team.founders": {
       "title": "Who the founders are, with a public link for each, and what they did before",
       "answer": "list",
-      "format": { "item": { "name": "text", "role": "text", "url": "url", "background": "text" } },
+      "format": {
+        "item": {
+          "name": "text",
+          "role": "text",
+          "url": "url",
+          "background": "text"
+        }
+      },
       "sub_items": [
-        { "id": "who", "title": "Each founder's name, role and a public profile" },
-        { "id": "track_record", "title": "What each founder built or did before" }
+        {
+          "id": "who",
+          "title": "Each founder's name, role and a public profile"
+        },
+        {
+          "id": "track_record",
+          "title": "What each founder built or did before"
+        }
       ],
-      "sources": ["own_site", "founder_accounts", "news", "company_records"]
+      "sources": [
+        "own_site",
+        "founder_accounts",
+        "news",
+        "company_records"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "team.channels": {
       "title": "The founders' existing audience and channels",
       "answer": "list",
-      "format": { "item": { "founder": "text", "channel": "text", "url": "url", "audience": "text" } },
+      "format": {
+        "item": {
+          "founder": "text",
+          "channel": "text",
+          "url": "url",
+          "audience": "text"
+        }
+      },
       "sub_items": [
-        { "id": "accounts", "title": "The founders' personal accounts and follower counts" },
-        { "id": "other_audience", "title": "Newsletters, community roles, industry networks and users of earlier products" }
+        {
+          "id": "accounts",
+          "title": "The founders' personal accounts and follower counts"
+        },
+        {
+          "id": "other_audience",
+          "title": "Newsletters, community roles, industry networks and users of earlier products"
+        }
       ],
-      "sources": ["founder_accounts", "community"]
+      "sources": [
+        "founder_accounts",
+        "community"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "team.funding": {
       "title": "Funding record, and whether it matches the site's own claims",
       "answer": "text",
       "sub_items": [
-        { "id": "record", "title": "Rounds, amounts and investors on record" },
-        { "id": "claims_match", "title": "Whether the record matches what the site says about itself" }
+        {
+          "id": "record",
+          "title": "Rounds, amounts and investors on record"
+        },
+        {
+          "id": "claims_match",
+          "title": "Whether the record matches what the site says about itself"
+        }
       ],
-      "sources": ["company_records", "news", "own_site"]
+      "sources": [
+        "company_records",
+        "news",
+        "own_site"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "team.hiring": {
       "title": "Open roles on the careers page",
       "answer": "list",
       "ttl": "quarter",
-      "format": { "item": { "role": "text", "location": "text", "posted": "date" } },
-      "sub_items": [{"id": "roles", "title": "Open roles and what they show about priorities"}],
-      "sources": ["job_posts"]
+      "format": {
+        "item": {
+          "role": "text",
+          "location": "text",
+          "posted": "date"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "roles",
+          "title": "Open roles and what they show about priorities"
+        }
+      ],
+      "sources": [
+        "job_posts"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "team.shape": {
       "title": "Team makeup, outsourcing and partners, and whether it can sustain the product and growth pace",
       "answer": "text",
       "sub_items": [
-        { "id": "makeup", "title": "Team makeup: roles, locations, outsourcing and partners" },
-        { "id": "capacity", "title": "Whether this team can sustain the product and its growth pace" }
+        {
+          "id": "makeup",
+          "title": "Team makeup: roles, locations, outsourcing and partners"
+        },
+        {
+          "id": "capacity",
+          "title": "Whether this team can sustain the product and its growth pace"
+        }
       ],
-      "sources": ["our_data", "job_posts", "founder_accounts"]
+      "sources": [
+        "our_data",
+        "job_posts",
+        "founder_accounts"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "team.unfair_edge": {
       "title": "Whether a newcomer can get the conditions this playbook relies on",
       "answer": "text",
       "sub_items": [
-        { "id": "conditions", "title": "The conditions the playbook relies on: an audience, a network, capital, licenses or data" },
-        { "id": "access", "title": "Whether a newcomer can get each of them" }
+        {
+          "id": "conditions",
+          "title": "The conditions the playbook relies on: an audience, a network, capital, licenses or data"
+        },
+        {
+          "id": "access",
+          "title": "Whether a newcomer can get each of them"
+        }
       ],
-      "sources": ["founder_accounts", "our_data"]
+      "sources": [
+        "founder_accounts",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "audience.job": {
       "title": "Situation, trigger and the job to be done",
       "answer": "text",
-      "sub_items": [{"id": "trigger", "title": "The situation and trigger that send people to it"}, {"id": "job", "title": "The job people want done"}],
-      "sources": ["own_site", "community", "review_sites"]
+      "sub_items": [
+        {
+          "id": "trigger",
+          "title": "The situation and trigger that send people to it"
+        },
+        {
+          "id": "job",
+          "title": "The job people want done"
+        }
+      ],
+      "sources": [
+        "own_site",
+        "community",
+        "review_sites"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "audience.replaced": {
       "title": "What it replaced",
       "answer": "list",
-      "format": { "item": { "name": "text", "kind": { "enum": ["manual_work", "older_tool", "rival", "not_done"] } }},
-      "sub_items": [{"id": "before", "title": "What people did before: manual work, an older tool, a rival, or nothing"}],
-      "sources": ["community", "review_sites", "own_site"]
+      "format": {
+        "item": {
+          "name": "text",
+          "kind": {
+            "enum": [
+              "manual_work",
+              "older_tool",
+              "rival",
+              "not_done"
+            ]
+          }
+        }
+      },
+      "sub_items": [
+        {
+          "id": "before",
+          "title": "What people did before: manual work, an older tool, a rival, or nothing"
+        }
+      ],
+      "sources": [
+        "community",
+        "review_sites",
+        "own_site"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "audience.motive": {
       "title": "Why people pay",
       "answer": "enum",
-      "format": { "values": ["save_time", "make_money", "save_money", "reduce_risk", "compliance", "entertainment", "identity"] },
-      "sub_items": [{"id": "evidence", "title": "Why people pay, in users' own words"}],
-      "sources": ["community", "review_sites", "own_site"]
+      "format": {
+        "values": [
+          "save_time",
+          "make_money",
+          "save_money",
+          "reduce_risk",
+          "compliance",
+          "entertainment",
+          "identity"
+        ]
+      },
+      "sub_items": [
+        {
+          "id": "evidence",
+          "title": "Why people pay, in users' own words"
+        }
+      ],
+      "sources": [
+        "community",
+        "review_sites",
+        "own_site"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "audience.claimed_vs_actual": {
       "title": "How claimed use and users differ from actual use and users",
       "answer": "text",
-      "levels": ["deep"],
-      "sub_items": [
-        { "id": "claimed", "title": "Who and what the site says it is for" },
-        { "id": "actual", "title": "Who actually uses it and for what, from reviewers, communities, geography and ad targeting" },
-        { "id": "gap", "title": "Where the two differ" }
+      "levels": [
+        "deep"
       ],
-      "sources": ["own_site", "community", "review_sites", "our_data"]
+      "sub_items": [
+        {
+          "id": "claimed",
+          "title": "Who and what the site says it is for"
+        },
+        {
+          "id": "actual",
+          "title": "Who actually uses it and for what, from reviewers, communities, geography and ad targeting"
+        },
+        {
+          "id": "gap",
+          "title": "Where the two differ"
+        }
+      ],
+      "sources": [
+        "own_site",
+        "community",
+        "review_sites",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "audience.payer": {
       "title": "Who pays: business or individual, and whether users and buyers are the same people",
       "answer": "enum",
-      "format": { "values": ["b2b", "b2c", "both"] },
+      "format": {
+        "values": [
+          "b2b",
+          "b2c",
+          "both"
+        ]
+      },
       "sub_items": [
-        { "id": "segment", "title": "Who pays, and the main kind of customer" },
-        { "id": "user_vs_buyer", "title": "Whether the people who use it are the people who pay, and who decides" }
+        {
+          "id": "segment",
+          "title": "Who pays, and the main kind of customer"
+        },
+        {
+          "id": "user_vs_buyer",
+          "title": "Whether the people who use it are the people who pay, and who decides"
+        }
       ],
-      "sources": ["pricing_page", "own_site", "community"]
+      "sources": [
+        "pricing_page",
+        "own_site",
+        "community"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "usage.evidence": {
       "title": "Evidence that real people use it",
       "answer": "text",
       "sub_items": [
-        { "id": "real_use", "title": "Evidence that real people use it: reviews, posts, counts or case studies" },
-        { "id": "scale", "title": "Signals of scale, and whether each is self-reported" }
+        {
+          "id": "real_use",
+          "title": "Evidence that real people use it: reviews, posts, counts or case studies"
+        },
+        {
+          "id": "scale",
+          "title": "Signals of scale, and whether each is self-reported"
+        }
       ],
-      "sources": ["community", "review_sites", "app_store", "our_data"]
+      "sources": [
+        "community",
+        "review_sites",
+        "app_store",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "usage.voices": {
       "title": "User voice: praise, complaints and reasons to cancel",
       "answer": "list",
-      "format": { "item": { "kind": { "enum": ["praise", "complaint", "cancel_reason"] }, "summary": "text" } },
+      "format": {
+        "item": {
+          "kind": {
+            "enum": [
+              "praise",
+              "complaint",
+              "cancel_reason"
+            ]
+          },
+          "summary": "text"
+        }
+      },
       "sub_items": [
-        { "id": "praise", "title": "What users praise" },
-        { "id": "complaints", "title": "What users complain about" },
-        { "id": "cancel_reasons", "title": "Why users cancel or leave" }
+        {
+          "id": "praise",
+          "title": "What users praise"
+        },
+        {
+          "id": "complaints",
+          "title": "What users complain about"
+        },
+        {
+          "id": "cancel_reasons",
+          "title": "Why users cancel or leave"
+        }
       ],
-      "sources": ["community", "review_sites", "app_store"]
+      "sources": [
+        "community",
+        "review_sites",
+        "app_store"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "usage.retention_mechanism": {
       "title": "Retention mechanisms",
       "answer": "list",
-      "format": { "item": { "mechanism": "text" } },
-      "sub_items": [{"id": "mechanisms", "title": "Mechanisms that keep users: accumulated data or credits, workflow embedding, cancellation friction"}],
-      "sources": ["own_site", "pricing_page", "community"]
+      "format": {
+        "item": {
+          "mechanism": "text"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "mechanisms",
+          "title": "Mechanisms that keep users: accumulated data or credits, workflow embedding, cancellation friction"
+        }
+      ],
+      "sources": [
+        "own_site",
+        "pricing_page",
+        "community"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "usage.retention_outcome": {
       "title": "Retention outcomes (often not found)",
       "answer": "text",
-      "levels": ["deep"],
-      "sub_items": [{"id": "outcomes", "title": "Evidence of return visits, use across billing periods or repeat purchases"}],
-      "sources": ["community", "review_sites", "our_data"]
+      "levels": [
+        "deep"
+      ],
+      "sub_items": [
+        {
+          "id": "outcomes",
+          "title": "Evidence of return visits, use across billing periods or repeat purchases"
+        }
+      ],
+      "sources": [
+        "community",
+        "review_sites",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "usage.persistence": {
       "title": "One-off or recurring demand",
       "answer": "enum",
-      "format": { "values": ["one_off", "recurring", "mixed"] },
-      "sub_items": [{"id": "pattern", "title": "Whether each user needs it again, or new users keep needing it"}],
-      "sources": ["community", "review_sites"]
+      "format": {
+        "values": [
+          "one_off",
+          "recurring",
+          "mixed"
+        ]
+      },
+      "sub_items": [
+        {
+          "id": "pattern",
+          "title": "Whether each user needs it again, or new users keep needing it"
+        }
+      ],
+      "sources": [
+        "community",
+        "review_sites"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "pricing.plans": {
       "title": "Prices, plans and limits, including store versus web differences",
       "answer": "list",
       "format": {
-        "item": { "plan": "text", "price": "number", "currency": "text", "period": { "enum": ["month", "year", "once", "usage"] }, "limits": "text" }
+        "item": {
+          "plan": "text",
+          "price": "number",
+          "currency": "text",
+          "period": {
+            "enum": [
+              "month",
+              "year",
+              "once",
+              "usage"
+            ]
+          },
+          "limits": "text"
+        }
       },
       "sub_items": [
-        { "id": "plans", "title": "Each plan's price, period and limits" },
-        { "id": "store_vs_web", "title": "Differences between app store and web prices" }
+        {
+          "id": "plans",
+          "title": "Each plan's price, period and limits"
+        },
+        {
+          "id": "store_vs_web",
+          "title": "Differences between app store and web prices"
+        }
       ],
-      "sources": ["pricing_page", "app_store"]
+      "sources": [
+        "pricing_page",
+        "app_store"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "pricing.free_boundary": {
       "title": "Where the free tier ends and why",
       "answer": "text",
-      "sub_items": [{"id": "limits", "title": "What the free tier includes and where it stops"}, {"id": "intent", "title": "Why the line is drawn there"}],
-      "sources": ["pricing_page", "browser_test"]
+      "sub_items": [
+        {
+          "id": "limits",
+          "title": "What the free tier includes and where it stops"
+        },
+        {
+          "id": "intent",
+          "title": "Why the line is drawn there"
+        }
+      ],
+      "sources": [
+        "pricing_page",
+        "browser_test"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "pricing.visibility": {
       "title": "Where visitors see prices and whether they must sign in",
       "answer": "text",
-      "sub_items": [{"id": "where", "title": "Where visitors see prices and how they get there"}, {"id": "sign_in", "title": "Whether they must sign in first"}],
-      "sources": ["pricing_page", "own_site"]
+      "sub_items": [
+        {
+          "id": "where",
+          "title": "Where visitors see prices and how they get there"
+        },
+        {
+          "id": "sign_in",
+          "title": "Whether they must sign in first"
+        }
+      ],
+      "sources": [
+        "pricing_page",
+        "own_site"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "pricing.terms": {
       "title": "Refund, trial and renewal terms and how they work in practice",
       "answer": "text",
-      "levels": ["deep"],
-      "sub_items": [
-        { "id": "refund", "title": "Refund terms" },
-        { "id": "trial", "title": "Trial terms" },
-        { "id": "renewal", "title": "Renewal terms" },
-        { "id": "practice", "title": "How the terms work in practice, from users' reports" }
+      "levels": [
+        "deep"
       ],
-      "sources": ["pricing_page", "community", "review_sites"]
+      "sub_items": [
+        {
+          "id": "refund",
+          "title": "Refund terms"
+        },
+        {
+          "id": "trial",
+          "title": "Trial terms"
+        },
+        {
+          "id": "renewal",
+          "title": "Renewal terms"
+        },
+        {
+          "id": "practice",
+          "title": "How the terms work in practice, from users' reports"
+        }
+      ],
+      "sources": [
+        "pricing_page",
+        "community",
+        "review_sites"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "pricing.vs_rivals": {
       "title": "Price compared with rivals",
       "answer": "text",
       "sub_items": [
-        { "id": "comparison", "title": "The price against the main rivals" },
-        { "id": "positioning", "title": "Whether the price is a positioning choice" }
+        {
+          "id": "comparison",
+          "title": "The price against the main rivals"
+        },
+        {
+          "id": "positioning",
+          "title": "Whether the price is a positioning choice"
+        }
       ],
-      "sources": ["pricing_page", "rival_sites"]
+      "sources": [
+        "pricing_page",
+        "rival_sites"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "revenue_claims.lines": {
       "title": "Revenue lines and whether each one counts",
@@ -630,10 +1834,23 @@
         }
       },
       "sub_items": [
-        { "id": "lines", "title": "Each way it charges money" },
-        { "id": "counted", "title": "Whether each line counts toward revenue, and why not when it does not" }
+        {
+          "id": "lines",
+          "title": "Each way it charges money"
+        },
+        {
+          "id": "counted",
+          "title": "Whether each line counts toward revenue, and why not when it does not"
+        }
       ],
-      "sources": ["pricing_page", "own_site"]
+      "sources": [
+        "pricing_page",
+        "own_site"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "revenue_claims.points": {
       "title": "Revenue data points found: whose, scope, basis and as-of date",
@@ -642,132 +1859,392 @@
         "item": {
           "amount": "number",
           "currency": "text",
-          "period": { "enum": ["month", "year", "total"] },
+          "period": {
+            "enum": [
+              "month",
+              "year",
+              "total"
+            ]
+          },
           "scope": "text",
           "basis": "text",
           "as_of": "date",
-          "whose": "text", "claim_type": {"enum": ["verified", "self_reported", "estimated"]}
+          "whose": "text",
+          "claim_type": {
+            "enum": [
+              "verified",
+              "self_reported",
+              "estimated"
+            ]
+          }
         }
       },
       "sub_items": [
-        { "id": "points", "title": "Each revenue figure found, with whose figure it is, its scope and its basis" },
-        { "id": "as_of", "title": "The date each figure applies to" }
+        {
+          "id": "points",
+          "title": "Each revenue figure found, with whose figure it is, its scope and its basis"
+        },
+        {
+          "id": "as_of",
+          "title": "The date each figure applies to"
+        }
       ],
-      "sources": ["revenue_records", "founder_accounts", "community", "news", "company_records"]
+      "sources": [
+        "revenue_records",
+        "founder_accounts",
+        "community",
+        "news",
+        "company_records"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "acquisition.search_read": {
       "title": "Whether organic search is the main source, and which terms and pages bring it",
       "answer": "text",
       "sub_items": [
-        { "id": "share", "title": "Whether organic search is the main source, from the channel mix" },
-        { "id": "terms_pages", "title": "Which terms and pages bring the search visits, and the branded share" }
+        {
+          "id": "share",
+          "title": "Whether organic search is the main source, from the channel mix"
+        },
+        {
+          "id": "terms_pages",
+          "title": "Which terms and pages bring the search visits, and the branded share"
+        }
       ],
-      "sources": ["our_data"]
+      "sources": [
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "acquisition.paid_read": {
       "title": "Whether there is paid acquisition, its scale and time windows",
       "answer": "text",
-      "sub_items": [{"id": "presence", "title": "Whether there is paid acquisition"}, {"id": "scale", "title": "Its scale and time windows"}],
-      "sources": ["our_data"]
+      "sub_items": [
+        {
+          "id": "presence",
+          "title": "Whether there is paid acquisition"
+        },
+        {
+          "id": "scale",
+          "title": "Its scale and time windows"
+        }
+      ],
+      "sources": [
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "acquisition.clusters_read": {
       "title": "Whether page clusters are an SEO play and whether they work",
       "answer": "text",
-      "levels": ["deep"],
-      "sub_items": [
-        { "id": "is_play", "title": "Whether the page clusters are a search play" },
-        { "id": "working", "title": "Whether they work, from rankings and estimated clicks" }
+      "levels": [
+        "deep"
       ],
-      "sources": ["our_data"]
+      "sub_items": [
+        {
+          "id": "is_play",
+          "title": "Whether the page clusters are a search play"
+        },
+        {
+          "id": "working",
+          "title": "Whether they work, from rankings and estimated clicks"
+        }
+      ],
+      "sources": [
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "acquisition.content": {
       "title": "Content, creator and community plays and their results",
       "answer": "list",
-      "levels": ["deep"],
-      "format": { "item": { "play": "text", "channel": "text", "result": "text" } },
-      "sub_items": [{"id": "plays", "title": "Content, creator and community plays"}, {"id": "results", "title": "Evidence of results for each play"}],
-      "sources": ["community", "founder_accounts", "news", "own_site"]
+      "levels": [
+        "deep"
+      ],
+      "format": {
+        "item": {
+          "play": "text",
+          "channel": "text",
+          "result": "text"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "plays",
+          "title": "Content, creator and community plays"
+        },
+        {
+          "id": "results",
+          "title": "Evidence of results for each play"
+        }
+      ],
+      "sources": [
+        "community",
+        "founder_accounts",
+        "news",
+        "own_site"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "acquisition.ai_channel": {
       "title": "Whether AI traffic comes from recommendations, app directories or ads",
       "answer": "text",
-      "levels": ["deep"],
-      "sub_items": [
-        { "id": "kind", "title": "Whether AI traffic comes from recommendations, app directories or ads" },
-        { "id": "evidence", "title": "Directory listings, user prompts or statements that show which" }
+      "levels": [
+        "deep"
       ],
-      "sources": ["community", "own_site", "our_data"]
+      "sub_items": [
+        {
+          "id": "kind",
+          "title": "Whether AI traffic comes from recommendations, app directories or ads"
+        },
+        {
+          "id": "evidence",
+          "title": "Directory listings, user prompts or statements that show which"
+        }
+      ],
+      "sources": [
+        "community",
+        "own_site",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "acquisition.direct_source": {
       "title": "Where direct traffic comes from when it is more than half",
       "answer": "text",
-      "levels": ["deep"],
+      "levels": [
+        "deep"
+      ],
       "when": "direct-majority",
       "sub_items": [
-        { "id": "entry_points", "title": "Where direct visits come from: apps, QR codes and print, email, group chats, creator links or AI assistants" }
+        {
+          "id": "entry_points",
+          "title": "Where direct visits come from: apps, QR codes and print, email, group chats, creator links or AI assistants"
+        }
       ],
-      "sources": ["own_site", "community", "founder_accounts"]
+      "sources": [
+        "own_site",
+        "community",
+        "founder_accounts"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "acquisition.failed": {
       "title": "Channels and moves that were tried and did not work",
       "answer": "list",
-      "levels": ["deep"],
-      "format": { "item": { "move": "text", "when": "date", "evidence": "text" } },
-      "sub_items": [{"id": "failed", "title": "Channels and moves that were tried and did not work, with dates"}],
-      "sources": ["our_data", "community", "founder_accounts"]
+      "levels": [
+        "deep"
+      ],
+      "format": {
+        "item": {
+          "move": "text",
+          "when": "date",
+          "evidence": "text"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "failed",
+          "title": "Channels and moves that were tried and did not work, with dates"
+        }
+      ],
+      "sources": [
+        "our_data",
+        "community",
+        "founder_accounts"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "acquisition.verified_at": {
       "title": "When each play was last shown to work",
       "answer": "list",
-      "levels": ["deep"],
-      "format": { "item": { "play": "text", "verified_at": "date" } },
-      "sub_items": [{"id": "latest", "title": "For each play, the date of the latest evidence that it still works"}],
-      "sources": ["our_data", "community"]
+      "levels": [
+        "deep"
+      ],
+      "format": {
+        "item": {
+          "play": "text",
+          "verified_at": "date"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "latest",
+          "title": "For each play, the date of the latest evidence that it still works"
+        }
+      ],
+      "sources": [
+        "our_data",
+        "community"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "conversion.path": {
       "title": "How visitors become paying users",
       "answer": "text",
-      "sub_items": [{"id": "path", "title": "How a visitor becomes a paying user"}, {"id": "price_moment", "title": "Where the price appears along that path"}],
-      "sources": ["own_site", "pricing_page", "browser_test"]
+      "sub_items": [
+        {
+          "id": "path",
+          "title": "How a visitor becomes a paying user"
+        },
+        {
+          "id": "price_moment",
+          "title": "Where the price appears along that path"
+        }
+      ],
+      "sources": [
+        "own_site",
+        "pricing_page",
+        "browser_test"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "conversion.above_fold": {
       "title": "Whether the first screen is clear; calls to action and friction",
       "answer": "text",
       "sub_items": [
-        { "id": "clarity", "title": "Whether the first screen says who it is for, the problem, the result and the product form" },
-        { "id": "cta_friction", "title": "Calls to action and friction" }
+        {
+          "id": "clarity",
+          "title": "Whether the first screen says who it is for, the problem, the result and the product form"
+        },
+        {
+          "id": "cta_friction",
+          "title": "Calls to action and friction"
+        }
       ],
-      "sources": ["own_site"]
+      "sources": [
+        "own_site"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "conversion.trust": {
       "title": "Trust signals and how key objections are handled",
       "answer": "text",
-      "levels": ["deep"],
-      "sub_items": [
-        { "id": "signals", "title": "Trust signals: customer logos, numbers, reviews, case studies and guarantees" },
-        { "id": "objections", "title": "How objections about price, credibility, learning cost, migration and privacy are handled" }
+      "levels": [
+        "deep"
       ],
-      "sources": ["own_site", "pricing_page"]
+      "sub_items": [
+        {
+          "id": "signals",
+          "title": "Trust signals: customer logos, numbers, reviews, case studies and guarantees"
+        },
+        {
+          "id": "objections",
+          "title": "How objections about price, credibility, learning cost, migration and privacy are handled"
+        }
+      ],
+      "sources": [
+        "own_site",
+        "pricing_page"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "conversion.intent_match": {
       "title": "Whether ad and search intent match the landing pages",
       "answer": "text",
-      "levels": ["deep"],
-      "sub_items": [{"id": "match", "title": "Whether ad and search intent match the landing pages"}],
-      "sources": ["our_data", "own_site"]
+      "levels": [
+        "deep"
+      ],
+      "sub_items": [
+        {
+          "id": "match",
+          "title": "Whether ad and search intent match the landing pages"
+        }
+      ],
+      "sources": [
+        "our_data",
+        "own_site"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "product.pitch": {
       "title": "What it sells in one line and the result it promises",
       "answer": "text",
-      "sub_items": [{"id": "pitch", "title": "What it sells, in one line"}, {"id": "promise", "title": "The result it promises"}],
-      "sources": ["own_site"]
+      "sub_items": [
+        {
+          "id": "pitch",
+          "title": "What it sells, in one line"
+        },
+        {
+          "id": "promise",
+          "title": "The result it promises"
+        }
+      ],
+      "sources": [
+        "own_site"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "product.core": {
       "title": "Core features",
       "answer": "list",
-      "format": { "item": { "feature": "text", "paid": "boolean" } },
-      "sub_items": [{"id": "features", "title": "Core features"}, {"id": "free_vs_paid", "title": "Which features are free and which are paid"}],
-      "sources": ["own_site", "pricing_page", "browser_test"]
+      "format": {
+        "item": {
+          "feature": "text",
+          "paid": "boolean"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "features",
+          "title": "Core features"
+        },
+        {
+          "id": "free_vs_paid",
+          "title": "Which features are free and which are paid"
+        }
+      ],
+      "sources": [
+        "own_site",
+        "pricing_page",
+        "browser_test"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "product.surfaces": {
       "title": "Product surfaces and platforms",
@@ -797,295 +2274,1159 @@
           "url": "url"
         }
       },
-      "sub_items": [{"id": "surfaces", "title": "Each surface and platform it runs on"}],
-      "sources": ["own_site", "app_store"]
+      "sub_items": [
+        {
+          "id": "surfaces",
+          "title": "Each surface and platform it runs on"
+        }
+      ],
+      "sources": [
+        "own_site",
+        "app_store"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "product.diff": {
       "title": "Feature differences from rivals",
       "answer": "text",
-      "levels": ["deep"],
-      "sub_items": [{"id": "unique", "title": "What it does that rivals do not"}, {"id": "left_out", "title": "What it leaves out that rivals have"}],
-      "sources": ["own_site", "rival_sites"]
+      "levels": [
+        "deep"
+      ],
+      "sub_items": [
+        {
+          "id": "unique",
+          "title": "What it does that rivals do not"
+        },
+        {
+          "id": "left_out",
+          "title": "What it leaves out that rivals have"
+        }
+      ],
+      "sources": [
+        "own_site",
+        "rival_sites"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "product.cadence": {
       "title": "Release cadence and direction",
       "answer": "text",
       "ttl": "month",
       "sub_items": [
-        { "id": "cadence", "title": "How often it ships" },
-        { "id": "direction", "title": "Whether releases deepen the core workflow or spread out" },
-        { "id": "follow_speed", "title": "How fast it follows new model or platform releases" }
+        {
+          "id": "cadence",
+          "title": "How often it ships"
+        },
+        {
+          "id": "direction",
+          "title": "Whether releases deepen the core workflow or spread out"
+        },
+        {
+          "id": "follow_speed",
+          "title": "How fast it follows new model or platform releases"
+        }
       ],
-      "sources": ["own_site", "app_store", "founder_accounts"]
+      "sources": [
+        "own_site",
+        "app_store",
+        "founder_accounts"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "build.scope": {
       "title": "What equivalent core value requires: content coverage and reliability",
       "answer": "text",
       "sub_items": [
-        { "id": "core_value", "title": "What equivalent core value requires" },
-        { "id": "coverage", "title": "The content coverage and reliability it needs" }
+        {
+          "id": "core_value",
+          "title": "What equivalent core value requires"
+        },
+        {
+          "id": "coverage",
+          "title": "The content coverage and reliability it needs"
+        }
       ],
-      "sources": ["own_site", "browser_test"]
+      "sources": [
+        "own_site",
+        "browser_test"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "build.off_the_shelf": {
       "title": "What AI coding, open-source parts, APIs and content tools can cover",
       "answer": "text",
       "sub_items": [
-        { "id": "covered", "title": "What AI coding, open-source parts, APIs and content tools can cover" },
-        { "id": "remaining", "title": "What remains: integration, content, data cleaning and review" }
+        {
+          "id": "covered",
+          "title": "What AI coding, open-source parts, APIs and content tools can cover"
+        },
+        {
+          "id": "remaining",
+          "title": "What remains: integration, content, data cleaning and review"
+        }
       ],
-      "sources": ["code_hosts", "own_site"]
+      "sources": [
+        "code_hosts",
+        "own_site"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "build.backend": {
       "title": "Backend and architecture clues from job posts, engineering blogs and code hosts",
       "answer": "text",
-      "levels": ["deep"],
-      "sub_items": [{"id": "clues", "title": "Backend and architecture clues from job posts, engineering blogs and code hosts"}],
-      "sources": ["job_posts", "code_hosts"]
+      "levels": [
+        "deep"
+      ],
+      "sub_items": [
+        {
+          "id": "clues",
+          "title": "Backend and architecture clues from job posts, engineering blogs and code hosts"
+        }
+      ],
+      "sources": [
+        "job_posts",
+        "code_hosts"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "build.blockers": {
       "title": "Licenses and access you cannot build without",
       "answer": "list",
-      "format": { "item": { "blocker": "text", "kind": { "enum": ["license", "access", "data", "other"] } }},
-      "sub_items": [{"id": "blockers", "title": "Licenses and access you cannot build without"}],
-      "sources": ["own_site", "platform_policies"]
+      "format": {
+        "item": {
+          "blocker": "text",
+          "kind": {
+            "enum": [
+              "license",
+              "access",
+              "data",
+              "other"
+            ]
+          }
+        }
+      },
+      "sub_items": [
+        {
+          "id": "blockers",
+          "title": "Licenses and access you cannot build without"
+        }
+      ],
+      "sources": [
+        "own_site",
+        "platform_policies"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "rivals.list": {
       "title": "The alternatives readers really compare, three to five where they exist, including free, open-source, built-in and do-it-yourself options",
       "answer": "list",
       "format": {
-        "item": { "name": "text", "url": "url", "kind": { "enum": ["rival", "cheaper_or_free", "open_source", "built_in", "do_it_yourself"] } },
+        "item": {
+          "name": "text",
+          "url": "url",
+          "kind": {
+            "enum": [
+              "rival",
+              "cheaper_or_free",
+              "open_source",
+              "built_in",
+              "do_it_yourself"
+            ]
+          }
+        },
         "min_items": 1,
         "max_items": 5
       },
       "sub_items": [
-        { "id": "alternatives", "title": "The alternatives readers really compare, three to five where they exist, each with its kind" },
-        { "id": "non_rival_options", "title": "Free, open-source, built-in and do-it-yourself options" }
+        {
+          "id": "alternatives",
+          "title": "The alternatives readers really compare, three to five where they exist, each with its kind"
+        },
+        {
+          "id": "non_rival_options",
+          "title": "Free, open-source, built-in and do-it-yourself options"
+        }
       ],
-      "sources": ["rival_sites", "community", "review_sites", "our_data"]
+      "sources": [
+        "rival_sites",
+        "community",
+        "review_sites",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "rivals.why_switch": {
       "title": "Why users switch away or stay",
       "answer": "list",
-      "levels": ["deep"],
-      "format": { "item": { "direction": { "enum": ["switch_away", "stay"] }, "reason": "text" } },
-      "sub_items": [{"id": "switch_away", "title": "Why users switch away"}, {"id": "stay", "title": "Why users stay"}],
-      "sources": ["community", "review_sites"]
+      "levels": [
+        "deep"
+      ],
+      "format": {
+        "item": {
+          "direction": {
+            "enum": [
+              "switch_away",
+              "stay"
+            ]
+          },
+          "reason": "text"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "switch_away",
+          "title": "Why users switch away"
+        },
+        {
+          "id": "stay",
+          "title": "Why users stay"
+        }
+      ],
+      "sources": [
+        "community",
+        "review_sites"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "rivals.tradeoffs": {
       "title": "Each rival's trade-offs",
       "answer": "list",
-      "levels": ["deep"],
-      "format": { "item": { "rival": "text", "tradeoff": "text" } },
-      "sub_items": [{"id": "tradeoffs", "title": "Each rival's trade-offs against this site"}],
-      "sources": ["rival_sites", "review_sites", "our_data"]
+      "levels": [
+        "deep"
+      ],
+      "format": {
+        "item": {
+          "rival": "text",
+          "tradeoff": "text"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "tradeoffs",
+          "title": "Each rival's trade-offs against this site"
+        }
+      ],
+      "sources": [
+        "rival_sites",
+        "review_sites",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "category.history": {
       "title": "How the category formed",
       "answer": "text",
-      "sub_items": [{"id": "formation", "title": "How the category formed and its main turns"}],
-      "sources": ["news", "industry_research"]
+      "sub_items": [
+        {
+          "id": "formation",
+          "title": "How the category formed and its main turns"
+        }
+      ],
+      "sources": [
+        "news",
+        "industry_research"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "category.why_now": {
       "title": "Why now",
       "answer": "text",
-      "sub_items": [{"id": "trigger", "title": "What changed that makes this possible or needed now"}],
-      "sources": ["news", "industry_research", "community"]
+      "sub_items": [
+        {
+          "id": "trigger",
+          "title": "What changed that makes this possible or needed now"
+        }
+      ],
+      "sources": [
+        "news",
+        "industry_research",
+        "community"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "category.numbers": {
       "title": "Industry numbers with year, basis, and actual versus forecast",
       "answer": "list",
-      "levels": ["deep"],
+      "levels": [
+        "deep"
+      ],
       "format": {
-        "item": { "metric": "text", "value": "number", "unit": "text", "year": "integer", "basis": "text", "kind": { "enum": ["actual", "forecast"] } }
+        "item": {
+          "metric": "text",
+          "value": "number",
+          "unit": "text",
+          "year": "integer",
+          "basis": "text",
+          "kind": {
+            "enum": [
+              "actual",
+              "forecast"
+            ]
+          }
+        }
       },
       "sub_items": [
-        { "id": "numbers", "title": "Industry numbers with their year and basis" },
-        { "id": "actual_vs_forecast", "title": "Which numbers are actual and which are forecasts" }
+        {
+          "id": "numbers",
+          "title": "Industry numbers with their year and basis"
+        },
+        {
+          "id": "actual_vs_forecast",
+          "title": "Which numbers are actual and which are forecasts"
+        }
       ],
-      "sources": ["industry_research"]
+      "sources": [
+        "industry_research"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "deps.upstream": {
       "title": "Upstream services: models, APIs and cloud, with their terms and prices",
       "answer": "list",
       "ttl": "quarter",
-      "format": { "item": { "service": "text", "kind": { "enum": ["model", "api", "cloud", "other"] }, "terms": "text" } },
-      "sub_items": [{"id": "services", "title": "Upstream models, APIs and cloud services"}, {"id": "terms", "title": "Their terms and prices"}],
-      "sources": ["own_site", "platform_policies", "our_data"]
+      "format": {
+        "item": {
+          "service": "text",
+          "kind": {
+            "enum": [
+              "model",
+              "api",
+              "cloud",
+              "other"
+            ]
+          },
+          "terms": "text"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "services",
+          "title": "Upstream models, APIs and cloud services"
+        },
+        {
+          "id": "terms",
+          "title": "Their terms and prices"
+        }
+      ],
+      "sources": [
+        "own_site",
+        "platform_policies",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "deps.payment": {
       "title": "Payments, payouts and store fees",
       "answer": "list",
-      "format": { "item": { "provider": "text", "fee": "text" } },
-      "sub_items": [{"id": "payments", "title": "Payments, payouts and store fees"}],
-      "sources": ["pricing_page", "app_store", "platform_policies"]
+      "format": {
+        "item": {
+          "provider": "text",
+          "fee": "text"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "payments",
+          "title": "Payments, payouts and store fees"
+        }
+      ],
+      "sources": [
+        "pricing_page",
+        "app_store",
+        "platform_policies"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "deps.key_person": {
       "title": "Whether distribution is tied to a founder's personal account",
       "answer": "enum",
-      "format": { "values": ["yes", "partly", "no"] },
-      "sub_items": [{"id": "ties", "title": "Whether distribution is tied to a founder's personal account"}],
-      "sources": ["founder_accounts", "our_data"]
+      "format": {
+        "values": [
+          "yes",
+          "partly",
+          "no"
+        ]
+      },
+      "sub_items": [
+        {
+          "id": "ties",
+          "title": "Whether distribution is tied to a founder's personal account"
+        }
+      ],
+      "sources": [
+        "founder_accounts",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "deps.rule_changes": {
       "title": "Whether relevant platform rules changed, and when",
       "answer": "list",
       "ttl": "month",
-      "format": { "item": { "platform": "text", "change": "text", "date": "date" } },
-      "sub_items": [{"id": "changes", "title": "Relevant platform rule changes and when they happened"}],
-      "sources": ["platform_policies", "news"]
+      "format": {
+        "item": {
+          "platform": "text",
+          "change": "text",
+          "date": "date"
+        }
+      },
+      "sub_items": [
+        {
+          "id": "changes",
+          "title": "Relevant platform rule changes and when they happened"
+        }
+      ],
+      "sources": [
+        "platform_policies",
+        "news"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "directions.candidates": {
       "title": "Candidate entry directions",
       "answer": "list",
-      "levels": ["deep"],
-      "format": { "item": { "id": "text", "title": "text", "basis": "text" }, "min_items": 3},
-      "sub_items": [
-        { "id": "candidates", "title": "At least three candidate directions, each with a short id" },
-        { "id": "basis", "title": "What each is based on: gaps, complaints or unserved users" }
+      "levels": [
+        "deep"
       ],
-      "sources": ["community", "review_sites", "our_data"]
+      "format": {
+        "item": {
+          "id": "text",
+          "title": "text",
+          "basis": "text"
+        },
+        "min_items": 3
+      },
+      "sub_items": [
+        {
+          "id": "candidates",
+          "title": "At least three candidate directions, each with a short id"
+        },
+        {
+          "id": "basis",
+          "title": "What each is based on: gaps, complaints or unserved users"
+        }
+      ],
+      "sources": [
+        "community",
+        "review_sites",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "directions.check": {
       "title": "For each direction: does the site do it, do rivals do it (including ones that stopped), is there demand",
       "answer": "text",
       "param": "direction",
-      "levels": ["deep"],
-      "param_count": { "min": 3},
+      "levels": [
+        "deep"
+      ],
+      "param_count": {
+        "min": 3
+      },
       "when": "has-directions",
       "sub_items": [
-        { "id": "site_does_it", "title": "Whether this site already does it" },
-        { "id": "rivals_do_it", "title": "Whether rivals do it, including ones that stopped" },
-        { "id": "demand", "title": "Whether people want it" }
+        {
+          "id": "site_does_it",
+          "title": "Whether this site already does it"
+        },
+        {
+          "id": "rivals_do_it",
+          "title": "Whether rivals do it, including ones that stopped"
+        },
+        {
+          "id": "demand",
+          "title": "Whether people want it"
+        }
       ],
-      "sources": ["own_site", "rival_sites", "community", "our_data"]
+      "sources": [
+        "own_site",
+        "rival_sites",
+        "community",
+        "our_data"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "hands_on.core_flow": {
       "title": "Run one core flow as a main target user and get the first usable result, recorded as the steps taken, the pages visited and what was seen, or the output",
       "answer": "text",
-      "levels": ["deep"],
-      "sub_items": [
-        { "id": "role_task", "title": "The user role and task chosen, and why" },
-        { "id": "steps", "title": "The steps taken, the pages visited and what was seen" },
-        { "id": "first_result", "title": "Whether a first usable result was reached" }
+      "levels": [
+        "deep"
       ],
-      "sources": ["browser_test"]
+      "sub_items": [
+        {
+          "id": "role_task",
+          "title": "The user role and task chosen, and why"
+        },
+        {
+          "id": "steps",
+          "title": "The steps taken, the pages visited and what was seen"
+        },
+        {
+          "id": "first_result",
+          "title": "Whether a first usable result was reached"
+        }
+      ],
+      "sources": [
+        "browser_test"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     },
     "hands_on.barriers": {
       "title": "Real barriers: phone verification, third-party sign-in only, invite only, forced payment, real material needed",
       "answer": "list",
-      "levels": ["deep"],
+      "levels": [
+        "deep"
+      ],
       "format": {
         "item": {
-          "barrier": { "enum": ["phone_verification", "third_party_sign_in_only", "invite_only", "forced_payment", "real_material_needed", "other"] },
+          "barrier": {
+            "enum": [
+              "phone_verification",
+              "third_party_sign_in_only",
+              "invite_only",
+              "forced_payment",
+              "real_material_needed",
+              "other"
+            ]
+          },
           "where": "text"
         }
       },
-      "sub_items": [{"id": "barriers", "title": "Each real barrier met, and where"}],
-      "sources": ["browser_test"]
+      "sub_items": [
+        {
+          "id": "barriers",
+          "title": "Each real barrier met, and where"
+        }
+      ],
+      "sources": [
+        "browser_test"
+      ],
+      "watch_detect": "host_ai_only",
+      "watch_default_frequency": null,
+      "watch_max_frequency": null,
+      "watch_pricing_basis": "not_watchable"
     }
   },
   "rules": [
-    { "when": "social.founder_accounts@quick", "needs": ["team.founders@quick"] },
-    { "when": "traffic.rivals@quick", "needs": ["rivals.list@quick"] },
-    { "when": "revenue.estimate@quick", "needs": ["traffic.visits@quick", "pricing.plans@quick", "revenue_claims.lines@quick"] },
-    { "when": "revenue.estimate@deep", "needs": ["pricing.plans@deep", "revenue_claims.lines@deep"] },
-    { "when": "revenue.fact@quick", "needs": ["revenue.estimate@quick", "revenue_claims.lines@quick"] },
-    { "when": "revenue.fact@deep", "needs": ["revenue.estimate@deep", "revenue_claims.points@deep"] },
-    { "when": "engine.primary@quick", "needs": ["traffic.channels@quick"] },
-    { "when": "engine.primary@deep", "needs": ["search.overview@quick", "ads.libraries@quick", "acquisition.*@deep"] },
-    { "when": "engine.site_type@quick", "needs": ["traffic.channels@quick"] },
-    { "when": "engine.site_type@deep", "needs": ["engine.primary@deep"] },
-    { "when": "traction.time@quick", "needs": ["timeline_data.registered@quick", "timeline_data.first_seen@quick", "traffic.visits@quick"] },
-    { "when": "top_dependency.fact@quick", "needs": ["traffic.channels@quick", "deps.*@quick"] },
-    { "when": "top_dependency.fact@deep", "needs": ["deps.*@deep"] },
-    { "when": "build_time.estimate@quick", "needs": ["product.core@quick", "build.*@quick"] },
-    { "when": "build_time.estimate@deep", "needs": ["product.core@deep", "build.*@deep", "stack.fingerprint@quick"] },
-    { "when": "direction_verdict.verdict@deep", "needs": ["directions.check@deep"] },
-    { "when": "scores.demand@quick", "needs": ["audience.*@quick", "usage.*@quick"] },
-    { "when": "scores.demand@deep", "needs": ["audience.*@deep", "usage.*@deep"] },
+    {
+      "when": "social.founder_accounts@quick",
+      "needs": [
+        "team.founders@quick"
+      ]
+    },
+    {
+      "when": "traffic.rivals@quick",
+      "needs": [
+        "rivals.list@quick"
+      ]
+    },
+    {
+      "when": "revenue.estimate@quick",
+      "needs": [
+        "traffic.visits@quick",
+        "pricing.plans@quick",
+        "revenue_claims.lines@quick"
+      ]
+    },
+    {
+      "when": "revenue.estimate@deep",
+      "needs": [
+        "pricing.plans@deep",
+        "revenue_claims.lines@deep"
+      ]
+    },
+    {
+      "when": "revenue.fact@quick",
+      "needs": [
+        "revenue.estimate@quick",
+        "revenue_claims.lines@quick"
+      ]
+    },
+    {
+      "when": "revenue.fact@deep",
+      "needs": [
+        "revenue.estimate@deep",
+        "revenue_claims.points@deep"
+      ]
+    },
+    {
+      "when": "engine.primary@quick",
+      "needs": [
+        "traffic.channels@quick"
+      ]
+    },
+    {
+      "when": "engine.primary@deep",
+      "needs": [
+        "search.overview@quick",
+        "ads.libraries@quick",
+        "acquisition.*@deep"
+      ]
+    },
+    {
+      "when": "engine.site_type@quick",
+      "needs": [
+        "traffic.channels@quick"
+      ]
+    },
+    {
+      "when": "engine.site_type@deep",
+      "needs": [
+        "engine.primary@deep"
+      ]
+    },
+    {
+      "when": "traction.time@quick",
+      "needs": [
+        "timeline_data.registered@quick",
+        "timeline_data.first_seen@quick",
+        "traffic.visits@quick"
+      ]
+    },
+    {
+      "when": "top_dependency.fact@quick",
+      "needs": [
+        "traffic.channels@quick",
+        "deps.*@quick"
+      ]
+    },
+    {
+      "when": "top_dependency.fact@deep",
+      "needs": [
+        "deps.*@deep"
+      ]
+    },
+    {
+      "when": "build_time.estimate@quick",
+      "needs": [
+        "product.core@quick",
+        "build.*@quick"
+      ]
+    },
+    {
+      "when": "build_time.estimate@deep",
+      "needs": [
+        "product.core@deep",
+        "build.*@deep",
+        "stack.fingerprint@quick"
+      ]
+    },
+    {
+      "when": "direction_verdict.verdict@deep",
+      "needs": [
+        "directions.check@deep"
+      ]
+    },
+    {
+      "when": "scores.demand@quick",
+      "needs": [
+        "audience.*@quick",
+        "usage.*@quick"
+      ]
+    },
+    {
+      "when": "scores.demand@deep",
+      "needs": [
+        "audience.*@deep",
+        "usage.*@deep"
+      ]
+    },
     {
       "when": "scores.growth@quick",
-      "needs": ["traffic.visits@quick", "traffic.channels@quick", "acquisition.*@quick", "conversion.*@quick", "origin.*@quick", "traction.time@quick"]
+      "needs": [
+        "traffic.visits@quick",
+        "traffic.channels@quick",
+        "acquisition.*@quick",
+        "conversion.*@quick",
+        "origin.*@quick",
+        "traction.time@quick"
+      ]
     },
-    { "when": "scores.growth@deep", "needs": ["acquisition.*@deep", "conversion.*@deep", "origin.*@deep"] },
-    { "when": "scores.entry@quick", "needs": ["rivals.*@quick", "category.*@quick"] },
-    { "when": "scores.entry@deep", "needs": ["rivals.*@deep", "category.*@deep", "direction_verdict.verdict@deep"] },
-    { "when": "scores.playbook@quick", "needs": ["acquisition.*@quick", "team.*@quick", "deps.*@quick"] },
-    { "when": "scores.playbook@deep", "needs": ["acquisition.*@deep", "team.*@deep", "deps.*@deep"] },
-    { "when": "scores.build@quick", "needs": ["build.*@quick", "product.*@quick"] },
-    { "when": "scores.build@deep", "needs": ["build.*@deep", "product.*@deep", "build_time.estimate@deep"] },
-    { "when": "origin.launch@quick", "needs": ["timeline_data.registered@quick", "timeline_data.first_seen@quick"] },
-    { "when": "origin.cold_start@quick", "needs": ["timeline_data.first_mentions@quick"] },
-    { "when": "origin.migration@deep", "needs": ["timeline_data.registered@quick", "traffic.visits@quick"] },
-    { "when": "team.channels@quick", "needs": ["social.founder_accounts@quick"] },
-    { "when": "team.shape@quick", "needs": ["team_data.headcount@quick", "team_data.distribution@quick"] },
-    { "when": "team.unfair_edge@quick", "needs": ["team.channels@quick", "engine.primary@quick", "traffic.channels@quick"] },
-    { "when": "usage.persistence@quick", "needs": ["usage.evidence@quick"] },
-    { "when": "usage.voices@deep", "needs": ["social.mentions@quick", "reviews_data.ratings@quick"] },
-    { "when": "pricing.vs_rivals@quick", "needs": ["rivals.list@quick", "pricing.plans@quick"] },
-    { "when": "revenue_claims.lines@quick", "needs": ["pricing.plans@quick"] },
-    { "when": "acquisition.search_read@quick", "needs": ["traffic.channels@quick", "search.overview@quick"] },
-    { "when": "acquisition.search_read@deep", "needs": ["search.rankings@quick", "search.backlinks@quick"] },
-    { "when": "acquisition.paid_read@quick", "needs": ["ads.libraries@quick"] },
-    { "when": "acquisition.clusters_read@deep", "needs": ["search.clusters@quick"] },
-    { "when": "acquisition.ai_channel@deep", "needs": ["traffic.channels@quick"] },
-    { "when": "acquisition.direct_source@deep", "needs": ["traffic.channels@quick"] },
-    { "when": "acquisition.failed@deep", "needs": ["ads.libraries@quick"] },
-    { "when": "acquisition.verified_at@deep", "needs": ["acquisition.search_read@deep", "acquisition.paid_read@deep", "acquisition.content@deep"] },
-    { "when": "conversion.path@quick", "needs": ["pricing.visibility@quick"] },
-    { "when": "conversion.intent_match@deep", "needs": ["search.overview@quick", "ads.libraries@quick"] },
-    { "when": "product.diff@deep", "needs": ["rivals.list@quick", "product.core@deep"] },
-    { "when": "build.scope@quick", "needs": ["product.core@quick"] },
-    { "when": "build.off_the_shelf@quick", "needs": ["build.scope@quick"] },
-    { "when": "build.backend@deep", "needs": ["stack.fingerprint@quick"] },
-    { "when": "rivals.why_switch@deep", "needs": ["rivals.list@deep", "social.mentions@quick"] },
-    { "when": "rivals.tradeoffs@deep", "needs": ["rivals.list@deep", "traffic.rivals@quick"] },
-    { "when": "deps.rule_changes@quick", "needs": ["traffic.channels@quick"] },
-    { "when": "deps.key_person@deep", "needs": ["team.channels@quick"] },
-    { "when": "directions.candidates@deep", "needs": ["rivals.list@quick", "audience.job@quick", "usage.evidence@quick"] },
-    { "when": "directions.check@deep", "needs": ["directions.candidates@deep", "demand_terms.volume@quick"] },
-    { "when": "hands_on.core_flow@deep", "needs": ["audience.job@quick", "product.core@quick"] },
-    { "when": "hands_on.barriers@deep", "needs": ["hands_on.core_flow@deep"] }
+    {
+      "when": "scores.growth@deep",
+      "needs": [
+        "acquisition.*@deep",
+        "conversion.*@deep",
+        "origin.*@deep"
+      ]
+    },
+    {
+      "when": "scores.entry@quick",
+      "needs": [
+        "rivals.*@quick",
+        "category.*@quick"
+      ]
+    },
+    {
+      "when": "scores.entry@deep",
+      "needs": [
+        "rivals.*@deep",
+        "category.*@deep",
+        "direction_verdict.verdict@deep"
+      ]
+    },
+    {
+      "when": "scores.playbook@quick",
+      "needs": [
+        "acquisition.*@quick",
+        "team.*@quick",
+        "deps.*@quick"
+      ]
+    },
+    {
+      "when": "scores.playbook@deep",
+      "needs": [
+        "acquisition.*@deep",
+        "team.*@deep",
+        "deps.*@deep"
+      ]
+    },
+    {
+      "when": "scores.build@quick",
+      "needs": [
+        "build.*@quick",
+        "product.*@quick"
+      ]
+    },
+    {
+      "when": "scores.build@deep",
+      "needs": [
+        "build.*@deep",
+        "product.*@deep",
+        "build_time.estimate@deep"
+      ]
+    },
+    {
+      "when": "origin.launch@quick",
+      "needs": [
+        "timeline_data.registered@quick",
+        "timeline_data.first_seen@quick"
+      ]
+    },
+    {
+      "when": "origin.cold_start@quick",
+      "needs": [
+        "timeline_data.first_mentions@quick"
+      ]
+    },
+    {
+      "when": "origin.migration@deep",
+      "needs": [
+        "timeline_data.registered@quick",
+        "traffic.visits@quick"
+      ]
+    },
+    {
+      "when": "team.channels@quick",
+      "needs": [
+        "social.founder_accounts@quick"
+      ]
+    },
+    {
+      "when": "team.shape@quick",
+      "needs": [
+        "team_data.headcount@quick",
+        "team_data.distribution@quick"
+      ]
+    },
+    {
+      "when": "team.unfair_edge@quick",
+      "needs": [
+        "team.channels@quick",
+        "engine.primary@quick",
+        "traffic.channels@quick"
+      ]
+    },
+    {
+      "when": "usage.persistence@quick",
+      "needs": [
+        "usage.evidence@quick"
+      ]
+    },
+    {
+      "when": "usage.voices@deep",
+      "needs": [
+        "social.mentions@quick",
+        "reviews_data.ratings@quick"
+      ]
+    },
+    {
+      "when": "pricing.vs_rivals@quick",
+      "needs": [
+        "rivals.list@quick",
+        "pricing.plans@quick"
+      ]
+    },
+    {
+      "when": "revenue_claims.lines@quick",
+      "needs": [
+        "pricing.plans@quick"
+      ]
+    },
+    {
+      "when": "acquisition.search_read@quick",
+      "needs": [
+        "traffic.channels@quick",
+        "search.overview@quick"
+      ]
+    },
+    {
+      "when": "acquisition.search_read@deep",
+      "needs": [
+        "search.rankings@quick",
+        "search.backlinks@quick"
+      ]
+    },
+    {
+      "when": "acquisition.paid_read@quick",
+      "needs": [
+        "ads.libraries@quick"
+      ]
+    },
+    {
+      "when": "acquisition.clusters_read@deep",
+      "needs": [
+        "search.clusters@quick"
+      ]
+    },
+    {
+      "when": "acquisition.ai_channel@deep",
+      "needs": [
+        "traffic.channels@quick"
+      ]
+    },
+    {
+      "when": "acquisition.direct_source@deep",
+      "needs": [
+        "traffic.channels@quick"
+      ]
+    },
+    {
+      "when": "acquisition.failed@deep",
+      "needs": [
+        "ads.libraries@quick"
+      ]
+    },
+    {
+      "when": "acquisition.verified_at@deep",
+      "needs": [
+        "acquisition.search_read@deep",
+        "acquisition.paid_read@deep",
+        "acquisition.content@deep"
+      ]
+    },
+    {
+      "when": "conversion.path@quick",
+      "needs": [
+        "pricing.visibility@quick"
+      ]
+    },
+    {
+      "when": "conversion.intent_match@deep",
+      "needs": [
+        "search.overview@quick",
+        "ads.libraries@quick"
+      ]
+    },
+    {
+      "when": "product.diff@deep",
+      "needs": [
+        "rivals.list@quick",
+        "product.core@deep"
+      ]
+    },
+    {
+      "when": "build.scope@quick",
+      "needs": [
+        "product.core@quick"
+      ]
+    },
+    {
+      "when": "build.off_the_shelf@quick",
+      "needs": [
+        "build.scope@quick"
+      ]
+    },
+    {
+      "when": "build.backend@deep",
+      "needs": [
+        "stack.fingerprint@quick"
+      ]
+    },
+    {
+      "when": "rivals.why_switch@deep",
+      "needs": [
+        "rivals.list@deep",
+        "social.mentions@quick"
+      ]
+    },
+    {
+      "when": "rivals.tradeoffs@deep",
+      "needs": [
+        "rivals.list@deep",
+        "traffic.rivals@quick"
+      ]
+    },
+    {
+      "when": "deps.rule_changes@quick",
+      "needs": [
+        "traffic.channels@quick"
+      ]
+    },
+    {
+      "when": "deps.key_person@deep",
+      "needs": [
+        "team.channels@quick"
+      ]
+    },
+    {
+      "when": "directions.candidates@deep",
+      "needs": [
+        "rivals.list@quick",
+        "audience.job@quick",
+        "usage.evidence@quick"
+      ]
+    },
+    {
+      "when": "directions.check@deep",
+      "needs": [
+        "directions.candidates@deep",
+        "demand_terms.volume@quick"
+      ]
+    },
+    {
+      "when": "hands_on.core_flow@deep",
+      "needs": [
+        "audience.job@quick",
+        "product.core@quick"
+      ]
+    },
+    {
+      "when": "hands_on.barriers@deep",
+      "needs": [
+        "hands_on.core_flow@deep"
+      ]
+    }
   ],
   "context": [
-    { "when": "usage.evidence@quick", "uses": ["store.metrics@quick", "reviews_data.ratings@quick", "social.mentions@quick"] },
-    { "when": "usage.voices@quick", "uses": ["store.metrics@quick", "reviews_data.ratings@quick", "social.mentions@quick"] },
-    { "when": "pricing.plans@quick", "uses": ["store.pricing@quick"] },
-    { "when": "product.cadence@quick", "uses": ["store.versions@quick"] },
-    { "when": "rivals.list@quick", "uses": ["peers.similar@quick"] },
-    { "when": "acquisition.content@deep", "uses": ["social.company_accounts@quick"] },
-    { "when": "acquisition.failed@deep", "uses": ["social.company_accounts@quick"] },
-    { "when": "top_dependency.fact@quick", "uses": ["team.channels@quick"] },
-    { "when": "team.shape@quick", "uses": ["product.cadence@quick"] },
-    { "when": "directions.candidates@deep", "uses": ["category.why_now@quick", "audience.payer@quick"] },
-    { "when": "conversion.path@quick", "uses": ["hands_on.core_flow@deep"] },
-    { "when": "pricing.free_boundary@quick", "uses": ["hands_on.core_flow@deep"] },
-    { "when": "scores.build@quick", "uses": ["hands_on.core_flow@deep"] }
+    {
+      "when": "usage.evidence@quick",
+      "uses": [
+        "store.metrics@quick",
+        "reviews_data.ratings@quick",
+        "social.mentions@quick"
+      ]
+    },
+    {
+      "when": "usage.voices@quick",
+      "uses": [
+        "store.metrics@quick",
+        "reviews_data.ratings@quick",
+        "social.mentions@quick"
+      ]
+    },
+    {
+      "when": "pricing.plans@quick",
+      "uses": [
+        "store.pricing@quick"
+      ]
+    },
+    {
+      "when": "product.cadence@quick",
+      "uses": [
+        "store.versions@quick"
+      ]
+    },
+    {
+      "when": "rivals.list@quick",
+      "uses": [
+        "peers.similar@quick"
+      ]
+    },
+    {
+      "when": "acquisition.content@deep",
+      "uses": [
+        "social.company_accounts@quick"
+      ]
+    },
+    {
+      "when": "acquisition.failed@deep",
+      "uses": [
+        "social.company_accounts@quick"
+      ]
+    },
+    {
+      "when": "top_dependency.fact@quick",
+      "uses": [
+        "team.channels@quick"
+      ]
+    },
+    {
+      "when": "team.shape@quick",
+      "uses": [
+        "product.cadence@quick"
+      ]
+    },
+    {
+      "when": "directions.candidates@deep",
+      "uses": [
+        "category.why_now@quick",
+        "audience.payer@quick"
+      ]
+    },
+    {
+      "when": "conversion.path@quick",
+      "uses": [
+        "hands_on.core_flow@deep"
+      ]
+    },
+    {
+      "when": "pricing.free_boundary@quick",
+      "uses": [
+        "hands_on.core_flow@deep"
+      ]
+    },
+    {
+      "when": "scores.build@quick",
+      "uses": [
+        "hands_on.core_flow@deep"
+      ]
+    }
   ],
   "checks": {
     "revenue-vs-pricing": {
       "title": "The revenue estimate is consistent with the prices times a plausible number of paying users",
-      "reads": ["revenue.estimate", "revenue.fact", "pricing.plans", "traffic.visits"]
+      "reads": [
+        "revenue.estimate",
+        "revenue.fact",
+        "pricing.plans",
+        "traffic.visits"
+      ]
     },
-    "engine-vs-channels": { "title": "The growth engine matches the traffic channel mix", "reads": ["engine.primary", "traffic.channels"] },
+    "engine-vs-channels": {
+      "title": "The growth engine matches the traffic channel mix",
+      "reads": [
+        "engine.primary",
+        "traffic.channels"
+      ]
+    },
     "traction-vs-timeline": {
       "title": "The time to traction matches the timeline",
-      "reads": ["traction.time", "timeline_data.registered", "timeline_data.first_seen", "origin.launch"]
+      "reads": [
+        "traction.time",
+        "timeline_data.registered",
+        "timeline_data.first_seen",
+        "origin.launch"
+      ]
     },
     "no-alternative-vs-rivals": {
       "title": "A claim that there is no real alternative is consistent with the rival list",
-      "reads": ["rivals.list", "audience.replaced"]
+      "reads": [
+        "rivals.list",
+        "audience.replaced"
+      ]
     }
   },
   "blocks": {
-    "traffic-block": { "title": "Traffic", "needs": ["traffic.visits@quick"], "uses": ["traffic.channels@quick", "traffic.geo_device@quick"] },
-    "seo-panel": { "title": "Organic search", "needs": ["search.overview@quick"], "uses": ["search.rankings@quick", "search.backlinks@quick"] },
-    "cluster-panel": { "title": "Page clusters", "needs": ["search.clusters@quick"] },
-    "ads-panel": { "title": "Ads", "needs": ["ads.libraries@quick"] },
+    "traffic-block": {
+      "title": "Traffic",
+      "needs": [
+        "traffic.visits@quick"
+      ],
+      "uses": [
+        "traffic.channels@quick",
+        "traffic.geo_device@quick"
+      ]
+    },
+    "seo-panel": {
+      "title": "Organic search",
+      "needs": [
+        "search.overview@quick"
+      ],
+      "uses": [
+        "search.rankings@quick",
+        "search.backlinks@quick"
+      ]
+    },
+    "cluster-panel": {
+      "title": "Page clusters",
+      "needs": [
+        "search.clusters@quick"
+      ]
+    },
+    "ads-panel": {
+      "title": "Ads",
+      "needs": [
+        "ads.libraries@quick"
+      ]
+    },
     "product-panel": {
       "title": "Product",
-      "uses": ["store.metrics@quick", "store.pricing@quick", "store.versions@quick"],
+      "uses": [
+        "store.metrics@quick",
+        "store.pricing@quick",
+        "store.versions@quick"
+      ],
       "note": "Also shows the screenshots of the home and pricing pages that the server takes once the plan is confirmed."
     }
   },
@@ -1101,10 +3442,22 @@
         "build_time.estimate@quick"
       ]
     },
-    "chapter-overview": { "title": "Product and team", "needs": ["origin.*@deep", "team.*@deep"] },
+    "chapter-overview": {
+      "title": "Product and team",
+      "needs": [
+        "origin.*@deep",
+        "team.*@deep"
+      ]
+    },
     "chapter-demand": {
       "title": "Users and revenue",
-      "needs": ["audience.*@deep", "usage.*@deep", "pricing.*@deep", "revenue_claims.*@deep", "revenue.*@deep"]
+      "needs": [
+        "audience.*@deep",
+        "usage.*@deep",
+        "pricing.*@deep",
+        "revenue_claims.*@deep",
+        "revenue.*@deep"
+      ]
     },
     "chapter-growth": {
       "title": "Growth",
@@ -1118,73 +3471,218 @@
         "traction.time@quick"
       ]
     },
-    "chapter-entry": { "title": "Market and competition", "needs": ["category.*@deep", "rivals.*@deep", "traffic.rivals@quick"] },
+    "chapter-entry": {
+      "title": "Market and competition",
+      "needs": [
+        "category.*@deep",
+        "rivals.*@deep",
+        "traffic.rivals@quick"
+      ]
+    },
     "chapter-playbook": {
       "title": "Lessons and opportunities",
-      "needs": ["deps.*@deep", "acquisition.*@deep", "team.unfair_edge@deep", "directions.*@deep", "direction_verdict.verdict@deep"]
+      "needs": [
+        "deps.*@deep",
+        "acquisition.*@deep",
+        "team.unfair_edge@deep",
+        "directions.*@deep",
+        "direction_verdict.verdict@deep"
+      ]
     },
-    "chapter-build": { "title": "Build a first version", "needs": ["product.*@deep", "hands_on.*@deep", "build.*@deep", "build_time.estimate@deep"] },
-    "scorecard": { "title": "Scorecard", "needs": ["scores.*@deep"] },
+    "chapter-build": {
+      "title": "Build a first version",
+      "needs": [
+        "product.*@deep",
+        "hands_on.*@deep",
+        "build.*@deep",
+        "build_time.estimate@deep"
+      ]
+    },
+    "scorecard": {
+      "title": "Scorecard",
+      "needs": [
+        "scores.*@deep"
+      ]
+    },
     "complete": {
       "title": "Complete teardown",
       "sameAs": "full",
-      "needs": ["store.metrics@quick", "store.pricing@quick", "store.versions@quick", "peers.similar@quick", "social.company_accounts@quick"],
-      "checks": ["revenue-vs-pricing", "engine-vs-channels", "traction-vs-timeline", "no-alternative-vs-rivals"],
-      "writing": ["one-pager", "chapter-overview", "chapter-demand", "chapter-growth", "chapter-entry", "chapter-playbook", "chapter-build", "scorecard"]
+      "needs": [
+        "store.metrics@quick",
+        "store.pricing@quick",
+        "store.versions@quick",
+        "peers.similar@quick",
+        "social.company_accounts@quick"
+      ],
+      "checks": [
+        "revenue-vs-pricing",
+        "engine-vs-channels",
+        "traction-vs-timeline",
+        "no-alternative-vs-rivals"
+      ],
+      "writing": [
+        "one-pager",
+        "chapter-overview",
+        "chapter-demand",
+        "chapter-growth",
+        "chapter-entry",
+        "chapter-playbook",
+        "chapter-build",
+        "scorecard"
+      ]
     }
   },
   "capabilities": {
-    "who-built-it": { "title": "Who built it", "needs": ["team.*@deep", "origin.launch@quick"] },
-    "how-much-it-makes": { "title": "How much it makes", "needs": ["revenue.fact@deep", "revenue_claims.*@deep", "pricing.plans@quick"] },
-    "how-it-grew": { "title": "How it grew", "needs": ["acquisition.*@deep", "engine.primary@deep", "traction.time@quick", "origin.cold_start@deep"] },
-    "how-big-is-demand": { "title": "How big the demand is", "needs": ["usage.*@deep", "audience.job@quick", "demand_terms.volume@quick"] },
+    "who-built-it": {
+      "title": "Who built it",
+      "needs": [
+        "team.*@deep",
+        "origin.launch@quick"
+      ]
+    },
+    "how-much-it-makes": {
+      "title": "How much it makes",
+      "needs": [
+        "revenue.fact@deep",
+        "revenue_claims.*@deep",
+        "pricing.plans@quick"
+      ]
+    },
+    "how-it-grew": {
+      "title": "How it grew",
+      "needs": [
+        "acquisition.*@deep",
+        "engine.primary@deep",
+        "traction.time@quick",
+        "origin.cold_start@deep"
+      ]
+    },
+    "how-big-is-demand": {
+      "title": "How big the demand is",
+      "needs": [
+        "usage.*@deep",
+        "audience.job@quick",
+        "demand_terms.volume@quick"
+      ]
+    },
     "is-there-room": {
       "title": "Is there room to enter",
-      "needs": ["rivals.*@deep", "directions.*@deep", "direction_verdict.verdict@deep", "category.why_now@quick"]
+      "needs": [
+        "rivals.*@deep",
+        "directions.*@deep",
+        "direction_verdict.verdict@deep",
+        "category.why_now@quick"
+      ]
     },
     "how-long-to-build": {
       "title": "How long it takes to build one",
-      "needs": ["build.*@deep", "product.*@deep", "build_time.estimate@deep"],
-      "optional": ["hands_on.*@deep"]
+      "needs": [
+        "build.*@deep",
+        "product.*@deep",
+        "build_time.estimate@deep"
+      ],
+      "optional": [
+        "hands_on.*@deep"
+      ]
     },
-    "what-it-depends-on": { "title": "What it depends on", "needs": ["deps.*@deep", "top_dependency.fact@deep"] },
+    "what-it-depends-on": {
+      "title": "What it depends on",
+      "needs": [
+        "deps.*@deep",
+        "top_dependency.fact@deep"
+      ]
+    },
     "how-it-converts": {
       "title": "How it turns visitors into customers",
-      "needs": ["conversion.*@deep", "pricing.visibility@deep", "pricing.free_boundary@deep"],
-      "optional": ["hands_on.*@deep"]
+      "needs": [
+        "conversion.*@deep",
+        "pricing.visibility@deep",
+        "pricing.free_boundary@deep"
+      ],
+      "optional": [
+        "hands_on.*@deep"
+      ]
     }
   },
   "presets": {
-    "quick": { "title": "Quick look", "include": ["one-pager"], "context": "none" },
+    "quick": {
+      "title": "Quick look",
+      "include": [
+        "one-pager"
+      ],
+      "context": "none"
+    },
     "find-a-direction": {
       "title": "Find a direction",
-      "deep": ["usage", "acquisition", "revenue_claims", "rivals", "directions", "build"],
-      "needs": ["direction_verdict.verdict@deep", "category.why_now@quick"],
-      "include": ["one-pager"],
+      "deep": [
+        "usage",
+        "acquisition",
+        "revenue_claims",
+        "rivals",
+        "directions",
+        "build"
+      ],
+      "needs": [
+        "direction_verdict.verdict@deep",
+        "category.why_now@quick"
+      ],
+      "include": [
+        "one-pager"
+      ],
       "context": "free"
     },
     "learn-growth": {
       "title": "Learn how it grew",
       "status": "planned",
-      "deep": ["acquisition", "conversion", "deps", "origin"],
-      "needs": ["engine.primary@deep"],
-      "include": ["one-pager"],
+      "deep": [
+        "acquisition",
+        "conversion",
+        "deps",
+        "origin"
+      ],
+      "needs": [
+        "engine.primary@deep"
+      ],
+      "include": [
+        "one-pager"
+      ],
       "context": "free"
     },
     "build-one": {
       "title": "Build one like it",
       "status": "planned",
-      "deep": ["product", "hands_on", "build", "pricing", "conversion"],
-      "needs": ["build_time.estimate@deep"],
-      "include": ["one-pager"],
+      "deep": [
+        "product",
+        "hands_on",
+        "build",
+        "pricing",
+        "conversion"
+      ],
+      "needs": [
+        "build_time.estimate@deep"
+      ],
+      "include": [
+        "one-pager"
+      ],
       "context": "free"
     },
     "due-diligence": {
       "title": "Due diligence",
       "status": "planned",
-      "deep": ["origin", "revenue_claims", "deps", "team", "usage"],
-      "needs": ["revenue.fact@deep", "top_dependency.fact@deep"],
-      "include": ["one-pager"],
+      "deep": [
+        "origin",
+        "revenue_claims",
+        "deps",
+        "team",
+        "usage"
+      ],
+      "needs": [
+        "revenue.fact@deep",
+        "top_dependency.fact@deep"
+      ],
+      "include": [
+        "one-pager"
+      ],
       "context": "free"
     },
     "full": {
@@ -1216,7 +3714,16 @@
         "scores.*@deep",
         "traction.time@quick"
       ],
-      "include": ["one-pager", "chapter-overview", "chapter-demand", "chapter-growth", "chapter-entry", "chapter-playbook", "chapter-build", "scorecard"],
+      "include": [
+        "one-pager",
+        "chapter-overview",
+        "chapter-demand",
+        "chapter-growth",
+        "chapter-entry",
+        "chapter-playbook",
+        "chapter-build",
+        "scorecard"
+      ],
       "context": "free"
     }
   }

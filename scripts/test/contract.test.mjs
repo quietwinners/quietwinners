@@ -184,6 +184,97 @@ test('contract 1.3.0 defines data-month leaderboard issues, optional related_bri
   }
 });
 
+test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refresh_questions, and watch metadata on all 103 questions', () => {
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  assert.equal(contract.interface_version, '1.4.0');
+  assert.equal(contract.registry_version, '1.4.0');
+
+  const tools = builtTools();
+  const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
+  assert.equal(contract.tools.length, 23);
+
+  // 1. get_watch_updates
+  assert.equal(byName.get_watch_updates.definition.annotations.readOnlyHint, true);
+  assert.equal(byName.get_watch_updates.contract.spends_credits, false);
+  const diffTypeSchema = tools.get_watch_updates.outputSchema.properties.items.items.properties.diff_type;
+  assert.ok(Array.isArray(diffTypeSchema.anyOf), 'diff_type should be forward-extensible via anyOf');
+  assert.ok(diffTypeSchema.anyOf[0].enum.includes('pricing_changed'));
+  assert.ok(diffTypeSchema.anyOf[0].enum.includes('pricing_variants_detected'));
+  assert.ok(diffTypeSchema.anyOf[0].enum.includes('pricing_promo_detected'));
+  assert.ok(!diffTypeSchema.anyOf[0].enum.includes('pricing_change'));
+
+  // 2. get_watchlist
+  assert.equal(byName.get_watchlist.definition.annotations.readOnlyHint, true);
+  assert.equal(byName.get_watchlist.contract.spends_credits, false);
+  assert.ok('preview_cost' in tools.get_watchlist.inputSchema.properties);
+
+  // 3. update_watchlist
+  assert.equal(byName.update_watchlist.definition.annotations.readOnlyHint, false);
+  assert.equal(byName.update_watchlist.definition.annotations.destructiveHint, true);
+  assert.equal(byName.update_watchlist.contract.spends_credits, true);
+  assert.deepEqual(tools.update_watchlist.inputSchema.properties.target_type.enum, ['site']);
+  assert.ok('link_project_ids' in tools.update_watchlist.inputSchema.properties);
+  assert.ok('unlink_project_ids' in tools.update_watchlist.inputSchema.properties);
+  assert.ok(!('project_ids' in tools.update_watchlist.inputSchema.properties), 'must use incremental link/unlink, not full-replace project_ids');
+  assert.deepEqual(tools.update_watchlist.inputSchema.properties.on_last_unlink.enum, ['stop', 'keep_account_level']);
+
+  // 4. record_watch_feedback
+  assert.equal(byName.record_watch_feedback.definition.annotations.readOnlyHint, false);
+  assert.equal(byName.record_watch_feedback.definition.annotations.destructiveHint, false);
+  assert.equal(byName.record_watch_feedback.contract.spends_credits, false);
+  assert.deepEqual(tools.record_watch_feedback.inputSchema.properties.scope.enum, ['account', 'project']);
+  assert.deepEqual(tools.record_watch_feedback.inputSchema.properties.verdict.enum, ['wrong_fact', 'useful', 'irrelevant']);
+  assert.deepEqual(tools.record_watch_feedback.inputSchema.properties.target_type.enum, [
+    'site_diff',
+    'user_watch_diff',
+    'radar_item',
+    'playbook',
+    'matrix_cell',
+  ]);
+
+  // 5. query_site_data
+  assert.equal(byName.query_site_data.definition.annotations.readOnlyHint, false);
+  assert.equal(byName.query_site_data.definition.annotations.destructiveHint, true);
+  assert.equal(byName.query_site_data.contract.spends_credits, true);
+  assert.equal(byName.query_site_data.contract.slow, true);
+  assert.deepEqual(tools.query_site_data.inputSchema.required, ['host', 'questions']);
+
+  // plan_teardown force_refresh_questions & record_findings CHECK_SITE_RESEARCH hint
+  assert.ok('force_refresh_questions' in tools.plan_teardown.inputSchema.properties);
+  assert.ok(!tools.plan_teardown.inputSchema.required.includes('force_refresh_questions'));
+  assert.ok(byName.record_findings.contract.hints.includes('CHECK_SITE_RESEARCH'));
+
+  // All 9 new Table E error codes
+  const errorCodes = new Set(contract.errors.map((e) => e.code));
+  for (const code of [
+    'INSUFFICIENT_SCOPE',
+    'WATCHES_NOT_AVAILABLE',
+    'WATCH_LIMIT_REACHED',
+    'WATCH_SWAP_COOLDOWN',
+    'WATCH_LAST_UNLINK_ACTION_REQUIRED',
+    'WATCH_QUESTION_FREQUENCY_NOT_ALLOWED',
+    'WATCH_LOCAL_PROJECT_NOT_ALLOWED',
+    'PAT_DAILY_LIMIT_REACHED',
+    'PAT_CANNOT_CREATE_PAID_WATCH',
+  ]) {
+    assert.ok(errorCodes.has(code), `missing error code ${code}`);
+  }
+
+  // Registry watch metadata across all 103 questions
+  const reg = json(join(ROOT, 'registry', 'registry.json'));
+  assert.equal(Object.keys(reg.questions).length, 103);
+  for (const qid of ['pricing.plans', 'pricing.free_boundary', 'pricing.visibility', 'pricing.terms', 'pricing.vs_rivals']) {
+    assert.equal(reg.questions[qid].watch_detect, 'host_ai_only', qid);
+    assert.equal(reg.questions[qid].watch_pricing_basis, 'not_watchable', qid);
+    assert.equal(reg.questions[qid].watch_max_frequency, null, qid);
+  }
+  for (const qid of ['traffic.visits', 'traffic.channels', 'traffic.geo_device', 'traffic.rivals']) {
+    assert.equal(reg.questions[qid].watch_max_frequency, 'monthly', qid);
+  }
+  assert.equal(reg.questions['admission.alive'].watch_pricing_basis, 'free');
+  assert.equal(reg.questions['search.clusters'].watch_pricing_basis, 'free');
+});
+
 test('the manifest lists the hash of every contract file', () => {
   const manifest = json(join(ROOT, 'contract', 'manifest.json'));
   assert.ok(Object.keys(manifest.files).length >= 4);

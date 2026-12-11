@@ -28,7 +28,7 @@ export const SERVER_SECTIONS = ['Title', 'Instructions', 'Guide without the skil
 export const TOOL_SECTIONS = ['Title', 'Description', 'Parameters'];
 
 // Verbs a tool name may start with. Each verb has one meaning across the tool set.
-export const TOOL_VERBS = ['search', 'get', 'buy', 'lookup', 'plan', 'confirm', 'query', 'record', 'run', 'save', 'request'];
+export const TOOL_VERBS = ['search', 'get', 'buy', 'lookup', 'plan', 'confirm', 'query', 'record', 'run', 'save', 'request', 'update'];
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 

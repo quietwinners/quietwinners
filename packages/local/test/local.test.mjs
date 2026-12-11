@@ -732,7 +732,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         assert.equal(authMcp.status, 200);
         const toolsJson = await authMcp.json();
-        assert.equal(toolsJson.result.tools.length, 18);
+        assert.equal(toolsJson.result.tools.length, 23);
 
         // Non-loopback Host header -> 403
         const badHostStatus = await new Promise((resolve, reject) => {
@@ -1781,6 +1781,91 @@ Audit crawl budget and internal links.
     } finally {
       offlineRuntime.close();
       rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects local proj_ ids on hosted watch calls with WATCH_LOCAL_PROJECT_NOT_ALLOWED", async () => {
+    let remoteCalls = 0;
+    const connectedRuntime = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "qwpat_test_token",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      remoteFetchImpl: async () => {
+        remoteCalls += 1;
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            result: {
+              structuredContent: {
+                storage: "hosted",
+                items: [],
+                next_cursor: null,
+                versions: { registry: "1.4.0", interface: "1.4.0" },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+    const offlineRuntime = createLocalRuntime({ dbPath: ":memory:", token: null });
+    try {
+      const blockedUpdate = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "update_watchlist",
+            arguments: {
+              action: "upsert",
+              site: "example.com",
+              link_project_ids: ["proj_local_123"],
+            },
+          },
+        }),
+        connectedRuntime.dispatch,
+      );
+      assert.equal(blockedUpdate.body.result.isError, true);
+      assert.equal(
+        JSON.parse(blockedUpdate.body.result.content[0].text).error.code,
+        "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
+      );
+      assert.equal(remoteCalls, 0);
+
+      const allowedHosted = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "get_watch_updates",
+            arguments: { project_id: "01950000-0000-7000-8000-000000000001" },
+          },
+        }),
+        connectedRuntime.dispatch,
+      );
+      assert.equal(allowedHosted.body.result.isError, undefined);
+      assert.equal(remoteCalls, 1);
+
+      const offlineWatch = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "get_watch_updates", arguments: {} },
+        }),
+        offlineRuntime.dispatch,
+      );
+      assert.equal(offlineWatch.body.result.isError, true);
+      assert.equal(
+        JSON.parse(offlineWatch.body.result.content[0].text).error.code,
+        "WATCHES_NOT_AVAILABLE",
+      );
+    } finally {
+      connectedRuntime.close();
+      offlineRuntime.close();
     }
   });
 });

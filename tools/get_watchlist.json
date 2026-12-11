@@ -1,0 +1,196 @@
+{
+  "name": "get_watchlist",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "project_id": { "$ref": "#/$defs/project_id" },
+      "include_stopped": { "type": "boolean", "default": false },
+      "preview_cost": {
+        "type": "object",
+        "properties": {
+          "target_type": { "$ref": "#/$defs/watch_target_type", "default": "site" },
+          "site": { "$ref": "#/$defs/site" },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "properties": {
+                "item_kind": { "$ref": "#/$defs/watch_item_kind" },
+                "question": { "type": "string", "minLength": 1, "maxLength": 80 },
+                "params_json": { "$ref": "#/$defs/query_params" },
+                "frequency": { "$ref": "#/$defs/watch_frequency" },
+                "monthly_credit_cap": { "$ref": "#/$defs/credits" }
+              },
+              "required": ["item_kind", "question", "frequency"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["site", "items"],
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "storage": { "type": "string", "enum": ["hosted", "local"] },
+      "limits": {
+        "type": "object",
+        "properties": {
+          "max_sites": { "type": "integer", "minimum": 0 },
+          "active_sites": { "type": "integer", "minimum": 0 },
+          "cooldown_sites": { "type": "integer", "minimum": 0 },
+          "cooldown_days": { "type": "integer", "minimum": 0 },
+          "next_slot_available_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] }
+        },
+        "required": ["max_sites", "active_sites", "cooldown_sites", "cooldown_days"]
+      },
+      "watches": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "watch_id": { "$ref": "#/$defs/watch_id" },
+            "target_type": { "$ref": "#/$defs/watch_target_type" },
+            "target_key": { "$ref": "#/$defs/host_name" },
+            "account_pinned": { "type": "boolean" },
+            "project_ids": { "type": "array", "items": { "$ref": "#/$defs/project_id" } },
+            "status": { "$ref": "#/$defs/watch_status" },
+            "stopped_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
+            "cooldown_until": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
+            "created_at": { "$ref": "#/$defs/datetime" },
+            "updated_at": { "$ref": "#/$defs/datetime" }
+          },
+          "required": [
+            "watch_id",
+            "target_type",
+            "target_key",
+            "account_pinned",
+            "project_ids",
+            "status",
+            "created_at",
+            "updated_at"
+          ]
+        }
+      },
+      "watch_items": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "watch_item_id": { "$ref": "#/$defs/watch_item_id" },
+            "watch_id": { "$ref": "#/$defs/watch_id" },
+            "site": { "$ref": "#/$defs/host_name" },
+            "item_kind": { "$ref": "#/$defs/watch_item_kind" },
+            "question": { "type": "string" },
+            "params_json": { "type": ["object", "null"] },
+            "frequency": { "$ref": "#/$defs/watch_frequency" },
+            "account_pinned": { "type": "boolean" },
+            "project_ids": { "type": "array", "items": { "$ref": "#/$defs/project_id" } },
+            "monthly_credit_cap": { "type": ["number", "null"], "minimum": 0 },
+            "estimated_monthly_credits": { "$ref": "#/$defs/credits" },
+            "status": { "$ref": "#/$defs/watch_item_status" },
+            "paused_reason": { "type": ["string", "null"] },
+            "next_run_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
+            "last_run_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] }
+          },
+          "required": [
+            "watch_item_id",
+            "watch_id",
+            "site",
+            "item_kind",
+            "question",
+            "frequency",
+            "account_pinned",
+            "project_ids",
+            "status"
+          ]
+        }
+      },
+      "mute_rules": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "rule_id": { "type": "string" },
+            "scope": { "type": "string", "enum": ["account", "project"] },
+            "project_id": { "anyOf": [{ "$ref": "#/$defs/project_id" }, { "type": "null" }] },
+            "scope_json": { "$ref": "#/$defs/watch_mute_scope" },
+            "created_at": { "$ref": "#/$defs/datetime" }
+          },
+          "required": ["rule_id", "scope", "project_id", "scope_json", "created_at"]
+        }
+      },
+      "monthly_usage": {
+        "type": "object",
+        "properties": {
+          "estimated_monthly_credits": { "$ref": "#/$defs/credits" },
+          "spent_this_month_credits": { "$ref": "#/$defs/credits" }
+        },
+        "required": ["estimated_monthly_credits", "spent_this_month_credits"]
+      },
+      "preview_cost": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "site": { "$ref": "#/$defs/host_name" },
+              "estimated_monthly_credits": { "$ref": "#/$defs/credits" },
+              "balance_credits": { "$ref": "#/$defs/credits" },
+              "enough_balance": { "type": "boolean" },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "item_kind": { "$ref": "#/$defs/watch_item_kind" },
+                    "question": { "type": "string" },
+                    "frequency": { "$ref": "#/$defs/watch_frequency" },
+                    "runs_per_month": { "type": "integer", "minimum": 1 },
+                    "estimated_monthly_credits": { "$ref": "#/$defs/credits" },
+                    "already_shared": { "type": "boolean" }
+                  },
+                  "required": [
+                    "item_kind",
+                    "question",
+                    "frequency",
+                    "runs_per_month",
+                    "estimated_monthly_credits",
+                    "already_shared"
+                  ]
+                }
+              },
+              "confirm_token": { "anyOf": [{ "$ref": "#/$defs/confirm_token" }, { "type": "null" }] },
+              "confirm_token_expires_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] }
+            },
+            "required": ["site", "estimated_monthly_credits", "items"]
+          },
+          { "type": "null" }
+        ]
+      }
+    },
+    "required": ["storage", "limits", "watches", "watch_items", "mute_rules", "monthly_usage"]
+  },
+  "errors": [
+    "INVALID_ARGUMENTS",
+    "WATCHES_NOT_AVAILABLE",
+    "PROJECT_NOT_FOUND",
+    "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
+    "WATCH_QUESTION_FREQUENCY_NOT_ALLOWED",
+    "SITE_RESTRICTED",
+    "RATE_LIMITED",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR"
+  ],
+  "notices": [],
+  "hints": ["CONFIRM_WATCHLIST_AFTER_USER_AGREES", "ADD_CREDITS", "CONNECT_ACCOUNT"]
+}

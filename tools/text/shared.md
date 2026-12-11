@@ -12,6 +12,10 @@ Opaque `next_cursor` token from the previous response. Pass it unchanged to fetc
 
 Maximum number of items to return per page. Defaults and maximums vary by tool; omit to use the tool default.
 
+## action
+
+Operation to perform. Allowed values vary by tool; check each tool's description for the supported actions.
+
 ## plan_id
 
 Plan id returned by `confirm_teardown_plan`. Pass it to every tool call made for that plan.

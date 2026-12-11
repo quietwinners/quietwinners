@@ -93,6 +93,7 @@ import {
   methodRef,
   REJECTION_LIMIT,
 } from "./rules.js";
+import { isLocalProjectId } from "./watch.js";
 
 const UNITS_PER_CREDIT = 10;
 const credits = (units: number) => Math.round(units) / UNITS_PER_CREDIT;
@@ -271,6 +272,7 @@ async function handlePlanTeardown(
       mode: args.mode as string | undefined,
       focus: args.focus as string[] | undefined,
       units: args.units as string[] | undefined,
+      forceRefreshQuestions: args.force_refresh_questions as string[] | undefined,
     },
     hostCaps,
   );
@@ -299,7 +301,9 @@ async function handlePlanTeardown(
 
   const coverage = coverageOf(reg, findings, now);
   const scopeReq = scopeRequirement(reg, scoped.scope, hostCaps);
-  const delta = planDelta(reg, scopeReq, (q) => coverage.level(q));
+  const delta = planDelta(reg, scopeReq, (q) => coverage.level(q), {
+    forceRefreshQuestions: scoped.scope.forceRefreshQuestions,
+  });
   const quote = quotePlan(reg, scopeReq, delta, prices);
   const assignments = planAssignments(reg, delta, hostCaps);
 
@@ -563,6 +567,7 @@ async function executeConfirmPlan(
       mode: payload.scope.mode ?? undefined,
       focus: payload.scope.focus,
       units: payload.scope.units,
+      forceRefreshQuestions: payload.scope.forceRefreshQuestions,
     },
     payload.hostCaps,
   );
@@ -575,7 +580,9 @@ async function executeConfirmPlan(
   ]);
   const coverage = coverageOf(reg, findings, now);
   const scopeReq = scopeRequirement(reg, scoped.scope, payload.hostCaps);
-  const delta = planDelta(reg, scopeReq, (q) => coverage.level(q));
+  const delta = planDelta(reg, scopeReq, (q) => coverage.level(q), {
+    forceRefreshQuestions: scoped.scope.forceRefreshQuestions,
+  });
   const quote = quotePlan(reg, scopeReq, delta, prices);
   const assignments = planAssignments(reg, delta, payload.hostCaps);
 
@@ -2487,6 +2494,57 @@ async function handleSaveMyProject(
   });
 }
 
+function findLocalProjectIdInWatchArgs(args: Record<string, unknown>): string | null {
+  if (typeof args.project_id === "string" && isLocalProjectId(args.project_id)) {
+    return args.project_id;
+  }
+  for (const key of ["link_project_ids", "unlink_project_ids"] as const) {
+    const list = args[key];
+    if (!Array.isArray(list)) continue;
+    for (const id of list) {
+      if (typeof id === "string" && isLocalProjectId(id)) return id;
+    }
+  }
+  return null;
+}
+
+async function handleWatchTool(
+  ports: CorePorts,
+  name: "get_watch_updates" | "get_watchlist" | "update_watchlist" | "record_watch_feedback",
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  if (ports.remote?.isConnected()) {
+    const localProjectId = findLocalProjectIdInWatchArgs(args);
+    if (localProjectId) {
+      throw new McpToolError("WATCH_LOCAL_PROJECT_NOT_ALLOWED", {
+        project_id: localProjectId,
+      });
+    }
+    return ports.remote.callTool(name, args);
+  }
+  throw new McpToolError(
+    "WATCHES_NOT_AVAILABLE",
+    undefined,
+    [nextStep("CONNECT_ACCOUNT")],
+    `${name} requires a connected Quiet Winners account or a local watch store. Run \`quietwinners login\` or set QUIETWINNERS_TOKEN.`,
+  );
+}
+
+async function handleQuerySiteData(
+  ports: CorePorts,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  if (ports.remote?.isConnected()) {
+    return ports.remote.callTool("query_site_data", args);
+  }
+  throw new McpToolError(
+    "SERVICE_UNAVAILABLE",
+    undefined,
+    [nextStep("CONNECT_ACCOUNT")],
+    "query_site_data requires a connected Quiet Winners account or a configured data source provider. Run `quietwinners login` or set QUIETWINNERS_TOKEN.",
+  );
+}
+
 const HOSTED_ONLY_TOOLS = new Set<McpToolName>([
   "search_leaderboard",
   "get_teardown_report",
@@ -2538,6 +2596,13 @@ export function createToolDispatcher(ports: CorePorts) {
         return handleGetMyProjects(ports, reg, args);
       case "save_my_project":
         return handleSaveMyProject(ports, reg, args);
+      case "get_watch_updates":
+      case "get_watchlist":
+      case "update_watchlist":
+      case "record_watch_feedback":
+        return handleWatchTool(ports, name, args);
+      case "query_site_data":
+        return handleQuerySiteData(ports, args);
       default:
         throw new McpToolError("INTERNAL_ERROR", undefined, undefined, `Unhandled tool: ${name}`);
     }

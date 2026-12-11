@@ -44,6 +44,10 @@ const SOURCE_TYPES = new Set(Object.keys(reg.source_types ?? {}));
 const FIELD_TYPES = new Set(['text', 'url', 'host', 'date', 'integer', 'number', 'boolean']);
 const UNITS = new Set(['number', 'people', 'visits_per_month', 'percent', 'multiple', 'days', 'months', 'years', 'currency_amount']);
 const PRECISIONS = new Set(['year', 'month', 'day']);
+const WATCH_DETECTS = new Set(['public_page', 'auto_data', 'on_demand_data', 'not_watchable', 'host_ai_only']);
+const WATCH_FREQUENCIES = new Set(['weekly', 'biweekly', 'monthly']);
+const WATCH_FREQ_RANK = { monthly: 1, biweekly: 2, weekly: 3 };
+const WATCH_PRICING_BASES = new Set(['free', 'by_price_list', 'not_watchable']);
 // Which format keys each answer shape takes.
 const FORMAT_KEYS = {
   enum: ['values'],
@@ -199,6 +203,45 @@ for (const [id, q] of Object.entries(reg.questions)) {
       fail(`question ${id}: param_count needs an integer min, and max no smaller than min`);
     }
   }
+  if (!WATCH_DETECTS.has(q.watch_detect)) {
+    fail(`question ${id}: watch_detect must be one of ${[...WATCH_DETECTS].join(', ')}`);
+  }
+  if (!WATCH_PRICING_BASES.has(q.watch_pricing_basis)) {
+    fail(`question ${id}: watch_pricing_basis must be one of ${[...WATCH_PRICING_BASES].join(', ')}`);
+  }
+  if (q.watch_pricing_basis === 'not_watchable') {
+    if (q.watch_detect !== 'not_watchable' && q.watch_detect !== 'host_ai_only') {
+      fail(`question ${id}: non-watchable question must set watch_detect to not_watchable or host_ai_only`);
+    }
+    if (q.watch_default_frequency !== null || q.watch_max_frequency !== null) {
+      fail(`question ${id}: non-watchable question must set watch_default_frequency and watch_max_frequency to null`);
+    }
+  } else if (WATCH_PRICING_BASES.has(q.watch_pricing_basis)) {
+    if (q.watch_detect === 'not_watchable' || q.watch_detect === 'host_ai_only') {
+      fail(`question ${id}: watchable question cannot use watch_detect "${q.watch_detect}"`);
+    }
+    if (!WATCH_FREQUENCIES.has(q.watch_default_frequency)) {
+      fail(`question ${id}: watchable question needs watch_default_frequency (${[...WATCH_FREQUENCIES].join(', ')})`);
+    }
+    if (!WATCH_FREQUENCIES.has(q.watch_max_frequency)) {
+      fail(`question ${id}: watchable question needs watch_max_frequency (${[...WATCH_FREQUENCIES].join(', ')})`);
+    }
+    if (
+      WATCH_FREQUENCIES.has(q.watch_default_frequency) &&
+      WATCH_FREQUENCIES.has(q.watch_max_frequency) &&
+      WATCH_FREQ_RANK[q.watch_default_frequency] > WATCH_FREQ_RANK[q.watch_max_frequency]
+    ) {
+      fail(`question ${id}: watch_default_frequency "${q.watch_default_frequency}" exceeds watch_max_frequency "${q.watch_max_frequency}"`);
+    }
+  }
+  if (AGENT_KINDS.has(unit.kind)) {
+    if (q.watch_detect !== 'host_ai_only' || q.watch_pricing_basis !== 'not_watchable') {
+      fail(`question ${id}: agent questions must set watch_detect to host_ai_only and watch_pricing_basis to not_watchable`);
+    }
+  }
+  if (unit.kind === 'judgment' && q.watch_pricing_basis !== 'not_watchable') {
+    fail(`question ${id}: server judgment questions must set watch_pricing_basis to not_watchable`);
+  }
   Q.set(id, {
     id,
     unit: uid,
@@ -209,6 +252,10 @@ for (const [id, q] of Object.entries(reg.questions)) {
     cost,
     ttl,
     fetch: q.fetch_mode ?? null,
+    watchDetect: q.watch_detect,
+    watchDefaultFrequency: q.watch_default_frequency,
+    watchMaxFrequency: q.watch_max_frequency,
+    watchPricingBasis: q.watch_pricing_basis,
   });
 }
 for (const id of Object.keys(CONDITIONS)) if (!usedConditions.has(id)) fail(`conditions: ${id} is not used by any question`);
@@ -545,6 +592,8 @@ out(`- ${Object.values(qFetch).reduce((a, b) => a + b, 0)} data questions, by ho
 out(`- ${rules.length} hard rules, ${context.length} context rules and ${Object.keys(CHECKS).length} consistency checks.`);
 const subCount = Object.values(reg.questions).reduce((n, q) => n + (q.sub_items?.length ?? 0), 0);
 out(`- ${subCount} sub-items across ${Object.values(reg.questions).filter((q) => q.sub_items).length} questions the agent answers, and ${SOURCE_TYPES.size} source types.`);
+const qWatch = [...Q.values()].reduce((m, q) => ({ ...m, [q.watchPricingBasis]: (m[q.watchPricingBasis] ?? 0) + 1 }), {});
+out(`- Watchability: ${Object.entries(qWatch).map(([k, n]) => `${n} ${k}`).join(', ')}.`);
 out();
 out('## Checks');
 out();

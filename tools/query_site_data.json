@@ -1,0 +1,73 @@
+{
+  "name": "query_site_data",
+  "caller": "any",
+  "spends_credits": true,
+  "slow": true,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true },
+  "input": {
+    "type": "object",
+    "properties": {
+      "host": { "$ref": "#/$defs/site" },
+      "questions": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 15,
+        "uniqueItems": true,
+        "items": { "$ref": "#/$defs/question_id" }
+      },
+      "params": { "$ref": "#/$defs/query_params" },
+      "max_credits": { "$ref": "#/$defs/credits" }
+    },
+    "required": ["host", "questions"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "host": { "$ref": "#/$defs/host_name" },
+      "provider": { "type": "string" },
+      "results": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "question": { "$ref": "#/$defs/question_id" },
+            "status": {
+              "type": "string",
+              "enum": ["ok", "cached", "not_found", "not_applicable", "failed", "rejected"]
+            },
+            "charged_credits": { "$ref": "#/$defs/credits" },
+            "as_of": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+            "value": {},
+            "summary": { "type": ["string", "null"] },
+            "records": { "type": "array", "items": { "type": "object" } },
+            "error_code": { "anyOf": [{ "type": "string", "x-contract": "item_errors" }, { "type": "null" }] }
+          },
+          "required": ["question", "status", "charged_credits"]
+        }
+      },
+      "charged_credits": { "$ref": "#/$defs/credits" },
+      "balance_credits": { "type": ["number", "null"], "minimum": 0 }
+    },
+    "required": ["host", "results", "charged_credits"]
+  },
+  "errors": [
+    "INVALID_ARGUMENTS",
+    "INSUFFICIENT_SCOPE",
+    "MEMBERSHIP_REQUIRED",
+    "INSUFFICIENT_CREDITS",
+    "MAX_CREDITS_OUT_OF_RANGE",
+    "QUOTE_CHANGED",
+    "PAT_DAILY_LIMIT_REACHED",
+    "SITE_RESTRICTED",
+    "SITE_UNREACHABLE",
+    "SOURCE_UNAVAILABLE",
+    "RATE_LIMITED",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR"
+  ],
+  "item_errors": ["INVALID_ARGUMENTS", "SITE_RESTRICTED", "SOURCE_UNAVAILABLE", "INTERNAL_ERROR"],
+  "notices": ["CACHED_RESULT", "PARTIAL_FAILURE"],
+  "hints": ["CHECK_TASK", "ADD_CREDITS", "CONNECT_ACCOUNT"]
+}

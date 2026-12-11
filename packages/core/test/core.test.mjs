@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
 
+import * as browserEntry from "../dist/browser.js";
 import {
   answerFormatProblems,
   buildProjectContextPacket,
+  canonicalMuteScopeJson,
   capRangeUnits,
   checkAnalyzableHost,
   checkFinding,
@@ -14,21 +19,35 @@ import {
   closeRequirement,
   CONTEXT_PACKET_TOKEN_BUDGET,
   coverageOf,
+  decodeWatchCursor,
   defaultCapUnits,
+  defaultProvidersConfig,
   defaultRegistry,
+  doesMuteRuleMatch,
+  encodeWatchCursor,
+  estimateWatchMonthlyUnits,
   figureShapeProblems,
+  filterVisibleWatchUpdates,
   handleMcpMessage,
   hostEffortTokens,
   inputsShaOf,
   isFigureOnly,
+  isLocalProjectId,
   isOpenPlanStatus,
+  isWatchFrequencyAllowed,
+  isWatchUpdateMuted,
+  isWatchUpdateVisible,
   judgmentInputs,
   judgmentsReadyToRun,
+  KNOWN_WATCH_DIFF_TYPES,
   LEVEL_NAME,
   MCP_CONTRACT,
+  MCP_ERROR_CODES,
   MCP_TOOL_NAMES,
   mergeRequirements,
   MODERN_PROTOCOL_VERSION,
+  monthlyRunsForFrequency,
+  muteRuleHash,
   nextPlanStatus,
   normalizeHost,
   normalizeScope,
@@ -40,16 +59,27 @@ import {
   presetContextPolicy,
   presetRequirement,
   proposedCapUnits,
+  PROVIDER_TIERS,
   quotePlan,
+  redactProvidersConfig,
   refsOf,
   registrableDomain,
+  resolveProviderCandidates,
+  routeProviderFetch,
   scopeRequirement,
   textProblems,
+  trimContextPackToBudget,
   ttlDays,
+  validateForceRefreshQuestions,
+  validateProvidersConfig,
   validateToolArguments,
+  validateToolResult,
   viewRequirement,
+  WATCH_MONTHLY_RUNS,
   zeroPriceList,
 } from "../dist/index.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 const reg = defaultRegistry();
 
@@ -75,10 +105,16 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 103 questions and 18 tools", () => {
-    assert.ok(reg.questions.size >= 100);
-    assert.equal(MCP_CONTRACT.tools.length, 18);
-    assert.equal(MCP_TOOL_NAMES.length, 18);
+  test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 23 tools", () => {
+    assert.equal(reg.questions.size, 103);
+    assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
+    assert.equal(MCP_CONTRACT.interfaceVersion, "1.4.0");
+    assert.equal(MCP_CONTRACT.tools.length, 23);
+    assert.equal(MCP_TOOL_NAMES.length, 23);
+    assert.equal(MCP_ERROR_CODES.length, 50);
+    assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
+    assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
+    assert.equal(reg.questions.get("pricing.plans")?.watchPricingBasis, "not_watchable");
   });
 });
 
@@ -426,5 +462,355 @@ describe("contract 1.3.0 playbooks and project memory validation", () => {
     assert.ok(packet.text.includes("local_mcp"));
     assert.ok(packet.text.includes("paid ads"));
     assert.ok(packet.text.includes("pb-free-tools [working]"));
+  });
+});
+
+describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, and browser subpath", () => {
+  test("planDelta honors forceRefreshQuestions and quotePlan delegates to injectable PricingStrategy", () => {
+    const now = new Date("2026-12-11T00:00:00Z");
+    const scoped = scopeRequirement(
+      reg,
+      { mode: "quick", focus: [], units: [] },
+      { browser: false, subagents: false },
+    );
+    const findings = [
+      { question: "traffic.visits", param: null, level: "quick", status: "supported", asOf: "2026-12-10" },
+      { question: "traffic.channels", param: null, level: "quick", status: "supported", asOf: "2026-12-10" },
+    ];
+    const cov = coverageOf(reg, findings, now);
+    const delta = planDelta(reg, scoped, (q) => cov.level(q), {
+      forceRefreshQuestions: ["traffic.visits"],
+    });
+    assert.ok(delta.required.has("traffic.visits"), "forced question must not be reused");
+    assert.ok(!delta.reused.includes("traffic.visits"));
+    assert.ok(delta.reused.includes("traffic.channels"), "non-forced fresh question stays reused");
+
+    const freeErrs = validateForceRefreshQuestions(reg, ["admission.alive"], { allowFree: false });
+    assert.equal(freeErrs.length, 1);
+
+    const prices = zeroPriceList(reg);
+    const quote = quotePlan(reg, scoped, delta, prices, {
+      quoteAutoUnits: (_r, _p, q) => (q === "traffic.visits" ? 12 : 0),
+      adjustAutoQuotes: (_r, _p, auto) => {
+        for (const a of auto) {
+          if (a.question === "traffic.visits") a.units += 3;
+        }
+      },
+    });
+    const visitsQuote = quote.auto.find((a) => a.question === "traffic.visits");
+    assert.equal(visitsQuote?.units, 15);
+    assert.equal(quote.autoUnits, 15);
+  });
+
+  test("watch cursor, fixed schedule runs, callback cost estimate, and dual-layer summary mute matcher", () => {
+    assert.deepEqual(WATCH_MONTHLY_RUNS, { weekly: 4, biweekly: 2, monthly: 1 });
+    assert.equal(monthlyRunsForFrequency("weekly"), 4);
+    assert.equal(isWatchFrequencyAllowed("weekly", "monthly"), false);
+    assert.equal(isWatchFrequencyAllowed("biweekly", "weekly"), true);
+    assert.equal(isWatchFrequencyAllowed("monthly", null), false);
+    assert.equal(isLocalProjectId("proj_abc"), true);
+    assert.equal(isLocalProjectId("01950000-0000-7000-8000-000000000001"), false);
+    assert.ok(KNOWN_WATCH_DIFF_TYPES.includes("pricing_changed"));
+    assert.ok(KNOWN_WATCH_DIFF_TYPES.includes("pricing_variants_detected"));
+
+    const token = encodeWatchCursor({
+      lastId: "01950000-0000-7000-8000-000000000099",
+      createdAt: "2026-12-11T00:00:00Z",
+      source: "site_diffs",
+    });
+    assert.deepEqual(decodeWatchCursor(token), {
+      lastId: "01950000-0000-7000-8000-000000000099",
+      createdAt: "2026-12-11T00:00:00Z",
+      source: "site_diffs",
+    });
+    assert.equal(decodeWatchCursor("!!!not-base64!!!"), null);
+    assert.equal(decodeWatchCursor(""), null);
+
+    // Callback-based cost estimate with zero concrete prices in core
+    const estimate = estimateWatchMonthlyUnits(
+      [
+        { itemKind: "page_check", question: "pricing", frequency: "weekly" },
+        { itemKind: "question", question: "ads.libraries", frequency: "biweekly" },
+        { itemKind: "question", question: "traffic.rivals", frequency: "monthly", itemCount: 3 },
+        { itemKind: "question", question: "traffic.visits", frequency: "monthly", alreadyShared: true },
+      ],
+      (item) => {
+        if (item.itemKind === "page_check") return { units: 10, basis: "per_month" };
+        if (item.question === "ads.libraries") return 25;
+        if (item.question === "traffic.rivals") return 10;
+        return 24;
+      },
+    );
+    assert.equal(estimate.items[0]?.monthlyUnits, 10);
+    assert.equal(estimate.items[1]?.monthlyUnits, 50); // 25 * 2
+    assert.equal(estimate.items[2]?.monthlyUnits, 30); // 10 * 1 * 3
+    assert.equal(estimate.items[3]?.monthlyUnits, 0); // alreadyShared
+    assert.equal(estimate.totalMonthlyUnits, 90);
+
+    // Dual-layer + All-Projects summary mute matcher
+    const itemBothProjects = {
+      host: "rival.example",
+      diffType: "pricing_changed",
+      question: "pricing",
+      impactScore: 40,
+      projectIds: ["p1", "p2"],
+      accountLevel: false,
+    };
+    const muteP1 = {
+      scope: "project",
+      projectId: "p1",
+      match: { host: "RIVAL.EXAMPLE", diffType: "pricing_changed" },
+    };
+    const muteP2 = {
+      scope: "project",
+      projectId: "p2",
+      match: { minImpactScore: 50 },
+    };
+    const muteAccount = {
+      scope: "account",
+      projectId: null,
+      match: { diffType: "pricing_changed" },
+    };
+
+    // Empty match never matches
+    assert.equal(doesMuteRuleMatch({}, itemBothProjects), false);
+
+    // Single-project view: p1 muted, p2 visible when only muteP1 active
+    assert.equal(isWatchUpdateMuted(itemBothProjects, [muteP1], { projectId: "p1" }), true);
+    assert.equal(isWatchUpdateVisible(itemBothProjects, [muteP1], { projectId: "p2" }), true);
+
+    // Summary view: visible when p1 mutes it but p2 does not
+    assert.equal(isWatchUpdateVisible(itemBothProjects, [muteP1]), true);
+
+    // Summary view: hidden when EVERY linked project mutes it and accountLevel is false
+    assert.equal(isWatchUpdateMuted(itemBothProjects, [muteP1, muteP2]), true);
+    assert.equal(filterVisibleWatchUpdates([itemBothProjects], [muteP1, muteP2]).length, 0);
+
+    // Summary view: visible when accountLevel (account_pinned) is true even if all projects mute it
+    const itemAccountPinned = { ...itemBothProjects, accountLevel: true };
+    assert.equal(isWatchUpdateVisible(itemAccountPinned, [muteP1, muteP2]), true);
+
+    // Account mute vetoes EVERYTHING (single-project, summary, and account_pinned!)
+    assert.equal(isWatchUpdateMuted(itemBothProjects, [muteAccount], { projectId: "p2" }), true);
+    assert.equal(isWatchUpdateMuted(itemAccountPinned, [muteAccount]), true);
+
+    // Deterministic mute rule canonical JSON & hash
+    assert.equal(
+      canonicalMuteScopeJson({ host: "Example.COM", diffType: "site_down" }),
+      '{"diff_type":"site_down","host":"example.com"}',
+    );
+    assert.equal(
+      muteRuleHash({ host: "Example.COM", diffType: "site_down" }),
+      muteRuleHash({ diffType: "site_down", host: "example.com" }),
+    );
+  });
+
+  test("contextPack prefers authoritative playbookStates and trims to budget", () => {
+    const project = {
+      id: "p_ctx",
+      name: "FocusApp",
+      myDomain: "focusapp.example",
+      pitch: "Distraction blocker for writers.",
+      stage: "launched",
+      markets: ["US"],
+      languages: ["en"],
+      budgetTier: "bootstrapped",
+      channels: ["seo"],
+      exclusions: {},
+      matrixColumns: [],
+      status: "active",
+      baseVersion: 2,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-11T00:00:00.000Z",
+      updatedVia: "web",
+    };
+    const packet = buildProjectContextPacket(project, [], [], {
+      maxTokens: 200,
+      playbookStates: [
+        { playbookId: "pb-programmatic-tools", status: "working", note: "Driving steady signups." },
+      ],
+    });
+    assert.ok(packet.approx_tokens <= 200);
+    assert.ok(packet.text.includes("pb-programmatic-tools [working]"));
+    const trimmed = trimContextPackToBudget("word ".repeat(600), 100);
+    assert.ok(trimmed.endsWith("..."));
+  });
+
+  test("providers routing follows 4-tier priority, strict failure semantics, and schema validation", async () => {
+    assert.deepEqual(PROVIDER_TIERS, ["free", "cloud", "byok", "custom"]);
+
+    const validCfg = {
+      ...defaultProvidersConfig(),
+      byok: {
+        firecrawl: { enabled: true, apiKey: "fc-secret-value" },
+      },
+      questionOverrides: { "search.overview": "ahrefs" },
+    };
+    assert.deepEqual(validateProvidersConfig(validCfg), []);
+    assert.ok(validateProvidersConfig({ version: 2 }).length > 0);
+    assert.ok(validateProvidersConfig({ version: 1, byok: { unknown_vendor: { enabled: true } } }).length > 0);
+
+    const redacted = redactProvidersConfig(validCfg);
+    assert.equal(redacted.byok.firecrawl?.configured, true);
+    assert.equal(JSON.stringify(redacted).includes("fc-secret-value"), false);
+
+    let byokCalled = false;
+    const freeUnconfigured = {
+      id: "free_public",
+      tier: "free",
+      displayName: "Free Public",
+      supportsQuestion: () => true,
+      isConfigured: () => false,
+      fetch: async () => ({ status: "unconfigured", providerId: "free_public", tier: "free", reason: "off" }),
+    };
+    const cloudFailing = {
+      id: "quietwinners_cloud",
+      tier: "cloud",
+      displayName: "Quiet Winners Cloud",
+      supportsQuestion: () => true,
+      isConfigured: () => true,
+      fetch: async () => ({
+        status: "error",
+        providerId: "quietwinners_cloud",
+        tier: "cloud",
+        code: "INSUFFICIENT_CREDITS",
+        retryable: false,
+        message: "Balance too low.",
+      }),
+    };
+    const byokBackup = {
+      id: "ahrefs",
+      tier: "byok",
+      displayName: "Ahrefs BYOK",
+      supportsQuestion: () => true,
+      isConfigured: () => true,
+      fetch: async () => {
+        byokCalled = true;
+        return { status: "done", providerId: "ahrefs", tier: "byok", results: [] };
+      },
+    };
+
+    const ordered = resolveProviderCandidates(
+      "search.overview",
+      [byokBackup, cloudFailing, freeUnconfigured],
+      {},
+    );
+    assert.deepEqual(
+      ordered.map((p) => p.id),
+      ["free_public", "quietwinners_cloud", "ahrefs"],
+    );
+
+    // Configured cloud error MUST NOT silently fall through to spend on BYOK backup
+    const routed = await routeProviderFetch(
+      { host: "example.com", questions: ["search.overview"] },
+      [byokBackup, cloudFailing, freeUnconfigured],
+    );
+    assert.equal(routed.status, "error");
+    assert.equal(routed.providerId, "quietwinners_cloud");
+    assert.equal(byokCalled, false, "must never silently fall through to another paid provider on error");
+
+    // Per-question override promotes selected provider first
+    const overridden = resolveProviderCandidates(
+      "search.overview",
+      [byokBackup, cloudFailing, freeUnconfigured],
+      { questionOverrides: { "search.overview": "ahrefs" } },
+    );
+    assert.equal(overridden[0]?.id, "ahrefs");
+  });
+
+  test("validates 1.4.0 tool arguments and forward-extensible watch update results", () => {
+    assert.equal(validateToolArguments("get_watch_updates", { limit: 20 }), null);
+    assert.equal(
+      validateToolArguments("get_watchlist", {
+        preview_cost: {
+          target_type: "site",
+          site: "example.com",
+          items: [{ item_kind: "page_check", question: "pricing", frequency: "weekly" }],
+        },
+      }),
+      null,
+    );
+    assert.equal(
+      validateToolArguments("update_watchlist", {
+        action: "upsert",
+        target_type: "site",
+        site: "example.com",
+        link_project_ids: ["01950000-0000-7000-8000-000000000001"],
+        items: [{ item_kind: "page_check", question: "pricing", frequency: "weekly" }],
+      }),
+      null,
+    );
+    assert.ok(
+      validateToolArguments("update_watchlist", {
+        site: "example.com",
+        target_type: "niche",
+      }),
+    );
+    assert.equal(
+      validateToolArguments("record_watch_feedback", {
+        action: "mute",
+        scope: "project",
+        project_id: "01950000-0000-7000-8000-000000000001",
+        scope_json: { host: "example.com", diff_type: "pricing_promo_detected" },
+      }),
+      null,
+    );
+    assert.equal(
+      validateToolArguments("query_site_data", {
+        host: "example.com",
+        questions: ["traffic.visits", "search.overview"],
+        max_credits: 10,
+      }),
+      null,
+    );
+    assert.equal(
+      validateToolResult("get_watch_updates", {
+        storage: "hosted",
+        items: [
+          {
+            id: "01950000-0000-7000-8000-000000000010",
+            diff_source: "site_diffs",
+            diff_type: "future_custom_event",
+            host: "example.com",
+            project_ids: [],
+            account_level: true,
+            data_month: "2026-12",
+            summary: "New forward-compatible event type.",
+            created_at: "2026-12-11T00:00:00Z",
+          },
+        ],
+        next_cursor: null,
+        versions: { registry: "1.4.0", interface: "1.4.0" },
+      }),
+      null,
+    );
+  });
+
+  test("@quietwinners/core/browser subpath has zero node:* imports and zero Buffer references", () => {
+    assert.equal(typeof browserEntry.encodeWatchCursor, "function");
+    assert.equal(typeof browserEntry.isWatchUpdateMuted, "function");
+    assert.equal(typeof browserEntry.buildProjectContextPacket, "function");
+    assert.equal(typeof browserEntry.validateProvidersConfig, "function");
+    assert.equal(typeof browserEntry.quotePlan, "function");
+    assert.equal(typeof browserEntry.readRegistry, "function");
+    assert.equal("createToolDispatcher" in browserEntry, false);
+
+    const distDir = resolve(HERE, "..", "dist");
+    const visited = new Set();
+    const queue = [join(distDir, "browser.js")];
+    while (queue.length) {
+      const file = queue.shift();
+      if (visited.has(file)) continue;
+      visited.add(file);
+      const src = readFileSync(file, "utf8");
+      assert.doesNotMatch(src, /from\s+["']node:/, `${file} must not import node:*`);
+      assert.doesNotMatch(src, /import\s*\(\s*["']node:/, `${file} must not dynamically import node:*`);
+      assert.doesNotMatch(src, /\bBuffer\./, `${file} must not reference Node Buffer`);
+      for (const m of src.matchAll(/(?:import|export)\s+[^"']*from\s+["'](\.[^"']+)["']/g)) {
+        const next = resolve(dirname(file), m[1]);
+        if (next.endsWith(".js")) queue.push(next);
+      }
+    }
+    assert.ok(visited.size >= 15, `expected to inspect >= 15 browser modules, got ${visited.size}`);
   });
 });

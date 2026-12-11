@@ -166,7 +166,10 @@ for (const t of contract.tools) {
   allEnumValues(t.definition.outputSchema, known);
   if (t.contract.background_result) allNames(t.contract.background_result, known);
 }
-for (const e of contract.errors) allNames(e.data, known);
+for (const e of contract.errors) {
+  allNames(e.data, known);
+  allEnumValues(e.data, known);
+}
 for (const key of Object.keys(contract.schemas)) allNames(contract.schemas[key], known);
 const paramPaths = new Map(contract.tools.map((t) => [t.definition.name, propertyPaths(t.definition.inputSchema)]));
 const allParamPaths = new Set([...paramPaths.values()].flat());

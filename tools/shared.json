@@ -53,6 +53,171 @@
       "minLength": 1,
       "maxLength": 80
     },
+    "watch_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "watch_item_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "confirm_token": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "watch_target_type": {
+      "type": "string",
+      "enum": [
+        "site"
+      ]
+    },
+    "watch_item_kind": {
+      "type": "string",
+      "enum": [
+        "page_check",
+        "question"
+      ]
+    },
+    "watch_frequency": {
+      "type": "string",
+      "enum": [
+        "weekly",
+        "biweekly",
+        "monthly"
+      ]
+    },
+    "watch_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "paused_tier_limit",
+        "paused_restricted",
+        "stopped"
+      ]
+    },
+    "watch_item_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "paused_insufficient_credits",
+        "paused_price_changed",
+        "paused_unavailable",
+        "paused_no_demand",
+        "stopped"
+      ]
+    },
+    "watch_diff_source": {
+      "type": "string",
+      "enum": [
+        "site_diffs",
+        "user_watch_diffs",
+        "project_radar_items"
+      ]
+    },
+    "watch_diff_type": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "pricing_changed",
+            "pricing_variants_detected",
+            "pricing_promo_detected",
+            "traffic_surge",
+            "traffic_drop",
+            "new_entrant",
+            "rank_jump",
+            "crash_watch_entered",
+            "site_down",
+            "sitemap_surge",
+            "blindspot",
+            "playbook_alert"
+          ]
+        },
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ]
+    },
+    "pricing_variant_kind": {
+      "type": "string",
+      "enum": [
+        "suspected_ab_test",
+        "regional_or_variant_pricing"
+      ]
+    },
+    "watch_mute_scope": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "$ref": "#/$defs/site"
+        },
+        "diff_type": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "min_impact_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
+    "query_params": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "$ref": "#/$defs/site"
+        },
+        "keyword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "country": {
+          "$ref": "#/$defs/country"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "reddit",
+            "x"
+          ]
+        },
+        "since": {
+          "$ref": "#/$defs/date"
+        }
+      },
+      "minProperties": 1,
+      "additionalProperties": false
+    },
     "project_stage": {
       "type": "string",
       "enum": [

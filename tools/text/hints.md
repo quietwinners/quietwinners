@@ -111,3 +111,11 @@ Call `get_my_projects` to inspect the latest project profile, `base_version`, `u
 ## CONNECT_ACCOUNT
 
 Connect a Quiet Winners account with `quietwinners login` (or an account token) to access hosted live playbooks, or store private Markdown or YAML playbooks locally.
+
+## INSPECT_WATCHLIST
+
+Call `get_watchlist` to inspect watched sites, active monitoring items, slot limits, and monthly credit estimates.
+
+## CONFIRM_WATCHLIST_AFTER_USER_AGREES
+
+Share `estimated_monthly_credits`, the fixed schedule, and `balance_credits` with the user, and call `update_watchlist` with `confirm_token` only after they agree.

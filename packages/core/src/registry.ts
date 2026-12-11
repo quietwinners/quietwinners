@@ -9,6 +9,14 @@ export const LEVEL_NAME: Readonly<Record<Level, LevelName>> = { 1: "quick", 2: "
 export type UnitKind = "data" | "judgment" | "host-judgment" | "research" | "hands-on";
 export type FetchMode = "auto_on_confirm" | "on_demand" | "derived";
 export type ContextPolicy = "none" | "free" | "all";
+export type WatchDetect =
+  | "public_page"
+  | "auto_data"
+  | "on_demand_data"
+  | "not_watchable"
+  | "host_ai_only";
+export type WatchFrequency = "weekly" | "biweekly" | "monthly";
+export type WatchPricingBasis = "free" | "by_price_list" | "not_watchable";
 
 const DEFAULT_LEVELS: Readonly<Record<UnitKind, readonly LevelName[]>> = {
   data: ["quick"],
@@ -51,6 +59,10 @@ export interface RawQuestion {
   param_count?: { min: number; max?: number };
   sources?: string[];
   sub_items?: Array<{ id: string; title: string }>;
+  watch_detect?: WatchDetect;
+  watch_default_frequency?: WatchFrequency | null;
+  watch_max_frequency?: WatchFrequency | null;
+  watch_pricing_basis?: WatchPricingBasis;
 }
 
 export interface RawRule {
@@ -74,6 +86,13 @@ export interface RawView {
   sameAs?: string;
 }
 
+export interface RawBlock {
+  title: string;
+  needs?: string[];
+  uses?: string[];
+  note?: string;
+}
+
 export interface RawCapability {
   title: string;
   needs: string[];
@@ -91,6 +110,7 @@ export interface RawRegistry {
   views: Record<string, RawView>;
   capabilities: Record<string, RawCapability>;
   conditions?: Record<string, string>;
+  blocks?: Record<string, RawBlock>;
 }
 
 export interface QuestionInfo {
@@ -114,6 +134,10 @@ export interface QuestionInfo {
   subItems: readonly string[];
   sources: readonly string[];
   method: string | null;
+  watchDetect: WatchDetect;
+  watchDefaultFrequency: WatchFrequency | null;
+  watchMaxFrequency: WatchFrequency | null;
+  watchPricingBasis: WatchPricingBasis;
   order: number;
 }
 
@@ -166,6 +190,10 @@ export function readRegistry(raw: RawRegistry): Registry {
       subItems: (q.sub_items ?? []).map((item) => item.id),
       sources: q.sources ?? [],
       method: unit.method ?? null,
+      watchDetect: q.watch_detect ?? "not_watchable",
+      watchDefaultFrequency: q.watch_default_frequency ?? null,
+      watchMaxFrequency: q.watch_max_frequency ?? null,
+      watchPricingBasis: q.watch_pricing_basis ?? "not_watchable",
       order: order++,
     });
   }

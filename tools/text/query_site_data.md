@@ -1,0 +1,73 @@
+# query_site_data
+
+## Title
+
+Fetch structured data questions for one site
+
+## Description
+
+Fetch one or more structured data questions for a single website on Quiet Winners without opening a full teardown plan. Spends credits on hosted paid data sources (or routes through configured local or bring-your-own-key providers when running locally), so share the expected cost and ask the user before calling paid cloud sources.
+
+Use this tool when you only need specific data questions (such as `traffic.visits`, `search.overview`, `ads.libraries`, or `reviews_data.ratings`) for one `host`, or when enriching a comparison matrix outside a teardown workflow. Pass `max_credits` to enforce a hard spending ceiling on cloud calls; if the required cost exceeds `max_credits`, no credits are charged and the server returns the updated quote.
+
+Slow upstream sources may answer `pending` with `task_id` and `retry_after_seconds`; wait at least `retry_after_seconds` and poll `get_task_result` instead of repeating the call. For full evidence-backed research and report generation, use `plan_teardown` instead.
+
+Examples:
+```json
+{"host":"example.com","questions":["traffic.visits","traffic.channels","search.overview"],"max_credits":10}
+{"host":"example.com","questions":["traffic.rivals"],"params":{"host":"rival.example"},"max_credits":5}
+```
+
+## Parameters
+
+### host
+
+Target website hostname to fetch data for, such as example.com. Any scheme or path is stripped by the server.
+
+### questions
+
+Unique list of 1 to 15 registry data question ids to fetch for `host` in one batch.
+
+### params
+
+Optional query parameters required by parameterized on-demand questions (such as `traffic.rivals`, `search.rankings`, `social.founder_accounts`, `social.mentions`, or `demand_terms.volume`).
+
+### params.host
+
+Secondary or rival hostname parameter for the requested question.
+
+### params.keyword
+
+Search keyword parameter for the requested question.
+
+### params.country
+
+Two-letter ISO country code parameter for the requested question.
+
+### params.language
+
+Language code parameter for the requested question.
+
+### params.name
+
+Person, brand, or advertiser name parameter for the requested question.
+
+### params.url
+
+Exact public page, store, or profile URL parameter for the requested question.
+
+### params.query
+
+Search query text parameter for the requested question.
+
+### params.platform
+
+Social platform parameter (`reddit` or `x`) for the requested question.
+
+### params.since
+
+Earliest YYYY-MM-DD date to include in the requested question.
+
+### max_credits
+
+Optional maximum credits willing to spend on this single-site batch fetch. Required for paid cloud requests; if the actual quote exceeds `max_credits`, the request is rejected with no charge.

@@ -1,0 +1,54 @@
+{
+  "name": "record_watch_feedback",
+  "caller": "main",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "action": { "type": "string", "enum": ["archive", "mute", "unmute", "feedback"] },
+      "diff_source": { "$ref": "#/$defs/watch_diff_source" },
+      "diff_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "archived": { "type": "boolean", "default": true },
+      "scope": { "type": "string", "enum": ["account", "project"] },
+      "project_id": { "$ref": "#/$defs/project_id" },
+      "scope_json": { "$ref": "#/$defs/watch_mute_scope" },
+      "rule_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+      "verdict": { "type": "string", "enum": ["wrong_fact", "useful", "irrelevant"] },
+      "target_type": {
+        "type": "string",
+        "enum": ["site_diff", "user_watch_diff", "radar_item", "playbook", "matrix_cell"]
+      },
+      "target_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "note": { "type": "string", "minLength": 1, "maxLength": 500 }
+    },
+    "required": ["action"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "storage": { "type": "string", "enum": ["hosted", "local"] },
+      "action": { "type": "string", "enum": ["archive", "mute", "unmute", "feedback"] },
+      "recorded": { "type": "boolean" },
+      "rule_id": { "type": ["string", "null"] },
+      "feedback_id": { "type": ["string", "null"] }
+    },
+    "required": ["storage", "action", "recorded"]
+  },
+  "errors": [
+    "INVALID_ARGUMENTS",
+    "INSUFFICIENT_SCOPE",
+    "WATCHES_NOT_AVAILABLE",
+    "PROJECT_NOT_FOUND",
+    "PROJECT_FROZEN",
+    "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
+    "RATE_LIMITED",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR"
+  ],
+  "notices": [],
+  "hints": ["INSPECT_WATCHLIST"]
+}
