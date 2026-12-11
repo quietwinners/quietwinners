@@ -14,7 +14,8 @@
       "types": "./dist/ssr.d.ts",
       "import": "./dist/ssr.js"
     },
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": "./dist/styles.css",
+    "./workspace.css": "./dist/workspace.css"
   },
   "files": [
     "dist/",

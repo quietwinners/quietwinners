@@ -17,6 +17,14 @@ export interface RendererFormatters {
   currencyName: (code: string) => string;
 }
 
+export interface WorkspaceFormatters {
+  formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
+  formatCurrency: (value: number, currency?: string, options?: Intl.NumberFormatOptions) => string;
+  formatPercent: (value: number, options?: Intl.NumberFormatOptions) => string;
+  formatDate: (value: string | Date, options?: Intl.DateTimeFormatOptions) => string;
+  formatMonth: (value: string | Date, options?: Intl.DateTimeFormatOptions) => string;
+}
+
 const HAN_SCRIPT_RE = /\p{Script=Han}/u;
 
 export function writingScript(text: string): "han" | "latin" {
@@ -189,6 +197,28 @@ export function formatDate(
   }
 }
 
+export function formatMonth(
+  value: string | Date,
+  locale = "en",
+  options?: Intl.DateTimeFormatOptions,
+): string {
+  if (typeof value === "string" && /^\d{4}$/.test(value.trim())) {
+    return value.trim();
+  }
+  const parsed = parseDateSafe(value);
+  if (!parsed) return typeof value === "string" ? value : "";
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      timeZone: "UTC",
+      year: "numeric",
+      month: "short",
+      ...options,
+    }).format(parsed);
+  } catch {
+    return parsed.toISOString().slice(0, 7);
+  }
+}
+
 export function formatMonthDay(value: string | Date, locale = "en"): string {
   const parsed = parseDateSafe(value);
   if (!parsed) return typeof value === "string" ? value : "";
@@ -261,5 +291,19 @@ export function createDefaultFormatters(locale = "en"): RendererFormatters {
     regionName: (code) => regionName(code, locale),
     languageName: (code) => languageName(code, locale),
     currencyName: (code) => currencyName(code, locale),
+  };
+}
+
+export function createDefaultWorkspaceFormatters(locale = "en"): WorkspaceFormatters {
+  return {
+    formatNumber: (v, opts) => formatDecimal(v, locale, opts),
+    formatCurrency: (v, cur, opts) => formatMoney(v, cur ?? "USD", locale, opts),
+    formatPercent: (v, opts) =>
+      formatPercent(v, locale, {
+        maximumFractionDigits: Number.isInteger(v) ? 0 : 1,
+        ...opts,
+      }),
+    formatDate: (v, opts) => formatDate(v, locale, opts),
+    formatMonth: (v, opts) => formatMonth(v, locale, opts),
   };
 }
