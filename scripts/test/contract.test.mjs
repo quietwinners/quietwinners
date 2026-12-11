@@ -91,7 +91,7 @@ test('sub-items carry a status, and revenue data points carry their own claim ty
   const status = tools.record_findings.inputSchema.properties.findings.items.properties.sub_items.items.properties.status;
   assert.deepEqual(status.enum, ['found', 'inferred', 'not_found']);
   assert.equal(status.default, 'found');
-  assert.deepEqual(tools.get_site_knowledge_base.outputSchema.properties.findings.items.properties.sub_items.items.properties.status.enum, status.enum);
+  assert.deepEqual(tools.get_site_research.outputSchema.properties.findings.items.properties.sub_items.items.properties.status.enum, status.enum);
   const points = json(join(ROOT, 'contract', 'answers.schema.json')).$defs['revenue_claims.points'];
   assert.deepEqual(points.items.properties.claim_type.enum, ['verified', 'self_reported', 'estimated']);
 });
@@ -166,9 +166,9 @@ test('contract 1.3.0 defines data-month leaderboard issues, optional related_bri
   assert.match(tools.search_leaderboard.inputSchema.properties.issue.description, /data month/i);
   assert.doesNotMatch(tools.search_leaderboard.inputSchema.properties.issue.description, /publication month/i);
 
-  const kbOut = tools.get_site_knowledge_base.outputSchema;
-  assert.ok('related_brief' in kbOut.properties, 'get_site_knowledge_base has optional related_brief');
-  assert.ok(!kbOut.required.includes('related_brief'), 'related_brief must stay optional');
+  const researchOut = tools.get_site_research.outputSchema;
+  assert.ok('related_brief' in researchOut.properties, 'get_site_research has optional related_brief');
+  assert.ok(!researchOut.required.includes('related_brief'), 'related_brief must stay optional');
 
   assert.equal(tools.search_playbooks.annotations.readOnlyHint, true);
   assert.equal(tools.get_playbook.annotations.readOnlyHint, true);

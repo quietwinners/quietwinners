@@ -22,13 +22,13 @@ import type {
 import type { LevelName, Registry } from "./registry.js";
 import type { ClaimType, FindingStatus, SubItemInput } from "./rules.js";
 
-export type KnowledgeBaseLayer = "official" | "private";
+export type SiteResearchLayer = "official" | "private";
 export type FindingSource = "data_service" | "site" | "judgment" | "host" | "local";
 export type EvidenceCheck = "verified" | "host_quoted_unverified" | "observation" | "rejected";
 
 export interface StoredFinding {
   id: string;
-  layer: KnowledgeBaseLayer;
+  layer: SiteResearchLayer;
   host: string;
   findingId: string;
   version: number;
@@ -53,7 +53,7 @@ export interface StoredFinding {
 export interface StoredEvidence {
   id: string;
   no: string;
-  layer: KnowledgeBaseLayer;
+  layer: SiteResearchLayer;
   host: string;
   kind: "quote" | "observation";
   line: Record<string, unknown>;
@@ -71,7 +71,7 @@ export interface NewEvidenceInput {
 }
 
 export interface NewFindingInput {
-  layer: KnowledgeBaseLayer;
+  layer: SiteResearchLayer;
   findingId: string;
   question: string;
   param: string | null;
@@ -177,8 +177,8 @@ export interface OfficialReportMeta {
   price_credits: number | null;
 }
 
-/** Port 1: Knowledge base, plan, evidence, panel, task, and saved teardown persistence. */
-export interface KnowledgeBasePort {
+/** Port 1: Site research, plan, evidence, panel, task, and saved teardown persistence. */
+export interface SiteResearchPort {
   getFindings(host: string): Promise<StoredFinding[]>;
   getEvidence(host: string): Promise<StoredEvidence[]>;
   getPanels(host: string): Promise<Record<string, unknown>>;
@@ -496,7 +496,7 @@ export interface LocalPlaybookStorePort {
 
 export interface CorePorts {
   registry?: Registry;
-  kb: KnowledgeBasePort;
+  siteResearch: SiteResearchPort;
   quoteVerifier: QuoteVerifierPort;
   dataFetcher: DataFetcherPort;
   judgmentRunner: JudgmentRunnerPort;

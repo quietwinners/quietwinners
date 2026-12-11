@@ -1,7 +1,7 @@
 // Pure judgment dependency, readiness, and input hashing helpers.
 import { createHash } from "node:crypto";
 
-import type { KnowledgeBaseCoverage } from "./coverage.js";
+import type { SiteResearchCoverage } from "./coverage.js";
 import {
   bump,
   type Level,
@@ -63,7 +63,7 @@ export function judgmentInputs(reg: Registry, unit: JudgmentUnit, level: Level):
 export function missingInputs(
   reg: Registry,
   inputs: ReadonlyMap<string, Level>,
-  coverage: Pick<KnowledgeBaseCoverage, "level">,
+  coverage: Pick<SiteResearchCoverage, "level">,
 ): string[] {
   return sortedIds(reg, inputs.keys()).flatMap((id) => {
     const level = inputs.get(id)!;
@@ -74,7 +74,7 @@ export function missingInputs(
 export function judgmentsReadyToRun(
   reg: Registry,
   required: Readonly<Record<string, "quick" | "deep">>,
-  coverage: Pick<KnowledgeBaseCoverage, "level">,
+  coverage: Pick<SiteResearchCoverage, "level">,
   only: ReadonlySet<string> | null = null,
 ): Array<{ unit: JudgmentUnit; level: Level }> {
   const out: Array<{ unit: JudgmentUnit; level: Level }> = [];

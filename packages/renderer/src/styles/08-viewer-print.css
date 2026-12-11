@@ -1,4 +1,4 @@
-/* Local viewer shell (Dashboard, Knowledge Base, Standalone Export bar), responsive & print rules. */
+/* Local viewer shell (Dashboard, Site Research, Standalone Export bar), responsive & print rules. */
 
 html,
 body {
@@ -220,9 +220,9 @@ body {
   color: var(--qw-ink-muted);
 }
 
-/* Knowledge Base specific styles */
+/* Site Research specific styles */
 
-.qw-kb-unit {
+.qw-research-unit {
   margin-bottom: 1.6rem;
   border-radius: var(--card-radius);
   border: 1px solid var(--qw-border);
@@ -230,7 +230,7 @@ body {
   overflow: hidden;
 }
 
-.qw-kb-unit-head {
+.qw-research-unit-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -239,34 +239,34 @@ body {
   background: var(--qw-surface-alt);
 }
 
-.qw-kb-unit-title {
+.qw-research-unit-title {
   margin: 0;
   font-size: 0.98rem;
   font-weight: 700;
 }
 
-.qw-kb-unit-id {
+.qw-research-unit-id {
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: var(--qw-ink-muted);
 }
 
-.qw-kb-findings {
+.qw-research-findings {
   display: grid;
 }
 
-.qw-kb-finding {
+.qw-research-finding {
   padding: 0.95rem 1.1rem;
   border-bottom: 1px solid var(--qw-border);
   display: grid;
   gap: 0.45rem;
 }
 
-.qw-kb-finding:last-child {
+.qw-research-finding:last-child {
   border-bottom: 0;
 }
 
-.qw-kb-finding-top {
+.qw-research-finding-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -274,25 +274,25 @@ body {
   gap: 0.5rem;
 }
 
-.qw-kb-q {
+.qw-research-q {
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
 }
 
-.qw-kb-q-title {
+.qw-research-q-title {
   font-size: 0.92rem;
   font-weight: 650;
   color: var(--qw-ink);
 }
 
-.qw-kb-q-id {
+.qw-research-q-id {
   font-family: var(--font-mono);
   font-size: 0.73rem;
   color: var(--qw-ink-muted);
 }
 
-.qw-kb-badges {
+.qw-research-badges {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -339,20 +339,20 @@ body {
   color: var(--qw-ink-muted);
 }
 
-.qw-kb-val {
+.qw-research-val {
   font-size: 0.96rem;
   font-weight: 650;
   color: var(--qw-ink);
 }
 
-.qw-kb-stmt {
+.qw-research-stmt {
   margin: 0;
   font-size: 0.87rem;
   color: var(--qw-ink-soft);
   line-height: 1.55;
 }
 
-.qw-kb-foot {
+.qw-research-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -426,7 +426,7 @@ body {
   .mt-src,
   .rq-fact,
   .rq-store-card,
-  .qw-kb-unit {
+  .qw-research-unit {
     break-inside: avoid;
     box-shadow: none !important;
   }

@@ -13,7 +13,7 @@ Send your report privately to:
 We welcome reports covering:
 
 - This repository (skills, research methods, prompt-injection issues in skill instructions, tool schemas, and scripts).
-- The hosted Quiet Winners MCP server (`https://mcp.quietwinners.com/mcp`) and `quietwinners.com` (authentication, access control over private knowledge bases or **My Teardowns**, credit handling, and rate limits).
+- The hosted Quiet Winners MCP server (`https://mcp.quietwinners.com/mcp`) and `quietwinners.com` (authentication, access control over private site research or **My Teardowns**, credit handling, and rate limits).
 
 ## What to include
 
@@ -26,7 +26,7 @@ Please include as much of the following as you can so we can reproduce and fix t
 
 ## Guidelines
 
-- Test only against accounts you own; do not access or modify another user's private knowledge bases or teardowns.
+- Test only against accounts you own; do not access or modify another user's private site research or teardowns.
 - Avoid automated high-volume traffic or denial-of-service testing against `mcp.quietwinners.com` or `quietwinners.com`.
 - Please allow reasonable time to investigate and resolve the issue before disclosing it publicly.
 

@@ -22,7 +22,7 @@ You already own the official Quiet Winners teardown report for this site; read i
 
 ## ACTIVE_PLAN_EXISTS
 
-You already have an active teardown plan for this site; resume it with `get_site_knowledge_base` instead of confirming a new plan.
+You already have an active teardown plan for this site; resume it with `get_site_research` instead of confirming a new plan.
 
 ## HANDS_ON_SKIPPED
 

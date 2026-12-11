@@ -13,7 +13,7 @@ import type { SafeFetchOptions } from "./net/safeFetch.js";
 import { LocalJudgmentRunner, RemoteMcpClient } from "./remote/client.js";
 import { LocalDataFetcher, type LocalDataFetcherOptions } from "./sources/freeSources.js";
 import { LocalPlaybookStore } from "./storage/localPlaybooks.js";
-import { SqliteKnowledgeBase } from "./storage/sqlite.js";
+import { SqliteSiteResearchStore } from "./storage/sqlite.js";
 import { LocalQuoteVerifier } from "./verify/quoteVerifier.js";
 
 export interface LocalRuntimeOptions {
@@ -33,7 +33,7 @@ export interface LocalRuntimeOptions {
 export interface LocalRuntime {
   config: LocalRuntimeConfig;
   registry: Registry;
-  kb: SqliteKnowledgeBase;
+  siteResearch: SqliteSiteResearchStore;
   remote: RemoteMcpClient;
   ports: CorePorts;
   dispatch: ToolDispatcher;
@@ -51,12 +51,12 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   });
 
   const registry = options.registry ?? defaultRegistry();
-  const kb = new SqliteKnowledgeBase({
+  const siteResearch = new SqliteSiteResearchStore({
     dbPath: config.dbPath,
     viewerOrigin: config.viewerOrigin,
   });
 
-  const billingSecret = kb.getOrCreateSecret("billing_hmac_secret");
+  const billingSecret = siteResearch.getOrCreateSecret("billing_hmac_secret");
   const billing = new LocalBillingPort(billingSecret);
   const remote = new RemoteMcpClient({
     apiUrl: config.apiUrl,
@@ -76,14 +76,14 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
 
   const ports: CorePorts = {
     registry,
-    kb,
+    siteResearch,
     quoteVerifier,
     dataFetcher,
     judgmentRunner,
     billing,
     clock,
     remote,
-    projects: kb,
+    projects: siteResearch,
     playbooks,
   };
 
@@ -92,12 +92,12 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   return {
     config,
     registry,
-    kb,
+    siteResearch,
     remote,
     ports,
     dispatch,
     close() {
-      kb.close();
+      siteResearch.close();
     },
   };
 }

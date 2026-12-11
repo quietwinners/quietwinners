@@ -10,11 +10,11 @@ import { RendererProvider } from "./i18n.js";
 import { safeHttpUrl } from "./model.js";
 import type {
   DashboardData,
-  KnowledgeBaseData,
+  SiteResearchData,
   TeardownData,
   ViewerRenderOptions,
 } from "./types.js";
-import { DashboardView, KnowledgeBaseView } from "./viewer.js";
+import { DashboardView, SiteResearchView } from "./viewer.js";
 
 let cachedCss: string | null = null;
 
@@ -233,9 +233,9 @@ export function exportTeardownHtml(
 ): string {
   const locale = options.locale ?? teardown.language ?? "en";
   const css = options.inlineCss ?? getRendererCss();
-  const docTitle = options.title || teardown.title || `${teardown.site} — Teardown`;
+  const docTitle = options.title || teardown.title || `${teardown.site} - Teardown`;
   const backHref = sanitizeHref(options.backHref);
-  const kbHref = sanitizeHref(options.knowledgeBaseHref);
+  const siteResearchHref = sanitizeHref(options.siteResearchHref);
   const reportHtml = renderTeardownToHtml(teardown, options);
 
   const navButtons: string[] = [];
@@ -244,9 +244,9 @@ export function exportTeardownHtml(
       `<a href="${escapeHtml(backHref)}" class="qw-viewer-btn">&#8592; ${escapeHtml(options.backLabel || "Back")}</a>`,
     );
   }
-  if (kbHref) {
+  if (siteResearchHref) {
     navButtons.push(
-      `<a href="${escapeHtml(kbHref)}" class="qw-viewer-btn">Knowledge Base</a>`,
+      `<a href="${escapeHtml(siteResearchHref)}" class="qw-viewer-btn">Site Research</a>`,
     );
   }
 
@@ -285,7 +285,7 @@ export function renderDashboardHtml(
 ): string {
   const locale = options.locale ?? "en";
   const css = options.inlineCss ?? getRendererCss();
-  const title = options.title || data.title || "Quiet Winners \u2014 Local Research Workspace";
+  const title = options.title || data.title || "Quiet Winners - Local Research Workspace";
   const bodyHtml = renderToStaticMarkup(
     createElement(RendererProvider, {
       locale,
@@ -305,21 +305,21 @@ export function renderDashboardHtml(
 }
 
 /**
- * Renders a single site's Knowledge Base page as a complete self-contained HTML document.
+ * Renders a single site's Site Research page as a complete self-contained HTML document.
  */
-export function renderKnowledgeBaseHtml(
-  data: KnowledgeBaseData,
+export function renderSiteResearchHtml(
+  data: SiteResearchData,
   options: ViewerRenderOptions = {},
 ): string {
   const locale = options.locale ?? "en";
   const css = options.inlineCss ?? getRendererCss();
-  const title = options.title || data.title || `${data.host || data.site} \u2014 Knowledge Base`;
+  const title = options.title || data.title || `${data.host || data.site} - Site Research`;
   const bodyHtml = renderToStaticMarkup(
     createElement(RendererProvider, {
       locale,
       messages: options.messages,
       faviconUrl: options.faviconUrl,
-      children: createElement(KnowledgeBaseView, { data }),
+      children: createElement(SiteResearchView, { data }),
     }),
   );
   return wrapDocument({

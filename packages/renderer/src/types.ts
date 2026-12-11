@@ -827,7 +827,7 @@ export interface TeardownItem {
 }
 
 // ---------------------------------------------------------------------------
-// Local Viewer Models (Dashboard & Site Knowledge Base)
+// Local Viewer Models (Dashboard & Site Research)
 // ---------------------------------------------------------------------------
 
 export interface ConnectionStatus {
@@ -859,7 +859,7 @@ export interface DashboardData {
   generatedAt?: string;
 }
 
-export interface KnowledgeEvidence {
+export interface SiteResearchEvidence {
   id: string;
   title?: string | null;
   url?: string | null;
@@ -869,7 +869,7 @@ export interface KnowledgeEvidence {
   layer?: "official" | "local";
 }
 
-export interface KnowledgeFinding {
+export interface SiteResearchFinding {
   id?: string;
   unit: string;
   unitTitle?: string;
@@ -888,7 +888,7 @@ export interface KnowledgeFinding {
   updatedAt?: string | null;
 }
 
-export interface KnowledgePlanSummary {
+export interface SiteResearchPlanSummary {
   id: string;
   preset?: string | null;
   status: string;
@@ -897,14 +897,14 @@ export interface KnowledgePlanSummary {
   answeredCount?: number;
 }
 
-export interface KnowledgeBaseData {
+export interface SiteResearchData {
   site: string;
   host?: string;
   title?: string;
   connection?: ConnectionStatus | null;
-  findings: readonly KnowledgeFinding[];
-  evidence: readonly KnowledgeEvidence[];
-  plans?: readonly KnowledgePlanSummary[];
+  findings: readonly SiteResearchFinding[];
+  evidence: readonly SiteResearchEvidence[];
+  plans?: readonly SiteResearchPlanSummary[];
   teardowns?: readonly TeardownItem[];
   dashboardHref?: string;
   generatedAt?: string;
@@ -917,7 +917,7 @@ export interface ViewerRenderOptions {
   backHref?: string;
   backLabel?: string;
   exportHref?: string;
-  knowledgeBaseHref?: string;
+  siteResearchHref?: string;
   messages?: Record<string, string>;
   mediaUrl?: (path: string) => string | null;
   faviconUrl?: (host: string) => string | null;

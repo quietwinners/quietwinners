@@ -23,6 +23,7 @@ import {
   LocalQuoteVerifier,
   parseSitemapUrls,
   RemoteMcpClient,
+  resolveDbPath,
   safeFetch,
   SafeFetchError,
   startLocalHttpServer,
@@ -487,7 +488,8 @@ describe("Remote bridge error propagation and task forwarding", () => {
 describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and stdio CLI", () => {
   it("passes strict outputSchema checks across quick/full teardowns, viewer XSS/CSP/auth, and concurrent stdio", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-e2e-"));
-    const dbPath = join(tmpDir, "kb.db");
+    assert.equal(resolveDbPath(undefined, { QUIETWINNERS_HOME: tmpDir }), join(tmpDir, "quietwinners.db"));
+    const dbPath = join(tmpDir, "quietwinners.db");
     const mockSite = await makeMockSiteServer();
 
     const runtime = createLocalRuntime({
@@ -554,14 +556,14 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       const taskOut = await callToolChecked("get_task_result", { task_id: taskId });
       assert.equal(taskOut.status, "done");
 
-      const kbAuto = await callToolChecked("get_site_knowledge_base", {
+      const researchAuto = await callToolChecked("get_site_research", {
         site: "acmemetrics.example",
         plan_id: planId,
         detail: "findings",
         limit: 50,
       });
-      assert.equal("related_brief" in kbAuto, false, "Local mode must omit related_brief");
-      const autoQuestions = new Set(kbAuto.findings.map((f) => f.question));
+      assert.equal("related_brief" in researchAuto, false, "Local mode must omit related_brief");
+      const autoQuestions = new Set(researchAuto.findings.map((f) => f.question));
       assert.ok(autoQuestions.has("admission.alive"));
       assert.ok(autoQuestions.has("admission.identity"));
 
@@ -764,7 +766,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         assert.equal(badOrigin.status, 403);
 
-        // Dashboard, Site KB, Report, and Export HTML + CSP
+        // Dashboard, Site Research, Report, and Export HTML + CSP
         const dashRes = await fetch(`${httpSrv.url}/`);
         assert.equal(dashRes.status, 200);
         const dashCsp = dashRes.headers.get("content-security-policy") ?? "";
@@ -869,7 +871,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       });
       const stdioDone = startStdioMcpServer(
         async (name, args) => {
-          if (name === "get_site_knowledge_base") {
+          if (name === "get_site_research") {
             await new Promise((r) => setTimeout(r, 150));
           }
           return runtime.dispatch(name, args);
@@ -877,7 +879,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         { input: inStream, output: outStream },
       );
       inStream.write(
-        `${JSON.stringify({ jsonrpc: "2.0", id: "slow", method: "tools/call", params: { name: "get_site_knowledge_base", arguments: { site: "acmemetrics.example" } } })}\n`,
+        `${JSON.stringify({ jsonrpc: "2.0", id: "slow", method: "tools/call", params: { name: "get_site_research", arguments: { site: "acmemetrics.example" } } })}\n`,
       );
       inStream.write(`${JSON.stringify({ jsonrpc: "2.0", id: "fast", method: "ping", params: {} })}\n`);
       inStream.end();
@@ -1088,7 +1090,7 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
 
     try {
       // Seed a local finding for rival.example so matrix_snapshot populates from local SQLite.
-      await runtime.kb.writeFinding("rival.example", {
+      await runtime.siteResearch.writeFinding("rival.example", {
         layer: "private",
         findingId: "f-rival-pricing",
         question: "pricing.plans",
@@ -1255,7 +1257,7 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
           append_logs: entries,
         });
       }
-      const retainedLogs = await runtime.kb.getProjectLogs(projectId, 200);
+      const retainedLogs = await runtime.siteResearch.getProjectLogs(projectId, 200);
       assert.equal(retainedLogs.length, 200);
       assert.equal(retainedLogs[0].note, "Retention entry 220");
       assert.equal(retainedLogs[199].note, "Retention entry 21");
@@ -1280,7 +1282,7 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
       assert.equal(restored.base_version, 4);
 
       // 6. PROJECT_FROZEN rejects all writes to frozen projects (including archived: false)
-      runtime.kb.setProjectStatus(projectId, "frozen");
+      runtime.siteResearch.setProjectStatus(projectId, "frozen");
       const frozenErr = await callExpectError(
         "save_my_project",
         {

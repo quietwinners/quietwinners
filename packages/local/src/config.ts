@@ -45,7 +45,7 @@ export function resolveDbPath(
     const raw = env.QUIETWINNERS_DB.trim();
     return raw === ":memory:" ? ":memory:" : resolve(raw);
   }
-  return join(defaultDataDir(env), "knowledge-base.db");
+  return join(defaultDataDir(env), "quietwinners.db");
 }
 
 export function resolvePlaybooksDir(

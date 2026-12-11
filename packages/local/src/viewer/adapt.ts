@@ -1,4 +1,4 @@
-// Adapts local SQLite knowledge-base records into @quietwinners/renderer view models.
+// Adapts local SQLite site research records into @quietwinners/renderer view models.
 import {
   findingIsFresh,
   type Registry,
@@ -10,9 +10,9 @@ import {
 import type {
   ConnectionStatus,
   DashboardData,
-  KnowledgeBaseData,
-  KnowledgeEvidence,
-  KnowledgeFinding,
+  SiteResearchData,
+  SiteResearchEvidence,
+  SiteResearchFinding,
   ScoreKey,
   TeardownData,
   TeardownEvidence,
@@ -196,8 +196,8 @@ export function toDashboardData(params: {
   connection: ConnectionStatus;
 }): DashboardData {
   return {
-    title: "Quiet Winners — Local Knowledge Base",
-    subtitle: "Private site knowledge bases and saved teardowns stored locally in SQLite.",
+    title: "Quiet Winners - Local Site Research",
+    subtitle: "Private site research and saved teardowns stored locally in SQLite.",
     connection: params.connection,
     sites: params.sites.map((s) => ({
       site: s.host,
@@ -222,7 +222,7 @@ export function toDashboardData(params: {
   };
 }
 
-export function toKnowledgeBaseData(params: {
+export function toSiteResearchData(params: {
   host: string;
   registry: Registry;
   findings: readonly StoredFinding[];
@@ -231,11 +231,11 @@ export function toKnowledgeBaseData(params: {
   teardowns: readonly TeardownSummaryRow[];
   connection: ConnectionStatus;
   now?: Date;
-}): KnowledgeBaseData {
+}): SiteResearchData {
   const now = params.now ?? new Date();
   const validFindings = params.findings.filter((f) => f.state === "valid");
 
-  const mappedFindings: KnowledgeFinding[] = validFindings.map((f) => {
+  const mappedFindings: SiteResearchFinding[] = validFindings.map((f) => {
     const qInfo = params.registry.questions.get(f.question);
     const unit = qInfo?.unit ?? f.question.split(".")[0] ?? "general";
     const unitRaw = params.registry.raw.units[unit];
@@ -257,7 +257,7 @@ export function toKnowledgeBaseData(params: {
     };
   });
 
-  const mappedEvidence: KnowledgeEvidence[] = params.evidence.map((e) => {
+  const mappedEvidence: SiteResearchEvidence[] = params.evidence.map((e) => {
     const line = e.line ?? {};
     const quote = typeof line.quote === "string" ? line.quote : null;
     const steps = Array.isArray(line.steps) ? line.steps.map(String).join(" ") : null;
@@ -280,7 +280,7 @@ export function toKnowledgeBaseData(params: {
   return {
     site: params.host,
     host: params.host,
-    title: `${params.host} — Knowledge Base`,
+    title: `${params.host} - Site Research`,
     connection: params.connection,
     findings: mappedFindings,
     evidence: mappedEvidence,

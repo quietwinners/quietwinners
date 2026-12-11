@@ -1,4 +1,4 @@
-// Knowledge base coverage calculation over valid findings.
+// Site research coverage calculation over valid findings.
 import { isFresh, notFoundTtlDays, ttlDays } from "./freshness.js";
 import { type Level, LEVEL_RANK, type LevelName, type Registry } from "./registry.js";
 
@@ -10,7 +10,7 @@ export interface CoverageFinding {
   asOf: string;
 }
 
-export interface KnowledgeBaseCoverage {
+export interface SiteResearchCoverage {
   level(question: string): Level | 0;
   staleLevel(question: string): Level | 0;
 }
@@ -25,7 +25,7 @@ export function coverageOf(
   reg: Registry,
   findings: readonly CoverageFinding[],
   now: Date,
-): KnowledgeBaseCoverage {
+): SiteResearchCoverage {
   const fresh = new Map<string, Map<Level, Set<string>>>();
   const stale = new Map<string, Map<Level, Set<string>>>();
   for (const finding of findings) {

@@ -11,9 +11,9 @@ Quiet Winners connects your AI agent to growth data, structured research methods
 
 Ask a general-purpose AI to analyze a fast-growing website and it improvises. Without traffic history, search rankings, or ad libraries, it skips major angles and blends guesses with facts without showing where numbers came from.
 
-Quiet Winners splits the job. For each site you tear down, Quiet Winners maintains a private **knowledge base** of verified evidence and structured findings organized by research question, visible only to your account. Your AI client searches the web, reads pages, records findings, and writes a **report** in your language from that knowledge base; Quiet Winners supplies the question registry, research methods, hosted growth data, and server verification over MCP. Quotes are checked verbatim against the source page, data queries return traceable evidence IDs, and missing facts are recorded as `not_found` with the sources checked instead of filled in by guesswork.
+Quiet Winners splits the job. For each site you tear down, Quiet Winners maintains private **Site Research** holding verified evidence and structured findings organized by research question, visible only to your account. Your AI client searches the web, reads pages, records findings, and writes a **report** in your language from that site research; Quiet Winners supplies the question registry, research methods, hosted growth data, and server verification over MCP. Quotes are checked verbatim against the source page, data queries return traceable evidence IDs, and missing facts are recorded as `not_found` with the sources checked instead of filled in by guesswork.
 
-When you come back later with deeper questions about the same site, a follow-up **teardown** updates its knowledge base on demand: fresh findings are reused at no extra charge, and only missing or expired questions are researched again. (Leaderboard sites also include baseline official data refreshed monthly.)
+When you come back later with deeper questions about the same site, a follow-up **teardown** updates its site research on demand: fresh findings are reused at no extra charge, and only missing or expired questions are researched again. (Leaderboard sites also include baseline official data refreshed monthly.)
 
 ## What you can do
 
@@ -28,12 +28,12 @@ When you come back later with deeper questions about the same site, a follow-up 
 Run a structured teardown on any website using Quiet Winners data and methods in one of three modes:
 
 - `quick`: one-page conclusion only, answering core questions at quick depth.
-- `find-a-direction` (default): deep research on user voices, growth playbook, revenue claims, rivals, entry directions, and build effort.
+- `find-a-direction` (default): deep research on user voices, acquisition channels, revenue claims, rivals, entry directions, and build effort.
 - `full`: every research unit at deep coverage, six chapters, and a five-dimension scorecard.
 
 For targeted questions, pass `focus` shortcuts (such as `how-much-it-makes`) or expand individual research units with `units` (not combined with `quick`). See [docs/tools.md](docs/tools.md) for every tool and parameter.
 
-Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Verified evidence and findings stay in your private knowledge base for that site (reused on future follow-up teardowns), and finished reports save to **My Teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
+Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Verified evidence and findings stay in your private site research for that site (reused on future follow-up teardowns), and finished reports save to **My Teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
 
 ### Request a hosted teardown
 
@@ -84,7 +84,7 @@ Then add the MCP server in your client's settings. Guides for OpenCode, Gemini C
 
 ### Local and self-hosted mode
 
-Run the same Quiet Winners MCP tools locally with your own SQLite knowledge base, free public sources (homepage metadata, technology fingerprinting, XML sitemap clusters, public RDAP, archive/CT timelines, Hacker News mentions, and public App Store lookup), live verbatim quote verification, a localhost-only web viewer, and standalone offline HTML report export.
+Run the same Quiet Winners MCP tools locally with your own SQLite site research store, free public sources (homepage metadata, technology fingerprinting, XML sitemap clusters, public RDAP, archive/CT timelines, Hacker News mentions, and public App Store lookup), live verbatim quote verification, a localhost-only web viewer, and standalone offline HTML report export.
 
 Requires Node.js 22.13 or later (for built-in `node:sqlite`).
 
@@ -126,7 +126,7 @@ Point any stdio-capable MCP client at your local checkout:
 }
 ```
 
-Local data is stored in `~/.quietwinners/knowledge-base.db` (configurable via `QUIETWINNERS_DB` or `--db`). Without a connected Quiet Winners account, paid data queries report as unavailable and server-side judgments are honestly recorded as unjudged.
+Local data is stored in `~/.quietwinners/quietwinners.db` (configurable via `QUIETWINNERS_DB` or `--db`). Without a connected Quiet Winners account, paid data queries report as unavailable and server-side judgments are honestly recorded as unjudged.
 
 ### Manual MCP configuration (and ChatGPT)
 
@@ -184,7 +184,7 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 
 ## Credits
 
-- Reading open leaderboard rows, checking balances, recording findings, inspecting knowledge bases, and saving to **My Teardowns** spend no credits. Looking up site traffic draws from a daily free allowance.
+- Reading open leaderboard rows, checking balances, recording findings, inspecting site research, and saving to **My Teardowns** spend no credits. Looking up site traffic draws from a daily free allowance.
 - Paid data queries, server-side judgments (`revenue` and `engine`), official teardown reports, and hosted teardowns spend credits.
 - New accounts include signup credits to get started.
 
@@ -192,18 +192,18 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 
 - Client plugins: no session hooks running scripts inside your coding session, no telemetry, and no reading of files outside your project.
 - Server logs: call logs store only the tool name, duration, credits spent, and error code.
-- Account data: reports in **My Teardowns** and private site knowledge bases are visible only to your account and are deleted if you delete your account.
+- Account data: reports in **My Teardowns** and private site research are visible only to your account and are deleted if you delete your account.
 
 ## Open-core boundary and roadmap
 
 Quiet Winners follows an open-core model:
 
-- Open source (this repository): the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, research methods, the core teardown engine (`@quietwinners/core`), the React report renderer (`@quietwinners/renderer`), and the local self-hosted MCP server, SQLite knowledge base, free public collectors, web viewer, and HTML exporter (`quietwinners`).
+- Open source (this repository): the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, research methods, the core teardown engine (`@quietwinners/core`), the React report renderer (`@quietwinners/renderer`), and the local self-hosted MCP server, SQLite site research store, free public collectors, web viewer, and HTML exporter (`quietwinners`).
 - Hosted service (closed source): hosted growth data, monthly leaderboard, official teardown reports, server-side revenue and growth-engine judgments, and the [quietwinners.com](https://quietwinners.com) web app.
 
 Roadmap:
 
-- Current (`v0.1`): open-source client skills, local self-hosted MCP server and viewer, plus the hosted Quiet Winners MCP service; private site knowledge bases update on demand across initial and follow-up teardowns.
+- Current (`v0.1`): open-source client skills, local self-hosted MCP server and viewer, plus the hosted Quiet Winners MCP service; private site research updates on demand across initial and follow-up teardowns.
 - Planned (post-launch): ongoing site monitoring and change alerts.
 
 ## Packages on npm
@@ -212,8 +212,8 @@ This repository is organized as npm workspaces under `packages/`:
 
 - `@quietwinners/contract`: JSON-only contract package carrying `registry/registry.json`, `contract/tools.json`, `contract/snapshots.json`, `contract/answers.schema.json`, and `contract/manifest.json` with zero runtime dependencies. Its version tracks the contract version.
 - `@quietwinners/core`: Pure TypeScript teardown planner, state machine, validation rules, dual-generation MCP protocol handler, and unified tool handlers behind six pluggable ports.
-- `@quietwinners/renderer`: Pure React report components, CSS stylesheets, local dashboard and knowledge-base views, SSR rendering, and zero-network standalone HTML export.
-- `quietwinners`: Local CLI and self-hosted MCP server (`stdio` and optional localhost Streamable HTTP), single-file SQLite knowledge base (`node:sqlite`), SSRF-safe live quote verifier, free public data collectors, and localhost report viewer.
+- `@quietwinners/renderer`: Pure React report components, CSS stylesheets, local dashboard and site-research views, SSR rendering, and zero-network standalone HTML export.
+- `quietwinners`: Local CLI and self-hosted MCP server (`stdio` and optional localhost Streamable HTTP), single-file SQLite site research store (`node:sqlite`), SSRF-safe live quote verifier, free public data collectors, and localhost report viewer.
 
 Once published to npm, the contract package can be installed standalone:
 

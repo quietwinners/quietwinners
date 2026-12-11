@@ -77,7 +77,7 @@ export const MCP_TOOL_NAMES = [
   "query_data_source",
   "record_findings",
   "run_site_judgment",
-  "get_site_knowledge_base",
+  "get_site_research",
   "save_teardown_report",
   "request_hosted_teardown",
   "get_task_result",

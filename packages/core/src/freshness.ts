@@ -1,4 +1,4 @@
-// Freshness and TTL rules for knowledge base findings.
+// Freshness and TTL rules for site research findings.
 import type { Registry } from "./registry.js";
 
 const DAY_MS = 86_400_000;

@@ -9,13 +9,13 @@ import {
   exportTeardownHtml,
   getRendererCss,
   renderDashboardHtml,
-  renderKnowledgeBaseHtml,
+  renderSiteResearchHtml,
   STANDALONE_SCRIPT_CSP_HASH,
 } from "@quietwinners/renderer/ssr";
 
 import { DEFAULT_VIEWER_HOST, DEFAULT_VIEWER_PORT } from "../config.js";
 import type { LocalRuntime } from "../runtime.js";
-import { toDashboardData, toKnowledgeBaseData, toRendererTeardown } from "../viewer/adapt.js";
+import { toDashboardData, toRendererTeardown, toSiteResearchData } from "../viewer/adapt.js";
 import {
   checkLocalRequestSecurity,
   isLoopbackBindHost,
@@ -200,8 +200,8 @@ export async function startLocalHttpServer(
       if (method === "GET" && pathname === "/") {
         const html = renderDashboardHtml(
           toDashboardData({
-            sites: runtime.kb.listSites(),
-            teardowns: runtime.kb.listTeardowns(),
+            sites: runtime.siteResearch.listSites(),
+            teardowns: runtime.siteResearch.listTeardowns(),
             connection: connectionStatusOf(runtime),
           }),
         );
@@ -223,21 +223,21 @@ export async function startLocalHttpServer(
           return;
         }
         const [findings, evidence] = await Promise.all([
-          runtime.kb.getFindings(hostParam),
-          runtime.kb.getEvidence(hostParam),
+          runtime.siteResearch.getFindings(hostParam),
+          runtime.siteResearch.getEvidence(hostParam),
         ]);
-        const plans = runtime.kb.listPlans(hostParam);
-        const teardowns = runtime.kb.listTeardowns(hostParam);
+        const plans = runtime.siteResearch.listPlans(hostParam);
+        const teardowns = runtime.siteResearch.listTeardowns(hostParam);
         if (!findings.length && !evidence.length && !plans.length && !teardowns.length) {
           sendHtml(
             res,
             404,
-            `<!doctype html><html><body><h1>Site not found</h1><p>No local knowledge base records found for ${escapeHtml(hostParam)}.</p><p><a href="/">Back to dashboard</a></p></body></html>`,
+            `<!doctype html><html><body><h1>Site not found</h1><p>No local site research records found for ${escapeHtml(hostParam)}.</p><p><a href="/">Back to dashboard</a></p></body></html>`,
           );
           return;
         }
-        const html = renderKnowledgeBaseHtml(
-          toKnowledgeBaseData({
+        const html = renderSiteResearchHtml(
+          toSiteResearchData({
             host: hostParam,
             registry: runtime.registry,
             findings,
@@ -260,12 +260,12 @@ export async function startLocalHttpServer(
           sendJson(res, 400, { error: "Invalid teardown ID" });
           return;
         }
-        const teardown = runtime.kb.getTeardownById(id);
+        const teardown = runtime.siteResearch.getTeardownById(id);
         if (!teardown) {
           sendJson(res, 404, { error: "Teardown not found" });
           return;
         }
-        const evidence = await runtime.kb.getEvidence(teardown.host);
+        const evidence = await runtime.siteResearch.getEvidence(teardown.host);
         const html = exportTeardownHtml(toRendererTeardown(teardown, evidence));
         const filename = `${sanitizeExportFilename(teardown.host)}-${sanitizeExportFilename(teardown.id.slice(0, 8))}.html`;
         res.writeHead(200, {
@@ -291,7 +291,7 @@ export async function startLocalHttpServer(
           );
           return;
         }
-        const teardown = runtime.kb.getTeardownById(id);
+        const teardown = runtime.siteResearch.getTeardownById(id);
         if (!teardown) {
           sendHtml(
             res,
@@ -300,11 +300,11 @@ export async function startLocalHttpServer(
           );
           return;
         }
-        const evidence = await runtime.kb.getEvidence(teardown.host);
+        const evidence = await runtime.siteResearch.getEvidence(teardown.host);
         const html = exportTeardownHtml(toRendererTeardown(teardown, evidence), {
           backHref: "/",
           backLabel: "Dashboard",
-          knowledgeBaseHref: `/sites/${encodeURIComponent(teardown.host)}`,
+          siteResearchHref: `/sites/${encodeURIComponent(teardown.host)}`,
           exportHref: `/teardowns/${encodeURIComponent(teardown.id)}/export`,
         });
         sendHtml(res, 200, html);
@@ -337,7 +337,7 @@ export async function startLocalHttpServer(
 
   const displayHost = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
   const url = `http://${displayHost}:${boundPort}`;
-  runtime.kb.setViewerOrigin(url);
+  runtime.siteResearch.setViewerOrigin(url);
 
   return {
     server,

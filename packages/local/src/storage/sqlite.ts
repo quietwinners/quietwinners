@@ -1,4 +1,4 @@
-// Single-file SQLite knowledge base implementing KnowledgeBasePort via Node's built-in node:sqlite.
+// Single-file SQLite store implementing SiteResearchPort and ProjectStorePort via Node's built-in node:sqlite.
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -9,7 +9,7 @@ import type {
   BudgetTier,
   CreateProjectInput,
   JudgmentUnit,
-  KnowledgeBasePort,
+  SiteResearchPort,
   LevelName,
   NewEvidenceInput,
   NewFindingInput,
@@ -58,7 +58,7 @@ export interface TeardownSummaryRow {
   createdAt: string;
 }
 
-export interface SqliteKnowledgeBaseOptions {
+export interface SqliteSiteResearchOptions {
   dbPath: string;
   viewerOrigin?: string | null;
 }
@@ -431,13 +431,13 @@ function rowToProjectLog(row: Record<string, unknown>): StoredProjectLog {
   };
 }
 
-export class SqliteKnowledgeBase implements KnowledgeBasePort, ProjectStorePort {
+export class SqliteSiteResearchStore implements SiteResearchPort, ProjectStorePort {
   readonly storage = "local" as const;
   readonly db: DatabaseSync;
   readonly dbPath: string;
   private viewerOrigin: string | null;
 
-  constructor(options: SqliteKnowledgeBaseOptions) {
+  constructor(options: SqliteSiteResearchOptions) {
     this.dbPath = options.dbPath;
     this.viewerOrigin = options.viewerOrigin ?? null;
     if (this.dbPath !== ":memory:") {

@@ -1,4 +1,4 @@
-// Local viewer React views: DashboardView and KnowledgeBaseView.
+// Local viewer React views: DashboardView and SiteResearchView.
 // Rendered on the server via renderToStaticMarkup with the exact same design system.
 
 import { ExternalLink, Moon, Printer } from "lucide-react";
@@ -8,8 +8,8 @@ import { displayUrl, iconHost, safeHttpUrl, shortDate } from "./model.js";
 import type {
   ConnectionStatus,
   DashboardData,
-  KnowledgeBaseData,
-  KnowledgeFinding,
+  SiteResearchData,
+  SiteResearchFinding,
 } from "./types.js";
 import { StatusMark } from "./components/Marks.js";
 import { SiteIcon, SiteMark } from "./components/SiteMark.js";
@@ -46,7 +46,7 @@ export function ConnectionBadge({ status }: { status?: ConnectionStatus | null }
   );
 }
 
-function formatFindingValue(finding: KnowledgeFinding): string | null {
+function formatFindingValue(finding: SiteResearchFinding): string | null {
   if (finding.displayValue && finding.displayValue.trim()) return finding.displayValue.trim();
   const v = finding.value;
   if (v === null || v === undefined) return null;
@@ -242,7 +242,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
   );
 }
 
-export function KnowledgeBaseView({ data }: { data: KnowledgeBaseData }) {
+export function SiteResearchView({ data }: { data: SiteResearchData }) {
   const { locale, t } = useRenderer();
   const host = data.host || iconHost(data.site) || data.site;
   const backHref = safeViewerHref(data.dashboardHref ?? "/");
@@ -252,7 +252,7 @@ export function KnowledgeBaseView({ data }: { data: KnowledgeBaseData }) {
   const teardowns = data.teardowns ?? [];
 
   // Group findings by unit preserving encounter order
-  const groups = new Map<string, { unit: string; title: string; items: KnowledgeFinding[] }>();
+  const groups = new Map<string, { unit: string; title: string; items: SiteResearchFinding[] }>();
   for (const f of findings) {
     const key = f.unit || "general";
     let group = groups.get(key);
@@ -269,7 +269,7 @@ export function KnowledgeBaseView({ data }: { data: KnowledgeBaseData }) {
         <div className="qw-viewer-bar-left">
           {backHref ? (
             <a href={backHref} className="qw-viewer-btn">
-              {"\u2190"} {t("viewer.kbBack")}
+              {"\u2190"} {t("viewer.researchBack")}
             </a>
           ) : null}
           <span className="qw-viewer-brand">
@@ -295,7 +295,7 @@ export function KnowledgeBaseView({ data }: { data: KnowledgeBaseData }) {
           <div className="mt-head-brand">
             <SiteMark site={host} size="lg" />
             <div className="mt-head-titles">
-              <span className="mt-eyebrow">{t("viewer.kbTitle")}</span>
+              <span className="mt-eyebrow">{t("viewer.researchTitle")}</span>
               <h1 className="mt-title">{data.title || host}</h1>
               <div className="mt-head-sub">
                 <span>{t("viewer.findingsCount", { count: findings.length })}</span>
@@ -310,37 +310,37 @@ export function KnowledgeBaseView({ data }: { data: KnowledgeBaseData }) {
           </div>
         </header>
 
-        <section className="qw-viewer-section" aria-labelledby="qw-kb-findings-heading">
+        <section className="qw-viewer-section" aria-labelledby="qw-research-findings-heading">
           <div className="qw-viewer-section-head">
-            <h2 id="qw-kb-findings-heading">{t("viewer.kbFindings")}</h2>
+            <h2 id="qw-research-findings-heading">{t("viewer.researchFindings")}</h2>
           </div>
 
           {groups.size === 0 ? (
-            <p className="rq-empty">{t("viewer.kbNoFindings")}</p>
+            <p className="rq-empty">{t("viewer.researchNoFindings")}</p>
           ) : (
             Array.from(groups.values()).map((group) => (
-              <section key={group.unit} className="qw-kb-unit">
-                <header className="qw-kb-unit-head">
-                  <h3 className="qw-kb-unit-title">{group.title}</h3>
-                  <span className="qw-kb-unit-id">{group.unit}</span>
+              <section key={group.unit} className="qw-research-unit">
+                <header className="qw-research-unit-head">
+                  <h3 className="qw-research-unit-title">{group.title}</h3>
+                  <span className="qw-research-unit-id">{group.unit}</span>
                 </header>
 
-                <div className="qw-kb-findings">
+                <div className="qw-research-findings">
                   {group.items.map((f, idx) => {
                     const valText = formatFindingValue(f);
                     const freshKey = `viewer.freshness.${f.freshness}`;
                     const layerKey = `viewer.layer.${f.layer}`;
                     return (
-                      <article key={f.id ?? `${f.question}-${idx}`} className="qw-kb-finding">
-                        <div className="qw-kb-finding-top">
-                          <div className="qw-kb-q">
-                            <span className="qw-kb-q-title">{f.questionTitle || f.question}</span>
+                      <article key={f.id ?? `${f.question}-${idx}`} className="qw-research-finding">
+                        <div className="qw-research-finding-top">
+                          <div className="qw-research-q">
+                            <span className="qw-research-q-title">{f.questionTitle || f.question}</span>
                             {f.questionTitle && f.questionTitle !== f.question ? (
-                              <span className="qw-kb-q-id">{f.question}</span>
+                              <span className="qw-research-q-id">{f.question}</span>
                             ) : null}
                           </div>
 
-                          <div className="qw-kb-badges">
+                          <div className="qw-research-badges">
                             <span className={`qw-badge qw-badge--${f.layer}`}>
                               {t(layerKey) === layerKey ? f.layer : t(layerKey)}
                             </span>
@@ -358,15 +358,15 @@ export function KnowledgeBaseView({ data }: { data: KnowledgeBaseData }) {
                           </div>
                         </div>
 
-                        {valText ? <div className="qw-kb-val">{valText}</div> : null}
+                        {valText ? <div className="qw-research-val">{valText}</div> : null}
 
                         {f.statement ? (
-                          <div className="qw-kb-stmt">
+                          <div className="qw-research-stmt">
                             <TeardownText text={f.statement} />
                           </div>
                         ) : null}
 
-                        <div className="qw-kb-foot">
+                        <div className="qw-research-foot">
                           {f.asOf ? (
                             <span>{t("common.asOf", { date: shortDate(f.asOf, locale) })}</span>
                           ) : null}
@@ -395,9 +395,9 @@ export function KnowledgeBaseView({ data }: { data: KnowledgeBaseData }) {
         </section>
 
         {teardowns.length > 0 ? (
-          <section className="qw-viewer-section" aria-labelledby="qw-kb-teardowns-heading">
+          <section className="qw-viewer-section" aria-labelledby="qw-research-teardowns-heading">
             <div className="qw-viewer-section-head">
-              <h2 id="qw-kb-teardowns-heading">{t("viewer.kbTeardowns")}</h2>
+              <h2 id="qw-research-teardowns-heading">{t("viewer.researchTeardowns")}</h2>
             </div>
             <div className="qw-viewer-grid">
               {teardowns.map((item) => {
@@ -430,19 +430,19 @@ export function KnowledgeBaseView({ data }: { data: KnowledgeBaseData }) {
         ) : null}
 
         {plans.length > 0 ? (
-          <section className="qw-viewer-section" aria-labelledby="qw-kb-plans-heading">
+          <section className="qw-viewer-section" aria-labelledby="qw-research-plans-heading">
             <div className="qw-viewer-section-head">
-              <h2 id="qw-kb-plans-heading">{t("viewer.kbPlans")}</h2>
+              <h2 id="qw-research-plans-heading">{t("viewer.researchPlans")}</h2>
             </div>
             <div className="qw-viewer-grid">
               {plans.map((p) => (
                 <div key={p.id} className="qw-viewer-card">
-                  <div className="qw-kb-finding-top">
+                  <div className="qw-research-finding-top">
                     <strong className="qw-viewer-card-title">{p.preset || p.id}</strong>
                     <span className="rq-pill">{p.status}</span>
                   </div>
                   <div className="qw-viewer-card-meta">
-                    <span className="qw-kb-q-id">{p.id}</span>
+                    <span className="qw-research-q-id">{p.id}</span>
                     {typeof p.answeredCount === "number" && typeof p.questionCount === "number" ? (
                       <span>
                         {p.answeredCount}/{p.questionCount} answered
@@ -456,12 +456,12 @@ export function KnowledgeBaseView({ data }: { data: KnowledgeBaseData }) {
           </section>
         ) : null}
 
-        <section className="mt-sources" id="mt-sources" aria-labelledby="qw-kb-evidence-heading">
-          <h2 className="mt-section-title" id="qw-kb-evidence-heading">
-            {t("viewer.kbEvidence")}
+        <section className="mt-sources" id="mt-sources" aria-labelledby="qw-research-evidence-heading">
+          <h2 className="mt-section-title" id="qw-research-evidence-heading">
+            {t("viewer.researchEvidence")}
           </h2>
           {evidence.length === 0 ? (
-            <p className="rq-empty">{t("viewer.kbNoEvidence")}</p>
+            <p className="rq-empty">{t("viewer.researchNoEvidence")}</p>
           ) : (
             <ol className="mt-src-list">
               {evidence.map((ev) => {

@@ -74,7 +74,7 @@ The requested `max_credits` is outside the allowed range (`min_credits` to `max_
 
 ## PLAN_ALREADY_ACTIVE
 
-You already have an active teardown plan for this site; resume it with `get_site_knowledge_base` using the returned `plan_id`, or cancel it first.
+You already have an active teardown plan for this site; resume it with `get_site_research` using the returned `plan_id`, or cancel it first.
 
 ## PLAN_NOT_FOUND
 
@@ -82,7 +82,7 @@ No teardown plan with this `plan_id` was found on your account; call `get_accoun
 
 ## PLAN_CLOSED
 
-This teardown plan is closed (`plan_status`) and cannot accept this action. If `plan_status` is `not_accepted`, no report can be saved; otherwise call `plan_teardown` to open a new plan reusing fresh knowledge base findings.
+This teardown plan is closed (`plan_status`) and cannot accept this action. If `plan_status` is `not_accepted`, no report can be saved; otherwise call `plan_teardown` to open a new plan reusing fresh site research findings.
 
 ## PLAN_CAP_REACHED
 
@@ -90,7 +90,7 @@ This plan reached its credit cap; ask the user whether to raise it using `confir
 
 ## QUESTION_NOT_IN_PLAN
 
-That question or judgment is not part of this plan's scope; check `get_site_knowledge_base` for the active scope or plan a wider teardown with `plan_teardown`.
+That question or judgment is not part of this plan's scope; check `get_site_research` for the active scope or plan a wider teardown with `plan_teardown`.
 
 ## ASSIGNMENT_MISMATCH
 
@@ -118,7 +118,7 @@ Required prerequisite findings are still missing, so no credits were charged; re
 
 ## JUDGMENT_RUN_LIMIT_REACHED
 
-This judgment reached its run limit (`runs_limit`) for this plan; use the latest judgment findings already stored in the knowledge base.
+This judgment reached its run limit (`runs_limit`) for this plan; use the latest judgment findings already stored in site research.
 
 ## INTERNAL_ERROR
 
@@ -142,7 +142,7 @@ You reached your limit (`max_pending`) of pending hosted teardown orders; wait f
 
 ## TASK_NOT_FOUND
 
-No background task with this `task_id` was found or its result has expired; check `get_site_knowledge_base` for current state or rerun the tool.
+No background task with this `task_id` was found or its result has expired; check `get_site_research` for current state or rerun the tool.
 
 ## PLAYBOOK_NOT_FOUND
 

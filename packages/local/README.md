@@ -1,6 +1,6 @@
 # quietwinners
 
-Local self-hosted MCP server, SQLite knowledge base, free public research sources, web report viewer, and standalone HTML exporter for Quiet Winners.
+Local self-hosted MCP server, SQLite site research store, free public research sources, web report viewer, and standalone HTML exporter for Quiet Winners.
 
 ## Requirements
 
@@ -20,7 +20,7 @@ quietwinners serve --port 3478
 # Start the local web viewer with a local Streamable HTTP MCP endpoint at /mcp
 quietwinners serve --mcp
 
-# List sites and saved teardowns in your local SQLite knowledge base
+# List sites and saved teardowns in your local SQLite database
 quietwinners list
 
 # Export a saved teardown report as a standalone offline HTML file
@@ -34,7 +34,7 @@ quietwinners logout
 
 ## Storage and Configuration
 
-- Knowledge base SQLite file: `~/.quietwinners/knowledge-base.db` (override with `QUIETWINNERS_DB` or `--db`).
+- Local SQLite database file: `~/.quietwinners/quietwinners.db` (override with `QUIETWINNERS_DB` or `--db`).
 - Stored account configuration: `~/.quietwinners/config.json` (permissions `0600`).
 - Environment variables:
   - `QUIETWINNERS_DB`: custom SQLite file path.

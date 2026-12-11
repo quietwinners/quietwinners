@@ -204,7 +204,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
         add(
           `${path}[${j}]`,
           /^e[1-9]\d*$/.test(ref)
-            ? "no such evidence_id in your knowledge base for this site"
+            ? "no such evidence_id in your site research for this site"
             : "no evidence with this ref in this call",
         );
       } else if ("rejected" in found) {

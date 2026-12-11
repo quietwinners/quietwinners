@@ -275,19 +275,19 @@ async function handlePlanTeardown(
     hostCaps,
   );
   if (!scoped.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: scoped.problems });
-  if (ports.kb.isSiteRestricted && (await ports.kb.isSiteRestricted(site.host))) {
+  if (ports.siteResearch.isSiteRestricted && (await ports.siteResearch.isSiteRestricted(site.host))) {
     throw new McpToolError("SITE_RESTRICTED");
   }
 
   const now = ports.clock.now();
   const [findings, onBoard, prices, balance, open, official] = await Promise.all([
-    ports.kb.getFindings(site.host),
-    ports.kb.isOnBoard ? ports.kb.isOnBoard(site.host) : Promise.resolve(false),
+    ports.siteResearch.getFindings(site.host),
+    ports.siteResearch.isOnBoard ? ports.siteResearch.isOnBoard(site.host) : Promise.resolve(false),
     ports.billing.priceList(reg),
     ports.billing.balanceUnits(),
-    ports.kb.findOpenPlan(site.host),
-    ports.kb.officialReportInfo
-      ? ports.kb.officialReportInfo(site.host)
+    ports.siteResearch.findOpenPlan(site.host),
+    ports.siteResearch.officialReportInfo
+      ? ports.siteResearch.officialReportInfo(site.host)
       : Promise.resolve({ exists: false, purchased: false, published_at: null, price_credits: null }),
   ]);
 
@@ -457,7 +457,7 @@ async function handleConfirmTeardownPlan(
 
   if (action === "cancel") {
     const planId = String(args.plan_id ?? "");
-    const plan = await ports.kb.findPlanById(planId);
+    const plan = await ports.siteResearch.findPlanById(planId);
     if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
     const nextState = nextPlanStatus(plan.status, { type: "cancel" });
     if (!nextState.ok) {
@@ -465,7 +465,7 @@ async function handleConfirmTeardownPlan(
     }
     const released = Math.max(0, plan.reservedUnits - plan.spentUnits);
     if (released > 0) await ports.billing.release(plan.id, released);
-    await ports.kb.updatePlan(plan.id, {
+    await ports.siteResearch.updatePlan(plan.id, {
       status: nextState.status,
       reservedUnits: plan.spentUnits,
       closedAt: now.toISOString(),
@@ -481,7 +481,7 @@ async function handleConfirmTeardownPlan(
   if (action === "raise_cap") {
     const planId = String(args.plan_id ?? "");
     const code = String(args.confirm_code ?? "");
-    const plan = await ports.kb.findPlanById(planId);
+    const plan = await ports.siteResearch.findPlanById(planId);
     if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
     if (!isOpenPlanStatus(plan.status)) {
       throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
@@ -493,7 +493,7 @@ async function handleConfirmTeardownPlan(
       collectionDone: plan.collectionFinishedAt !== null,
     });
     const status = nextState.ok ? nextState.status : plan.status;
-    await ports.kb.updatePlan(plan.id, { maxUnits: verified.newMaxUnits, status });
+    await ports.siteResearch.updatePlan(plan.id, { maxUnits: verified.newMaxUnits, status });
     const balance = await ports.billing.balanceUnits();
     return okOutcome({
       status: "cap_raised",
@@ -513,7 +513,7 @@ async function handleConfirmTeardownPlan(
   const inFlight = inFlightMap.get(payload.jti);
   if (inFlight) {
     await inFlight.catch(() => undefined);
-    const settled = await ports.kb.findPlanByJti(payload.jti);
+    const settled = await ports.siteResearch.findPlanByJti(payload.jti);
     if (settled) {
       const replay = outcomeFromExistingPlan(settled);
       if (replay) return replay;
@@ -521,7 +521,7 @@ async function handleConfirmTeardownPlan(
   }
 
   const runConfirm = (async () => {
-    const existingByJti = await ports.kb.findPlanByJti(payload.jti);
+    const existingByJti = await ports.siteResearch.findPlanByJti(payload.jti);
     if (existingByJti) {
       const replay = outcomeFromExistingPlan(existingByJti);
       if (replay) return replay;
@@ -545,11 +545,11 @@ async function executeConfirmPlan(
   payload: PlanTokenPayload,
   now: Date,
 ): Promise<McpToolOutcome> {
-  if (ports.kb.isSiteRestricted && (await ports.kb.isSiteRestricted(payload.host))) {
+  if (ports.siteResearch.isSiteRestricted && (await ports.siteResearch.isSiteRestricted(payload.host))) {
     throw new McpToolError("SITE_RESTRICTED");
   }
 
-  const existingOpen = await ports.kb.findOpenPlan(payload.host);
+  const existingOpen = await ports.siteResearch.findOpenPlan(payload.host);
   if (existingOpen) {
     throw new McpToolError("PLAN_ALREADY_ACTIVE", {
       plan_id: existingOpen.id,
@@ -569,7 +569,7 @@ async function executeConfirmPlan(
   if (!scoped.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: scoped.problems });
 
   const [findings, prices, balance] = await Promise.all([
-    ports.kb.getFindings(payload.host),
+    ports.siteResearch.getFindings(payload.host),
     ports.billing.priceList(reg),
     ports.billing.balanceUnits(),
   ]);
@@ -685,10 +685,10 @@ async function executeConfirmPlan(
     closedAt: null,
   };
   try {
-    await ports.kb.createPlan(plan);
+    await ports.siteResearch.createPlan(plan);
   } catch (err) {
     // Handle cross-process races where another caller persisted the same token_jti first.
-    const raced = await ports.kb.findPlanByJti(payload.jti);
+    const raced = await ports.siteResearch.findPlanByJti(payload.jti);
     if (raced) {
       if (quote.autoUnits > 0) await ports.billing.release(planId, quote.autoUnits);
       const replay = outcomeFromExistingPlan(raced);
@@ -705,7 +705,7 @@ async function executeConfirmPlan(
     asOf: null,
     error: null,
   }));
-  await ports.kb.upsertPlanSources(planId, planSources);
+  await ports.siteResearch.upsertPlanSources(planId, planSources);
 
   // Run automatic source collection and finalize task state cleanly.
   const toCollect = quote.auto.filter((a) => !a.reused).map((a) => a.question);
@@ -715,12 +715,12 @@ async function executeConfirmPlan(
     const batch = await ports.dataFetcher.collectAuto(site, toCollect);
     if (batch.admissionRejected) {
       if (quote.autoUnits > 0) await ports.billing.release(planId, quote.autoUnits);
-      await ports.kb.updatePlan(planId, {
+      await ports.siteResearch.updatePlan(planId, {
         status: "not_accepted",
         reservedUnits: 0,
         closedAt: ports.clock.now().toISOString(),
       });
-      await ports.kb.saveTask({
+      await ports.siteResearch.saveTask({
         id: taskId,
         tool: "confirm_teardown_plan",
         status: "failed",
@@ -742,7 +742,7 @@ async function executeConfirmPlan(
         }
         const item = byQ.get(src.question);
         if (!item || item.status === "failed") {
-          await ports.kb.updatePlanSource(planId, src.question, {
+          await ports.siteResearch.updatePlanSource(planId, src.question, {
             status: "failed",
             error: item?.error ?? "source unavailable",
           });
@@ -750,15 +750,15 @@ async function executeConfirmPlan(
           continue;
         }
         const evRows = item.evidence?.length
-          ? await ports.kb.storeEvidence(payload.host, item.evidence)
+          ? await ports.siteResearch.storeEvidence(payload.host, item.evidence)
           : [];
-        if (item.panel) await ports.kb.savePanel(payload.host, item.panel.block, item.panel.data);
+        if (item.panel) await ports.siteResearch.savePanel(payload.host, item.panel.block, item.panel.data);
         const statusMap = {
           ok: "supported",
           not_found: "not_found",
           not_applicable: "not_applicable",
         } as const;
-        await ports.kb.writeFinding(payload.host, {
+        await ports.siteResearch.writeFinding(payload.host, {
           layer: "private",
           findingId: dataFindingId(src.question, null),
           question: src.question,
@@ -778,7 +778,7 @@ async function executeConfirmPlan(
           asOf: asOfToday,
           registryVersion: reg.version,
         });
-        await ports.kb.updatePlanSource(planId, src.question, {
+        await ports.siteResearch.updatePlanSource(planId, src.question, {
           status: item.status,
           asOf: asOfToday,
         });
@@ -790,13 +790,13 @@ async function executeConfirmPlan(
       const released = Math.max(0, quote.autoUnits - spent);
       if (released > 0) await ports.billing.release(planId, released);
       const finishedAt = ports.clock.now().toISOString();
-      await ports.kb.updatePlan(planId, {
+      await ports.siteResearch.updatePlan(planId, {
         status: "active",
         spentUnits: spent,
         reservedUnits: 0,
         collectionFinishedAt: finishedAt,
       });
-      await ports.kb.saveTask({
+      await ports.siteResearch.saveTask({
         id: taskId,
         tool: "confirm_teardown_plan",
         status: "done",
@@ -812,12 +812,12 @@ async function executeConfirmPlan(
     }
   } catch (error) {
     if (quote.autoUnits > 0) await ports.billing.release(planId, quote.autoUnits);
-    await ports.kb.updatePlan(planId, {
+    await ports.siteResearch.updatePlan(planId, {
       status: "active",
       reservedUnits: 0,
       collectionFinishedAt: ports.clock.now().toISOString(),
     });
-    await ports.kb.saveTask({
+    await ports.siteResearch.saveTask({
       id: taskId,
       tool: "confirm_teardown_plan",
       status: "done",
@@ -838,7 +838,7 @@ async function executeConfirmPlan(
   return okOutcome(responseValue, { next });
 }
 
-async function handleGetSiteKnowledgeBase(
+async function handleGetSiteResearch(
   ports: CorePorts,
   reg: Registry,
   args: Record<string, unknown>,
@@ -847,14 +847,14 @@ async function handleGetSiteKnowledgeBase(
   const now = ports.clock.now();
   let plan: StoredPlan | null = null;
   if (typeof args.plan_id === "string") {
-    plan = await ports.kb.findPlanById(args.plan_id);
+    plan = await ports.siteResearch.findPlanById(args.plan_id);
     if (!plan || plan.host !== site.host) {
       throw new McpToolError("PLAN_NOT_FOUND", { plan_id: args.plan_id.slice(0, 64) });
     }
   } else {
-    plan = await ports.kb.findOpenPlan(site.host);
+    plan = await ports.siteResearch.findOpenPlan(site.host);
   }
-  const findings = (await ports.kb.getFindings(site.host)).filter((f) => f.state === "valid");
+  const findings = (await ports.siteResearch.getFindings(site.host)).filter((f) => f.state === "valid");
   const coverage = coverageOf(reg, findings, now);
   const only = questionFilter(reg, args.views, args.units);
   const planTarget = plan ? requirementFrom(plan.scope.required) : null;
@@ -879,7 +879,7 @@ async function handleGetSiteKnowledgeBase(
   const planGaps =
     planTarget && only ? splitGaps(planTarget) : { done: answered, missing, expired };
 
-  const sources = plan ? await ports.kb.getPlanSources(plan.id) : [];
+  const sources = plan ? await ports.siteResearch.getPlanSources(plan.id) : [];
   const shownSources = sources.filter((s) => !only || only.has(s.question));
 
   const value: Record<string, unknown> = {
@@ -958,7 +958,7 @@ async function handleGetSiteKnowledgeBase(
       }
       const readyJ = judgmentsReadyToRun(reg, plan.scope.required, coverage, only);
       for (const item of readyJ) {
-        const runs = await ports.kb.countJudgmentRuns(plan.id, item.unit);
+        const runs = await ports.siteResearch.countJudgmentRuns(plan.id, item.unit);
         if (runs.succeeded < JUDGMENT_RUNS_LIMIT && runs.failed < JUDGMENT_FAILURES_LIMIT) {
           next.push(
             nextStep("RUN_JUDGMENT", {
@@ -1001,7 +1001,7 @@ async function handleRecordFindings(
     });
   }
 
-  const plan = await ports.kb.findPlanById(planId);
+  const plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
   if (!isOpenPlanStatus(plan.status)) {
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
@@ -1044,7 +1044,7 @@ async function handleRecordFindings(
 
   const now = ports.clock.now();
   const asOfToday = now.toISOString().slice(0, 10);
-  const existingEvidence = await ports.kb.getEvidence(plan.host);
+  const existingEvidence = await ports.siteResearch.getEvidence(plan.host);
   const evidenceByNo = new Map(existingEvidence.map((e) => [e.no, e]));
 
   // Verify quotes in batch via QuoteVerifierPort
@@ -1133,7 +1133,7 @@ async function handleRecordFindings(
   }
 
   if (toStore.length) {
-    const stored = await ports.kb.storeEvidence(
+    const stored = await ports.siteResearch.storeEvidence(
       plan.host,
       toStore.map((x) => x.item),
     );
@@ -1151,7 +1151,7 @@ async function handleRecordFindings(
   }
   if (hasUnverified) notices.push(notice("QUOTE_UNVERIFIED"));
 
-  const currentFindings = (await ports.kb.getFindings(plan.host)).filter((f) => f.state === "valid");
+  const currentFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
   const candidateFinding = currentFindings.find((f) => f.question === "directions.candidates");
   const candidateIds =
     candidateFinding && Array.isArray(candidateFinding.value)
@@ -1196,7 +1196,7 @@ async function handleRecordFindings(
       continue;
     }
 
-    const rejections = await ports.kb.countQuestionRejections(plan.id, input.question);
+    const rejections = await ports.siteResearch.countQuestionRejections(plan.id, input.question);
     const verdict = checkFinding(q, input, {
       index,
       rejectionLimitReached: rejections >= REJECTION_LIMIT,
@@ -1205,7 +1205,7 @@ async function handleRecordFindings(
     });
 
     if (!verdict.accepted) {
-      await ports.kb.writeFinding(plan.host, {
+      await ports.siteResearch.writeFinding(plan.host, {
         layer: "private",
         findingId: input.finding_id,
         question: input.question,
@@ -1245,7 +1245,7 @@ async function handleRecordFindings(
           ...(sub.evidence ? { evidence: [...new Set(sub.evidence.map(resolveNo))] } : {}),
         }))
       : null;
-    const saved = await ports.kb.writeFinding(plan.host, {
+    const saved = await ports.siteResearch.writeFinding(plan.host, {
       layer: "private",
       findingId: input.finding_id,
       question: input.question,
@@ -1280,7 +1280,7 @@ async function handleRecordFindings(
     });
   }
 
-  const updatedFindings = (await ports.kb.getFindings(plan.host)).filter((f) => f.state === "valid");
+  const updatedFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
   const cov = coverageOf(reg, updatedFindings, now);
   const assignReq = requirementOf(reg, assignment.questions);
   let answered = 0;
@@ -1294,7 +1294,7 @@ async function handleRecordFindings(
   if (remaining.length) {
     next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
   } else {
-    next.push(nextStep("CHECK_KNOWLEDGE_BASE", { site: plan.host, plan_id: plan.id }));
+    next.push(nextStep("CHECK_SITE_RESEARCH", { site: plan.host, plan_id: plan.id }));
   }
 
   return okOutcome(
@@ -1323,7 +1323,7 @@ async function handleQueryDataSource(
   const question = String(args.question ?? "");
   const rawItems = (Array.isArray(args.items) ? args.items : []) as Array<Record<string, unknown>>;
 
-  const plan = await ports.kb.findPlanById(planId);
+  const plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
   if (!isOpenPlanStatus(plan.status)) {
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
@@ -1359,7 +1359,7 @@ async function handleQueryDataSource(
   if (plan.spentUnits + estUnits > plan.maxUnits) {
     const proposed = proposedCapUnits(plan.maxUnits, estUnits);
     const cap = await ports.billing.issueCapCode(plan.id, proposed, now);
-    await ports.kb.updatePlan(plan.id, { status: "awaiting_budget" });
+    await ports.siteResearch.updatePlan(plan.id, { status: "awaiting_budget" });
     throw new McpToolError(
       "PLAN_CAP_REACHED",
       {
@@ -1393,7 +1393,7 @@ async function handleQueryDataSource(
     let evidenceId: string | null = null;
     if (item.status === "ok" || item.status === "not_found" || item.status === "not_applicable") {
       const evRows = item.evidence?.length
-        ? await ports.kb.storeEvidence(plan.host, item.evidence)
+        ? await ports.siteResearch.storeEvidence(plan.host, item.evidence)
         : [];
       evidenceId = evRows[0]?.no ?? null;
       const findingStatus =
@@ -1402,7 +1402,7 @@ async function handleQueryDataSource(
           : item.status === "not_found"
             ? "not_found"
             : "not_applicable";
-      await ports.kb.writeFinding(plan.host, {
+      await ports.siteResearch.writeFinding(plan.host, {
         layer: "private",
         findingId: dataFindingId(question, paramsSha),
         question,
@@ -1449,8 +1449,8 @@ async function handleQueryDataSource(
   }
 
   const newSpent = plan.spentUnits + totalCharged;
-  if (totalCharged > 0) await ports.kb.updatePlan(plan.id, { spentUnits: newSpent });
-  const planFindings = (await ports.kb.getFindings(plan.host)).filter(
+  if (totalCharged > 0) await ports.siteResearch.updatePlan(plan.id, { spentUnits: newSpent });
+  const planFindings = (await ports.siteResearch.getFindings(plan.host)).filter(
     (f) => f.state === "valid" && f.planId === plan.id && f.question === question,
   );
   const itemsUsed = Math.max(planFindings.length, normalizedItems.length);
@@ -1480,7 +1480,7 @@ async function handleRunSiteJudgment(
   const levelName = String(args.level ?? "quick") as LevelName;
   const level: Level = levelName === "deep" ? 2 : 1;
 
-  const plan = await ports.kb.findPlanById(planId);
+  const plan = await ports.siteResearch.findPlanById(planId);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
   if (!isOpenPlanStatus(plan.status)) {
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
@@ -1493,7 +1493,7 @@ async function handleRunSiteJudgment(
   }
 
   const now = ports.clock.now();
-  const findings = (await ports.kb.getFindings(plan.host)).filter((f) => f.state === "valid");
+  const findings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
   const coverage = coverageOf(reg, findings, now);
   const reqInputs = judgmentInputs(reg, judgment, level);
   const missing = missingInputs(reg, reqInputs, coverage);
@@ -1512,7 +1512,7 @@ async function handleRunSiteJudgment(
     relevantInputs.map((f) => ({ layer: f.layer, finding_id: f.findingId, version: f.version })),
   );
 
-  const cached = await ports.kb.findJudgmentCache(plan.id, judgment, levelName, inputsSha);
+  const cached = await ports.siteResearch.findJudgmentCache(plan.id, judgment, levelName, inputsSha);
   if (cached) {
     return okOutcome(
       {
@@ -1528,7 +1528,7 @@ async function handleRunSiteJudgment(
     );
   }
 
-  const counts = await ports.kb.countJudgmentRuns(plan.id, judgment);
+  const counts = await ports.siteResearch.countJudgmentRuns(plan.id, judgment);
   if (counts.succeeded >= JUDGMENT_RUNS_LIMIT || counts.failed >= JUDGMENT_FAILURES_LIMIT) {
     throw new McpToolError("JUDGMENT_RUN_LIMIT_REACHED", {
       judgment,
@@ -1537,8 +1537,8 @@ async function handleRunSiteJudgment(
   }
 
   const [evidence, panels] = await Promise.all([
-    ports.kb.getEvidence(plan.host),
-    ports.kb.getPanels(plan.host),
+    ports.siteResearch.getEvidence(plan.host),
+    ports.siteResearch.getPanels(plan.host),
   ]);
   const site = requireSite(plan.host);
   const result = await ports.judgmentRunner.runJudgment({
@@ -1552,7 +1552,7 @@ async function handleRunSiteJudgment(
   });
 
   if (result.status === "unavailable") {
-    await ports.kb.recordJudgmentRun({
+    await ports.siteResearch.recordJudgmentRun({
       planId: plan.id,
       judgment,
       level: levelName,
@@ -1566,7 +1566,7 @@ async function handleRunSiteJudgment(
   const asOfToday = now.toISOString().slice(0, 10);
   const written: StoredFinding[] = [];
   for (const f of result.findings) {
-    const saved = await ports.kb.writeFinding(plan.host, {
+    const saved = await ports.siteResearch.writeFinding(plan.host, {
       layer: "private",
       findingId: judgmentFindingId(f.question, f.param),
       question: f.question,
@@ -1592,9 +1592,9 @@ async function handleRunSiteJudgment(
   const chargedUnits = result.status === "ok" ? (result.chargedUnits ?? 0) : 0;
   if (chargedUnits > 0) {
     await ports.billing.charge(plan.id, chargedUnits, `j:${plan.id}:${judgment}:${levelName}:${inputsSha}`);
-    await ports.kb.updatePlan(plan.id, { spentUnits: plan.spentUnits + chargedUnits });
+    await ports.siteResearch.updatePlan(plan.id, { spentUnits: plan.spentUnits + chargedUnits });
   }
-  await ports.kb.recordJudgmentRun({
+  await ports.siteResearch.recordJudgmentRun({
     planId: plan.id,
     judgment,
     level: levelName,
@@ -1623,11 +1623,11 @@ async function handleSaveTeardownReport(
   const dryRun = draft.dry_run === true;
   const language = draft.language ?? DEFAULT_LANGUAGE;
 
-  const plan = await ports.kb.findPlanById(draft.plan_id);
+  const plan = await ports.siteResearch.findPlanById(draft.plan_id);
   if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: draft.plan_id });
 
   const sha = draftSha256(draft);
-  const existing = await ports.kb.findTeardownByIdempotency(plan.id, draft.idempotency_key);
+  const existing = await ports.siteResearch.findTeardownByIdempotency(plan.id, draft.idempotency_key);
   if (existing) {
     if (existing.draftSha256 !== sha) {
       throw new McpToolError("INVALID_ARGUMENTS", {
@@ -1639,8 +1639,8 @@ async function handleSaveTeardownReport(
         status: "saved",
         plan_id: plan.id,
         teardown_id: existing.id,
-        url: ports.kb.teardownUrl
-          ? ports.kb.teardownUrl(existing.id, plan.host)
+        url: ports.siteResearch.teardownUrl
+          ? ports.siteResearch.teardownUrl(existing.id, plan.host)
           : `http://127.0.0.1:3478/teardowns/${existing.id}`,
         created_at: existing.createdAt,
         replayed: true,
@@ -1665,9 +1665,9 @@ async function handleSaveTeardownReport(
 
   const now = ports.clock.now();
   const [findings, evidence, panels] = await Promise.all([
-    ports.kb.getFindings(plan.host),
-    ports.kb.getEvidence(plan.host),
-    ports.kb.getPanels(plan.host),
+    ports.siteResearch.getFindings(plan.host),
+    ports.siteResearch.getEvidence(plan.host),
+    ports.siteResearch.getPanels(plan.host),
   ]);
   const validFindings = findings.filter((f) => f.state === "valid");
   const evidenceByNo = new Map(evidence.map((e) => [e.no, e]));
@@ -1769,7 +1769,7 @@ async function handleSaveTeardownReport(
   const teardownId = randomUUID();
   const cited = [...new Set([...citedNumbers(draft), ...figRes.referencedEvidence])];
   const createdAt = now.toISOString();
-  const saved = await ports.kb.saveTeardown({
+  const saved = await ports.siteResearch.saveTeardown({
     id: teardownId,
     host: plan.host,
     planId: plan.id,
@@ -1807,7 +1807,7 @@ async function handleSaveTeardownReport(
     if (nextState.ok) {
       const release = Math.max(0, plan.reservedUnits - plan.spentUnits);
       if (release > 0) await ports.billing.release(plan.id, release);
-      await ports.kb.updatePlan(plan.id, {
+      await ports.siteResearch.updatePlan(plan.id, {
         status: nextState.status,
         reservedUnits: 0,
         closedAt: createdAt,
@@ -1815,8 +1815,8 @@ async function handleSaveTeardownReport(
     }
   }
 
-  const url = ports.kb.teardownUrl
-    ? ports.kb.teardownUrl(saved.id, plan.host)
+  const url = ports.siteResearch.teardownUrl
+    ? ports.siteResearch.teardownUrl(saved.id, plan.host)
     : `http://127.0.0.1:3478/teardowns/${saved.id}`;
   return okOutcome(
     {
@@ -1836,7 +1836,7 @@ async function handleGetTaskResult(
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
   const taskId = String(args.task_id ?? "");
-  const task = await ports.kb.getTask(taskId);
+  const task = await ports.siteResearch.getTask(taskId);
   if (!task) {
     if (ports.remote?.isConnected()) {
       return ports.remote.callTool("get_task_result", args);
@@ -2076,7 +2076,7 @@ async function buildLocalMatrixSnapshot(
 
   const rows = [];
   for (const target of rowTargets) {
-    const findings = (await ports.kb.getFindings(target.site)).filter((f) => f.state === "valid");
+    const findings = (await ports.siteResearch.getFindings(target.site)).filter((f) => f.state === "valid");
     const latestByQ = new Map<string, StoredFinding>();
     for (const f of findings) {
       const prev = latestByQ.get(f.question);
@@ -2518,8 +2518,8 @@ export function createToolDispatcher(ports: CorePorts) {
         return handlePlanTeardown(ports, reg, args);
       case "confirm_teardown_plan":
         return handleConfirmTeardownPlan(ports, reg, args);
-      case "get_site_knowledge_base":
-        return handleGetSiteKnowledgeBase(ports, reg, args);
+      case "get_site_research":
+        return handleGetSiteResearch(ports, reg, args);
       case "record_findings":
         return handleRecordFindings(ports, reg, args);
       case "query_data_source":

@@ -36,7 +36,7 @@ Usage:
       Export a saved teardown report as a standalone offline HTML file.
 
   quietwinners list [host] [--db <path>]
-      List sites and saved teardowns in the local SQLite knowledge base.
+      List sites and saved teardowns in the local SQLite database.
 
   quietwinners login [--token <pat>] [--api-url <url>]
       Connect an optional Quiet Winners account for hosted data and leaderboards.
@@ -126,7 +126,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
       process.stdout.write(`Local Streamable HTTP MCP endpoint enabled at ${started.mcpUrl}\n`);
       process.stdout.write(`MCP Authorization header: Bearer ${started.mcpToken}\n`);
     }
-    process.stdout.write(`SQLite knowledge base: ${runtime.config.dbPath}\n`);
+    process.stdout.write(`SQLite database: ${runtime.config.dbPath}\n`);
 
     const shutdown = async () => {
       await started.close();
@@ -149,12 +149,12 @@ async function runCli(argv: readonly string[]): Promise<number> {
     }
     const runtime = createLocalRuntime({ dbPath });
     try {
-      const teardown = runtime.kb.resolveTeardown(target);
+      const teardown = runtime.siteResearch.resolveTeardown(target);
       if (!teardown) {
         process.stderr.write(`No saved teardown found matching "${target}".\n`);
         return 1;
       }
-      const evidence = await runtime.kb.getEvidence(teardown.host);
+      const evidence = await runtime.siteResearch.getEvidence(teardown.host);
       const html = exportTeardownHtml(toRendererTeardown(teardown, evidence));
       const outPath = resolve(
         stringFlag(flags, "out") ??
@@ -172,8 +172,8 @@ async function runCli(argv: readonly string[]): Promise<number> {
     const hostFilter = positionals[0]?.toLowerCase();
     const runtime = createLocalRuntime({ dbPath });
     try {
-      const sites = runtime.kb.listSites();
-      const teardowns = runtime.kb.listTeardowns(hostFilter);
+      const sites = runtime.siteResearch.listSites();
+      const teardowns = runtime.siteResearch.listTeardowns(hostFilter);
       if (!hostFilter) {
         process.stdout.write(`Sites (${sites.length}):\n`);
         for (const s of sites) {
@@ -241,8 +241,8 @@ async function runCli(argv: readonly string[]): Promise<number> {
   if (command === "status") {
     const runtime = createLocalRuntime({ dbPath });
     try {
-      const sites = runtime.kb.listSites();
-      const teardowns = runtime.kb.listTeardowns();
+      const sites = runtime.siteResearch.listSites();
+      const teardowns = runtime.siteResearch.listTeardowns();
       process.stdout.write(`Database: ${runtime.config.dbPath}\n`);
       process.stdout.write(`Sites: ${sites.length} | Saved teardowns: ${teardowns.length}\n`);
       if (runtime.remote.isConnected()) {

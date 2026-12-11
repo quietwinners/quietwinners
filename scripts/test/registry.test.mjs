@@ -64,7 +64,7 @@ for (const [name, mutate, pattern] of [
   ['a check no view uses', (r) => { r.checks['extra-check'] = { title: 'Extra', reads: ['traffic.visits'] }; }, /check extra-check: no view uses it/],
   ['a parameter count without a parameter', (r) => { r.questions['rivals.list'].param_count = { min: 3 }; }, /param_count needs "param"/],
   ['a condition that is not described', (r) => { r.questions['store.metrics'].when = 'has-website'; }, /unknown condition "has-website"/],
-  ['a data block drawn from a research question', (r) => { r.blocks['ads-panel'].needs = ['playbook.paid_read@deep']; }, /blocks\.ads-panel: playbook\.paid_read is not a data question/],
+  ['a data block drawn from a research question', (r) => { r.blocks['ads-panel'].needs = ['acquisition.paid_read@deep']; }, /blocks\.ads-panel: acquisition\.paid_read is not a data question/],
   ['a data block without any data question', (r) => { delete r.blocks['product-panel'].uses; }, /blocks\.product-panel: needs or uses must name at least one data question/],
   ['a condition no question uses', (r) => { r.conditions['has-website'] = 'The site has a website.'; }, /has-website is not used by any question/],
 ]) {

@@ -150,7 +150,7 @@ test('a calc figure passes with two to four rows and one op fewer', () => {
   }
 });
 
-test('a calc figure passes with a constant beside a number from the knowledge base', () => {
+test('a calc figure passes with a constant beside a number from site research', () => {
   const r = checked((s) => withCalc(s, (c) => {
     c.rows = [
       { label: 'Visits a month', cells: [{ ref: 'b:traffic.visits' }] },

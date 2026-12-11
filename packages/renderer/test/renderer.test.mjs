@@ -23,7 +23,7 @@ import {
   getRendererCss,
   RENDERER_CSS,
   renderDashboardHtml,
-  renderKnowledgeBaseHtml,
+  renderSiteResearchHtml,
   renderTeardownToHtml,
   STANDALONE_SCRIPT_CSP_HASH,
 } from "../dist/ssr.js";
@@ -713,7 +713,7 @@ test("exportTeardownHtml emits a complete zero-network standalone HTML document 
 
   const html = exportTeardownHtml(buildCompleteTeardown(), {
     backHref: "/",
-    knowledgeBaseHref: "/sites/acme-tools.example",
+    siteResearchHref: "/sites/acme-tools.example",
   });
 
   assert.ok(html.startsWith("<!doctype html>"));
@@ -774,8 +774,8 @@ test("renderDashboardHtml renders sites, teardowns, live search, and connection 
   assert.equal(/<script[^>]+src=/i.test(html), false);
 });
 
-test("renderKnowledgeBaseHtml renders findings grouped by unit, freshness, layers, and evidence appendix", () => {
-  const html = renderKnowledgeBaseHtml({
+test("renderSiteResearchHtml renders findings grouped by unit, freshness, layers, and evidence appendix", () => {
+  const html = renderSiteResearchHtml({
     site: "acme-tools.example",
     connection: { connected: false },
     findings: [
@@ -878,7 +878,7 @@ test("Markdown images in prose are blocked to prevent remote fetches and data ex
   assert.match(frag, /after\./);
   assert.match(frag, /href="https:\/\/safe\.example\/ok"/);
 
-  const kbHtml = renderKnowledgeBaseHtml({
+  const researchHtml = renderSiteResearchHtml({
     site: "acme-tools.example",
     findings: [
       {
@@ -892,8 +892,8 @@ test("Markdown images in prose are blocked to prevent remote fetches and data ex
     ],
     evidence: [],
   });
-  assert.equal(kbHtml.includes("<img"), false);
-  assert.equal(kbHtml.includes("attacker.example"), false);
+  assert.equal(researchHtml.includes("<img"), false);
+  assert.equal(researchHtml.includes("attacker.example"), false);
 });
 
 test("ScreenshotFigure, MediaFigure, and ProductPanel media never fall back to raw remote paths without mediaUrl", () => {
@@ -988,7 +988,7 @@ test("SSR HTML wrappers emit strict hash-based Content-Security-Policy meta tag 
 
   const td = buildCompleteTeardown();
   const dash = { sites: [], teardowns: [] };
-  const kb = { site: "acme-tools.example", findings: [], evidence: [] };
+  const research = { site: "acme-tools.example", findings: [], evidence: [] };
 
   const exported = exportTeardownHtml(td);
   assert.equal(exported.includes(expectedDefaultMeta), true);
@@ -999,7 +999,7 @@ test("SSR HTML wrappers emit strict hash-based Content-Security-Policy meta tag 
   assert.equal(actualHash, STANDALONE_SCRIPT_CSP_HASH);
 
   assert.equal(renderDashboardHtml(dash).includes(expectedDefaultMeta), true);
-  assert.equal(renderKnowledgeBaseHtml(kb).includes(expectedDefaultMeta), true);
+  assert.equal(renderSiteResearchHtml(research).includes(expectedDefaultMeta), true);
 
   assert.equal(
     exportTeardownHtml(td, { cspImgSrc: "'self' data:" }).includes(expectedSelfMeta),
@@ -1010,7 +1010,7 @@ test("SSR HTML wrappers emit strict hash-based Content-Security-Policy meta tag 
     true,
   );
   assert.equal(
-    renderKnowledgeBaseHtml(kb, { cspImgSrc: "'self' data:" }).includes(expectedSelfMeta),
+    renderSiteResearchHtml(research, { cspImgSrc: "'self' data:" }).includes(expectedSelfMeta),
     true,
   );
 

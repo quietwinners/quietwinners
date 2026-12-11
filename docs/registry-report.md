@@ -55,12 +55,12 @@ No problems found.
 - pass: traffic.visits@quick does not need origin.migration@deep
 - pass: social.mentions@quick does not need usage.voices@deep
 - pass: reviews_data.ratings@quick does not need usage.voices@deep
-- pass: search.rankings@quick does not need playbook.search_read@deep
-- pass: search.backlinks@quick does not need playbook.search_read@deep
-- pass: search.clusters@quick does not need playbook.clusters_read@deep
-- pass: traffic.channels@quick does not need playbook.ai_channel@deep
-- pass: traffic.channels@quick does not need playbook.direct_source@deep
-- pass: ads.libraries@quick does not need playbook.failed@deep
+- pass: search.rankings@quick does not need acquisition.search_read@deep
+- pass: search.backlinks@quick does not need acquisition.search_read@deep
+- pass: search.clusters@quick does not need acquisition.clusters_read@deep
+- pass: traffic.channels@quick does not need acquisition.ai_channel@deep
+- pass: traffic.channels@quick does not need acquisition.direct_source@deep
+- pass: ads.libraries@quick does not need acquisition.failed@deep
 - pass: search.overview@quick does not need conversion.intent_match@deep
 - pass: ads.libraries@quick does not need conversion.intent_match@deep
 - pass: rivals.list@quick does not need product.diff@deep
@@ -179,7 +179,7 @@ Counts are after adding every prerequisite. "Agent" questions are answered by th
 
 - who-built-it (7): `origin.launch@quick`, `team.channels@deep`, `team.founders@deep`, `team.funding@deep`, `team.hiring@deep`, `team.shape@deep`, `team.unfair_edge@deep`.
 - how-much-it-makes (3): `pricing.plans@deep`, `revenue_claims.lines@deep`, `revenue_claims.points@deep`.
-- how-it-grew (9): `origin.cold_start@deep`, `playbook.ai_channel@deep`, `playbook.clusters_read@deep`, `playbook.content@deep`, `playbook.direct_source@deep`, `playbook.failed@deep`, `playbook.paid_read@deep`, `playbook.search_read@deep`, `playbook.verified_at@deep`.
+- how-it-grew (9): `acquisition.ai_channel@deep`, `acquisition.clusters_read@deep`, `acquisition.content@deep`, `acquisition.direct_source@deep`, `acquisition.failed@deep`, `acquisition.paid_read@deep`, `acquisition.search_read@deep`, `acquisition.verified_at@deep`, `origin.cold_start@deep`.
 - how-big-is-demand (6): `audience.job@quick`, `usage.evidence@deep`, `usage.persistence@deep`, `usage.retention_mechanism@deep`, `usage.retention_outcome@deep`, `usage.voices@deep`.
 - is-there-room (9): `audience.job@quick`, `category.why_now@quick`, `direction_verdict.verdict@deep`, `directions.candidates@deep`, `directions.check@deep`, `rivals.list@deep`, `rivals.tradeoffs@deep`, `rivals.why_switch@deep`, `usage.evidence@quick`.
 - how-long-to-build (11): `build_time.estimate@deep`, `build.backend@deep`, `build.blockers@deep`, `build.off_the_shelf@deep`, `build.scope@deep`, `product.cadence@deep`, `product.core@deep`, `product.diff@deep`, `product.pitch@deep`, `product.surfaces@deep`, `rivals.list@quick`. Optional with a browser: hands_on.*@deep.

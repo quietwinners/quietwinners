@@ -555,7 +555,7 @@ export function displayValue(value: unknown, fallback = ""): string {
   return String(value);
 }
 
-/** Resolves figure cell and list references against current knowledge base findings and evidence. */
+/** Resolves figure cell and list references against current site research findings and evidence. */
 export function resolveFigures(
   draft: Draft,
   findings: readonly StoredFinding[],
@@ -581,7 +581,7 @@ export function resolveFigures(
     if (EVIDENCE_ID_RE.test(ref)) {
       const ev = evidenceByNo.get(ref);
       if (!ev) {
-        problems.push({ code: "UNKNOWN_EVIDENCE", path, problem: `${ref} is not in your knowledge base` });
+        problems.push({ code: "UNKNOWN_EVIDENCE", path, problem: `${ref} is not in your site research` });
         return null;
       }
       referencedEvidence.add(ref);

@@ -1252,22 +1252,22 @@
       },
       "maxItems": 50
     },
-    "playbook.search_read": {
+    "acquisition.search_read": {
       "type": "string",
       "minLength": 1,
       "maxLength": 600
     },
-    "playbook.paid_read": {
+    "acquisition.paid_read": {
       "type": "string",
       "minLength": 1,
       "maxLength": 600
     },
-    "playbook.clusters_read": {
+    "acquisition.clusters_read": {
       "type": "string",
       "minLength": 1,
       "maxLength": 600
     },
-    "playbook.content": {
+    "acquisition.content": {
       "type": "array",
       "items": {
         "type": "object",
@@ -1293,17 +1293,17 @@
       },
       "maxItems": 50
     },
-    "playbook.ai_channel": {
+    "acquisition.ai_channel": {
       "type": "string",
       "minLength": 1,
       "maxLength": 600
     },
-    "playbook.direct_source": {
+    "acquisition.direct_source": {
       "type": "string",
       "minLength": 1,
       "maxLength": 600
     },
-    "playbook.failed": {
+    "acquisition.failed": {
       "type": "array",
       "items": {
         "type": "object",
@@ -1327,7 +1327,7 @@
       },
       "maxItems": 50
     },
-    "playbook.verified_at": {
+    "acquisition.verified_at": {
       "type": "array",
       "items": {
         "type": "object",

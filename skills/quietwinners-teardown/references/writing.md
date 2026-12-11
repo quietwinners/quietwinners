@@ -8,7 +8,7 @@ A teardown report goes to a founder, builder, or operator deciding whether a sit
 
 Required when saving (`dry_run: false`). Because `one_pager` renders on the web, in MCP responses, and in email, `headline` plus all five fields combined must stay within **200 words (non-Chinese)** or **400 characters (Chinese, `language` starting with `zh`)** (`DRAFT_HARD_LIMIT_EXCEEDED`). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) are stripped before counting.
 
-Write `headline` as one sentence under 20 words (30 characters in Chinese) and each field as one sentence of about 30 words (65 characters in Chinese) from these knowledge base questions, then precheck `one_pager` alone (`dry_run` `true`, `one_pager` only) before drafting chapters:
+Write `headline` as one sentence under 20 words (30 characters in Chinese) and each field as one sentence of about 30 words (65 characters in Chinese) from these site research questions, then precheck `one_pager` alone (`dry_run` `true`, `one_pager` only) before drafting chapters:
 
 | Field | What it covers | Source questions |
 |---|---|---|
@@ -18,7 +18,7 @@ Write `headline` as one sentence under 20 words (30 characters in Chinese) and e
 | `time_to_build` | Effort to ship a paid first version | `build_time.estimate` |
 | `main_risk` | Single biggest dependency or risk | `top_dependency.fact` |
 
-- Citations and figures: attach at least one evidence ID (`[e12]` or `[e12, e15]`) to every factual sentence in the five fields, and verify prose numbers against the knowledge base yourself (this server version does not auto-check prose numbers). Put no evidence IDs in `headline` (back its facts in the five fields) and no `[fig:...]` tags in `one_pager` (MCP responses and email cannot render figures; precheck flags them under `errors`).
+- Citations and figures: attach at least one evidence ID (`[e12]` or `[e12, e15]`) to every factual sentence in the five fields, and verify prose numbers against site research yourself (this server version does not auto-check prose numbers). Put no evidence IDs in `headline` (back its facts in the five fields) and no `[fig:...]` tags in `one_pager` (MCP responses and email cannot render figures; precheck flags them under `errors`).
 - Headline metrics (traffic, revenue range) appear beside `one_pager` on the web, so explain *why* it grew, *through what* channels, and *how far* claims are verified instead of reciting raw numbers.
 - State once in `one_pager.revenue` whether revenue is verified, self-reported, or estimated; do not repeat that caveat throughout the draft.
 
@@ -32,13 +32,13 @@ Write `headline` as one sentence under 20 words (30 characters in Chinese) and e
 
 Use standard `key` values and English titles (or natural equivalents in `language`). Each chapter takes `key`, `title`, optional `subtitle` (one short conclusion clause), and ordered `sections[]`. Each section takes a short `heading`, `body` (paragraphs, bullet lists, and bold emphasis only; no Markdown headings or tables inside `body`), and optional one-sentence `takeaway`.
 
-| `key` | View id | Title | Questions answered | Knowledge base units / questions |
+| `key` | View id | Title | Questions answered | Site research units / questions |
 |---|---|---|---|---|
 | `overview` | `chapter-overview` | Product and team | When and where did it launch, and how did early users react? Did it pivot or inherit an older domain's traffic? Who built it, what edge did they bring, and can the team sustain its pace? | `origin`, `team` |
 | `demand` | `chapter-demand` | Users and revenue | Who uses it, when, and what does it replace? Is usage real, what do users say, and do they stay? How does it price, where does the free tier stop, and what revenue evidence exists? | `audience`, `usage`, `pricing`, `revenue_claims`, `revenue` |
-| `growth` | `chapter-growth` | Growth | How large is traffic, how is it trending, and where does it come from? Which tactics drive visits, and when were they last confirmed to work? How do visitors convert, and how fast did traction arrive? | `traffic`, `playbook`, `conversion`, `engine`, `traction` |
+| `growth` | `chapter-growth` | Growth | How large is traffic, how is it trending, and where does it come from? Which tactics drive visits, and when were they last confirmed to work? How do visitors convert, and how fast did traction arrive? | `traffic`, `acquisition`, `conversion`, `engine`, `traction` |
 | `entry` | `chapter-entry` | Market and competition | How did the category form, and why now? What trade-offs separate the 3-5 alternatives a buyer actually compares? Why do users switch away or stay? | `category`, `rivals`, `traffic.rivals` |
-| `playbook` | `chapter-playbook` | Lessons and opportunities | Which tactics are worth borrowing, under what conditions, and can a newcomer meet them? Which should be skipped? What entry angles exist, what did checks show, and which direction wins? | `playbook`, `deps`, `team.unfair_edge`, `directions`, `direction_verdict` |
+| `playbook` | `chapter-playbook` | Lessons and opportunities | Which tactics are worth borrowing, under what conditions, and can a newcomer meet them? Which should be skipped? What entry angles exist, what did checks show, and which direction wins? | `acquisition`, `deps`, `team.unfair_edge`, `directions`, `direction_verdict` |
 | `build` | `chapter-build` | Build a first version | What does this first version build, and how does it relate to the original site? What starter prompt kicks it off? How do you build it, where are the blockers, and where do first users come from? | `product`, `hands_on`, `build`, `build_time` |
 
 ### Fixed section order for `playbook` and `build`
@@ -61,7 +61,7 @@ Each rule gives the rule, its reason, and an illustrative Bad/Good pair using re
 
 ### 2. Cite changing facts; leave timeless common knowledge uncited
 
-- Rule: Timeless facts any reader can verify quickly (where a city is, what a famous company is known for, standard technical or genre terms) need no citation. Every mutable state does: beta vs. live status, rankings, visit or user counts, prices, revenue, and recent events. If common knowledge conflicts with the knowledge base, follow the knowledge base.
+- Rule: Timeless facts any reader can verify quickly (where a city is, what a famous company is known for, standard technical or genre terms) need no citation. Every mutable state does: beta vs. live status, rankings, visit or user counts, prices, revenue, and recent events. If common knowledge conflicts with site research, follow site research.
 - Why: Citing every line attaches irrelevant IDs to basic context or pushes writers to drop context readers need.
 - Bad (illustrative): "example.com converts SVG (a vector graphics format [e14]) into CAD files, and its web app is currently in public beta with 40,000 monthly visits."
 - Good (illustrative): "example.com converts SVG (a vector graphics format) into CAD files [e2]; the web app is still in public beta [e3] and draws about 40,000 monthly visits [e14]."
@@ -75,7 +75,7 @@ Each rule gives the rule, its reason, and an illustrative Bad/Good pair using re
 
 ### 4. Headline: real contrast only, include revenue when known
 
-- Rule: Pair two facts readers do not expect together, often modest traffic alongside real revenue. If no real contrast exists, state plainly what the site does and earns instead of forcing drama. Include revenue whenever known. Leave qualifiers ("about", "estimated", "self-reported") out of `headline` and state them on first mention in `one_pager.revenue` and prose. Three hard lines: (1) every fact and number must come from the knowledge base (never count funding as revenue, label monthly as annual, or round upward); (2) never attach an unverified negative label to a real company; (3) never promise earnings.
+- Rule: Pair two facts readers do not expect together, often modest traffic alongside real revenue. If no real contrast exists, state plainly what the site does and earns instead of forcing drama. Include revenue whenever known. Leave qualifiers ("about", "estimated", "self-reported") out of `headline` and state them on first mention in `one_pager.revenue` and prose. Three hard lines: (1) every fact and number must come from site research (never count funding as revenue, label monthly as annual, or round upward); (2) never attach an unverified negative label to a real company; (3) never promise earnings.
 - Why: A headline has one job: earn the next sentence. Forced drama and hedge-heavy headlines get skipped.
 - Bad (illustrative): "An estimated ~$12K/month self-reported hidden gem that anyone can copy for easy passive income."
 - Good (illustrative): "example.com turns spreadsheets into print-ready labels and brings in $12,000 a month on 18,000 monthly visits."
@@ -117,7 +117,7 @@ Each rule gives the rule, its reason, and an illustrative Bad/Good pair using re
 
 ### 10. Write directly in the target language from facts
 
-- Rule: Most knowledge base findings are stored in English. Extract verified facts and write directly in `language`; never draft in English first and translate line by line.
+- Rule: Most site research findings are stored in English. Extract verified facts and write directly in `language`; never draft in English first and translate line by line.
 - Why: Translating finding statements line by line produces stiff prose and leaks research shorthand.
 - Bad (illustrative): "Usage evidence shows persistent weekly workflow on Reddit with self-reported churn complaints on annual auto-renewal [e16]."
 - Good (illustrative): "Reddit users return to example.com weekly for client reports, though several complain about surprise annual renewals [e16]."
@@ -165,10 +165,10 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 
 ### Workflow: check gaps, settle figures, then write prose
 
-1. Call `get_site_knowledge_base` (`site`, `plan_id`, `views`, default `detail: "gaps"`) to check `coverage.missing`. Recorded `not_found` findings are not gaps.
+1. Call `get_site_research` (`site`, `plan_id`, `views`, default `detail: "gaps"`) to check `coverage.missing`. Recorded `not_found` findings are not gaps.
    - If fillable research or host-judgment questions appear in `coverage.missing`, stop before drafting prose and return them to the main agent to resolve and re-dispatch with the same `idempotency_key` (`dry_run` does not consume it; only `dry_run: false` does).
    - If only unfillable gaps remain (failed `auto_data`, unrunnable judgments, or admission gaps), do not stop: where a gap changes a conclusion, note it briefly in reader terms per Rules 3 and 5 ("X is currently unknown", never research-process notes like "data failed to fetch") and save normally (they stay in `coverage.missing` and `dry_run` `warnings`).
-2. Fetch findings view by view via `get_site_knowledge_base` (`views`, `detail: "findings"`), paginating until `next_cursor` is `null`.
+2. Fetch findings view by view via `get_site_research` (`views`, `detail: "findings"`), paginating until `next_cursor` is `null`.
 3. Plan every figure upfront and call `save_teardown_report` (`dry_run: true`, `figures` only; retrieve via `get_task_result` if `pending`). Read resolved values in `figures[].shows` and keep figures fixed while drafting.
 4. Draft `one_pager` and `chapters` around `shows`, run full `dry_run: true` to fix `errors` and review `warnings`, then save with `dry_run: false` and the same `idempotency_key`. Final save marks the plan completed, so all findings and judgments must be recorded first; unaccepted plans cannot save (`PLAN_CLOSED`), while other states including completed plans can.
 
@@ -210,7 +210,7 @@ Locking `shows` upfront keeps prose focused on explanation instead of reciting c
 - **Evidence IDs in cells**: use `e12` in a cell `ref` only to cite a verbatim quote in `table`, `bull_bear`, or `probe_log` figures (and in figure-level `refs` for `quotes`, `screenshot`, or `media`).
 - **List-valued data questions**: cannot go in a cell `ref`; place them on figure-level `refs` (`b:<question id>`) so the server expands them into rows.
 - The server resolves verification status and badges automatically; never write "estimated" or "self-reported" inside figure titles, labels, or `text` cells.
-- For derived numbers, use `calc` rather than asking the main agent to record a new finding mid-draft. If a derived number cannot be expressed with `calc` and is absent from the knowledge base, leave it out and note the gap.
+- For derived numbers, use `calc` rather than asking the main agent to record a new finding mid-draft. If a derived number cannot be expressed with `calc` and is absent from site research, leave it out and note the gap.
 
 ### Figure text and size limits
 
@@ -240,11 +240,11 @@ Use only server-captured assets (automatic homepage and pricing screenshots, pub
 
 `save_teardown_report` checks: (1) every cited evidence ID exists for this site; (2) every `[fig:id]` resolves to `figures`, no `[fig:...]` appears in `one_pager`, and each figure meets the single standalone placement rule above; (3) figure refs, `calc` structure, and length limits hold (`lengths` reports counts and limits); and (4) remaining gaps from `coverage.missing` appear in `warnings`.
 
-This server version does not automatically verify prose numbers against cited evidence, so verify every prose number against the knowledge base yourself. If a `NUMBER_MISMATCH` warning is returned, review and fix the flagged passage before saving.
+This server version does not automatically verify prose numbers against cited evidence, so verify every prose number against site research yourself. If a `NUMBER_MISMATCH` warning is returned, review and fix the flagged passage before saving.
 
-### No facts outside the knowledge base
+### No facts outside site research
 
-Never introduce a fact missing from the knowledge base; follow the Step 1 gap workflow above for fillable vs. unfillable `coverage.missing` items. Once saved (`dry_run: false`), a report cannot be edited in place (a completed plan can still save a separate copy with a fresh `idempotency_key`; new findings require a new plan).
+Never introduce a fact missing from site research; follow the Step 1 gap workflow above for fillable vs. unfillable `coverage.missing` items. Once saved (`dry_run: false`), a report cannot be edited in place (a completed plan can still save a separate copy with a fresh `idempotency_key`; new findings require a new plan).
 
 ### Handling quotes
 

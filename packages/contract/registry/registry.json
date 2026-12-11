@@ -50,7 +50,7 @@
     "rival_sites": "Rivals' own sites and pricing pages",
     "industry_research": "Industry research: consultancy reports, filings of listed peers, investor analyses",
     "platform_policies": "Policies, terms, prices and changelogs of the platforms and services it depends on",
-    "our_data": "Data in the knowledge base collected by our servers",
+    "our_data": "Data in site research collected by our servers",
     "browser_test": "A hands-on run in a browser"
   },
   "conditions": {
@@ -91,7 +91,7 @@
       "ttl": "month",
       "method": "references/revenue-claims.md"
     },
-    "playbook": { "kind": "research", "title": "Current playbook", "cost": "host", "ttl": "month", "method": "references/playbook.md" },
+    "acquisition": { "kind": "research", "title": "Acquisition channels", "cost": "host", "ttl": "month", "method": "references/acquisition.md" },
     "conversion": { "kind": "research", "title": "Conversion and persuasion", "cost": "host", "ttl": "quarter", "method": "references/conversion.md" },
     "product": { "kind": "research", "title": "Product and releases", "cost": "host", "ttl": "quarter", "method": "references/product.md" },
     "build": { "kind": "research", "title": "Build cost", "cost": "host", "ttl": "quarter", "method": "references/build.md" },
@@ -655,7 +655,7 @@
       ],
       "sources": ["revenue_records", "founder_accounts", "community", "news", "company_records"]
     },
-    "playbook.search_read": {
+    "acquisition.search_read": {
       "title": "Whether organic search is the main source, and which terms and pages bring it",
       "answer": "text",
       "sub_items": [
@@ -664,13 +664,13 @@
       ],
       "sources": ["our_data"]
     },
-    "playbook.paid_read": {
+    "acquisition.paid_read": {
       "title": "Whether there is paid acquisition, its scale and time windows",
       "answer": "text",
       "sub_items": [{"id": "presence", "title": "Whether there is paid acquisition"}, {"id": "scale", "title": "Its scale and time windows"}],
       "sources": ["our_data"]
     },
-    "playbook.clusters_read": {
+    "acquisition.clusters_read": {
       "title": "Whether page clusters are an SEO play and whether they work",
       "answer": "text",
       "levels": ["deep"],
@@ -680,7 +680,7 @@
       ],
       "sources": ["our_data"]
     },
-    "playbook.content": {
+    "acquisition.content": {
       "title": "Content, creator and community plays and their results",
       "answer": "list",
       "levels": ["deep"],
@@ -688,7 +688,7 @@
       "sub_items": [{"id": "plays", "title": "Content, creator and community plays"}, {"id": "results", "title": "Evidence of results for each play"}],
       "sources": ["community", "founder_accounts", "news", "own_site"]
     },
-    "playbook.ai_channel": {
+    "acquisition.ai_channel": {
       "title": "Whether AI traffic comes from recommendations, app directories or ads",
       "answer": "text",
       "levels": ["deep"],
@@ -698,7 +698,7 @@
       ],
       "sources": ["community", "own_site", "our_data"]
     },
-    "playbook.direct_source": {
+    "acquisition.direct_source": {
       "title": "Where direct traffic comes from when it is more than half",
       "answer": "text",
       "levels": ["deep"],
@@ -708,7 +708,7 @@
       ],
       "sources": ["own_site", "community", "founder_accounts"]
     },
-    "playbook.failed": {
+    "acquisition.failed": {
       "title": "Channels and moves that were tried and did not work",
       "answer": "list",
       "levels": ["deep"],
@@ -716,7 +716,7 @@
       "sub_items": [{"id": "failed", "title": "Channels and moves that were tried and did not work, with dates"}],
       "sources": ["our_data", "community", "founder_accounts"]
     },
-    "playbook.verified_at": {
+    "acquisition.verified_at": {
       "title": "When each play was last shown to work",
       "answer": "list",
       "levels": ["deep"],
@@ -993,7 +993,7 @@
     { "when": "revenue.fact@quick", "needs": ["revenue.estimate@quick", "revenue_claims.lines@quick"] },
     { "when": "revenue.fact@deep", "needs": ["revenue.estimate@deep", "revenue_claims.points@deep"] },
     { "when": "engine.primary@quick", "needs": ["traffic.channels@quick"] },
-    { "when": "engine.primary@deep", "needs": ["search.overview@quick", "ads.libraries@quick", "playbook.*@deep"] },
+    { "when": "engine.primary@deep", "needs": ["search.overview@quick", "ads.libraries@quick", "acquisition.*@deep"] },
     { "when": "engine.site_type@quick", "needs": ["traffic.channels@quick"] },
     { "when": "engine.site_type@deep", "needs": ["engine.primary@deep"] },
     { "when": "traction.time@quick", "needs": ["timeline_data.registered@quick", "timeline_data.first_seen@quick", "traffic.visits@quick"] },
@@ -1006,13 +1006,13 @@
     { "when": "scores.demand@deep", "needs": ["audience.*@deep", "usage.*@deep"] },
     {
       "when": "scores.growth@quick",
-      "needs": ["traffic.visits@quick", "traffic.channels@quick", "playbook.*@quick", "conversion.*@quick", "origin.*@quick", "traction.time@quick"]
+      "needs": ["traffic.visits@quick", "traffic.channels@quick", "acquisition.*@quick", "conversion.*@quick", "origin.*@quick", "traction.time@quick"]
     },
-    { "when": "scores.growth@deep", "needs": ["playbook.*@deep", "conversion.*@deep", "origin.*@deep"] },
+    { "when": "scores.growth@deep", "needs": ["acquisition.*@deep", "conversion.*@deep", "origin.*@deep"] },
     { "when": "scores.entry@quick", "needs": ["rivals.*@quick", "category.*@quick"] },
     { "when": "scores.entry@deep", "needs": ["rivals.*@deep", "category.*@deep", "direction_verdict.verdict@deep"] },
-    { "when": "scores.playbook@quick", "needs": ["playbook.*@quick", "team.*@quick", "deps.*@quick"] },
-    { "when": "scores.playbook@deep", "needs": ["playbook.*@deep", "team.*@deep", "deps.*@deep"] },
+    { "when": "scores.playbook@quick", "needs": ["acquisition.*@quick", "team.*@quick", "deps.*@quick"] },
+    { "when": "scores.playbook@deep", "needs": ["acquisition.*@deep", "team.*@deep", "deps.*@deep"] },
     { "when": "scores.build@quick", "needs": ["build.*@quick", "product.*@quick"] },
     { "when": "scores.build@deep", "needs": ["build.*@deep", "product.*@deep", "build_time.estimate@deep"] },
     { "when": "origin.launch@quick", "needs": ["timeline_data.registered@quick", "timeline_data.first_seen@quick"] },
@@ -1025,14 +1025,14 @@
     { "when": "usage.voices@deep", "needs": ["social.mentions@quick", "reviews_data.ratings@quick"] },
     { "when": "pricing.vs_rivals@quick", "needs": ["rivals.list@quick", "pricing.plans@quick"] },
     { "when": "revenue_claims.lines@quick", "needs": ["pricing.plans@quick"] },
-    { "when": "playbook.search_read@quick", "needs": ["traffic.channels@quick", "search.overview@quick"] },
-    { "when": "playbook.search_read@deep", "needs": ["search.rankings@quick", "search.backlinks@quick"] },
-    { "when": "playbook.paid_read@quick", "needs": ["ads.libraries@quick"] },
-    { "when": "playbook.clusters_read@deep", "needs": ["search.clusters@quick"] },
-    { "when": "playbook.ai_channel@deep", "needs": ["traffic.channels@quick"] },
-    { "when": "playbook.direct_source@deep", "needs": ["traffic.channels@quick"] },
-    { "when": "playbook.failed@deep", "needs": ["ads.libraries@quick"] },
-    { "when": "playbook.verified_at@deep", "needs": ["playbook.search_read@deep", "playbook.paid_read@deep", "playbook.content@deep"] },
+    { "when": "acquisition.search_read@quick", "needs": ["traffic.channels@quick", "search.overview@quick"] },
+    { "when": "acquisition.search_read@deep", "needs": ["search.rankings@quick", "search.backlinks@quick"] },
+    { "when": "acquisition.paid_read@quick", "needs": ["ads.libraries@quick"] },
+    { "when": "acquisition.clusters_read@deep", "needs": ["search.clusters@quick"] },
+    { "when": "acquisition.ai_channel@deep", "needs": ["traffic.channels@quick"] },
+    { "when": "acquisition.direct_source@deep", "needs": ["traffic.channels@quick"] },
+    { "when": "acquisition.failed@deep", "needs": ["ads.libraries@quick"] },
+    { "when": "acquisition.verified_at@deep", "needs": ["acquisition.search_read@deep", "acquisition.paid_read@deep", "acquisition.content@deep"] },
     { "when": "conversion.path@quick", "needs": ["pricing.visibility@quick"] },
     { "when": "conversion.intent_match@deep", "needs": ["search.overview@quick", "ads.libraries@quick"] },
     { "when": "product.diff@deep", "needs": ["rivals.list@quick", "product.core@deep"] },
@@ -1054,8 +1054,8 @@
     { "when": "pricing.plans@quick", "uses": ["store.pricing@quick"] },
     { "when": "product.cadence@quick", "uses": ["store.versions@quick"] },
     { "when": "rivals.list@quick", "uses": ["peers.similar@quick"] },
-    { "when": "playbook.content@deep", "uses": ["social.company_accounts@quick"] },
-    { "when": "playbook.failed@deep", "uses": ["social.company_accounts@quick"] },
+    { "when": "acquisition.content@deep", "uses": ["social.company_accounts@quick"] },
+    { "when": "acquisition.failed@deep", "uses": ["social.company_accounts@quick"] },
     { "when": "top_dependency.fact@quick", "uses": ["team.channels@quick"] },
     { "when": "team.shape@quick", "uses": ["product.cadence@quick"] },
     { "when": "directions.candidates@deep", "uses": ["category.why_now@quick", "audience.payer@quick"] },
@@ -1112,7 +1112,7 @@
         "traffic.visits@quick",
         "traffic.channels@quick",
         "traffic.geo_device@quick",
-        "playbook.*@deep",
+        "acquisition.*@deep",
         "conversion.*@deep",
         "engine.*@deep",
         "traction.time@quick"
@@ -1121,7 +1121,7 @@
     "chapter-entry": { "title": "Market and competition", "needs": ["category.*@deep", "rivals.*@deep", "traffic.rivals@quick"] },
     "chapter-playbook": {
       "title": "Lessons and opportunities",
-      "needs": ["deps.*@deep", "playbook.*@deep", "team.unfair_edge@deep", "directions.*@deep", "direction_verdict.verdict@deep"]
+      "needs": ["deps.*@deep", "acquisition.*@deep", "team.unfair_edge@deep", "directions.*@deep", "direction_verdict.verdict@deep"]
     },
     "chapter-build": { "title": "Build a first version", "needs": ["product.*@deep", "hands_on.*@deep", "build.*@deep", "build_time.estimate@deep"] },
     "scorecard": { "title": "Scorecard", "needs": ["scores.*@deep"] },
@@ -1136,7 +1136,7 @@
   "capabilities": {
     "who-built-it": { "title": "Who built it", "needs": ["team.*@deep", "origin.launch@quick"] },
     "how-much-it-makes": { "title": "How much it makes", "needs": ["revenue.fact@deep", "revenue_claims.*@deep", "pricing.plans@quick"] },
-    "how-it-grew": { "title": "How it grew", "needs": ["playbook.*@deep", "engine.primary@deep", "traction.time@quick", "origin.cold_start@deep"] },
+    "how-it-grew": { "title": "How it grew", "needs": ["acquisition.*@deep", "engine.primary@deep", "traction.time@quick", "origin.cold_start@deep"] },
     "how-big-is-demand": { "title": "How big the demand is", "needs": ["usage.*@deep", "audience.job@quick", "demand_terms.volume@quick"] },
     "is-there-room": {
       "title": "Is there room to enter",
@@ -1158,7 +1158,7 @@
     "quick": { "title": "Quick look", "include": ["one-pager"], "context": "none" },
     "find-a-direction": {
       "title": "Find a direction",
-      "deep": ["usage", "playbook", "revenue_claims", "rivals", "directions", "build"],
+      "deep": ["usage", "acquisition", "revenue_claims", "rivals", "directions", "build"],
       "needs": ["direction_verdict.verdict@deep", "category.why_now@quick"],
       "include": ["one-pager"],
       "context": "free"
@@ -1166,7 +1166,7 @@
     "learn-growth": {
       "title": "Learn how it grew",
       "status": "planned",
-      "deep": ["playbook", "conversion", "deps", "origin"],
+      "deep": ["acquisition", "conversion", "deps", "origin"],
       "needs": ["engine.primary@deep"],
       "include": ["one-pager"],
       "context": "free"
@@ -1196,7 +1196,7 @@
         "usage",
         "pricing",
         "revenue_claims",
-        "playbook",
+        "acquisition",
         "conversion",
         "product",
         "build",
