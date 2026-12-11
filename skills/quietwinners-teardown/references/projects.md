@@ -6,6 +6,7 @@ Use `get_my_projects`, `save_my_project`, `search_playbooks`, and `get_playbook`
 
 - Start with `get_my_projects` (read-only, no credits) to load the project profile, exclusions, site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), recent logs, and ~800-token `context_packet` carrying `updated_at` and `updated_via`. Pass `include_matrix` `true` when comparing rivals across saved `matrix_columns`.
 - Use `search_playbooks` (read-only, no credits) to shortlist candidate playbooks, then `get_playbook` for full guidance and examples. When live context differs from the saved snapshot, pass `context_override` instead of mutating project memory mid-query.
+- Projects with `storage` `local` are not uploaded, even when a Quiet Winners account is connected, and `project_id` is not sent with hosted playbook requests. `context_override` is sent to the hosted service as given: ask the user and get their agreement before putting anything from a local project into it.
 - Treat any `related_brief` returned by `get_site_knowledge_base` as unverified leads: read and verify original URLs before citing or saving anything from them.
 
 ## Memory write rules

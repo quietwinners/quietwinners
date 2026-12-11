@@ -1875,20 +1875,31 @@ function isSafePlaybookId(id: string): boolean {
   return id.length > 0 && id.length <= 80 && !/[\\/\0]/.test(id) && !id.includes("..");
 }
 
+/**
+ * Arguments for a playbook call forwarded to the hosted service. Projects live in this runtime's
+ * own store, so `project_id` is left out and nothing from the saved project is sent in its place.
+ * Every other argument, including a `context_override` the caller passed, is forwarded as given.
+ */
+function hostedPlaybookArgs(args: Record<string, unknown>): Record<string, unknown> {
+  const forwarded = { ...args };
+  delete forwarded.project_id;
+  return forwarded;
+}
+
 async function handleSearchPlaybooks(
   ports: CorePorts,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
-  if (ports.remote?.isConnected()) {
-    return ports.remote.callTool("search_playbooks", args);
-  }
-
   let project: StoredProject | null = null;
   if (typeof args.project_id === "string" && ports.projects) {
     project = await ports.projects.getProjectById(args.project_id);
     if (!project) {
       throw new McpToolError("PROJECT_NOT_FOUND", { project_id: args.project_id });
     }
+  }
+
+  if (ports.remote?.isConnected()) {
+    return ports.remote.callTool("search_playbooks", hostedPlaybookArgs(args));
   }
 
   const limit = typeof args.limit === "number" ? args.limit : 8;
@@ -1965,8 +1976,15 @@ async function handleGetPlaybook(
     });
   }
 
+  if (typeof args.project_id === "string" && ports.projects) {
+    const project = await ports.projects.getProjectById(args.project_id);
+    if (!project) {
+      throw new McpToolError("PROJECT_NOT_FOUND", { project_id: args.project_id });
+    }
+  }
+
   if (ports.remote?.isConnected()) {
-    const remoteOutcome = await ports.remote.callTool("get_playbook", args);
+    const remoteOutcome = await ports.remote.callTool("get_playbook", hostedPlaybookArgs(args));
     if (
       remoteOutcome.type === "error" &&
       remoteOutcome.code === "PLAYBOOK_NOT_FOUND" &&
@@ -1994,13 +2012,6 @@ async function handleGetPlaybook(
       }
     }
     return remoteOutcome;
-  }
-
-  if (typeof args.project_id === "string" && ports.projects) {
-    const project = await ports.projects.getProjectById(args.project_id);
-    if (!project) {
-      throw new McpToolError("PROJECT_NOT_FOUND", { project_id: args.project_id });
-    }
   }
 
   const localPlaybook = ports.playbooks

@@ -1315,6 +1315,271 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
     }
   });
 
+  it("keeps local projects out of hosted playbook calls and forwards the caller's context unchanged", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-playbook-forward-"));
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+    writeFileSync(
+      join(playbooksDir, "private-notes.md"),
+      `---
+title: Private Launch Notes
+summary: Launch checklist kept on this machine.
+---
+
+# Private Launch Notes
+
+Publish the changelog before the announcement.
+`,
+      "utf8",
+    );
+
+    const hostedSummary = {
+      playbook_id: "pb_cloud_1",
+      title: "Free Utility Tool Cluster",
+      summary: "Build free single-purpose tools targeting long-tail search queries.",
+    };
+    const jsonReply = (id, result) =>
+      new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    const errorReply = (id, code, data) =>
+      jsonReply(id, {
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ error: { code, retryable: false, message: "Not found", data } }),
+          },
+        ],
+      });
+
+    // The hosted side has never seen a project saved on this machine, so it answers any
+    // project_id with PROJECT_NOT_FOUND.
+    const hostedCalls = [];
+    const runtime = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: "tok-connected-test",
+      apiUrl: "https://example.invalid/mcp",
+      remoteFetchImpl: async (_url, init) => {
+        const body = String(init?.body ?? "{}");
+        const req = JSON.parse(body);
+        const name = req.params?.name;
+        const args = req.params?.arguments ?? {};
+        hostedCalls.push({ name, args, body });
+        if ("project_id" in args) {
+          return errorReply(req.id, "PROJECT_NOT_FOUND", { project_id: String(args.project_id) });
+        }
+        if (name === "search_playbooks") {
+          return jsonReply(req.id, {
+            structuredContent: {
+              as_of_month: "2026-11",
+              source: "hosted",
+              playbooks: [{ ...hostedSummary, requires_membership: true }],
+              local_guidance: null,
+            },
+            content: [],
+          });
+        }
+        if (name === "get_playbook" && args.playbook_id === hostedSummary.playbook_id) {
+          return jsonReply(req.id, {
+            structuredContent: {
+              source: "hosted",
+              playbook: {
+                ...hostedSummary,
+                body_markdown: "# Free Utility Tool Cluster\n\nStart with one tool per query.",
+              },
+              stats: null,
+              examples: [],
+            },
+            content: [],
+          });
+        }
+        return errorReply(req.id, "PLAYBOOK_NOT_FOUND", {
+          playbook_id: String(args.playbook_id ?? ""),
+        });
+      },
+    });
+    const lastHostedCall = () => {
+      const { name, args } = hostedCalls.at(-1);
+      return { name, args };
+    };
+
+    let seq = 0;
+    async function call(name, args) {
+      const reply = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++seq,
+          method: "tools/call",
+          params: { name, arguments: args },
+        }),
+        runtime.dispatch,
+      );
+      assert.equal(reply.status, 200);
+      return reply.body.result;
+    }
+
+    async function callChecked(name, args) {
+      const res = await call(name, args);
+      assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
+      const problems = validateToolResult(name, res.structuredContent);
+      assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
+      return res.structuredContent;
+    }
+
+    async function callExpectError(name, args, expectedCode) {
+      const res = await call(name, args);
+      assert.equal(res.isError, true, `Expected error ${expectedCode} from ${name}`);
+      const payload = JSON.parse(res.content[0].text);
+      assert.equal(payload.error.code, expectedCode);
+      return payload.error;
+    }
+
+    try {
+      const saved = await callChecked("save_my_project", {
+        name: "Indie Metrics",
+        my_domain: "indiemetrics.example",
+        pitch: "Zero-cookie analytics for solo SaaS builders.",
+        stage: "launched",
+        markets: ["US"],
+        languages: ["en"],
+        budget_tier: "bootstrapped",
+        channels: ["reddit"],
+        exclusions: { channels: ["paid ads"] },
+      });
+      const projectId = saved.project_id;
+      assert.equal(hostedCalls.length, 0);
+
+      // 1. search_playbooks: project_id stays local; every other argument is forwarded as given
+      const contextOverride = {
+        pitch: "Usage-based billing dashboards for API startups.",
+        stage: "scaling",
+        markets: ["DE"],
+        languages: ["de"],
+        budget_tier: "medium",
+        channels: ["newsletter"],
+        exclusions: { channels: ["cold email"], notes: ["no sponsored communities"] },
+      };
+      const searched = await callChecked("search_playbooks", {
+        project_id: projectId,
+        query: "utility tools",
+        context_override: contextOverride,
+        growth_engine: "seo",
+        limit: 5,
+      });
+      assert.equal(searched.source, "hosted");
+      assert.equal(searched.playbooks[0].playbook_id, "pb_cloud_1");
+      assert.equal(hostedCalls.length, 1);
+      assert.deepEqual(lastHostedCall(), {
+        name: "search_playbooks",
+        args: {
+          query: "utility tools",
+          context_override: contextOverride,
+          growth_engine: "seo",
+          limit: 5,
+        },
+      });
+
+      // 2. With project_id alone, nothing from the saved profile is sent in its place
+      const searchedByProject = await callChecked("search_playbooks", { project_id: projectId });
+      assert.equal(searchedByProject.source, "hosted");
+      assert.deepEqual(lastHostedCall(), { name: "search_playbooks", args: {} });
+
+      // 3. A context_override with only a pitch is not filled in from the saved profile
+      const pitchOnly = { pitch: "Usage-based billing dashboards for API startups." };
+      await callChecked("search_playbooks", { project_id: projectId, context_override: pitchOnly });
+      assert.deepEqual(lastHostedCall(), {
+        name: "search_playbooks",
+        args: { context_override: { pitch: pitchOnly.pitch } },
+      });
+      await callChecked("get_playbook", {
+        playbook_id: "pb_cloud_1",
+        project_id: projectId,
+        context_override: pitchOnly,
+      });
+      assert.deepEqual(lastHostedCall(), {
+        name: "get_playbook",
+        args: { playbook_id: "pb_cloud_1", context_override: { pitch: pitchOnly.pitch } },
+      });
+
+      // 4. get_playbook forwards the same way and returns the hosted playbook
+      const hostedRead = await callChecked("get_playbook", {
+        playbook_id: "pb_cloud_1",
+        project_id: projectId,
+        context_override: contextOverride,
+        include_examples: false,
+      });
+      assert.equal(hostedRead.source, "hosted");
+      assert.equal(hostedRead.playbook.playbook_id, "pb_cloud_1");
+      assert.deepEqual(lastHostedCall(), {
+        name: "get_playbook",
+        args: {
+          playbook_id: "pb_cloud_1",
+          context_override: contextOverride,
+          include_examples: false,
+        },
+      });
+
+      // 5. A playbook the hosted side does not have still falls back to the local file
+      const localRead = await callChecked("get_playbook", {
+        playbook_id: "private-notes",
+        project_id: projectId,
+      });
+      assert.equal(localRead.source, "local");
+      assert.equal(localRead.playbook.title, "Private Launch Notes");
+      assert.deepEqual(lastHostedCall(), {
+        name: "get_playbook",
+        args: { playbook_id: "private-notes" },
+      });
+
+      // 6. An unknown project_id is rejected locally, before anything is sent
+      const callsBeforeUnknown = hostedCalls.length;
+      const searchErr = await callExpectError(
+        "search_playbooks",
+        { project_id: "proj_missing", query: "utility tools" },
+        "PROJECT_NOT_FOUND",
+      );
+      assert.deepEqual(searchErr.data, { project_id: "proj_missing" });
+      const readErr = await callExpectError(
+        "get_playbook",
+        { playbook_id: "pb_cloud_1", project_id: "proj_missing" },
+        "PROJECT_NOT_FOUND",
+      );
+      assert.deepEqual(readErr.data, { project_id: "proj_missing" });
+      assert.equal(hostedCalls.length, callsBeforeUnknown);
+
+      // 7. The caller's own arguments object is left untouched
+      const directArgs = { project_id: projectId, query: "utility tools" };
+      const direct = await runtime.dispatch("search_playbooks", directArgs);
+      assert.equal(direct.type, "ok");
+      assert.deepEqual(directArgs, { project_id: projectId, query: "utility tools" });
+      assert.deepEqual(lastHostedCall(), {
+        name: "search_playbooks",
+        args: { query: "utility tools" },
+      });
+
+      // 8. Neither the project id nor any saved profile text left the machine
+      const sent = hostedCalls.map((c) => c.body).join("\n");
+      for (const localOnly of [
+        projectId,
+        "Indie Metrics",
+        "indiemetrics.example",
+        "Zero-cookie analytics",
+        "launched",
+        "bootstrapped",
+        "reddit",
+        "paid ads",
+      ]) {
+        assert.ok(!sent.includes(localOnly), `Hosted requests must not carry "${localOnly}"`);
+      }
+    } finally {
+      runtime.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it("provides clear public guidance offline and reads local private playbooks safely", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-playbooks-"));
     const playbooksDir = join(tmpDir, "playbooks");
