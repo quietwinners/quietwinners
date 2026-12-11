@@ -12,7 +12,7 @@ Thanks for your interest in contributing to Quiet Winners.
 
 - **Adding or changing research questions**: Open an issue first to discuss any new question, sub-item, or change to `registry/registry.json`. Question IDs, tool names, parameter names, codes, and enum values are a public interface.
 - **Out of scope for the hosted service**: The hosted Quiet Winners API, leaderboard ranking, paid data pipelines, and server-side judgment models are not open source. Contributions to the local self-hosted packages under `packages/` are welcome.
-- **Contributor License Agreement (CLA)**: External pull requests require signing our CLA before they can be merged. You will be prompted automatically when you open your first pull request.
+- **License**: Contributions are submitted under the repository's [MIT License](LICENSE) (inbound = outbound).
 - **Repository rules**: Write everything in English, keep tool wording edits in `tools/text/` and structure edits in `tools/*.json`, regenerate derived files with `npm run build` or `npm run report` instead of editing them by hand, and make sure `npm run check` passes. See [AGENTS.md](AGENTS.md) for the full list of conventions.
 
 ## Working in this repository

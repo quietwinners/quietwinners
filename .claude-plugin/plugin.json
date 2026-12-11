@@ -6,6 +6,6 @@
   "homepage": "https://quietwinners.com",
   "privacyPolicyUrl": "https://quietwinners.com/privacy",
   "repository": "https://github.com/quietwinners/quietwinners",
-  "license": "AGPL-3.0",
+  "license": "MIT",
   "keywords": ["mcp", "teardown", "leaderboard", "growth", "website-research"]
 }

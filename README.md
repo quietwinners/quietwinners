@@ -230,8 +230,8 @@ Each contract file keeps its repository path inside `@quietwinners/contract`. Th
 
 ## License and trademark
 
-This repository is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0). See [LICENSE](LICENSE) for the full text.
+This repository is licensed under the MIT License. See [LICENSE](LICENSE) for the full text.
 
-- Commercial research and building products: AGPL-3.0 applies only to distributing this repository or running modified versions of it as a network service. Using Quiet Winners for commercial research or to build and sell your own products is unrestricted.
-- Scope: the open-source license applies only to this repository. The Quiet Winners website, leaderboard data, official reports, models, and brand are All Rights Reserved.
+- Commercial research and building products: you may use, modify, and distribute this repository under the MIT License, including for commercial research or to build and sell your own products.
+- Scope: the MIT License applies only to this repository. The Quiet Winners website, leaderboard data, official reports, models, and brand are All Rights Reserved.
 - Trademark: if you fork this repository, do not use the Quiet Winners name for your fork or service.

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Core planner, state machines, validation, MCP protocol framing, and port-based tool handlers for Quiet Winners.",
-  "license": "AGPL-3.0",
+  "license": "MIT",
   "type": "module",
   "exports": {
     ".": {

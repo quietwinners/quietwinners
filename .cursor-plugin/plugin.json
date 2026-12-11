@@ -8,7 +8,7 @@
   },
   "homepage": "https://quietwinners.com",
   "repository": "https://github.com/quietwinners/quietwinners",
-  "license": "AGPL-3.0",
+  "license": "MIT",
   "keywords": [
     "mcp",
     "teardown",

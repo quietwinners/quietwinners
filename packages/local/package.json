@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Local MCP server, SQLite knowledge base, free public research sources, and report viewer for Quiet Winners.",
-  "license": "AGPL-3.0",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "quietwinners": "./dist/cli.js"

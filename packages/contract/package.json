@@ -19,7 +19,7 @@
     "url": "git+https://github.com/quietwinners/quietwinners.git",
     "directory": "packages/contract"
   },
-  "license": "AGPL-3.0",
+  "license": "MIT",
   "author": {
     "name": "Quiet Winners",
     "url": "https://quietwinners.com"
