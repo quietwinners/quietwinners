@@ -83,6 +83,7 @@ export const STORE_NAMES: Readonly<Record<string, string>> = {
  */
 export function safeHttpUrl(raw: string | null | undefined): string | null {
   if (!raw || typeof raw !== "string") return null;
+  if (/[\u0000-\u001f\u007f]/.test(raw)) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
   try {

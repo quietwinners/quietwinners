@@ -18,6 +18,8 @@ import {
   EvidenceHighlightedText,
   joinClasses,
   normalizeEvidenceKey,
+  shouldTriggerInspectClick,
+  shouldTriggerSpacePeek,
   useMergedWorkspaceFormatters,
   WorkspaceMarkdown,
   WorkspaceSiteBadge,
@@ -314,20 +316,17 @@ export function PlaybookCardView({
                 <li
                   key={item.id}
                   className="qw-pb-item"
+                  tabIndex={onPeek ? 0 : undefined}
                   onKeyDown={(event) => {
-                    if (onPeek && (event.key === " " || event.code === "Space")) {
-                      const tag = (event.target as { tagName?: string } | null)?.tagName?.toUpperCase();
-                      if (tag !== "A" && tag !== "BUTTON") {
-                        event.preventDefault();
-                        onPeek({
-                          kind: "playbook",
-                          slug: item.slug,
-                          title: item.title,
-                          summary: item.summary,
-                          period: item.latestStats?.period ?? null,
-                        });
-                      }
-                    }
+                    if (!onPeek || !shouldTriggerSpacePeek(event)) return;
+                    event.preventDefault();
+                    onPeek({
+                      kind: "playbook",
+                      slug: item.slug,
+                      title: item.title,
+                      summary: item.summary,
+                      period: item.latestStats?.period ?? null,
+                    });
                   }}
                 >
                   {href ? (
@@ -401,12 +400,14 @@ export function PlaybookCardView({
         data-role-tone={roleTone(example.role)}
         onClick={
           onInspect
-            ? () =>
+            ? (event) => {
+                if (!shouldTriggerInspectClick(event)) return;
                 onInspect({
                   kind: "playbook_example",
                   playbookSlug: playbook.slug,
                   example,
-                })
+                });
+              }
             : undefined
         }
       >
@@ -414,7 +415,11 @@ export function PlaybookCardView({
           <div className="qw-pb-example-ident">
             <WorkspaceSiteBadge host={example.host} size="sm" />
             {example.href ? (
-              <RendererLink href={example.href} className="qw-pb-example-host qw-spec-link">
+              <RendererLink
+                href={example.href}
+                className="qw-pb-example-host qw-spec-link"
+                onClick={(event) => event.stopPropagation()}
+              >
                 {example.host}
               </RendererLink>
             ) : (

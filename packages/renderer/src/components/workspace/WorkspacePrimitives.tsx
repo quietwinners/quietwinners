@@ -44,13 +44,148 @@ export function sourceLayerLabel(
   return "";
 }
 
-function safeFaviconSrc(raw: string | null | undefined): string | null {
-  if (!raw) return null;
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+const SENTINEL_ORIGIN = "https://example.invalid";
+const RASTER_DATA_IMAGE_RE =
+  /^data:image\/(?:png|jpeg|jpg|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/=]+$/i;
+
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const RGB_COLOR_RE =
+  /^rgba?\(\s*\d{1,3}%?\s*(?:,\s*\d{1,3}%?\s*,\s*\d{1,3}%?(?:\s*,\s*(?:0|1|0?\.\d+|\d{1,3}%))?|\s+\d{1,3}%?\s+\d{1,3}%?(?:\s*\/\s*(?:0|1|0?\.\d+|\d{1,3}%))?)\s*\)$/;
+const HSL_COLOR_RE =
+  /^hsla?\(\s*\d{1,3}(?:\.\d+)?(?:deg|rad|grad|turn)?\s*(?:,\s*\d{1,3}(?:\.\d+)?%\s*,\s*\d{1,3}(?:\.\d+)?%(?:\s*,\s*(?:0|1|0?\.\d+|\d{1,3}%))?|\s+\d{1,3}(?:\.\d+)?%\s+\d{1,3}(?:\.\d+)?%(?:\s*\/\s*(?:0|1|0?\.\d+|\d{1,3}%))?)\s*\)$/;
+const SCOPED_CSS_VAR_RE = /^var\(--qw-[A-Za-z0-9-]+\)$/;
+
+const EDITABLE_TARGET_SELECTOR =
+  'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"]';
+const INTERACTIVE_TARGET_SELECTOR =
+  'a, button, input, select, textarea, [contenteditable="true"], [contenteditable=""], [role="button"], [role="textbox"]';
+
+/**
+ * Validates favicon image sources against control chars, backslash/origin tricks,
+ * and SVG data URIs (only raster data URLs, same-origin relative paths, and http/https URLs allowed).
+ */
+export function safeFaviconSrc(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  if (CONTROL_CHAR_RE.test(raw)) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
-  if (trimmed.startsWith("data:image/")) return trimmed;
+  if (trimmed.startsWith("/")) {
+    if (trimmed.startsWith("//") || trimmed.includes("\\")) return null;
+    try {
+      const resolved = new URL(trimmed, SENTINEL_ORIGIN);
+      return resolved.origin === SENTINEL_ORIGIN ? trimmed : null;
+    } catch {
+      return null;
+    }
+  }
+  if (/^data:/i.test(trimmed)) {
+    return RASTER_DATA_IMAGE_RE.test(trimmed) ? trimmed : null;
+  }
   return safeHttpUrl(trimmed);
+}
+
+/**
+ * Strict allowlist for inline CSS colors: hex (#RGB/#RRGGBB/#RRGGBBAA),
+ * numeric rgb()/rgba()/hsl()/hsla(), or scoped var(--qw-...).
+ */
+export function safeCssColor(raw?: string | null): string | undefined {
+  if (!raw || typeof raw !== "string") return undefined;
+  if (CONTROL_CHAR_RE.test(raw)) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (
+    HEX_COLOR_RE.test(trimmed) ||
+    RGB_COLOR_RE.test(trimmed) ||
+    HSL_COLOR_RE.test(trimmed) ||
+    SCOPED_CSS_VAR_RE.test(trimmed)
+  ) {
+    return trimmed;
+  }
+  return undefined;
+}
+
+export function hasKeyboardModifier(event: {
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+}): boolean {
+  return Boolean(event.metaKey || event.ctrlKey || event.altKey);
+}
+
+function matchesTargetSelector(target: EventTarget | null, selector: string): boolean {
+  if (!target || typeof target !== "object") return false;
+  const el = target as {
+    closest?: (sel: string) => unknown;
+    parentElement?: { closest?: (sel: string) => unknown } | null;
+    tagName?: string;
+    isContentEditable?: boolean;
+    getAttribute?: (name: string) => string | null;
+  };
+  if (typeof el.closest === "function") {
+    if (el.closest(selector)) return true;
+  } else if (typeof el.parentElement?.closest === "function") {
+    if (el.parentElement.closest(selector)) return true;
+  }
+  const tag = typeof el.tagName === "string" ? el.tagName.toUpperCase() : "";
+  if (selector === EDITABLE_TARGET_SELECTOR) {
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  } else if (
+    tag === "A" ||
+    tag === "BUTTON" ||
+    tag === "INPUT" ||
+    tag === "SELECT" ||
+    tag === "TEXTAREA"
+  ) {
+    return true;
+  }
+  if (el.isContentEditable === true) return true;
+  if (typeof el.getAttribute === "function") {
+    const ce = el.getAttribute("contenteditable");
+    if (ce === "true" || ce === "") return true;
+    const role = el.getAttribute("role");
+    if (role === "textbox" || (selector === INTERACTIVE_TARGET_SELECTOR && role === "button")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  return matchesTargetSelector(target, EDITABLE_TARGET_SELECTOR);
+}
+
+export function isInteractiveTarget(target: EventTarget | null): boolean {
+  return matchesTargetSelector(target, INTERACTIVE_TARGET_SELECTOR);
+}
+
+/**
+ * Returns true when a Space keydown event should trigger row/item quick peek
+ * (no modifier keys pressed and focus is not inside an interactive or editable element).
+ */
+export function shouldTriggerSpacePeek(event: {
+  key: string;
+  code?: string;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+  target: EventTarget | null;
+}): boolean {
+  if (hasKeyboardModifier(event)) return false;
+  if (event.key !== " " && event.code !== "Space") return false;
+  return !isInteractiveTarget(event.target);
+}
+
+/**
+ * Returns true when a click on a clickable cell/row container should trigger onInspect
+ * (event not already prevented and click did not originate inside an interactive child).
+ */
+export function shouldTriggerInspectClick(event: {
+  target: EventTarget | null;
+  defaultPrevented?: boolean;
+}): boolean {
+  if (event.defaultPrevented) return false;
+  return !isInteractiveTarget(event.target);
 }
 
 export function WorkspaceSiteBadge({
@@ -154,6 +289,20 @@ export function normalizeEvidenceKey(ev: WorkspaceEvidenceRef, index: number): s
 }
 
 /**
+ * Checks whether a bracketed citation token (e.g. "[e1]" or "[e1, e2]") contains
+ * an exact comma-separated match for `activeKey` (preventing "e1" from matching "e10").
+ */
+export function bracketMatchesEvidenceKey(bracketToken: string, activeKey: string): boolean {
+  if (!bracketToken.startsWith("[") || !bracketToken.endsWith("]")) return false;
+  const needle = activeKey.trim().toLowerCase();
+  if (!needle) return false;
+  return bracketToken
+    .slice(1, -1)
+    .split(",")
+    .some((tok) => tok.trim().toLowerCase() === needle);
+}
+
+/**
  * Highlights inline `[eN]` mentions or whole supporting text when the matching evidence chip is hovered.
  */
 export function EvidenceHighlightedText({
@@ -166,11 +315,13 @@ export function EvidenceHighlightedText({
   itemEvidenceKeys?: ReadonlySet<string>;
 }) {
   if (!text) return null;
-  const activeKey = highlightedRef ? highlightedRef.toLowerCase() : null;
+  const activeKey = highlightedRef ? highlightedRef.trim().toLowerCase() : null;
   const parts = text.split(/(\[e\d+(?:\s*,\s*e\d+)*\])/gi);
   const hasInlineMatch =
     activeKey !== null &&
-    parts.some((p) => p.startsWith("[") && p.toLowerCase().includes(activeKey));
+    parts.some(
+      (p) => /^\[e\d+(?:\s*,\s*e\d+)*\]$/i.test(p) && bracketMatchesEvidenceKey(p, activeKey),
+    );
   const wholeMatch =
     activeKey !== null && !hasInlineMatch && Boolean(itemEvidenceKeys?.has(activeKey));
 
@@ -178,7 +329,7 @@ export function EvidenceHighlightedText({
     <span className={joinClasses("qw-ev-text", wholeMatch && "qw-ev-text--lit")}>
       {parts.map((part, idx) => {
         if (/^\[e\d+(?:\s*,\s*e\d+)*\]$/i.test(part)) {
-          const isLit = activeKey !== null && part.toLowerCase().includes(activeKey);
+          const isLit = activeKey !== null && bracketMatchesEvidenceKey(part, activeKey);
           return (
             <span
               key={idx}
@@ -224,7 +375,7 @@ export function EvidenceChipList({
         const safeUrl = sanitizeRendererHref(ev.url, true);
         const isHighlighted =
           Boolean(highlightedRef) && highlightedRef!.toLowerCase() === key.toLowerCase();
-        const chipLabel = ev.ref || ev.id ? `[${key}]` : `[${key}]`;
+        const chipLabel = `[${key}]`;
         const fullLabel = ev.label && ev.label !== key && ev.label !== `[${key}]` ? ev.label : null;
 
         return (
@@ -249,8 +400,8 @@ export function EvidenceChipList({
                 )}
                 title={fullLabel ?? ev.source ?? key}
                 onClick={(event) => {
+                  event.stopPropagation();
                   if (onInspect) {
-                    event.stopPropagation();
                     onInspect({ kind: "evidence", ref: ev, contextId });
                   }
                 }}

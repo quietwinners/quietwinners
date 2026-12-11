@@ -17,7 +17,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import { RendererLink, useRendererContext } from "../../i18n.js";
 import type {
@@ -30,8 +30,11 @@ import type {
 import {
   EvidenceChipList,
   InlineSparkline,
+  isInteractiveTarget,
   joinClasses,
   normalizeSourceTone,
+  shouldTriggerInspectClick,
+  shouldTriggerSpacePeek,
   useMergedWorkspaceFormatters,
   WorkspaceSiteBadge,
 } from "./WorkspacePrimitives.js";
@@ -87,18 +90,6 @@ function formatCellDisplayValue(
   return null;
 }
 
-function isInteractiveTarget(target: EventTarget | null): boolean {
-  if (!target || typeof target !== "object") return false;
-  const tag = "tagName" in target && typeof target.tagName === "string" ? target.tagName.toUpperCase() : "";
-  if (tag === "A" || tag === "BUTTON" || tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
-    return true;
-  }
-  if ("isContentEditable" in target && target.isContentEditable === true) {
-    return true;
-  }
-  return false;
-}
-
 export function ComparisonMatrixTable({
   columns,
   rows,
@@ -128,7 +119,14 @@ export function ComparisonMatrixTable({
   const [internalPresetId, setInternalPresetId] = useState<string | undefined>(
     columnPresets && columnPresets.length > 0 ? columnPresets[0]!.id : undefined,
   );
-  const resolvedPresetId = activePresetId ?? internalPresetId;
+  const resolvedPresetId = useMemo(() => {
+    if (!columnPresets || columnPresets.length === 0) return undefined;
+    const candidate = activePresetId ?? internalPresetId;
+    if (candidate && columnPresets.some((item) => item.id === candidate)) {
+      return candidate;
+    }
+    return columnPresets[0]!.id;
+  }, [columnPresets, activePresetId, internalPresetId]);
 
   const visibleColumns = useMemo<readonly ComparisonMatrixColumn[]>(() => {
     if (!columnPresets || columnPresets.length === 0 || !resolvedPresetId) {
@@ -159,17 +157,14 @@ export function ComparisonMatrixTable({
   };
 
   const handleRowKeyDown = (event: KeyboardEvent<HTMLElement>, row: ComparisonMatrixRow) => {
-    if (!onPeek) return;
-    if (event.key === " " || event.code === "Space") {
-      if (isInteractiveTarget(event.target)) return;
-      event.preventDefault();
-      onPeek({
-        kind: "site",
-        host: row.host,
-        slug: row.slug ?? null,
-        title: row.title ?? row.host,
-      });
-    }
+    if (!onPeek || !shouldTriggerSpacePeek(event)) return;
+    event.preventDefault();
+    onPeek({
+      kind: "site",
+      host: row.host,
+      slug: row.slug ?? null,
+      title: row.title ?? row.host,
+    });
   };
 
   const renderCellBody = (row: ComparisonMatrixRow, col: ComparisonMatrixColumn) => {
@@ -184,14 +179,16 @@ export function ComparisonMatrixTable({
     const customAction = cellActionSlot?.({ row, column: col, cell });
 
     const inspectHandler = onInspect
-      ? () =>
+      ? (event: MouseEvent<HTMLDivElement>) => {
+          if (!shouldTriggerInspectClick(event)) return;
           onInspect({
             kind: "matrix_cell",
             host: row.host,
             columnKey: col.key,
             cell,
             row,
-          })
+          });
+        }
       : undefined;
 
     return (
@@ -257,7 +254,14 @@ export function ComparisonMatrixTable({
                 onInspect={onInspect}
               />
             ) : null}
-            {customAction ? <div className="qw-matrix-cell-action">{customAction}</div> : null}
+            {customAction ? (
+              <div
+                className="qw-matrix-cell-action"
+                onClick={(event) => event.stopPropagation()}
+              >
+                {customAction}
+              </div>
+            ) : null}
           </div>
         ) : null}
 

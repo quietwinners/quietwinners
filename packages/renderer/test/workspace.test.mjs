@@ -10,18 +10,31 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 
 import {
+  bracketMatchesEvidenceKey,
   classifyTimelineDiffType,
   ComparisonMatrixTable,
   computeNewSinceDividerIndex,
   DEFAULT_MESSAGES,
+  EvidenceHighlightedText,
+  formatTimelineDiffLabel,
+  hasKeyboardModifier,
+  isEditableKeyboardTarget,
+  isInteractiveTarget,
   PlaybookCardView,
+  RendererLink,
   RendererProvider,
   resolveNextTimelineSelection,
+  resolveTimelineQueueKeySelection,
+  safeCssColor,
+  safeFaviconSrc,
+  sanitizeRendererHref,
+  shouldTriggerInspectClick,
+  shouldTriggerSpacePeek,
   SiteLiveCardGrid,
   SiteTimelineFeed,
   useRendererContext,
 } from "../dist/index.js";
-import { getWorkspaceCss, WORKSPACE_CSS } from "../dist/ssr.js";
+import { exportTeardownHtml, getWorkspaceCss, WORKSPACE_CSS } from "../dist/ssr.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PKG_ROOT = resolve(HERE, "..");
@@ -980,4 +993,368 @@ test("scripts/sync-packages.mjs copies dist/workspace.css and rewrites ./workspa
   } finally {
     rmSync(target, { recursive: true, force: true });
   }
+});
+
+test("sanitizeRendererHref, RendererLink, and ssr.ts reject control-char, backslash, and origin-bypass URLs without leaking target=_blank", () => {
+  const maliciousUrls = [
+    "/\\evil.com",
+    "/\t/evil.com",
+    "/\n/evil.com",
+    "\u0001https://evil.com",
+    "java\tscript:alert(1)",
+    "//evil.com/path",
+    "/\\example.com/ok",
+    "?q=1\\evil",
+  ];
+
+  for (const url of maliciousUrls) {
+    assert.equal(sanitizeRendererHref(url, false), null, `expected null for relative check on ${JSON.stringify(url)}`);
+    assert.equal(sanitizeRendererHref(url, true), null, `expected null for external check on ${JSON.stringify(url)}`);
+
+    const html = renderToString(
+      createElement(
+        RendererProvider,
+        null,
+        createElement(RendererLink, { href: url }, "Link text"),
+      ),
+    );
+    assert.equal(html.includes("<a "), false, `must not emit <a> for ${JSON.stringify(url)}`);
+    assert.equal(html.includes('target="_blank"'), false, `must not leak target="_blank" for ${JSON.stringify(url)}`);
+    assert.match(html, /<span>Link text<\/span>/);
+  }
+
+  // Valid relative paths and http(s) URLs pass and compute external target strictly after sanitization
+  assert.equal(sanitizeRendererHref("/sites/acme?tab=live"), "/sites/acme?tab=live");
+  assert.equal(sanitizeRendererHref("?tab=matrix"), "?tab=matrix");
+  assert.equal(sanitizeRendererHref("#section-1"), "#section-1");
+  assert.equal(sanitizeRendererHref("https://safe.example/page"), "https://safe.example/page");
+
+  const validExternalHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(RendererLink, { href: "https://safe.example/page" }, "Safe"),
+    ),
+  );
+  assert.match(validExternalHtml, /href="https:\/\/safe\.example\/page"/);
+  assert.match(validExternalHtml, /target="_blank"/);
+
+  // ssr.ts reuses the exact same hardened href sanitizer on backHref and siteResearchHref
+  const exported = exportTeardownHtml(
+    { id: "td-1", site: "acme.example", title: "Test", chapters: [] },
+    { backHref: "/\\evil.com", siteResearchHref: "/\t/evil.com" },
+  );
+  assert.equal(exported.includes("evil.com"), false, "ssr.ts must reject backslash/control-char hrefs");
+});
+
+test("safeCssColor strictly validates projectTag.color and strips malicious inline CSS in SiteTimelineFeed SSR", () => {
+  assert.equal(safeCssColor("#fff"), "#fff");
+  assert.equal(safeCssColor("#783afb"), "#783afb");
+  assert.equal(safeCssColor("#783afbcc"), "#783afbcc");
+  assert.equal(safeCssColor("rgb(120, 58, 251)"), "rgb(120, 58, 251)");
+  assert.equal(safeCssColor("rgba(120, 58, 251, 0.5)"), "rgba(120, 58, 251, 0.5)");
+  assert.equal(safeCssColor("hsl(260, 95%, 60%)"), "hsl(260, 95%, 60%)");
+  assert.equal(safeCssColor("var(--qw-cta)"), "var(--qw-cta)");
+
+  for (const bad of [
+    "red; background-image: url(https://evil.example/a.png)",
+    "red",
+    "url(javascript:alert(1))",
+    "expression(alert(1))",
+    "var(--other-token)",
+    "#12345",
+    "#zzzzzz",
+    "#783afb\ncolor:red",
+  ]) {
+    assert.equal(safeCssColor(bad), undefined, `expected undefined for unsafe color ${JSON.stringify(bad)}`);
+  }
+
+  const html = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteTimelineFeed, {
+        items: [
+          {
+            id: "c1",
+            host: "a.example",
+            diffType: "pricing_changed",
+            period: "2026-11",
+            summary: "Safe color dot",
+            projectTag: { name: "Safe", color: "#783afb" },
+          },
+          {
+            id: "c2",
+            host: "b.example",
+            diffType: "pricing_changed",
+            period: "2026-11",
+            summary: "Malicious color dot",
+            projectTag: { name: "Evil", color: "red; background-image: url(https://evil.example/x)" },
+          },
+        ],
+        selectedId: "c2",
+      }),
+    ),
+  );
+
+  assert.match(html, /background-color:#783afb/);
+  assert.equal(html.includes("background-image"), false, "malicious CSS payload must be stripped");
+  assert.equal(html.includes("evil.example"), false, "malicious URL in color must be stripped");
+});
+
+test("Keyboard guards ignore Cmd/Ctrl/Alt chords and nested editable/interactive ancestors across Timeline, Matrix, and Playbook", () => {
+  const items = [
+    { id: "d1", host: "a.example", diffType: "pricing_changed", period: "2026-11", summary: "One" },
+    { id: "d2", host: "b.example", diffType: "pricing_changed", period: "2026-11", summary: "Two" },
+  ];
+
+  const plainTarget = {
+    tagName: "DIV",
+    closest: () => null,
+  };
+  const nestedInEditable = {
+    tagName: "SPAN",
+    closest: (sel) => (sel.includes('[contenteditable="true"]') ? { tagName: "DIV" } : null),
+  };
+  const nestedInRoleTextbox = {
+    tagName: "SPAN",
+    closest: (sel) => (sel.includes('[role="textbox"]') ? { tagName: "DIV" } : null),
+  };
+  const nestedInButton = {
+    tagName: "SVG",
+    closest: (sel) => (sel.includes("button") ? { tagName: "BUTTON" } : null),
+  };
+  const nestedInLink = {
+    tagName: "SPAN",
+    closest: (sel) => (sel.includes("a,") ? { tagName: "A" } : null),
+  };
+
+  assert.equal(hasKeyboardModifier({ metaKey: true }), true);
+  assert.equal(hasKeyboardModifier({ ctrlKey: true }), true);
+  assert.equal(hasKeyboardModifier({ altKey: true }), true);
+  assert.equal(hasKeyboardModifier({}), false);
+
+  assert.equal(isEditableKeyboardTarget(nestedInEditable), true);
+  assert.equal(isEditableKeyboardTarget(nestedInRoleTextbox), true);
+  assert.equal(isEditableKeyboardTarget(plainTarget), false);
+
+  assert.equal(isInteractiveTarget(nestedInButton), true);
+  assert.equal(isInteractiveTarget(nestedInLink), true);
+  assert.equal(isInteractiveTarget(nestedInEditable), true);
+  assert.equal(isInteractiveTarget(plainTarget), false);
+
+  // Timeline keyboard nav must NOT hijack Cmd+K / Ctrl+K / Alt+ArrowDown or editable descendants
+  assert.equal(
+    resolveTimelineQueueKeySelection(items, "d2", { key: "k", metaKey: true, target: plainTarget }),
+    null,
+  );
+  assert.equal(
+    resolveTimelineQueueKeySelection(items, "d2", { key: "k", ctrlKey: true, target: plainTarget }),
+    null,
+  );
+  assert.equal(
+    resolveTimelineQueueKeySelection(items, "d1", { key: "ArrowDown", altKey: true, target: plainTarget }),
+    null,
+  );
+  assert.equal(
+    resolveTimelineQueueKeySelection(items, "d1", { key: "j", target: nestedInEditable }),
+    null,
+  );
+  assert.equal(
+    resolveTimelineQueueKeySelection(items, "d1", { key: "j", target: nestedInRoleTextbox }),
+    null,
+  );
+  assert.equal(
+    resolveTimelineQueueKeySelection(items, "d1", { key: "j", target: plainTarget })?.id,
+    "d2",
+  );
+
+  // Space peek guard ignores modifiers and interactive/editable children
+  assert.equal(shouldTriggerSpacePeek({ key: " ", metaKey: true, target: plainTarget }), false);
+  assert.equal(shouldTriggerSpacePeek({ key: " ", ctrlKey: true, target: plainTarget }), false);
+  assert.equal(shouldTriggerSpacePeek({ key: " ", altKey: true, target: plainTarget }), false);
+  assert.equal(shouldTriggerSpacePeek({ key: " ", target: nestedInButton }), false);
+  assert.equal(shouldTriggerSpacePeek({ key: " ", target: nestedInLink }), false);
+  assert.equal(shouldTriggerSpacePeek({ key: " ", target: nestedInEditable }), false);
+  assert.equal(shouldTriggerSpacePeek({ key: " ", target: plainTarget }), true);
+
+  // Click bubbling guard blocks clicks inside nested buttons/links (e.g. cellActionSlot or nested RendererLink)
+  assert.equal(shouldTriggerInspectClick({ target: nestedInButton }), false);
+  assert.equal(shouldTriggerInspectClick({ target: nestedInLink }), false);
+  assert.equal(shouldTriggerInspectClick({ target: plainTarget, defaultPrevented: true }), false);
+  assert.equal(shouldTriggerInspectClick({ target: plainTarget }), true);
+
+  // PlaybookCardView list items expose tabIndex="0" when onPeek is provided, and omit it otherwise
+  const sampleItem = {
+    id: "pb-1",
+    slug: "pb-1",
+    title: "Test Playbook",
+    summary: "Summary",
+  };
+  const focusableHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, { mode: "list", items: [sampleItem], onPeek: () => {} }),
+    ),
+  );
+  assert.match(focusableHtml, /<li class="qw-pb-item" tabindex="0">/);
+
+  const nonFocusableHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, { mode: "list", items: [sampleItem] }),
+    ),
+  );
+  assert.match(nonFocusableHtml, /<li class="qw-pb-item">/);
+  assert.equal(nonFocusableHtml.includes('tabindex="0"'), false);
+});
+
+test("EvidenceHighlightedText matches exact comma-separated tokens so [e1] never highlights [e10]", () => {
+  assert.equal(bracketMatchesEvidenceKey("[e1]", "e1"), true);
+  assert.equal(bracketMatchesEvidenceKey("[e1, e2]", "e1"), true);
+  assert.equal(bracketMatchesEvidenceKey("[e2, e1]", "e1"), true);
+  assert.equal(bracketMatchesEvidenceKey("[e10]", "e1"), false);
+  assert.equal(bracketMatchesEvidenceKey("[e11, e19]", "e1"), false);
+
+  const html = renderToString(
+    createElement(EvidenceHighlightedText, {
+      text: "Check [e1], [e1, e2], [e10], and [e11, e19].",
+      highlightedRef: "e1",
+    }),
+  );
+
+  assert.match(html, /class="qw-inline-ref qw-inline-ref--lit">\[e1\]<\/span>/);
+  assert.match(html, /class="qw-inline-ref qw-inline-ref--lit">\[e1, e2\]<\/span>/);
+  assert.match(html, /class="qw-inline-ref">\[e10\]<\/span>/);
+  assert.match(html, /class="qw-inline-ref">\[e11, e19\]<\/span>/);
+});
+
+test("Minor polish regressions: safeFaviconSrc SVG rejection, SiteLiveCardGrid diffType labels, Matrix preset fallback, Timeline trailing divider & listbox ARIA", () => {
+  // 1. safeFaviconSrc rejects SVG data URIs and control-char/backslash bypasses
+  assert.equal(safeFaviconSrc("data:image/svg+xml,<svg onload=alert(1)/>"), null);
+  assert.equal(safeFaviconSrc("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="), null);
+  assert.equal(safeFaviconSrc("/\\evil.com/icon.png"), null);
+  assert.equal(safeFaviconSrc("/\t/evil.com/icon.png"), null);
+  assert.equal(safeFaviconSrc("\u0001https://evil.com/icon.png"), null);
+  assert.equal(safeFaviconSrc("/favicons/acme.png"), "/favicons/acme.png");
+  assert.equal(safeFaviconSrc("https://safe.example/icon.png"), "https://safe.example/icon.png");
+  assert.equal(safeFaviconSrc("data:image/png;base64,iVBORw0KGgo="), "data:image/png;base64,iVBORw0KGgo=");
+
+  // 2. SiteLiveCardGrid formats diffType through classifyTimelineDiffType instead of raw snake_case
+  const liveHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteLiveCardGrid, {
+        site: { host: "acme.example" },
+        findings: [],
+        recentChanges: [
+          {
+            id: "rc-1",
+            host: "acme.example",
+            diffType: "pricing_changed",
+            period: "2026-11",
+            summary: "Pro price updated.",
+          },
+          {
+            id: "rc-2",
+            host: "acme.example",
+            diffType: "future_banner_shift",
+            period: "2026-11",
+            summary: "Banner moved.",
+          },
+        ],
+      }),
+    ),
+  );
+  assert.match(liveHtml, /Pricing changed/);
+  assert.equal(liveHtml.includes(">pricing_changed<"), false);
+  assert.match(liveHtml, /Observed update: Future banner shift/);
+
+  // 3. ComparisonMatrixTable gracefully falls back when activePresetId is stale/missing from presets
+  const matrixHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(ComparisonMatrixTable, {
+        columns: [
+          { key: "traffic.visits", label: "Monthly Visits" },
+          { key: "pricing.plans", label: "Pricing" },
+        ],
+        rows: [
+          {
+            host: "acme.example",
+            cells: { "traffic.visits": { layer: "official", display: "50k" } },
+          },
+        ],
+        columnPresets: [{ id: "overview", label: "Overview", columns: ["traffic.visits"] }],
+        activePresetId: "stale_removed_preset",
+      }),
+    ),
+  );
+  assert.match(matrixHtml, /qw-preset-btn is-active[^>]*>Overview<\/button>/);
+  assert.match(matrixHtml, /Monthly Visits/);
+
+  // 4. SiteTimelineFeed trims diffType/variantKind, hides trailing divider when all items are new,
+  //    and places promo toggle button strictly outside role="listbox"
+  assert.equal(
+    formatTimelineDiffLabel(
+      { diffType: "  pricing_variants_detected  ", variantKind: " suspected_ab_test " },
+      (k) => DEFAULT_MESSAGES[k] ?? k,
+    ),
+    "Multiple prices observed (possible A/B test)",
+  );
+
+  const allNewItems = [
+    {
+      id: "n1",
+      host: "a.example",
+      diffType: "  pricing_variants_detected  ",
+      variantKind: " suspected_ab_test ",
+      period: "2026-11",
+      occurredAt: "2026-11-20T00:00:00Z",
+      summary: "Item 1",
+    },
+    {
+      id: "n2",
+      host: "b.example",
+      diffType: "traffic_surge",
+      period: "2026-11",
+      occurredAt: "2026-11-19T00:00:00Z",
+      summary: "Item 2",
+    },
+    {
+      id: "p1",
+      host: "c.example",
+      diffType: "pricing_promo_detected",
+      period: "2026-11",
+      occurredAt: "2026-11-18T00:00:00Z",
+      summary: "Promo",
+    },
+  ];
+
+  // Trailing divider hidden when every visible item is newer than lastVisitAt
+  assert.equal(computeNewSinceDividerIndex(allNewItems.slice(0, 2), "2026-11-01T00:00:00Z"), -1);
+
+  const feedHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteTimelineFeed, {
+        items: allNewItems,
+        lastVisitAt: "2026-11-01T00:00:00Z",
+      }),
+    ),
+  );
+  assert.equal(feedHtml.includes("New since your last visit"), false, "trailing divider must be hidden");
+  assert.match(feedHtml, /possible A\/B test/);
+
+  // Verify promo toggle button sits OUTSIDE the role="listbox" element
+  const listboxStart = feedHtml.indexOf('role="listbox"');
+  const promoTogglePos = feedHtml.indexOf("qw-timeline-promo-toggle-wrap");
+  assert.ok(listboxStart > 0 && promoTogglePos > listboxStart);
+  const between = feedHtml.slice(listboxStart, promoTogglePos);
+  assert.match(between, /<\/div>\s*<div class="$/, "promo toggle must appear after listbox closing tag");
 });

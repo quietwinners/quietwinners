@@ -19,10 +19,12 @@ import {
   joinClasses,
   normalizeEvidenceKey,
   normalizeSourceTone,
+  shouldTriggerInspectClick,
   sourceLayerLabel,
   useMergedWorkspaceFormatters,
   WorkspaceSiteBadge,
 } from "./WorkspacePrimitives.js";
+import { formatTimelineDiffLabel } from "./SiteTimelineFeed.js";
 
 function collectEvidenceKeySet(
   evidence?: readonly { id?: string; ref?: string; label: string }[],
@@ -82,7 +84,12 @@ export function SiteLiveCardGrid({
         className={joinClasses("qw-spec-row", onInspect && "qw-spec-row--interactive")}
         data-layer={tone}
         onClick={
-          onInspect ? () => onInspect({ kind: "live_metric", host: site.host, metric }) : undefined
+          onInspect
+            ? (event) => {
+                if (!shouldTriggerInspectClick(event)) return;
+                onInspect({ kind: "live_metric", host: site.host, metric });
+              }
+            : undefined
         }
       >
         <div className="qw-spec-row-top">
@@ -143,7 +150,10 @@ export function SiteLiveCardGrid({
         data-layer={tone}
         onClick={
           onInspect
-            ? () => onInspect({ kind: "live_finding", host: site.host, finding })
+            ? (event) => {
+                if (!shouldTriggerInspectClick(event)) return;
+                onInspect({ kind: "live_finding", host: site.host, finding });
+              }
             : undefined
         }
       >
@@ -207,14 +217,21 @@ export function SiteLiveCardGrid({
         data-attribution-tier={operator.tier}
         onClick={
           onInspect
-            ? () => onInspect({ kind: "live_operator", host: site.host, operator })
+            ? (event) => {
+                if (!shouldTriggerInspectClick(event)) return;
+                onInspect({ kind: "live_operator", host: site.host, operator });
+              }
             : undefined
         }
       >
         <div className="qw-spec-row-top">
           <div className="qw-spec-row-heading">
             {operator.href ? (
-              <RendererLink href={operator.href} className="qw-spec-row-title qw-spec-link">
+              <RendererLink
+                href={operator.href}
+                className="qw-spec-row-title qw-spec-link"
+                onClick={(event) => event.stopPropagation()}
+              >
                 {operator.name}
               </RendererLink>
             ) : (
@@ -421,14 +438,17 @@ export function SiteLiveCardGrid({
                     data-layer={tone}
                     onClick={
                       onInspect
-                        ? () => onInspect({ kind: "timeline_item", item: diff })
+                        ? (event) => {
+                            if (!shouldTriggerInspectClick(event)) return;
+                            onInspect({ kind: "timeline_item", item: diff });
+                          }
                         : undefined
                     }
                   >
                     <div className="qw-spec-row-top">
                       <div className="qw-spec-row-heading">
                         <span className="qw-spec-row-title">
-                          {diff.questionOrMetric || diff.diffType}
+                          {diff.questionOrMetric || formatTimelineDiffLabel(diff, t)}
                         </span>
                         <span className="qw-source-tag" data-layer={tone}>
                           {sourceLayerLabel(diff.source ?? "official", t)}

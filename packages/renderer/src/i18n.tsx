@@ -64,19 +64,39 @@ export interface RendererLinkProps {
 
 export type RenderLinkFn = (props: RendererLinkProps) => ReactNode;
 
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+const SENTINEL_ORIGIN = "https://example.invalid";
+
 /**
  * Validates href values before rendering links across shared components.
- * Permits same-origin relative paths, hash anchors, and safe http/https URLs;
- * rejects javascript:, data:, vbscript:, and protocol-relative URLs.
+ * Rejects C0/DEL control characters, backslashes in relative paths, protocol-relative URLs,
+ * and unsafe schemes (javascript:, data:, vbscript:). Verifies origin preservation for relative paths.
  */
 export function sanitizeRendererHref(raw: string | null | undefined, external = false): string | null {
-  if (!raw) return null;
+  if (!raw || typeof raw !== "string") return null;
+  if (CONTROL_CHAR_RE.test(raw)) return null;
   const trimmed = raw.trim();
   if (!trimmed) return null;
   if (!external) {
-    if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
-    if (trimmed.startsWith("./") || trimmed.startsWith("../")) return trimmed;
-    if (trimmed.startsWith("#") && /^#[A-Za-z0-9._:-]+$/.test(trimmed)) return trimmed;
+    if (
+      trimmed.startsWith("/") ||
+      trimmed.startsWith("./") ||
+      trimmed.startsWith("../") ||
+      trimmed.startsWith("?") ||
+      trimmed.startsWith("#")
+    ) {
+      if (trimmed.includes("\\") || trimmed.startsWith("//")) return null;
+      if (trimmed.startsWith("#")) {
+        return /^#[A-Za-z0-9._:-]+$/.test(trimmed) ? trimmed : null;
+      }
+      try {
+        const resolved = new URL(trimmed, SENTINEL_ORIGIN);
+        if (resolved.origin !== SENTINEL_ORIGIN) return null;
+        return trimmed;
+      } catch {
+        return null;
+      }
+    }
   }
   return safeHttpUrl(trimmed);
 }
@@ -92,8 +112,7 @@ export const defaultRenderLink: RenderLinkFn = ({
   "aria-label": ariaLabel,
   onClick,
 }) => {
-  const isExternal = external ?? /^https?:\/\//i.test(href.trim());
-  const safeHref = sanitizeRendererHref(href, isExternal);
+  const safeHref = sanitizeRendererHref(href, external === true);
   if (!safeHref) {
     return (
       <span className={className} title={title} aria-label={ariaLabel}>
@@ -101,13 +120,14 @@ export const defaultRenderLink: RenderLinkFn = ({
       </span>
     );
   }
+  const resolvedExternal = external ?? /^https?:\/\//i.test(safeHref);
   return (
     <a
       href={safeHref}
       className={className}
       title={title}
-      target={target ?? (isExternal ? "_blank" : undefined)}
-      rel={rel ?? (isExternal ? "nofollow noopener noreferrer" : undefined)}
+      target={target ?? (resolvedExternal ? "_blank" : undefined)}
+      rel={rel ?? (resolvedExternal ? "nofollow noopener noreferrer" : undefined)}
       aria-label={ariaLabel}
       onClick={onClick}
     >
@@ -202,8 +222,7 @@ export function useRenderer(): RendererContextValue {
  */
 export function RendererLink(props: RendererLinkProps) {
   const { renderLink } = useRendererContext();
-  const isExternal = props.external ?? /^https?:\/\//i.test(props.href.trim());
-  const safeHref = sanitizeRendererHref(props.href, isExternal);
+  const safeHref = sanitizeRendererHref(props.href, props.external === true);
   if (!safeHref) {
     return (
       <span className={props.className} title={props.title} aria-label={props["aria-label"]}>
@@ -211,5 +230,6 @@ export function RendererLink(props: RendererLinkProps) {
       </span>
     );
   }
-  return <>{renderLink({ ...props, href: safeHref, external: isExternal })}</>;
+  const resolvedExternal = props.external ?? /^https?:\/\//i.test(safeHref);
+  return <>{renderLink({ ...props, href: safeHref, external: resolvedExternal })}</>;
 }

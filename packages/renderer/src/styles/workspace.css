@@ -168,6 +168,8 @@
 .qw-ui .qw-preset-btn:focus-visible,
 .qw-ui .qw-mobile-metric-btn:focus-visible,
 .qw-ui .qw-timeline-row:focus-visible,
+.qw-ui .qw-timeline-queue-list:focus-visible,
+.qw-ui .qw-pb-item:focus-visible,
 .qw-ui .qw-evidence-chip:focus-visible,
 .qw-ui .qw-timeline-promo-toggle:focus-visible {
   outline: 2px solid var(--qw-cta, #783afb);

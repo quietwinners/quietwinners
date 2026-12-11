@@ -6,8 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { TeardownView } from "./components/TeardownView.js";
-import { RendererProvider } from "./i18n.js";
-import { safeHttpUrl } from "./model.js";
+import { RendererProvider, sanitizeRendererHref } from "./i18n.js";
 import type {
   DashboardData,
   SiteResearchData,
@@ -82,12 +81,7 @@ function safeCssForStyleTag(css: string): string {
 }
 
 function sanitizeHref(href: string | null | undefined): string | null {
-  if (!href) return null;
-  const trimmed = href.trim();
-  if (!trimmed) return null;
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
-  if (trimmed.startsWith("./") || trimmed.startsWith("../") || trimmed.startsWith("#")) return trimmed;
-  return safeHttpUrl(trimmed);
+  return sanitizeRendererHref(href, false);
 }
 
 const STANDALONE_INTERACTION_SCRIPT = `(function(){

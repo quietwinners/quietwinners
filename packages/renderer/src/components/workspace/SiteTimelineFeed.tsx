@@ -17,9 +17,12 @@ import type {
 import {
   EvidenceChipList,
   EvidenceHighlightedText,
+  hasKeyboardModifier,
+  isEditableKeyboardTarget,
   joinClasses,
   normalizeEvidenceKey,
   normalizeSourceTone,
+  safeCssColor,
   sourceLayerLabel,
   useMergedWorkspaceFormatters,
   WorkspaceSiteBadge,
@@ -135,14 +138,41 @@ export function classifyTimelineDiffType(diffType: string): ClassifiedTimelineDi
 }
 
 /**
+ * Formats a human-readable label for a timeline diff item (known, variant, or future unknown).
+ */
+export function formatTimelineDiffLabel(
+  item: Pick<SiteTimelineItem, "diffType" | "variantKind">,
+  t: (key: string) => string,
+): string {
+  const normalizedType = item.diffType.trim();
+  const meta = classifyTimelineDiffType(normalizedType);
+  if (normalizedType === "pricing_variants_detected") {
+    const kind = item.variantKind?.trim();
+    if (kind === "suspected_ab_test") {
+      return t("workspace.timeline.variant.suspected_ab_test");
+    }
+    if (kind === "regional_or_variant_pricing") {
+      return t("workspace.timeline.variant.regional_or_variant_pricing");
+    }
+    return t("workspace.timeline.variant.default");
+  }
+  if (meta.known) {
+    return t(meta.messageKey);
+  }
+  const base = t(meta.messageKey);
+  return meta.fallbackLabel ? `${base}: ${meta.fallbackLabel}` : base;
+}
+
+/**
  * Deterministically computes where to insert the "New since your last visit" divider.
- * Returns the 0-based boundary count of new items at the top of `items`, or -1 when no divider applies.
+ * Returns the boundary index when both newer items above and older items below exist,
+ * or -1 when no divider applies (hiding trailing dividers at the end of the list).
  */
 export function computeNewSinceDividerIndex(
   items: readonly SiteTimelineItem[],
   lastVisitAt?: string | null,
 ): number {
-  if (items.length === 0) return -1;
+  if (items.length < 2) return -1;
 
   const hasExplicitFlags = items.some((item) => item.isNewAfterDivider === true);
   if (hasExplicitFlags) {
@@ -152,7 +182,8 @@ export function computeNewSinceDividerIndex(
         lastNewIdx = i;
       }
     }
-    return lastNewIdx >= 0 ? lastNewIdx + 1 : -1;
+    const boundary = lastNewIdx + 1;
+    return boundary > 0 && boundary < items.length ? boundary : -1;
   }
 
   if (!lastVisitAt) return -1;
@@ -166,7 +197,26 @@ export function computeNewSinceDividerIndex(
     if (!Number.isFinite(ts) || ts <= threshold) break;
     newCount += 1;
   }
-  return newCount > 0 ? newCount : -1;
+  return newCount > 0 && newCount < items.length ? newCount : -1;
+}
+
+/**
+ * Guarded keyboard triage helper for timeline queue keydown events.
+ * Ignores modifier chords (Cmd/Ctrl/Alt) and editable targets (inputs, textareas, contenteditable, role=textbox).
+ */
+export function resolveTimelineQueueKeySelection(
+  items: readonly SiteTimelineItem[],
+  currentId: string | null,
+  event: {
+    key: string;
+    metaKey?: boolean;
+    ctrlKey?: boolean;
+    altKey?: boolean;
+    target: EventTarget | null;
+  },
+): SiteTimelineItem | null {
+  if (hasKeyboardModifier(event) || isEditableKeyboardTarget(event.target)) return null;
+  return resolveNextTimelineSelection(items, currentId, event.key);
 }
 
 /**
@@ -188,17 +238,6 @@ export function resolveNextTimelineSelection(
     return items[nextIdx] ?? null;
   }
   return null;
-}
-
-function isEditableKeyboardTarget(target: EventTarget | null): boolean {
-  if (!target || typeof target !== "object") return false;
-  const tag =
-    "tagName" in target && typeof target.tagName === "string"
-      ? target.tagName.toUpperCase()
-      : "";
-  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
-  if ("isContentEditable" in target && target.isContentEditable === true) return true;
-  return false;
 }
 
 function StructuredPricingTable({ diff }: { diff: StructuredPricingDiff }) {
@@ -311,44 +350,18 @@ export function SiteTimelineFeed({
   };
 
   const handleQueueKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (isEditableKeyboardTarget(event.target)) return;
-    if (
-      event.key === "ArrowDown" ||
-      event.key === "ArrowUp" ||
-      event.key === "j" ||
-      event.key === "J" ||
-      event.key === "k" ||
-      event.key === "K"
-    ) {
-      const next = resolveNextTimelineSelection(
-        visibleItems,
-        selectedItem?.id ?? null,
-        event.key,
-      );
-      if (next && next.id !== selectedItem?.id) {
-        event.preventDefault();
-        selectItem(next);
-      }
+    const next = resolveTimelineQueueKeySelection(
+      visibleItems,
+      selectedItem?.id ?? null,
+      event,
+    );
+    if (next && next.id !== selectedItem?.id) {
+      event.preventDefault();
+      selectItem(next);
     }
   };
 
-  const badgeLabelForItem = (item: SiteTimelineItem): string => {
-    const meta = classifyTimelineDiffType(item.diffType);
-    if (item.diffType === "pricing_variants_detected") {
-      if (item.variantKind === "suspected_ab_test") {
-        return t("workspace.timeline.variant.suspected_ab_test");
-      }
-      if (item.variantKind === "regional_or_variant_pricing") {
-        return t("workspace.timeline.variant.regional_or_variant_pricing");
-      }
-      return t("workspace.timeline.variant.default");
-    }
-    if (meta.known) {
-      return t(meta.messageKey);
-    }
-    const base = t(meta.messageKey);
-    return meta.fallbackLabel ? `${base}: ${meta.fallbackLabel}` : base;
-  };
+  const badgeLabelForItem = (item: SiteTimelineItem): string => formatTimelineDiffLabel(item, t);
 
   const renderDetailCard = (item: SiteTimelineItem) => {
     const meta = classifyTimelineDiffType(item.diffType);
@@ -388,16 +401,19 @@ export function SiteTimelineFeed({
                 ) : null}
               </div>
               <div className="qw-timeline-detail-meta">
-                {item.projectTag ? (
-                  <span className="qw-project-tag">
-                    <span
-                      className="qw-project-dot"
-                      style={item.projectTag.color ? { backgroundColor: item.projectTag.color } : undefined}
-                      aria-hidden="true"
-                    />
-                    <span>{item.projectTag.name}</span>
-                  </span>
-                ) : null}
+                {item.projectTag ? (() => {
+                  const tagColor = safeCssColor(item.projectTag.color);
+                  return (
+                    <span className="qw-project-tag">
+                      <span
+                        className="qw-project-dot"
+                        style={tagColor ? { backgroundColor: tagColor } : undefined}
+                        aria-hidden="true"
+                      />
+                      <span>{item.projectTag.name}</span>
+                    </span>
+                  );
+                })() : null}
                 {item.questionOrMetric ? (
                   <span className="qw-timeline-metric-name">{item.questionOrMetric}</span>
                 ) : null}
@@ -537,14 +553,17 @@ export function SiteTimelineFeed({
       >
         <div className="qw-timeline-row-top">
           <div className="qw-timeline-row-ident">
-            {item.projectTag ? (
-              <span
-                className="qw-project-dot"
-                title={item.projectTag.name}
-                style={item.projectTag.color ? { backgroundColor: item.projectTag.color } : undefined}
-                aria-hidden="true"
-              />
-            ) : null}
+            {item.projectTag ? (() => {
+              const tagColor = safeCssColor(item.projectTag.color);
+              return (
+                <span
+                  className="qw-project-dot"
+                  title={item.projectTag.name}
+                  style={tagColor ? { backgroundColor: tagColor } : undefined}
+                  aria-hidden="true"
+                />
+              );
+            })() : null}
             <WorkspaceSiteBadge host={item.host} size="sm" />
             <span className="qw-timeline-row-host">{item.host}</span>
           </div>
@@ -589,7 +608,9 @@ export function SiteTimelineFeed({
           {visibleItems.map((item, idx) => (
             <Fragment key={item.id}>
               {renderDetailCard(item)}
-              {dividerIndex === idx + 1 ? (
+              {dividerIndex > 0 &&
+              dividerIndex < visibleItems.length &&
+              dividerIndex === idx + 1 ? (
                 <div className="qw-timeline-divider" role="separator">
                   <span className="qw-timeline-divider-label">
                     {t("workspace.timeline.newSinceLastVisit")}
@@ -622,20 +643,22 @@ export function SiteTimelineFeed({
         </div>
       ) : (
         <div className="qw-timeline-split">
-          <div
-            className="qw-timeline-queue-pane"
-            onKeyDown={handleQueueKeyDown}
-            tabIndex={0}
-            role="listbox"
-            aria-label={t("workspace.liveCard.changesHeading")}
-          >
+          <div className="qw-timeline-queue-pane">
             <ScrollContainer axis="y" className="qw-timeline-queue-scroll">
-              <div className="qw-timeline-queue-list">
+              <div
+                className="qw-timeline-queue-list"
+                onKeyDown={handleQueueKeyDown}
+                tabIndex={0}
+                role="listbox"
+                aria-label={t("workspace.liveCard.changesHeading")}
+              >
                 {visibleItems.map((item, idx) => (
                   <Fragment key={item.id}>
                     {renderQueueRow(item)}
-                    {dividerIndex === idx + 1 ? (
-                      <div className="qw-timeline-divider" role="separator">
+                    {dividerIndex > 0 &&
+                    dividerIndex < visibleItems.length &&
+                    dividerIndex === idx + 1 ? (
+                      <div className="qw-timeline-divider" role="presentation">
                         <span className="qw-timeline-divider-label">
                           {t("workspace.timeline.newSinceLastVisit")}
                         </span>
