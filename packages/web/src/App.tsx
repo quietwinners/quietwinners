@@ -1,0 +1,523 @@
+import { Menu, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+
+import {
+  RendererProvider,
+  type RendererLinkProps,
+  type WorkspaceInspectPayload,
+  type WorkspacePeekPayload,
+} from "@quietwinners/renderer";
+
+import { ApiError, apiGet, apiPost } from "./api.js";
+import { InspectorDrawer, PeekModal } from "./components/InspectorDrawer.js";
+import { LoginGate } from "./components/LoginGate.js";
+import { resolveProjectColor, Sidebar } from "./components/Sidebar.js";
+import { isSpaInternalPath, parseWorkspaceRoute } from "./routes.js";
+import {
+  PROJECT_ACCENT_COLORS,
+  type AuthStatusPayload,
+  type BootstrapPayload,
+} from "./types.js";
+import { BriefLogsView } from "./views/BriefLogsView.js";
+import { LibraryView } from "./views/LibraryView.js";
+import { MatrixView } from "./views/MatrixView.js";
+import { PlaybooksView } from "./views/PlaybooksView.js";
+import { SettingsView } from "./views/SettingsView.js";
+import { SiteDetailView } from "./views/SiteDetailView.js";
+import { WatchlistView } from "./views/WatchlistView.js";
+
+function readInitialAuthRequired(): boolean {
+  if (typeof document === "undefined") return false;
+  const el = document.getElementById("qw-initial-state");
+  if (!el?.textContent) return false;
+  try {
+    const parsed = JSON.parse(el.textContent) as { authRequired?: boolean; authenticated?: boolean };
+    return Boolean(parsed.authRequired && !parsed.authenticated);
+  } catch {
+    return false;
+  }
+}
+
+export function App() {
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window !== "undefined" ? window.location.pathname : "/",
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [needsAuth, setNeedsAuth] = useState<boolean>(readInitialAuthRequired);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [bootstrap, setBootstrap] = useState<BootstrapPayload | null>(null);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [inspectPayload, setInspectPayload] = useState<WorkspaceInspectPayload | null>(null);
+  const [peekPayload, setPeekPayload] = useState<WorkspacePeekPayload | null>(null);
+
+  // New project modal
+  const [newProjOpen, setNewProjOpen] = useState(false);
+  const [newProjName, setNewProjName] = useState("");
+  const [newProjDomain, setNewProjDomain] = useState("");
+  const [newProjPitch, setNewProjPitch] = useState("");
+  const [newProjColor, setNewProjColor] = useState<string>(PROJECT_ACCENT_COLORS[2]!.hex);
+  const [creatingProj, setCreatingProj] = useState(false);
+  const [newProjError, setNewProjError] = useState<string | null>(null);
+
+  const navigate = useCallback((href: string) => {
+    if (typeof window === "undefined") return;
+    if (!isSpaInternalPath(href)) {
+      window.location.assign(href);
+      return;
+    }
+    if (window.location.pathname !== href) {
+      window.history.pushState(null, "", href);
+    }
+    setPathname(href);
+  }, []);
+
+  const loadBootstrap = useCallback(async () => {
+    try {
+      const auth = await apiGet<AuthStatusPayload>("/api/auth/status");
+      setAuthChecked(true);
+      if (auth.authRequired && !auth.authenticated) {
+        setNeedsAuth(true);
+        setBootstrap(null);
+        return;
+      }
+      setNeedsAuth(false);
+      const data = await apiGet<BootstrapPayload>("/api/bootstrap");
+      setBootstrap(data);
+      setActiveProjectId((prev) => {
+        if (prev && data.projects.some((p) => p.project_id === prev)) return prev;
+        if (data.activeProjectId && data.projects.some((p) => p.project_id === data.activeProjectId)) {
+          return data.activeProjectId;
+        }
+        return data.projects[0]?.project_id ?? null;
+      });
+      setLoadError(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthChecked(true);
+        setNeedsAuth(true);
+        setBootstrap(null);
+        return;
+      }
+      setAuthChecked(true);
+      setLoadError(err instanceof Error ? err.message : "Could not load workspace data.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBootstrap();
+  }, [loadBootstrap]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPop = () => setPathname(window.location.pathname);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // Keyboard shortcut '[' toggles collapsible sidebar.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "[" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase() ?? "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) {
+        return;
+      }
+      event.preventDefault();
+      setSidebarCollapsed((prev) => !prev);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const projects = bootstrap?.projects ?? [];
+  const projectColors = bootstrap?.projectColors ?? {};
+  const activeProjectIndex = projects.findIndex((p) => p.project_id === activeProjectId);
+  const activeProject = activeProjectIndex >= 0 ? projects[activeProjectIndex]! : null;
+  const activeProjectColor = activeProject
+    ? resolveProjectColor(activeProject.project_id, activeProjectIndex, projectColors)
+    : "#a1a1aa";
+
+  const route = useMemo(
+    () => parseWorkspaceRoute(pathname, projects.length > 0),
+    [pathname, projects.length],
+  );
+
+  const watchedHosts = useMemo(() => new Set<string>(), []);
+
+  const renderLink = useCallback(
+    ({ href, children, className, title, target, rel, external, onClick }: RendererLinkProps) => {
+      if (!external && isSpaInternalPath(href)) {
+        return (
+          <a
+            href={href}
+            className={className}
+            title={title}
+            onClick={(e) => {
+              onClick?.(e);
+              if (!e.defaultPrevented && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                navigate(href);
+              }
+            }}
+          >
+            {children}
+          </a>
+        );
+      }
+      return (
+        <a
+          href={href}
+          className={className}
+          title={title}
+          target={target ?? (external ? "_blank" : undefined)}
+          rel={rel ?? (external ? "nofollow noopener noreferrer" : undefined)}
+          onClick={onClick}
+        >
+          {children}
+        </a>
+      );
+    },
+    [navigate],
+  );
+
+  async function handleSelectProject(projectId: string | null) {
+    setActiveProjectId(projectId);
+    try {
+      await apiPost("/api/preferences", { activeProjectId: projectId });
+    } catch {
+      // Non-fatal UI preference save failure.
+    }
+  }
+
+  async function handleColorChange(projectId: string, hex: string) {
+    const nextColors = { ...projectColors, [projectId]: hex };
+    setBootstrap((prev) => (prev ? { ...prev, projectColors: nextColors } : prev));
+    try {
+      await apiPost("/api/preferences", { projectColors: nextColors });
+    } catch {
+      // Non-fatal UI preference save failure.
+    }
+  }
+
+  async function handleCreateProject(event: FormEvent) {
+    event.preventDefault();
+    if (!newProjName.trim()) {
+      setNewProjError("Project name is required.");
+      return;
+    }
+    setCreatingProj(true);
+    setNewProjError(null);
+    try {
+      const created = await apiPost<{ project_id: string }>("/api/projects", {
+        name: newProjName.trim(),
+        ...(newProjDomain.trim() ? { my_domain: newProjDomain.trim() } : {}),
+        ...(newProjPitch.trim() ? { pitch: newProjPitch.trim() } : {}),
+        color: newProjColor,
+      });
+      setNewProjOpen(false);
+      setNewProjName("");
+      setNewProjDomain("");
+      setNewProjPitch("");
+      await loadBootstrap();
+      setActiveProjectId(created.project_id);
+      navigate("/matrix");
+    } catch (err) {
+      setNewProjError(err instanceof Error ? err.message : "Could not create project.");
+    } finally {
+      setCreatingProj(false);
+    }
+  }
+
+  async function handleLogout() {
+    try {
+      await apiPost("/api/auth/logout", {});
+    } finally {
+      setNeedsAuth(true);
+      setBootstrap(null);
+    }
+  }
+
+  if (needsAuth) {
+    return (
+      <div className="qw-ui qw-app-root">
+        <LoginGate onAuthenticated={() => void loadBootstrap()} />
+      </div>
+    );
+  }
+
+  const pageLabel =
+    route.page === "matrix"
+      ? "Matrix"
+      : route.page === "brief"
+        ? "Brief & Logs"
+        : route.page === "sites"
+          ? route.host
+            ? `Sites / ${route.host}`
+            : "Sites"
+          : route.page === "library"
+            ? "Teardown Library"
+            : route.page === "playbooks"
+              ? route.playbookId
+                ? `Playbooks / ${route.playbookId}`
+                : "Local Playbooks"
+              : route.page === "watchlist"
+                ? "Watchlist"
+                : "Settings";
+
+  return (
+    <RendererProvider renderLink={renderLink}>
+      <div className="qw-ui qw-app-root">
+        <Sidebar
+          collapsed={sidebarCollapsed}
+          mobileOpen={mobileMenuOpen}
+          onToggleCollapsed={() => setSidebarCollapsed((prev) => !prev)}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+          route={route}
+          onNavigate={navigate}
+          projects={projects}
+          activeProjectId={activeProjectId}
+          projectColors={projectColors}
+          onSelectProject={(id) => void handleSelectProject(id)}
+          onOpenNewProject={() => setNewProjOpen(true)}
+          connection={
+            bootstrap?.connection ?? {
+              connected: false,
+              label: "Offline local mode",
+              apiUrl: "https://mcp.quietwinners.com/mcp",
+            }
+          }
+          sitesCount={bootstrap?.sites.length ?? 0}
+          teardownsCount={bootstrap?.teardowns.length ?? 0}
+          playbooksCount={bootstrap?.playbooksCount ?? 0}
+          watchesCount={bootstrap?.watchesCount ?? 0}
+          authRequired={bootstrap?.authRequired ?? false}
+          onLogout={() => void handleLogout()}
+        />
+
+        <div className="qw-main">
+          <header className="qw-topbar">
+            <div className="qw-topbar-left">
+              <button
+                type="button"
+                className="qw-icon-btn qw-mobile-menu-btn"
+                aria-label="Open navigation menu"
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+              >
+                <Menu size={16} />
+              </button>
+              <div className="qw-breadcrumb">
+                {activeProject ? (
+                  <>
+                    <span
+                      className="qw-project-dot"
+                      style={{ backgroundColor: activeProjectColor }}
+                      aria-hidden="true"
+                    />
+                    <span>{activeProject.name}</span>
+                    <span className="qw-breadcrumb-sep">/</span>
+                  </>
+                ) : null}
+                <span>{pageLabel}</span>
+              </div>
+            </div>
+            <div className="qw-row">
+              <span className="qw-meta-chip">
+                {bootstrap?.connection.connected ? "Cloud Connected" : "Local SQLite"}
+              </span>
+            </div>
+          </header>
+
+          <main className="qw-canvas">
+            {loadError ? <div className="qw-notice qw-notice--error">{loadError}</div> : null}
+
+            {!authChecked && !bootstrap ? (
+              <p className="qw-page-sub">Loading Quiet Winners local workspace...</p>
+            ) : null}
+
+            {bootstrap ? (
+              <>
+                {route.page === "matrix" ? (
+                  <MatrixView
+                    project={activeProject}
+                    teardowns={bootstrap.teardowns}
+                    watchedHosts={watchedHosts}
+                    onReload={loadBootstrap}
+                    onOpenNewProject={() => setNewProjOpen(true)}
+                    onInspect={setInspectPayload}
+                    onPeek={setPeekPayload}
+                    onNavigate={navigate}
+                  />
+                ) : null}
+
+                {route.page === "brief" ? (
+                  <BriefLogsView
+                    project={activeProject}
+                    colorHex={activeProjectColor}
+                    onReload={loadBootstrap}
+                    onColorChange={handleColorChange}
+                    onOpenNewProject={() => setNewProjOpen(true)}
+                  />
+                ) : null}
+
+                {route.page === "sites" ? (
+                  <SiteDetailView
+                    host={route.host}
+                    sites={bootstrap.sites}
+                    activeProjectId={activeProjectId}
+                    onNavigate={navigate}
+                    onInspect={setInspectPayload}
+                    onPeek={setPeekPayload}
+                    onReloadBootstrap={loadBootstrap}
+                  />
+                ) : null}
+
+                {route.page === "library" ? (
+                  <LibraryView
+                    teardowns={bootstrap.teardowns}
+                    sites={bootstrap.sites}
+                    referencesByHost={bootstrap.referencesByHost}
+                    activeProject={activeProject}
+                    onNavigate={navigate}
+                    onReload={loadBootstrap}
+                  />
+                ) : null}
+
+                {route.page === "playbooks" ? (
+                  <PlaybooksView
+                    playbookId={route.playbookId}
+                    onNavigate={navigate}
+                    onInspect={setInspectPayload}
+                    onPeek={setPeekPayload}
+                  />
+                ) : null}
+
+                {route.page === "watchlist" ? (
+                  <WatchlistView
+                    activeProject={activeProject}
+                    onNavigate={navigate}
+                    onInspect={setInspectPayload}
+                    onReloadBootstrap={loadBootstrap}
+                  />
+                ) : null}
+
+                {route.page === "settings" ? (
+                  <SettingsView onReloadBootstrap={loadBootstrap} />
+                ) : null}
+              </>
+            ) : null}
+          </main>
+        </div>
+
+        <InspectorDrawer
+          payload={inspectPayload}
+          onClose={() => setInspectPayload(null)}
+          onNavigate={navigate}
+        />
+
+        <PeekModal
+          payload={peekPayload}
+          onClose={() => setPeekPayload(null)}
+          onNavigate={navigate}
+        />
+
+        {newProjOpen ? (
+          <div
+            className="qw-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Create new project"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setNewProjOpen(false);
+            }}
+          >
+            <form className="qw-modal qw-stack" onSubmit={(e) => void handleCreateProject(e)}>
+              <div className="qw-row" style={{ justifyContent: "space-between" }}>
+                <strong>New Local Project</strong>
+                <button
+                  type="button"
+                  className="qw-icon-btn"
+                  onClick={() => setNewProjOpen(false)}
+                  aria-label="Close modal"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+              {newProjError ? <div className="qw-notice qw-notice--error">{newProjError}</div> : null}
+              <div>
+                <label htmlFor="qw-new-proj-name" className="qw-label">
+                  Name
+                </label>
+                <input
+                  id="qw-new-proj-name"
+                  className="qw-input"
+                  placeholder="My SaaS Tool"
+                  value={newProjName}
+                  onChange={(e) => setNewProjName(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label htmlFor="qw-new-proj-domain" className="qw-label">
+                  Your Domain (optional)
+                </label>
+                <input
+                  id="qw-new-proj-domain"
+                  className="qw-input"
+                  placeholder="mytool.com"
+                  value={newProjDomain}
+                  onChange={(e) => setNewProjDomain(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="qw-new-proj-pitch" className="qw-label">
+                  Short Pitch (optional)
+                </label>
+                <textarea
+                  id="qw-new-proj-pitch"
+                  className="qw-textarea"
+                  rows={2}
+                  value={newProjPitch}
+                  onChange={(e) => setNewProjPitch(e.target.value)}
+                />
+              </div>
+              <div>
+                <span className="qw-label">Accent Color Dot</span>
+                <div className="qw-swatches">
+                  {PROJECT_ACCENT_COLORS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`qw-swatch ${newProjColor === c.hex ? "is-selected" : ""}`}
+                      style={{ backgroundColor: c.hex }}
+                      title={c.label}
+                      aria-label={c.label}
+                      onClick={() => setNewProjColor(c.hex)}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="qw-row" style={{ justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className="qw-btn-subtle"
+                  onClick={() => setNewProjOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="qw-btn-primary" disabled={creatingProj}>
+                  {creatingProj ? "Creating..." : "Create Project"}
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : null}
+      </div>
+    </RendererProvider>
+  );
+}

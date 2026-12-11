@@ -195,8 +195,8 @@ function isTransientOutcome(outcome: McpToolOutcome): boolean {
 }
 
 export class RemoteMcpClient implements RemoteToolsPort {
-  readonly apiUrl: string;
-  private readonly token: string | null;
+  apiUrl: string;
+  private token: string | null;
   private readonly fetchFn: typeof fetch;
   private readonly timeoutMs: number;
   private readonly taskStore: RemoteTaskStore | null;
@@ -224,6 +224,13 @@ export class RemoteMcpClient implements RemoteToolsPort {
 
   isConnected(): boolean {
     return Boolean(this.token && this.token.trim().length > 0);
+  }
+
+  updateCredentials(token: string | null, apiUrl?: string): void {
+    this.token = token && token.trim() ? token.trim() : null;
+    if (apiUrl && apiUrl.trim()) {
+      this.apiUrl = apiUrl.trim().replace(/\/+$/, "");
+    }
   }
 
   private async executeSingleToolCall(

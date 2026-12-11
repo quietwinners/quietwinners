@@ -1858,10 +1858,11 @@ Audit crawl budget and internal links.
         }),
         offlineRuntime.dispatch,
       );
-      assert.equal(offlineWatch.body.result.isError, true);
-      assert.equal(
-        JSON.parse(offlineWatch.body.result.content[0].text).error.code,
-        "WATCHES_NOT_AVAILABLE",
+      assert.equal(offlineWatch.body.result.isError, undefined);
+      assert.equal(offlineWatch.body.result.structuredContent.storage, "local");
+      assert.deepEqual(offlineWatch.body.result.structuredContent.items, []);
+      assert.ok(
+        offlineWatch.body.result.structuredContent.next.some((n) => n.hint === "CONNECT_ACCOUNT"),
       );
     } finally {
       connectedRuntime.close();

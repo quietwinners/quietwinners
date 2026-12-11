@@ -34,8 +34,15 @@ import type {
   StoredTask,
   StoredTeardown,
   UpsertDispositionInput,
+  WatchFeedbackTargetType,
+  WatchFeedbackVerdict,
+  WatchFrequency,
+  WatchItemKind,
+  WatchItemStatus,
+  WatchStatus,
+  WatchTargetType,
 } from "@quietwinners/core";
-import { DEFAULT_PROJECT_LOGS_RETENTION } from "@quietwinners/core";
+import { DEFAULT_PROJECT_LOGS_RETENTION, muteRuleHash, normalizeHost } from "@quietwinners/core";
 
 export interface SiteSummaryRow {
   host: string;
@@ -105,6 +112,166 @@ export interface SqliteMigration {
   version: number;
   name: string;
   sql: string;
+}
+
+export interface StoredSiteObservation {
+  id: string;
+  host: string;
+  dataMonth: string;
+  question: string;
+  value: unknown;
+  statement: string | null;
+  source: string;
+  observedAt: string;
+  createdAt: string;
+}
+
+export interface NewSiteObservationInput {
+  host: string;
+  dataMonth: string;
+  question: string;
+  value?: unknown;
+  statement?: string | null;
+  source?: string;
+  observedAt?: string;
+  createdAt?: string;
+}
+
+export interface StoredStructuredPricingRow {
+  plan: string;
+  before: string | null;
+  after: string | null;
+  changeKind?: "added" | "removed" | "increased" | "decreased" | "changed" | "unchanged";
+}
+
+export interface StoredStructuredPricingDiff {
+  headline?: string | null;
+  currency?: string | null;
+  rows: StoredStructuredPricingRow[];
+}
+
+export interface StoredSiteDiff {
+  id: string;
+  host: string;
+  diffType: string;
+  question: string | null;
+  dataMonth: string;
+  summary: string;
+  variantKind: "suspected_ab_test" | "regional_or_variant_pricing" | null;
+  before: unknown;
+  after: unknown;
+  structuredDiff: StoredStructuredPricingDiff | null;
+  evidenceNos: string[];
+  detail: Record<string, unknown> | null;
+  archivedAt: string | null;
+  createdAt: string;
+}
+
+export interface NewSiteDiffInput {
+  id?: string;
+  host: string;
+  diffType: string;
+  question?: string | null;
+  dataMonth: string;
+  summary: string;
+  variantKind?: "suspected_ab_test" | "regional_or_variant_pricing" | null;
+  before?: unknown;
+  after?: unknown;
+  structuredDiff?: StoredStructuredPricingDiff | null;
+  evidenceNos?: readonly string[];
+  detail?: Record<string, unknown> | null;
+  createdAt?: string;
+}
+
+export interface StoredSiteAlias {
+  aliasHost: string;
+  canonicalHost: string;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface StoredLocalWatchItem {
+  watchItemId: string;
+  itemKind: WatchItemKind;
+  question: string;
+  paramsJson: Record<string, string> | null;
+  frequency: WatchFrequency;
+  accountPinned: boolean;
+  monthlyCreditCap: number | null;
+  status: WatchItemStatus;
+  pausedReason: string | null;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+}
+
+export interface StoredLocalWatch {
+  watchId: string;
+  targetType: WatchTargetType;
+  targetKey: string;
+  accountPinned: boolean;
+  projectIds: string[];
+  status: WatchStatus;
+  items: StoredLocalWatchItem[];
+  notes: string | null;
+  stoppedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LocalWatchItemMutationInput {
+  itemKind: WatchItemKind;
+  question: string;
+  paramsJson?: Record<string, string> | null;
+  frequency?: WatchFrequency;
+  accountPinned?: boolean;
+  monthlyCreditCap?: number | null;
+  stop?: boolean;
+}
+
+export interface UpsertLocalWatchInput {
+  action: "upsert" | "stop" | "resume";
+  targetType?: WatchTargetType;
+  site: string;
+  watchId?: string;
+  accountPinned?: boolean;
+  linkProjectIds?: readonly string[];
+  unlinkProjectIds?: readonly string[];
+  onLastUnlink?: "stop" | "keep_account_level";
+  items?: readonly LocalWatchItemMutationInput[];
+  notes?: string | null;
+  nowIso?: string;
+}
+
+export type UpsertLocalWatchResult =
+  | { ok: true; watch: StoredLocalWatch }
+  | { ok: false; code: "WATCH_LAST_UNLINK_ACTION_REQUIRED"; watchId: string; site: string }
+  | { ok: false; code: "PROJECT_NOT_FOUND"; projectId: string }
+  | { ok: false; code: "PROJECT_FROZEN"; projectId: string };
+
+export interface StoredLocalMuteScope {
+  host?: string;
+  diff_type?: string;
+  question?: string;
+  min_impact_score?: number;
+}
+
+export interface StoredLocalMuteRule {
+  ruleId: string;
+  scope: "account" | "project";
+  projectId: string | null;
+  scopeJson: StoredLocalMuteScope;
+  ruleHash: string;
+  createdAt: string;
+}
+
+export interface StoredLocalFeedback {
+  feedbackId: string;
+  verdict: WatchFeedbackVerdict;
+  projectId: string | null;
+  targetType: WatchFeedbackTargetType;
+  targetId: string;
+  note: string | null;
+  createdAt: string;
 }
 
 const BASELINE_V1_SQL = `
@@ -322,11 +489,98 @@ CREATE INDEX IF NOT EXISTS idx_remote_tasks_lookup
   ON remote_tasks(tool_name, host, questions_json, params_json, status, created_at DESC);
 `;
 
+const GRAPH_AND_LOCAL_WATCHES_V2_SQL = `
+-- Local graph observations, teardown comparison diffs, host aliases, and local watchlists.
+-- Note: site_diffs is populated only when local teardown or site research comparisons are
+-- re-run on this machine; local mode runs no background polling daemon.
+
+CREATE TABLE IF NOT EXISTS site_observations (
+  id TEXT PRIMARY KEY,
+  host TEXT NOT NULL,
+  data_month TEXT NOT NULL,
+  question TEXT NOT NULL,
+  value_json TEXT,
+  statement TEXT,
+  source TEXT NOT NULL,
+  observed_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_site_observations_host_month
+  ON site_observations(host, data_month DESC, question);
+
+-- Populated only when local teardown or site research comparisons are re-run (no local background daemon).
+CREATE TABLE IF NOT EXISTS site_diffs (
+  id TEXT PRIMARY KEY,
+  host TEXT NOT NULL,
+  diff_type TEXT NOT NULL,
+  question TEXT,
+  data_month TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  variant_kind TEXT,
+  before_json TEXT,
+  after_json TEXT,
+  structured_diff_json TEXT,
+  evidence_nos_json TEXT NOT NULL DEFAULT '[]',
+  detail_json TEXT,
+  archived_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_site_diffs_created
+  ON site_diffs(created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_site_diffs_host_created
+  ON site_diffs(host, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS site_aliases (
+  alias_host TEXT PRIMARY KEY,
+  canonical_host TEXT NOT NULL,
+  reason TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_site_aliases_canonical
+  ON site_aliases(canonical_host);
+
+CREATE TABLE IF NOT EXISTS local_watches (
+  id TEXT PRIMARY KEY,
+  target_type TEXT NOT NULL DEFAULT 'site',
+  target_key TEXT NOT NULL UNIQUE,
+  account_pinned INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active',
+  items_json TEXT NOT NULL DEFAULT '[]',
+  notes TEXT,
+  stopped_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_local_watches_status
+  ON local_watches(status, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS local_project_watches (
+  project_id TEXT NOT NULL,
+  watch_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, watch_id),
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (watch_id) REFERENCES local_watches(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_local_project_watches_watch
+  ON local_project_watches(watch_id);
+`;
+
 export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
   {
     version: 1,
     name: "baseline_and_remote_tasks",
     sql: BASELINE_V1_SQL,
+  },
+  {
+    version: 2,
+    name: "graph_and_local_watches",
+    sql: GRAPH_AND_LOCAL_WATCHES_V2_SQL,
   },
 ];
 
@@ -1658,4 +1912,1001 @@ export class SqliteSiteResearchStore
       .run(nowIso, cutoffIso);
     return Number(res.changes ?? 0);
   }
+
+  // ---- Generic JSON metadata helpers ----
+
+  getMetaJson<T>(key: string, fallback: T): T {
+    const row = this.db
+      .prepare("SELECT value FROM meta WHERE key = ?")
+      .get(key) as { value?: string } | undefined;
+    if (!row?.value) return fallback;
+    return parseJson<T>(row.value, fallback);
+  }
+
+  setMetaJson(key: string, value: unknown): void {
+    this.db
+      .prepare(
+        `INSERT INTO meta (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      )
+      .run(key, JSON.stringify(value));
+  }
+
+  listAllProjectDispositions(): Array<StoredProjectDisposition & { projectName: string }> {
+    const rows = this.db
+      .prepare(
+        `SELECT d.project_id, d.host, d.status, d.reason, d.updated_at, p.name AS project_name
+         FROM project_dispositions d
+         JOIN projects p ON p.id = d.project_id
+         WHERE p.status != 'archived'
+         ORDER BY d.updated_at DESC, d.host ASC`,
+      )
+      .all() as Record<string, unknown>[];
+    return rows.map((row) => ({
+      ...rowToProjectDisposition(row),
+      projectName: String(row.project_name),
+    }));
+  }
+
+  // ---- Site aliases (v2) ----
+
+  upsertSiteAlias(
+    aliasHost: string,
+    canonicalHost: string,
+    reason: string | null = null,
+    nowIso = new Date().toISOString(),
+  ): StoredSiteAlias {
+    const alias = normalizeHost(aliasHost) ?? aliasHost.trim().toLowerCase();
+    const canonical = normalizeHost(canonicalHost) ?? canonicalHost.trim().toLowerCase();
+    this.db
+      .prepare(
+        `INSERT INTO site_aliases (alias_host, canonical_host, reason, created_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(alias_host) DO UPDATE SET
+           canonical_host = excluded.canonical_host,
+           reason = excluded.reason`,
+      )
+      .run(alias, canonical, reason, nowIso);
+    return {
+      aliasHost: alias,
+      canonicalHost: canonical,
+      reason,
+      createdAt: nowIso,
+    };
+  }
+
+  resolveCanonicalHost(host: string): string {
+    let current = normalizeHost(host) ?? host.trim().toLowerCase();
+    const visited = new Set<string>();
+    for (let depth = 0; depth < 4; depth += 1) {
+      if (visited.has(current)) break;
+      visited.add(current);
+      const row = this.db
+        .prepare("SELECT canonical_host FROM site_aliases WHERE alias_host = ?")
+        .get(current) as { canonical_host?: string } | undefined;
+      if (!row?.canonical_host) break;
+      current = String(row.canonical_host).toLowerCase();
+    }
+    return current;
+  }
+
+  listSiteAliases(canonicalHost?: string): StoredSiteAlias[] {
+    const rows = canonicalHost
+      ? (this.db
+          .prepare("SELECT * FROM site_aliases WHERE canonical_host = ? ORDER BY alias_host ASC")
+          .all(canonicalHost.trim().toLowerCase()) as Record<string, unknown>[])
+      : (this.db
+          .prepare("SELECT * FROM site_aliases ORDER BY alias_host ASC")
+          .all() as Record<string, unknown>[]);
+    return rows.map((row) => ({
+      aliasHost: String(row.alias_host),
+      canonicalHost: String(row.canonical_host),
+      reason: row.reason === null ? null : String(row.reason),
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  // ---- Site observations (v2) ----
+
+  recordSiteObservation(input: NewSiteObservationInput): StoredSiteObservation {
+    const nowIso = input.createdAt ?? new Date().toISOString();
+    const observedAt = input.observedAt ?? nowIso.slice(0, 10);
+    const id = `obs_${Date.parse(nowIso).toString(36).padStart(10, "0")}_${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+    const host = this.resolveCanonicalHost(input.host);
+    const source = input.source ?? "local";
+    this.db
+      .prepare(
+        `INSERT INTO site_observations (
+          id, host, data_month, question, value_json, statement, source, observed_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        host,
+        input.dataMonth,
+        input.question,
+        input.value === undefined ? null : JSON.stringify(input.value),
+        input.statement ?? null,
+        source,
+        observedAt,
+        nowIso,
+      );
+    return {
+      id,
+      host,
+      dataMonth: input.dataMonth,
+      question: input.question,
+      value: input.value ?? null,
+      statement: input.statement ?? null,
+      source,
+      observedAt,
+      createdAt: nowIso,
+    };
+  }
+
+  listSiteObservations(
+    host: string,
+    options: { question?: string; limit?: number } = {},
+  ): StoredSiteObservation[] {
+    const canonical = this.resolveCanonicalHost(host);
+    const limit = Math.max(1, Math.min(500, Math.floor(options.limit ?? 100)));
+    const rows = options.question
+      ? (this.db
+          .prepare(
+            `SELECT * FROM site_observations
+             WHERE host = ? AND question = ?
+             ORDER BY created_at DESC, rowid DESC LIMIT ?`,
+          )
+          .all(canonical, options.question, limit) as Record<string, unknown>[])
+      : (this.db
+          .prepare(
+            `SELECT * FROM site_observations
+             WHERE host = ?
+             ORDER BY created_at DESC, rowid DESC LIMIT ?`,
+          )
+          .all(canonical, limit) as Record<string, unknown>[]);
+    return rows.map((row) => ({
+      id: String(row.id),
+      host: String(row.host),
+      dataMonth: String(row.data_month),
+      question: String(row.question),
+      value: row.value_json === null ? null : parseJson<unknown>(row.value_json, null),
+      statement: row.statement === null ? null : String(row.statement),
+      source: String(row.source),
+      observedAt: String(row.observed_at),
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  // ---- Local site diffs (v2; populated only when local research/teardown comparisons are re-run) ----
+
+  recordSiteDiff(input: NewSiteDiffInput): StoredSiteDiff {
+    const nowIso = input.createdAt ?? new Date().toISOString();
+    const ts = Number.isFinite(Date.parse(nowIso)) ? Date.parse(nowIso) : Date.now();
+    const id =
+      input.id ??
+      `ldiff_${ts.toString(36).padStart(10, "0")}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    const host = this.resolveCanonicalHost(input.host);
+    const evidenceNos = input.evidenceNos ? [...input.evidenceNos] : [];
+    this.db
+      .prepare(
+        `INSERT INTO site_diffs (
+          id, host, diff_type, question, data_month, summary, variant_kind,
+          before_json, after_json, structured_diff_json, evidence_nos_json,
+          detail_json, archived_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+      )
+      .run(
+        id,
+        host,
+        input.diffType,
+        input.question ?? null,
+        input.dataMonth,
+        input.summary,
+        input.variantKind ?? null,
+        input.before === undefined ? null : JSON.stringify(input.before),
+        input.after === undefined ? null : JSON.stringify(input.after),
+        input.structuredDiff ? JSON.stringify(input.structuredDiff) : null,
+        JSON.stringify(evidenceNos),
+        input.detail ? JSON.stringify(input.detail) : null,
+        nowIso,
+      );
+    return {
+      id,
+      host,
+      diffType: input.diffType,
+      question: input.question ?? null,
+      dataMonth: input.dataMonth,
+      summary: input.summary,
+      variantKind: input.variantKind ?? null,
+      before: input.before ?? null,
+      after: input.after ?? null,
+      structuredDiff: input.structuredDiff ?? null,
+      evidenceNos,
+      detail: input.detail ?? null,
+      archivedAt: null,
+      createdAt: nowIso,
+    };
+  }
+
+  listSiteDiffs(
+    options: { host?: string; includeArchived?: boolean; limit?: number } = {},
+  ): StoredSiteDiff[] {
+    const includeArchived = options.includeArchived === true;
+    const limit = Math.max(1, Math.min(500, Math.floor(options.limit ?? 100)));
+    const canonicalHost = options.host ? this.resolveCanonicalHost(options.host) : null;
+    const whereParts: string[] = [];
+    const params: Array<string | number> = [];
+    if (canonicalHost) {
+      whereParts.push("host = ?");
+      params.push(canonicalHost);
+    }
+    if (!includeArchived) {
+      whereParts.push("archived_at IS NULL");
+    }
+    const whereSql = whereParts.length ? `WHERE ${whereParts.join(" AND ")}` : "";
+    const rows = this.db
+      .prepare(`SELECT * FROM site_diffs ${whereSql} ORDER BY created_at DESC, id DESC LIMIT ?`)
+      .all(...params, limit) as Record<string, unknown>[];
+    return rows.map((row) => ({
+      id: String(row.id),
+      host: String(row.host),
+      diffType: String(row.diff_type),
+      question: row.question === null ? null : String(row.question),
+      dataMonth: String(row.data_month),
+      summary: String(row.summary),
+      variantKind:
+        row.variant_kind === "suspected_ab_test" ||
+        row.variant_kind === "regional_or_variant_pricing"
+          ? row.variant_kind
+          : null,
+      before: row.before_json === null ? null : parseJson<unknown>(row.before_json, null),
+      after: row.after_json === null ? null : parseJson<unknown>(row.after_json, null),
+      structuredDiff:
+        row.structured_diff_json === null
+          ? null
+          : parseJson<StoredStructuredPricingDiff | null>(row.structured_diff_json, null),
+      evidenceNos: parseJson<string[]>(row.evidence_nos_json, []),
+      detail:
+        row.detail_json === null
+          ? null
+          : parseJson<Record<string, unknown> | null>(row.detail_json, null),
+      archivedAt: row.archived_at === null ? null : String(row.archived_at),
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  archiveSiteDiff(
+    diffId: string,
+    archived = true,
+    nowIso = new Date().toISOString(),
+  ): boolean {
+    const res = this.db
+      .prepare("UPDATE site_diffs SET archived_at = ? WHERE id = ?")
+      .run(archived ? nowIso : null, diffId);
+    return Number(res.changes ?? 0) > 0;
+  }
+
+  /**
+   * Compares current local findings against prior recorded observations (or an explicit previous
+   * snapshot) and writes clean site_diffs rows offline when meaningful values change.
+   * Called explicitly on local research/teardown comparison re-runs (never by a background daemon).
+   */
+  recordLocalComparisonDiffs(
+    host: string,
+    options: {
+      previousFindings?: readonly StoredFinding[];
+      nextFindings?: readonly StoredFinding[];
+      dataMonth?: string;
+      now?: Date;
+    } = {},
+  ): StoredSiteDiff[] {
+    const canonical = this.resolveCanonicalHost(host);
+    const now = options.now ?? new Date();
+    const nowIso = now.toISOString();
+    const dataMonth =
+      options.dataMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(options.dataMonth)
+        ? options.dataMonth
+        : nowIso.slice(0, 7);
+
+    const allRows = options.nextFindings
+      ? [...options.nextFindings]
+      : (this.db
+          .prepare("SELECT * FROM findings WHERE host = ? ORDER BY created_at ASC, version ASC")
+          .all(canonical) as Record<string, unknown>[]
+        ).map(rowToFinding);
+
+    const latestValid = new Map<string, StoredFinding>();
+    for (const f of allRows) {
+      if (f.state !== "valid") continue;
+      latestValid.set(f.question, f);
+    }
+
+    const explicitPrev = new Map<string, { value: unknown; statement: string }>();
+    if (options.previousFindings) {
+      for (const f of options.previousFindings) {
+        explicitPrev.set(f.question, { value: f.value ?? null, statement: f.statement });
+      }
+    }
+
+    const created: StoredSiteDiff[] = [];
+
+    for (const [question, next] of latestValid.entries()) {
+      let prevValue: unknown = undefined;
+      let prevStatement: string | null = null;
+      let hasBaseline = false;
+
+      if (options.previousFindings) {
+        const prev = explicitPrev.get(question);
+        if (prev) {
+          hasBaseline = true;
+          prevValue = prev.value;
+          prevStatement = prev.statement;
+        }
+      } else {
+        const lastObs = this.db
+          .prepare(
+            `SELECT value_json, statement FROM site_observations
+             WHERE host = ? AND question = ?
+             ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+          )
+          .get(canonical, question) as { value_json?: string | null; statement?: string | null } | undefined;
+        if (lastObs) {
+          hasBaseline = true;
+          prevValue =
+            lastObs.value_json === null || lastObs.value_json === undefined
+              ? null
+              : parseJson<unknown>(lastObs.value_json, null);
+          prevStatement = lastObs.statement ?? null;
+        } else {
+          const prevSuperseded = this.db
+            .prepare(
+              `SELECT value_json, statement FROM findings
+               WHERE host = ? AND question = ? AND state = 'superseded'
+               ORDER BY version DESC, created_at DESC LIMIT 1`,
+            )
+            .get(canonical, question) as
+            | { value_json?: string | null; statement?: string | null }
+            | undefined;
+          if (prevSuperseded) {
+            hasBaseline = true;
+            prevValue =
+              prevSuperseded.value_json === null || prevSuperseded.value_json === undefined
+                ? null
+                : parseJson<unknown>(prevSuperseded.value_json, null);
+            prevStatement = prevSuperseded.statement ?? null;
+          }
+        }
+      }
+
+      const nextValue = next.value ?? null;
+      const nextMonth = /^\d{4}-(0[1-9]|1[0-2])/.test(next.asOf) ? next.asOf.slice(0, 7) : dataMonth;
+
+      if (hasBaseline) {
+        const prevSig = stableValueSignature(prevValue, prevStatement);
+        const nextSig = stableValueSignature(nextValue, next.statement);
+        if (prevSig !== nextSig) {
+          const built = classifyLocalDiff(canonical, question, prevValue, nextValue, prevStatement, next.statement);
+          const diff = this.recordSiteDiff({
+            host: canonical,
+            diffType: built.diffType,
+            question,
+            dataMonth: nextMonth,
+            summary: built.summary,
+            before: prevValue ?? prevStatement,
+            after: nextValue ?? next.statement,
+            structuredDiff: built.structuredDiff,
+            evidenceNos: next.evidenceNos,
+            detail: {
+              source: "local_comparison",
+              before_statement: prevStatement,
+              after_statement: next.statement,
+              ...(built.structuredDiff ? { structured_diff: built.structuredDiff } : {}),
+            },
+            createdAt: nowIso,
+          });
+          created.push(diff);
+        }
+      }
+
+      // Update latest local observation baseline only when none exists or value changed.
+      const prevObsSig = hasBaseline ? stableValueSignature(prevValue, prevStatement) : null;
+      const currSig = stableValueSignature(nextValue, next.statement);
+      if (!hasBaseline || prevObsSig !== currSig) {
+        this.recordSiteObservation({
+          host: canonical,
+          dataMonth: nextMonth,
+          question,
+          value: nextValue,
+          statement: next.statement,
+          source: next.source,
+          observedAt: next.asOf,
+          createdAt: nowIso,
+        });
+      }
+    }
+
+    return created;
+  }
+
+  // ---- Local watches (v2: local_watches + local_project_watches) ----
+
+  private loadProjectIdsForWatch(watchId: string): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT pw.project_id FROM local_project_watches pw
+         JOIN projects p ON p.id = pw.project_id
+         WHERE pw.watch_id = ? AND p.status != 'archived'
+         ORDER BY pw.created_at ASC, pw.project_id ASC`,
+      )
+      .all(watchId) as Array<{ project_id: string }>;
+    return rows.map((r) => String(r.project_id));
+  }
+
+  private hydrateLocalWatch(row: Record<string, unknown>): StoredLocalWatch {
+    const watchId = String(row.id);
+    const items = parseJson<StoredLocalWatchItem[]>(row.items_json, []);
+    return {
+      watchId,
+      targetType: (String(row.target_type) as WatchTargetType) || "site",
+      targetKey: String(row.target_key),
+      accountPinned: Number(row.account_pinned) === 1,
+      projectIds: this.loadProjectIdsForWatch(watchId),
+      status: String(row.status) as WatchStatus,
+      items,
+      notes: row.notes === null ? null : String(row.notes),
+      stoppedAt: row.stopped_at === null ? null : String(row.stopped_at),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    };
+  }
+
+  getLocalWatchById(watchId: string): StoredLocalWatch | null {
+    const row = this.db
+      .prepare("SELECT * FROM local_watches WHERE id = ?")
+      .get(watchId) as Record<string, unknown> | undefined;
+    return row ? this.hydrateLocalWatch(row) : null;
+  }
+
+  getLocalWatchByHost(host: string): StoredLocalWatch | null {
+    const canonical = this.resolveCanonicalHost(host);
+    const row = this.db
+      .prepare("SELECT * FROM local_watches WHERE target_key = ?")
+      .get(canonical) as Record<string, unknown> | undefined;
+    return row ? this.hydrateLocalWatch(row) : null;
+  }
+
+  listLocalWatches(
+    options: { projectId?: string; includeStopped?: boolean } = {},
+  ): StoredLocalWatch[] {
+    const includeStopped = options.includeStopped === true;
+    const rows = options.projectId
+      ? (this.db
+          .prepare(
+            `SELECT w.* FROM local_watches w
+             JOIN local_project_watches pw ON pw.watch_id = w.id
+             WHERE pw.project_id = ? ${includeStopped ? "" : "AND w.status != 'stopped'"}
+             ORDER BY w.updated_at DESC, w.id DESC`,
+          )
+          .all(options.projectId) as Record<string, unknown>[])
+      : (this.db
+          .prepare(
+            `SELECT * FROM local_watches
+             ${includeStopped ? "" : "WHERE status != 'stopped'"}
+             ORDER BY updated_at DESC, id DESC`,
+          )
+          .all() as Record<string, unknown>[]);
+    return rows.map((row) => this.hydrateLocalWatch(row));
+  }
+
+  getLinkedProjectIdsForHost(host: string): {
+    projectIds: string[];
+    accountPinned: boolean;
+    hasWatch: boolean;
+  } {
+    const canonical = this.resolveCanonicalHost(host);
+    const watch = this.getLocalWatchByHost(canonical);
+    const projectIds = new Set<string>(watch?.status === "active" ? watch.projectIds : []);
+    const dispRows = this.db
+      .prepare(
+        `SELECT d.project_id FROM project_dispositions d
+         JOIN projects p ON p.id = d.project_id
+         WHERE d.host = ? AND p.status != 'archived'`,
+      )
+      .all(canonical) as Array<{ project_id: string }>;
+    for (const r of dispRows) {
+      projectIds.add(String(r.project_id));
+    }
+    return {
+      projectIds: [...projectIds],
+      accountPinned: watch ? watch.accountPinned : false,
+      hasWatch: Boolean(watch && watch.status !== "stopped"),
+    };
+  }
+
+  upsertLocalWatch(input: UpsertLocalWatchInput): UpsertLocalWatchResult {
+    const nowIso = input.nowIso ?? new Date().toISOString();
+    const canonical = this.resolveCanonicalHost(input.site);
+    const targetType: WatchTargetType = input.targetType ?? "site";
+
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const checkProjectIds = [
+        ...(input.linkProjectIds ?? []),
+        ...(input.unlinkProjectIds ?? []),
+      ];
+      for (const pid of checkProjectIds) {
+        const projRow = this.db
+          .prepare("SELECT id, status FROM projects WHERE id = ?")
+          .get(pid) as { id?: string; status?: string } | undefined;
+        if (!projRow?.id) {
+          this.db.exec("ROLLBACK");
+          return { ok: false, code: "PROJECT_NOT_FOUND", projectId: pid };
+        }
+        if (projRow.status === "frozen") {
+          this.db.exec("ROLLBACK");
+          return { ok: false, code: "PROJECT_FROZEN", projectId: pid };
+        }
+      }
+
+      const existingRow = (
+        input.watchId
+          ? this.db.prepare("SELECT * FROM local_watches WHERE id = ?").get(input.watchId)
+          : this.db.prepare("SELECT * FROM local_watches WHERE target_key = ?").get(canonical)
+      ) as Record<string, unknown> | undefined;
+
+      let watchId: string;
+      let accountPinned: boolean;
+      let status: WatchStatus;
+      let items: StoredLocalWatchItem[];
+      let notes: string | null;
+      let stoppedAt: string | null;
+      let createdAt: string;
+
+      if (existingRow) {
+        watchId = String(existingRow.id);
+        accountPinned = Number(existingRow.account_pinned) === 1;
+        status = String(existingRow.status) as WatchStatus;
+        items = parseJson<StoredLocalWatchItem[]>(existingRow.items_json, []);
+        notes = existingRow.notes === null ? null : String(existingRow.notes);
+        stoppedAt = existingRow.stopped_at === null ? null : String(existingRow.stopped_at);
+        createdAt = String(existingRow.created_at);
+      } else {
+        watchId = `lwatch_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
+        const hasLink = (input.linkProjectIds?.length ?? 0) > 0;
+        accountPinned = input.accountPinned ?? !hasLink;
+        status = input.action === "stop" ? "stopped" : "active";
+        items = [];
+        notes = input.notes ?? null;
+        stoppedAt = input.action === "stop" ? nowIso : null;
+        createdAt = nowIso;
+        this.db
+          .prepare(
+            `INSERT INTO local_watches (
+              id, target_type, target_key, account_pinned, status, items_json,
+              notes, stopped_at, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(
+            watchId,
+            targetType,
+            canonical,
+            accountPinned ? 1 : 0,
+            status,
+            JSON.stringify(items),
+            notes,
+            stoppedAt,
+            createdAt,
+            nowIso,
+          );
+      }
+
+      if (input.accountPinned !== undefined) {
+        accountPinned = input.accountPinned;
+      }
+      if (input.notes !== undefined) {
+        notes = input.notes;
+      }
+
+      const currentLinks = new Set(this.loadProjectIdsForWatch(watchId));
+      for (const pid of input.linkProjectIds ?? []) {
+        this.db
+          .prepare(
+            `INSERT OR IGNORE INTO local_project_watches (project_id, watch_id, created_at)
+             VALUES (?, ?, ?)`,
+          )
+          .run(pid, watchId, nowIso);
+        currentLinks.add(pid);
+      }
+
+      const unlinks = input.unlinkProjectIds ?? [];
+      if (unlinks.length > 0) {
+        const remainingAfterUnlink = [...currentLinks].filter((pid) => !unlinks.includes(pid));
+        const wasLinked = currentLinks.size > 0;
+        if (wasLinked && remainingAfterUnlink.length === 0 && !accountPinned) {
+          if (!input.onLastUnlink) {
+            this.db.exec("ROLLBACK");
+            return {
+              ok: false,
+              code: "WATCH_LAST_UNLINK_ACTION_REQUIRED",
+              watchId,
+              site: canonical,
+            };
+          }
+          if (input.onLastUnlink === "stop") {
+            status = "stopped";
+            stoppedAt = nowIso;
+          } else if (input.onLastUnlink === "keep_account_level") {
+            accountPinned = true;
+            status = "active";
+            stoppedAt = null;
+          }
+        }
+        const delStmt = this.db.prepare(
+          "DELETE FROM local_project_watches WHERE project_id = ? AND watch_id = ?",
+        );
+        for (const pid of unlinks) {
+          delStmt.run(pid, watchId);
+          currentLinks.delete(pid);
+        }
+      }
+
+      if (input.action === "stop") {
+        status = "stopped";
+        stoppedAt = nowIso;
+        items = items.map((item) => ({ ...item, status: "stopped" as WatchItemStatus }));
+      } else if (input.action === "resume") {
+        status = "active";
+        stoppedAt = null;
+        items = items.map((item) =>
+          item.status === "stopped" ? { ...item, status: "active" as WatchItemStatus } : item,
+        );
+      } else if (input.action === "upsert" && status === "stopped" && input.onLastUnlink !== "stop") {
+        status = "active";
+        stoppedAt = null;
+      }
+
+      if (input.items?.length) {
+        for (const patch of input.items) {
+          const pKey = canonicalParamsJson(patch.paramsJson);
+          const idx = items.findIndex(
+            (existing) =>
+              existing.itemKind === patch.itemKind &&
+              existing.question === patch.question &&
+              canonicalParamsJson(existing.paramsJson) === pKey,
+          );
+          if (idx >= 0) {
+            const prev = items[idx]!;
+            items[idx] = {
+              ...prev,
+              frequency: patch.frequency ?? prev.frequency,
+              accountPinned:
+                patch.accountPinned !== undefined ? patch.accountPinned : prev.accountPinned,
+              monthlyCreditCap:
+                patch.monthlyCreditCap !== undefined
+                  ? patch.monthlyCreditCap
+                  : prev.monthlyCreditCap,
+              status: patch.stop ? "stopped" : status === "stopped" ? "stopped" : "active",
+            };
+          } else {
+            items.push({
+              watchItemId: `lwitem_${randomUUID().replace(/-/g, "").slice(0, 18)}`,
+              itemKind: patch.itemKind,
+              question: patch.question,
+              paramsJson: patch.paramsJson && Object.keys(patch.paramsJson).length > 0 ? { ...patch.paramsJson } : null,
+              frequency: patch.frequency ?? "weekly",
+              accountPinned: patch.accountPinned ?? accountPinned,
+              monthlyCreditCap: patch.monthlyCreditCap ?? null,
+              status: patch.stop ? "stopped" : status === "stopped" ? "stopped" : "active",
+              pausedReason: null,
+              nextRunAt: null,
+              lastRunAt: null,
+            });
+          }
+        }
+      }
+
+      this.db
+        .prepare(
+          `UPDATE local_watches SET
+            account_pinned = ?,
+            status = ?,
+            items_json = ?,
+            notes = ?,
+            stopped_at = ?,
+            updated_at = ?
+           WHERE id = ?`,
+        )
+        .run(
+          accountPinned ? 1 : 0,
+          status,
+          JSON.stringify(items),
+          notes,
+          stoppedAt,
+          nowIso,
+          watchId,
+        );
+
+      const savedRow = this.db
+        .prepare("SELECT * FROM local_watches WHERE id = ?")
+        .get(watchId) as Record<string, unknown>;
+      const hydrated = this.hydrateLocalWatch(savedRow);
+      this.db.exec("COMMIT");
+      return { ok: true, watch: hydrated };
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  // ---- Local mute rules and feedback (persisted locally in SQLite meta) ----
+
+  listLocalMuteRules(projectId?: string): StoredLocalMuteRule[] {
+    const all = this.getMetaJson<StoredLocalMuteRule[]>("local_watch_mute_rules", []);
+    if (!projectId) return all;
+    return all.filter((r) => r.scope === "account" || r.projectId === projectId);
+  }
+
+  addLocalMuteRule(input: {
+    scope: "account" | "project";
+    projectId: string | null;
+    scopeJson: StoredLocalMuteScope;
+    nowIso?: string;
+  }): StoredLocalMuteRule {
+    const nowIso = input.nowIso ?? new Date().toISOString();
+    const hash = muteRuleHash({
+      host: input.scopeJson.host,
+      diffType: input.scopeJson.diff_type,
+      question: input.scopeJson.question,
+      minImpactScore: input.scopeJson.min_impact_score,
+    });
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const current = this.getMetaJson<StoredLocalMuteRule[]>("local_watch_mute_rules", []);
+      const existing = current.find(
+        (r) =>
+          r.scope === input.scope &&
+          r.projectId === input.projectId &&
+          r.ruleHash === hash,
+      );
+      if (existing) {
+        this.db.exec("COMMIT");
+        return existing;
+      }
+      const created: StoredLocalMuteRule = {
+        ruleId: `lmute_${randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        scope: input.scope,
+        projectId: input.projectId,
+        scopeJson: {
+          ...(input.scopeJson.host ? { host: this.resolveCanonicalHost(input.scopeJson.host) } : {}),
+          ...(input.scopeJson.diff_type ? { diff_type: input.scopeJson.diff_type } : {}),
+          ...(input.scopeJson.question ? { question: input.scopeJson.question } : {}),
+          ...(input.scopeJson.min_impact_score !== undefined
+            ? { min_impact_score: input.scopeJson.min_impact_score }
+            : {}),
+        },
+        ruleHash: hash,
+        createdAt: nowIso,
+      };
+      this.setMetaJson("local_watch_mute_rules", [...current, created]);
+      this.db.exec("COMMIT");
+      return created;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  removeLocalMuteRule(ruleId: string): boolean {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const current = this.getMetaJson<StoredLocalMuteRule[]>("local_watch_mute_rules", []);
+      const next = current.filter((r) => r.ruleId !== ruleId);
+      const removed = next.length !== current.length;
+      if (removed) {
+        this.setMetaJson("local_watch_mute_rules", next);
+      }
+      this.db.exec("COMMIT");
+      return removed;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  listLocalFeedback(projectId?: string): StoredLocalFeedback[] {
+    const all = this.getMetaJson<StoredLocalFeedback[]>("local_watch_feedback", []);
+    if (!projectId) return all;
+    return all.filter((f) => f.projectId === projectId || f.projectId === null);
+  }
+
+  addLocalFeedback(input: {
+    verdict: WatchFeedbackVerdict;
+    projectId: string | null;
+    targetType: WatchFeedbackTargetType;
+    targetId: string;
+    note?: string | null;
+    nowIso?: string;
+  }): StoredLocalFeedback {
+    const nowIso = input.nowIso ?? new Date().toISOString();
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const current = this.getMetaJson<StoredLocalFeedback[]>("local_watch_feedback", []);
+      const feedback: StoredLocalFeedback = {
+        feedbackId: `lfb_${randomUUID().replace(/-/g, "").slice(0, 16)}`,
+        verdict: input.verdict,
+        projectId: input.projectId,
+        targetType: input.targetType,
+        targetId: input.targetId,
+        note: input.note?.trim() || null,
+        createdAt: nowIso,
+      };
+      const deduped = current.filter(
+        (item) =>
+          !(
+            item.verdict === feedback.verdict &&
+            item.projectId === feedback.projectId &&
+            item.targetType === feedback.targetType &&
+            item.targetId === feedback.targetId
+          ),
+      );
+      this.setMetaJson("local_watch_feedback", [...deduped, feedback]);
+      this.db.exec("COMMIT");
+      return feedback;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+}
+
+function stableValueSignature(value: unknown, statement: string | null): string {
+  if (value !== null && value !== undefined) {
+    return `v:${stableSerialize(value)}`;
+  }
+  return `s:${(statement ?? "").trim()}`;
+}
+
+function stableSerialize(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableSerialize(item)).join(",")}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableSerialize(obj[k])}`).join(",")}}`;
+}
+
+function extractNumericMetric(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const obj = value as Record<string, unknown>;
+    if (typeof obj.low === "number" && Number.isFinite(obj.low)) return obj.low;
+    if (typeof obj.value === "number" && Number.isFinite(obj.value)) return obj.value;
+    if (typeof obj.count === "number" && Number.isFinite(obj.count)) return obj.count;
+  }
+  return null;
+}
+
+function formatPlanPrice(entry: Record<string, unknown>): string {
+  const price = typeof entry.price === "number" && Number.isFinite(entry.price) ? entry.price : null;
+  const currency = typeof entry.currency === "string" && entry.currency.trim() ? entry.currency.trim().toUpperCase() : "USD";
+  const period = typeof entry.period === "string" && entry.period.trim() ? `/${entry.period.trim()}` : "";
+  if (price === null) {
+    return typeof entry.limits === "string" && entry.limits.trim() ? entry.limits.trim() : "Custom";
+  }
+  const symbol = currency === "USD" ? "$" : currency === "EUR" ? "EUR " : `${currency} `;
+  return `${symbol}${price}${period}`;
+}
+
+function buildStructuredPricingDiff(
+  beforeVal: unknown,
+  afterVal: unknown,
+  host: string,
+): StoredStructuredPricingDiff | null {
+  if (!Array.isArray(beforeVal) || !Array.isArray(afterVal)) return null;
+  const toMap = (arr: unknown[]) => {
+    const map = new Map<string, Record<string, unknown>>();
+    for (const item of arr) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const rec = item as Record<string, unknown>;
+      const name = typeof rec.plan === "string" && rec.plan.trim() ? rec.plan.trim() : null;
+      if (name) map.set(name, rec);
+    }
+    return map;
+  };
+  const beforeMap = toMap(beforeVal);
+  const afterMap = toMap(afterVal);
+  if (beforeMap.size === 0 && afterMap.size === 0) return null;
+
+  const names = [...new Set([...beforeMap.keys(), ...afterMap.keys()])];
+  const rows: StoredStructuredPricingRow[] = [];
+  for (const plan of names) {
+    const b = beforeMap.get(plan);
+    const a = afterMap.get(plan);
+    const bText = b ? formatPlanPrice(b) : null;
+    const aText = a ? formatPlanPrice(a) : null;
+    let changeKind: StoredStructuredPricingRow["changeKind"] = "unchanged";
+    if (!b && a) changeKind = "added";
+    else if (b && !a) changeKind = "removed";
+    else if (b && a) {
+      const bp = typeof b.price === "number" ? b.price : null;
+      const ap = typeof a.price === "number" ? a.price : null;
+      if (bp !== null && ap !== null && bp !== ap) {
+        changeKind = ap > bp ? "increased" : "decreased";
+      } else if (bText !== aText) {
+        changeKind = "changed";
+      }
+    }
+    rows.push({ plan, before: bText, after: aText, changeKind });
+  }
+  return {
+    headline: `Pricing update detected during local re-run on ${host}`,
+    rows,
+  };
+}
+
+function classifyLocalDiff(
+  host: string,
+  question: string,
+  prevValue: unknown,
+  nextValue: unknown,
+  prevStatement: string | null,
+  nextStatement: string,
+): { diffType: string; summary: string; structuredDiff: StoredStructuredPricingDiff | null } {
+  if (question === "pricing.plans" || question.startsWith("pricing.")) {
+    const structuredDiff = buildStructuredPricingDiff(prevValue, nextValue, host);
+    const changedPlans = structuredDiff?.rows
+      .filter((r) => r.changeKind && r.changeKind !== "unchanged")
+      .map((r) => `${r.plan}: ${r.before ?? "none"} -> ${r.after ?? "removed"}`);
+    const summary =
+      changedPlans && changedPlans.length > 0
+        ? `Pricing changed on ${host} (${changedPlans.slice(0, 3).join("; ")})`
+        : `Pricing changed on ${host}: ${nextStatement}`;
+    return { diffType: "pricing_changed", summary, structuredDiff };
+  }
+
+  if (question === "traffic.visits") {
+    const prevNum = extractNumericMetric(prevValue);
+    const nextNum = extractNumericMetric(nextValue);
+    if (prevNum !== null && nextNum !== null) {
+      const diffType = nextNum > prevNum ? "traffic_surge" : nextNum < prevNum ? "traffic_drop" : "traffic_changed";
+      const verb = nextNum > prevNum ? "increased" : nextNum < prevNum ? "decreased" : "updated";
+      return {
+        diffType,
+        summary: `Monthly visits ${verb} on ${host} from ${prevNum.toLocaleString("en-US")} to ${nextNum.toLocaleString("en-US")}.`,
+        structuredDiff: null,
+      };
+    }
+  }
+
+  if (question.startsWith("sitemap.")) {
+    const prevNum = extractNumericMetric(prevValue);
+    const nextNum = extractNumericMetric(nextValue);
+    if (prevNum !== null && nextNum !== null && nextNum > prevNum) {
+      return {
+        diffType: "sitemap_surge",
+        summary: `Indexed sitemap pages grew on ${host} from ${prevNum.toLocaleString("en-US")} to ${nextNum.toLocaleString("en-US")}.`,
+        structuredDiff: null,
+      };
+    }
+  }
+
+  if (question === "admission.alive" && nextValue === false) {
+    return {
+      diffType: "site_down",
+      summary: `${host} became unreachable during local check.`,
+      structuredDiff: null,
+    };
+  }
+
+  return {
+    diffType: "research_updated",
+    summary: prevStatement
+      ? `${question} changed on ${host}: ${nextStatement}`
+      : `${question} updated on ${host}: ${nextStatement}`,
+    structuredDiff: null,
+  };
 }

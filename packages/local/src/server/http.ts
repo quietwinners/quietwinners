@@ -1,8 +1,11 @@
-// Localhost-only web viewer and optional local Streamable HTTP MCP server.
+// Hardened local/self-hosted HTTP dashboard, JSON API, report viewer, and Streamable HTTP MCP server.
 import { randomBytes } from "node:crypto";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { handleMcpMessage, type McpHeaderReader } from "@quietwinners/core";
+import { handleMcpMessage, type McpHeaderReader, type McpToolOutcome } from "@quietwinners/core";
 import type { ConnectionStatus } from "@quietwinners/renderer";
 import {
   escapeHtml,
@@ -17,22 +20,99 @@ import { DEFAULT_VIEWER_HOST, DEFAULT_VIEWER_PORT } from "../config.js";
 import type { LocalRuntime } from "../runtime.js";
 import { toDashboardData, toRendererTeardown, toSiteResearchData } from "../viewer/adapt.js";
 import {
-  checkLocalRequestSecurity,
+  applyByokProviderUpdate,
+  applyCloudSettingsUpdate,
+  buildBootstrapPayload,
+  buildPlaybookDetailPayload,
+  buildPlaybooksListPayload,
+  buildSettingsPayload,
+  buildSiteDetailPayload,
+  buildWatchlistPayload,
+  updateUiPreferences,
+  validateMutationSiteParam,
+} from "./dashboardApi.js";
+import {
+  checkMutationOrigin,
+  checkRequestSecurity,
+  constantTimeStringEqual,
+  createSessionCookieValue,
+  DEFAULT_LOGIN_RATE_LIMIT_MAX,
+  DEFAULT_LOGIN_RATE_LIMIT_WINDOW_MS,
+  DEFAULT_SESSION_TTL_SECONDS,
+  formatSessionSetCookieHeader,
+  IpRateLimiter,
   isLoopbackBindHost,
+  parseCookieHeader,
+  parsePublicOriginUrl,
   sanitizeExportFilename,
+  SESSION_COOKIE_NAME,
+  validateAuthToken,
   verifyBearerToken,
+  verifySessionCookieValue,
+  type ParsedPublicOrigin,
+  type ServerSecurityPolicy,
 } from "./security.js";
 
 const MAX_MCP_BODY_BYTES = 4 * 1024 * 1024;
+const MAX_API_BODY_BYTES = 512 * 1024;
+
 const VIEWER_CSP =
   `default-src 'none'; style-src 'unsafe-inline'; script-src ${STANDALONE_SCRIPT_CSP_HASH}; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+
+const SPA_CSP =
+  `default-src 'none'; style-src 'self' 'unsafe-inline'; script-src ${STANDALONE_SCRIPT_CSP_HASH} 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
+
+const STATIC_MIME_TYPES: Readonly<Record<string, string>> = {
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+const SPA_ROOT_ROUTES = new Set([
+  "/",
+  "/matrix",
+  "/brief",
+  "/sites",
+  "/library",
+  "/playbooks",
+  "/watchlist",
+  "/settings",
+]);
+
+const POST_ONLY_API_PATHS = new Set([
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/preferences",
+  "/api/watch-feedback",
+  "/api/settings/cloud",
+  "/api/settings/providers",
+]);
 
 export interface LocalHttpServerOptions {
   host?: string;
   port?: number;
   enableMcp?: boolean;
-  /** Optional bearer token for /mcp; randomly generated on startup when omitted. */
+  /** Optional bearer token for /mcp; randomly generated on startup in loopback mode when omitted. */
   mcpToken?: string;
+  /** Required (>= 32 chars) when binding to non-loopback; falls back to QUIETWINNERS_AUTH_TOKEN. */
+  authToken?: string;
+  /** Required (valid http:// or https:// origin) when binding to non-loopback; falls back to QUIETWINNERS_PUBLIC_URL. */
+  publicUrl?: string;
+  /** Optional environment variable source (defaults to process.env). */
+  env?: NodeJS.ProcessEnv;
+  /** Optional override for built web SPA directory; pass null to disable SPA and use SSR fallback. */
+  webDistDir?: string | null;
+  /** Optional login endpoint per-IP rate limit maximum attempts (defaults to 5). */
+  loginRateLimitMax?: number;
+  /** Optional login endpoint per-IP rate limit window in ms (defaults to 60000). */
+  loginRateLimitWindowMs?: number;
 }
 
 export interface StartedLocalHttpServer {
@@ -42,31 +122,71 @@ export interface StartedLocalHttpServer {
   url: string;
   mcpUrl: string | null;
   mcpToken: string | null;
+  mode: "loopback" | "remote";
   close(): Promise<void>;
 }
 
-function sendHtml(res: ServerResponse, status: number, html: string): void {
+function defaultWebDistDir(): string | null {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    resolve(here, "..", "..", "web-dist"),
+    resolve(here, "..", "..", "..", "web", "dist"),
+  ];
+  for (const dir of candidates) {
+    if (existsSync(join(dir, "index.html"))) {
+      return dir;
+    }
+  }
+  return null;
+}
+
+function escapeJsonForScriptTag(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+function sendHtml(res: ServerResponse, status: number, html: string, csp = VIEWER_CSP): void {
   res.writeHead(status, {
     "content-type": "text/html; charset=utf-8",
-    "content-security-policy": VIEWER_CSP,
+    "content-security-policy": csp,
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
     "referrer-policy": "no-referrer",
+    "cache-control": "no-store",
   });
   res.end(html);
 }
 
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
+function sendJson(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  extraHeaders: Record<string, string | string[]> = {},
+): void {
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
     "x-content-type-options": "nosniff",
     "cache-control": "no-store",
+    ...extraHeaders,
   });
   res.end(body === null ? "" : JSON.stringify(body));
 }
 
+function sendMethodNotAllowed(res: ServerResponse, allowed: string): void {
+  sendJson(
+    res,
+    405,
+    { error: `Method not allowed. Use ${allowed}.` },
+    { allow: allowed },
+  );
+}
+
 function readRequestBody(req: IncomingMessage, maxBytes: number): Promise<string> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolveBody, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
     req.on("data", (chunk: Buffer) => {
@@ -78,9 +198,34 @@ function readRequestBody(req: IncomingMessage, maxBytes: number): Promise<string
       }
       chunks.push(chunk);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("end", () => resolveBody(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
+}
+
+async function readJsonBody(
+  req: IncomingMessage,
+  maxBytes = MAX_API_BODY_BYTES,
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; status: number; error: string }> {
+  let raw: string;
+  try {
+    raw = await readRequestBody(req, maxBytes);
+  } catch (err) {
+    if (err instanceof Error && err.message === "BODY_TOO_LARGE") {
+      return { ok: false, status: 413, error: "Request body exceeds size limit." };
+    }
+    return { ok: false, status: 400, error: "Could not read request body." };
+  }
+  if (!raw.trim()) return { ok: true, data: {} };
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return { ok: false, status: 400, error: "Request body must be a JSON object." };
+    }
+    return { ok: true, data: parsed as Record<string, unknown> };
+  } catch {
+    return { ok: false, status: 400, error: "Malformed JSON request body." };
+  }
 }
 
 function headerReader(req: IncomingMessage): McpHeaderReader {
@@ -102,42 +247,205 @@ function connectionStatusOf(runtime: LocalRuntime): ConnectionStatus {
   };
 }
 
+function sendToolOutcomeAsHttpJson(res: ServerResponse, outcome: McpToolOutcome): void {
+  if (outcome.type === "ok") {
+    sendJson(res, 200, outcome.value);
+    return;
+  }
+  const status =
+    outcome.code === "INVALID_ARGUMENTS" || outcome.code === "WATCH_LOCAL_PROJECT_NOT_ALLOWED"
+      ? 400
+      : outcome.code === "PROJECT_NOT_FOUND" || outcome.code === "PLAYBOOK_NOT_FOUND"
+        ? 404
+        : outcome.code === "PROJECT_VERSION_CONFLICT"
+          ? 409
+          : outcome.code === "RATE_LIMITED"
+            ? 429
+            : outcome.code === "INSUFFICIENT_SCOPE"
+              ? 403
+              : 422;
+  sendJson(res, status, {
+    error: outcome.message ?? outcome.code,
+    code: outcome.code,
+    ...(outcome.data ? { data: outcome.data } : {}),
+  });
+}
+
+function serveStaticAsset(
+  res: ServerResponse,
+  webDistDir: string,
+  pathname: string,
+): boolean {
+  if (!pathname.startsWith("/assets/")) return false;
+  const assetsDir = join(webDistDir, "assets");
+  if (!existsSync(assetsDir)) return false;
+
+  const relName = pathname.slice("/assets/".length);
+  if (!relName || relName.includes("..") || relName.includes("\\") || relName.includes("\0")) {
+    return false;
+  }
+  const candidate = join(assetsDir, relName);
+  try {
+    const rootReal = realpathSync(assetsDir);
+    const fileReal = realpathSync(candidate);
+    const rel = relative(rootReal, fileReal);
+    if (!rel || rel.startsWith("..") || isAbsolute(rel)) return false;
+    const stat = lstatSync(fileReal);
+    if (!stat.isFile()) return false;
+    const ext = extname(fileReal).toLowerCase();
+    const contentType = STATIC_MIME_TYPES[ext] ?? "application/octet-stream";
+    const bytes = readFileSync(fileReal);
+    res.writeHead(200, {
+      "content-type": contentType,
+      "x-content-type-options": "nosniff",
+      "cache-control": "public, max-age=31536000, immutable",
+    });
+    res.end(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function startLocalHttpServer(
   runtime: LocalRuntime,
   options: LocalHttpServerOptions = {},
 ): Promise<StartedLocalHttpServer> {
+  const env = options.env ?? process.env;
   const host = options.host ?? DEFAULT_VIEWER_HOST;
   const requestedPort = options.port ?? DEFAULT_VIEWER_PORT;
   const enableMcp = options.enableMcp === true;
+  const loopback = isLoopbackBindHost(host);
+
+  let authToken: string | null = null;
+  let publicOrigin: ParsedPublicOrigin | null = null;
+
+  if (!loopback) {
+    const rawAuthToken = options.authToken ?? env.QUIETWINNERS_AUTH_TOKEN;
+    const rawPublicUrl = options.publicUrl ?? env.QUIETWINNERS_PUBLIC_URL;
+    authToken = validateAuthToken(rawAuthToken);
+    publicOrigin = parsePublicOriginUrl(rawPublicUrl);
+
+    const missing: string[] = [];
+    if (!authToken) {
+      missing.push("QUIETWINNERS_AUTH_TOKEN (at least 32 non-whitespace characters)");
+    }
+    if (!publicOrigin) {
+      missing.push(
+        "QUIETWINNERS_PUBLIC_URL (valid http:// or https:// origin with no path, query, or fragment)",
+      );
+    }
+    if (missing.length > 0) {
+      throw new Error(
+        `Refusing to bind local viewer to non-loopback address "${host}": non-loopback mode requires ${missing.join(" and ")}.`,
+      );
+    }
+  }
+
   const mcpToken = enableMcp
-    ? (options.mcpToken?.trim() || randomBytes(32).toString("hex"))
+    ? loopback
+      ? (options.mcpToken?.trim() || randomBytes(32).toString("hex"))
+      : (options.mcpToken?.trim() || authToken!)
     : null;
 
-  if (!isLoopbackBindHost(host)) {
-    throw new Error(
-      `Refusing to bind local viewer to non-loopback address "${host}". Use 127.0.0.1, localhost, or ::1.`,
-    );
-  }
+  const sessionSecret = runtime.siteResearch.getOrCreateSecret("http_session_hmac_secret");
+  const loginRateLimiter = new IpRateLimiter(
+    options.loginRateLimitMax ?? DEFAULT_LOGIN_RATE_LIMIT_MAX,
+    options.loginRateLimitWindowMs ?? DEFAULT_LOGIN_RATE_LIMIT_WINDOW_MS,
+  );
+
+  const resolvedWebDistDir =
+    options.webDistDir === undefined ? defaultWebDistDir() : options.webDistDir;
+  const spaTemplate =
+    resolvedWebDistDir && existsSync(join(resolvedWebDistDir, "index.html"))
+      ? readFileSync(join(resolvedWebDistDir, "index.html"), "utf8")
+      : null;
 
   let boundPort = requestedPort;
 
+  const currentPolicy = (): ServerSecurityPolicy => ({
+    mode: loopback ? "loopback" : "remote",
+    bindHost: host,
+    boundPort,
+    authToken,
+    publicOrigin,
+  });
+
+  const isAuthenticated = (req: IncomingMessage): boolean => {
+    if (loopback) return true;
+    if (!authToken) return false;
+    const authHeader =
+      typeof req.headers.authorization === "string" ? req.headers.authorization : undefined;
+    if (verifyBearerToken(authHeader, authToken)) return true;
+    const cookies = parseCookieHeader(
+      typeof req.headers.cookie === "string" ? req.headers.cookie : undefined,
+    );
+    return verifySessionCookieValue(cookies[SESSION_COOKIE_NAME], sessionSecret, authToken);
+  };
+
+  const renderSpaShell = (res: ServerResponse, status: number, authenticated: boolean): void => {
+    if (!spaTemplate) {
+      sendHtml(
+        res,
+        status,
+        renderDashboardHtml(
+          toDashboardData({
+            sites: runtime.siteResearch.listSites(),
+            teardowns: runtime.siteResearch.listTeardowns(),
+            connection: connectionStatusOf(runtime),
+          }),
+        ),
+        VIEWER_CSP,
+      );
+      return;
+    }
+
+    const initialState = authenticated
+      ? {
+          authRequired: !loopback,
+          authenticated: true,
+          sites: runtime.siteResearch.listSites().map((s) => s.host),
+        }
+      : {
+          authRequired: true,
+          authenticated: false,
+        };
+    const scriptTag = `<script id="qw-initial-state" type="application/json">${escapeJsonForScriptTag(initialState)}</script>`;
+    const html = spaTemplate.includes("</body>")
+      ? spaTemplate.replace("</body>", `${scriptTag}</body>`)
+      : `${spaTemplate}${scriptTag}`;
+    sendHtml(res, status, html, SPA_CSP);
+  };
+
   const server = createServer(async (req, res) => {
-    const sec = checkLocalRequestSecurity(req, boundPort);
+    const policy = currentPolicy();
+    const method = (req.method ?? "GET").toUpperCase();
+    const parsedUrl = new URL(
+      req.url ?? "/",
+      publicOrigin ? publicOrigin.origin : `http://127.0.0.1:${boundPort}`,
+    );
+    const pathname = parsedUrl.pathname;
+
+    const sec = checkRequestSecurity(req, policy, {
+      allowLoopbackHealthProbe: method === "GET" && pathname === "/health",
+    });
     if (!sec.ok) {
       sendJson(res, 403, { error: sec.reason });
       return;
     }
 
-    const method = (req.method ?? "GET").toUpperCase();
-    const parsedUrl = new URL(req.url ?? "/", `http://127.0.0.1:${boundPort}`);
-    const pathname = parsedUrl.pathname;
-
     try {
-      if (method === "GET" && pathname === "/health") {
-        sendJson(res, 200, { ok: true, mcp: enableMcp });
+      // 1. Minimal health check: strictly { "ok": true } with zero host/version/config leakage.
+      if (pathname === "/health") {
+        if (method !== "GET") {
+          sendMethodNotAllowed(res, "GET");
+          return;
+        }
+        sendJson(res, 200, { ok: true });
         return;
       }
 
+      // 2. Public static assets needed for the viewer and login screen.
       if (method === "GET" && pathname === "/styles.css") {
         res.writeHead(200, {
           "content-type": "text/css; charset=utf-8",
@@ -147,6 +455,15 @@ export async function startLocalHttpServer(
         return;
       }
 
+      if (method === "GET" && resolvedWebDistDir && pathname.startsWith("/assets/")) {
+        if (serveStaticAsset(res, resolvedWebDistDir, pathname)) {
+          return;
+        }
+        sendJson(res, 404, { error: "Asset not found" });
+        return;
+      }
+
+      // 3. Streamable HTTP MCP endpoint: POST only, constant-time Bearer token required.
       if (pathname === "/mcp") {
         if (!enableMcp || !mcpToken) {
           sendJson(res, 404, {
@@ -155,9 +472,7 @@ export async function startLocalHttpServer(
           return;
         }
         if (method !== "POST") {
-          sendJson(res, 405, {
-            error: "Method not allowed; send POST JSON-RPC requests to /mcp.",
-          });
+          sendMethodNotAllowed(res, "POST");
           return;
         }
         const authHeader =
@@ -170,7 +485,7 @@ export async function startLocalHttpServer(
           });
           res.end(
             JSON.stringify({
-              error: "Unauthorized: pass Authorization: Bearer <token> printed at startup.",
+              error: "Unauthorized: pass a valid Authorization: Bearer <token> header.",
             }),
           );
           return;
@@ -197,62 +512,356 @@ export async function startLocalHttpServer(
         return;
       }
 
-      if (method === "GET" && pathname === "/") {
-        const html = renderDashboardHtml(
-          toDashboardData({
-            sites: runtime.siteResearch.listSites(),
-            teardowns: runtime.siteResearch.listTeardowns(),
-            connection: connectionStatusOf(runtime),
-          }),
-        );
-        sendHtml(res, 200, html);
+      // 4. Auth status & session login/logout API endpoints.
+      if (pathname === "/api/auth/status") {
+        if (method !== "GET") {
+          sendMethodNotAllowed(res, "GET");
+          return;
+        }
+        sendJson(res, 200, {
+          authRequired: !loopback,
+          authenticated: isAuthenticated(req),
+          mode: policy.mode,
+        });
         return;
       }
 
-      const siteMatch = pathname.match(/^\/sites\/([^/]+)\/?$/);
-      if (method === "GET" && siteMatch?.[1]) {
-        let hostParam: string;
-        try {
-          hostParam = decodeURIComponent(siteMatch[1]).toLowerCase();
-        } catch {
-          sendHtml(
+      if (pathname === "/api/auth/login") {
+        if (method !== "POST") {
+          sendMethodNotAllowed(res, "POST");
+          return;
+        }
+        const originCheck = checkMutationOrigin(req, policy);
+        if (!originCheck.ok) {
+          sendJson(res, 403, { error: originCheck.reason });
+          return;
+        }
+        const clientIp = req.socket.remoteAddress ?? "unknown";
+        const rate = loginRateLimiter.checkAndConsume(clientIp);
+        if (!rate.allowed) {
+          sendJson(
             res,
-            400,
-            `<!doctype html><html><body><h1>Invalid site path</h1><p><a href="/">Back to dashboard</a></p></body></html>`,
+            429,
+            { error: "Too many login attempts. Try again later." },
+            { "retry-after": String(rate.retryAfterSeconds) },
           );
           return;
         }
-        const [findings, evidence] = await Promise.all([
-          runtime.siteResearch.getFindings(hostParam),
-          runtime.siteResearch.getEvidence(hostParam),
-        ]);
-        const plans = runtime.siteResearch.listPlans(hostParam);
-        const teardowns = runtime.siteResearch.listTeardowns(hostParam);
-        if (!findings.length && !evidence.length && !plans.length && !teardowns.length) {
-          sendHtml(
-            res,
-            404,
-            `<!doctype html><html><body><h1>Site not found</h1><p>No local site research records found for ${escapeHtml(hostParam)}.</p><p><a href="/">Back to dashboard</a></p></body></html>`,
-          );
+        if (loopback || !authToken) {
+          sendJson(res, 200, { ok: true, mode: "loopback" });
           return;
         }
-        const html = renderSiteResearchHtml(
-          toSiteResearchData({
-            host: hostParam,
-            registry: runtime.registry,
-            findings,
-            evidence,
-            plans,
-            teardowns,
-            connection: connectionStatusOf(runtime),
-          }),
-        );
-        sendHtml(res, 200, html);
+        const parsed = await readJsonBody(req, 16 * 1024);
+        if (!parsed.ok) {
+          sendJson(res, parsed.status, { error: parsed.error });
+          return;
+        }
+        const submitted = typeof parsed.data.token === "string" ? parsed.data.token.trim() : "";
+        if (!constantTimeStringEqual(submitted, authToken)) {
+          sendJson(res, 401, { error: "Invalid access token." });
+          return;
+        }
+        const cookieVal = createSessionCookieValue(sessionSecret, authToken);
+        const setCookie = formatSessionSetCookieHeader(cookieVal, {
+          isHttps: Boolean(publicOrigin?.isHttps),
+          maxAgeSeconds: DEFAULT_SESSION_TTL_SECONDS,
+        });
+        sendJson(res, 200, { ok: true }, { "set-cookie": setCookie });
         return;
       }
 
+      if (pathname === "/api/auth/logout") {
+        if (method !== "POST") {
+          sendMethodNotAllowed(res, "POST");
+          return;
+        }
+        const originCheck = checkMutationOrigin(req, policy);
+        if (!originCheck.ok) {
+          sendJson(res, 403, { error: originCheck.reason });
+          return;
+        }
+        const clearCookie = formatSessionSetCookieHeader("", {
+          isHttps: Boolean(publicOrigin?.isHttps),
+          maxAgeSeconds: 0,
+        });
+        sendJson(res, 200, { ok: true }, { "set-cookie": clearCookie });
+        return;
+      }
+
+      // 5. Protected JSON API routes backing the local web dashboard.
+      if (pathname.startsWith("/api/")) {
+        // Enforce POST-only BEFORE auth/origin checks so non-POST on mutation routes always yields 405.
+        const isPostOnlyRoute =
+          POST_ONLY_API_PATHS.has(pathname) ||
+          /^\/api\/projects\/[^/]+\/(update|dispositions|logs)$/.test(pathname) ||
+          /^\/api\/sites\/[^/]+\/(query|compare)$/.test(pathname);
+        if (isPostOnlyRoute && method !== "POST") {
+          sendMethodNotAllowed(res, "POST");
+          return;
+        }
+
+        const isDualMethodRoute = pathname === "/api/projects" || pathname === "/api/watchlist";
+        if (isDualMethodRoute && method !== "GET" && method !== "POST") {
+          sendMethodNotAllowed(res, "GET, POST");
+          return;
+        }
+
+        if (!isPostOnlyRoute && !isDualMethodRoute && method !== "GET") {
+          sendMethodNotAllowed(res, "GET");
+          return;
+        }
+
+        if (method === "POST") {
+          const originCheck = checkMutationOrigin(req, policy);
+          if (!originCheck.ok) {
+            sendJson(res, 403, { error: originCheck.reason });
+            return;
+          }
+        }
+
+        if (!isAuthenticated(req)) {
+          sendJson(res, 401, { error: "Authentication required." });
+          return;
+        }
+
+        // ---- GET routes ----
+        if (method === "GET" && pathname === "/api/bootstrap") {
+          const data = await buildBootstrapPayload(runtime, !loopback);
+          sendJson(res, 200, data);
+          return;
+        }
+
+        if (method === "GET" && pathname === "/api/projects") {
+          const out = await runtime.dispatch("get_my_projects", {
+            include_matrix: true,
+            logs_limit: 50,
+          });
+          sendToolOutcomeAsHttpJson(res, out);
+          return;
+        }
+
+        if (method === "GET" && pathname === "/api/sites") {
+          const bootstrap = await buildBootstrapPayload(runtime, !loopback);
+          sendJson(res, 200, {
+            sites: bootstrap.sites,
+            teardowns: bootstrap.teardowns,
+            referencesByHost: bootstrap.referencesByHost,
+          });
+          return;
+        }
+
+        const apiSiteMatch = pathname.match(/^\/api\/sites\/([^/]+)$/);
+        if (method === "GET" && apiSiteMatch?.[1]) {
+          let hostParam: string;
+          try {
+            hostParam = decodeURIComponent(apiSiteMatch[1]);
+          } catch {
+            sendJson(res, 400, { error: "Invalid site hostname" });
+            return;
+          }
+          const detail = await buildSiteDetailPayload(runtime, hostParam);
+          if (!detail) {
+            sendJson(res, 404, { error: "No local records found for this site." });
+            return;
+          }
+          sendJson(res, 200, detail);
+          return;
+        }
+
+        if (method === "GET" && pathname === "/api/playbooks") {
+          sendJson(res, 200, await buildPlaybooksListPayload(runtime));
+          return;
+        }
+
+        const apiPlaybookMatch = pathname.match(/^\/api\/playbooks\/([^/]+)$/);
+        if (method === "GET" && apiPlaybookMatch?.[1]) {
+          let pbId: string;
+          try {
+            pbId = decodeURIComponent(apiPlaybookMatch[1]);
+          } catch {
+            sendJson(res, 400, { error: "Invalid playbook ID" });
+            return;
+          }
+          const detail = await buildPlaybookDetailPayload(runtime, pbId);
+          if (!detail) {
+            sendJson(res, 404, { error: "Local playbook not found." });
+            return;
+          }
+          sendJson(res, 200, detail);
+          return;
+        }
+
+        if (method === "GET" && pathname === "/api/watchlist") {
+          const projectId = parsedUrl.searchParams.get("project_id") ?? undefined;
+          const includeArchived = parsedUrl.searchParams.get("include_archived") === "1";
+          const payload = await buildWatchlistPayload(runtime, { projectId, includeArchived });
+          sendJson(res, 200, payload);
+          return;
+        }
+
+        if (method === "GET" && pathname === "/api/settings") {
+          const payload = await buildSettingsPayload(runtime, env);
+          sendJson(res, 200, payload);
+          return;
+        }
+
+        // ---- POST mutation / query / settings routes ----
+        if (method === "POST") {
+          const parsed = await readJsonBody(req);
+          if (!parsed.ok) {
+            sendJson(res, parsed.status, { error: parsed.error });
+            return;
+          }
+          const body = parsed.data;
+
+          if (pathname === "/api/preferences") {
+            const nextPrefs = updateUiPreferences(runtime, body);
+            sendJson(res, 200, nextPrefs);
+            return;
+          }
+
+          if (pathname === "/api/projects") {
+            const { color, ...projectArgs } = body;
+            const out = await runtime.dispatch("save_my_project", {
+              ...projectArgs,
+              updated_via: "user_ui",
+            });
+            if (
+              out.type === "ok" &&
+              typeof color === "string" &&
+              /^#[0-9a-fA-F]{6}$/.test(color) &&
+              typeof out.value.project_id === "string"
+            ) {
+              const currentPrefs = updateUiPreferences(runtime, {});
+              updateUiPreferences(runtime, {
+                activeProjectId: out.value.project_id,
+                projectColors: {
+                  ...currentPrefs.projectColors,
+                  [out.value.project_id]: color,
+                },
+              });
+            }
+            sendToolOutcomeAsHttpJson(res, out);
+            return;
+          }
+
+          const projUpdateMatch = pathname.match(/^\/api\/projects\/([^/]+)\/update$/);
+          if (projUpdateMatch?.[1]) {
+            const projectId = decodeURIComponent(projUpdateMatch[1]);
+            const out = await runtime.dispatch("save_my_project", {
+              ...body,
+              project_id: projectId,
+              updated_via: "user_ui",
+            });
+            sendToolOutcomeAsHttpJson(res, out);
+            return;
+          }
+
+          const projDispMatch = pathname.match(/^\/api\/projects\/([^/]+)\/dispositions$/);
+          if (projDispMatch?.[1]) {
+            const projectId = decodeURIComponent(projDispMatch[1]);
+            const site = validateMutationSiteParam(body.site);
+            if (!site) {
+              sendJson(res, 400, { error: "Provide a valid public website domain." });
+              return;
+            }
+            const status = typeof body.status === "string" ? body.status : "core_rival";
+            const out = await runtime.dispatch("save_my_project", {
+              project_id: projectId,
+              dispositions: [
+                {
+                  site,
+                  status,
+                  ...(typeof body.reason === "string" && body.reason.trim()
+                    ? { reason: body.reason.trim() }
+                    : {}),
+                },
+              ],
+              updated_via: "user_ui",
+            });
+            sendToolOutcomeAsHttpJson(res, out);
+            return;
+          }
+
+          const projLogMatch = pathname.match(/^\/api\/projects\/([^/]+)\/logs$/);
+          if (projLogMatch?.[1]) {
+            const projectId = decodeURIComponent(projLogMatch[1]);
+            const out = await runtime.dispatch("save_my_project", {
+              project_id: projectId,
+              append_logs: [body],
+              updated_via: "user_ui",
+            });
+            sendToolOutcomeAsHttpJson(res, out);
+            return;
+          }
+
+          const siteQueryMatch = pathname.match(/^\/api\/sites\/([^/]+)\/query$/);
+          if (siteQueryMatch?.[1]) {
+            const hostParam = decodeURIComponent(siteQueryMatch[1]);
+            const out = await runtime.dispatch("query_site_data", {
+              host: hostParam,
+              questions: Array.isArray(body.questions) ? body.questions : [],
+              ...(typeof body.params === "object" && body.params !== null
+                ? { params: body.params }
+                : {}),
+              ...(typeof body.max_credits === "number" ? { max_credits: body.max_credits } : {}),
+            });
+            sendToolOutcomeAsHttpJson(res, out);
+            return;
+          }
+
+          const siteCompareMatch = pathname.match(/^\/api\/sites\/([^/]+)\/compare$/);
+          if (siteCompareMatch?.[1]) {
+            const hostParam = decodeURIComponent(siteCompareMatch[1]);
+            const diffs = runtime.siteResearch.recordLocalComparisonDiffs(hostParam);
+            sendJson(res, 200, { recordedDiffs: diffs.length, diffs });
+            return;
+          }
+
+          if (pathname === "/api/watchlist") {
+            const out = await runtime.dispatch("update_watchlist", body);
+            sendToolOutcomeAsHttpJson(res, out);
+            return;
+          }
+
+          if (pathname === "/api/watch-feedback") {
+            const out = await runtime.dispatch("record_watch_feedback", body);
+            sendToolOutcomeAsHttpJson(res, out);
+            return;
+          }
+
+          if (pathname === "/api/settings/cloud") {
+            const updated = await applyCloudSettingsUpdate(runtime, body, env);
+            if (!updated.ok) {
+              sendJson(res, updated.status, { error: updated.error });
+              return;
+            }
+            sendJson(res, 200, updated.settings);
+            return;
+          }
+
+          if (pathname === "/api/settings/providers") {
+            const updated = await applyByokProviderUpdate(runtime, body, env);
+            if (!updated.ok) {
+              sendJson(res, updated.status, { error: updated.error });
+              return;
+            }
+            sendJson(res, 200, updated.settings);
+            return;
+          }
+        }
+
+        sendJson(res, 404, { error: "API route not found." });
+        return;
+      }
+
+      // 6. Teardown report viewer and standalone offline HTML export (preserved intact).
       const exportMatch = pathname.match(/^\/teardowns\/([^/]+)\/export\/?$/);
       if (method === "GET" && exportMatch?.[1]) {
+        if (!isAuthenticated(req)) {
+          sendJson(res, 401, { error: "Authentication required." });
+          return;
+        }
         let id: string;
         try {
           id = decodeURIComponent(exportMatch[1]);
@@ -280,6 +889,10 @@ export async function startLocalHttpServer(
 
       const teardownMatch = pathname.match(/^\/teardowns\/([^/]+)\/?$/);
       if (method === "GET" && teardownMatch?.[1]) {
+        if (!isAuthenticated(req)) {
+          sendJson(res, 401, { error: "Authentication required." });
+          return;
+        }
         let id: string;
         try {
           id = decodeURIComponent(teardownMatch[1]);
@@ -311,6 +924,70 @@ export async function startLocalHttpServer(
         return;
       }
 
+      // 7. Site detail route: keep strict 404 escaping for unknown/malformed hosts, serve SPA for known sites.
+      const siteMatch = pathname.match(/^\/sites\/([^/]+)\/?$/);
+      if (method === "GET" && siteMatch?.[1]) {
+        const authed = isAuthenticated(req);
+        if (!authed) {
+          renderSpaShell(res, 200, false);
+          return;
+        }
+        let hostParam: string;
+        try {
+          hostParam = decodeURIComponent(siteMatch[1]).toLowerCase();
+        } catch {
+          sendHtml(
+            res,
+            400,
+            `<!doctype html><html><body><h1>Invalid site path</h1><p><a href="/">Back to dashboard</a></p></body></html>`,
+          );
+          return;
+        }
+        const [findings, evidence] = await Promise.all([
+          runtime.siteResearch.getFindings(hostParam),
+          runtime.siteResearch.getEvidence(hostParam),
+        ]);
+        const plans = runtime.siteResearch.listPlans(hostParam);
+        const teardowns = runtime.siteResearch.listTeardowns(hostParam);
+        const diffs = runtime.siteResearch.listSiteDiffs({ host: hostParam, includeArchived: true, limit: 1 });
+        const watch = runtime.siteResearch.getLocalWatchByHost(hostParam);
+        if (!findings.length && !evidence.length && !plans.length && !teardowns.length && !diffs.length && !watch) {
+          sendHtml(
+            res,
+            404,
+            `<!doctype html><html><body><h1>Site not found</h1><p>No local site research records found for ${escapeHtml(hostParam)}.</p><p><a href="/">Back to dashboard</a></p></body></html>`,
+          );
+          return;
+        }
+        if (spaTemplate) {
+          renderSpaShell(res, 200, true);
+          return;
+        }
+        const html = renderSiteResearchHtml(
+          toSiteResearchData({
+            host: hostParam,
+            registry: runtime.registry,
+            findings,
+            evidence,
+            plans,
+            teardowns,
+            connection: connectionStatusOf(runtime),
+          }),
+        );
+        sendHtml(res, 200, html);
+        return;
+      }
+
+      // 8. SPA routes (/, /matrix, /brief, /sites, /library, /playbooks[/id], /watchlist, /settings).
+      const cleanPath = pathname.replace(/\/+$/, "") || "/";
+      if (
+        method === "GET" &&
+        (SPA_ROOT_ROUTES.has(cleanPath) || /^\/playbooks\/[^/]+$/.test(cleanPath))
+      ) {
+        renderSpaShell(res, 200, isAuthenticated(req));
+        return;
+      }
+
       sendHtml(
         res,
         404,
@@ -323,7 +1000,7 @@ export async function startLocalHttpServer(
     }
   });
 
-  await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolveListen, reject) => {
     server.once("error", reject);
     server.listen(requestedPort, host, () => {
       server.off("error", reject);
@@ -331,12 +1008,12 @@ export async function startLocalHttpServer(
       if (addr && typeof addr === "object") {
         boundPort = addr.port;
       }
-      resolve();
+      resolveListen();
     });
   });
 
   const displayHost = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
-  const url = `http://${displayHost}:${boundPort}`;
+  const url = publicOrigin ? publicOrigin.origin : `http://${displayHost}:${boundPort}`;
   runtime.siteResearch.setViewerOrigin(url);
 
   return {
@@ -346,9 +1023,10 @@ export async function startLocalHttpServer(
     url,
     mcpUrl: enableMcp ? `${url}/mcp` : null,
     mcpToken,
+    mode: loopback ? "loopback" : "remote",
     close() {
-      return new Promise((resolve, reject) => {
-        server.close((err) => (err ? reject(err) : resolve()));
+      return new Promise((resolveClose, reject) => {
+        server.close((err) => (err ? reject(err) : resolveClose()));
       });
     },
   };

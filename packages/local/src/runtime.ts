@@ -2,9 +2,14 @@
 import {
   checkAnalyzableHost,
   createToolDispatcher,
+  decodeWatchCursor,
   defaultRegistry,
+  encodeWatchCursor,
   errorOutcome,
+  filterVisibleWatchUpdates,
+  isLocalProjectId,
   MCP_ERROR_CODES,
+  monthlyRunsForFrequency,
   nextStep,
   notice,
   okOutcome,
@@ -18,6 +23,12 @@ import {
   type Registry,
   type StoredProvidersConfig,
   type ToolDispatcher,
+  type WatchDiffSource,
+  type WatchFeedbackTargetType,
+  type WatchFeedbackVerdict,
+  type WatchFrequency,
+  type WatchItemKind,
+  type WatchMuteRule,
 } from "@quietwinners/core";
 
 import { LocalBillingPort } from "./billing/localBilling.js";
@@ -38,7 +49,14 @@ import {
 } from "./remote/client.js";
 import { LocalDataFetcher, type LocalDataFetcherOptions } from "./sources/freeSources.js";
 import { LocalPlaybookStore } from "./storage/localPlaybooks.js";
-import { SqliteSiteResearchStore } from "./storage/sqlite.js";
+import {
+  canonicalParamsJson,
+  SqliteSiteResearchStore,
+  type LocalWatchItemMutationInput,
+  type StoredLocalMuteRule,
+  type StoredLocalWatch,
+  type StoredSiteDiff,
+} from "./storage/sqlite.js";
 import { LocalQuoteVerifier } from "./verify/quoteVerifier.js";
 
 export interface LocalRuntimeOptions {
@@ -73,6 +91,7 @@ export interface LocalRuntime {
   providersConfigStore: ProviderConfigStore;
   registerProvider(provider: DataSourceProvider): void;
   listProviders(): Promise<DataSourceProvider[]>;
+  updateCloudCredentials(token: string | null, apiUrl?: string): void;
   ports: CorePorts;
   dispatch: ToolDispatcher;
   close(): void;
@@ -88,6 +107,138 @@ const ALLOWED_ITEM_ERROR_CODES = new Set<string>([
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+const LOCAL_DIFF_OFFLINE_NOTE =
+  "Local site_diffs are recorded only when local teardown or site research comparisons are re-run (no local background daemon). Connect Quiet Winners Cloud with `quietwinners login` for scheduled monitoring.";
+
+const LOCAL_WATCHLIST_OFFLINE_NOTE =
+  "Local watchlist is stored in SQLite with zero billing and no background polling daemon. Connect Quiet Winners Cloud with `quietwinners login` for scheduled monitoring.";
+
+function findLocalProjectIdInArgs(args: Record<string, unknown>): string | null {
+  if (typeof args.project_id === "string" && isLocalProjectId(args.project_id)) {
+    return args.project_id;
+  }
+  for (const key of ["link_project_ids", "unlink_project_ids"] as const) {
+    const list = args[key];
+    if (!Array.isArray(list)) continue;
+    for (const id of list) {
+      if (typeof id === "string" && isLocalProjectId(id)) return id;
+    }
+  }
+  return null;
+}
+
+function toCoreMuteRules(rules: readonly StoredLocalMuteRule[]): WatchMuteRule[] {
+  return rules.map((r) => ({
+    scope: r.scope,
+    projectId: r.projectId,
+    match: {
+      ...(r.scopeJson.host ? { host: r.scopeJson.host } : {}),
+      ...(r.scopeJson.diff_type ? { diffType: r.scopeJson.diff_type } : {}),
+      ...(r.scopeJson.question ? { question: r.scopeJson.question } : {}),
+      ...(r.scopeJson.min_impact_score !== undefined
+        ? { minImpactScore: r.scopeJson.min_impact_score }
+        : {}),
+    },
+  }));
+}
+
+interface ContractWatchUpdateItem {
+  id: string;
+  diff_source: WatchDiffSource;
+  diff_type: string;
+  host: string | null;
+  project_ids: string[];
+  account_level: boolean;
+  data_month: string | null;
+  summary: string;
+  variant_kind: "suspected_ab_test" | "regional_or_variant_pricing" | null;
+  question: string | null;
+  insight: Record<string, unknown> | null;
+  detail: Record<string, unknown> | null;
+  archived: boolean;
+  created_at: string;
+}
+
+function formatLocalDiffAsUpdateItem(
+  siteResearch: SqliteSiteResearchStore,
+  diff: StoredSiteDiff,
+): ContractWatchUpdateItem {
+  const linkInfo = siteResearch.getLinkedProjectIdsForHost(diff.host);
+  return {
+    id: diff.id,
+    diff_source: "site_diffs",
+    diff_type: diff.diffType,
+    host: diff.host,
+    project_ids: linkInfo.projectIds,
+    account_level: linkInfo.hasWatch ? linkInfo.accountPinned : true,
+    data_month: diff.dataMonth,
+    summary: diff.summary,
+    variant_kind: diff.variantKind,
+    question: diff.question,
+    insight: {
+      note: LOCAL_DIFF_OFFLINE_NOTE,
+    },
+    detail: diff.detail,
+    archived: diff.archivedAt !== null,
+    created_at: diff.createdAt,
+  };
+}
+
+function formatLocalWatchForContract(watch: StoredLocalWatch): Record<string, unknown> {
+  return {
+    watch_id: watch.watchId,
+    target_type: watch.targetType,
+    target_key: watch.targetKey,
+    account_pinned: watch.accountPinned,
+    project_ids: watch.projectIds,
+    status: watch.status,
+    stopped_at: watch.stoppedAt,
+    cooldown_until: null,
+    created_at: watch.createdAt,
+    updated_at: watch.updatedAt,
+  };
+}
+
+function formatLocalWatchItemsForContract(watch: StoredLocalWatch): Array<Record<string, unknown>> {
+  return watch.items.map((item) => ({
+    watch_item_id: item.watchItemId,
+    watch_id: watch.watchId,
+    site: watch.targetKey,
+    item_kind: item.itemKind,
+    question: item.question,
+    params_json: item.paramsJson,
+    frequency: item.frequency,
+    account_pinned: item.accountPinned,
+    project_ids: watch.projectIds,
+    monthly_credit_cap: item.monthlyCreditCap,
+    estimated_monthly_credits: 0,
+    status: item.status,
+    paused_reason: item.pausedReason,
+    next_run_at: item.nextRunAt,
+    last_run_at: item.lastRunAt,
+  }));
+}
+
+function extractStringRecord(raw: unknown): Record<string, string> | null {
+  if (!isRecord(raw)) return null;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === "string") out[k] = v;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+function isBeforeCursor(
+  item: { id: string; created_at: string },
+  cursor: { lastId: string; createdAt?: string },
+): boolean {
+  if (cursor.createdAt) {
+    if (item.created_at < cursor.createdAt) return true;
+    if (item.created_at > cursor.createdAt) return false;
+  }
+  return item.id < cursor.lastId;
 }
 
 function mapProviderErrorToMcpOutcome(outcome: {
@@ -543,7 +694,594 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       }
     }
 
-    return baseDispatch(name, args);
+    if (name === "get_watch_updates") {
+      const projectId = typeof args.project_id === "string" ? args.project_id.trim() : "";
+      const limit =
+        typeof args.limit === "number" && Number.isInteger(args.limit)
+          ? Math.max(1, Math.min(50, args.limit))
+          : 20;
+      const includeArchived = args.include_archived === true;
+      const rawCursor = typeof args.cursor === "string" ? args.cursor : null;
+      const decodedCursor = rawCursor ? decodeWatchCursor(rawCursor) : null;
+      if (rawCursor && !decodedCursor) {
+        return errorOutcome("INVALID_ARGUMENTS", {
+          fields: [{ path: "cursor", problem: "invalid watch updates cursor" }],
+        });
+      }
+
+      const loadLocalUpdateItems = async (filterProjectId: string | null) => {
+        if (filterProjectId) {
+          const localProj = await siteResearch.getProjectById(filterProjectId);
+          if (!localProj) {
+            return {
+              error: errorOutcome("PROJECT_NOT_FOUND", { project_id: filterProjectId }),
+            };
+          }
+        }
+        const diffs = siteResearch.listSiteDiffs({ includeArchived, limit: 500 });
+        const muteRules = toCoreMuteRules(siteResearch.listLocalMuteRules(filterProjectId ?? undefined));
+        const mapped = diffs.map((d) => formatLocalDiffAsUpdateItem(siteResearch, d));
+        const projectFiltered = filterProjectId
+          ? mapped.filter((item) => item.project_ids.includes(filterProjectId))
+          : mapped;
+        const visible = filterVisibleWatchUpdates(
+          projectFiltered.map((item) => ({
+            ...item,
+            diffType: item.diff_type,
+            projectIds: item.project_ids,
+            accountLevel: item.account_level,
+          })),
+          muteRules,
+          { projectId: filterProjectId },
+        ).map(
+          ({
+            diffType: _dt,
+            projectIds: _pids,
+            accountLevel: _al,
+            ...rest
+          }): ContractWatchUpdateItem => rest,
+        );
+        const cursorFiltered = decodedCursor
+          ? visible.filter((item) => isBeforeCursor(item, decodedCursor))
+          : visible;
+        return { items: cursorFiltered };
+      };
+
+      if (remote.isConnected()) {
+        // Strict ID prefix routing: local proj_ IDs never leave this machine.
+        if (projectId && isLocalProjectId(projectId)) {
+          const localOnly = await loadLocalUpdateItems(projectId);
+          if ("error" in localOnly && localOnly.error) return localOnly.error;
+          const allLocal = localOnly.items;
+          const page = allLocal.slice(0, limit);
+          const hasMore = allLocal.length > limit;
+          const tail = page[page.length - 1];
+          return okOutcome(
+            {
+              storage: "local",
+              items: page,
+              next_cursor:
+                hasMore && tail
+                  ? encodeWatchCursor({
+                      lastId: tail.id,
+                      createdAt: tail.created_at,
+                      source: tail.diff_source,
+                    })
+                  : null,
+            },
+            {
+              next: [nextStep("INSPECT_WATCHLIST")],
+            },
+          );
+        }
+
+        // Cloud UUID project_id routes directly to hosted cloud.
+        if (projectId) {
+          return remote.callTool("get_watch_updates", args);
+        }
+
+        // Account-wide summary: fetch hosted updates and merge local site_diffs.
+        const hostedRes = await remote.callTool("get_watch_updates", args);
+        if (hostedRes.type === "error") return hostedRes;
+        const hostedItems = Array.isArray(hostedRes.value.items)
+          ? (hostedRes.value.items as ContractWatchUpdateItem[])
+          : [];
+        const localLoaded = await loadLocalUpdateItems(null);
+        const localItems =
+          "items" in localLoaded && Array.isArray(localLoaded.items) ? localLoaded.items : [];
+        const seen = new Set<string>();
+        const merged: ContractWatchUpdateItem[] = [];
+        for (const item of [...hostedItems, ...localItems]) {
+          if (!item || typeof item.id !== "string" || seen.has(item.id)) continue;
+          seen.add(item.id);
+          merged.push(item);
+        }
+        merged.sort((a, b) => {
+          const tCmp = String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""));
+          return tCmp !== 0 ? tCmp : String(b.id).localeCompare(String(a.id));
+        });
+        const page = merged.slice(0, limit);
+        const hostedCursor =
+          typeof hostedRes.value.next_cursor === "string" ? hostedRes.value.next_cursor : null;
+        const overflowed = merged.length > limit;
+        const tail = page[page.length - 1];
+        const nextCursor =
+          hostedCursor ??
+          (overflowed && tail
+            ? encodeWatchCursor({
+                lastId: tail.id,
+                createdAt: tail.created_at,
+                source: tail.diff_source,
+              })
+            : null);
+        return okOutcome({
+          storage: "hosted",
+          items: page,
+          next_cursor: nextCursor,
+        });
+      }
+
+      // Offline local mode: read local site_diffs only and surface clear cloud monitoring hint.
+      const localRes = await loadLocalUpdateItems(projectId || null);
+      if ("error" in localRes && localRes.error) return localRes.error;
+      const page = localRes.items.slice(0, limit);
+      const hasMore = localRes.items.length > limit;
+      const tail = page[page.length - 1];
+      return okOutcome(
+        {
+          storage: "local",
+          items: page,
+          next_cursor:
+            hasMore && tail
+              ? encodeWatchCursor({
+                  lastId: tail.id,
+                  createdAt: tail.created_at,
+                  source: tail.diff_source,
+                })
+              : null,
+        },
+        {
+          next: [nextStep("CONNECT_ACCOUNT", undefined, LOCAL_DIFF_OFFLINE_NOTE)],
+        },
+      );
+    }
+
+    if (name === "get_watchlist") {
+      if (remote.isConnected()) {
+        const localProjectId = findLocalProjectIdInArgs(args);
+        if (localProjectId) {
+          return errorOutcome("WATCH_LOCAL_PROJECT_NOT_ALLOWED", {
+            project_id: localProjectId,
+          });
+        }
+        return remote.callTool("get_watchlist", args);
+      }
+
+      const projectId = typeof args.project_id === "string" ? args.project_id.trim() : "";
+      if (projectId) {
+        const proj = await siteResearch.getProjectById(projectId);
+        if (!proj) {
+          return errorOutcome("PROJECT_NOT_FOUND", { project_id: projectId });
+        }
+      }
+      const includeStopped = args.include_stopped === true;
+      const watches = siteResearch.listLocalWatches({
+        projectId: projectId || undefined,
+        includeStopped,
+      });
+      const allActive = siteResearch.listLocalWatches({ includeStopped: false });
+      const muteRules = siteResearch.listLocalMuteRules(projectId || undefined);
+
+      let previewCost: Record<string, unknown> | null = null;
+      if (isRecord(args.preview_cost)) {
+        const checked = checkAnalyzableHost(String(args.preview_cost.site ?? ""));
+        if (!checked.ok) {
+          return errorOutcome("INVALID_ARGUMENTS", {
+            fields: [{ path: "preview_cost.site", problem: "not a public website host name" }],
+          });
+        }
+        const canonical = siteResearch.resolveCanonicalHost(checked.site.host);
+        const existingWatch = siteResearch.getLocalWatchByHost(canonical);
+        const rawItems = Array.isArray(args.preview_cost.items) ? args.preview_cost.items : [];
+        const previewItems = rawItems
+          .filter((item): item is Record<string, unknown> => isRecord(item))
+          .map((item) => {
+            const itemKind = String(item.item_kind) as WatchItemKind;
+            const question = String(item.question);
+            const frequency = String(item.frequency) as WatchFrequency;
+            const paramsKey = canonicalParamsJson(extractStringRecord(item.params_json));
+            const alreadyShared = Boolean(
+              existingWatch &&
+                existingWatch.status === "active" &&
+                existingWatch.items.some(
+                  (ex) =>
+                    ex.status === "active" &&
+                    ex.itemKind === itemKind &&
+                    ex.question === question &&
+                    canonicalParamsJson(ex.paramsJson) === paramsKey,
+                ),
+            );
+            return {
+              item_kind: itemKind,
+              question,
+              frequency,
+              runs_per_month: monthlyRunsForFrequency(frequency),
+              estimated_monthly_credits: 0,
+              already_shared: alreadyShared,
+            };
+          });
+        previewCost = {
+          site: canonical,
+          estimated_monthly_credits: 0,
+          balance_credits: 0,
+          enough_balance: true,
+          items: previewItems,
+          confirm_token: null,
+          confirm_token_expires_at: null,
+        };
+      }
+
+      return okOutcome(
+        {
+          storage: "local",
+          limits: {
+            max_sites: 0,
+            active_sites: allActive.length,
+            cooldown_sites: 0,
+            cooldown_days: 0,
+            next_slot_available_at: null,
+          },
+          watches: watches.map(formatLocalWatchForContract),
+          watch_items: watches.flatMap(formatLocalWatchItemsForContract),
+          mute_rules: muteRules.map((r) => ({
+            rule_id: r.ruleId,
+            scope: r.scope,
+            project_id: r.projectId,
+            scope_json: r.scopeJson,
+            created_at: r.createdAt,
+          })),
+          monthly_usage: {
+            estimated_monthly_credits: 0,
+            spent_this_month_credits: 0,
+          },
+          preview_cost: previewCost,
+        },
+        {
+          next: [nextStep("CONNECT_ACCOUNT", undefined, LOCAL_WATCHLIST_OFFLINE_NOTE)],
+        },
+      );
+    }
+
+    if (name === "update_watchlist") {
+      if (remote.isConnected()) {
+        const localProjectId = findLocalProjectIdInArgs(args);
+        if (localProjectId) {
+          return errorOutcome("WATCH_LOCAL_PROJECT_NOT_ALLOWED", {
+            project_id: localProjectId,
+          });
+        }
+        return remote.callTool("update_watchlist", args);
+      }
+
+      const checked = checkAnalyzableHost(String(args.site ?? ""));
+      if (!checked.ok) {
+        return errorOutcome("INVALID_ARGUMENTS", {
+          fields: [
+            {
+              path: "site",
+              problem:
+                checked.problem === "shared_host"
+                  ? "sites on shared hosting subdomains are not supported"
+                  : "not a public website host name",
+            },
+          ],
+        });
+      }
+
+      const action = (
+        typeof args.action === "string" ? args.action : "upsert"
+      ) as "upsert" | "stop" | "resume";
+      const linkProjectIds = Array.isArray(args.link_project_ids)
+        ? args.link_project_ids.map(String)
+        : undefined;
+      const unlinkProjectIds = Array.isArray(args.unlink_project_ids)
+        ? args.unlink_project_ids.map(String)
+        : undefined;
+      const onLastUnlink =
+        args.on_last_unlink === "stop" || args.on_last_unlink === "keep_account_level"
+          ? args.on_last_unlink
+          : undefined;
+
+      const parsedItems: LocalWatchItemMutationInput[] = [];
+      if (Array.isArray(args.items)) {
+        const itemProblems: Array<{ path: string; problem: string }> = [];
+        args.items.forEach((raw, idx) => {
+          if (!isRecord(raw)) {
+            itemProblems.push({ path: `items[${idx}]`, problem: "must be an object" });
+            return;
+          }
+          const itemKind = String(raw.item_kind) as WatchItemKind;
+          const question = String(raw.question ?? "").trim();
+          if (itemKind === "question" && !registry.questions.has(question)) {
+            itemProblems.push({
+              path: `items[${idx}].question`,
+              problem: `unknown question id "${question}"`,
+            });
+            return;
+          }
+          if (!question) {
+            itemProblems.push({
+              path: `items[${idx}].question`,
+              problem: "must not be empty",
+            });
+            return;
+          }
+          parsedItems.push({
+            itemKind,
+            question,
+            paramsJson: extractStringRecord(raw.params_json),
+            frequency: typeof raw.frequency === "string" ? (raw.frequency as WatchFrequency) : undefined,
+            accountPinned:
+              typeof raw.account_pinned === "boolean" ? raw.account_pinned : undefined,
+            monthlyCreditCap:
+              typeof raw.monthly_credit_cap === "number" ? raw.monthly_credit_cap : undefined,
+            stop: raw.stop === true,
+          });
+        });
+        if (itemProblems.length > 0) {
+          return errorOutcome("INVALID_ARGUMENTS", { fields: itemProblems });
+        }
+      }
+
+      const res = siteResearch.upsertLocalWatch({
+        action,
+        targetType: "site",
+        site: checked.site.host,
+        watchId: typeof args.watch_id === "string" ? args.watch_id : undefined,
+        accountPinned:
+          typeof args.account_pinned === "boolean" ? args.account_pinned : undefined,
+        linkProjectIds,
+        unlinkProjectIds,
+        onLastUnlink,
+        items: parsedItems.length > 0 ? parsedItems : undefined,
+        nowIso: nowFn().toISOString(),
+      });
+
+      if (!res.ok) {
+        if (res.code === "PROJECT_NOT_FOUND") {
+          return errorOutcome("PROJECT_NOT_FOUND", { project_id: res.projectId });
+        }
+        if (res.code === "PROJECT_FROZEN") {
+          return errorOutcome("PROJECT_FROZEN", { project_id: res.projectId });
+        }
+        return errorOutcome("WATCH_LAST_UNLINK_ACTION_REQUIRED", {
+          watch_id: res.watchId,
+          site: res.site,
+        });
+      }
+
+      const w = res.watch;
+      return okOutcome(
+        {
+          storage: "local",
+          watch_id: w.watchId,
+          target_type: w.targetType,
+          site: w.targetKey,
+          watch_status: w.status,
+          account_pinned: w.accountPinned,
+          project_ids: w.projectIds,
+          watch_items: w.items.map((item) => ({
+            watch_item_id: item.watchItemId,
+            item_kind: item.itemKind,
+            question: item.question,
+            frequency: item.frequency,
+            account_pinned: item.accountPinned,
+            project_ids: w.projectIds,
+            monthly_credit_cap: item.monthlyCreditCap,
+            status: item.status,
+          })),
+          estimated_monthly_credits: 0,
+          cooldown_until: null,
+        },
+        {
+          next: [nextStep("CONNECT_ACCOUNT", undefined, LOCAL_WATCHLIST_OFFLINE_NOTE)],
+        },
+      );
+    }
+
+    if (name === "record_watch_feedback") {
+      if (remote.isConnected()) {
+        const localProjectId = findLocalProjectIdInArgs(args);
+        if (localProjectId) {
+          return errorOutcome("WATCH_LOCAL_PROJECT_NOT_ALLOWED", {
+            project_id: localProjectId,
+          });
+        }
+        return remote.callTool("record_watch_feedback", args);
+      }
+
+      const action = String(args.action ?? "") as "archive" | "mute" | "unmute" | "feedback";
+      const nowIso = nowFn().toISOString();
+
+      if (action === "archive") {
+        const diffId = typeof args.diff_id === "string" ? args.diff_id.trim() : "";
+        if (!diffId) {
+          return errorOutcome("INVALID_ARGUMENTS", {
+            fields: [{ path: "diff_id", problem: "required when action is archive" }],
+          });
+        }
+        const archived = args.archived !== false;
+        siteResearch.archiveSiteDiff(diffId, archived, nowIso);
+        return okOutcome({
+          storage: "local",
+          action: "archive",
+          recorded: true,
+          rule_id: null,
+          feedback_id: null,
+        });
+      }
+
+      if (action === "mute") {
+        const scope = args.scope === "account" || args.scope === "project" ? args.scope : null;
+        if (!scope) {
+          return errorOutcome("INVALID_ARGUMENTS", {
+            fields: [{ path: "scope", problem: "must be account or project when action is mute" }],
+          });
+        }
+        const projectId = typeof args.project_id === "string" ? args.project_id.trim() : null;
+        if (scope === "account" && projectId) {
+          return errorOutcome("INVALID_ARGUMENTS", {
+            fields: [{ path: "project_id", problem: "omit project_id when scope is account" }],
+          });
+        }
+        if (scope === "project") {
+          if (!projectId) {
+            return errorOutcome("INVALID_ARGUMENTS", {
+              fields: [{ path: "project_id", problem: "required when scope is project" }],
+            });
+          }
+          const proj = await siteResearch.getProjectById(projectId);
+          if (!proj) {
+            return errorOutcome("PROJECT_NOT_FOUND", { project_id: projectId });
+          }
+          if (proj.status === "frozen") {
+            return errorOutcome("PROJECT_FROZEN", { project_id: projectId });
+          }
+        }
+        if (!isRecord(args.scope_json) || Object.keys(args.scope_json).length === 0) {
+          return errorOutcome("INVALID_ARGUMENTS", {
+            fields: [{ path: "scope_json", problem: "provide at least one mute match field" }],
+          });
+        }
+        const scopeJson = args.scope_json;
+        const rule = siteResearch.addLocalMuteRule({
+          scope,
+          projectId: scope === "project" ? projectId : null,
+          scopeJson: {
+            ...(typeof scopeJson.host === "string" && scopeJson.host.trim()
+              ? { host: scopeJson.host.trim() }
+              : {}),
+            ...(typeof scopeJson.diff_type === "string" && scopeJson.diff_type.trim()
+              ? { diff_type: scopeJson.diff_type.trim() }
+              : {}),
+            ...(typeof scopeJson.question === "string" && scopeJson.question.trim()
+              ? { question: scopeJson.question.trim() }
+              : {}),
+            ...(typeof scopeJson.min_impact_score === "number" &&
+            Number.isFinite(scopeJson.min_impact_score)
+              ? { min_impact_score: scopeJson.min_impact_score }
+              : {}),
+          },
+          nowIso,
+        });
+        return okOutcome({
+          storage: "local",
+          action: "mute",
+          recorded: true,
+          rule_id: rule.ruleId,
+          feedback_id: null,
+        });
+      }
+
+      if (action === "unmute") {
+        const ruleId = typeof args.rule_id === "string" ? args.rule_id.trim() : "";
+        if (!ruleId) {
+          return errorOutcome("INVALID_ARGUMENTS", {
+            fields: [{ path: "rule_id", problem: "required when action is unmute" }],
+          });
+        }
+        siteResearch.removeLocalMuteRule(ruleId);
+        return okOutcome({
+          storage: "local",
+          action: "unmute",
+          recorded: true,
+          rule_id: ruleId,
+          feedback_id: null,
+        });
+      }
+
+      if (action === "feedback") {
+        const verdict =
+          args.verdict === "wrong_fact" ||
+          args.verdict === "useful" ||
+          args.verdict === "irrelevant"
+            ? (args.verdict as WatchFeedbackVerdict)
+            : null;
+        const targetType =
+          typeof args.target_type === "string"
+            ? (args.target_type as WatchFeedbackTargetType)
+            : null;
+        const targetId = typeof args.target_id === "string" ? args.target_id.trim() : "";
+        const projectId = typeof args.project_id === "string" ? args.project_id.trim() : null;
+        const problems: Array<{ path: string; problem: string }> = [];
+        if (!verdict) problems.push({ path: "verdict", problem: "required when action is feedback" });
+        if (!targetType) {
+          problems.push({ path: "target_type", problem: "required when action is feedback" });
+        }
+        if (!targetId) {
+          problems.push({ path: "target_id", problem: "required when action is feedback" });
+        }
+        if (verdict === "wrong_fact" && projectId) {
+          problems.push({
+            path: "project_id",
+            problem: "omit project_id when verdict is wrong_fact",
+          });
+        }
+        if ((verdict === "useful" || verdict === "irrelevant") && !projectId) {
+          problems.push({
+            path: "project_id",
+            problem: "required when verdict is useful or irrelevant",
+          });
+        }
+        if (problems.length > 0) {
+          return errorOutcome("INVALID_ARGUMENTS", { fields: problems });
+        }
+        if (projectId) {
+          const proj = await siteResearch.getProjectById(projectId);
+          if (!proj) {
+            return errorOutcome("PROJECT_NOT_FOUND", { project_id: projectId });
+          }
+          if (proj.status === "frozen") {
+            return errorOutcome("PROJECT_FROZEN", { project_id: projectId });
+          }
+        }
+        const fb = siteResearch.addLocalFeedback({
+          verdict: verdict!,
+          projectId: verdict === "wrong_fact" ? null : projectId,
+          targetType: targetType!,
+          targetId,
+          note: typeof args.note === "string" ? args.note : null,
+          nowIso,
+        });
+        return okOutcome({
+          storage: "local",
+          action: "feedback",
+          recorded: true,
+          rule_id: null,
+          feedback_id: fb.feedbackId,
+        });
+      }
+
+      return errorOutcome("INVALID_ARGUMENTS", {
+        fields: [{ path: "action", problem: "unsupported feedback action" }],
+      });
+    }
+
+    const baseOutcome = await baseDispatch(name, args);
+    if (
+      name === "save_teardown_report" &&
+      args.dry_run === false &&
+      baseOutcome.type === "ok" &&
+      baseOutcome.value.status === "saved" &&
+      baseOutcome.value.replayed !== true &&
+      typeof baseOutcome.value.teardown_id === "string"
+    ) {
+      const savedTeardown = siteResearch.getTeardownById(baseOutcome.value.teardown_id);
+      if (savedTeardown) {
+        siteResearch.recordLocalComparisonDiffs(savedTeardown.host, { now: nowFn() });
+      }
+    }
+    return baseOutcome;
   };
 
   return {
@@ -556,6 +1294,14 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     async listProviders() {
       const { providers } = await resolveProviders();
       return providers;
+    },
+    updateCloudCredentials(token: string | null, apiUrl?: string) {
+      const cleanToken = token && token.trim() ? token.trim() : null;
+      config.token = cleanToken;
+      if (apiUrl && apiUrl.trim()) {
+        config.apiUrl = apiUrl.trim().replace(/\/+$/, "");
+      }
+      remote.updateCredentials(cleanToken, config.apiUrl);
     },
     ports,
     dispatch,

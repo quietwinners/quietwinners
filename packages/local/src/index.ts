@@ -5,6 +5,7 @@ export * from "./net/safeFetch.js";
 export * from "./providers/index.js";
 export * from "./remote/client.js";
 export * from "./runtime.js";
+export * from "./server/dashboardApi.js";
 export * from "./server/http.js";
 export * from "./server/security.js";
 export * from "./server/stdio.js";

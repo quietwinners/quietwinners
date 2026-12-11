@@ -191,34 +191,36 @@ describe("SQLite PRAGMA user_version migrations and remote_tasks persistence", (
         assert.equal((await reopened.getProjectById("proj_legacy1"))?.name, "Legacy Project");
         assert.equal(reopened.getRemoteTask("task_migrated_1")?.host, "legacy.example");
 
-        // Forward migration to a synthetic v2 applies cleanly and rolls back on SQL failure.
-        const versionAfterV2 = runSqliteMigrations(reopened.db, [
+        // Forward migration to a synthetic next version applies cleanly and rolls back on SQL failure.
+        const nextVer = LATEST_SCHEMA_VERSION + 1;
+        const brokenVer = LATEST_SCHEMA_VERSION + 2;
+        const versionAfterNext = runSqliteMigrations(reopened.db, [
           ...SQLITE_MIGRATIONS,
           {
-            version: 2,
-            name: "test_forward_v2",
-            sql: "CREATE TABLE test_v2_marker (id TEXT PRIMARY KEY);",
+            version: nextVer,
+            name: "test_forward_next",
+            sql: "CREATE TABLE test_next_marker (id TEXT PRIMARY KEY);",
           },
         ]);
-        assert.equal(versionAfterV2, 2);
-        assert.equal(getSqliteUserVersion(reopened.db), 2);
+        assert.equal(versionAfterNext, nextVer);
+        assert.equal(getSqliteUserVersion(reopened.db), nextVer);
 
         assert.throws(() =>
           runSqliteMigrations(reopened.db, [
             ...SQLITE_MIGRATIONS,
             {
-              version: 2,
-              name: "test_forward_v2",
-              sql: "CREATE TABLE test_v2_marker (id TEXT PRIMARY KEY);",
+              version: nextVer,
+              name: "test_forward_next",
+              sql: "CREATE TABLE test_next_marker (id TEXT PRIMARY KEY);",
             },
             {
-              version: 3,
-              name: "broken_v3",
+              version: brokenVer,
+              name: "broken_migration",
               sql: "THIS IS INVALID SQL;",
             },
           ]),
         );
-        assert.equal(getSqliteUserVersion(reopened.db), 2);
+        assert.equal(getSqliteUserVersion(reopened.db), nextVer);
       } finally {
         reopened.close();
       }
@@ -1338,7 +1340,7 @@ describe("ProviderConfigStore permissions and CLI status secret redaction", () =
         },
       });
 
-      assert.ok(stdout.includes("schema v1"));
+      assert.ok(stdout.includes(`schema v${LATEST_SCHEMA_VERSION}`));
       assert.ok(stdout.includes("Quiet Winners Cloud: connected"));
       assert.ok(stdout.includes("similarweb: configured (providers.json)"));
       assert.ok(stdout.includes("ahrefs: disabled"));

@@ -1,0 +1,1063 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { describe, it } from "node:test";
+
+import { handleMcpMessage, validateToolResult } from "@quietwinners/core";
+import {
+  createLocalRuntime,
+  getSqliteUserVersion,
+  LATEST_SCHEMA_VERSION,
+  runSqliteMigrations,
+  SQLITE_MIGRATIONS,
+  SqliteSiteResearchStore,
+  startLocalHttpServer,
+} from "../dist/index.js";
+
+function mcpOkResponse(id, structuredContent) {
+  return new Response(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        structuredContent,
+        content: [{ type: "text", text: JSON.stringify(structuredContent) }],
+      },
+    }),
+    { status: 200, headers: { "content-type": "application/json" } },
+  );
+}
+
+async function callChecked(dispatch, name, args) {
+  const reply = await handleMcpMessage(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: args },
+    }),
+    dispatch,
+  );
+  assert.equal(reply.status, 200);
+  const res = reply.body.result;
+  assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
+  const problems = validateToolResult(name, res.structuredContent);
+  assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
+  return res.structuredContent;
+}
+
+async function callExpectError(dispatch, name, args, expectedCode) {
+  const reply = await handleMcpMessage(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: args },
+    }),
+    dispatch,
+  );
+  assert.equal(reply.status, 200);
+  const res = reply.body.result;
+  assert.equal(res.isError, true, `Expected error ${expectedCode} from ${name}`);
+  const err = JSON.parse(res.content[0].text).error;
+  assert.equal(err.code, expectedCode);
+  return err;
+}
+
+function rawHttpRequest(options, body = null) {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(options, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => {
+        resolve({
+          status: res.statusCode,
+          headers: res.headers,
+          text: Buffer.concat(chunks).toString("utf8"),
+        });
+      });
+    });
+    req.on("error", reject);
+    if (body !== null) {
+      req.write(typeof body === "string" ? body : JSON.stringify(body));
+    }
+    req.end();
+  });
+}
+
+describe("SQLite v2 graph tables, forward migration, and local diff comparisons", () => {
+  it("migrates a v1 database to v2 non-destructively preserving all v1 rows and remote_tasks", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-v2-"));
+    const dbPath = join(tmpDir, "quietwinners.db");
+    try {
+      // Create a genuine v1 database using only migration v1.
+      const v1Db = new DatabaseSync(dbPath);
+      const v1Only = SQLITE_MIGRATIONS.filter((m) => m.version === 1);
+      assert.equal(runSqliteMigrations(v1Db, v1Only), 1);
+      v1Db
+        .prepare("INSERT INTO meta (key, value) VALUES (?, ?)")
+        .run("billing_hmac_secret", "v1-secret-preserved");
+      v1Db
+        .prepare(
+          `INSERT INTO projects VALUES (
+            'proj_v1keep', 'V1 Project', 'v1.example', 'Preserved pitch', 'launched',
+            '["US"]', '["en"]', 'low', '["seo"]', '{}', '[]', 'active', 1,
+            '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', 'local_mcp'
+          )`,
+        )
+        .run();
+      v1Db
+        .prepare(
+          `INSERT INTO remote_tasks VALUES (
+            'task_v1_keep', 'query_site_data', 'v1.example', '["traffic.visits"]', '{}',
+            'pending', 15, NULL, '2026-12-11T09:00:00.000Z', '2026-12-11T09:00:00.000Z'
+          )`,
+        )
+        .run();
+      assert.equal(getSqliteUserVersion(v1Db), 1);
+      v1Db.close();
+
+      // Open with current store: migrates v1 -> v2 and creates the 5 empty graph/watch tables.
+      const store = new SqliteSiteResearchStore({ dbPath });
+      try {
+        assert.equal(LATEST_SCHEMA_VERSION, 2);
+        assert.equal(store.getSchemaVersion(), 2);
+        assert.equal(store.getOrCreateSecret("billing_hmac_secret"), "v1-secret-preserved");
+        assert.equal((await store.getProjectById("proj_v1keep"))?.name, "V1 Project");
+        assert.equal(store.getRemoteTask("task_v1_keep")?.host, "v1.example");
+
+        const tables = store.db
+          .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+          .all()
+          .map((r) => String(r.name));
+        for (const t of [
+          "site_observations",
+          "site_diffs",
+          "site_aliases",
+          "local_watches",
+          "local_project_watches",
+        ]) {
+          assert.ok(tables.includes(t), `Expected v2 table ${t} to exist`);
+          const count = store.db.prepare(`SELECT COUNT(*) AS cnt FROM ${t}`).get().cnt;
+          assert.equal(Number(count), 0, `Table ${t} must be empty after fresh migration`);
+        }
+
+        // Verify site_aliases canonical resolution.
+        store.upsertSiteAlias("app.acme.example", "acme.example", "subdomain_alias");
+        assert.equal(store.resolveCanonicalHost("app.acme.example"), "acme.example");
+        assert.equal(store.listSiteAliases("acme.example").length, 1);
+
+        // Verify local comparison diff recording writes clean site_diffs only on change.
+        await store.writeFinding("acme.example", {
+          layer: "private",
+          findingId: "d-pricing-plans",
+          question: "pricing.plans",
+          param: null,
+          level: "quick",
+          status: "supported",
+          state: "valid",
+          claimType: "verified",
+          value: [
+            { plan: "Free", price: 0, currency: "USD", period: "month" },
+            { plan: "Pro", price: 29, currency: "USD", period: "month" },
+          ],
+          statement: "Free $0/mo and Pro $29/mo.",
+          subItems: null,
+          extra: null,
+          evidenceNos: ["e1"],
+          source: "local",
+          planId: null,
+          assignmentId: null,
+          asOf: "2026-11-15",
+          registryVersion: "1.4.0",
+        });
+
+        // First comparison establishes baseline observation only (0 diffs).
+        const firstDiffs = store.recordLocalComparisonDiffs("acme.example", {
+          now: new Date("2026-11-15T12:00:00.000Z"),
+        });
+        assert.equal(firstDiffs.length, 0);
+        assert.equal(store.listSiteObservations("acme.example").length, 1);
+
+        // Re-run with updated pricing -> records structured pricing_changed diff.
+        await store.writeFinding("acme.example", {
+          layer: "private",
+          findingId: "d-pricing-plans",
+          question: "pricing.plans",
+          param: null,
+          level: "quick",
+          status: "supported",
+          state: "valid",
+          claimType: "verified",
+          value: [{ plan: "Pro", price: 49, currency: "USD", period: "month" }],
+          statement: "Pro increased to $49/mo and Free tier removed.",
+          subItems: null,
+          extra: null,
+          evidenceNos: ["e2"],
+          source: "local",
+          planId: null,
+          assignmentId: null,
+          asOf: "2026-12-11",
+          registryVersion: "1.4.0",
+        });
+        const secondDiffs = store.recordLocalComparisonDiffs("acme.example", {
+          now: new Date("2026-12-11T12:00:00.000Z"),
+        });
+        assert.equal(secondDiffs.length, 1);
+        assert.equal(secondDiffs[0].diffType, "pricing_changed");
+        assert.equal(secondDiffs[0].dataMonth, "2026-12");
+        assert.ok(secondDiffs[0].structuredDiff);
+        assert.equal(secondDiffs[0].structuredDiff.rows.length, 2);
+
+        // Running comparison again without further changes is idempotent (0 new diffs).
+        const thirdDiffs = store.recordLocalComparisonDiffs("acme.example", {
+          now: new Date("2026-12-11T13:00:00.000Z"),
+        });
+        assert.equal(thirdDiffs.length, 0);
+      } finally {
+        store.close();
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Offline vs connected cloud watch boundaries for 1.4.0 tools", () => {
+  it("supports full offline watchlist, on_last_unlink, mute/archive/feedback, and local diffs without billing", async () => {
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      token: null,
+      now: () => new Date("2026-12-11T10:00:00.000Z"),
+    });
+    try {
+      const p1 = await callChecked(rt.dispatch, "save_my_project", {
+        name: "Analytics App",
+        my_domain: "myanalytics.example",
+      });
+      const p2 = await callChecked(rt.dispatch, "save_my_project", {
+        name: "Forms App",
+      });
+
+      // Upsert local watch linked to p1.
+      const w1 = await callChecked(rt.dispatch, "update_watchlist", {
+        action: "upsert",
+        site: "https://rival.example/pricing",
+        link_project_ids: [p1.project_id],
+        items: [{ item_kind: "page_check", question: "pricing", frequency: "weekly" }],
+      });
+      assert.equal(w1.storage, "local");
+      assert.equal(w1.site, "rival.example");
+      assert.equal(w1.estimated_monthly_credits, 0);
+      assert.deepEqual(w1.project_ids, [p1.project_id]);
+      assert.equal(w1.account_pinned, false);
+
+      // Incrementally link p2 without removing p1.
+      const w2 = await callChecked(rt.dispatch, "update_watchlist", {
+        action: "upsert",
+        site: "rival.example",
+        link_project_ids: [p2.project_id],
+      });
+      assert.deepEqual([...w2.project_ids].sort(), [p1.project_id, p2.project_id].sort());
+
+      // Unlink p1 while p2 remains linked (no on_last_unlink needed).
+      const w3 = await callChecked(rt.dispatch, "update_watchlist", {
+        action: "upsert",
+        site: "rival.example",
+        unlink_project_ids: [p1.project_id],
+      });
+      assert.deepEqual(w3.project_ids, [p2.project_id]);
+      assert.equal(w3.watch_status, "active");
+
+      // Unlinking the last linked project without on_last_unlink returns WATCH_LAST_UNLINK_ACTION_REQUIRED.
+      const lastErr = await callExpectError(
+        rt.dispatch,
+        "update_watchlist",
+        {
+          action: "upsert",
+          site: "rival.example",
+          unlink_project_ids: [p2.project_id],
+        },
+        "WATCH_LAST_UNLINK_ACTION_REQUIRED",
+      );
+      assert.equal(lastErr.data.site, "rival.example");
+
+      // Explicit on_last_unlink: "keep_account_level" converts to account_pinned.
+      const wPinned = await callChecked(rt.dispatch, "update_watchlist", {
+        action: "upsert",
+        site: "rival.example",
+        unlink_project_ids: [p2.project_id],
+        on_last_unlink: "keep_account_level",
+      });
+      assert.equal(wPinned.account_pinned, true);
+      assert.deepEqual(wPinned.project_ids, []);
+      assert.equal(wPinned.watch_status, "active");
+
+      // Re-link p1 for update filtering and verify get_watchlist + zero-credit preview_cost.
+      await callChecked(rt.dispatch, "update_watchlist", {
+        action: "upsert",
+        site: "rival.example",
+        link_project_ids: [p1.project_id],
+      });
+      const listOut = await callChecked(rt.dispatch, "get_watchlist", {
+        preview_cost: {
+          target_type: "site",
+          site: "rival.example",
+          items: [{ item_kind: "page_check", question: "pricing", frequency: "weekly" }],
+        },
+      });
+      assert.equal(listOut.storage, "local");
+      assert.equal(listOut.watches.length, 1);
+      assert.equal(listOut.preview_cost.estimated_monthly_credits, 0);
+      assert.equal(listOut.preview_cost.items[0].already_shared, true);
+      assert.equal(listOut.preview_cost.items[0].runs_per_month, 4);
+
+      // Record local diffs and verify get_watch_updates + archive + mute + feedback.
+      const d1 = rt.siteResearch.recordSiteDiff({
+        host: "rival.example",
+        diffType: "pricing_changed",
+        question: "pricing.plans",
+        dataMonth: "2026-12",
+        summary: "Pro tier changed from $29 to $49.",
+        createdAt: "2026-12-11T10:00:00.000Z",
+      });
+      const d2 = rt.siteResearch.recordSiteDiff({
+        host: "rival.example",
+        diffType: "traffic_surge",
+        question: "traffic.visits",
+        dataMonth: "2026-12",
+        summary: "Traffic jumped from 50k to 120k.",
+        createdAt: "2026-12-11T10:05:00.000Z",
+      });
+
+      const updates1 = await callChecked(rt.dispatch, "get_watch_updates", { limit: 1 });
+      assert.equal(updates1.storage, "local");
+      assert.equal(updates1.items.length, 1);
+      assert.equal(updates1.items[0].id, d2.id);
+      assert.ok(updates1.next_cursor);
+      assert.ok(updates1.next.some((n) => n.hint === "CONNECT_ACCOUNT"));
+
+      const updatesPage2 = await callChecked(rt.dispatch, "get_watch_updates", {
+        limit: 5,
+        cursor: updates1.next_cursor,
+      });
+      assert.equal(updatesPage2.items.length, 1);
+      assert.equal(updatesPage2.items[0].id, d1.id);
+      assert.equal(updatesPage2.next_cursor, null);
+
+      // Archive d2 locally.
+      const archOut = await callChecked(rt.dispatch, "record_watch_feedback", {
+        action: "archive",
+        diff_source: "site_diffs",
+        diff_id: d2.id,
+        archived: true,
+      });
+      assert.equal(archOut.storage, "local");
+      assert.equal(archOut.recorded, true);
+
+      const afterArchive = await callChecked(rt.dispatch, "get_watch_updates", {});
+      assert.deepEqual(
+        afterArchive.items.map((i) => i.id),
+        [d1.id],
+      );
+
+      // Account-level mute hides pricing_changed across views.
+      const muteOut = await callChecked(rt.dispatch, "record_watch_feedback", {
+        action: "mute",
+        scope: "account",
+        scope_json: { host: "rival.example", diff_type: "pricing_changed" },
+      });
+      assert.ok(muteOut.rule_id);
+      const afterMute = await callChecked(rt.dispatch, "get_watch_updates", {});
+      assert.equal(afterMute.items.length, 0);
+
+      // Unmute restores visibility.
+      await callChecked(rt.dispatch, "record_watch_feedback", {
+        action: "unmute",
+        rule_id: muteOut.rule_id,
+      });
+      const afterUnmute = await callChecked(rt.dispatch, "get_watch_updates", {});
+      assert.equal(afterUnmute.items.length, 1);
+
+      // Feedback validation: wrong_fact rejects project_id; useful requires project_id.
+      await callExpectError(
+        rt.dispatch,
+        "record_watch_feedback",
+        {
+          action: "feedback",
+          verdict: "wrong_fact",
+          project_id: p1.project_id,
+          target_type: "site_diff",
+          target_id: d1.id,
+        },
+        "INVALID_ARGUMENTS",
+      );
+      const fb = await callChecked(rt.dispatch, "record_watch_feedback", {
+        action: "feedback",
+        verdict: "useful",
+        project_id: p1.project_id,
+        target_type: "site_diff",
+        target_id: d1.id,
+        note: "Confirmed pricing hike.",
+      });
+      assert.ok(fb.feedback_id);
+    } finally {
+      rt.close();
+    }
+  });
+
+  it("enforces strict ID prefix routing and WATCH_LOCAL_PROJECT_NOT_ALLOWED in connected mode", async () => {
+    const hostedCalls = [];
+    const cloudProjectUuid = "01950000-0000-7000-8000-000000000042";
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "tok-connected-watch",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      remoteFetchImpl: async (_url, init) => {
+        const req = JSON.parse(String(init?.body ?? "{}"));
+        hostedCalls.push({ name: req.params.name, args: req.params.arguments });
+        if (req.params.name === "get_watch_updates") {
+          return mcpOkResponse(req.id, {
+            storage: "hosted",
+            items: [
+              {
+                id: "01950000-0000-7000-8000-000000000099",
+                diff_source: "site_diffs",
+                diff_type: "traffic_surge",
+                host: "cloudsite.example",
+                project_ids: [cloudProjectUuid],
+                account_level: false,
+                data_month: "2026-12",
+                summary: "Hosted cloud diff",
+                created_at: "2026-12-11T12:00:00.000Z",
+              },
+            ],
+            next_cursor: null,
+          });
+        }
+        if (req.params.name === "get_watchlist") {
+          return mcpOkResponse(req.id, {
+            storage: "hosted",
+            limits: { max_sites: 10, active_sites: 1, cooldown_sites: 0, cooldown_days: 7 },
+            watches: [],
+            watch_items: [],
+            mute_rules: [],
+            monthly_usage: { estimated_monthly_credits: 4, spent_this_month_credits: 2 },
+            preview_cost: null,
+          });
+        }
+        return mcpOkResponse(req.id, {
+          storage: "hosted",
+          action: "feedback",
+          recorded: true,
+          rule_id: null,
+          feedback_id: "fb_cloud_1",
+        });
+      },
+    });
+
+    try {
+      const localProj = await callChecked(rt.dispatch, "save_my_project", {
+        name: "Local Only Project",
+      });
+      rt.siteResearch.upsertLocalWatch({
+        action: "upsert",
+        site: "localsite.example",
+        linkProjectIds: [localProj.project_id],
+      });
+      const localDiff = rt.siteResearch.recordSiteDiff({
+        host: "localsite.example",
+        diffType: "pricing_changed",
+        question: "pricing.plans",
+        dataMonth: "2026-12",
+        summary: "Local teardown comparison diff",
+        createdAt: "2026-12-11T11:00:00.000Z",
+      });
+
+      // 1. Connected get_watch_updates with local proj_ stays 100% local (0 cloud calls!).
+      const localOnlyUpdates = await callChecked(rt.dispatch, "get_watch_updates", {
+        project_id: localProj.project_id,
+      });
+      assert.equal(localOnlyUpdates.storage, "local");
+      assert.equal(localOnlyUpdates.items.length, 1);
+      assert.equal(localOnlyUpdates.items[0].id, localDiff.id);
+      assert.equal(hostedCalls.length, 0, "Local proj_ must never be sent to cloud");
+
+      // 2. Connected get_watch_updates with cloud UUID routes to cloud only.
+      const cloudOnlyUpdates = await callChecked(rt.dispatch, "get_watch_updates", {
+        project_id: cloudProjectUuid,
+      });
+      assert.equal(cloudOnlyUpdates.storage, "hosted");
+      assert.equal(cloudOnlyUpdates.items.length, 1);
+      assert.equal(cloudOnlyUpdates.items[0].host, "cloudsite.example");
+      assert.equal(hostedCalls.length, 1);
+
+      // 3. Connected get_watch_updates without project_id merges hosted + local site_diffs.
+      const merged = await callChecked(rt.dispatch, "get_watch_updates", {});
+      assert.equal(merged.storage, "hosted");
+      assert.equal(merged.items.length, 2);
+      assert.deepEqual(
+        merged.items.map((i) => i.host),
+        ["cloudsite.example", "localsite.example"],
+      );
+      assert.equal(hostedCalls.length, 2);
+
+      // 4. Connected update_watchlist rejects proj_ in link_project_ids, unlink_project_ids, and raw project_id.
+      const callsBefore = hostedCalls.length;
+      await callExpectError(
+        rt.dispatch,
+        "update_watchlist",
+        { action: "upsert", site: "example.com", link_project_ids: [localProj.project_id] },
+        "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
+      );
+      await callExpectError(
+        rt.dispatch,
+        "update_watchlist",
+        { action: "upsert", site: "example.com", unlink_project_ids: [localProj.project_id] },
+        "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
+      );
+      const rawProjErr = await rt.dispatch("update_watchlist", {
+        action: "upsert",
+        site: "example.com",
+        project_id: localProj.project_id,
+      });
+      assert.equal(rawProjErr.type, "error");
+      assert.equal(rawProjErr.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
+
+      // 5. Connected record_watch_feedback & get_watchlist reject local proj_ with WATCH_LOCAL_PROJECT_NOT_ALLOWED.
+      await callExpectError(
+        rt.dispatch,
+        "record_watch_feedback",
+        {
+          action: "mute",
+          scope: "project",
+          project_id: localProj.project_id,
+          scope_json: { host: "example.com" },
+        },
+        "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
+      );
+      await callExpectError(
+        rt.dispatch,
+        "get_watchlist",
+        { project_id: localProj.project_id },
+        "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
+      );
+      assert.equal(hostedCalls.length, callsBefore, "Rejected proj_ calls must never touch cloud");
+
+      // 6. Valid cloud UUID calls forward cleanly.
+      const cloudWl = await callChecked(rt.dispatch, "get_watchlist", {
+        project_id: cloudProjectUuid,
+      });
+      assert.equal(cloudWl.storage, "hosted");
+      const cloudFb = await callChecked(rt.dispatch, "record_watch_feedback", {
+        action: "feedback",
+        verdict: "useful",
+        project_id: cloudProjectUuid,
+        target_type: "site_diff",
+        target_id: "01950000-0000-7000-8000-000000000099",
+      });
+      assert.equal(cloudFb.storage, "hosted");
+    } finally {
+      rt.close();
+    }
+  });
+});
+
+describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP security", () => {
+  it("enforces strict /health payload, POST+Origin on all mutations, secret redaction, and SPA serving in loopback mode", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-web-api-"));
+    const dbPath = join(tmpDir, "quietwinners.db");
+    const configPath = join(tmpDir, "config.json");
+    const providersPath = join(tmpDir, "providers.json");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+    writeFileSync(
+      join(playbooksDir, "seo-tools.md"),
+      "---\ntitle: Free SEO Tools\nsummary: Build focused utility pages.\ngrowth_engine: seo\n---\n\n# Free SEO Tools\n\nShip utilities.\n",
+      "utf8",
+    );
+
+    const rt = createLocalRuntime({
+      dbPath,
+      configPath,
+      providersConfigPath: providersPath,
+      playbooksDir,
+      token: null,
+      env: {},
+    });
+    const srv = await startLocalHttpServer(rt, {
+      host: "127.0.0.1",
+      port: 0,
+      enableMcp: true,
+      env: {},
+    });
+
+    try {
+      // 1. /health returns strictly { "ok": true } with zero extra keys.
+      const healthRes = await fetch(`${srv.url}/health`);
+      assert.equal(healthRes.status, 200);
+      assert.deepEqual(await healthRes.json(), { ok: true });
+
+      // 2. SPA routes return 200 HTML referencing built /assets/ bundle.
+      for (const path of ["/", "/matrix", "/brief", "/library", "/playbooks", "/watchlist", "/settings"]) {
+        const res = await fetch(`${srv.url}${path}`);
+        assert.equal(res.status, 200, `Expected 200 on ${path}`);
+        const html = await res.text();
+        assert.ok(html.includes('<div id="root"></div>'));
+        const jsMatch = html.match(/src="(\/assets\/[^"]+\.js)"/);
+        assert.ok(jsMatch?.[1], `Expected built JS asset link on ${path}`);
+        if (path === "/") {
+          const assetRes = await fetch(`${srv.url}${jsMatch[1]}`);
+          assert.equal(assetRes.status, 200);
+          assert.match(assetRes.headers.get("content-type") ?? "", /javascript/);
+        }
+      }
+
+      // 3. State-mutating and config-writing endpoints reject GET/PUT with 405 and missing/bad Origin with 403.
+      for (const mutPath of [
+        "/api/settings/cloud",
+        "/api/settings/providers",
+        "/api/watch-feedback",
+        "/api/preferences",
+        "/api/sites/example.com/query",
+        "/api/sites/example.com/compare",
+        "/api/projects/proj_1/update",
+      ]) {
+        const getRes = await fetch(`${srv.url}${mutPath}`, { method: "GET" });
+        assert.equal(getRes.status, 405, `GET ${mutPath} must return 405`);
+        const putRes = await fetch(`${srv.url}${mutPath}`, {
+          method: "PUT",
+          headers: { origin: srv.url, "content-type": "application/json" },
+          body: "{}",
+        });
+        assert.equal(putRes.status, 405, `PUT ${mutPath} must return 405`);
+
+        const noOrigin = await fetch(`${srv.url}${mutPath}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: "{}",
+        });
+        assert.equal(noOrigin.status, 403, `POST ${mutPath} without Origin must return 403`);
+
+        const badOrigin = await fetch(`${srv.url}${mutPath}`, {
+          method: "POST",
+          headers: { origin: "https://evil.example", "content-type": "application/json" },
+          body: "{}",
+        });
+        assert.equal(badOrigin.status, 403, `POST ${mutPath} with bad Origin must return 403`);
+      }
+
+      // 4. Create project, list local playbooks, and update cloud + BYOK secrets without echoing plaintext.
+      const createProj = await fetch(`${srv.url}/api/projects`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ name: "Dashboard Test Project", color: "#783afb" }),
+      });
+      assert.equal(createProj.status, 200);
+      const createdJson = await createProj.json();
+      assert.ok(createdJson.project_id.startsWith("proj_"));
+
+      const pbList = await (await fetch(`${srv.url}/api/playbooks`)).json();
+      assert.equal(pbList.items.length, 1);
+      assert.equal(pbList.items[0].slug, "seo-tools");
+      const pbDetail = await (await fetch(`${srv.url}/api/playbooks/seo-tools`)).json();
+      assert.equal(pbDetail.playbook.title, "Free SEO Tools");
+
+      const secretCloudToken = "qwpat_super_secret_cloud_token_987654321";
+      const saveCloudRes = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          token: secretCloudToken,
+          apiUrl: "https://mcp.quietwinners.com/mcp",
+        }),
+      });
+      assert.equal(saveCloudRes.status, 200);
+      const saveCloudText = await saveCloudRes.text();
+      assert.equal(saveCloudText.includes(secretCloudToken), false, "Cloud token must never be echoed");
+      assert.equal(JSON.parse(saveCloudText).cloud.connected, true);
+
+      const secretByokKey = "similarweb_live_secret_key_xyz123456";
+      const saveByokRes = await fetch(`${srv.url}/api/settings/providers`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({
+          providerId: "similarweb",
+          enabled: true,
+          apiKey: secretByokKey,
+        }),
+      });
+      assert.equal(saveByokRes.status, 200);
+      const saveByokText = await saveByokRes.text();
+      assert.equal(saveByokText.includes(secretByokKey), false, "BYOK API key must never be echoed");
+      const settingsReadText = await (await fetch(`${srv.url}/api/settings`)).text();
+      assert.equal(settingsReadText.includes(secretCloudToken), false);
+      assert.equal(settingsReadText.includes(secretByokKey), false);
+      const parsedSettings = JSON.parse(settingsReadText);
+      assert.equal(parsedSettings.byokDetails.find((b) => b.id === "similarweb")?.configured, true);
+      if (process.platform !== "win32") {
+        assert.equal(statSync(providersPath).mode & 0o777, 0o600);
+        assert.equal(statSync(configPath).mode & 0o777, 0o600);
+      }
+    } finally {
+      await srv.close();
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("enforces non-loopback startup requirements, Host/Origin validation, Secure cookies, login rate limits, and Bearer /mcp", async () => {
+    const rt = createLocalRuntime({ dbPath: ":memory:", token: null, env: {} });
+    const strongToken = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0";
+
+    try {
+      // 1. Refuse non-loopback startup when missing either QUIETWINNERS_AUTH_TOKEN or QUIETWINNERS_PUBLIC_URL or invalid values.
+      await assert.rejects(
+        () => startLocalHttpServer(rt, { host: "0.0.0.0", port: 0, env: {} }),
+        /Refusing to bind local viewer to non-loopback address/,
+      );
+      await assert.rejects(
+        () =>
+          startLocalHttpServer(rt, {
+            host: "0.0.0.0",
+            port: 0,
+            authToken: strongToken,
+            env: {},
+          }),
+        /QUIETWINNERS_PUBLIC_URL/,
+      );
+      await assert.rejects(
+        () =>
+          startLocalHttpServer(rt, {
+            host: "0.0.0.0",
+            port: 0,
+            publicUrl: "https://qw.example.com",
+            env: {},
+          }),
+        /QUIETWINNERS_AUTH_TOKEN/,
+      );
+      await assert.rejects(
+        () =>
+          startLocalHttpServer(rt, {
+            host: "0.0.0.0",
+            port: 0,
+            authToken: "too-short-token-under-32-chars",
+            publicUrl: "https://qw.example.com",
+            env: {},
+          }),
+        /QUIETWINNERS_AUTH_TOKEN/,
+      );
+      await assert.rejects(
+        () =>
+          startLocalHttpServer(rt, {
+            host: "0.0.0.0",
+            port: 0,
+            authToken: strongToken,
+            publicUrl: "https://qw.example.com/subpath",
+            env: {},
+          }),
+        /QUIETWINNERS_PUBLIC_URL/,
+      );
+
+      // Seed a private site to verify unauthenticated / does not leak it.
+      await rt.siteResearch.writeFinding("secret-rival.example", {
+        layer: "private",
+        findingId: "f-sec",
+        question: "admission.identity",
+        param: null,
+        level: "quick",
+        status: "supported",
+        state: "valid",
+        claimType: "verified",
+        value: "Secret",
+        statement: "Private research record",
+        subItems: null,
+        extra: null,
+        evidenceNos: [],
+        source: "local",
+        planId: null,
+        assignmentId: null,
+        asOf: "2026-12-11",
+        registryVersion: "1.4.0",
+      });
+
+      // 2. Start hardened non-loopback server with HTTPS QUIETWINNERS_PUBLIC_URL.
+      const srv = await startLocalHttpServer(rt, {
+        host: "0.0.0.0",
+        port: 0,
+        enableMcp: true,
+        authToken: strongToken,
+        publicUrl: "https://qw.example.com",
+        loginRateLimitMax: 3,
+        loginRateLimitWindowMs: 60_000,
+        env: {},
+      });
+
+      try {
+        assert.equal(srv.mode, "remote");
+        assert.equal(srv.url, "https://qw.example.com");
+
+        // Host header mismatch -> 403 on /, /api/*, /mcp, and forged /health.
+        const badHost = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/",
+          method: "GET",
+          headers: { Host: "evil.example.com" },
+        });
+        assert.equal(badHost.status, 403);
+
+        const loopbackHostOnRoot = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/",
+          method: "GET",
+          headers: { Host: `127.0.0.1:${srv.port}` },
+        });
+        assert.equal(loopbackHostOnRoot.status, 403);
+
+        const forgedHealth = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/health",
+          method: "GET",
+          headers: { Host: "evil.example.com" },
+        });
+        assert.equal(forgedHealth.status, 403);
+
+        // /health accepts public host AND loopback probe, always returning strictly { "ok": true }.
+        const publicHealth = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/health",
+          method: "GET",
+          headers: { Host: "qw.example.com" },
+        });
+        assert.equal(publicHealth.status, 200);
+        assert.deepEqual(JSON.parse(publicHealth.text), { ok: true });
+
+        const containerProbeHealth = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/health",
+          method: "GET",
+          headers: { Host: `127.0.0.1:${srv.port}` },
+        });
+        assert.equal(containerProbeHealth.status, 200);
+        assert.deepEqual(JSON.parse(containerProbeHealth.text), { ok: true });
+
+        // Unauthenticated GET / leaks zero private hosts; /api/bootstrap returns 401.
+        const unauthRoot = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/",
+          method: "GET",
+          headers: { Host: "qw.example.com" },
+        });
+        assert.equal(unauthRoot.status, 200);
+        assert.equal(unauthRoot.text.includes("secret-rival.example"), false);
+
+        const unauthApi = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/api/bootstrap",
+          method: "GET",
+          headers: { Host: "qw.example.com" },
+        });
+        assert.equal(unauthApi.status, 401);
+
+        // Login rejects GET (405), missing Origin (403), mismatched Origin (403).
+        const getLogin = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/api/auth/login",
+          method: "GET",
+          headers: { Host: "qw.example.com" },
+        });
+        assert.equal(getLogin.status, 405);
+
+        const noOriginLogin = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/api/auth/login",
+            method: "POST",
+            headers: { Host: "qw.example.com", "Content-Type": "application/json" },
+          },
+          { token: strongToken },
+        );
+        assert.equal(noOriginLogin.status, 403);
+
+        const badOriginLogin = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/api/auth/login",
+            method: "POST",
+            headers: {
+              Host: "qw.example.com",
+              Origin: "https://attacker.example",
+              "Content-Type": "application/json",
+            },
+          },
+          { token: strongToken },
+        );
+        assert.equal(badOriginLogin.status, 403);
+
+        // Valid login sets HttpOnly; SameSite=Lax; Secure cookie on https:// public URL.
+        const goodLogin = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/api/auth/login",
+            method: "POST",
+            headers: {
+              Host: "qw.example.com",
+              Origin: "https://qw.example.com",
+              "Content-Type": "application/json",
+            },
+          },
+          { token: strongToken },
+        );
+        assert.equal(goodLogin.status, 200);
+        const setCookie = String(goodLogin.headers["set-cookie"]?.[0] ?? "");
+        assert.ok(setCookie.startsWith("quietwinners_session="));
+        assert.ok(setCookie.includes("HttpOnly"));
+        assert.ok(setCookie.includes("SameSite=Lax"));
+        assert.ok(setCookie.includes("Secure"), `Expected Secure cookie on https://, got: ${setCookie}`);
+        const cookiePair = setCookie.split(";")[0];
+
+        // Authenticated request with session cookie succeeds.
+        const authedBoot = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/api/bootstrap",
+          method: "GET",
+          headers: { Host: "qw.example.com", Cookie: cookiePair },
+        });
+        assert.equal(authedBoot.status, 200);
+        assert.ok(authedBoot.text.includes("secret-rival.example"));
+
+        // Rate-limit login endpoint (limit=3; 1 already consumed above -> 2 more allowed, 4th returns 429).
+        const wrong1 = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/api/auth/login",
+            method: "POST",
+            headers: {
+              Host: "qw.example.com",
+              Origin: "https://qw.example.com",
+              "Content-Type": "application/json",
+            },
+          },
+          { token: "wrong-token-value" },
+        );
+        assert.equal(wrong1.status, 401);
+
+        const wrong2 = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/api/auth/login",
+            method: "POST",
+            headers: {
+              Host: "qw.example.com",
+              Origin: "https://qw.example.com",
+              "Content-Type": "application/json",
+            },
+          },
+          { token: "wrong-token-value" },
+        );
+        assert.equal(wrong2.status, 401);
+
+        const rateLimited = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/api/auth/login",
+            method: "POST",
+            headers: {
+              Host: "qw.example.com",
+              Origin: "https://qw.example.com",
+              "Content-Type": "application/json",
+            },
+          },
+          { token: strongToken },
+        );
+        assert.equal(rateLimited.status, 429);
+        assert.ok(Number(rateLimited.headers["retry-after"]) >= 1);
+
+        // /mcp requires constant-time Authorization: Bearer <QUIETWINNERS_AUTH_TOKEN>.
+        const unauthMcp = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/mcp",
+            method: "POST",
+            headers: { Host: "qw.example.com", "Content-Type": "application/json" },
+          },
+          { jsonrpc: "2.0", id: 1, method: "ping" },
+        );
+        assert.equal(unauthMcp.status, 401);
+
+        const authedMcp = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/mcp",
+            method: "POST",
+            headers: {
+              Host: "qw.example.com",
+              Authorization: `Bearer ${strongToken}`,
+              "Content-Type": "application/json",
+            },
+          },
+          { jsonrpc: "2.0", id: 1, method: "ping" },
+        );
+        assert.equal(authedMcp.status, 200);
+      } finally {
+        await srv.close();
+      }
+
+      // 3. Verify HTTP (non-HTTPS) public URL sets HttpOnly + SameSite=Lax without Secure flag.
+      const httpRemote = await startLocalHttpServer(rt, {
+        host: "0.0.0.0",
+        port: 0,
+        authToken: strongToken,
+        publicUrl: "http://192.168.1.50:3478",
+        env: {},
+      });
+      try {
+        const loginHttp = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: httpRemote.port,
+            path: "/api/auth/login",
+            method: "POST",
+            headers: {
+              Host: "192.168.1.50:3478",
+              Origin: "http://192.168.1.50:3478",
+              "Content-Type": "application/json",
+            },
+          },
+          { token: strongToken },
+        );
+        assert.equal(loginHttp.status, 200);
+        const setCookie = String(loginHttp.headers["set-cookie"]?.[0] ?? "");
+        assert.ok(setCookie.includes("HttpOnly"));
+        assert.ok(setCookie.includes("SameSite=Lax"));
+        assert.equal(setCookie.includes("Secure"), false);
+      } finally {
+        await httpRemote.close();
+      }
+    } finally {
+      rt.close();
+    }
+  });
+});

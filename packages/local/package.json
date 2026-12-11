@@ -16,6 +16,7 @@
   },
   "files": [
     "dist/",
+    "web-dist/",
     "LICENSE",
     "README.md"
   ],
@@ -27,7 +28,7 @@
     "react-dom": "^19.2.4"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/copy-web-dist.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test test/*.test.mjs"
   },

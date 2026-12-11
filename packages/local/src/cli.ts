@@ -113,20 +113,29 @@ async function runCli(argv: readonly string[]): Promise<number> {
   }
 
   if (command === "serve") {
-    const host = stringFlag(flags, "host") ?? DEFAULT_VIEWER_HOST;
-    const portStr = stringFlag(flags, "port");
+    const host = stringFlag(flags, "host") ?? process.env.QUIETWINNERS_HOST?.trim() ?? DEFAULT_VIEWER_HOST;
+    const portStr = stringFlag(flags, "port") ?? process.env.QUIETWINNERS_PORT?.trim();
     const port = portStr !== undefined ? Number.parseInt(portStr, 10) : DEFAULT_VIEWER_PORT;
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
       process.stderr.write(`Invalid --port value: ${String(portStr)}\n`);
       return 1;
     }
-    const enableMcp = flags.mcp === true;
+    const enableMcp =
+      flags.mcp === true ||
+      process.env.QUIETWINNERS_ENABLE_MCP?.trim().toLowerCase() === "true" ||
+      process.env.QUIETWINNERS_ENABLE_MCP?.trim() === "1";
     const runtime = createLocalRuntime({ dbPath });
     const started = await startLocalHttpServer(runtime, { host, port, enableMcp });
-    process.stdout.write(`Quiet Winners local viewer running at ${started.url}\n`);
+    process.stdout.write(`Quiet Winners local viewer running at ${started.url} (${started.mode} mode)\n`);
     if (started.mcpUrl && started.mcpToken) {
       process.stdout.write(`Local Streamable HTTP MCP endpoint enabled at ${started.mcpUrl}\n`);
-      process.stdout.write(`MCP Authorization header: Bearer ${started.mcpToken}\n`);
+      if (started.mode === "loopback") {
+        process.stdout.write(`MCP Authorization header: Bearer ${started.mcpToken}\n`);
+      } else {
+        process.stdout.write(
+          "MCP endpoint requires Authorization: Bearer <QUIETWINNERS_AUTH_TOKEN>.\n",
+        );
+      }
     }
     process.stdout.write(`SQLite database: ${runtime.config.dbPath}\n`);
 

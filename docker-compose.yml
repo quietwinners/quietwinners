@@ -1,0 +1,39 @@
+services:
+  quietwinners:
+    build: .
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "${QUIETWINNERS_BIND_ADDRESS:-127.0.0.1}:${QUIETWINNERS_PORT:-3478}:3478"
+    environment:
+      # Data directory mounted to the persistent SQLite and playbooks volume.
+      QUIETWINNERS_HOME: /data
+      # Container listens on 0.0.0.0; non-loopback mode requires BOTH QUIETWINNERS_AUTH_TOKEN and QUIETWINNERS_PUBLIC_URL.
+      QUIETWINNERS_HOST: 0.0.0.0
+      QUIETWINNERS_PORT: "3478"
+      QUIETWINNERS_ENABLE_MCP: "${QUIETWINNERS_ENABLE_MCP:-true}"
+      # Required: strong access token (32+ characters) protecting dashboard login and /mcp Bearer auth.
+      QUIETWINNERS_AUTH_TOKEN: "${QUIETWINNERS_AUTH_TOKEN:?Set a 32+ character QUIETWINNERS_AUTH_TOKEN}"
+      # Required: exact public http:// or https:// origin (no trailing path) enforced against Host and Origin headers.
+      QUIETWINNERS_PUBLIC_URL: "${QUIETWINNERS_PUBLIC_URL:-http://127.0.0.1:3478}"
+      # Optional: connect a Quiet Winners Cloud personal access token for hosted leaderboards, watchlists, and data.
+      QUIETWINNERS_TOKEN: "${QUIETWINNERS_TOKEN:-}"
+      QUIETWINNERS_API_URL: "${QUIETWINNERS_API_URL:-https://mcp.quietwinners.com/mcp}"
+    volumes:
+      - quietwinners_data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3478/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  quietwinners_data:

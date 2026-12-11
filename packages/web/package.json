@@ -1,0 +1,28 @@
+{
+  "name": "@quietwinners/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local React 19 + Vite workspace dashboard for Quiet Winners.",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@quietwinners/core": "0.1.0",
+    "@quietwinners/renderer": "0.1.0",
+    "lucide-react": "^0.563.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.5.2",
+    "vite": "^6.3.5"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
