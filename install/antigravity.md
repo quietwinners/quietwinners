@@ -2,12 +2,12 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Add the Quiet Winners MCP server to Antigravity and copy in the two skills. The App, the CLI, the IDE and the editor extensions share one configuration.
+Add the Quiet Winners MCP server to Antigravity and copy in the three skills. The App, the CLI, the IDE and the editor extensions share one configuration.
 
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
-- The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
+- The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 
 ## Install
 
@@ -60,7 +60,7 @@ cp -R quietwinners-repo/skills/* ~/.gemini/config/skills/
 Delete the quietwinners entry from mcp_config.json, then remove the skills:
 
 ```bash
-rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quietwinners-board
+rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quietwinners-board ~/.gemini/config/skills/quietwinners-playbook
 ```
 
 ## Check that it works

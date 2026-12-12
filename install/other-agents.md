@@ -7,7 +7,7 @@ Any agent that connects to remote MCP servers can use the tools, and any agent t
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
-- The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
+- The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 
 ## Before you start
 

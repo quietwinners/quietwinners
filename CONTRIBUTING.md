@@ -24,8 +24,9 @@ Thanks for your interest in contributing to Quiet Winners.
 - `tools/text/*.md`: all wording for the tools: titles, descriptions, parameter descriptions, server instructions and the messages for each code.
 - `skills/quietwinners-teardown/`: the skill an agent follows to research a site. `SKILL.md` covers the modes, the flow and how the work is split between the main agent and its subagents; `references/` holds the briefs for the research and writing subagents, the writing method, common pitfalls, and one method file per unit (the unit's `method` in the registry names it).
 - `skills/quietwinners-board/`: a read-only skill for browsing the leaderboard and reading reports.
+- `skills/quietwinners-playbook/`: the skill and rubric (`references/playbook-rubric.md`) for distilling, cross-verifying, forking, evolving, and auditing structured growth playbooks.
 - `agents/`: the research and writing subagents for Claude Code. Each one's tools match the brief it follows.
-- `commands/`: the Claude Code commands `qw-teardown`, `qw-site` and `qw-board`.
+- `commands/`: the Claude Code commands `qw-teardown`, `qw-site`, `qw-board` and `qw-playbook`.
 - `.claude-plugin/`, `.cursor-plugin/` and `.mcp.json`: the plugin manifests and the MCP server address. The repository is its own Claude Code marketplace.
 - `install/`: install guides generated from `install/hosts.json` by `npm run build`.
 - `examples/` (none yet): complete sample teardowns, validated by `npm run check` once added.
