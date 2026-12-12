@@ -5,22 +5,29 @@ import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+
 import * as browserEntry from "../dist/index.js";
 import {
   blockDrawable,
   citedEvidence,
   compositeScore,
+  DEFAULT_MESSAGES,
   drawnFigure,
   figureHomes,
   figurePointers,
   isFigureOnly,
   layoutBody,
   normalizeTeardownInput,
+  PlaybookCardView,
+  RendererProvider,
   safeHttpUrl,
 } from "../dist/index.js";
 import {
   exportTeardownHtml,
   getRendererCss,
+  getWorkspaceCss,
   RENDERER_CSS,
   renderDashboardHtml,
   renderSiteResearchHtml,
@@ -1100,4 +1107,418 @@ test("rendered Markdown never leaks react-markdown node props onto DOM elements"
   assert.match(html, /mt-code-wrap/);
   assert.match(html, /<blockquote>/);
   assert.match(html, /<table>/);
+});
+
+function buildStructuredPlaybookContent(overrides = {}) {
+  return {
+    entry_kind: "tactic",
+    knowledge_status: "active",
+    evidence_level: "L3",
+    primary_goal: "acquisition",
+    secondary_goals: ["referral"],
+    categories: ["programmatic_seo", "product_led_virality"],
+    mechanism: [
+      "Single-purpose browser tools capture high-intent non-branded queries [R1].",
+      "Adding a subtle export link compounds sharing loops [Inference] without blocking first use [Unverified].",
+    ],
+    execution: {
+      inputs: ["Keyword demand export for 30 long-tail utility pairs [R1]."],
+      steps: [
+        {
+          title: "Ship 20 high-intent routes",
+          detail: "Build static client-side pages with distinct tool copy [R1].",
+        },
+        {
+          title: "Instrument first-use completion",
+          detail: "Track completion rate and return visits per route [Inference].",
+        },
+      ],
+      checks: [
+        {
+          what: "Indexation and unique value check",
+          how_to_check: ["Inspect Search Console coverage on the first 20 routes [R1]."],
+          pass_criteria: ["At least 80% of routes indexed within 21 days."],
+          on_fail: ["Consolidate thin duplicates and add real sample presets."],
+        },
+      ],
+    },
+    reality_check: {
+      cost_and_effort: ["2 to 4 weeks engineering build plus quarterly template pruning [R1]."],
+      prerequisites_and_tailwinds: [
+        "Works best when client-side WASM avoids server compute spikes [R1].",
+      ],
+      pitfalls_and_bias: [
+        "Survivorship bias in public case threads; thin clones often lose rankings [R1].",
+      ],
+    },
+    first_test: {
+      experiment: ["Launch 5 focused converter routes for 14 days [Inference]."],
+      pass_signal: ["300+ non-branded impressions and 15% tool completion rate."],
+      kill_criteria: ["Zero impressions after 28 days or bounce rate above 85%."],
+    },
+    sources: [
+      {
+        ref: "R1",
+        title: "Converter Studio Growth Analysis",
+        author: "Editorial Team",
+        url: "https://safe-source.example/converter-analysis",
+        publisher: "Growth Archive",
+        evidence_level: "L3",
+        published_at: "2026-10-15",
+        verified_at: "2026-12-01",
+        data_support: {
+          type: "quantitative",
+          origin: "observed_external",
+          summary: "Six months of observed search traffic and route inventory.",
+        },
+        observed: {
+          captured_at: "2026-12-01",
+          monthly_visits: 420000,
+        },
+        caveats: ["Third-party traffic estimates carry sampling variance."],
+        source_skepticism: ["Domain already had 3-year age before scaling pages."],
+        excerpt: "Top 30 converter routes account for 74% of non-branded organic visits.",
+      },
+    ],
+    site_verifications: [
+      {
+        host: "fastpdf.example",
+        verified_at: "2026-12-02",
+        data_sources: ["live_traffic_lookup", "site_research"],
+        observed_summary: "Observed 410k monthly visits with 81% organic search share.",
+        alignment: "supports",
+        note: "Matches claimed acquisition mix.",
+      },
+    ],
+    claims_checked: [
+      {
+        statement: "Zero paid ads were used to reach 400k visits [R1].",
+        verdict: "partially_supported",
+        evidence_summary: ["No active search ads observed in public libraries [R1]."],
+        counter_evidence: ["Short launch sponsorship ran in month two [Unverified]."],
+      },
+    ],
+    detection: {
+      observability: "high",
+      observability_reason: "Sitemap routes and tool page templates are publicly crawlable.",
+      signals: ["10+ distinct tool routes under /convert/ or /tools/"],
+      false_positives: ["Documentation hubs using /tools/ for static reference pages"],
+      false_negatives: ["Single-page calculators routed via client hash state"],
+    },
+    conflicts: [],
+    related: [{ id: "pb_free_tools_v1", why: "Upstream reference tactic forked for local testing." }],
+    history: [
+      { at: "2026-12-01", action: "NEW", summary: "Distilled structured tactic from case data." },
+      { at: "2026-12-05", action: "REINFORCE", summary: "Added live traffic verification." },
+    ],
+    notes: "Monitor indexation weekly during the first month [R1].",
+    ...overrides,
+  };
+}
+
+test("PlaybookCardView renders 5-block structured detail, AARRR badges, citations, verifications, slots, and graceful stats omission", () => {
+  const structuredContent = buildStructuredPlaybookContent();
+  const sampleSummary = {
+    id: "pb_sample_tools",
+    slug: "free-tool-pages",
+    title: "Single-Purpose Free Tool Pages",
+    summary: "Capture high-intent non-branded search with fast browser-local utilities.",
+    version: 2,
+    source: "official",
+    href: "/playbooks/free-tool-pages",
+    entryKind: "tactic",
+    knowledgeStatus: "active",
+    evidenceLevel: "L3",
+    primaryGoal: "acquisition",
+    secondaryGoals: ["referral"],
+    categories: ["programmatic_seo", "product_led_virality"],
+    isSample: true,
+    stepsCount: 2,
+    checksCount: 1,
+    examplesCount: 3,
+    latestStats: null,
+  };
+
+  // List mode with null stats omits stats container cleanly and shows badges + counts
+  const listHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "list",
+        items: [sampleSummary],
+      }),
+    ),
+  );
+
+  assert.match(listHtml, /qw-pb-item-grid--no-stats/);
+  assert.equal(listHtml.includes("qw-pb-item-stats"), false, "null stats must omit stats column");
+  assert.equal(listHtml.includes("Cohort stats pending"), false, "must not show empty stats placeholder");
+  assert.match(listHtml, /data-sample="true"[^>]*>Free Sample/);
+  assert.match(listHtml, /data-goal="acquisition"[^>]*>Acquisition/);
+  assert.match(listHtml, /Also: Referral/);
+  assert.match(listHtml, /Programmatic SEO &amp; Free Tools/);
+  assert.match(listHtml, /Product-Led Virality/);
+  assert.match(listHtml, /L3 Observed/);
+  assert.match(listHtml, /2 steps/);
+  assert.match(listHtml, /1 check/);
+  assert.match(listHtml, /3 real examples/);
+
+  // Detail mode with full 5-block PlaybookContent, projectFitSlot, headerActionsSlot, and null stats
+  const detailHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: sampleSummary,
+        detail: {
+          content: structuredContent,
+          appliesTo: { stages: ["launched"], budget_tiers: ["bootstrapped"] },
+          examples: [],
+        },
+        backHref: "/playbooks",
+        relatedHref: (id) => `/playbooks/${id}`,
+        siteHref: (host) => `/sites/${host}`,
+        projectFitSlot: createElement(
+          "div",
+          { "data-fit-card": "good_fit" },
+          "Good fit for your bootstrapped utility project",
+        ),
+        headerActionsSlot: createElement(
+          "button",
+          { type: "button", "data-export-btn": "yaml" },
+          "Export .yaml",
+        ),
+      }),
+    ),
+  );
+
+  assert.equal(detailHtml.includes('data-section-kind="cohort-stats"'), false, "null stats must omit cohort stats section");
+  assert.match(detailHtml, /data-slot="project-fit"[\s\S]*Good fit for your bootstrapped utility project/);
+  assert.match(detailHtml, /qw-pb-header-actions-slot[\s\S]*Export \.yaml/);
+
+  // All 5 blocks present in order
+  const b1 = detailHtml.indexOf('data-block="1"');
+  const b2 = detailHtml.indexOf('data-block="2"');
+  const b3 = detailHtml.indexOf('data-block="3"');
+  const b4 = detailHtml.indexOf('data-block="4"');
+  const b5 = detailHtml.indexOf('data-block="5"');
+  assert.ok(b1 > 0 && b2 > b1 && b3 > b2 && b4 > b3 && b5 > b4, "All 5 blocks must render in order 1..5");
+
+  // Block 1 inline citations & attribution pills
+  assert.match(detailHtml, /href="#pb-src-R1"[^>]*data-citation-ref="R1"/);
+  assert.match(detailHtml, /data-attribution="inference"[^>]*>Inference/);
+  assert.match(detailHtml, /data-attribution="unverified"[^>]*>Unverified/);
+
+  // Block 2 execution inputs, numbered steps, structured checks
+  assert.match(detailHtml, /Required Inputs/);
+  assert.match(detailHtml, /Ship 20 high-intent routes/);
+  assert.match(detailHtml, /Indexation and unique value check/);
+  assert.match(detailHtml, /How to verify/);
+  assert.match(detailHtml, /Pass criteria/);
+  assert.match(detailHtml, /If it fails/);
+
+  // Block 3 reality check 3 subsections
+  assert.match(detailHtml, /data-reality-group="cost"[\s\S]*Cost &amp; effort/);
+  assert.match(detailHtml, /data-reality-group="prerequisites"[\s\S]*Prerequisites &amp; hidden tailwinds/);
+  assert.match(detailHtml, /data-reality-group="pitfalls"[\s\S]*Pitfalls &amp; source bias/);
+
+  // Block 4 first test & stop-loss kill criteria callout
+  assert.match(detailHtml, /data-callout="pass-signal"/);
+  assert.match(detailHtml, /data-callout="kill-criteria"[\s\S]*Zero impressions after 28 days/);
+
+  // Block 5 sources panel, site verifications, claims checked, detection signals, related, history
+  assert.match(detailHtml, /id="pb-src-R1"/);
+  assert.match(detailHtml, /href="https:\/\/safe-source\.example\/converter-analysis"/);
+  assert.match(detailHtml, /Top 30 converter routes account for 74%/);
+  assert.match(detailHtml, /data-subsection="site-verifications"[\s\S]*href="\/sites\/fastpdf\.example"/);
+  assert.match(detailHtml, /data-alignment="supports"/);
+  assert.match(detailHtml, /data-subsection="claims-checked"[\s\S]*data-verdict="partially_supported"/);
+  assert.match(detailHtml, /data-subsection="detection"[\s\S]*data-observability="high"/);
+  assert.match(detailHtml, /data-subsection="related"[\s\S]*href="\/playbooks\/pb_free_tools_v1"/);
+  assert.match(detailHtml, /<details class="qw-pb-history" data-subsection="history">/);
+  assert.match(detailHtml, /data-action="REINFORCE"/);
+});
+
+test("PlaybookCardView renders contested conflicts panel and superseded tombstone banner cleanly", () => {
+  const contestedHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: {
+          id: "pb_contested",
+          slug: "pb-contested",
+          title: "Gated Free Trial vs Open Playground",
+          summary: "Conflicting field results across self-serve developer tools.",
+          source: "local",
+          knowledgeStatus: "contested",
+          primaryGoal: "activation",
+          categories: ["landing_onboarding"],
+        },
+        detail: {
+          content: buildStructuredPlaybookContent({
+            knowledge_status: "contested",
+            primary_goal: "activation",
+            secondary_goals: [],
+            categories: ["landing_onboarding"],
+            conflicts: [
+              {
+                side_a: "No-signup sandbox lifts first-session activation by 40% [R1].",
+                side_b: "Email gate doubles 30-day lifecycle recovery in B2B teams [Inference].",
+                open_question: "Does hybrid anonymous run plus export-time signup beat both?",
+              },
+            ],
+          }),
+        },
+      }),
+    ),
+  );
+
+  assert.match(contestedHtml, /data-knowledge-status="contested"/);
+  assert.match(contestedHtml, /data-section-kind="conflicts"/);
+  assert.match(contestedHtml, /data-conflict-side="a"[\s\S]*Side A/);
+  assert.match(contestedHtml, /data-conflict-side="b"[\s\S]*Side B/);
+  assert.match(contestedHtml, /Open question/);
+  assert.match(contestedHtml, /hybrid anonymous run/);
+
+  const supersededHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: {
+          id: "pb_old",
+          slug: "pb-old",
+          title: "Legacy Directory Mass Submit",
+          summary: "Retired broad directory submission checklist.",
+          source: "local",
+          knowledgeStatus: "superseded",
+          primaryGoal: "acquisition",
+          categories: ["directories_ecosystems"],
+        },
+        relatedHref: (id) => `/playbooks/${id}`,
+        detail: {
+          content: buildStructuredPlaybookContent({
+            knowledge_status: "superseded",
+            superseded: {
+              at: "2026-11-15",
+              by: "pb_curated_ecosystems",
+              reason: "Replaced by curated marketplace and integration directory playbook [R1].",
+            },
+          }),
+        },
+      }),
+    ),
+  );
+
+  assert.match(supersededHtml, /data-banner-kind="superseded"/);
+  assert.match(supersededHtml, /Superseded Playbook/);
+  assert.match(supersededHtml, /Nov 15, 2026/);
+  assert.match(supersededHtml, /href="\/playbooks\/pb_curated_ecosystems"/);
+  assert.match(supersededHtml, /Replaced by curated marketplace/);
+});
+
+test("PlaybookCardView 5-block layout enforces XSS safety, .qw-ui CSS isolation, and zero em-dashes", () => {
+  const xss = '<script>alert("xss")</script><img src=x onerror=alert(1)>';
+  const html = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: {
+          id: "pb_xss",
+          slug: "pb-xss",
+          title: `Safe Title ${xss}`,
+          summary: `Summary ${xss}`,
+          source: "local",
+          knowledgeStatus: "superseded",
+          primaryGoal: "revenue",
+          categories: ["pricing_paywalls"],
+        },
+        relatedHref: () => "javascript:alert(9)",
+        siteHref: () => "data:text/html,<script>alert(10)</script>",
+        detail: {
+          content: buildStructuredPlaybookContent({
+            knowledge_status: "superseded",
+            mechanism: [`Mechanism ${xss} [R1]`],
+            sources: [
+              {
+                ref: "R1",
+                title: `Untrusted Source ${xss}`,
+                author: xss,
+                url: "javascript:alert(5)",
+                publisher: xss,
+                evidence_level: "L4",
+                published_at: null,
+                date_note: xss,
+                verified_at: "2026-12-01",
+                data_support: {
+                  type: "qualitative_only",
+                  origin: "author_claim",
+                  summary: xss,
+                },
+                caveats: [xss],
+                source_skepticism: [xss],
+                excerpt: `Excerpt ${xss}`,
+              },
+              {
+                ref: "R2",
+                title: "Safe Source",
+                author: "Author",
+                url: "https://trusted.example/article",
+                publisher: "Trusted",
+                evidence_level: "L2",
+                published_at: "2026-11-01",
+                verified_at: "2026-12-01",
+                data_support: {
+                  type: "quantitative",
+                  origin: "controlled_test",
+                  summary: "Clean external test.",
+                },
+                caveats: [],
+                source_skepticism: [],
+              },
+            ],
+            site_verifications: [
+              {
+                host: "evil.example",
+                verified_at: "2026-12-01",
+                data_sources: ["live_traffic_lookup"],
+                observed_summary: xss,
+                alignment: "mixed",
+              },
+            ],
+            superseded: {
+              at: "2026-12-01",
+              by: "pb_next",
+              reason: xss,
+            },
+            related: [{ id: "pb_next", why: xss }],
+          }),
+        },
+      }),
+    ),
+  );
+
+  assert.equal(html.includes("<script"), false);
+  assert.equal(html.includes("<img"), false);
+  assert.equal(/<[^>]*\bonerror\s*=/i.test(html), false);
+  assert.equal(html.includes('href="javascript:'), false);
+  assert.equal(html.includes('href="data:'), false);
+  assert.equal(html.includes('href="vbscript:'), false);
+  assert.match(html, /href="https:\/\/trusted\.example\/article"/);
+
+  // Confirm .qw-ui CSS isolation and zero em-dashes across playbook messages
+  const wsCss = getWorkspaceCss();
+  assert.equal(/:root\b/.test(wsCss), false);
+  assert.equal(/\.(?:mt|rq)-[a-z0-9_-]+/i.test(wsCss), false);
+  for (const [key, val] of Object.entries(DEFAULT_MESSAGES)) {
+    if (!key.startsWith("workspace.playbooks.")) continue;
+    assert.equal(val.includes("\u2014"), false, `Playbook message "${key}" must not contain em-dash`);
+  }
 });

@@ -286,6 +286,207 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         }),
       );
       assert.ok(safeEvidenceHtml.includes('href="https://acme.example/proof"'));
+
+      // PlaybooksView dual-axis auto-hiding, health audit drawer, and detail export actions
+      const {
+        PlaybooksView,
+        computePlaybookAxisCounts,
+        filterLocalPlaybooks,
+      } = await vite.ssrLoadModule("/src/views/PlaybooksView.tsx");
+
+      const samplePlaybooks = [
+        {
+          id: "local_pb_free-tools",
+          slug: "free-tools",
+          title: "Free Utility Landing Pages",
+          summary: "Capture high-intent search queries with fast browser utilities.",
+          version: 2,
+          source: "local",
+          href: "/playbooks/free-tools",
+          entryKind: "tactic",
+          knowledgeStatus: "active",
+          evidenceLevel: "L3",
+          primaryGoal: "acquisition",
+          secondaryGoals: ["referral"],
+          categories: ["programmatic_seo"],
+          stepsCount: 2,
+          checksCount: 1,
+        },
+        {
+          id: "local_pb_annual-toggle",
+          slug: "annual-toggle",
+          title: "Default Annual Billing Toggle",
+          summary: "Test default annual pricing presentation with clear savings breakdown.",
+          version: 1,
+          source: "local",
+          href: "/playbooks/annual-toggle",
+          entryKind: "tactic",
+          knowledgeStatus: "contested",
+          evidenceLevel: "L4",
+          primaryGoal: "revenue",
+          secondaryGoals: [],
+          categories: ["pricing_paywalls"],
+          stepsCount: 1,
+          checksCount: 1,
+        },
+      ];
+
+      // Auto-hide goals and categories with 0 local playbooks
+      const allCounts = computePlaybookAxisCounts(samplePlaybooks, "all");
+      assert.deepEqual(
+        allCounts.goals.map((g) => g.id),
+        ["acquisition", "revenue", "referral"],
+      );
+      assert.deepEqual(
+        allCounts.categories.map((c) => c.id),
+        ["programmatic_seo", "pricing_paywalls"],
+      );
+
+      const revenueCounts = computePlaybookAxisCounts(samplePlaybooks, "revenue");
+      assert.deepEqual(
+        revenueCounts.categories.map((c) => c.id),
+        ["pricing_paywalls"],
+      );
+
+      // Secondary goal cross-filtering
+      const referralFiltered = filterLocalPlaybooks(samplePlaybooks, {
+        goal: "referral",
+        category: "all",
+        query: "",
+      });
+      assert.deepEqual(
+        referralFiltered.map((p) => p.slug),
+        ["free-tools"],
+      );
+
+      const sampleAudit = {
+        ok: true,
+        total_playbooks: 2,
+        active_count: 1,
+        draft_count: 0,
+        contested_count: 1,
+        superseded_count: 0,
+        archived_count: 0,
+        contested_ids: ["local_pb_annual-toggle"],
+        stale_ids: ["local_pb_free-tools"],
+        high_inference_ids: ["local_pb_annual-toggle"],
+        superseded_ids: [],
+        issues: [],
+      };
+
+      const playbooksListHtml = renderToString(
+        React.createElement(PlaybooksView, {
+          playbookId: null,
+          onNavigate: () => {},
+          onInspect: () => {},
+          onPeek: () => {},
+          initialListData: {
+            playbooksDir: "/tmp/playbooks",
+            items: samplePlaybooks,
+            audit: sampleAudit,
+          },
+          defaultAuditOpen: true,
+        }),
+      );
+
+      // Dual-axis tabs: present goals rendered, zero-count goals hidden
+      assert.ok(playbooksListHtml.includes('data-goal-tab="all"'));
+      assert.ok(playbooksListHtml.includes('data-goal-tab="acquisition"'));
+      assert.ok(playbooksListHtml.includes('data-goal-tab="revenue"'));
+      assert.ok(playbooksListHtml.includes('data-goal-tab="referral"'));
+      assert.equal(playbooksListHtml.includes('data-goal-tab="activation"'), false);
+      assert.equal(playbooksListHtml.includes('data-goal-tab="retention"'), false);
+      assert.ok(playbooksListHtml.includes('data-category-chip="programmatic_seo"'));
+      assert.ok(playbooksListHtml.includes('data-category-chip="pricing_paywalls"'));
+      assert.equal(playbooksListHtml.includes('data-category-chip="paid_acquisition"'), false);
+
+      // Audit banner + open drawer with clickable IDs
+      assert.ok(playbooksListHtml.includes("Library Health Audit"));
+      assert.ok(playbooksListHtml.includes('data-audit-drawer="open"'));
+      assert.ok(playbooksListHtml.includes("local_pb_annual-toggle"));
+      assert.ok(playbooksListHtml.includes("local_pb_free-tools"));
+
+      // Detail mode with 5-block PlaybookCardView and one-click YAML/MD export buttons
+      const structuredContent = {
+        entry_kind: "tactic",
+        knowledge_status: "active",
+        evidence_level: "L3",
+        primary_goal: "acquisition",
+        secondary_goals: ["referral"],
+        categories: ["programmatic_seo"],
+        mechanism: ["Focused tool pages capture non-branded search intent [R1]."],
+        execution: {
+          inputs: ["Top 20 format conversion pairs [R1]."],
+          steps: [{ title: "Ship MVP routes", detail: "Publish 5 client-side converters [R1]." }],
+          checks: [
+            {
+              what: "Indexation check",
+              how_to_check: ["Inspect coverage in Search Console."],
+              pass_criteria: ["4 of 5 routes indexed within 14 days."],
+            },
+          ],
+        },
+        reality_check: {
+          cost_and_effort: ["1 to 2 weeks build time [R1]."],
+          prerequisites_and_tailwinds: ["Zero-upload client processing keeps hosting low [R1]."],
+          pitfalls_and_bias: ["Thin copies without unique utility fail to rank [R1]."],
+        },
+        first_test: {
+          experiment: ["Ship 5 converters and measure completions over 14 days [R1]."],
+          pass_signal: ["200 impressions and 10% completion rate."],
+          kill_criteria: ["Under 20 impressions after 28 days."],
+        },
+        sources: [
+          {
+            ref: "R1",
+            title: "Field Notes",
+            author: "Local Builder",
+            url: "https://notes.example/tools",
+            publisher: "Field Archive",
+            evidence_level: "L3",
+            published_at: "2026-11-01",
+            verified_at: "2026-12-01",
+            data_support: {
+              type: "quantitative",
+              origin: "observed_external",
+              summary: "Observed tool conversion traffic.",
+            },
+            caveats: ["Sample of one domain."],
+            source_skepticism: ["Established domain authority."],
+            excerpt: "Utility routes drove 78% of organic visits.",
+          },
+        ],
+        site_verifications: [],
+        claims_checked: [],
+        conflicts: [],
+        related: [],
+        history: [{ at: "2026-12-01", action: "NEW", summary: "Initial distillation." }],
+      };
+
+      const playbookDetailHtml = renderToString(
+        React.createElement(PlaybooksView, {
+          playbookId: "free-tools",
+          onNavigate: () => {},
+          onInspect: () => {},
+          onPeek: () => {},
+          initialDetailData: {
+            playbook: samplePlaybooks[0],
+            detail: { content: structuredContent, appliesTo: {}, examples: [] },
+            content: structuredContent,
+            appliesTo: {},
+            baseVersion: 2,
+            location: "free-tools.yaml",
+          },
+        }),
+      );
+
+      assert.ok(playbookDetailHtml.includes('data-block="1"'));
+      assert.ok(playbookDetailHtml.includes('data-block="5"'));
+      assert.ok(playbookDetailHtml.includes('href="/api/playbooks/free-tools/export?format=yaml"'));
+      assert.ok(playbookDetailHtml.includes('href="/api/playbooks/free-tools/export?format=md"'));
+      assert.ok(playbookDetailHtml.includes("Export .yaml"));
+      assert.ok(playbookDetailHtml.includes("Export .md"));
+      assert.ok(playbookDetailHtml.includes("free-tools.yaml"));
     } finally {
       await vite.close();
     }

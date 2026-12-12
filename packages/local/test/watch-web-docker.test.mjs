@@ -680,8 +680,54 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       const pbList = await (await fetch(`${srv.url}/api/playbooks`)).json();
       assert.equal(pbList.items.length, 1);
       assert.equal(pbList.items[0].slug, "seo-tools");
+      assert.equal(pbList.items[0].primaryGoal, "acquisition");
+      assert.ok(Array.isArray(pbList.items[0].categories));
+      assert.ok(pbList.audit && pbList.audit.total_playbooks === 1);
+      assert.equal(pbList.audit.draft_count, 1);
+
       const pbDetail = await (await fetch(`${srv.url}/api/playbooks/seo-tools`)).json();
       assert.equal(pbDetail.playbook.title, "Free SEO Tools");
+      assert.ok(pbDetail.content && pbDetail.content.primary_goal === "acquisition");
+      assert.ok(pbDetail.detail && pbDetail.detail.content);
+      assert.equal(pbDetail.baseVersion, 1);
+      assert.equal(pbDetail.location, "seo-tools.md");
+
+      // Private ID resolution also works cleanly on GET /api/playbooks/:id
+      const pbDetailByPrivateId = await (
+        await fetch(`${srv.url}/api/playbooks/${encodeURIComponent(pbDetail.playbook.id)}`)
+      ).json();
+      assert.equal(pbDetailByPrivateId.playbook.title, "Free SEO Tools");
+
+      // Lossless YAML and Markdown export endpoints with strict validation & security headers
+      const yamlExportRes = await fetch(`${srv.url}/api/playbooks/seo-tools/export?format=yaml`);
+      assert.equal(yamlExportRes.status, 200);
+      assert.match(yamlExportRes.headers.get("content-type") ?? "", /yaml/i);
+      assert.match(yamlExportRes.headers.get("content-disposition") ?? "", /attachment; filename="seo-tools\.yaml"/);
+      assert.equal(yamlExportRes.headers.get("x-content-type-options"), "nosniff");
+      assert.equal(yamlExportRes.headers.get("content-security-policy"), "default-src 'none'; sandbox");
+      const yamlBody = await yamlExportRes.text();
+      assert.ok(yamlBody.includes("title: Free SEO Tools") || yamlBody.includes('title: "Free SEO Tools"'));
+
+      const mdExportRes = await fetch(`${srv.url}/api/playbooks/seo-tools/export?format=md`);
+      assert.equal(mdExportRes.status, 200);
+      assert.match(mdExportRes.headers.get("content-type") ?? "", /text\/markdown/i);
+      assert.match(mdExportRes.headers.get("content-disposition") ?? "", /attachment; filename="seo-tools\.md"/);
+      const mdBody = await mdExportRes.text();
+      assert.ok(mdBody.includes("---"));
+      assert.ok(mdBody.includes("Free SEO Tools"));
+
+      // Invalid export format, invalid traversal ID, missing playbook, and non-GET method are rejected
+      const badFormatRes = await fetch(`${srv.url}/api/playbooks/seo-tools/export?format=html`);
+      assert.equal(badFormatRes.status, 400);
+      const badIdRes = await fetch(`${srv.url}/api/playbooks/..%2Fetc/export?format=yaml`);
+      assert.equal(badIdRes.status, 400);
+      const missingExportRes = await fetch(`${srv.url}/api/playbooks/does-not-exist/export?format=yaml`);
+      assert.equal(missingExportRes.status, 404);
+      const postExportRes = await fetch(`${srv.url}/api/playbooks/seo-tools/export?format=yaml`, {
+        method: "POST",
+        headers: { origin: srv.url },
+      });
+      assert.equal(postExportRes.status, 405);
 
       const secretCloudToken = "qwpat_super_secret_cloud_token_987654321";
       const saveCloudRes = await fetch(`${srv.url}/api/settings/cloud`, {
@@ -1088,6 +1134,165 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       }
     } finally {
       rt.close();
+    }
+  });
+
+  it("enforces remote authentication on /api/playbooks and /api/playbooks/:id/export with structured YAML audit", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-pb-remote-"));
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+    const rt = createLocalRuntime({
+      dbPath: join(tmpDir, "quietwinners.db"),
+      configPath: join(tmpDir, "config.json"),
+      providersConfigPath: join(tmpDir, "providers.json"),
+      playbooksDir,
+      token: null,
+      env: {},
+    });
+    const strongToken = "k8Q2mZ9xP4vN7rW1tY6bC3fH5jL0sD8uA4eG2nR9";
+
+    try {
+      const created = await rt.ports.privatePlaybooks.createPrivatePlaybook({
+        title: "Structured Pricing Toggle",
+        summary: "Test default annual billing toggle on self-serve pricing page.",
+        tags: ["pricing", "annual"],
+        appliesTo: { stages: ["launched"], budget_tiers: ["bootstrapped"] },
+        source: "user_ui",
+        nowIso: "2026-12-12T10:00:00.000Z",
+        content: {
+          entry_kind: "tactic",
+          knowledge_status: "active",
+          evidence_level: "L3",
+          primary_goal: "revenue",
+          secondary_goals: ["retention"],
+          categories: ["pricing_paywalls"],
+          mechanism: ["Defaulting to annual billing increases prepaid cash flow [R1]."],
+          execution: {
+            inputs: ["Baseline monthly vs annual conversion rate [R1]."],
+            steps: [
+              { title: "Set annual as default tab", detail: "Show effective monthly equivalent clearly [R1]." },
+            ],
+            checks: [
+              {
+                what: "Checkout drop-off monitor",
+                how_to_check: ["Compare pricing-to-checkout rate over 14 days [R1]."],
+                pass_criteria: ["Total paid revenue rises without >15% checkout drop."],
+              },
+            ],
+          },
+          reality_check: {
+            cost_and_effort: ["Half-day frontend change [R1]."],
+            prerequisites_and_tailwinds: ["Requires clear refund policy to avoid support churn [R1]."],
+            pitfalls_and_bias: ["Aggressive dark patterns trigger chargebacks [R1]."],
+          },
+          first_test: {
+            experiment: ["Run 14-day toggle split test on pricing page [R1]."],
+            pass_signal: ["Annual plan share rises by at least 10 percentage points."],
+            kill_criteria: ["Paid signups drop more than 20% over 7 days."],
+          },
+          sources: [
+            {
+              ref: "R1",
+              title: "Internal Billing Experiment",
+              author: "Founder",
+              url: null,
+              locator: "Internal billing log 2026-Q4",
+              publisher: "First-party log",
+              evidence_level: "L3",
+              published_at: "2026-11-10",
+              verified_at: "2026-12-01",
+              data_support: {
+                type: "quantitative",
+                origin: "first_party_internal",
+                summary: "14-day pricing toggle observation.",
+              },
+              caveats: ["Single SaaS checkout funnel."],
+              source_skepticism: ["Seasonal traffic variation during test window."],
+              excerpt: "Annual checkout share increased from 24% to 39%.",
+            },
+          ],
+          site_verifications: [],
+          claims_checked: [],
+          conflicts: [],
+          related: [],
+          history: [{ at: "2026-12-12", action: "NEW", summary: "Created structured pricing tactic." }],
+        },
+      });
+      assert.equal(created.ok, true);
+
+      const srv = await startLocalHttpServer(rt, {
+        host: "0.0.0.0",
+        port: 0,
+        authToken: strongToken,
+        publicUrl: "https://qw.example.com",
+        env: {},
+      });
+
+      try {
+        // Unauthenticated requests are blocked with 401
+        const unauthList = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/api/playbooks",
+          method: "GET",
+          headers: { Host: "qw.example.com" },
+        });
+        assert.equal(unauthList.status, 401);
+
+        const unauthExport = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: `/api/playbooks/${encodeURIComponent(created.playbook.privatePlaybookId)}/export?format=yaml`,
+          method: "GET",
+          headers: { Host: "qw.example.com" },
+        });
+        assert.equal(unauthExport.status, 401);
+
+        // Authenticated list + detail + lossless YAML/MD export succeed
+        const authedList = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/api/playbooks",
+          method: "GET",
+          headers: {
+            Host: "qw.example.com",
+            Authorization: `Bearer ${strongToken}`,
+          },
+        });
+        assert.equal(authedList.status, 200);
+        const listJson = JSON.parse(authedList.text);
+        assert.equal(listJson.items.length, 1);
+        assert.equal(listJson.items[0].primaryGoal, "revenue");
+        assert.deepEqual(listJson.items[0].secondaryGoals, ["retention"]);
+        assert.deepEqual(listJson.items[0].categories, ["pricing_paywalls"]);
+        assert.equal(listJson.items[0].evidenceLevel, "L3");
+        assert.equal(listJson.items[0].stepsCount, 1);
+        assert.equal(listJson.items[0].checksCount, 1);
+        assert.deepEqual(listJson.items[0].killCriteriaPreview, [
+          "Paid signups drop more than 20% over 7 days.",
+        ]);
+        assert.equal(listJson.audit.active_count, 1);
+
+        const authedExport = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: `/api/playbooks/${encodeURIComponent(created.playbook.privatePlaybookId)}/export?format=yaml`,
+          method: "GET",
+          headers: {
+            Host: "qw.example.com",
+            Authorization: `Bearer ${strongToken}`,
+          },
+        });
+        assert.equal(authedExport.status, 200);
+        assert.match(String(authedExport.headers["content-type"] ?? ""), /yaml/i);
+        assert.ok(authedExport.text.includes("Structured Pricing Toggle"));
+        assert.ok(authedExport.text.includes("pricing_paywalls"));
+      } finally {
+        await srv.close();
+      }
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });

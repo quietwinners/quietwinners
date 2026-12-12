@@ -1,6 +1,9 @@
 import type {
   BudgetTier,
   OfficialByokProviderId,
+  PlaybookAppliesTo,
+  PlaybookAuditReport,
+  PlaybookContent,
   PlaybookStatus,
   ProjectExclusions,
   ProjectLogType,
@@ -176,11 +179,16 @@ export interface SiteDetailPayload {
 export interface LocalPlaybooksListPayload {
   playbooksDir: string;
   items: PlaybookSummaryData[];
+  audit: PlaybookAuditReport | null;
 }
 
 export interface LocalPlaybookDetailPayload {
   playbook: PlaybookSummaryData;
   detail: PlaybookDetailData;
+  content: PlaybookContent;
+  appliesTo: PlaybookAppliesTo;
+  baseVersion: number;
+  location: string | null;
 }
 
 export interface WatchListRecord {

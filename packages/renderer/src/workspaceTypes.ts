@@ -1,6 +1,15 @@
 // Public TypeScript contracts for shared pure presentational workspace components.
 // Components are framework-agnostic and accept optional slots for host-specific actions and notices.
 
+import type {
+  AarrrGoal,
+  PlaybookAppliesTo,
+  PlaybookCategory,
+  PlaybookContent,
+  PlaybookEntryKind,
+  PlaybookEvidenceLevel,
+  PlaybookKnowledgeStatus,
+} from "@quietwinners/core/browser";
 import type { ReactNode } from "react";
 
 import type { WorkspaceFormatters } from "./format.js";
@@ -179,6 +188,17 @@ export interface PlaybookSummaryData {
   href?: string | null;
   tags?: readonly PlaybookTagData[];
   latestStats?: PlaybookStatsData | null;
+  entryKind?: PlaybookEntryKind | null;
+  knowledgeStatus?: PlaybookKnowledgeStatus | null;
+  evidenceLevel?: PlaybookEvidenceLevel | null;
+  primaryGoal?: AarrrGoal | null;
+  secondaryGoals?: readonly AarrrGoal[];
+  categories?: readonly PlaybookCategory[];
+  isSample?: boolean;
+  stepsCount?: number | null;
+  checksCount?: number | null;
+  examplesCount?: number | null;
+  killCriteriaPreview?: readonly string[];
 }
 
 export type PlaybookExampleRole = "benchmark" | "crash" | "recovery" | "hosted_teardown";
@@ -194,10 +214,17 @@ export interface PlaybookExampleData {
 }
 
 export interface PlaybookDetailData {
-  mechanismMd: string;
-  prerequisites: readonly string[];
-  steps: readonly { title: string; detailMd: string }[];
-  boundaries: readonly string[];
+  /** Unified 5-block structured playbook content. */
+  content?: PlaybookContent | null;
+  /** Optional applicability metadata (site types, stages, budget tiers, channels). */
+  appliesTo?: PlaybookAppliesTo | null;
+  /** Optional derived Markdown body. */
+  bodyMarkdown?: string | null;
+  /** Flat Markdown/list fields supported when structured `content` is omitted. */
+  mechanismMd?: string | null;
+  prerequisites?: readonly string[];
+  steps?: readonly { title: string; detailMd: string }[];
+  boundaries?: readonly string[];
   risksMd?: string | null;
   examples?: readonly PlaybookExampleData[];
 }
@@ -365,9 +392,13 @@ export interface PlaybookCardViewProps {
   emptySlot?: ReactNode;
   itemHref?: (item: PlaybookSummaryData) => string;
   itemBadgeSlot?: (item: PlaybookSummaryData) => ReactNode;
+  relatedHref?: (playbookId: string) => string | null | undefined;
+  siteHref?: (host: string) => string | null | undefined;
   onSelectPlaybook?: (item: PlaybookSummaryData) => void;
   onInspect?: (payload: WorkspaceInspectPayload) => void;
   onPeek?: (payload: WorkspacePeekPayload) => void;
+  projectFitSlot?: ReactNode;
+  headerActionsSlot?: ReactNode;
   statusSelectorSlot?: ReactNode;
   actionBridgeSlot?: ReactNode;
   accessNoticeSlot?: ReactNode;

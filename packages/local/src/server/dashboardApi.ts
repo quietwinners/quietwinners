@@ -9,12 +9,17 @@ import {
   type McpToolName,
   type McpToolOutcome,
   type OfficialByokProviderId,
+  type PlaybookAppliesTo,
+  type PlaybookAuditReport,
+  type PlaybookContent,
   type StoredFinding,
+  type StoredPrivatePlaybookSummary,
   type StoredProvidersConfig,
 } from "@quietwinners/core";
 import type {
   PlaybookDetailData,
   PlaybookSummaryData,
+  PlaybookTagData,
   SiteLiveFindingItem,
   SiteLiveMetricItem,
   SiteTimelineItem,
@@ -36,6 +41,7 @@ import {
 } from "../providers/configStore.js";
 import { validateByokBaseUrl, validateEndpointUrl } from "../providers/httpHelpers.js";
 import type { LocalRuntime } from "../runtime.js";
+import { LocalPlaybookStore } from "../storage/localPlaybooks.js";
 import type { StoredSiteDiff } from "../storage/sqlite.js";
 
 const BYOK_DISPLAY_NAMES: Readonly<Record<OfficialByokProviderId, string>> = {
@@ -376,68 +382,237 @@ export async function buildSiteDetailPayload(
   };
 }
 
+const SAFE_LOCAL_PLAYBOOK_PATH_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+
+export function isValidPlaybookPathId(raw: string): boolean {
+  return (
+    raw.length >= 1 &&
+    raw.length <= 80 &&
+    SAFE_LOCAL_PLAYBOOK_PATH_ID.test(raw) &&
+    !raw.includes("..")
+  );
+}
+
+function stripPlaybookExt(fileName: string): string {
+  return fileName.replace(/\.(?:ya?ml|md)$/i, "");
+}
+
+function buildLocalPlaybookTags(
+  userTags: readonly string[],
+  appliesTo?: PlaybookAppliesTo | null,
+): PlaybookTagData[] {
+  const seen = new Set<string>();
+  const out: PlaybookTagData[] = [];
+  const pushTag = (key: string, label: string) => {
+    const dedupKey = label.trim().toLowerCase();
+    if (!dedupKey || seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+    out.push({ key, label: label.trim() });
+  };
+  for (const tag of userTags) {
+    pushTag(`tag:${tag}`, tag);
+  }
+  for (const stage of appliesTo?.stages ?? []) {
+    pushTag(`stage:${stage}`, stage.replace(/_/g, " "));
+  }
+  for (const budget of appliesTo?.budget_tiers ?? []) {
+    pushTag(`budget:${budget}`, `${budget.replace(/_/g, " ")} budget`);
+  }
+  return out;
+}
+
 export async function buildPlaybooksListPayload(
   runtime: LocalRuntime,
-): Promise<{ playbooksDir: string; items: PlaybookSummaryData[] }> {
-  const summaries = runtime.ports.playbooks
-    ? await runtime.ports.playbooks.searchLocalPlaybooks({ limit: 200 })
-    : [];
-  const items: PlaybookSummaryData[] = summaries.map((p) => ({
-    id: p.playbookId,
-    slug: p.playbookId,
-    title: p.title,
-    summary: p.summary,
-    source: "local",
-    href: `/playbooks/${encodeURIComponent(p.playbookId)}`,
-    tags: [
-      { key: `goal:${p.primaryGoal}`, label: p.primaryGoal },
-      ...p.categories.map((c) => ({ key: `category:${c}`, label: c })),
-      ...(p.appliesTo.stages ?? []).map((s) => ({ key: `stage:${s}`, label: s })),
-      ...(p.appliesTo.budget_tiers ?? []).map((b) => ({ key: `budget:${b}`, label: b })),
-    ],
-  }));
+): Promise<{
+  playbooksDir: string;
+  items: PlaybookSummaryData[];
+  audit: PlaybookAuditReport | null;
+}> {
+  const [summaries, privateSummaries, audit] = await Promise.all([
+    runtime.ports.playbooks
+      ? runtime.ports.playbooks.searchLocalPlaybooks({ limit: 500, includeSuperseded: true })
+      : Promise.resolve([]),
+    runtime.ports.privatePlaybooks
+      ? runtime.ports.privatePlaybooks.listPrivatePlaybooks({
+          includeArchived: false,
+          includeSuperseded: true,
+        })
+      : Promise.resolve([]),
+    runtime.ports.privatePlaybooks
+      ? runtime.ports.privatePlaybooks.auditPrivatePlaybooks(
+          runtime.ports.clock.now().toISOString(),
+        )
+      : Promise.resolve(null),
+  ]);
+
+  const privateBySlug = new Map<string, StoredPrivatePlaybookSummary>();
+  const privateById = new Map<string, StoredPrivatePlaybookSummary>();
+  for (const priv of privateSummaries) {
+    privateById.set(priv.privatePlaybookId, priv);
+    if (priv.location) {
+      privateBySlug.set(stripPlaybookExt(priv.location), priv);
+    }
+  }
+
+  const items: PlaybookSummaryData[] = summaries.map((p) => {
+    const priv =
+      privateBySlug.get(p.playbookId) ??
+      privateById.get(p.playbookId) ??
+      privateById.get(`local_pb_${p.playbookId}`);
+    return {
+      id: priv?.privatePlaybookId ?? p.playbookId,
+      slug: p.playbookId,
+      title: p.title,
+      summary: p.summary,
+      version: priv?.baseVersion ?? null,
+      source: "local",
+      href: `/playbooks/${encodeURIComponent(p.playbookId)}`,
+      tags: buildLocalPlaybookTags(priv?.tags ?? [], p.appliesTo),
+      entryKind: p.entryKind,
+      knowledgeStatus: p.knowledgeStatus,
+      evidenceLevel: p.evidenceLevel,
+      primaryGoal: p.primaryGoal,
+      secondaryGoals: p.secondaryGoals,
+      categories: p.categories,
+      stepsCount: p.stepsCount,
+      checksCount: p.checksCount,
+      killCriteriaPreview: priv?.firstTestKillCriteria ?? [],
+    };
+  });
+
   return {
     playbooksDir: runtime.config.playbooksDir,
     items,
+    audit,
   };
 }
 
 export async function buildPlaybookDetailPayload(
   runtime: LocalRuntime,
   playbookId: string,
-): Promise<{ playbook: PlaybookSummaryData; detail: PlaybookDetailData } | null> {
+): Promise<{
+  playbook: PlaybookSummaryData;
+  detail: PlaybookDetailData;
+  content: PlaybookContent;
+  appliesTo: PlaybookAppliesTo;
+  baseVersion: number;
+  location: string | null;
+} | null> {
+  if (!isValidPlaybookPathId(playbookId)) return null;
+
+  const privateLoaded = runtime.ports.privatePlaybooks
+    ? await runtime.ports.privatePlaybooks.getPrivatePlaybook(playbookId)
+    : null;
+
+  if (privateLoaded) {
+    const slug = privateLoaded.location
+      ? stripPlaybookExt(privateLoaded.location)
+      : privateLoaded.privatePlaybookId;
+    const playbook: PlaybookSummaryData = {
+      id: privateLoaded.privatePlaybookId,
+      slug,
+      title: privateLoaded.title,
+      summary: privateLoaded.summary,
+      version: privateLoaded.baseVersion,
+      source: "local",
+      href: `/playbooks/${encodeURIComponent(slug)}`,
+      tags: buildLocalPlaybookTags(privateLoaded.tags, privateLoaded.appliesTo),
+      entryKind: privateLoaded.entryKind,
+      knowledgeStatus: privateLoaded.knowledgeStatus,
+      evidenceLevel: privateLoaded.evidenceLevel,
+      primaryGoal: privateLoaded.primaryGoal,
+      secondaryGoals: privateLoaded.secondaryGoals,
+      categories: privateLoaded.categories,
+      stepsCount: privateLoaded.content.execution.steps.length,
+      checksCount: privateLoaded.content.execution.checks.length,
+      killCriteriaPreview: privateLoaded.firstTestKillCriteria,
+    };
+    const detail: PlaybookDetailData = {
+      content: privateLoaded.content,
+      appliesTo: privateLoaded.appliesTo,
+      bodyMarkdown: privateLoaded.bodyMarkdown,
+      examples: [],
+    };
+    return {
+      playbook,
+      detail,
+      content: privateLoaded.content,
+      appliesTo: privateLoaded.appliesTo,
+      baseVersion: privateLoaded.baseVersion,
+      location: privateLoaded.location,
+    };
+  }
+
   if (!runtime.ports.playbooks) return null;
   const loaded = await runtime.ports.playbooks.getLocalPlaybook(playbookId);
   if (!loaded) return null;
+
+  let privMeta: StoredPrivatePlaybookSummary | undefined;
+  if (runtime.ports.privatePlaybooks) {
+    const allPrivate = await runtime.ports.privatePlaybooks.listPrivatePlaybooks({
+      includeArchived: true,
+      includeSuperseded: true,
+    });
+    privMeta = allPrivate.find(
+      (item) =>
+        (item.location !== null && stripPlaybookExt(item.location) === loaded.playbookId) ||
+        item.privatePlaybookId === loaded.playbookId ||
+        item.privatePlaybookId === `local_pb_${loaded.playbookId}`,
+    );
+  }
+
+  const baseVersion = privMeta?.baseVersion ?? 1;
+  const location = privMeta?.location ?? null;
   const playbook: PlaybookSummaryData = {
-    id: loaded.playbookId,
+    id: privMeta?.privatePlaybookId ?? loaded.playbookId,
     slug: loaded.playbookId,
     title: loaded.title,
     summary: loaded.summary,
+    version: baseVersion,
     source: "local",
     href: `/playbooks/${encodeURIComponent(loaded.playbookId)}`,
-    tags: [
-      { key: `goal:${loaded.primaryGoal}`, label: loaded.primaryGoal },
-      ...loaded.categories.map((c) => ({ key: `category:${c}`, label: c })),
-      ...(loaded.appliesTo.stages ?? []).map((s) => ({ key: `stage:${s}`, label: s })),
-      ...(loaded.appliesTo.budget_tiers ?? []).map((b) => ({ key: `budget:${b}`, label: b })),
-    ],
+    tags: buildLocalPlaybookTags(privMeta?.tags ?? [], loaded.appliesTo),
+    entryKind: loaded.entryKind,
+    knowledgeStatus: loaded.knowledgeStatus,
+    evidenceLevel: loaded.evidenceLevel,
+    primaryGoal: loaded.primaryGoal,
+    secondaryGoals: loaded.secondaryGoals,
+    categories: loaded.categories,
+    stepsCount: loaded.stepsCount,
+    checksCount: loaded.checksCount,
+    killCriteriaPreview:
+      privMeta?.firstTestKillCriteria ?? loaded.content.first_test.kill_criteria.slice(0, 3),
   };
   const detail: PlaybookDetailData = {
-    mechanismMd: loaded.bodyMarkdown,
-    prerequisites: loaded.content.execution.inputs,
-    steps: loaded.content.execution.steps.map((step) => ({
-      title: step.title,
-      detailMd: step.detail,
-    })),
-    boundaries: loaded.content.reality_check.prerequisites_and_tailwinds,
-    risksMd:
-      loaded.content.reality_check.pitfalls_and_bias.length > 0
-        ? loaded.content.reality_check.pitfalls_and_bias.map((r) => `- ${r}`).join("\n")
-        : null,
+    content: loaded.content,
+    appliesTo: loaded.appliesTo,
+    bodyMarkdown: loaded.bodyMarkdown,
     examples: [],
   };
-  return { playbook, detail };
+  return {
+    playbook,
+    detail,
+    content: loaded.content,
+    appliesTo: loaded.appliesTo,
+    baseVersion,
+    location,
+  };
+}
+
+export async function exportLocalPlaybookPayload(
+  runtime: LocalRuntime,
+  playbookId: string,
+  format: "yaml" | "md",
+): Promise<{ fileName: string; content: string } | null> {
+  if (!isValidPlaybookPathId(playbookId)) return null;
+  const store =
+    runtime.ports.playbooks instanceof LocalPlaybookStore
+      ? runtime.ports.playbooks
+      : runtime.ports.privatePlaybooks instanceof LocalPlaybookStore
+        ? runtime.ports.privatePlaybooks
+        : null;
+  if (!store) return null;
+  return store.exportLocalPlaybook(playbookId, format);
 }
 
 export async function buildWatchlistPayload(

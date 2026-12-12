@@ -37,6 +37,8 @@ import {
   buildSettingsPayload,
   buildSiteDetailPayload,
   buildWatchlistPayload,
+  exportLocalPlaybookPayload,
+  isValidPlaybookPathId,
   updateUiPreferences,
   validateMutationSiteParam,
 } from "./dashboardApi.js";
@@ -813,13 +815,49 @@ export async function startLocalHttpServer(
           return;
         }
 
+        const apiPlaybookExportMatch = pathname.match(/^\/api\/playbooks\/([^/]+)\/export$/);
+        if (method === "GET" && apiPlaybookExportMatch?.[1]) {
+          const pbId = safeDecodeUriComponent(apiPlaybookExportMatch[1]);
+          if (pbId === null || !isValidPlaybookPathId(pbId)) {
+            sendJson(res, 400, { error: "Invalid playbook ID." });
+            return;
+          }
+          const rawFormat = (parsedUrl.searchParams.get("format") ?? "yaml").trim().toLowerCase();
+          if (rawFormat !== "yaml" && rawFormat !== "md") {
+            sendJson(res, 400, {
+              error: "Unsupported export format. Use format=yaml or format=md.",
+            });
+            return;
+          }
+          const exported = await exportLocalPlaybookPayload(runtime, pbId, rawFormat);
+          if (!exported) {
+            sendJson(res, 404, { error: "Local playbook not found." });
+            return;
+          }
+          const ext = rawFormat === "md" ? ".md" : ".yaml";
+          const stem = exported.fileName.replace(/\.(?:ya?ml|md)$/i, "");
+          const safeStem = sanitizeExportFilename(stem);
+          const finalStem =
+            safeStem === "teardown" && stem.toLowerCase() !== "teardown" ? "playbook" : safeStem;
+          res.writeHead(200, {
+            "content-type":
+              rawFormat === "md"
+                ? "text/markdown; charset=utf-8"
+                : "application/yaml; charset=utf-8",
+            "content-disposition": `attachment; filename="${finalStem}${ext}"`,
+            "content-security-policy": "default-src 'none'; sandbox",
+            "x-content-type-options": "nosniff",
+            "cache-control": "no-store",
+          });
+          res.end(exported.content);
+          return;
+        }
+
         const apiPlaybookMatch = pathname.match(/^\/api\/playbooks\/([^/]+)$/);
         if (method === "GET" && apiPlaybookMatch?.[1]) {
-          let pbId: string;
-          try {
-            pbId = decodeURIComponent(apiPlaybookMatch[1]);
-          } catch {
-            sendJson(res, 400, { error: "Invalid playbook ID" });
+          const pbId = safeDecodeUriComponent(apiPlaybookMatch[1]);
+          if (pbId === null || !isValidPlaybookPathId(pbId)) {
+            sendJson(res, 400, { error: "Invalid playbook ID." });
             return;
           }
           const detail = await buildPlaybookDetailPayload(runtime, pbId);
