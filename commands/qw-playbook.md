@@ -13,4 +13,4 @@ Follow `quietwinners-playbook` for `$ARGUMENTS`.
   - `fork <playbook_id>`: read the official playbook with `get_playbook` (or search first with `search_playbooks`) and fork it via `save_my_playbook` (`action` `fork`).
   - `evolve <private_playbook_id>`: read the existing playbook with `get_my_playbooks` and apply a partial `patch` (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`) via `save_my_playbook` (`action` `evolve`).
   - URL, thread, transcript, or pasted text: run Deep Distill (Value Gate, 1-N split, library dedup, three-tier site verification, 5-block extraction, and optional project fit).
-- Always confirm with the user before calling `save_my_playbook` or spending credits (`query_site_data`, `buy_teardown_report`, `plan_teardown`).
+- Always confirm with the user before writes (`save_my_playbook`, `save_my_project`) or credit-spending calls (`query_site_data`, `buy_teardown_report`, `confirm_teardown_plan`).
