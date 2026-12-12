@@ -49,6 +49,7 @@ import {
 import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
 import {
   type AarrrGoal,
+  applyPlaybookEvolutionPatch,
   buildForkedPlaybookContent,
   type EvolveAction,
   normalizeAarrrGoal,
@@ -62,6 +63,8 @@ import {
   type PlaybookEvolutionPatch,
   type PlaybookKnowledgeStatus,
   projectPlaybookContentFields,
+  renderPlaybookMarkdown,
+  resolvePlaybookSiteType,
 } from "./playbook/index.js";
 import type {
   AppendProjectLogInput,
@@ -1953,10 +1956,14 @@ function formatPrivatePlaybookDetail(
   fields?: readonly string[],
 ): Record<string, unknown> {
   const projectedContent = projectPlaybookContentFields(item.content, fields);
+  const bodyMarkdown =
+    fields && fields.length > 0
+      ? renderPlaybookMarkdown(item.title, item.summary, projectedContent)
+      : item.bodyMarkdown;
   return {
     ...formatPrivatePlaybookSummary(item),
     content: projectedContent,
-    body_markdown: item.bodyMarkdown,
+    body_markdown: bodyMarkdown,
     ...(includeRevisions
       ? {
           revisions: (item.revisions ?? []).map((rev) => ({
@@ -2407,7 +2414,16 @@ async function handleSearchPlaybooks(
         ? args.growth_engine.trim()
         : undefined;
   const category = rawCategory ? (normalizePlaybookCategory(rawCategory) ?? undefined) : undefined;
-  if (typeof args.category === "string" && args.category.trim() && !category) {
+  const siteTypeCandidate =
+    rawCategory && !category ? resolvePlaybookSiteType(rawCategory) : null;
+  const isKnownSiteCategory = Boolean(siteTypeCandidate?.ok);
+  if (
+    typeof args.category === "string" &&
+    args.category.trim() &&
+    !category &&
+    !isKnownSiteCategory &&
+    !ports.remote?.isConnected()
+  ) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: [{ path: "category", problem: `unknown playbook category "${args.category.trim()}"` }],
     });
@@ -2418,6 +2434,10 @@ async function handleSearchPlaybooks(
 
   if (ports.remote?.isConnected()) {
     const hostedArgs = hostedPlaybookArgs(args);
+    if (goal) hostedArgs.goal = goal;
+    if (typeof args.category === "string" && category) {
+      hostedArgs.category = category;
+    }
     if (!includePrivate) {
       return ports.remote.callTool("search_playbooks", hostedArgs);
     }
@@ -2735,6 +2755,11 @@ async function handleGetPlaybook(
     const relatedPlaybooks = includeRelated
       ? await resolveLocalRelatedPlaybooks(ports, localMatch.content.related)
       : undefined;
+    const projectedContent = projectPlaybookContentFields(localMatch.content, fields);
+    const bodyMarkdown =
+      fields && fields.length > 0
+        ? renderPlaybookMarkdown(localMatch.title, localMatch.summary, projectedContent)
+        : localMatch.bodyMarkdown;
     return okOutcome({
       source: "local",
       playbook: {
@@ -2745,8 +2770,8 @@ async function handleGetPlaybook(
         published_at: null,
         is_sample: false,
         applies_to: localMatch.appliesTo,
-        content: projectPlaybookContentFields(localMatch.content, fields),
-        body_markdown: localMatch.bodyMarkdown,
+        content: projectedContent,
+        body_markdown: bodyMarkdown,
       },
       stats: null,
       examples: [],
@@ -2896,6 +2921,11 @@ async function handleGetMyPlaybooks(
   if (rawMode === "detail" && args.private_playbook_id === undefined) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: [{ path: "private_playbook_id", problem: "required when mode is detail" }],
+    });
+  }
+  if (args.mode === "list" && args.private_playbook_id !== undefined) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "mode", problem: "cannot combine mode list with private_playbook_id" }],
     });
   }
 
@@ -3592,21 +3622,24 @@ async function handleSaveMyPlaybook(
         include_examples: false,
       });
       if (fetched.type === "error") {
-        return fetched;
-      }
-      const pbObj =
-        fetched.value.playbook && typeof fetched.value.playbook === "object"
-          ? (fetched.value.playbook as Record<string, unknown>)
-          : null;
-      if (pbObj && pbObj.content && typeof pbObj.content === "object") {
-        resolvedSourceId =
-          typeof pbObj.playbook_id === "string" && pbObj.playbook_id.trim()
-            ? pbObj.playbook_id.trim()
-            : sourceId;
-        sourceTitle = typeof pbObj.title === "string" ? pbObj.title : sourceId;
-        sourceSummary = typeof pbObj.summary === "string" ? pbObj.summary : "";
-        sourceAppliesTo = asPlaybookAppliesTo(pbObj.applies_to);
-        sourceContent = pbObj.content as PlaybookContent;
+        if (!(fetched.code === "PLAYBOOK_NOT_FOUND" && ports.playbooks)) {
+          return fetched;
+        }
+      } else {
+        const pbObj =
+          fetched.value.playbook && typeof fetched.value.playbook === "object"
+            ? (fetched.value.playbook as Record<string, unknown>)
+            : null;
+        if (pbObj && pbObj.content && typeof pbObj.content === "object") {
+          resolvedSourceId =
+            typeof pbObj.playbook_id === "string" && pbObj.playbook_id.trim()
+              ? pbObj.playbook_id.trim()
+              : sourceId;
+          sourceTitle = typeof pbObj.title === "string" ? pbObj.title : sourceId;
+          sourceSummary = typeof pbObj.summary === "string" ? pbObj.summary : "";
+          sourceAppliesTo = asPlaybookAppliesTo(pbObj.applies_to);
+          sourceContent = pbObj.content as PlaybookContent;
+        }
       }
     }
 
@@ -3625,11 +3658,32 @@ async function handleSaveMyPlaybook(
       throw new McpToolError("PLAYBOOK_NOT_FOUND", { playbook_id: sourceId });
     }
 
-    const forkedBase = buildForkedPlaybookContent(resolvedSourceId, sourceContent, nowIso);
-    const finalContent =
-      args.content && typeof args.content === "object"
-        ? buildForkedPlaybookContent(resolvedSourceId, args.content as PlaybookContent, nowIso)
-        : forkedBase;
+    let finalContent: PlaybookContent;
+    if (args.content && typeof args.content === "object") {
+      finalContent = buildForkedPlaybookContent(resolvedSourceId, args.content as PlaybookContent, nowIso);
+    } else {
+      const forkedBase = buildForkedPlaybookContent(resolvedSourceId, sourceContent, nowIso);
+      if (args.patch && typeof args.patch === "object" && !Array.isArray(args.patch)) {
+        const patched = applyPlaybookEvolutionPatch(
+          forkedBase,
+          args.patch as PlaybookEvolutionPatch,
+          {
+            action: "REFINE",
+            changeReason:
+              typeof args.change_reason === "string" && args.change_reason.trim().length >= 3
+                ? args.change_reason.trim()
+                : `Customized fork of ${resolvedSourceId}`,
+            todayIso: nowIso,
+          },
+        );
+        if (!patched.ok) {
+          throw new McpToolError("PLAYBOOK_VALIDATION_FAILED", { issues: patched.issues });
+        }
+        finalContent = patched.content;
+      } else {
+        finalContent = forkedBase;
+      }
+    }
     const tags = Array.isArray(args.tags) ? normalizePrivatePlaybookTags(args.tags.map(String)) : [];
     const created = await ports.privatePlaybooks.createPrivatePlaybook({
       title: typeof args.title === "string" ? args.title.trim() : sourceTitle,
@@ -3795,34 +3849,52 @@ async function handleSaveMyPlaybook(
         problem: "boolean archived flag (true or false) is required when action is archive",
       });
     }
+    if (
+      args.title !== undefined ||
+      args.tags !== undefined ||
+      args.summary !== undefined ||
+      args.applies_to !== undefined ||
+      args.content !== undefined ||
+      args.patch !== undefined ||
+      args.evolution_action !== undefined ||
+      args.rollback_to_version !== undefined
+    ) {
+      problems.push({
+        path: "action",
+        problem: "cannot combine action archive with content edits, evolution patches, or rollback",
+      });
+    }
   } else {
-    // evolve
+    // evolve: always requires evolution_action and change_reason (never silent full-body overwrite).
     const evoAction = args.evolution_action;
+    if (args.content !== undefined) {
+      problems.push({
+        path: "content",
+        problem: "use partial patch with evolution_action and change_reason when evolving a playbook",
+      });
+    }
     if (
       evoAction !== "REINFORCE" &&
       evoAction !== "REFINE" &&
       evoAction !== "CONFLICT" &&
       evoAction !== "SUPERSEDE"
     ) {
-      if (args.content === undefined) {
-        problems.push({
-          path: "evolution_action",
-          problem: "required when action is evolve (REINFORCE, REFINE, CONFLICT, or SUPERSEDE)",
-        });
-      }
-    } else {
-      if (typeof args.change_reason !== "string" || args.change_reason.trim().length < 3) {
-        problems.push({
-          path: "change_reason",
-          problem: "required (at least 3 characters) when action is evolve",
-        });
-      }
-      if (args.patch !== undefined && (typeof args.patch !== "object" || args.patch === null || Array.isArray(args.patch))) {
-        problems.push({
-          path: "patch",
-          problem: "must be an object when provided",
-        });
-      }
+      problems.push({
+        path: "evolution_action",
+        problem: "required when action is evolve (REINFORCE, REFINE, CONFLICT, or SUPERSEDE)",
+      });
+    }
+    if (typeof args.change_reason !== "string" || args.change_reason.trim().length < 3) {
+      problems.push({
+        path: "change_reason",
+        problem: "required (at least 3 characters) when action is evolve",
+      });
+    }
+    if (args.patch !== undefined && (typeof args.patch !== "object" || args.patch === null || Array.isArray(args.patch))) {
+      problems.push({
+        path: "patch",
+        problem: "must be an object when provided",
+      });
     }
   }
 
@@ -3835,7 +3907,7 @@ async function handleSaveMyPlaybook(
   // Strict ID-prefix routing: local_pb_* NEVER calls remote; UUID NEVER touches local disk.
   if (!isLocalId) {
     if (ports.privatePlaybooks?.storage === "hosted") {
-      if (action === "evolve" && typeof args.evolution_action === "string") {
+      if (action === "evolve") {
         const evolved = await ports.privatePlaybooks.evolvePrivatePlaybook({
           privatePlaybookId: rawId,
           expectedBaseVersion,
@@ -3846,6 +3918,7 @@ async function handleSaveMyPlaybook(
           ...(Array.isArray(args.tags) ? { tags: normalizePrivatePlaybookTags(args.tags.map(String)) } : {}),
           ...(typeof args.summary === "string" ? { summary: args.summary.trim() } : {}),
           ...(args.applies_to !== undefined ? { appliesTo: asPlaybookAppliesTo(args.applies_to) } : {}),
+          ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
           source: "ai_via_mcp",
           nowIso,
         });
@@ -3854,11 +3927,6 @@ async function handleSaveMyPlaybook(
       const updated = await ports.privatePlaybooks.updatePrivatePlaybook({
         privatePlaybookId: rawId,
         expectedBaseVersion,
-        ...(typeof args.title === "string" ? { title: args.title.trim() } : {}),
-        ...(Array.isArray(args.tags) ? { tags: normalizePrivatePlaybookTags(args.tags.map(String)) } : {}),
-        ...(typeof args.summary === "string" ? { summary: args.summary.trim() } : {}),
-        ...(args.applies_to !== undefined ? { appliesTo: asPlaybookAppliesTo(args.applies_to) } : {}),
-        ...(args.content !== undefined ? { content: args.content as PlaybookContent } : {}),
         ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
         ...(action === "rollback" ? { rollbackToVersion: Number(args.rollback_to_version) } : {}),
         source: "ai_via_mcp",
@@ -3881,7 +3949,7 @@ async function handleSaveMyPlaybook(
     throw new McpToolError("PRIVATE_PLAYBOOK_NOT_FOUND", { private_playbook_id: rawId });
   }
 
-  if (action === "evolve" && typeof args.evolution_action === "string") {
+  if (action === "evolve") {
     const evolved = await ports.privatePlaybooks.evolvePrivatePlaybook({
       privatePlaybookId: rawId,
       expectedBaseVersion,
@@ -3892,6 +3960,7 @@ async function handleSaveMyPlaybook(
       ...(Array.isArray(args.tags) ? { tags: normalizePrivatePlaybookTags(args.tags.map(String)) } : {}),
       ...(typeof args.summary === "string" ? { summary: args.summary.trim() } : {}),
       ...(args.applies_to !== undefined ? { appliesTo: asPlaybookAppliesTo(args.applies_to) } : {}),
+      ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
       source: "ai_via_mcp",
       nowIso,
     });
@@ -3901,11 +3970,6 @@ async function handleSaveMyPlaybook(
   const updated = await ports.privatePlaybooks.updatePrivatePlaybook({
     privatePlaybookId: rawId,
     expectedBaseVersion,
-    ...(typeof args.title === "string" ? { title: args.title.trim() } : {}),
-    ...(Array.isArray(args.tags) ? { tags: normalizePrivatePlaybookTags(args.tags.map(String)) } : {}),
-    ...(typeof args.summary === "string" ? { summary: args.summary.trim() } : {}),
-    ...(args.applies_to !== undefined ? { appliesTo: asPlaybookAppliesTo(args.applies_to) } : {}),
-    ...(args.content !== undefined ? { content: args.content as PlaybookContent } : {}),
     ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
     ...(action === "rollback" ? { rollbackToVersion: Number(args.rollback_to_version) } : {}),
     source: "ai_via_mcp",

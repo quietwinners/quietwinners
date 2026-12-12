@@ -1062,7 +1062,7 @@ function makeSampleActiveContent() {
           summary: "Author shared first-party conversion rate across 14 comparison pages.",
         },
         caveats: ["B2B SaaS dataset with existing DR 45 domain."],
-        source_skepticism: "Author runs an SEO agency; treat traffic multiples conservatively.",
+        source_skepticism: ["Author runs an SEO agency; treat traffic multiples conservatively."],
         excerpt: "Comparison pages converted at 4.2% compared to 0.8% for top-of-funnel blog posts.",
       },
     ],

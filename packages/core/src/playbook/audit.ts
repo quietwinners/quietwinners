@@ -23,13 +23,18 @@ export interface AuditPlaybooksOptions {
 }
 
 function latestVerifiedMs(record: AuditablePlaybookRecord): number {
-  let latest = Date.parse(record.updatedAt);
-  if (!Number.isFinite(latest)) latest = 0;
+  let latest = 0;
   for (const src of record.content.sources) {
     const ms = Date.parse(`${src.verified_at}T00:00:00Z`);
     if (Number.isFinite(ms) && ms > latest) latest = ms;
   }
-  return latest;
+  for (const sv of record.content.site_verifications) {
+    const ms = Date.parse(`${sv.verified_at}T00:00:00Z`);
+    if (Number.isFinite(ms) && ms > latest) latest = ms;
+  }
+  if (latest > 0) return latest;
+  const fallback = Date.parse(record.updatedAt);
+  return Number.isFinite(fallback) ? fallback : 0;
 }
 
 /** Runs a deterministic health audit across a collection of structured playbooks. */

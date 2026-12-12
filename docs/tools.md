@@ -692,7 +692,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.add_conflicts` | array of object | no |  | New conflict entries (side_a, side_b, open_question) to append; required when `evolution_action` is `CONFLICT`. |
 | `patch.append_related` | array of object | no |  | New related playbook links (id and why) to append. |
 | `patch.set_detection` | object or null | no |  | Optional replacement `detection` object, or null to clear it. |
-| `patch.set_superseded` | object | no |  | Optional tombstone object (at, by, reason); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`. |
+| `patch.set_superseded` | object or null | no |  | Optional tombstone object (at, by, reason); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`. |
 | `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear notes. |
 | `allow_duplicate` | boolean | no | default false | Set true during `create` to intentionally save a distinct tactic that shares a source URL or similar title with an existing playbook. Defaults to false. |
 | `archived` | boolean | no |  | Set true to soft-archive or false to restore a private playbook when `action` is `archive` or `evolve`. Soft-archived playbooks never hard-delete and remain restorable. |

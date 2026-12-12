@@ -59,8 +59,11 @@ const UNVERIFIED_MARKERS = [
 ];
 
 const SECRET_PATTERNS: ReadonlyArray<{ name: string; regex: RegExp }> = [
-  { name: "API secret key", regex: /\bsk-(?:live|test|proj|ant|or)?-?[A-Za-z0-9_-]{18,}\b/ },
+  { name: "API secret key", regex: /\bsk[-_](?:live|test|proj|ant|or)[-_][A-Za-z0-9_-]{16,}\b/ },
+  { name: "API secret key", regex: /\bsk-[A-Za-z0-9_-]{20,}\b/ },
+  { name: "Stripe restricted key", regex: /\brk_(?:live|test)_[A-Za-z0-9]{16,}\b/ },
   { name: "GitHub token", regex: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/ },
+  { name: "GitHub token", regex: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/ },
   { name: "AWS access key", regex: /\bAKIA[0-9A-Z]{16}\b/ },
   { name: "Slack token", regex: /\bxox[baprs]-[A-Za-z0-9-]{16,}\b/ },
   { name: "Private key block", regex: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
@@ -97,15 +100,37 @@ function isValidHttpUrl(raw: string): boolean {
   }
 }
 
-function cleanStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
+function cleanStringArray(
+  value: unknown,
+  path?: string,
+  issues?: PlaybookValidationIssue[],
+): string[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) {
+    if (path && issues) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path,
+        message: `${path} must be an array of strings.`,
+      });
+    }
+    return [];
+  }
   const out: string[] = [];
-  for (const item of value) {
+  value.forEach((item, idx) => {
     if (typeof item === "string") {
       const trimmed = item.trim();
       if (trimmed) out.push(trimmed);
+    } else if (path && issues) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: `${path}[${idx}]`,
+        message: "Expected a string item.",
+      });
     }
-  }
+  });
   return out;
 }
 
@@ -232,8 +257,8 @@ export function validatePlaybookAppliesTo(
     issues,
     normalizations,
   );
-  const markets = cleanStringArray(raw.markets).map((m) => m.toUpperCase());
-  const languages = cleanStringArray(raw.languages);
+  const markets = cleanStringArray(raw.markets, `${prefix}.markets`, issues).map((m) => m.toUpperCase());
+  const languages = cleanStringArray(raw.languages, `${prefix}.languages`, issues);
   return {
     ...(site_types.length ? { site_types } : {}),
     ...(stages.length ? { stages } : {}),
@@ -263,11 +288,16 @@ function collectStatements(summary: string | undefined, content: PlaybookContent
   pushArr("content.mechanism", content.mechanism, true);
   pushArr("content.execution.inputs", content.execution.inputs, true);
   content.execution.steps.forEach((step, idx) => {
+    pushStr(`content.execution.steps[${idx}].title`, step.title, false);
     pushStr(`content.execution.steps[${idx}].detail`, step.detail, true);
   });
   content.execution.checks.forEach((chk, idx) => {
     pushStr(`content.execution.checks[${idx}].what`, chk.what, false);
+    pushArr(`content.execution.checks[${idx}].how_to_check`, chk.how_to_check, false);
     pushArr(`content.execution.checks[${idx}].pass_criteria`, chk.pass_criteria, false);
+    if (chk.on_fail?.length) {
+      pushArr(`content.execution.checks[${idx}].on_fail`, chk.on_fail, false);
+    }
   });
   pushArr("content.reality_check.cost_and_effort", content.reality_check.cost_and_effort, true);
   pushArr(
@@ -279,13 +309,25 @@ function collectStatements(summary: string | undefined, content: PlaybookContent
   pushArr("content.first_test.experiment", content.first_test.experiment, true);
   pushArr("content.first_test.pass_signal", content.first_test.pass_signal, true);
   pushArr("content.first_test.kill_criteria", content.first_test.kill_criteria, true);
+  content.site_verifications.forEach((sv, idx) => {
+    pushStr(`content.site_verifications[${idx}].observed_summary`, sv.observed_summary, false);
+    pushStr(`content.site_verifications[${idx}].note`, sv.note, false);
+  });
   content.claims_checked.forEach((claim, idx) => {
+    pushStr(`content.claims_checked[${idx}].statement`, claim.statement, false);
     pushArr(`content.claims_checked[${idx}].evidence_summary`, claim.evidence_summary, true);
     pushArr(`content.claims_checked[${idx}].counter_evidence`, claim.counter_evidence, true);
   });
   content.conflicts.forEach((conflict, idx) => {
     pushStr(`content.conflicts[${idx}].side_a`, conflict.side_a, true);
     pushStr(`content.conflicts[${idx}].side_b`, conflict.side_b, true);
+    pushStr(`content.conflicts[${idx}].open_question`, conflict.open_question, false);
+  });
+  if (content.superseded) {
+    pushStr("content.superseded.reason", content.superseded.reason, false);
+  }
+  content.related.forEach((rel, idx) => {
+    pushStr(`content.related[${idx}].why`, rel.why, false);
   });
   if (content.detection) {
     pushStr("content.detection.observability_reason", content.detection.observability_reason, false);
@@ -381,6 +423,7 @@ export function validatePlaybookContent(
   }
 
   // 2. Dual-axis classification (AARRR primary/secondary + tactical categories)
+  let primaryGoalValid = false;
   let primary_goal: AarrrGoal = "acquisition";
   if (typeof rawContent.primary_goal !== "string" || !rawContent.primary_goal.trim()) {
     issues.push({
@@ -399,6 +442,7 @@ export function validatePlaybookContent(
         message: `Unknown AARRR goal "${resolved.raw}". Allowed values: ${resolved.allowed.join(", ")}.`,
       });
     } else {
+      primaryGoalValid = true;
       primary_goal = resolved.value;
       if (resolved.normalizedFrom) {
         normalizations.push({
@@ -417,8 +461,10 @@ export function validatePlaybookContent(
     issues,
     normalizations,
   );
-  const secondary_goals = rawSecondary.filter((g) => g !== primary_goal);
-  if (rawSecondary.includes(primary_goal)) {
+  const secondary_goals = primaryGoalValid
+    ? rawSecondary.filter((g) => g !== primary_goal)
+    : rawSecondary;
+  if (primaryGoalValid && rawSecondary.includes(primary_goal)) {
     issues.push({
       severity: "error",
       code: "DUPLICATE_GOAL",
@@ -459,10 +505,10 @@ export function validatePlaybookContent(
   }
 
   // 3. Five content blocks
-  const mechanism = cleanStringArray(rawContent.mechanism);
+  const mechanism = cleanStringArray(rawContent.mechanism, "content.mechanism", issues);
 
   const rawExec = isPlainObject(rawContent.execution) ? rawContent.execution : {};
-  const inputs = cleanStringArray(rawExec.inputs);
+  const inputs = cleanStringArray(rawExec.inputs, "content.execution.inputs", issues);
   const steps: PlaybookStep[] = [];
   if (Array.isArray(rawExec.steps)) {
     rawExec.steps.forEach((step, idx) => {
@@ -503,9 +549,9 @@ export function validatePlaybookContent(
         return;
       }
       const what = typeof chk.what === "string" ? chk.what.trim() : "";
-      const how_to_check = cleanStringArray(chk.how_to_check);
-      const pass_criteria = cleanStringArray(chk.pass_criteria);
-      const on_fail = cleanStringArray(chk.on_fail);
+      const how_to_check = cleanStringArray(chk.how_to_check, `content.execution.checks[${idx}].how_to_check`, issues);
+      const pass_criteria = cleanStringArray(chk.pass_criteria, `content.execution.checks[${idx}].pass_criteria`, issues);
+      const on_fail = cleanStringArray(chk.on_fail, `content.execution.checks[${idx}].on_fail`, issues);
       if (!what || how_to_check.length === 0 || pass_criteria.length === 0) {
         issues.push({
           severity: "error",
@@ -525,14 +571,18 @@ export function validatePlaybookContent(
   }
 
   const rawReality = isPlainObject(rawContent.reality_check) ? rawContent.reality_check : {};
-  const cost_and_effort = cleanStringArray(rawReality.cost_and_effort);
-  const prerequisites_and_tailwinds = cleanStringArray(rawReality.prerequisites_and_tailwinds);
-  const pitfalls_and_bias = cleanStringArray(rawReality.pitfalls_and_bias);
+  const cost_and_effort = cleanStringArray(rawReality.cost_and_effort, "content.reality_check.cost_and_effort", issues);
+  const prerequisites_and_tailwinds = cleanStringArray(
+    rawReality.prerequisites_and_tailwinds,
+    "content.reality_check.prerequisites_and_tailwinds",
+    issues,
+  );
+  const pitfalls_and_bias = cleanStringArray(rawReality.pitfalls_and_bias, "content.reality_check.pitfalls_and_bias", issues);
 
   const rawTest = isPlainObject(rawContent.first_test) ? rawContent.first_test : {};
-  const experiment = cleanStringArray(rawTest.experiment);
-  const pass_signal = cleanStringArray(rawTest.pass_signal);
-  const kill_criteria = cleanStringArray(rawTest.kill_criteria);
+  const experiment = cleanStringArray(rawTest.experiment, "content.first_test.experiment", issues);
+  const pass_signal = cleanStringArray(rawTest.pass_signal, "content.first_test.pass_signal", issues);
+  const kill_criteria = cleanStringArray(rawTest.kill_criteria, "content.first_test.kill_criteria", issues);
 
   // 4. Sources validation
   const sources: PlaybookSource[] = [];
@@ -613,18 +663,25 @@ export function validatePlaybookContent(
         });
       }
 
-      const published_at =
-        rawSrc.published_at === null || rawSrc.published_at === undefined || rawSrc.published_at === ""
-          ? null
-          : typeof rawSrc.published_at === "string"
-            ? rawSrc.published_at.trim()
-            : null;
-      if (published_at !== null && !PARTIAL_DATE_RE.test(published_at)) {
+      let published_at: string | null = null;
+      if (rawSrc.published_at === null || rawSrc.published_at === undefined || rawSrc.published_at === "") {
+        published_at = null;
+      } else if (typeof rawSrc.published_at === "string") {
+        published_at = rawSrc.published_at.trim();
+        if (!PARTIAL_DATE_RE.test(published_at)) {
+          issues.push({
+            severity: "error",
+            code: "INVALID_DATE",
+            path: `${p}.published_at`,
+            message: "published_at must be YYYY-MM-DD, YYYY-MM, or null.",
+          });
+        }
+      } else {
         issues.push({
           severity: "error",
           code: "INVALID_DATE",
           path: `${p}.published_at`,
-          message: "published_at must be YYYY-MM-DD, YYYY-MM, or null.",
+          message: "published_at must be a YYYY-MM-DD or YYYY-MM string, or null.",
         });
       }
       const date_note =
@@ -741,8 +798,8 @@ export function validatePlaybookContent(
           summary: dsSummary,
         },
         ...(observed ? { observed } : {}),
-        caveats: cleanStringArray(rawSrc.caveats),
-        source_skepticism: cleanStringArray(rawSrc.source_skepticism),
+        caveats: cleanStringArray(rawSrc.caveats, `${p}.caveats`, issues),
+        source_skepticism: cleanStringArray(rawSrc.source_skepticism, `${p}.source_skepticism`, issues),
         ...(excerpt ? { excerpt } : {}),
       });
     });
@@ -761,9 +818,20 @@ export function validatePlaybookContent(
       const verified_at = typeof sv.verified_at === "string" ? sv.verified_at.trim() : "";
       const observed_summary = typeof sv.observed_summary === "string" ? sv.observed_summary.trim() : "";
       const alignment = typeof sv.alignment === "string" ? sv.alignment.trim() : "";
-      const data_sources = cleanStringArray(sv.data_sources).filter((ds) =>
-        (PLAYBOOK_VERIFICATION_SOURCES as readonly string[]).includes(ds),
-      ) as PlaybookSiteVerification["data_sources"];
+      const rawDataSources = cleanStringArray(sv.data_sources, `${p}.data_sources`, issues);
+      const data_sources: PlaybookSiteVerification["data_sources"] = [];
+      rawDataSources.forEach((ds, dsIdx) => {
+        if ((PLAYBOOK_VERIFICATION_SOURCES as readonly string[]).includes(ds)) {
+          data_sources.push(ds as PlaybookSiteVerification["data_sources"][number]);
+        } else {
+          issues.push({
+            severity: "error",
+            code: "INVALID_ENUM",
+            path: `${p}.data_sources[${dsIdx}]`,
+            message: `Unknown data_source "${ds}". Allowed values: ${PLAYBOOK_VERIFICATION_SOURCES.join(", ")}.`,
+          });
+        }
+      });
       if (!host) issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.host`, message: "host is required." });
       if (!DAY_DATE_RE.test(verified_at)) {
         issues.push({ severity: "error", code: "INVALID_DATE", path: `${p}.verified_at`, message: "verified_at must be YYYY-MM-DD." });
@@ -811,8 +879,8 @@ export function validatePlaybookContent(
       }
       const statement = typeof cc.statement === "string" ? cc.statement.trim() : "";
       const verdict = typeof cc.verdict === "string" ? cc.verdict.trim() : "";
-      const evidence_summary = cleanStringArray(cc.evidence_summary);
-      const counter_evidence = cleanStringArray(cc.counter_evidence);
+      const evidence_summary = cleanStringArray(cc.evidence_summary, `${p}.evidence_summary`, issues);
+      const counter_evidence = cleanStringArray(cc.counter_evidence, `${p}.counter_evidence`, issues);
       if (!statement) issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.statement`, message: "statement is required." });
       if (!(PLAYBOOK_CLAIM_VERDICTS as readonly string[]).includes(verdict)) {
         issues.push({
@@ -864,9 +932,9 @@ export function validatePlaybookContent(
           ? (obs as PlaybookDetection["observability"])
           : "low",
         observability_reason: reason,
-        signals: cleanStringArray(rawContent.detection.signals),
-        false_positives: cleanStringArray(rawContent.detection.false_positives),
-        false_negatives: cleanStringArray(rawContent.detection.false_negatives),
+        signals: cleanStringArray(rawContent.detection.signals, "content.detection.signals", issues),
+        false_positives: cleanStringArray(rawContent.detection.false_positives, "content.detection.false_positives", issues),
+        false_negatives: cleanStringArray(rawContent.detection.false_negatives, "content.detection.false_negatives", issues),
       };
     }
   }

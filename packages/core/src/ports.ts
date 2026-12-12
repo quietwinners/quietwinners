@@ -560,6 +560,7 @@ export interface EvolvePrivatePlaybookInput {
   tags?: string[];
   summary?: string;
   appliesTo?: PlaybookAppliesTo;
+  archived?: boolean;
   source: PrivatePlaybookSource;
   nowIso: string;
 }

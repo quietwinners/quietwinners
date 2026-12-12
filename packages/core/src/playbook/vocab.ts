@@ -411,21 +411,35 @@ export function normalizePlaybookSourceUrl(rawUrl: string): string | null {
     for (const [k, v] of kept) parsed.searchParams.append(k, v);
     const pathname = parsed.pathname.replace(/\/+$/, "") || "/";
     const query = parsed.searchParams.toString();
-    return `${parsed.protocol}//${parsed.hostname}${pathname === "/" && !query ? "" : pathname}${query ? `?${query}` : ""}`;
+    const hostWithPort = parsed.port ? `${parsed.hostname}:${parsed.port}` : parsed.hostname;
+    return `${parsed.protocol}//${hostWithPort}${pathname === "/" && !query ? "" : pathname}${query ? `?${query}` : ""}`;
   } catch {
     return null;
   }
 }
 
-/** Tokenizes a playbook title into normalized word tokens for similarity checks. */
+const CJK_RUN_RE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+/g;
+const LATIN_WORD_RE = /[a-z0-9\u00c0-\u024f]{2,}/g;
+
+/** Tokenizes a playbook title into normalized Latin words and CJK character bigrams for similarity checks. */
 export function tokenizePlaybookTitle(title: string): Set<string> {
-  const tokens = title
-    .toLowerCase()
-    .replace(/[^a-z0-9\u00c0-\u024f]+/g, " ")
-    .split(/\s+/)
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2);
-  return new Set(tokens);
+  const lower = title.toLowerCase();
+  const out = new Set<string>();
+
+  for (const match of lower.matchAll(LATIN_WORD_RE)) {
+    out.add(match[0]);
+  }
+  for (const match of lower.matchAll(CJK_RUN_RE)) {
+    const run = match[0];
+    if (run.length === 1) {
+      out.add(run);
+    } else {
+      for (let i = 0; i < run.length - 1; i += 1) {
+        out.add(run.slice(i, i + 2));
+      }
+    }
+  }
+  return out;
 }
 
 /** Computes Jaccard token similarity (0 to 1) between two titles. */

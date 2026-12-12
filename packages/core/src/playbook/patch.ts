@@ -134,7 +134,9 @@ export function applyPlaybookEvolutionPatch(
   } else if (patch.set_detection !== undefined) {
     next.detection = patch.set_detection;
   }
-  if (patch.set_superseded !== undefined) {
+  if (patch.set_superseded === null) {
+    delete next.superseded;
+  } else if (patch.set_superseded !== undefined) {
     next.superseded = patch.set_superseded;
   }
   if (patch.set_notes === null) {
@@ -188,14 +190,17 @@ export function buildForkedPlaybookContent(
 ): PlaybookContent {
   const cloned = cloneContent(sourceContent);
   const dayIso = todayIso.slice(0, 10);
-  if (!cloned.related.some((r) => r.id === sourcePublicId)) {
-    cloned.related.unshift({
+  const related = Array.isArray(cloned.related) ? cloned.related : [];
+  if (!related.some((r) => r && r.id === sourcePublicId)) {
+    related.unshift({
       id: sourcePublicId,
       why: "Forked and adapted from the official Quiet Winners playbook.",
     });
   }
+  cloned.related = related;
+  const history = Array.isArray(cloned.history) ? cloned.history : [];
   cloned.history = [
-    ...cloned.history,
+    ...history,
     {
       at: dayIso,
       action: "NEW",

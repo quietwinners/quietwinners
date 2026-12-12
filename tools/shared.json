@@ -270,7 +270,7 @@
         "add_conflicts": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
         "append_related": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
         "set_detection": { "type": ["object", "null"], "additionalProperties": true },
-        "set_superseded": { "type": "object", "additionalProperties": true },
+        "set_superseded": { "type": ["object", "null"], "additionalProperties": true },
         "set_notes": { "type": ["string", "null"] }
       },
       "additionalProperties": false

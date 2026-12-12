@@ -345,6 +345,9 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       );
       assert.equal(projected.playbook.content.first_test.kill_criteria.length, 1);
       assert.equal(projected.playbook.content.mechanism.length, 0);
+      assert.equal(projected.playbook.body_markdown.includes("## Sources"), false);
+      assert.equal(projected.playbook.body_markdown.includes("## How it works"), false);
+      assert.ok(projected.playbook.body_markdown.includes("## First test & kill criteria"));
 
       // 4. Evolve with REINFORCE + stale base_version triggers PRIVATE_PLAYBOOK_VERSION_CONFLICT.
       const v2 = await callChecked(
@@ -517,7 +520,8 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
         seq,
       );
 
-      // 8. Legacy hand-authored .md without structured content adapts cleanly as draft and can evolve + rollback.
+      // 8. Legacy hand-authored >4,500-char .md preserves full body on soft-archive and rollback.
+      const longLooseTail = "LONG_TAIL_MARKER_" + "x".repeat(4500) + "_END";
       writeFileSync(
         join(playbooksDir, "legacy-notes.md"),
         `---
@@ -527,6 +531,8 @@ stages: [launched]
 ---
 
 Original legacy paragraph body.
+
+${longLooseTail}
 `,
         "utf8",
       );
@@ -540,20 +546,38 @@ Original legacy paragraph body.
       assert.equal(legacyRead.playbook.knowledge_status, "draft");
       assert.equal(legacyRead.playbook.revisions.length, 1);
 
+      // Archiving and restoring a loose .md must NOT truncate or overwrite its raw Markdown body.
+      const legacyArch = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: "local_pb_legacy-notes", base_version: 1, archived: true },
+        seq,
+      );
+      assert.equal(legacyArch.base_version, 2);
+      assert.ok(readFileSync(join(playbooksDir, "legacy-notes.md"), "utf8").includes(longLooseTail));
+
+      const legacyUnarch = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: "local_pb_legacy-notes", base_version: 2, archived: false },
+        seq,
+      );
+      assert.equal(legacyUnarch.base_version, 3);
+
       const legacyUpdated = await callChecked(
         rt.dispatch,
         "save_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_legacy-notes",
-          base_version: 1,
+          base_version: 3,
           evolution_action: "REFINE",
           change_reason: "Added refined note",
           patch: { set_notes: "Updated legacy notes." },
         },
         seq,
       );
-      assert.equal(legacyUpdated.base_version, 2);
+      assert.equal(legacyUpdated.base_version, 4);
 
       const legacyRollback = await callChecked(
         rt.dispatch,
@@ -561,12 +585,12 @@ Original legacy paragraph body.
         {
           action: "rollback",
           private_playbook_id: "local_pb_legacy-notes",
-          base_version: 2,
+          base_version: 4,
           rollback_to_version: 1,
         },
         seq,
       );
-      assert.equal(legacyRollback.base_version, 3);
+      assert.equal(legacyRollback.base_version, 5);
       const legacyAfter = await callChecked(
         rt.dispatch,
         "get_my_playbooks",
@@ -574,6 +598,7 @@ Original legacy paragraph body.
         seq,
       );
       assert.match(legacyAfter.playbook.body_markdown, /Original legacy paragraph body/);
+      assert.ok(readFileSync(join(playbooksDir, "legacy-notes.md"), "utf8").includes(longLooseTail));
 
       // 9. Symlink escape is ignored and never readable/writable.
       const outside = join(tmpDir, "outside-secret.md");

@@ -76,7 +76,7 @@ function validActiveContent(overrides = {}) {
           summary: "First-party analytics screenshots showing 120k visits/month and 3.4% signup rate.",
         },
         caveats: ["Author already had an existing SaaS domain with 400 referring domains."],
-        source_skepticism: "Self-reported screenshots from founder newsletter; verify traffic independently.",
+        source_skepticism: ["Self-reported screenshots from founder newsletter; verify traffic independently."],
         excerpt: "Our mortgage calculator brought in 120,000 visits/month with a 3.4% signup rate.",
       },
     ],
@@ -166,7 +166,7 @@ describe("@quietwinners/core/playbook engine", () => {
             summary: "Author claim only.",
           },
           caveats: [],
-          source_skepticism: "Anecdotal.",
+          source_skepticism: ["Anecdotal."],
           excerpt: "Some quote.",
         },
       ],
@@ -230,7 +230,7 @@ describe("@quietwinners/core/playbook engine", () => {
             summary: "Author claim captured for later review.",
           },
           caveats: [],
-          source_skepticism: "Unverified draft note.",
+          source_skepticism: ["Unverified draft note."],
           excerpt: "We launched on three directories and got 400 signups.",
         },
       ],
@@ -313,7 +313,7 @@ describe("@quietwinners/core/playbook engine", () => {
               summary: "First-party conversion rate measured over 60 days.",
             },
             caveats: [],
-            source_skepticism: "Self-reported.",
+            source_skepticism: ["Self-reported."],
             excerpt: "Replicated 2.9% conversion from calculator pages.",
           },
         ],
@@ -423,6 +423,7 @@ describe("@quietwinners/core/playbook engine", () => {
           verified_at: "2025-01-01",
         },
       ],
+      site_verifications: [],
     });
     const report = auditPlaybooks(
       [
@@ -455,5 +456,131 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(projected.first_test.kill_criteria.length, 1);
     assert.equal(projected.execution.steps.length, 0);
     assert.equal(projected.sources.length, 0);
+  });
+
+  test("regression coverage for Stripe/GitHub secrets, CJK title dedup, YAML edge cases, fork missing arrays, and strict validator", () => {
+    // 1. Stripe sk_live_ / rk_live_ and GitHub fine-grained PATs detected.
+    const stripeKey = ["sk", "live", "1234567890abcdef1234"].join("_");
+    const restrictedKey = ["rk", "live", "1234567890abcdef1234"].join("_");
+    const ghPat = ["github", "pat", "1234567890abcdefghij123"].join("_");
+    for (const secret of [stripeKey, restrictedKey, ghPat]) {
+      const check = validatePlaybookContent(validActiveContent({ notes: `Token: ${secret}` }), { title: "Secret Test" });
+      assert.equal(check.ok, false, `Expected secret rejected`);
+      assert.ok(check.issues.some((i) => i.code === "SECRET_DETECTED"));
+    }
+
+    // 2. Bilingual CJK title dedup: unrelated Chinese titles sharing "SEO" are NOT duplicates; near-identical pure-CJK ARE duplicates.
+    const cjkExisting = [
+      {
+        id: "local_pb_cjk-1",
+        title: "\u514d\u8d39\u5de5\u5177\u7ad9 SEO \u83b7\u5ba2\u6253\u6cd5",
+        source_urls: ["https://a.example.com/1"],
+      },
+      {
+        id: "local_pb_cjk-2",
+        title: "\u514d\u8d39\u8ba1\u7b97\u5668\u83b7\u5ba2\u6253\u6cd5",
+        source_urls: ["https://a.example.com/2"],
+      },
+    ];
+    assert.equal(
+      detectDuplicatePlaybook(
+        {
+          title: "\u5173\u4e8e SEO \u5b9a\u4ef7\u9875\u6539\u7248\u590d\u76d8",
+          source_urls: ["https://b.example.com/1"],
+        },
+        cjkExisting,
+      ),
+      null,
+    );
+    const cjkDup = detectDuplicatePlaybook(
+      {
+        title: "\u514d\u8d39\u8ba1\u7b97\u5668\u83b7\u5ba2\u6253\u6cd5\u6307\u5357",
+        source_urls: ["https://b.example.com/2"],
+      },
+      cjkExisting,
+    );
+    assert.ok(cjkDup && cjkDup.existing_playbook_id === "local_pb_cjk-2");
+
+    // 3. YAML edge cases: @handle quoting, spaces in observed keys, [R1]...[R1] strings, block scalar # headings and blank lines.
+    const edgeContent = validActiveContent({
+      mechanism: ["[R1] Leading citation with trailing citation [R1]"],
+      sources: [
+        {
+          ...validActiveContent().sources[0],
+          author: "@indiebuilder",
+          observed: { captured_at: "2026-12-12", "monthly visits": 50000 },
+        },
+      ],
+    });
+    const edgeYaml = serializePlaybookYaml({
+      title: "YAML Edge",
+      summary: "Edge test",
+      tags: ["edge"],
+      content: edgeContent,
+    });
+    assert.ok(edgeYaml.includes('"@indiebuilder"'), "Leading @ must be quoted for YAML 1.2 safety");
+    const parsedEdge = parsePlaybookYaml(edgeYaml);
+    assert.equal(parsedEdge.content.sources[0].author, "@indiebuilder");
+    assert.equal(parsedEdge.content.sources[0].observed["monthly visits"], 50000);
+    assert.equal(parsedEdge.content.mechanism[0], "[R1] Leading citation with trailing citation [R1]");
+
+    const handYaml = [
+      "title: Hand Block",
+      "notes: |",
+      "  # Markdown heading inside block",
+      "",
+      "  Second paragraph.",
+      "items:",
+      "  - [R1] Unquoted inline citation [R1]",
+    ].join("\n");
+    const parsedHand = parsePlaybookYaml(handYaml);
+    assert.equal(parsedHand.notes, "# Markdown heading inside block\n\nSecond paragraph.");
+    assert.deepEqual(parsedHand.items, ["[R1] Unquoted inline citation [R1]"]);
+
+    // 4. buildForkedPlaybookContent handles content omitting optional related/history arrays without throwing.
+    const minimalOverride = { ...validActiveContent() };
+    delete minimalOverride.related;
+    delete minimalOverride.history;
+    const forkedSafe = buildForkedPlaybookContent("pb_test", minimalOverride, "2026-12-13T00:00:00Z");
+    assert.equal(forkedSafe.related[0].id, "pb_test");
+    assert.equal(forkedSafe.history.length, 1);
+
+    // 5. Strict validator catches string-instead-of-array, bad data_sources, and dangling [R9] in secondary fields.
+    const strictBad = validActiveContent({
+      sources: [
+        {
+          ...validActiveContent().sources[0],
+          source_skepticism: "not an array",
+        },
+      ],
+      site_verifications: [
+        {
+          ...validActiveContent().site_verifications[0],
+          data_sources: ["live_traffic_lookup", "made_up_source"],
+          note: "Mentions [R9] which does not exist.",
+        },
+      ],
+    });
+    const strictRes = validatePlaybookContent(strictBad, { title: "Strict Check" });
+    assert.equal(strictRes.ok, false);
+    assert.ok(strictRes.issues.some((i) => i.code === "INVALID_TYPE" && i.path.includes("source_skepticism")));
+    assert.ok(strictRes.issues.some((i) => i.code === "INVALID_ENUM" && i.path.includes("data_sources")));
+    assert.ok(strictRes.issues.some((i) => i.code === "DANGLING_REFERENCE" && i.path.includes("site_verifications")));
+
+    // 6. set_superseded: null clears superseded tombstone and preserves non-default port in URL normalization.
+    const sup = applyPlaybookEvolutionPatch(
+      validActiveContent(),
+      {},
+      { action: "SUPERSEDE", changeReason: "Retired temporarily", todayIso: "2026-12-13T00:00:00Z" },
+    );
+    assert.equal(sup.ok, true);
+    const revived = applyPlaybookEvolutionPatch(
+      sup.content,
+      { knowledge_status: "active", set_superseded: null },
+      { action: "REFINE", changeReason: "Revived with updated workflow", todayIso: "2026-12-13T00:00:00Z" },
+    );
+    assert.equal(revived.ok, true);
+    assert.equal(revived.content.superseded, undefined);
+    assert.equal(normalizePlaybookSourceUrl("https://example.com:8443/guide/"), "https://example.com:8443/guide");
   });
 });

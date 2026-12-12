@@ -32,6 +32,10 @@ import {
   parsePlaybookYaml,
   PRIVATE_PLAYBOOK_SAFETY_CAP,
   renderPlaybookMarkdown,
+  resolvePlaybookBudgetTier,
+  resolvePlaybookChannel,
+  resolvePlaybookSiteType,
+  resolvePlaybookStage,
   serializePlaybookDocumentMarkdown,
   serializePlaybookYaml,
   slugifyPrivatePlaybookTitle,
@@ -130,23 +134,102 @@ function posIntVal(obj: Record<string, unknown>, key: string, fallback: number):
   return fallback;
 }
 
+function pathOccupied(filePath: string): boolean {
+  try {
+    lstatSync(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function patchLooseMarkdownFrontmatter(
+  rawText: string,
+  updates: {
+    baseVersion: number;
+    archived: boolean;
+    updatedAt: string;
+  },
+): string {
+  const normalized = rawText.replace(/\r\n/g, "\n");
+  const patchLines = (fmLines: readonly string[]): string[] => {
+    const out: string[] = [];
+    let sawVersion = false;
+    let sawArchived = false;
+    let sawUpdated = false;
+    for (const line of fmLines) {
+      const kv = /^([A-Za-z0-9_.-]+):/.exec(line);
+      const key = kv?.[1]?.toLowerCase();
+      if (key === "base_version") {
+        if (!sawVersion) {
+          out.push(`base_version: ${updates.baseVersion}`);
+          sawVersion = true;
+        }
+        continue;
+      }
+      if (key === "archived") {
+        if (!sawArchived) {
+          out.push(`archived: ${updates.archived ? "true" : "false"}`);
+          sawArchived = true;
+        }
+        continue;
+      }
+      if (key === "updated_at") {
+        if (!sawUpdated) {
+          out.push(`updated_at: ${JSON.stringify(updates.updatedAt)}`);
+          sawUpdated = true;
+        }
+        continue;
+      }
+      out.push(line);
+    }
+    if (!sawVersion) out.push(`base_version: ${updates.baseVersion}`);
+    if (!sawArchived) out.push(`archived: ${updates.archived ? "true" : "false"}`);
+    if (!sawUpdated) out.push(`updated_at: ${JSON.stringify(updates.updatedAt)}`);
+    return out;
+  };
+
+  const fmMatch = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
+  if (fmMatch) {
+    const patched = patchLines(fmMatch[1]!.split("\n"));
+    const body = fmMatch[2]!;
+    const suffix = body.endsWith("\n") ? body : `${body}\n`;
+    return `---\n${patched.join("\n")}\n---\n${suffix}`;
+  }
+  const emptyFm = /^---[ \t]*\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
+  if (emptyFm) {
+    const patched = patchLines([]);
+    const body = emptyFm[1]!;
+    const suffix = body.endsWith("\n") ? body : `${body}\n`;
+    return `---\n${patched.join("\n")}\n---\n${suffix}`;
+  }
+  const patched = patchLines([]);
+  const suffix = normalized.endsWith("\n") ? normalized : `${normalized}\n`;
+  return `---\n${patched.join("\n")}\n---\n\n${suffix}`;
+}
+
 function coerceAppliesTo(raw: Record<string, unknown>): PlaybookAppliesTo {
   const nested = asRecord(raw.applies_to);
   const src = nested ?? raw;
   const out: PlaybookAppliesTo = {};
 
-  const siteTypes = strList(src, "site_types");
-  if (siteTypes.length) out.site_types = siteTypes;
+  const siteTypes = strList(src, "site_types").flatMap((s) => {
+    const r = resolvePlaybookSiteType(s);
+    return r.ok ? [r.value] : [];
+  });
+  if (siteTypes.length) out.site_types = Array.from(new Set(siteTypes));
 
-  const stages = strList(src, "stages").filter((s): s is ProjectStage =>
-    VALID_STAGES.has(s as ProjectStage),
-  );
-  if (stages.length) out.stages = stages;
+  const stages = strList(src, "stages").flatMap((s) => {
+    const r = resolvePlaybookStage(s);
+    return r.ok && VALID_STAGES.has(r.value) ? [r.value] : [];
+  });
+  if (stages.length) out.stages = Array.from(new Set(stages));
 
-  const budgetTiers = strList(src, "budget_tiers").filter((b): b is BudgetTier =>
-    VALID_BUDGETS.has(b as BudgetTier),
-  );
-  if (budgetTiers.length) out.budget_tiers = budgetTiers;
+  const budgetTiers = strList(src, "budget_tiers").flatMap((b) => {
+    const r = resolvePlaybookBudgetTier(b);
+    return r.ok && VALID_BUDGETS.has(r.value) ? [r.value] : [];
+  });
+  if (budgetTiers.length) out.budget_tiers = Array.from(new Set(budgetTiers));
 
   const markets = strList(src, "markets");
   if (markets.length) out.markets = markets;
@@ -154,8 +237,11 @@ function coerceAppliesTo(raw: Record<string, unknown>): PlaybookAppliesTo {
   const languages = strList(src, "languages");
   if (languages.length) out.languages = languages;
 
-  const channels = strList(src, "channels");
-  if (channels.length) out.channels = channels;
+  const channels = strList(src, "channels").flatMap((c) => {
+    const r = resolvePlaybookChannel(c);
+    return r.ok ? [r.value] : [];
+  });
+  if (channels.length) out.channels = Array.from(new Set(channels));
 
   return out;
 }
@@ -407,7 +493,7 @@ function buildDraftContentFromLooseFile(
         summary: "Imported local note as draft.",
       },
     ],
-    ...(body.trim() ? { notes: body.trim().slice(0, 4000) } : {}),
+    ...(body.trim() ? { notes: body.trim() } : {}),
   };
 }
 
@@ -428,10 +514,12 @@ interface ParsedLocalRecord {
   updatedAt: string;
   bodyMarkdown: string;
   rawText: string;
+  isLooseMarkdown: boolean;
 }
 
 interface LocalStoredRevision extends StoredPrivatePlaybookRevision {
   raw_text?: string;
+  is_loose_markdown?: boolean;
 }
 
 function deriveLocalPrivateId(meta: Record<string, unknown>, basenameId: string): string | null {
@@ -530,6 +618,7 @@ function parseLocalRecord(
     updatedAt,
     bodyMarkdown,
     rawText,
+    isLooseMarkdown: ext === ".md" && !structuredRaw,
   };
 }
 
@@ -965,6 +1054,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         source: "local_file",
         createdAt: record.updatedAt,
         raw_text: record.rawText,
+        ...(record.isLooseMarkdown ? { is_loose_markdown: true } : {}),
       };
       const existingIdx = revisions.findIndex((r) => r.version === record.baseVersion);
       if (existingIdx >= 0) {
@@ -1255,9 +1345,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     while (
       usedIds.has(`${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${slug}`) ||
       usedBasenames.has(slug.toLowerCase()) ||
-      existsSync(join(rootReal, `${slug}.yaml`)) ||
-      existsSync(join(rootReal, `${slug}.yml`)) ||
-      existsSync(join(rootReal, `${slug}.md`))
+      pathOccupied(join(rootReal, `${slug}.yaml`)) ||
+      pathOccupied(join(rootReal, `${slug}.yml`)) ||
+      pathOccupied(join(rootReal, `${slug}.md`))
     ) {
       slug = `${baseSlug.slice(0, 48)}-${suffix}`;
       suffix += 1;
@@ -1375,9 +1465,10 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       };
     }
 
-    if (record.archived) {
+    if (record.archived && input.archived !== false) {
       return { ok: false, code: "PRIVATE_PLAYBOOK_ARCHIVED" };
     }
+    const nextArchived = input.archived !== undefined ? input.archived : record.archived;
 
     const patched = applyPlaybookEvolutionPatch(record.content, input.patch, {
       action: input.evolutionAction,
@@ -1437,7 +1528,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       summary: nextSummary,
       tags: nextTags,
       baseVersion: nextVersion,
-      archived: false,
+      archived: nextArchived,
       importKey: record.importKey,
       updatedAt: input.nowIso,
       appliesTo: normalizedAppliesTo,
@@ -1484,7 +1575,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         relatedIds: meta.related_ids,
         firstTestKillCriteria: meta.first_test_kill_criteria,
         baseVersion: nextVersion,
-        archived: false,
+        archived: nextArchived,
         importKey: record.importKey,
         location: record.fileName,
         updatedAt: input.nowIso,
@@ -1546,19 +1637,28 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
 
       const nextVersion = record.baseVersion + 1;
-      const bodyMd = renderPlaybookMarkdown(targetRev.title, targetRev.summary, targetRev.content);
-      const serialized = serializeRecordForExt(record.ext, {
-        privatePlaybookId: record.privatePlaybookId,
-        title: targetRev.title,
-        summary: targetRev.summary,
-        tags: [...targetRev.tags],
-        baseVersion: nextVersion,
-        archived: record.archived,
-        importKey: record.importKey,
-        updatedAt: input.nowIso,
-        appliesTo: targetRev.appliesTo,
-        content: targetRev.content,
-      });
+      const restoreLoose = Boolean(targetRev.is_loose_markdown && typeof targetRev.raw_text === "string");
+      const bodyMd = restoreLoose
+        ? targetRev.bodyMarkdown
+        : renderPlaybookMarkdown(targetRev.title, targetRev.summary, targetRev.content);
+      const serialized = restoreLoose
+        ? patchLooseMarkdownFrontmatter(targetRev.raw_text!, {
+            baseVersion: nextVersion,
+            archived: record.archived,
+            updatedAt: input.nowIso,
+          })
+        : serializeRecordForExt(record.ext, {
+            privatePlaybookId: record.privatePlaybookId,
+            title: targetRev.title,
+            summary: targetRev.summary,
+            tags: [...targetRev.tags],
+            baseVersion: nextVersion,
+            archived: record.archived,
+            importKey: record.importKey,
+            updatedAt: input.nowIso,
+            appliesTo: targetRev.appliesTo,
+            content: targetRev.content,
+          });
 
       atomicWriteFile(record.realPath, serialized);
 
@@ -1573,6 +1673,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         source: input.source,
         createdAt: input.nowIso,
         raw_text: serialized,
+        ...(restoreLoose ? { is_loose_markdown: true } : {}),
       };
       this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev]);
 
@@ -1675,19 +1776,28 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
 
     const nextVersion = record.baseVersion + 1;
-    const nextBodyMarkdown = renderPlaybookMarkdown(nextTitle, nextSummary, finalContent);
-    const serialized = serializeRecordForExt(record.ext, {
-      privatePlaybookId: record.privatePlaybookId,
-      title: nextTitle,
-      summary: nextSummary,
-      tags: nextTags,
-      baseVersion: nextVersion,
-      archived: nextArchived,
-      importKey: record.importKey,
-      updatedAt: input.nowIso,
-      appliesTo: finalAppliesTo,
-      content: finalContent,
-    });
+    const preserveLoose = isArchiveOnly && record.isLooseMarkdown;
+    const nextBodyMarkdown = preserveLoose
+      ? record.bodyMarkdown
+      : renderPlaybookMarkdown(nextTitle, nextSummary, finalContent);
+    const serialized = preserveLoose
+      ? patchLooseMarkdownFrontmatter(record.rawText, {
+          baseVersion: nextVersion,
+          archived: nextArchived,
+          updatedAt: input.nowIso,
+        })
+      : serializeRecordForExt(record.ext, {
+          privatePlaybookId: record.privatePlaybookId,
+          title: nextTitle,
+          summary: nextSummary,
+          tags: nextTags,
+          baseVersion: nextVersion,
+          archived: nextArchived,
+          importKey: record.importKey,
+          updatedAt: input.nowIso,
+          appliesTo: finalAppliesTo,
+          content: finalContent,
+        });
 
     atomicWriteFile(record.realPath, serialized);
 
@@ -1702,6 +1812,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       source: input.source,
       createdAt: input.nowIso,
       raw_text: serialized,
+      ...(preserveLoose ? { is_loose_markdown: true } : {}),
     };
     this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev]);
 

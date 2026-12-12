@@ -211,7 +211,7 @@ export interface PlaybookEvolutionPatch {
   add_conflicts?: PlaybookConflict[];
   append_related?: PlaybookRelatedLink[];
   set_detection?: PlaybookDetection | null;
-  set_superseded?: PlaybookSuperseded;
+  set_superseded?: PlaybookSuperseded | null;
   set_notes?: string | null;
 }
 

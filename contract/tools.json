@@ -10805,7 +10805,10 @@
                 },
                 "set_superseded": {
                   "description": "Optional tombstone object (at, by, reason); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`.",
-                  "type": "object",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
                   "additionalProperties": true
                 },
                 "set_notes": {
