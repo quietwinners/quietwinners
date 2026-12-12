@@ -2,12 +2,12 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the two skills.
+Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the three skills.
 
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
-- The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
+- The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 
 ## Install
 
@@ -50,7 +50,7 @@ cp -R quietwinners-repo/skills/* ~/.copilot/skills/
 Delete the quietwinners entry from the file you added it to, then remove the skills:
 
 ```bash
-rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board
+rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board ~/.copilot/skills/quietwinners-playbook
 ```
 
 ## Check that it works

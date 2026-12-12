@@ -35,6 +35,14 @@ For targeted questions, pass `focus` shortcuts (such as `how-much-it-makes`) or 
 
 Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Verified evidence and findings stay in your private site research for that site (reused on future follow-up teardowns), and finished reports save to **My Teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
 
+### Build and evolve growth playbooks
+
+Turn external growth articles, social threads, completed teardowns, official Quiet Winners playbooks, and your own experiment results into structured, evidence-backed private playbooks using `quietwinners-playbook` (or `/qw-playbook`):
+
+- **Browse and fork official playbooks** (`search_playbooks`, `get_playbook`, `save_my_playbook`): filter by AARRR goal (`acquisition`, `activation`, `retention`, `revenue`, `referral`) and 11 tactical categories, inspect cohort stats and real examples, and fork official playbooks into your private library.
+- **Distill articles and teardowns** (`get_my_playbooks`, `save_my_playbook`): run Quick Capture (`draft`) for fast bookmarks or Deep Distill (`active`) with a Value Gate, 1-N tactic splitting, three-tier site verification, 5-block extraction (mechanism, execution checks, reality check, first test with kill criteria, and `[R#]` cited sources), and optional project fit checks.
+- **Evolve with first-party evidence and audit library health**: record post-test outcomes (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`) at `L3` first-party evidence, roll back up to five revisions, or run `get_my_playbooks` (`mode: "audit"`) to catch stale, contested, or high-inference entries. Private playbooks sync to your hosted account or stay in your local `QUIETWINNERS_PLAYBOOKS_DIR` at zero credit cost.
+
 ### Request a hosted teardown
 
 If you prefer not to run research with your own AI, ask your agent to create a hosted teardown draft (`request_hosted_teardown`). It returns a web link where you review the credit range, choose public or private visibility where offered, set a cap, and confirm. Hosted teardowns spend credits and support `full` mode at launch.
@@ -55,7 +63,7 @@ Needs Claude Code 2.1.275 or later. Other install methods, sign-in, and updates:
 
 ### Claude (web and desktop)
 
-Add the `quietwinners/quietwinners` marketplace under **Customize > Plugins** to install both the skills and the MCP connector. Chat sessions run without subagents, so the main agent handles research and writing directly. Guide: [install/claude-apps.md](install/claude-apps.md).
+Add the `quietwinners/quietwinners` marketplace under **Customize > Plugins** to install the skills and the MCP connector. Chat sessions run without subagents, so the main agent handles research and writing directly. Guide: [install/claude-apps.md](install/claude-apps.md).
 
 ### Cursor (now Grok Build)
 
@@ -189,6 +197,13 @@ Run a teardown with your own AI (Claude Code, Claude on the web and desktop, Cur
 - "Run a quick Quiet Winners teardown of `example.com` and give me the one-page conclusion."
 - "Tear down `example.com` with Quiet Winners: how did it grow, what do users complain about, and where could I enter?"
 - "Run a full Quiet Winners teardown of `example.com` with all six chapters and save it to My Teardowns."
+
+Distill and manage growth playbooks (Claude Code, Claude on the web and desktop, Cursor (now Grok Build), Codex):
+
+- "Distill this growth post into structured Quiet Winners playbooks, check any sites it mentions, and see if it fits my current project."
+- "Extract reusable growth tactics from my teardown of `example.com` into my private playbook library."
+- "Fork the official programmatic SEO playbook into my private playbooks and adapt the first test for my product."
+- "Audit my private playbooks for stale entries, conflicts, or weak citations."
 
 Request a hosted teardown:
 

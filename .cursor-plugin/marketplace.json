@@ -4,13 +4,13 @@
     "name": "Quiet Winners"
   },
   "metadata": {
-    "description": "Official Quiet Winners plugin marketplace, providing the Quiet Winners MCP server, teardown and leaderboard skills, researcher and writer subagents, and slash commands."
+    "description": "Official Quiet Winners plugin marketplace, providing the Quiet Winners MCP server, teardown, leaderboard, and playbook skills, researcher and writer subagents, and slash commands."
   },
   "plugins": [
     {
       "name": "quietwinners",
       "source": "./",
-      "description": "Research how fast-growing websites grow, make money, and can be built with the Quiet Winners MCP server. Includes two skills (teardown and leaderboard), two subagents (researcher and writer), and three commands."
+      "description": "Research how fast-growing websites grow, make money, and can be built with the Quiet Winners MCP server. Includes three skills (teardown, leaderboard, and playbook), two subagents (researcher and writer), and four commands."
     }
   ]
 }

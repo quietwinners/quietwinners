@@ -2,12 +2,12 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Add the Quiet Winners MCP server from the Connectors page and copy in the two skills. DeepSeek Harness is a developer preview, so these steps may change.
+Add the Quiet Winners MCP server from the Connectors page and copy in the three skills. DeepSeek Harness is a developer preview, so these steps may change.
 
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
-- The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
+- The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 
 ## Before you start
 
@@ -48,7 +48,7 @@ cp -R quietwinners-repo/skills/* ~/.agents/skills/
 Remove the server on the Connectors page, then remove the skills:
 
 ```bash
-rm -r ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board
+rm -r ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board ~/.agents/skills/quietwinners-playbook
 ```
 
 ## Check that it works

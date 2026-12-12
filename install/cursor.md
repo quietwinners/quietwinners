@@ -2,13 +2,13 @@
 
 <!-- Generated from install/hosts.json by npm run build. Edit that file instead of this one. -->
 
-Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, both skills, the slash commands and the subagents.
+Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, all three skills, the slash commands and the subagents.
 
 ## What you get
 
 - The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
-- The teardown and leaderboard skills, which tell your agent how to research a site and write the report.
-- Three slash commands: qw-teardown, qw-site and qw-board.
+- The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
+- Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
 - The research and writing subagents the teardown skill hands work to.
 
 ## Install

@@ -12,8 +12,8 @@
     "gets": "What you get",
     "parts": {
       "tools": "The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.",
-      "skills": "The teardown and leaderboard skills, which tell your agent how to research a site and write the report.",
-      "commands": "Three slash commands: qw-teardown, qw-site and qw-board.",
+      "skills": "The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.",
+      "commands": "Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.",
       "subagents": "The research and writing subagents the teardown skill hands work to."
     },
     "short": {
@@ -38,7 +38,7 @@
       "id": "claude-code",
       "name": "Claude Code",
       "tier": 1,
-      "summary": "Install the Quiet Winners plugin. One install adds the MCP server, both skills, the slash commands and the subagents.",
+      "summary": "Install the Quiet Winners plugin. One install adds the MCP server, all three skills, the slash commands and the subagents.",
       "gets": [
         "tools",
         "skills",
@@ -141,7 +141,7 @@
         }
       ],
       "notes": [
-        "Plugin commands carry the plugin name: /{{plugin}}:qw-teardown, /{{plugin}}:qw-site and /{{plugin}}:qw-board.",
+        "Plugin commands carry the plugin name: /{{plugin}}:qw-teardown, /{{plugin}}:qw-site, /{{plugin}}:qw-board and /{{plugin}}:qw-playbook.",
         "Install either the plugin or the MCP server on its own, not both, so the tools are listed once.",
         "If you copy the subagents manually alongside a standalone MCP server install, keep the server name {{server_name}} so their tool allowlist matches (connectors added via claude.ai use mcp__claude_ai_<name>__* prefixes and are not covered by the standalone allowlist)."
       ],
@@ -160,7 +160,7 @@
       "id": "codex",
       "name": "Codex",
       "tier": 1,
-      "summary": "Install the Quiet Winners plugin from this repository. Codex reads the same marketplace as Claude Code, and one install adds the MCP server and both skills.",
+      "summary": "Install the Quiet Winners plugin from this repository. Codex reads the same marketplace as Claude Code, and one install adds the MCP server and all three skills.",
       "gets": [
         "tools",
         "skills"
@@ -258,7 +258,7 @@
       "id": "cursor",
       "name": "Cursor (now Grok Build)",
       "tier": 1,
-      "summary": "Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, both skills, the slash commands and the subagents.",
+      "summary": "Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One install adds the MCP server, all three skills, the slash commands and the subagents.",
       "gets": [
         "tools",
         "skills",
@@ -375,7 +375,7 @@
       "id": "antigravity",
       "name": "Antigravity",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to Antigravity and copy in the two skills. The App, the CLI, the IDE and the editor extensions share one configuration.",
+      "summary": "Add the Quiet Winners MCP server to Antigravity and copy in the three skills. The App, the CLI, the IDE and the editor extensions share one configuration.",
       "gets": [
         "tools",
         "skills"
@@ -437,7 +437,7 @@
           "text": "Delete the {{server_name}} entry from mcp_config.json, then remove the skills:",
           "lang": "bash",
           "code": [
-            "rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quietwinners-board"
+            "rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quietwinners-board ~/.gemini/config/skills/quietwinners-playbook"
           ]
         }
       ],
@@ -470,7 +470,7 @@
       "id": "deepseek-harness",
       "name": "DeepSeek Harness",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server from the Connectors page and copy in the two skills. DeepSeek Harness is a developer preview, so these steps may change.",
+      "summary": "Add the Quiet Winners MCP server from the Connectors page and copy in the three skills. DeepSeek Harness is a developer preview, so these steps may change.",
       "gets": [
         "tools",
         "skills"
@@ -518,7 +518,7 @@
           "text": "Remove the server on the Connectors page, then remove the skills:",
           "lang": "bash",
           "code": [
-            "rm -r ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board"
+            "rm -r ~/.agents/skills/quietwinners-teardown ~/.agents/skills/quietwinners-board ~/.agents/skills/quietwinners-playbook"
           ]
         }
       ],
@@ -537,7 +537,7 @@
       "id": "opencode",
       "name": "OpenCode",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to OpenCode and install the two skills.",
+      "summary": "Add the Quiet Winners MCP server to OpenCode and install the three skills.",
       "gets": [
         "tools",
         "skills"
@@ -612,7 +612,7 @@
       "id": "gemini-cli",
       "name": "Gemini CLI",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to Gemini CLI and install the two skills.",
+      "summary": "Add the Quiet Winners MCP server to Gemini CLI and install the three skills.",
       "gets": [
         "tools",
         "skills"
@@ -681,7 +681,7 @@
       "id": "vs-code",
       "name": "VS Code with GitHub Copilot",
       "tier": 2,
-      "summary": "Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the two skills.",
+      "summary": "Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the three skills.",
       "gets": [
         "tools",
         "skills"
@@ -731,7 +731,7 @@
           "text": "Delete the {{server_name}} entry from the file you added it to, then remove the skills:",
           "lang": "bash",
           "code": [
-            "rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board"
+            "rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board ~/.copilot/skills/quietwinners-playbook"
           ]
         }
       ],

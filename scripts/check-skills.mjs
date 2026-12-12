@@ -26,7 +26,7 @@ const REFERENCE_TARGETS = { default: 5000, 'judgment.md': 7000, 'writing.md': 70
 const PLUGIN = 'quietwinners';
 const SKILLS_DIR = 'skills';
 const TEARDOWN = 'skills/quietwinners-teardown';
-const COMMANDS = ['qw-board', 'qw-site', 'qw-teardown'];
+const COMMANDS = ['qw-board', 'qw-playbook', 'qw-site', 'qw-teardown'];
 const AGENT_BRIEFS = { researcher: `${TEARDOWN}/references/worker-brief.md`, writer: `${TEARDOWN}/references/writer-brief.md` };
 const BUILT_IN_TOOLS = new Set(['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch']);
 
@@ -150,7 +150,7 @@ function briefTools(text, heading) {
 const skillDirs = exists(SKILLS_DIR)
   ? readdirSync(join(ROOT, SKILLS_DIR), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
   : [];
-for (const required of ['quietwinners-teardown', 'quietwinners-board']) {
+for (const required of ['quietwinners-teardown', 'quietwinners-board', 'quietwinners-playbook']) {
   if (!skillDirs.includes(required)) fail(`${SKILLS_DIR}/${required}: missing`);
 }
 for (const name of skillDirs) {
@@ -209,11 +209,13 @@ if (missingFiles.size) {
   fail(`${missingFiles.size} method file(s) missing: ${[...missingFiles.keys()].map((f) => f.slice(TEARDOWN.length + 1)).join(', ')}`);
 }
 for (const [file, ids] of missingSections) fail(`${file}: no section for ${ids.join(', ')}`);
-for (const file of walk(`${TEARDOWN}/references`)) {
-  const name = file.slice(`${TEARDOWN}/references/`.length);
-  const target = REFERENCE_TARGETS[name] ?? REFERENCE_TARGETS.default;
-  const t = tokens(read(file));
-  if (t > target) warn(`${file}: about ${t} tokens, over the target of ${target}; trim it before adding more`);
+for (const skill of skillDirs) {
+  for (const file of walk(`${SKILLS_DIR}/${skill}/references`)) {
+    const name = file.slice(`${SKILLS_DIR}/${skill}/references/`.length);
+    const target = REFERENCE_TARGETS[name] ?? REFERENCE_TARGETS.default;
+    const t = tokens(read(file));
+    if (t > target) warn(`${file}: about ${t} tokens, over the target of ${target}; trim it before adding more`);
+  }
 }
 
 // A second-level heading shaped like a question id must name a question of a unit that uses the
