@@ -1000,7 +1000,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `HANDS_ON_SKIPPED` | Because `host.browser` is false, `hands_on` questions were removed from this plan and marked as not tested. |
 | `BACKGROUND_QUESTIONS_ADDED` | Additional background context questions were included for this preset; you may record them, though they are not required to complete the plan. |
 | `CACHED_RESULT` | This repeated call returned the saved result from an earlier call without charging credits again. |
-| `PARTIAL_FAILURE` | Some items in this batch failed without charging credits, and the remaining results were returned normally. |
+| `PARTIAL_FAILURE` | Part of this request failed or was unavailable without charging credits, and the remaining results were returned normally. |
 | `QUOTE_UNVERIFIED` | One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in My Teardowns. |
 | `SOFT_LIMIT_EXCEEDED` | One or more chapter lengths exceed the soft guideline; you can still save, or tighten them before saving. |
 | `NUMBER_MISMATCH` | A number in the draft prose may not match its cited evidence; double-check the flagged passage before saving. |

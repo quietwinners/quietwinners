@@ -85,11 +85,13 @@ Run `quietwinners status` to inspect which providers are configured and which ov
 ## Storage and Configuration
 
 - Local SQLite database file: `~/.quietwinners/quietwinners.db` (override with `QUIETWINNERS_DB` or `--db`). Schema upgrades run automatically via `PRAGMA user_version` migrations.
+- Local playbooks directory: `~/.quietwinners/playbooks` (override with `QUIETWINNERS_PLAYBOOKS_DIR`).
 - Stored Quiet Winners Cloud token: `~/.quietwinners/config.json` (permissions `0600`).
 - Stored provider configuration: `~/.quietwinners/providers.json` (permissions `0600`).
 - Environment variables:
   - `QUIETWINNERS_DB`: custom SQLite file path.
   - `QUIETWINNERS_HOME`: custom data directory (default `~/.quietwinners`).
+  - `QUIETWINNERS_PLAYBOOKS_DIR`: custom directory for local Markdown and YAML playbooks (default `~/.quietwinners/playbooks`).
   - `QUIETWINNERS_PROVIDERS_CONFIG`: custom path for `providers.json`.
   - `QUIETWINNERS_HOST`: HTTP server bind address (default `127.0.0.1`; set `0.0.0.0` for container or LAN deployment).
   - `QUIETWINNERS_PORT`: HTTP server port (default `3478`).
@@ -101,7 +103,35 @@ Run `quietwinners status` to inspect which providers are configured and which ov
   - `QUIETWINNERS_TOKEN`: personal access token for Quiet Winners Cloud.
   - `QUIETWINNERS_API_URL`: optional Quiet Winners Cloud MCP endpoint override (default `https://mcp.quietwinners.com/mcp`; non-loopback URLs require `https://`).
   - `QUIETWINNERS_VIEWER_URL`: optional base URL used when formatting saved teardown links.
+  - `QUIETWINNERS_NO_UPDATE_CHECK`: set `1`, `true`, or `yes` to suppress the one-time notice when a newer Quiet Winners contract version is available.
   - `SIMILARWEB_API_KEY`, `AHREFS_API_KEY`, `SEMRUSH_API_KEY`, `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`: optional keys for user-supplied BYOK backup adapters.
+
+### Local Playbook Markdown Format
+
+Local private playbooks are stored as `.md` files (with optional read-only `.yaml`/`.yml` support) inside `QUIETWINNERS_PLAYBOOKS_DIR` (up to 200 files per directory, 16 KB UTF-8 body limit per playbook). Each Markdown file uses YAML frontmatter for metadata and standard Markdown for the body:
+
+```markdown
+---
+private_playbook_id: local_pb_free-calculators
+title: "Free Calculator Micro-Tools"
+summary: "Capture high-intent search traffic with single-purpose calculators."
+tags:
+  - "seo"
+  - "free-tools"
+base_version: 1
+archived: false
+updated_at: "2026-01-15T10:00:00.000Z"
+---
+
+# Free Calculator Micro-Tools
+
+Build one fast standalone calculator page per recurring search formula.
+```
+
+- Managed frontmatter fields: `private_playbook_id` (always `local_pb_<slug>` for local files; derived automatically from the filename if omitted), `title`, `summary` (also supports YAML block scalars such as `|` and `>`), `tags`, `base_version` (optimistic-lock revision counter), `archived`, optional `import_key`, and `updated_at` (ISO 8601 timestamp).
+- Optional classification fields for offline filtering: `growth_engine`, `stages`, `budget_tiers`, `prerequisites`, `steps`, and `risks`.
+- Custom frontmatter keys (such as `author`, `source`, or `aliases`) and top-level YAML comments are preserved when updating a playbook through `save_my_playbook`.
+- Up to 5 recent revision snapshots (including pre-edit raw file content) are kept under `.revisions/` inside the playbooks directory so edits can be rolled back cleanly without losing custom frontmatter.
 
 ## Self-Hosting with Docker and Reverse Proxies
 

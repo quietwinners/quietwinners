@@ -1,5 +1,5 @@
 // Local Markdown/YAML private playbook store (CRUD, optimistic locking, 5-revision rollback, zero network).
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -51,10 +51,27 @@ const VALID_SOURCES = new Set<PrivatePlaybookSource>([
 ]);
 const MAX_PLAYBOOK_FILES = 200;
 const MAX_FILE_BYTES = 256 * 1024;
+const MAX_REVISION_FILE_BYTES = 1024 * 1024;
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
 const EXT_PRIORITY = [".md", ".yaml", ".yml"] as const;
 const REVISIONS_DIR_NAME = ".revisions";
 const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+const KNOWN_FRONTMATTER_KEYS = new Set([
+  "private_playbook_id",
+  "title",
+  "summary",
+  "tags",
+  "base_version",
+  "archived",
+  "import_key",
+  "updated_at",
+  "growth_engine",
+  "stages",
+  "budget_tiers",
+  "prerequisites",
+  "steps",
+  "risks",
+]);
 
 function isSafeLocalId(id: string): boolean {
   return SAFE_ID.test(id) && !id.includes("..");
@@ -99,39 +116,218 @@ function parseInlineArray(raw: string): string[] {
     .filter(Boolean);
 }
 
-function parseSimpleYamlBlock(raw: string): Record<string, string | string[]> {
-  const out: Record<string, string | string[]> = {};
-  let currentListKey: string | null = null;
-  for (const line of raw.replace(/\r\n/g, "\n").split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const itemMatch = /^-\s+(.+)$/.exec(trimmed);
-    if (itemMatch && currentListKey) {
-      const existing = out[currentListKey];
-      const list = Array.isArray(existing) ? existing : [];
-      list.push(unquote(itemMatch[1]!));
-      out[currentListKey] = list;
+function parseBlockScalarHeader(
+  raw: string,
+): { style: "|" | ">"; chomp: "clip" | "strip" | "keep"; indent: number | null } | null {
+  const m = /^([|>])(?:([1-9])([+-]?)|([+-])([1-9]?))?(?:\s+#.*)?$/.exec(raw.trim());
+  if (!m) return null;
+  const style = m[1] as "|" | ">";
+  const indentStr = m[2] || m[5] || "";
+  const chompChar = m[3] || m[4] || "";
+  const chomp = chompChar === "-" ? "strip" : chompChar === "+" ? "keep" : "clip";
+  const indent = indentStr ? Number.parseInt(indentStr, 10) : null;
+  return { style, chomp, indent };
+}
+
+function collectBlockScalar(
+  lines: readonly string[],
+  startIdx: number,
+  header: { style: "|" | ">"; chomp: "clip" | "strip" | "keep"; indent: number | null },
+): { value: string; nextIdx: number } {
+  let detectedIndent: number | null = header.indent;
+  const collected: string[] = [];
+  let idx = startIdx;
+
+  while (idx < lines.length) {
+    const line = lines[idx]!;
+    if (/^[ \t]*$/.test(line)) {
+      collected.push(line);
+      idx += 1;
       continue;
     }
-    const kv = /^([a-z][a-z0-9_-]*):\s*(.*)$/i.exec(trimmed);
-    if (!kv) {
-      currentListKey = null;
-      continue;
+    const leadingSpaces = /^ */.exec(line)![0].length;
+    if (leadingSpaces === 0) break;
+    if (detectedIndent === null) {
+      detectedIndent = leadingSpaces;
+    } else if (leadingSpaces < detectedIndent) {
+      break;
     }
-    const key = kv[1]!.toLowerCase();
-    const rest = kv[2]!.trim();
-    if (rest === "") {
-      currentListKey = key;
-      out[key] = [];
-    } else if (rest.startsWith("[") && rest.endsWith("]")) {
-      currentListKey = null;
-      out[key] = parseInlineArray(rest);
-    } else {
-      currentListKey = null;
-      out[key] = unquote(rest);
+    collected.push(line);
+    idx += 1;
+  }
+
+  const indent = detectedIndent ?? 0;
+  const stripped = collected.map((line) => {
+    if (/^[ \t]*$/.test(line)) {
+      return line.length > indent ? line.slice(indent) : "";
+    }
+    return line.slice(indent);
+  });
+
+  let contentEnd = stripped.length;
+  while (contentEnd > 0 && stripped[contentEnd - 1] === "") {
+    contentEnd -= 1;
+  }
+  const contentLines = stripped.slice(0, contentEnd);
+  const trailingEmptyCount = stripped.length - contentEnd;
+
+  let value: string;
+  if (contentLines.length === 0) {
+    value = header.chomp === "keep" ? "\n".repeat(trailingEmptyCount) : "";
+  } else if (header.style === "|") {
+    value = contentLines.join("\n");
+    if (header.chomp === "keep" && trailingEmptyCount > 0) {
+      value += "\n".repeat(trailingEmptyCount);
+    }
+  } else {
+    const parts: string[] = [];
+    let curIdx = 0;
+    while (curIdx < contentLines.length) {
+      const cur = contentLines[curIdx]!;
+      if (cur === "") {
+        let blanks = 0;
+        while (curIdx < contentLines.length && contentLines[curIdx] === "") {
+          blanks += 1;
+          curIdx += 1;
+        }
+        parts.push("\n".repeat(blanks));
+        continue;
+      }
+      const isMoreIndented = /^[ \t]/.test(cur);
+      if (parts.length > 0) {
+        const prev = parts[parts.length - 1]!;
+        const prevEndedWithNewline = prev.endsWith("\n");
+        const prevWasMoreIndented =
+          !prevEndedWithNewline && /^[ \t]/.test(contentLines[curIdx - 1] ?? "");
+        if (!prevEndedWithNewline) {
+          parts.push(isMoreIndented || prevWasMoreIndented ? "\n" : " ");
+        }
+      }
+      parts.push(cur);
+      curIdx += 1;
+    }
+    value = parts.join("");
+    if (header.chomp === "keep" && trailingEmptyCount > 0) {
+      value += "\n".repeat(trailingEmptyCount);
     }
   }
-  return out;
+
+  return { value, nextIdx: idx };
+}
+
+function trimTrailingBlankLines(lines: readonly string[]): string[] {
+  let end = lines.length;
+  while (end > 0 && lines[end - 1]!.trim() === "") {
+    end -= 1;
+  }
+  return lines.slice(0, end);
+}
+
+function hasIndentedOrSequenceAhead(lines: readonly string[], fromIdx: number): boolean {
+  for (let j = fromIdx; j < lines.length; j += 1) {
+    const line = lines[j]!;
+    if (line.trim() === "") continue;
+    return /^[ \t]+/.test(line) || /^-(?:\s+.*)?$/.test(line);
+  }
+  return false;
+}
+
+function parseYamlFrontmatter(raw: string): {
+  meta: Record<string, string | string[]>;
+  extraLines: string[];
+} {
+  const meta: Record<string, string | string[]> = {};
+  const extraLines: string[] = [];
+  const lines = raw.replace(/\r\n/g, "\n").split("\n");
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i]!;
+    const trimmed = line.trim();
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+    if (trimmed.startsWith("#")) {
+      extraLines.push(line);
+      i += 1;
+      continue;
+    }
+
+    const kv = /^([A-Za-z][A-Za-z0-9_.-]*):(?:\s+(.*)|\s*)$/.exec(line);
+    if (!kv) {
+      extraLines.push(line);
+      i += 1;
+      continue;
+    }
+
+    const key = kv[1]!.toLowerCase();
+    const rest = (kv[2] ?? "").trim();
+    const startIdx = i;
+    i += 1;
+
+    const blockHeader = rest ? parseBlockScalarHeader(rest) : null;
+    if (blockHeader) {
+      const { value, nextIdx } = collectBlockScalar(lines, i, blockHeader);
+      const blockLines = trimTrailingBlankLines(lines.slice(startIdx, nextIdx));
+      i = nextIdx;
+      if (KNOWN_FRONTMATTER_KEYS.has(key)) {
+        meta[key] = value;
+      } else {
+        extraLines.push(...blockLines);
+      }
+      continue;
+    }
+
+    if (rest === "") {
+      while (i < lines.length) {
+        const nextLine = lines[i]!;
+        if (nextLine.trim() === "") {
+          if (hasIndentedOrSequenceAhead(lines, i + 1)) {
+            i += 1;
+            continue;
+          }
+          break;
+        }
+        if (/^[ \t]+/.test(nextLine) || /^-(?:\s+.*)?$/.test(nextLine)) {
+          i += 1;
+          continue;
+        }
+        break;
+      }
+      const blockLines = trimTrailingBlankLines(lines.slice(startIdx, i));
+      if (KNOWN_FRONTMATTER_KEYS.has(key)) {
+        const list: string[] = [];
+        for (const child of blockLines.slice(1)) {
+          const itemMatch = /^-\s+(.+)$/.exec(child.trim());
+          if (itemMatch) {
+            list.push(unquote(itemMatch[1]!));
+          }
+        }
+        meta[key] = list;
+      } else {
+        extraLines.push(...blockLines);
+      }
+      continue;
+    }
+
+    while (i < lines.length && /^[ \t]+\S/.test(lines[i]!)) {
+      i += 1;
+    }
+    const blockLines = trimTrailingBlankLines(lines.slice(startIdx, i));
+    if (KNOWN_FRONTMATTER_KEYS.has(key)) {
+      const fullRest = [rest, ...blockLines.slice(1).map((l) => l.trim())].join(" ");
+      if (fullRest.startsWith("[") && fullRest.endsWith("]")) {
+        meta[key] = parseInlineArray(fullRest);
+      } else {
+        meta[key] = unquote(fullRest);
+      }
+    } else {
+      extraLines.push(...blockLines);
+    }
+  }
+
+  return { meta, extraLines };
 }
 
 function stringField(meta: Record<string, string | string[]>, key: string): string | null {
@@ -198,12 +394,20 @@ interface ParsedLocalRecord {
   title: string;
   tags: string[];
   summary: string;
+  hasSummaryInFrontmatter: boolean;
   baseVersion: number;
   archived: boolean;
   importKey: string | null;
   updatedAt: string;
   bodyMarkdown: string;
+  rawMarkdown: string;
+  extraFrontmatterLines: string[];
   legacy: LegacyExtraMeta;
+}
+
+interface LocalStoredRevision extends StoredPrivatePlaybookRevision {
+  raw_markdown?: string;
+  summary_auto?: boolean;
 }
 
 function deriveLocalPrivateId(
@@ -218,7 +422,18 @@ function deriveLocalPrivateId(
     return basenameId;
   }
   const prefixed = `${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${basenameId}`;
-  return isSafeLocalPrivatePlaybookId(prefixed) ? prefixed : null;
+  if (isSafeLocalPrivatePlaybookId(prefixed)) {
+    return prefixed;
+  }
+  if (isSafeLocalId(basenameId)) {
+    const hash = createHash("sha256").update(basenameId).digest("hex").slice(0, 8);
+    const stem = basenameId.slice(0, 62).replace(/[._-]+$/, "") || basenameId.slice(0, 62);
+    const compact = `${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${stem}-${hash}`;
+    if (isSafeLocalPrivatePlaybookId(compact)) {
+      return compact;
+    }
+  }
+  return null;
 }
 
 function parseLocalRecord(
@@ -231,16 +446,26 @@ function parseLocalRecord(
 ): ParsedLocalRecord | null {
   const normalized = content.replace(/\r\n/g, "\n").trim();
   let meta: Record<string, string | string[]> = {};
+  let extraFrontmatterLines: string[] = [];
   let body = normalized;
 
   if (ext === ".md") {
-    const fm = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(normalized);
+    const fm = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
     if (fm) {
-      meta = parseSimpleYamlBlock(fm[1]!);
+      const parsedFm = parseYamlFrontmatter(fm[1]!);
+      meta = parsedFm.meta;
+      extraFrontmatterLines = parsedFm.extraLines;
       body = fm[2]!.trim();
+    } else {
+      const emptyFm = /^---[ \t]*\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
+      if (emptyFm) {
+        body = emptyFm[1]!.trim();
+      }
     }
   } else {
-    meta = parseSimpleYamlBlock(normalized);
+    const parsedYaml = parseYamlFrontmatter(normalized);
+    meta = parsedYaml.meta;
+    extraFrontmatterLines = parsedYaml.extraLines;
   }
 
   const privatePlaybookId = deriveLocalPrivateId(meta, basenameId);
@@ -249,7 +474,8 @@ function parseLocalRecord(
   const h1Match = /^#\s+(.+)$/m.exec(body);
   const title = stringField(meta, "title") ?? h1Match?.[1]?.trim() ?? basenameId;
   const bodyMarkdown = body || normalized;
-  const summary = derivePrivatePlaybookSummary(title, bodyMarkdown, stringField(meta, "summary"));
+  const explicitSummary = stringField(meta, "summary");
+  const summary = derivePrivatePlaybookSummary(title, bodyMarkdown, explicitSummary);
   const tags = normalizePrivatePlaybookTags(listField(meta, "tags"));
   const baseVersion = positiveIntField(meta, "base_version", 1);
   const archived = boolField(meta, "archived", false);
@@ -278,11 +504,14 @@ function parseLocalRecord(
     title,
     tags,
     summary,
+    hasSummaryInFrontmatter: explicitSummary !== null,
     baseVersion,
     archived,
     importKey,
     updatedAt,
     bodyMarkdown,
+    rawMarkdown: content,
+    extraFrontmatterLines,
     legacy: {
       growthEngine,
       stages,
@@ -305,6 +534,7 @@ function serializeMarkdownPlaybook(record: {
   updatedAt: string;
   bodyMarkdown: string;
   legacy?: LegacyExtraMeta;
+  extraFrontmatterLines?: readonly string[];
 }): string {
   const lines: string[] = ["---"];
   lines.push(`private_playbook_id: ${record.privatePlaybookId}`);
@@ -338,9 +568,126 @@ function serializeMarkdownPlaybook(record: {
     pushYamlList(lines, "risks", legacy.risks);
   }
 
+  if (record.extraFrontmatterLines?.length) {
+    for (const extraLine of record.extraFrontmatterLines) {
+      lines.push(extraLine);
+    }
+  }
+
   lines.push("---", "");
   const cleanBody = record.bodyMarkdown.replace(/\r\n/g, "\n").trimEnd();
   return `${lines.join("\n")}${cleanBody}\n`;
+}
+
+function patchFrontmatterMetadataLines(
+  fmLines: readonly string[],
+  updates: {
+    privatePlaybookId?: string;
+    baseVersion: number;
+    updatedAt: string;
+    archived: boolean;
+  },
+): string[] {
+  const out: string[] = [];
+  let sawBaseVersion = false;
+  let sawUpdatedAt = false;
+  let sawArchived = false;
+  let sawPrivateId = false;
+
+  let i = 0;
+  while (i < fmLines.length) {
+    const line = fmLines[i]!;
+    const kv = /^([A-Za-z][A-Za-z0-9_.-]*):(?:\s+(.*)|\s*)$/.exec(line);
+    if (kv) {
+      const key = kv[1]!.toLowerCase();
+      if (
+        key === "base_version" ||
+        key === "updated_at" ||
+        key === "archived" ||
+        (key === "private_playbook_id" && updates.privatePlaybookId !== undefined)
+      ) {
+        i += 1;
+        while (i < fmLines.length && /^[ \t]+\S/.test(fmLines[i]!)) {
+          i += 1;
+        }
+        if (key === "base_version") {
+          if (!sawBaseVersion) {
+            out.push(`base_version: ${updates.baseVersion}`);
+            sawBaseVersion = true;
+          }
+        } else if (key === "updated_at") {
+          if (!sawUpdatedAt) {
+            out.push(`updated_at: ${yamlScalar(updates.updatedAt)}`);
+            sawUpdatedAt = true;
+          }
+        } else if (key === "archived") {
+          if (!sawArchived) {
+            out.push(`archived: ${updates.archived ? "true" : "false"}`);
+            sawArchived = true;
+          }
+        } else if (key === "private_playbook_id" && updates.privatePlaybookId !== undefined) {
+          if (!sawPrivateId) {
+            out.push(`private_playbook_id: ${updates.privatePlaybookId}`);
+            sawPrivateId = true;
+          }
+        }
+        continue;
+      }
+    }
+    out.push(line);
+    i += 1;
+  }
+
+  if (updates.privatePlaybookId !== undefined && !sawPrivateId) {
+    out.push(`private_playbook_id: ${updates.privatePlaybookId}`);
+  }
+  if (!sawBaseVersion) {
+    out.push(`base_version: ${updates.baseVersion}`);
+  }
+  if (updates.archived && !sawArchived) {
+    out.push("archived: true");
+  }
+  if (!sawUpdatedAt) {
+    out.push(`updated_at: ${yamlScalar(updates.updatedAt)}`);
+  }
+  return out;
+}
+
+function restoreRawMarkdownForVersion(
+  rawMarkdown: string,
+  record: { basenameId: string; privatePlaybookId: string; archived: boolean },
+  nextVersion: number,
+  updatedAt: string,
+): string {
+  const normalized = rawMarkdown.replace(/\r\n/g, "\n");
+  const needsExplicitPrivateId =
+    deriveLocalPrivateId({}, record.basenameId) !== record.privatePlaybookId;
+  const patchOpts = {
+    ...(needsExplicitPrivateId ? { privatePlaybookId: record.privatePlaybookId } : {}),
+    baseVersion: nextVersion,
+    updatedAt,
+    archived: record.archived,
+  };
+
+  const fmMatch = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
+  if (fmMatch) {
+    const patched = patchFrontmatterMetadataLines(fmMatch[1]!.split("\n"), patchOpts);
+    const restBody = fmMatch[2]!;
+    const bodyWithTrailingNl = restBody.endsWith("\n") ? restBody : `${restBody}\n`;
+    return `---\n${patched.join("\n")}\n---\n${bodyWithTrailingNl}`;
+  }
+
+  const emptyFmMatch = /^---[ \t]*\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
+  if (emptyFmMatch) {
+    const patched = patchFrontmatterMetadataLines([], patchOpts);
+    const restBody = emptyFmMatch[1]!;
+    const bodyWithTrailingNl = restBody.endsWith("\n") ? restBody : `${restBody}\n`;
+    return `---\n${patched.join("\n")}\n---\n${bodyWithTrailingNl}`;
+  }
+
+  const patched = patchFrontmatterMetadataLines([], patchOpts);
+  const bodyWithTrailingNl = normalized.endsWith("\n") ? normalized : `${normalized}\n`;
+  return `---\n${patched.join("\n")}\n---\n\n${bodyWithTrailingNl}`;
 }
 
 function atomicWriteFile(targetPath: string, content: string): void {
@@ -405,8 +752,20 @@ function toPrivateDetail(
   };
 }
 
+function toPublicRevision(rev: LocalStoredRevision): StoredPrivatePlaybookRevision {
+  return {
+    version: rev.version,
+    title: rev.title,
+    tags: [...rev.tags],
+    summary: rev.summary,
+    bodyMarkdown: rev.bodyMarkdown,
+    source: rev.source,
+    createdAt: rev.createdAt,
+  };
+}
+
 function revisionMatchesRecord(
-  rev: StoredPrivatePlaybookRevision,
+  rev: LocalStoredRevision,
   record: ParsedLocalRecord,
 ): boolean {
   return (
@@ -414,16 +773,15 @@ function revisionMatchesRecord(
     rev.title === record.title &&
     rev.summary === record.summary &&
     rev.bodyMarkdown === record.bodyMarkdown &&
+    rev.raw_markdown === record.rawMarkdown &&
     rev.tags.length === record.tags.length &&
     rev.tags.every((tag, idx) => tag === record.tags[idx])
   );
 }
 
 function isCanonicalBasenameId(record: ParsedLocalRecord): boolean {
-  return (
-    record.privatePlaybookId === record.basenameId ||
-    record.privatePlaybookId === `${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${record.basenameId}`
-  );
+  const expected = deriveLocalPrivateId({}, record.basenameId);
+  return expected !== null && record.privatePlaybookId === expected;
 }
 
 function allocateUniqueFallbackPrivateId(basenameId: string, claimedIds: ReadonlySet<string>): string | null {
@@ -455,7 +813,7 @@ function compareIsoDesc(a: string, b: string): number {
   return 0;
 }
 
-function isValidRevision(raw: unknown): raw is StoredPrivatePlaybookRevision {
+function isValidRevision(raw: unknown): raw is LocalStoredRevision {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
   const obj = raw as Record<string, unknown>;
   return (
@@ -469,7 +827,9 @@ function isValidRevision(raw: unknown): raw is StoredPrivatePlaybookRevision {
     typeof obj.bodyMarkdown === "string" &&
     typeof obj.source === "string" &&
     VALID_SOURCES.has(obj.source as PrivatePlaybookSource) &&
-    typeof obj.createdAt === "string"
+    typeof obj.createdAt === "string" &&
+    (obj.raw_markdown === undefined || typeof obj.raw_markdown === "string") &&
+    (obj.summary_auto === undefined || typeof obj.summary_auto === "boolean")
   );
 }
 
@@ -503,26 +863,56 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
   private resolveRevisionsDir(rootReal: string, create: boolean): string | null {
     const revDir = join(rootReal, REVISIONS_DIR_NAME);
-    if (!existsSync(revDir)) {
+    let lstat;
+    try {
+      lstat = lstatSync(revDir);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code !== "ENOENT") return null;
       if (!create) return null;
       mkdirSync(revDir, { recursive: true, mode: 0o700 });
+      lstat = lstatSync(revDir);
     }
-    const lstat = lstatSync(revDir);
     if (lstat.isSymbolicLink() || !lstat.isDirectory()) return null;
     const revReal = realpathSync(revDir);
     if (!isInsideRoot(rootReal, revReal)) return null;
     return revReal;
   }
 
-  private readRevisions(rootReal: string, privatePlaybookId: string): StoredPrivatePlaybookRevision[] {
+  private prepareRevisionsWritePath(rootReal: string, privatePlaybookId: string): string {
+    const revDir = this.resolveRevisionsDir(rootReal, true);
+    if (!revDir) {
+      throw new Error("Could not safely initialize local playbook revisions directory.");
+    }
+    const revPath = join(revDir, `${privatePlaybookId}.json`);
+    let lstat;
+    try {
+      lstat = lstatSync(revPath);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code === "ENOENT") return revPath;
+      throw err;
+    }
+    if (lstat.isSymbolicLink() || !lstat.isFile()) {
+      throw new Error("Refusing to write revisions over a symlink or non-file target.");
+    }
+    const real = realpathSync(revPath);
+    if (!isInsideRoot(revDir, real)) {
+      throw new Error("Refusing to write revisions outside the playbooks directory.");
+    }
+    return revPath;
+  }
+
+  private readRevisions(rootReal: string, privatePlaybookId: string): LocalStoredRevision[] {
     if (!isSafeLocalPrivatePlaybookId(privatePlaybookId)) return [];
     const revDir = this.resolveRevisionsDir(rootReal, false);
     if (!revDir) return [];
     const revPath = join(revDir, `${privatePlaybookId}.json`);
-    if (!existsSync(revPath)) return [];
     try {
       const lstat = lstatSync(revPath);
-      if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > MAX_FILE_BYTES) return [];
+      if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > MAX_REVISION_FILE_BYTES) {
+        return [];
+      }
       const real = realpathSync(revPath);
       if (!isInsideRoot(revDir, real)) return [];
       const parsed = JSON.parse(readFileSync(real, "utf8")) as { revisions?: unknown };
@@ -539,23 +929,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
   private writeRevisions(
     rootReal: string,
     privatePlaybookId: string,
-    revisions: readonly StoredPrivatePlaybookRevision[],
+    revisions: readonly LocalStoredRevision[],
   ): void {
-    const revDir = this.resolveRevisionsDir(rootReal, true);
-    if (!revDir) {
-      throw new Error("Could not safely initialize local playbook revisions directory.");
-    }
-    const revPath = join(revDir, `${privatePlaybookId}.json`);
-    if (existsSync(revPath)) {
-      const lstat = lstatSync(revPath);
-      if (lstat.isSymbolicLink() || !lstat.isFile()) {
-        throw new Error("Refusing to write revisions over a symlink or non-file target.");
-      }
-      const real = realpathSync(revPath);
-      if (!isInsideRoot(revDir, real)) {
-        throw new Error("Refusing to write revisions outside the playbooks directory.");
-      }
-    }
+    const revPath = this.prepareRevisionsWritePath(rootReal, privatePlaybookId);
     const trimmed = [...revisions]
       .sort((a, b) => a.version - b.version)
       .slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
@@ -777,7 +1153,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     let revisions = this.readRevisions(rootReal, record.privatePlaybookId);
     const latestStoredRev = revisions.length > 0 ? revisions[revisions.length - 1]! : null;
     if (!latestStoredRev || !revisionMatchesRecord(latestStoredRev, record)) {
-      const diskSnapshot: StoredPrivatePlaybookRevision = {
+      const diskSnapshot: LocalStoredRevision = {
         version: record.baseVersion,
         title: record.title,
         tags: [...record.tags],
@@ -785,6 +1161,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         bodyMarkdown: record.bodyMarkdown,
         source: "local_file",
         createdAt: record.updatedAt,
+        raw_markdown: record.rawMarkdown,
       };
       const existingIdx = revisions.findIndex((r) => r.version === record.baseVersion);
       if (existingIdx >= 0) {
@@ -799,7 +1176,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           .slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
       }
     }
-    const newestFirst = [...revisions].sort((a, b) => b.version - a.version);
+    const newestFirst = [...revisions].sort((a, b) => b.version - a.version).map(toPublicRevision);
     return toPrivateDetail(record, newestFirst);
   }
 
@@ -830,7 +1207,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           expectedBaseVersion: existingByImport.baseVersion,
           title: input.title,
           tags: input.tags,
-          summary: input.summary ?? derivePrivatePlaybookSummary(input.title, input.bodyMarkdown),
+          ...(input.summary !== undefined ? { summary: input.summary } : {}),
           bodyMarkdown: input.bodyMarkdown,
           archived: false,
           source: input.source,
@@ -838,6 +1215,16 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         });
         return updated;
       }
+    }
+
+    if (existingAll.length >= MAX_PLAYBOOK_FILES) {
+      return {
+        ok: false,
+        code: "PRIVATE_PLAYBOOK_LIMIT_REACHED",
+        maxPlaybooks: MAX_PLAYBOOK_FILES,
+        activePlaybooks: existingAll.length,
+        message: `Local playbooks directory reached the maximum of ${MAX_PLAYBOOK_FILES} playbook files; remove or consolidate existing files before creating a new one.`,
+      };
     }
 
     const usedIds = new Set(existingAll.map((r) => r.privatePlaybookId));
@@ -864,8 +1251,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const fileName = `${slug}.md`;
     const filePath = join(rootReal, fileName);
 
+    // Validate the revisions directory and target before writing the main Markdown file.
+    this.prepareRevisionsWritePath(rootReal, privatePlaybookId);
+
     const cleanTitle = input.title.replace(/[\r\n]+/g, " ").trim();
     const cleanTags = normalizePrivatePlaybookTags(input.tags);
+    const summaryAuto = input.summary === undefined || input.summary.trim().length === 0;
     const cleanSummary = derivePrivatePlaybookSummary(cleanTitle, input.bodyMarkdown, input.summary);
     const cleanBody = input.bodyMarkdown.replace(/\r\n/g, "\n").trimEnd();
 
@@ -883,7 +1274,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     atomicWriteFile(filePath, serialized);
 
-    const rev1: StoredPrivatePlaybookRevision = {
+    const rev1: LocalStoredRevision = {
       version: 1,
       title: cleanTitle,
       tags: cleanTags,
@@ -891,6 +1282,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       bodyMarkdown: cleanBody,
       source: input.source,
       createdAt: input.nowIso,
+      raw_markdown: serialized,
+      summary_auto: summaryAuto,
     };
     this.writeRevisions(rootReal, privatePlaybookId, [rev1]);
 
@@ -906,7 +1299,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       location: fileName,
       updatedAt: input.nowIso,
       bodyMarkdown: cleanBody,
-      revisions: [rev1],
+      revisions: [toPublicRevision(rev1)],
     };
 
     return {
@@ -952,8 +1345,10 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     let revisions = this.readRevisions(rootReal, record.privatePlaybookId);
     const latestStoredRev = revisions.length > 0 ? revisions[revisions.length - 1]! : null;
-    if (!latestStoredRev || !revisionMatchesRecord(latestStoredRev, record)) {
-      const diskSnapshot: StoredPrivatePlaybookRevision = {
+    const matchingCurrentRev =
+      latestStoredRev && revisionMatchesRecord(latestStoredRev, record) ? latestStoredRev : null;
+    if (!matchingCurrentRev) {
+      const diskSnapshot: LocalStoredRevision = {
         version: record.baseVersion,
         title: record.title,
         tags: [...record.tags],
@@ -961,6 +1356,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         bodyMarkdown: record.bodyMarkdown,
         source: "local_file",
         createdAt: record.updatedAt,
+        raw_markdown: record.rawMarkdown,
       };
       const existingIdx = revisions.findIndex((r) => r.version === record.baseVersion);
       if (existingIdx >= 0) {
@@ -998,23 +1394,30 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         };
       }
 
+      // Validate the revisions target before touching the main Markdown file.
+      this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
+
       const nextVersion = record.baseVersion + 1;
-      const serialized = serializeMarkdownPlaybook({
-        privatePlaybookId: record.privatePlaybookId,
-        title: targetRev.title,
-        tags: targetRev.tags,
-        summary: targetRev.summary,
-        baseVersion: nextVersion,
-        archived: record.archived,
-        importKey: record.importKey,
-        updatedAt: input.nowIso,
-        bodyMarkdown: targetRev.bodyMarkdown,
-        legacy: record.legacy,
-      });
+      const serialized =
+        typeof targetRev.raw_markdown === "string"
+          ? restoreRawMarkdownForVersion(targetRev.raw_markdown, record, nextVersion, input.nowIso)
+          : serializeMarkdownPlaybook({
+              privatePlaybookId: record.privatePlaybookId,
+              title: targetRev.title,
+              tags: targetRev.tags,
+              summary: targetRev.summary,
+              baseVersion: nextVersion,
+              archived: record.archived,
+              importKey: record.importKey,
+              updatedAt: input.nowIso,
+              bodyMarkdown: targetRev.bodyMarkdown,
+              legacy: record.legacy,
+              extraFrontmatterLines: record.extraFrontmatterLines,
+            });
 
       atomicWriteFile(record.realPath, serialized);
 
-      const newRev: StoredPrivatePlaybookRevision = {
+      const newRev: LocalStoredRevision = {
         version: nextVersion,
         title: targetRev.title,
         tags: [...targetRev.tags],
@@ -1022,6 +1425,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         bodyMarkdown: targetRev.bodyMarkdown,
         source: input.source,
         createdAt: input.nowIso,
+        raw_markdown: serialized,
+        ...(targetRev.summary_auto !== undefined ? { summary_auto: targetRev.summary_auto } : {}),
       };
       const nextRevisions = [...revisions, newRev].slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
       this.writeRevisions(rootReal, record.privatePlaybookId, nextRevisions);
@@ -1063,16 +1468,27 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       };
     }
 
+    // Validate the revisions target before touching the main Markdown file.
+    this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
+
     const nextTitle =
       input.title !== undefined ? input.title.replace(/[\r\n]+/g, " ").trim() : record.title;
     const nextTags =
       input.tags !== undefined ? normalizePrivatePlaybookTags(input.tags) : [...record.tags];
-    const nextSummary =
-      input.summary !== undefined
-        ? derivePrivatePlaybookSummary(nextTitle, nextBody, input.summary)
-        : input.bodyMarkdown !== undefined && record.summary === record.title
-          ? derivePrivatePlaybookSummary(nextTitle, nextBody)
-          : record.summary;
+    const derivedFromCurrent = derivePrivatePlaybookSummary(record.title, record.bodyMarkdown);
+    const existingSummaryIsAuto =
+      matchingCurrentRev?.summary_auto !== undefined
+        ? matchingCurrentRev.summary_auto
+        : !record.hasSummaryInFrontmatter ||
+          record.summary === derivedFromCurrent ||
+          record.summary === record.title;
+    const explicitSummaryProvided = input.summary !== undefined;
+    const nextSummary = explicitSummaryProvided
+      ? derivePrivatePlaybookSummary(nextTitle, nextBody, input.summary)
+      : (input.bodyMarkdown !== undefined || input.title !== undefined) && existingSummaryIsAuto
+        ? derivePrivatePlaybookSummary(nextTitle, nextBody)
+        : record.summary;
+    const nextSummaryAuto = explicitSummaryProvided ? false : existingSummaryIsAuto;
     const nextArchived = input.archived !== undefined ? input.archived : record.archived;
     const nextVersion = record.baseVersion + 1;
 
@@ -1087,11 +1503,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       updatedAt: input.nowIso,
       bodyMarkdown: nextBody,
       legacy: record.legacy,
+      extraFrontmatterLines: record.extraFrontmatterLines,
     });
 
     atomicWriteFile(record.realPath, serialized);
 
-    const newRev: StoredPrivatePlaybookRevision = {
+    const newRev: LocalStoredRevision = {
       version: nextVersion,
       title: nextTitle,
       tags: [...nextTags],
@@ -1099,6 +1516,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       bodyMarkdown: nextBody,
       source: input.source,
       createdAt: input.nowIso,
+      raw_markdown: serialized,
+      summary_auto: nextSummaryAuto,
     };
     const nextRevisions = [...revisions, newRev].slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
     this.writeRevisions(rootReal, record.privatePlaybookId, nextRevisions);

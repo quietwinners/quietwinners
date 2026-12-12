@@ -64,6 +64,6 @@
     "SERVICE_UNAVAILABLE",
     "INTERNAL_ERROR"
   ],
-  "notices": [],
+  "notices": ["PARTIAL_FAILURE"],
   "hints": ["INSPECT_PRIVATE_PLAYBOOKS", "CONNECT_ACCOUNT"]
 }

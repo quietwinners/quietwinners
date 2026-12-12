@@ -53,6 +53,6 @@
     "required": ["source", "playbooks"]
   },
   "errors": ["INVALID_ARGUMENTS", "PROJECT_NOT_FOUND", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
-  "notices": [],
+  "notices": ["PARTIAL_FAILURE"],
   "hints": ["READ_PLAYBOOK", "INSPECT_PRIVATE_PLAYBOOKS", "CONNECT_ACCOUNT"]
 }

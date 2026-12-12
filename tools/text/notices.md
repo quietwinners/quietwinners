@@ -38,7 +38,7 @@ This repeated call returned the saved result from an earlier call without chargi
 
 ## PARTIAL_FAILURE
 
-Some items in this batch failed without charging credits, and the remaining results were returned normally.
+Part of this request failed or was unavailable without charging credits, and the remaining results were returned normally.
 
 ## QUOTE_UNVERIFIED
 

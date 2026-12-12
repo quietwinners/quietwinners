@@ -7888,7 +7888,9 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "notices": [],
+        "notices": [
+          "PARTIAL_FAILURE"
+        ],
         "hints": [
           "READ_PLAYBOOK",
           "INSPECT_PRIVATE_PLAYBOOKS",
@@ -8887,7 +8889,9 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "notices": [],
+        "notices": [
+          "PARTIAL_FAILURE"
+        ],
         "hints": [
           "INSPECT_PRIVATE_PLAYBOOKS",
           "CONNECT_ACCOUNT"
@@ -13934,7 +13938,7 @@
     },
     {
       "code": "PARTIAL_FAILURE",
-      "message": "Some items in this batch failed without charging credits, and the remaining results were returned normally."
+      "message": "Part of this request failed or was unavailable without charging credits, and the remaining results were returned normally."
     },
     {
       "code": "QUOTE_UNVERIFIED",

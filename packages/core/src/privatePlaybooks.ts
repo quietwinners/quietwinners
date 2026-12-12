@@ -93,6 +93,8 @@ export function normalizePrivatePlaybookTags(tags?: readonly string[] | null): s
   return out;
 }
 
+const WINDOWS_RESERVED_BASENAMES = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+
 /** Converts a playbook title into a clean ASCII kebab-case slug suitable for `local_pb_<slug>`. */
 export function slugifyPrivatePlaybookTitle(title: string): string {
   const slug = title
@@ -101,7 +103,9 @@ export function slugifyPrivatePlaybookTitle(title: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 56)
     .replace(/-+$/g, "");
-  return slug || "playbook";
+  if (!slug) return "playbook";
+  if (WINDOWS_RESERVED_BASENAMES.test(slug)) return `playbook-${slug}`;
+  return slug;
 }
 
 /** Derives a compact metadata summary from explicit summary, first body paragraph, or title. */

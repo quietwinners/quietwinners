@@ -82,8 +82,8 @@ export function errorOutcome(
   };
 }
 
-export function notice(code: string, path?: string): McpNotice {
-  return { code, message: mcpNoticeMessage(code), ...(path ? { path } : {}) };
+export function notice(code: string, path?: string, message?: string): McpNotice {
+  return { code, message: message ?? mcpNoticeMessage(code), ...(path ? { path } : {}) };
 }
 
 export function nextStep(

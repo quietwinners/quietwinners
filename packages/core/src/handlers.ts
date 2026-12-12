@@ -1,7 +1,7 @@
 // Unified MCP tool handlers implemented once against the six pluggable ports.
 import { createHash, randomUUID } from "node:crypto";
 
-import { defaultRegistry, type McpToolName } from "./contract.js";
+import { defaultRegistry, type McpErrorCode, type McpToolName } from "./contract.js";
 import { coverageOf, findingIsFresh } from "./coverage.js";
 import {
   checkLengths,
@@ -63,6 +63,7 @@ import type {
 import {
   isLocalPrivatePlaybookId,
   isSafePrivatePlaybookId,
+  LOCAL_PRIVATE_PLAYBOOK_PREFIX,
   MAX_PRIVATE_PLAYBOOK_BODY_BYTES,
   normalizePrivatePlaybookTags,
   type PrivatePlaybookSearchHit,
@@ -2047,6 +2048,49 @@ function extractMcpNotices(raw: unknown): McpNotice[] {
   return out;
 }
 
+const PRIVATE_PLAYBOOKS_MIN_CONTRACT_VERSION = "1.5.0";
+const MAX_HYBRID_CURSOR_LENGTH = 512;
+const CONTRACT_SEMVER_RE =
+  /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
+function isContractVersionBelow(
+  rawVersion: string | null | undefined,
+  minVersion: string,
+): boolean {
+  if (typeof rawVersion !== "string" || !rawVersion.trim()) return false;
+  const a = CONTRACT_SEMVER_RE.exec(rawVersion.trim());
+  const b = CONTRACT_SEMVER_RE.exec(minVersion.trim());
+  if (!a || !b) return false;
+  const aNums = [Number(a[1]), Number(a[2]), Number(a[3])] as const;
+  const bNums = [Number(b[1]), Number(b[2]), Number(b[3])] as const;
+  for (let i = 0; i < 3; i += 1) {
+    if (aNums[i]! !== bNums[i]!) return aNums[i]! < bNums[i]!;
+  }
+  const aPre = a[4] ? a[4].split(".") : [];
+  const bPre = b[4] ? b[4].split(".") : [];
+  if (aPre.length === 0 && bPre.length === 0) return false;
+  if (aPre.length === 0) return false;
+  if (bPre.length === 0) return true;
+  const len = Math.max(aPre.length, bPre.length);
+  for (let i = 0; i < len; i += 1) {
+    const ai = aPre[i];
+    const bi = bPre[i];
+    if (ai === undefined) return true;
+    if (bi === undefined) return false;
+    if (ai === bi) continue;
+    const aNum = /^\d+$/.test(ai);
+    const bNum = /^\d+$/.test(bi);
+    if (aNum && bNum) return Number(ai) < Number(bi);
+    if (aNum !== bNum) return aNum;
+    return ai < bi;
+  }
+  return false;
+}
+
+function stripFileExtension(fileName: string): string {
+  return fileName.replace(/\.(md|yaml|yml)$/i, "");
+}
+
 interface MergedPrivatePlaybookCursor {
   m: 1;
   c?: string;
@@ -2061,7 +2105,7 @@ function encodeMergedPrivateCursor(cursor: MergedPrivatePlaybookCursor): string 
 }
 
 function decodeMergedPrivateCursor(raw: string): MergedPrivatePlaybookCursor | null {
-  if (typeof raw !== "string" || !raw.length || raw.length > 512) return null;
+  if (typeof raw !== "string" || !raw.length || raw.length > MAX_HYBRID_CURSOR_LENGTH) return null;
   if (!/^[A-Za-z0-9_-]+$/.test(raw)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Record<
@@ -2143,94 +2187,178 @@ async function handleSearchPlaybooks(
   const queryParts = [explicitQuery, overridePitch, fallbackPitch].filter(Boolean);
   const effectiveQuery = queryParts.length ? queryParts.join(" ") : undefined;
 
+  let hybridFallbackNotices: McpNotice[] = [];
+  let hybridFallbackConnectMessage: string | undefined;
+
   if (ports.remote?.isConnected()) {
-    const remoteOutcome = await ports.remote.callTool("search_playbooks", hostedPlaybookArgs(args));
-    if (!includePrivate || remoteOutcome.type !== "ok") {
-      return remoteOutcome;
+    const hostedArgs = hostedPlaybookArgs(args);
+    if (!includePrivate) {
+      return ports.remote.callTool("search_playbooks", hostedArgs);
     }
 
-    const remotePrivateRaw = Array.isArray(remoteOutcome.value.private_playbooks)
-      ? remoteOutcome.value.private_playbooks
-      : [];
-    const seenIds = new Set<string>();
-    const mergedPrivate: PrivatePlaybookSearchHit[] = [];
+    const knownRemoteVersion = ports.remote.getKnownContractVersion?.() ?? null;
+    const remoteKnownUnsupported = isContractVersionBelow(
+      knownRemoteVersion,
+      PRIVATE_PLAYBOOKS_MIN_CONTRACT_VERSION,
+    );
 
-    for (const rawItem of remotePrivateRaw) {
-      const hit = sanitizeRemotePrivateHit(rawItem);
-      if (!hit || seenIds.has(hit.private_playbook_id)) continue;
-      seenIds.add(hit.private_playbook_id);
-      mergedPrivate.push(hit);
-    }
+    let remoteOutcome: McpToolOutcome | null = null;
+    let remoteFailedOutcome: McpToolOutcome | null = null;
+    let remotePrivateDegraded = false;
+    let remotePrivateDegradedReason: "unsupported" | "error" | null = null;
+    let remoteErrorCode: McpErrorCode | null = null;
 
-    if (ports.privatePlaybooks) {
-      const localPrivate = await ports.privatePlaybooks.listPrivatePlaybooks({
-        query: effectiveQuery,
-        includeArchived: false,
-      });
-      for (const item of localPrivate) {
-        const hit = toPrivatePlaybookSearchHit(item);
-        if (seenIds.has(hit.private_playbook_id)) continue;
-        seenIds.add(hit.private_playbook_id);
-        mergedPrivate.push(hit);
+    if (remoteKnownUnsupported) {
+      remotePrivateDegraded = true;
+      remotePrivateDegradedReason = "unsupported";
+      const publicOnlyArgs = { ...hostedArgs };
+      delete publicOnlyArgs.include_private;
+      const publicOutcome = await ports.remote.callTool("search_playbooks", publicOnlyArgs);
+      if (publicOutcome.type === "ok") {
+        remoteOutcome = publicOutcome;
+      } else {
+        remoteFailedOutcome = publicOutcome;
+        remoteErrorCode = publicOutcome.code;
+      }
+    } else {
+      const fullOutcome = await ports.remote.callTool("search_playbooks", hostedArgs);
+      if (fullOutcome.type === "ok") {
+        remoteOutcome = fullOutcome;
+      } else {
+        remotePrivateDegraded = true;
+        remoteFailedOutcome = fullOutcome;
+        remoteErrorCode = fullOutcome.code;
+        const observedAfter = ports.remote.getKnownContractVersion?.() ?? null;
+        const detectedUnsupported =
+          isContractVersionBelow(observedAfter, PRIVATE_PLAYBOOKS_MIN_CONTRACT_VERSION) ||
+          fullOutcome.code === "INVALID_ARGUMENTS";
+        remotePrivateDegradedReason = detectedUnsupported ? "unsupported" : "error";
+
+        if (detectedUnsupported) {
+          const publicOnlyArgs = { ...hostedArgs };
+          delete publicOnlyArgs.include_private;
+          const publicOutcome = await ports.remote.callTool("search_playbooks", publicOnlyArgs);
+          if (publicOutcome.type === "ok") {
+            remoteOutcome = publicOutcome;
+          } else {
+            remoteFailedOutcome = publicOutcome;
+            remoteErrorCode = publicOutcome.code;
+          }
+        }
       }
     }
 
-    mergedPrivate.sort(comparePrivateItemsDesc);
-    const boundedPrivate = mergedPrivate.slice(0, Math.max(1, limit));
+    if (remoteOutcome && remoteOutcome.type === "ok") {
+      const remotePrivateRaw =
+        !remotePrivateDegraded && Array.isArray(remoteOutcome.value.private_playbooks)
+          ? remoteOutcome.value.private_playbooks
+          : [];
+      const seenIds = new Set<string>();
+      const mergedPrivate: PrivatePlaybookSearchHit[] = [];
 
-    const {
-      next: rawRemoteNext,
-      notices: rawRemoteNotices,
-      versions: _rawRemoteVersions,
-      ...cleanRemoteValue
-    } = remoteOutcome.value;
+      for (const rawItem of remotePrivateRaw) {
+        const hit = sanitizeRemotePrivateHit(rawItem);
+        if (!hit || seenIds.has(hit.private_playbook_id)) continue;
+        seenIds.add(hit.private_playbook_id);
+        mergedPrivate.push(hit);
+      }
 
-    const rawNextCandidates = [
-      ...(remoteOutcome.next ?? []),
-      ...extractMcpNextSteps(rawRemoteNext),
-    ];
-    const seenNext = new Set<string>();
-    const next: McpNextStep[] = [];
-    for (const step of rawNextCandidates) {
-      const key = `${step.hint}|${JSON.stringify(step.args ?? null)}`;
-      if (seenNext.has(key)) continue;
-      seenNext.add(key);
-      next.push(step);
-    }
-    if (
-      boundedPrivate.length > 0 &&
-      !next.some((step) => step.hint === "INSPECT_PRIVATE_PLAYBOOKS")
-    ) {
-      next.push(
-        nextStep("INSPECT_PRIVATE_PLAYBOOKS", {
-          private_playbook_id: boundedPrivate[0]!.private_playbook_id,
-        }),
+      if (ports.privatePlaybooks) {
+        const localPrivate = await ports.privatePlaybooks.listPrivatePlaybooks({
+          query: effectiveQuery,
+          includeArchived: false,
+        });
+        for (const item of localPrivate) {
+          const hit = toPrivatePlaybookSearchHit(item);
+          if (seenIds.has(hit.private_playbook_id)) continue;
+          seenIds.add(hit.private_playbook_id);
+          mergedPrivate.push(hit);
+        }
+      }
+
+      mergedPrivate.sort(comparePrivateItemsDesc);
+      const boundedPrivate = mergedPrivate.slice(0, Math.max(1, limit));
+
+      const {
+        next: rawRemoteNext,
+        notices: rawRemoteNotices,
+        versions: _rawRemoteVersions,
+        ...cleanRemoteValue
+      } = remoteOutcome.value;
+
+      const rawNextCandidates = [
+        ...(remoteOutcome.next ?? []),
+        ...extractMcpNextSteps(rawRemoteNext),
+      ];
+      const seenNext = new Set<string>();
+      const next: McpNextStep[] = [];
+      for (const step of rawNextCandidates) {
+        const key = `${step.hint}|${JSON.stringify(step.args ?? null)}`;
+        if (seenNext.has(key)) continue;
+        seenNext.add(key);
+        next.push(step);
+      }
+      if (
+        boundedPrivate.length > 0 &&
+        !next.some((step) => step.hint === "INSPECT_PRIVATE_PLAYBOOKS")
+      ) {
+        next.push(
+          nextStep("INSPECT_PRIVATE_PLAYBOOKS", {
+            private_playbook_id: boundedPrivate[0]!.private_playbook_id,
+          }),
+        );
+      }
+      if (remotePrivateDegraded && !next.some((step) => step.hint === "CONNECT_ACCOUNT")) {
+        const connectMsg =
+          remotePrivateDegradedReason === "unsupported"
+            ? "Connect a Quiet Winners Cloud server running contract v1.5.0 or later to include hosted private playbooks alongside local files."
+            : "Check your Quiet Winners Cloud connection (`quietwinners status` or `quietwinners login`) and retry to include hosted private playbooks.";
+        next.push(nextStep("CONNECT_ACCOUNT", undefined, connectMsg));
+      }
+
+      const rawNoticeCandidates = [
+        ...(remoteOutcome.notices ?? []),
+        ...extractMcpNotices(rawRemoteNotices),
+      ];
+      if (remotePrivateDegraded) {
+        const partialMsg =
+          remotePrivateDegradedReason === "unsupported"
+            ? "The connected remote server does not support private playbooks (requires contract v1.5.0+); returning hosted public playbooks with local private playbooks only."
+            : `Hosted private playbooks were unavailable (${remoteErrorCode ?? "SERVICE_UNAVAILABLE"}); returning hosted public playbooks with local private playbooks only.`;
+        rawNoticeCandidates.push(notice("PARTIAL_FAILURE", undefined, partialMsg));
+      }
+      const seenNotices = new Set<string>();
+      const notices: McpNotice[] = [];
+      for (const entry of rawNoticeCandidates) {
+        const key = `${entry.code}|${entry.path ?? ""}|${entry.message}`;
+        if (seenNotices.has(key)) continue;
+        seenNotices.add(key);
+        notices.push(entry);
+      }
+
+      return okOutcome(
+        {
+          ...cleanRemoteValue,
+          private_playbooks: boundedPrivate,
+        },
+        {
+          ...(notices.length ? { notices } : {}),
+          ...(next.length ? { next } : {}),
+        },
       );
     }
 
-    const rawNoticeCandidates = [
-      ...(remoteOutcome.notices ?? []),
-      ...extractMcpNotices(rawRemoteNotices),
-    ];
-    const seenNotices = new Set<string>();
-    const notices: McpNotice[] = [];
-    for (const entry of rawNoticeCandidates) {
-      const key = `${entry.code}|${entry.path ?? ""}|${entry.message}`;
-      if (seenNotices.has(key)) continue;
-      seenNotices.add(key);
-      notices.push(entry);
+    if (!ports.privatePlaybooks && !ports.playbooks) {
+      return remoteFailedOutcome!;
     }
 
-    return okOutcome(
-      {
-        ...cleanRemoteValue,
-        private_playbooks: boundedPrivate,
-      },
-      {
-        ...(notices.length ? { notices } : {}),
-        ...(next.length ? { next } : {}),
-      },
-    );
+    const fallbackMsg =
+      remotePrivateDegradedReason === "unsupported"
+        ? "The connected remote server was unavailable or does not support contract v1.5.0 private playbooks; showing local private playbooks only."
+        : `Hosted playbook search was unavailable (${remoteErrorCode ?? "SERVICE_UNAVAILABLE"}); showing local private playbooks only.`;
+    hybridFallbackNotices = [notice("PARTIAL_FAILURE", undefined, fallbackMsg)];
+    hybridFallbackConnectMessage =
+      "Check your Quiet Winners Cloud connection (`quietwinners status` or `quietwinners login`) and retry to include hosted playbooks.";
   }
 
   const stage = (args.stage ?? ctxOverride?.stage ?? project?.stage ?? undefined) as
@@ -2243,28 +2371,52 @@ async function handleSearchPlaybooks(
   const growthEngine =
     typeof args.growth_engine === "string" ? args.growth_engine.trim() : undefined;
 
-  const localItems = ports.playbooks
-    ? await ports.playbooks.searchLocalPlaybooks({
-        query: effectiveQuery,
-        growthEngine,
-        stage,
-        budgetTier,
-        limit,
-      })
-    : [];
-
+  let localPrivateRaw: StoredPrivatePlaybookSummary[] = [];
   let privateHits: PrivatePlaybookSearchHit[] | undefined;
   if (includePrivate) {
-    const localPrivate = ports.privatePlaybooks
+    localPrivateRaw = ports.privatePlaybooks
       ? await ports.privatePlaybooks.listPrivatePlaybooks({
           query: effectiveQuery,
           includeArchived: false,
         })
       : [];
-    privateHits = localPrivate
+    privateHits = localPrivateRaw
       .map(toPrivatePlaybookSearchHit)
       .sort(comparePrivateItemsDesc)
       .slice(0, Math.max(1, limit));
+  }
+
+  // Avoid returning the same local playbook file twice (in both `playbooks` and `private_playbooks`)
+  // when `include_private` is enabled in offline or local-fallback mode.
+  const sameLocalStore = Boolean(
+    includePrivate &&
+      ports.playbooks &&
+      ports.privatePlaybooks &&
+      (ports.playbooks as unknown) === (ports.privatePlaybooks as unknown),
+  );
+  let localItems =
+    ports.playbooks && !sameLocalStore
+      ? await ports.playbooks.searchLocalPlaybooks({
+          query: effectiveQuery,
+          growthEngine,
+          stage,
+          budgetTier,
+          limit,
+        })
+      : [];
+  if (includePrivate && localItems.length > 0 && localPrivateRaw.length > 0) {
+    const privateKeys = new Set<string>();
+    for (const item of localPrivateRaw) {
+      privateKeys.add(item.privatePlaybookId);
+      if (item.location) {
+        privateKeys.add(stripFileExtension(item.location));
+      }
+    }
+    localItems = localItems.filter(
+      (item) =>
+        !privateKeys.has(item.playbookId) &&
+        !privateKeys.has(`${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${item.playbookId}`),
+    );
   }
 
   const dirNote = ports.playbooks
@@ -2284,7 +2436,7 @@ async function handleSearchPlaybooks(
       }),
     );
   }
-  next.push(nextStep("CONNECT_ACCOUNT"));
+  next.push(nextStep("CONNECT_ACCOUNT", undefined, hybridFallbackConnectMessage));
 
   return okOutcome(
     {
@@ -2305,7 +2457,10 @@ async function handleSearchPlaybooks(
       ...(privateHits !== undefined ? { private_playbooks: privateHits } : {}),
       local_guidance: localGuidance,
     },
-    { next },
+    {
+      ...(hybridFallbackNotices.length ? { notices: hybridFallbackNotices } : {}),
+      next,
+    },
   );
 }
 
@@ -2495,8 +2650,20 @@ async function handleGetMyPlaybooks(
     const cloudSeenIds = new Set<string>();
     let cloudHasMoreAfterBatches = false;
     let remoteLimits: unknown = undefined;
+    let remoteDegraded = false;
+    let remoteDegradedReason: "unsupported" | "error" | null = null;
+    let remoteErrorCode: McpErrorCode | null = null;
 
-    if (!initialCloudDone) {
+    const knownRemoteVersion = ports.remote.getKnownContractVersion?.() ?? null;
+    const remoteKnownUnsupported = isContractVersionBelow(
+      knownRemoteVersion,
+      PRIVATE_PLAYBOOKS_MIN_CONTRACT_VERSION,
+    );
+
+    if (!initialCloudDone && remoteKnownUnsupported) {
+      remoteDegraded = true;
+      remoteDegradedReason = "unsupported";
+    } else if (!initialCloudDone) {
       let curCloudCursor = initialCloudCursor;
       let curSkip = initialCloudSkip;
       let curLimit = Math.min(50, Math.max(limit, curSkip > 0 ? initialCloudLimit : limit));
@@ -2510,7 +2677,18 @@ async function handleGetMyPlaybooks(
           ...(curCloudCursor ? { cursor: curCloudCursor } : {}),
         };
         const hostedRes = await ports.remote.callTool("get_my_playbooks", cloudArgs);
-        if (hostedRes.type === "error") return hostedRes;
+        if (hostedRes.type === "error") {
+          remoteDegraded = true;
+          remoteErrorCode = hostedRes.code;
+          const observedAfter = ports.remote.getKnownContractVersion?.() ?? null;
+          remoteDegradedReason = isContractVersionBelow(
+            observedAfter,
+            PRIVATE_PLAYBOOKS_MIN_CONTRACT_VERSION,
+          )
+            ? "unsupported"
+            : "error";
+          break;
+        }
         if (remoteLimits === undefined && hostedRes.value.limits !== undefined) {
           remoteLimits = hostedRes.value.limits;
         }
@@ -2662,6 +2840,13 @@ async function handleGetMyPlaybooks(
         nextCloudSkip = 0;
         nextCloudLimit = limit;
         nextCloudDone = false;
+      } else if (remoteDegraded) {
+        // Preserve the pre-failure cloud cursor position so cloud recovery works cleanly on
+        // subsequent pages when local pagination continues.
+        nextCloudCursor = initialCloudCursor;
+        nextCloudSkip = initialCloudSkip;
+        nextCloudLimit = initialCloudLimit;
+        nextCloudDone = false;
       } else {
         nextCloudDone = true;
       }
@@ -2669,11 +2854,12 @@ async function handleGetMyPlaybooks(
 
     const nextLocalOffset = localOffset + li;
     const hasMoreLocal = nextLocalOffset < localAll.length;
-    const hasMore = !nextCloudDone || hasMoreLocal;
+    const hasMore = remoteDegraded ? ci < cloudPool.length || hasMoreLocal : !nextCloudDone || hasMoreLocal;
 
     let nextCursor: string | null = null;
+    let cursorOverflow = false;
     if (hasMore) {
-      nextCursor = encodeMergedPrivateCursor({
+      const candidate = encodeMergedPrivateCursor({
         m: 1,
         ...(nextCloudDone
           ? { cd: 1 as const }
@@ -2683,16 +2869,62 @@ async function handleGetMyPlaybooks(
             }),
         ...(nextLocalOffset > 0 ? { lo: nextLocalOffset } : {}),
       });
+      if (candidate.length <= MAX_HYBRID_CURSOR_LENGTH) {
+        nextCursor = candidate;
+      } else {
+        cursorOverflow = true;
+        nextCursor = hasMoreLocal
+          ? encodeMergedPrivateCursor({
+              m: 1,
+              cd: 1,
+              lo: nextLocalOffset,
+            })
+          : null;
+      }
     }
 
-    const storage = localAll.length > 0 ? "hybrid" : "hosted";
-    return okOutcome({
-      storage,
-      playbooks: page,
-      playbook: null,
-      next_cursor: nextCursor,
-      ...(remoteLimits !== undefined ? { limits: remoteLimits } : {}),
-    });
+    const notices: McpNotice[] = [];
+    const next: McpNextStep[] = [];
+    if (remoteDegraded) {
+      const partialMessage =
+        remoteDegradedReason === "unsupported"
+          ? "The connected remote server does not support private playbooks (requires contract v1.5.0+); showing local playbooks only."
+          : `Hosted private playbooks were unavailable (${remoteErrorCode ?? "SERVICE_UNAVAILABLE"}); showing local playbooks only.`;
+      notices.push(notice("PARTIAL_FAILURE", undefined, partialMessage));
+      const connectMessage =
+        remoteDegradedReason === "unsupported"
+          ? "Connect a Quiet Winners Cloud server running contract v1.5.0 or later to include hosted private playbooks alongside local files."
+          : "Check your Quiet Winners Cloud connection (`quietwinners status` or `quietwinners login`) and retry to include hosted private playbooks.";
+      next.push(nextStep("CONNECT_ACCOUNT", undefined, connectMessage));
+    } else if (cursorOverflow) {
+      notices.push(
+        notice(
+          "PARTIAL_FAILURE",
+          undefined,
+          "Remote pagination cursor exceeded the hybrid cursor limit; continuing with local playbooks only.",
+        ),
+      );
+    }
+
+    const storage =
+      remoteDegraded && cloudPool.length === 0
+        ? "local"
+        : ports.privatePlaybooks.storage === "local"
+          ? "hybrid"
+          : "hosted";
+    return okOutcome(
+      {
+        storage,
+        playbooks: page,
+        playbook: null,
+        next_cursor: nextCursor,
+        ...(remoteLimits !== undefined ? { limits: remoteLimits } : {}),
+      },
+      {
+        ...(notices.length ? { notices } : {}),
+        ...(next.length ? { next } : {}),
+      },
+    );
   }
 
   // Offline local mode.
@@ -2783,11 +3015,16 @@ function mapSavePrivatePlaybookResult(
       );
     }
     if (result.code === "PRIVATE_PLAYBOOK_LIMIT_REACHED") {
-      throw new McpToolError("PRIVATE_PLAYBOOK_LIMIT_REACHED", {
-        max_playbooks: result.maxPlaybooks,
-        active_playbooks: result.activePlaybooks,
-        ...(result.plansUrl ? { plans_url: result.plansUrl } : {}),
-      });
+      throw new McpToolError(
+        "PRIVATE_PLAYBOOK_LIMIT_REACHED",
+        {
+          max_playbooks: result.maxPlaybooks,
+          active_playbooks: result.activePlaybooks,
+          ...(result.plansUrl ? { plans_url: result.plansUrl } : {}),
+        },
+        undefined,
+        result.message,
+      );
     }
     if (result.code === "PRIVATE_PLAYBOOK_ARCHIVED") {
       throw new McpToolError("INVALID_ARGUMENTS", {

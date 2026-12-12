@@ -374,6 +374,7 @@ export interface ClockPort {
 export interface RemoteToolsPort {
   isConnected(): boolean;
   callTool(name: McpToolName, args: Record<string, unknown>): Promise<McpToolOutcome>;
+  getKnownContractVersion?(): string | null;
 }
 
 export interface CreateProjectInput {
@@ -550,6 +551,7 @@ export type SavePrivatePlaybookResult =
       maxPlaybooks: number;
       activePlaybooks: number;
       plansUrl?: string;
+      message?: string;
     }
   | { ok: false; code: "INVALID_ARGUMENTS"; path: string; problem: string };
 

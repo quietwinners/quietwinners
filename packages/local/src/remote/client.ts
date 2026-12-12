@@ -260,6 +260,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
   private readonly baseRetryDelayMs: number;
   private readonly maxPollDurationMs: number;
   private readonly onRemoteContractVersion?: (version: string) => void;
+  private lastObservedContractVersion: string | null = null;
 
   constructor(options: RemoteClientOptions) {
     this.apiUrl = options.apiUrl;
@@ -282,15 +283,19 @@ export class RemoteMcpClient implements RemoteToolsPort {
     headers: { get(name: string): string | null } | null,
     body: Record<string, unknown> | null,
   ): void {
-    if (!this.onRemoteContractVersion) return;
     try {
       const version = extractRemoteContractVersion({ headers, body });
       if (version) {
-        this.onRemoteContractVersion(version);
+        this.lastObservedContractVersion = version;
+        this.onRemoteContractVersion?.(version);
       }
     } catch {
       // Version observation is strictly non-blocking.
     }
+  }
+
+  getKnownContractVersion(): string | null {
+    return this.lastObservedContractVersion;
   }
 
   isConnected(): boolean {
@@ -302,6 +307,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
     if (apiUrl && apiUrl.trim()) {
       this.apiUrl = apiUrl.trim().replace(/\/+$/, "");
     }
+    this.lastObservedContractVersion = null;
   }
 
   private async executeSingleToolCall(
@@ -362,6 +368,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
 
       if (res.status === 403) {
         const body = await tryReadJson(res);
+        this.notifyRemoteContractVersion(res.headers, body);
         const bodyErr = body && isObjectRecord(body.error) ? body.error : null;
         const explicitCode =
           bodyErr && typeof bodyErr.code === "string" && KNOWN_ERROR_CODES.has(bodyErr.code)
@@ -380,6 +387,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
       }
 
       if (res.status === 429) {
+        this.notifyRemoteContractVersion(res.headers, null);
         const rawRetryAfter = parseRawRetryAfterSeconds(
           res.headers.get("retry-after"),
           this.nowFn(),
@@ -406,6 +414,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
       }
 
       if (res.status >= 500 && res.status <= 599) {
+        this.notifyRemoteContractVersion(res.headers, null);
         return errorOutcome(
           "SERVICE_UNAVAILABLE",
           { http_status: res.status, transient: true },
