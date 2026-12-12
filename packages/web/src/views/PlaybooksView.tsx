@@ -60,6 +60,7 @@ export function computePlaybookAxisCounts(
   items: readonly PlaybookSummaryData[],
   activeGoal: AarrrGoal | "all",
 ): {
+  effectiveGoal: AarrrGoal | "all";
   goals: Array<{ id: AarrrGoal; label: string; count: number }>;
   categories: Array<{ id: PlaybookCategory; label: string; count: number }>;
 } {
@@ -69,8 +70,13 @@ export function computePlaybookAxisCounts(
     count: items.filter((item) => matchesPlaybookGoal(item, goal)).length,
   })).filter((entry) => entry.count > 0);
 
+  const effectiveGoal: AarrrGoal | "all" =
+    activeGoal === "all" || goals.some((g) => g.id === activeGoal) ? activeGoal : "all";
+
   const scoped =
-    activeGoal === "all" ? items : items.filter((item) => matchesPlaybookGoal(item, activeGoal));
+    effectiveGoal === "all"
+      ? items
+      : items.filter((item) => matchesPlaybookGoal(item, effectiveGoal));
 
   const categories = PLAYBOOK_CATEGORIES.map((category) => ({
     id: category,
@@ -78,7 +84,7 @@ export function computePlaybookAxisCounts(
     count: scoped.filter((item) => Boolean(item.categories?.includes(category))).length,
   })).filter((entry) => entry.count > 0);
 
-  return { goals, categories };
+  return { effectiveGoal, goals, categories };
 }
 
 export function filterLocalPlaybooks(
@@ -335,6 +341,11 @@ export function PlaybooksView({
     setLoading(true);
     setError(null);
     if (playbookId) {
+      setDetailData((prev) =>
+        prev && (prev.playbook.slug === playbookId || prev.playbook.id === playbookId)
+          ? prev
+          : null,
+      );
       apiGet<LocalPlaybookDetailPayload>(`/api/playbooks/${encodeURIComponent(playbookId)}`)
         .then((res) => {
           if (!cancelled) setDetailData(res);
@@ -349,6 +360,7 @@ export function PlaybooksView({
           if (!cancelled) setLoading(false);
         });
     } else {
+      setDetailData(null);
       apiGet<LocalPlaybooksListPayload>("/api/playbooks")
         .then((res) => {
           if (!cancelled) setListData(res);
@@ -375,10 +387,7 @@ export function PlaybooksView({
     [allItems, activeGoal],
   );
 
-  const effectiveGoal: AarrrGoal | "all" =
-    activeGoal === "all" || axisCounts.goals.some((g) => g.id === activeGoal)
-      ? activeGoal
-      : "all";
+  const effectiveGoal = axisCounts.effectiveGoal;
 
   const effectiveCategory: PlaybookCategory | "all" =
     activeCategory === "all" || axisCounts.categories.some((c) => c.id === activeCategory)
@@ -396,7 +405,12 @@ export function PlaybooksView({
   );
 
   if (playbookId) {
-    const exportId = detailData?.playbook.slug ?? playbookId;
+    const activeDetailData =
+      detailData &&
+      (detailData.playbook.slug === playbookId || detailData.playbook.id === playbookId)
+        ? detailData
+        : null;
+    const exportId = activeDetailData?.playbook.slug ?? playbookId;
     const yamlExportHref = `/api/playbooks/${encodeURIComponent(exportId)}/export?format=yaml`;
     const mdExportHref = `/api/playbooks/${encodeURIComponent(exportId)}/export?format=md`;
 
@@ -404,11 +418,11 @@ export function PlaybooksView({
       <div className="qw-stack">
         {error ? <div className="qw-notice qw-notice--error">{error}</div> : null}
         {loading ? <p className="qw-page-sub">Loading local playbook...</p> : null}
-        {detailData ? (
+        {activeDetailData ? (
           <PlaybookCardView
             mode="detail"
-            playbook={detailData.playbook}
-            detail={detailData.detail}
+            playbook={activeDetailData.playbook}
+            detail={activeDetailData.detail}
             backHref="/playbooks"
             backLabel="All Local Playbooks"
             relatedHref={(id) => `/playbooks/${encodeURIComponent(id)}`}
@@ -417,9 +431,9 @@ export function PlaybooksView({
             onPeek={onPeek}
             headerActionsSlot={
               <div className="qw-row" data-playbook-export-actions="true">
-                {detailData.location ? (
+                {activeDetailData.location ? (
                   <span className="qw-meta-chip" title="Local file">
-                    {detailData.location}
+                    {activeDetailData.location}
                   </span>
                 ) : null}
                 <a
@@ -483,7 +497,6 @@ export function PlaybooksView({
         mode="list"
         items={visibleItems}
         itemHref={(item) => `/playbooks/${encodeURIComponent(item.slug)}`}
-        onSelectPlaybook={(item) => onNavigate(`/playbooks/${encodeURIComponent(item.slug)}`)}
         onInspect={onInspect}
         onPeek={onPeek}
         filterBarSlot={

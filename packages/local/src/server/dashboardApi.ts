@@ -3,6 +3,7 @@
 import {
   McpToolError,
   OFFICIAL_BYOK_PROVIDERS,
+  PRIVATE_PLAYBOOK_SAFETY_CAP,
   checkAnalyzableHost,
   normalizeHost,
   validateProviderQuestionOverrides,
@@ -250,7 +251,10 @@ export async function buildBootstrapPayload(
   }
 
   const localPlaybooks = runtime.ports.playbooks
-    ? await runtime.ports.playbooks.searchLocalPlaybooks({ limit: 200 })
+    ? await runtime.ports.playbooks.searchLocalPlaybooks({
+        limit: PRIVATE_PLAYBOOK_SAFETY_CAP,
+        includeSuperseded: true,
+      })
     : [];
   const watches = runtime.siteResearch.listLocalWatches({ includeStopped: false });
   const diffs = runtime.siteResearch.listSiteDiffs({ includeArchived: false, limit: 200 });
@@ -430,7 +434,10 @@ export async function buildPlaybooksListPayload(
 }> {
   const [summaries, privateSummaries, audit] = await Promise.all([
     runtime.ports.playbooks
-      ? runtime.ports.playbooks.searchLocalPlaybooks({ limit: 500, includeSuperseded: true })
+      ? runtime.ports.playbooks.searchLocalPlaybooks({
+          limit: PRIVATE_PLAYBOOK_SAFETY_CAP,
+          includeSuperseded: true,
+        })
       : Promise.resolve([]),
     runtime.ports.privatePlaybooks
       ? runtime.ports.privatePlaybooks.listPrivatePlaybooks({

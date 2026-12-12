@@ -343,9 +343,18 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       );
 
       const revenueCounts = computePlaybookAxisCounts(samplePlaybooks, "revenue");
+      assert.equal(revenueCounts.effectiveGoal, "revenue");
       assert.deepEqual(
         revenueCounts.categories.map((c) => c.id),
         ["pricing_paywalls"],
+      );
+
+      // Zero-count activeGoal falls back to "all" BEFORE scoping categories
+      const staleGoalCounts = computePlaybookAxisCounts(samplePlaybooks, "activation");
+      assert.equal(staleGoalCounts.effectiveGoal, "all");
+      assert.deepEqual(
+        staleGoalCounts.categories.map((c) => c.id),
+        ["programmatic_seo", "pricing_paywalls"],
       );
 
       // Secondary goal cross-filtering
@@ -487,6 +496,26 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       assert.ok(playbookDetailHtml.includes("Export .yaml"));
       assert.ok(playbookDetailHtml.includes("Export .md"));
       assert.ok(playbookDetailHtml.includes("free-tools.yaml"));
+
+      // Mismatched initialDetailData must not render stale playbook or stale export links
+      const staleDetailHtml = renderToString(
+        React.createElement(PlaybooksView, {
+          playbookId: "annual-toggle",
+          onNavigate: () => {},
+          onInspect: () => {},
+          onPeek: () => {},
+          initialDetailData: {
+            playbook: samplePlaybooks[0],
+            detail: { content: structuredContent, appliesTo: {}, examples: [] },
+            content: structuredContent,
+            appliesTo: {},
+            baseVersion: 2,
+            location: "free-tools.yaml",
+          },
+        }),
+      );
+      assert.equal(staleDetailHtml.includes("Free Utility Landing Pages"), false);
+      assert.equal(staleDetailHtml.includes("free-tools/export"), false);
     } finally {
       await vite.close();
     }

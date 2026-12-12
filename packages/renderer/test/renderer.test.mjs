@@ -1522,3 +1522,141 @@ test("PlaybookCardView 5-block layout enforces XSS safety, .qw-ui CSS isolation,
     assert.equal(val.includes("\u2014"), false, `Playbook message "${key}" must not contain em-dash`);
   }
 });
+
+test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malformed YAML fields, and pre-sanitizes unsafe hrefs", () => {
+  // 1. Grouped 3+ citations [R1, R2, R3] render as individual clickable jump pills
+  const groupedHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        backHref: "javascript:alert(1)",
+        playbook: {
+          id: "pb_grouped",
+          slug: "pb-grouped",
+          title: "Multi-Source Citation Check",
+          summary: "Verifies grouped citation rendering.",
+          source: "local",
+          primaryGoal: "acquisition",
+          categories: ["programmatic_seo"],
+        },
+        detail: {
+          content: buildStructuredPlaybookContent({
+            mechanism: ["Three independent sources agree on route density [R1, R2, R3]."],
+            sources: [
+              buildStructuredPlaybookContent().sources[0],
+              {
+                ...buildStructuredPlaybookContent().sources[0],
+                ref: "R2",
+                title: "Second Independent Study",
+                url: "https://safe-source.example/study-2",
+              },
+              {
+                ...buildStructuredPlaybookContent().sources[0],
+                ref: "R3",
+                title: "Third Independent Study",
+                url: "https://safe-source.example/study-3",
+              },
+            ],
+          }),
+          examples: [
+            {
+              period: "2026-12",
+              host: "unsafe-link.example",
+              href: "javascript:alert(2)",
+              role: "benchmark",
+              summary: "Host link must be stripped when href is unsafe.",
+            },
+          ],
+        },
+      }),
+    ),
+  );
+
+  assert.match(groupedHtml, /href="#pb-src-R1"[^>]*data-citation-ref="R1"/);
+  assert.match(groupedHtml, /href="#pb-src-R2"[^>]*data-citation-ref="R2"/);
+  assert.match(groupedHtml, /href="#pb-src-R3"[^>]*data-citation-ref="R3"/);
+  assert.equal(groupedHtml.includes("qw-pb-back-link"), false, "unsafe backHref must be omitted");
+  assert.equal(
+    groupedHtml.includes("qw-pb-example-host qw-spec-link"),
+    false,
+    "unsafe example href must not receive link styling",
+  );
+
+  // 2. Partial / hand-edited YAML content missing nested objects/arrays must never throw TypeError
+  const partialHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: {
+          id: "pb_partial",
+          slug: "pb-partial",
+          title: "Hand-Edited Partial Playbook",
+          summary: "Loaded from audit drawer before validation fixes.",
+          source: "local",
+        },
+        detail: {
+          content: {
+            entry_kind: "tactic",
+            knowledge_status: "draft",
+            evidence_level: "L4",
+            primary_goal: "acquisition",
+            secondary_goals: [],
+            categories: ["content_social"],
+            mechanism: ["Partial note without full nested arrays."],
+            execution: {
+              inputs: undefined,
+              steps: [{ title: "Rough draft step", detail: undefined }],
+              checks: [{ what: "Rough check" }],
+            },
+            reality_check: {
+              cost_and_effort: undefined,
+              prerequisites_and_tailwinds: [],
+              pitfalls_and_bias: undefined,
+            },
+            first_test: {
+              experiment: undefined,
+              pass_signal: undefined,
+              kill_criteria: [],
+            },
+            sources: [
+              {
+                // Intentionally malformed partial source: missing ref, data_support, caveats, source_skepticism, verified_at
+                title: "Incomplete YAML Source",
+                url: null,
+              },
+            ],
+            site_verifications: [
+              {
+                host: "partial.example",
+                alignment: "insufficient_data",
+                observed_summary: "Partial verification entry.",
+              },
+            ],
+            claims_checked: [
+              {
+                statement: "Partial claim entry.",
+                verdict: "insufficient_evidence",
+              },
+            ],
+            detection: {
+              observability: "low",
+            },
+            conflicts: undefined,
+            related: undefined,
+            history: [{ summary: "Manual edit without date or action." }],
+          },
+        },
+      }),
+    ),
+  );
+
+  assert.match(partialHtml, /Hand-Edited Partial Playbook/);
+  assert.match(partialHtml, /Incomplete YAML Source/);
+  assert.match(partialHtml, /partial\.example/);
+  assert.match(partialHtml, /Partial claim entry/);
+  assert.match(partialHtml, /Manual edit without date or action/);
+});

@@ -18,7 +18,7 @@ import type {
   PlaybookSource,
 } from "@quietwinners/core/browser";
 import { AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, ShieldAlert } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
 import type {
@@ -40,7 +40,7 @@ import {
 } from "./WorkspacePrimitives.js";
 
 const INLINE_TOKEN_RE =
-  /(\[R[1-9]\d*(?:\s*,\s*R[1-9]\d*|\s+[^\]]+)?\]|\[Inference\]|\[Unverified\]|\u3014\u63a8\u6f14\u3015|\u3014\u672a\u6838\u3015)/gi;
+  /(\[R[1-9]\d*(?:(?:\s*,\s*R[1-9]\d*)+|\s+[^\]]+)?\]|\[Inference\]|\[Unverified\]|\u3014\u63a8\u6f14\u3015|\u3014\u672a\u6838\u3015)/gi;
 const SINGLE_REF_RE = /^\[(R[1-9]\d*)(?:\s+([^\]]+))?\]$/i;
 const MULTI_REF_RE = /^\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]$/i;
 const INFERENCE_TOKEN_RE = /^(?:\[Inference\]|\u3014\u63a8\u6f14\u3015)$/i;
@@ -514,20 +514,80 @@ function PlaybookSourceCard({
   formatters: ReturnType<typeof useMergedWorkspaceFormatters>;
 }) {
   const { t } = useRendererContext();
-  const refKey = source.ref.toUpperCase();
-  const safeUrl = sanitizeRendererHref(source.url, true);
-  const observedEntries = source.observed
-    ? Object.entries(source.observed).filter(
-        ([k, v]) => k !== "captured_at" && v !== null && v !== undefined && String(v).trim().length > 0,
+  const rawRef = typeof source?.ref === "string" ? source.ref.trim() : "";
+  const refKey = rawRef ? rawRef.toUpperCase() : "REF";
+  const title = typeof source?.title === "string" ? source.title : "";
+  const author = typeof source?.author === "string" ? source.author.trim() : "";
+  const publisher = typeof source?.publisher === "string" ? source.publisher.trim() : "";
+  const evidenceLevel =
+    typeof source?.evidence_level === "string" && source.evidence_level.trim()
+      ? source.evidence_level.trim()
+      : null;
+  const dataSupport =
+    source?.data_support && typeof source.data_support === "object" ? source.data_support : null;
+  const supportType =
+    typeof dataSupport?.type === "string" && dataSupport.type.trim() ? dataSupport.type.trim() : null;
+  const supportOrigin =
+    typeof dataSupport?.origin === "string" && dataSupport.origin.trim()
+      ? dataSupport.origin.trim()
+      : null;
+  const supportSummary =
+    typeof dataSupport?.summary === "string" ? dataSupport.summary.trim() : "";
+  const publishedAt =
+    typeof source?.published_at === "string" && source.published_at.trim()
+      ? source.published_at.trim()
+      : null;
+  const dateNote =
+    typeof source?.date_note === "string" && source.date_note.trim() ? source.date_note.trim() : null;
+  const verifiedAt =
+    typeof source?.verified_at === "string" && source.verified_at.trim()
+      ? source.verified_at.trim()
+      : null;
+  const locator =
+    typeof source?.locator === "string" && source.locator.trim() ? source.locator.trim() : null;
+  const excerpt =
+    typeof source?.excerpt === "string" && source.excerpt.trim() ? source.excerpt.trim() : null;
+  const caveats = Array.isArray(source?.caveats)
+    ? source.caveats.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    : [];
+  const skepticism = Array.isArray(source?.source_skepticism)
+    ? source.source_skepticism.filter(
+        (item): item is string => typeof item === "string" && item.trim().length > 0,
       )
     : [];
+  const safeUrl = sanitizeRendererHref(source?.url, true);
+  const observedEntries =
+    source?.observed && typeof source.observed === "object"
+      ? Object.entries(source.observed).filter(
+          ([k, v]) =>
+            k !== "captured_at" && v !== null && v !== undefined && String(v).trim().length > 0,
+        )
+      : [];
+
+  const metaItems: string[] = [];
+  if (author) metaItems.push(author);
+  if (publisher) metaItems.push(publisher);
+  if (publishedAt) {
+    metaItems.push(
+      t("workspace.playbooks.sources.published", { date: formatters.formatDate(publishedAt) }),
+    );
+  } else if (dateNote) {
+    metaItems.push(dateNote);
+  }
+  if (verifiedAt) {
+    metaItems.push(
+      t("workspace.playbooks.sources.verified", { date: formatters.formatDate(verifiedAt) }),
+    );
+  }
 
   return (
     <article
-      id={sourceDomId(refKey)}
+      id={rawRef ? sourceDomId(refKey) : undefined}
       className={joinClasses("qw-pb-source-card", isActive && "qw-pb-source-card--active")}
       data-source-ref={refKey}
-      onMouseEnter={() => onHoverRef(refKey)}
+      onMouseEnter={() => {
+        if (rawRef) onHoverRef(refKey);
+      }}
       onMouseLeave={() => onHoverRef(null)}
     >
       <div className="qw-pb-source-head">
@@ -535,63 +595,58 @@ function PlaybookSourceCard({
           <span className="qw-pb-source-ref">[{refKey}]</span>
           {safeUrl ? (
             <RendererLink href={safeUrl} external className="qw-pb-source-title qw-spec-link">
-              <span>{source.title}</span>
+              <span>{title || safeUrl}</span>
               <ExternalLink size={12} aria-hidden="true" />
             </RendererLink>
           ) : (
-            <span className="qw-pb-source-title">{source.title}</span>
+            <span className="qw-pb-source-title">{title || refKey}</span>
           )}
         </div>
-        <div className="qw-pb-source-badges">
-          <span className="qw-pb-evidence-badge" data-evidence-level={source.evidence_level}>
-            {t(`workspace.playbooks.evidenceLevel.${source.evidence_level}`)}
-          </span>
-          <span className="qw-meta-chip">
-            {t(`workspace.playbooks.dataSupportType.${source.data_support.type}`)}
-          </span>
-          <span className="qw-meta-chip">
-            {t(`workspace.playbooks.dataOrigin.${source.data_support.origin}`)}
-          </span>
-        </div>
-      </div>
-
-      <div className="qw-pb-source-meta">
-        <span>{source.author}</span>
-        <span className="qw-pb-dot-sep" aria-hidden="true">/</span>
-        <span>{source.publisher}</span>
-        {source.published_at ? (
-          <>
-            <span className="qw-pb-dot-sep" aria-hidden="true">/</span>
-            <span>
-              {t("workspace.playbooks.sources.published", {
-                date: formatters.formatDate(source.published_at),
-              })}
-            </span>
-          </>
-        ) : source.date_note ? (
-          <>
-            <span className="qw-pb-dot-sep" aria-hidden="true">/</span>
-            <span>{source.date_note}</span>
-          </>
+        {evidenceLevel || supportType || supportOrigin ? (
+          <div className="qw-pb-source-badges">
+            {evidenceLevel ? (
+              <span className="qw-pb-evidence-badge" data-evidence-level={evidenceLevel}>
+                {t(`workspace.playbooks.evidenceLevel.${evidenceLevel}`)}
+              </span>
+            ) : null}
+            {supportType ? (
+              <span className="qw-meta-chip">
+                {t(`workspace.playbooks.dataSupportType.${supportType}`)}
+              </span>
+            ) : null}
+            {supportOrigin ? (
+              <span className="qw-meta-chip">
+                {t(`workspace.playbooks.dataOrigin.${supportOrigin}`)}
+              </span>
+            ) : null}
+          </div>
         ) : null}
-        <span className="qw-pb-dot-sep" aria-hidden="true">/</span>
-        <span>
-          {t("workspace.playbooks.sources.verified", {
-            date: formatters.formatDate(source.verified_at),
-          })}
-        </span>
       </div>
 
-      {source.locator ? (
-        <div className="qw-pb-source-locator">
-          <strong>{t("workspace.playbooks.sources.locator")}:</strong> {source.locator}
+      {metaItems.length > 0 ? (
+        <div className="qw-pb-source-meta">
+          {metaItems.map((entry, idx) => (
+            <Fragment key={`${idx}-${entry}`}>
+              {idx > 0 ? (
+                <span className="qw-pb-dot-sep" aria-hidden="true">
+                  /
+                </span>
+              ) : null}
+              <span>{entry}</span>
+            </Fragment>
+          ))}
         </div>
       ) : null}
 
-      {source.data_support.summary ? (
+      {locator ? (
+        <div className="qw-pb-source-locator">
+          <strong>{t("workspace.playbooks.sources.locator")}:</strong> {locator}
+        </div>
+      ) : null}
+
+      {supportSummary ? (
         <p className="qw-pb-source-support">
-          <strong>{t("workspace.playbooks.sources.dataSupport")}:</strong>{" "}
-          {source.data_support.summary}
+          <strong>{t("workspace.playbooks.sources.dataSupport")}:</strong> {supportSummary}
         </p>
       ) : null}
 
@@ -605,34 +660,34 @@ function PlaybookSourceCard({
         </div>
       ) : null}
 
-      {source.excerpt ? (
+      {excerpt ? (
         <blockquote className="qw-pb-source-excerpt">
           <span className="qw-pb-source-excerpt-label">
             {t("workspace.playbooks.sources.excerpt")}
           </span>
-          <p>{source.excerpt}</p>
+          <p>{excerpt}</p>
         </blockquote>
       ) : null}
 
-      {source.caveats.length > 0 || source.source_skepticism.length > 0 ? (
+      {caveats.length > 0 || skepticism.length > 0 ? (
         <div className="qw-pb-source-notes-grid">
-          {source.caveats.length > 0 ? (
+          {caveats.length > 0 ? (
             <div className="qw-pb-source-note-col">
               <span className="qw-pb-mini-label">{t("workspace.playbooks.sources.caveats")}</span>
               <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                {source.caveats.map((item, i) => (
+                {caveats.map((item, i) => (
                   <li key={`${i}-${item}`}>{item}</li>
                 ))}
               </ul>
             </div>
           ) : null}
-          {source.source_skepticism.length > 0 ? (
+          {skepticism.length > 0 ? (
             <div className="qw-pb-source-note-col">
               <span className="qw-pb-mini-label">
                 {t("workspace.playbooks.sources.skepticism")}
               </span>
               <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                {source.source_skepticism.map((item, i) => (
+                {skepticism.map((item, i) => (
                   <li key={`${i}-${item}`}>{item}</li>
                 ))}
               </ul>
@@ -654,34 +709,40 @@ function PlaybookSiteVerificationCard({
   formatters: ReturnType<typeof useMergedWorkspaceFormatters>;
 }) {
   const { t } = useRendererContext();
-  const tone = alignmentTone(item.alignment);
-  const rawHref = siteHref ? siteHref(item.host) : null;
+  const host = typeof item?.host === "string" ? item.host : "";
+  const alignment = item?.alignment ?? "insufficient_data";
+  const tone = alignmentTone(alignment);
+  const dataSources = Array.isArray(item?.data_sources) ? item.data_sources : [];
+  const observedSummary = typeof item?.observed_summary === "string" ? item.observed_summary : "";
+  const verifiedAt = typeof item?.verified_at === "string" && item.verified_at.trim() ? item.verified_at : null;
+  const note = typeof item?.note === "string" && item.note.trim() ? item.note : null;
+  const rawHref = host && siteHref ? siteHref(host) : null;
   const safeHref = sanitizeRendererHref(rawHref, false);
 
   return (
-    <article className="qw-pb-verify-card" data-alignment={item.alignment} data-tone={tone}>
+    <article className="qw-pb-verify-card" data-alignment={alignment} data-tone={tone}>
       <div className="qw-pb-verify-head">
         <div className="qw-pb-example-ident">
-          <WorkspaceSiteBadge host={item.host} size="sm" />
+          <WorkspaceSiteBadge host={host} size="sm" />
           {safeHref ? (
             <RendererLink href={safeHref} className="qw-pb-example-host qw-spec-link">
-              {item.host}
+              {host}
             </RendererLink>
           ) : (
-            <span className="qw-pb-example-host">{item.host}</span>
+            <span className="qw-pb-example-host">{host}</span>
           )}
         </div>
         <div className="qw-pb-example-badges">
           <span className={`qw-pb-tone-badge qw-pb-tone-badge--${tone}`}>
-            {t(`workspace.playbooks.alignment.${item.alignment}`)}
+            {t(`workspace.playbooks.alignment.${alignment}`)}
           </span>
-          <span className="qw-meta-period">{formatters.formatDate(item.verified_at)}</span>
+          {verifiedAt ? <span className="qw-meta-period">{formatters.formatDate(verifiedAt)}</span> : null}
         </div>
       </div>
 
-      {item.data_sources.length > 0 ? (
+      {dataSources.length > 0 ? (
         <div className="qw-pb-tags qw-pb-tags--tight">
-          {item.data_sources.map((src) => (
+          {dataSources.map((src) => (
             <span key={src} className="qw-pb-tag">
               {t(`workspace.playbooks.verificationSource.${src}`)}
             </span>
@@ -689,59 +750,67 @@ function PlaybookSiteVerificationCard({
         </div>
       ) : null}
 
-      <p className="qw-pb-verify-summary">{item.observed_summary}</p>
-      {item.note ? <p className="qw-pb-verify-note">{item.note}</p> : null}
+      {observedSummary ? <p className="qw-pb-verify-summary">{observedSummary}</p> : null}
+      {note ? <p className="qw-pb-verify-note">{note}</p> : null}
     </article>
   );
 }
 
 function PlaybookDetectionPanel({ detection }: { detection: PlaybookDetection }) {
   const { t } = useRendererContext();
+  const observability = detection?.observability ?? "low";
+  const reason = typeof detection?.observability_reason === "string" ? detection.observability_reason : "";
+  const signals = Array.isArray(detection?.signals) ? detection.signals : [];
+  const falsePositives = Array.isArray(detection?.false_positives) ? detection.false_positives : [];
+  const falseNegatives = Array.isArray(detection?.false_negatives) ? detection.false_negatives : [];
+
   return (
     <div className="qw-pb-subsection" data-subsection="detection">
       <div className="qw-pb-subhead-row">
         <h3 className="qw-pb-subhead">{t("workspace.playbooks.detectionHeading")}</h3>
-        <span className="qw-meta-chip" data-observability={detection.observability}>
-          {`${t("workspace.playbooks.detection.observability")}: ${t(`workspace.playbooks.observability.${detection.observability}`)}`}
+        <span className="qw-meta-chip" data-observability={observability}>
+          {`${t("workspace.playbooks.detection.observability")}: ${t(`workspace.playbooks.observability.${observability}`)}`}
         </span>
       </div>
-      <p className="qw-pb-subcopy">{detection.observability_reason}</p>
-      <div className="qw-pb-detection-grid">
-        {detection.signals.length > 0 ? (
-          <div className="qw-pb-subbox">
-            <span className="qw-pb-mini-label">{t("workspace.playbooks.detection.signals")}</span>
-            <ul className="qw-pb-bullets qw-pb-bullets--compact">
-              {detection.signals.map((sig, i) => (
-                <li key={`${i}-${sig}`}>{sig}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        {detection.false_positives.length > 0 ? (
-          <div className="qw-pb-subbox">
-            <span className="qw-pb-mini-label">
-              {t("workspace.playbooks.detection.falsePositives")}
-            </span>
-            <ul className="qw-pb-bullets qw-pb-bullets--compact">
-              {detection.false_positives.map((fp, i) => (
-                <li key={`${i}-${fp}`}>{fp}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-        {detection.false_negatives.length > 0 ? (
-          <div className="qw-pb-subbox">
-            <span className="qw-pb-mini-label">
-              {t("workspace.playbooks.detection.falseNegatives")}
-            </span>
-            <ul className="qw-pb-bullets qw-pb-bullets--compact">
-              {detection.false_negatives.map((fn, i) => (
-                <li key={`${i}-${fn}`}>{fn}</li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
-      </div>
+      {reason ? <p className="qw-pb-subcopy">{reason}</p> : null}
+      {signals.length > 0 || falsePositives.length > 0 || falseNegatives.length > 0 ? (
+        <div className="qw-pb-detection-grid">
+          {signals.length > 0 ? (
+            <div className="qw-pb-subbox">
+              <span className="qw-pb-mini-label">{t("workspace.playbooks.detection.signals")}</span>
+              <ul className="qw-pb-bullets qw-pb-bullets--compact">
+                {signals.map((sig, i) => (
+                  <li key={`${i}-${sig}`}>{sig}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {falsePositives.length > 0 ? (
+            <div className="qw-pb-subbox">
+              <span className="qw-pb-mini-label">
+                {t("workspace.playbooks.detection.falsePositives")}
+              </span>
+              <ul className="qw-pb-bullets qw-pb-bullets--compact">
+                {falsePositives.map((fp, i) => (
+                  <li key={`${i}-${fp}`}>{fp}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {falseNegatives.length > 0 ? (
+            <div className="qw-pb-subbox">
+              <span className="qw-pb-mini-label">
+                {t("workspace.playbooks.detection.falseNegatives")}
+              </span>
+              <ul className="qw-pb-bullets qw-pb-bullets--compact">
+                {falseNegatives.map((fn, i) => (
+                  <li key={`${i}-${fn}`}>{fn}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -760,7 +829,8 @@ function PlaybookConflictPanel({
   onSelectRef: (ref: string) => void;
 }) {
   const { t } = useRendererContext();
-  if (conflicts.length === 0) return null;
+  const conflictList = Array.isArray(conflicts) ? conflicts : [];
+  if (conflictList.length === 0) return null;
 
   return (
     <section
@@ -773,14 +843,14 @@ function PlaybookConflictPanel({
         <h2 className="qw-pb-banner-title">{t("workspace.playbooks.conflictsHeading")}</h2>
       </div>
       <div className="qw-pb-conflicts-list">
-        {conflicts.map((conflict, idx) => (
+        {conflictList.map((conflict, idx) => (
           <div key={idx} className="qw-pb-conflict-card">
             <div className="qw-pb-conflict-sides">
               <div className="qw-pb-conflict-side" data-conflict-side="a">
                 <span className="qw-pb-mini-label">{t("workspace.playbooks.conflictSideA")}</span>
                 <p className="qw-pb-conflict-text">
                   <PlaybookCitedText
-                    text={conflict.side_a}
+                    text={typeof conflict?.side_a === "string" ? conflict.side_a : ""}
                     knownRefs={knownRefs}
                     activeRef={activeRef}
                     onHoverRef={onHoverRef}
@@ -792,7 +862,7 @@ function PlaybookConflictPanel({
                 <span className="qw-pb-mini-label">{t("workspace.playbooks.conflictSideB")}</span>
                 <p className="qw-pb-conflict-text">
                   <PlaybookCitedText
-                    text={conflict.side_b}
+                    text={typeof conflict?.side_b === "string" ? conflict.side_b : ""}
                     knownRefs={knownRefs}
                     activeRef={activeRef}
                     onHoverRef={onHoverRef}
@@ -806,7 +876,7 @@ function PlaybookConflictPanel({
                 {t("workspace.playbooks.conflictOpenQuestion")}:
               </span>{" "}
               <PlaybookCitedText
-                text={conflict.open_question}
+                text={typeof conflict?.open_question === "string" ? conflict.open_question : ""}
                 knownRefs={knownRefs}
                 activeRef={activeRef}
                 onHoverRef={onHoverRef}
@@ -850,15 +920,23 @@ export function PlaybookCardView({
   const formatters = useMergedWorkspaceFormatters(formatterOverrides);
   const [hoveredRef, setHoveredRef] = useState<string | null>(null);
   const [selectedRef, setSelectedRef] = useState<string | null>(null);
+  const currentPlaybookId = playbook?.id ?? null;
+
+  useEffect(() => {
+    setHoveredRef(null);
+    setSelectedRef(null);
+  }, [currentPlaybookId]);
 
   const activeSourceRef = hoveredRef ?? selectedRef;
   const content: PlaybookContent | null = detail?.content ?? null;
 
   const knownSourceRefs = useMemo(() => {
     const refs = new Set<string>();
-    if (content) {
+    if (content && Array.isArray(content.sources)) {
       for (const src of content.sources) {
-        if (src.ref) refs.add(src.ref.toUpperCase());
+        if (typeof src?.ref === "string" && src.ref.trim()) {
+          refs.add(src.ref.trim().toUpperCase());
+        }
       }
     }
     return refs;
@@ -883,7 +961,8 @@ export function PlaybookCardView({
         ) : (
           <ul className={joinClasses("qw-pb-list", layout === "grid" && "qw-pb-list--grid")}>
             {list.map((item: PlaybookSummaryData) => {
-              const href = itemHref ? itemHref(item) : item.href ?? null;
+              const rawItemHref = itemHref ? itemHref(item) : item.href ?? null;
+              const safeItemHref = sanitizeRendererHref(rawItemHref, false);
               const badgeNode = itemBadgeSlot?.(item);
               const sourceKey =
                 item.source === "local"
@@ -999,11 +1078,26 @@ export function PlaybookCardView({
                     });
                   }}
                 >
-                  {href ? (
+                  {safeItemHref ? (
                     <RendererLink
-                      href={href}
+                      href={safeItemHref}
                       className="qw-pb-item-link"
-                      onClick={() => onSelectPlaybook?.(item)}
+                      onClick={
+                        onSelectPlaybook
+                          ? (event) => {
+                              if (
+                                event.metaKey ||
+                                event.ctrlKey ||
+                                event.shiftKey ||
+                                event.altKey ||
+                                event.button !== 0
+                              ) {
+                                return;
+                              }
+                              onSelectPlaybook(item);
+                            }
+                          : undefined
+                      }
                     >
                       {cardInner}
                     </RendererLink>
@@ -1075,6 +1169,7 @@ export function PlaybookCardView({
     const refs = example.evidenceRefs ?? [];
     const evKeys = new Set(refs.map((ev, i) => normalizeEvidenceKey(ev, i).toLowerCase()));
     const periodLabel = formatters.formatMonth(example.period);
+    const safeExampleHref = sanitizeRendererHref(example.href, false);
 
     return (
       <article
@@ -1097,9 +1192,9 @@ export function PlaybookCardView({
         <div className="qw-pb-example-head">
           <div className="qw-pb-example-ident">
             <WorkspaceSiteBadge host={example.host} size="sm" />
-            {example.href ? (
+            {safeExampleHref ? (
               <RendererLink
-                href={example.href}
+                href={safeExampleHref}
                 className="qw-pb-example-host qw-spec-link"
                 onClick={(event) => event.stopPropagation()}
               >
@@ -1194,36 +1289,60 @@ export function PlaybookCardView({
     </section>
   );
 
+  const safeBackHref = sanitizeRendererHref(backHref, false);
   const superseded = content?.superseded ?? null;
   const supersededByHref =
     superseded?.by && relatedHref
       ? sanitizeRendererHref(relatedHref(superseded.by), false)
       : null;
 
+  const mechanismItems = Array.isArray(content?.mechanism) ? content.mechanism : [];
+  const execInputs = Array.isArray(content?.execution?.inputs) ? content.execution.inputs : [];
+  const execSteps = Array.isArray(content?.execution?.steps) ? content.execution.steps : [];
+  const execChecks = Array.isArray(content?.execution?.checks) ? content.execution.checks : [];
+  const rcCost = Array.isArray(content?.reality_check?.cost_and_effort)
+    ? content.reality_check.cost_and_effort
+    : [];
+  const rcPrereqs = Array.isArray(content?.reality_check?.prerequisites_and_tailwinds)
+    ? content.reality_check.prerequisites_and_tailwinds
+    : [];
+  const rcPitfalls = Array.isArray(content?.reality_check?.pitfalls_and_bias)
+    ? content.reality_check.pitfalls_and_bias
+    : [];
+  const ftExperiment = Array.isArray(content?.first_test?.experiment)
+    ? content.first_test.experiment
+    : [];
+  const ftPassSignal = Array.isArray(content?.first_test?.pass_signal)
+    ? content.first_test.pass_signal
+    : [];
+  const ftKillCriteria = Array.isArray(content?.first_test?.kill_criteria)
+    ? content.first_test.kill_criteria
+    : [];
+  const sourcesList = Array.isArray(content?.sources) ? content.sources : [];
+  const siteVerifications = Array.isArray(content?.site_verifications)
+    ? content.site_verifications
+    : [];
+  const claimsChecked = Array.isArray(content?.claims_checked) ? content.claims_checked : [];
+  const conflictsList = Array.isArray(content?.conflicts) ? content.conflicts : [];
+  const relatedList = Array.isArray(content?.related) ? content.related : [];
+  const historyList = Array.isArray(content?.history) ? content.history : [];
+  const notesText = typeof content?.notes === "string" && content.notes.trim() ? content.notes : "";
+
   const hasExecutionBlock = Boolean(
-    content &&
-      (content.execution.inputs.length > 0 ||
-        content.execution.steps.length > 0 ||
-        content.execution.checks.length > 0),
+    content && (execInputs.length > 0 || execSteps.length > 0 || execChecks.length > 0),
   );
   const hasRealityCheckBlock = Boolean(
-    content &&
-      (content.reality_check.cost_and_effort.length > 0 ||
-        content.reality_check.prerequisites_and_tailwinds.length > 0 ||
-        content.reality_check.pitfalls_and_bias.length > 0),
+    content && (rcCost.length > 0 || rcPrereqs.length > 0 || rcPitfalls.length > 0),
   );
   const hasFirstTestBlock = Boolean(
-    content &&
-      (content.first_test.experiment.length > 0 ||
-        content.first_test.pass_signal.length > 0 ||
-        content.first_test.kill_criteria.length > 0),
+    content && (ftExperiment.length > 0 || ftPassSignal.length > 0 || ftKillCriteria.length > 0),
   );
 
   return (
     <div className={joinClasses("qw-ui qw-playbook qw-playbook--detail", className)}>
-      {backHref ? (
+      {safeBackHref ? (
         <div className="qw-pb-back-wrap">
-          <RendererLink href={backHref} className="qw-pb-back-link">
+          <RendererLink href={safeBackHref} className="qw-pb-back-link">
             <ArrowLeft size={14} aria-hidden="true" />
             <span>{backLabel || t("workspace.playbooks.back")}</span>
           </RendererLink>
@@ -1333,9 +1452,9 @@ export function PlaybookCardView({
         </div>
       ) : null}
 
-      {content && content.conflicts.length > 0 ? (
+      {content && conflictsList.length > 0 ? (
         <PlaybookConflictPanel
-          conflicts={content.conflicts}
+          conflicts={conflictsList}
           knownRefs={knownSourceRefs}
           activeRef={activeSourceRef}
           onHoverRef={setHoveredRef}
@@ -1390,7 +1509,7 @@ export function PlaybookCardView({
       {content ? (
         <>
           {/* Block 1: Mechanism */}
-          {content.mechanism.length > 0 ? (
+          {mechanismItems.length > 0 ? (
             <section className="qw-spec-section" data-block="1" data-section-kind="mechanism">
               <div className="qw-spec-rail">
                 <span className="qw-pb-block-num" aria-hidden="true">01</span>
@@ -1398,10 +1517,10 @@ export function PlaybookCardView({
               </div>
               <div className="qw-spec-body">
                 <ul className="qw-pb-bullets qw-pb-bullets--prominent">
-                  {content.mechanism.map((item, idx) => (
-                    <li key={`${idx}-${item.slice(0, 24)}`}>
+                  {mechanismItems.map((item, idx) => (
+                    <li key={`${idx}-${String(item).slice(0, 24)}`}>
                       <PlaybookCitedText
-                        text={item}
+                        text={typeof item === "string" ? item : String(item ?? "")}
                         knownRefs={knownSourceRefs}
                         activeRef={activeSourceRef}
                         onHoverRef={setHoveredRef}
@@ -1422,14 +1541,14 @@ export function PlaybookCardView({
                 <h2 className="qw-spec-label">{t("workspace.playbooks.blocks.execution")}</h2>
               </div>
               <div className="qw-spec-body qw-pb-block-stack">
-                {content.execution.inputs.length > 0 ? (
+                {execInputs.length > 0 ? (
                   <div className="qw-pb-subsection" data-subsection="inputs">
                     <h3 className="qw-pb-subhead">{t("workspace.playbooks.execution.inputs")}</h3>
                     <ul className="qw-pb-bullets">
-                      {content.execution.inputs.map((inp, idx) => (
-                        <li key={`${idx}-${inp.slice(0, 24)}`}>
+                      {execInputs.map((inp, idx) => (
+                        <li key={`${idx}-${String(inp).slice(0, 24)}`}>
                           <PlaybookCitedText
-                            text={inp}
+                            text={typeof inp === "string" ? inp : String(inp ?? "")}
                             knownRefs={knownSourceRefs}
                             activeRef={activeSourceRef}
                             onHoverRef={setHoveredRef}
@@ -1441,19 +1560,19 @@ export function PlaybookCardView({
                   </div>
                 ) : null}
 
-                {content.execution.steps.length > 0 ? (
+                {execSteps.length > 0 ? (
                   <div className="qw-pb-subsection" data-subsection="steps">
                     <h3 className="qw-pb-subhead">{t("workspace.playbooks.execution.steps")}</h3>
                     <ol className="qw-pb-steps">
-                      {content.execution.steps.map((step, idx) => (
-                        <li key={`${idx}-${step.title}`} className="qw-pb-step">
+                      {execSteps.map((step, idx) => (
+                        <li key={`${idx}-${step?.title ?? idx}`} className="qw-pb-step">
                           <div className="qw-pb-step-head">
                             <span className="qw-pb-step-num">#{idx + 1}</span>
-                            <h4 className="qw-pb-step-title">{step.title}</h4>
+                            <h4 className="qw-pb-step-title">{step?.title ?? ""}</h4>
                           </div>
                           <p className="qw-pb-step-detail">
                             <PlaybookCitedText
-                              text={step.detail}
+                              text={typeof step?.detail === "string" ? step.detail : ""}
                               knownRefs={knownSourceRefs}
                               activeRef={activeSourceRef}
                               onHoverRef={setHoveredRef}
@@ -1466,87 +1585,96 @@ export function PlaybookCardView({
                   </div>
                 ) : null}
 
-                {content.execution.checks.length > 0 ? (
+                {execChecks.length > 0 ? (
                   <div className="qw-pb-subsection" data-subsection="checks">
                     <h3 className="qw-pb-subhead">{t("workspace.playbooks.execution.checks")}</h3>
                     <div className="qw-pb-checks">
-                      {content.execution.checks.map((check, idx) => (
-                        <article key={`${idx}-${check.what}`} className="qw-pb-check-card">
-                          <h4 className="qw-pb-check-what">
-                            <PlaybookCitedText
-                              text={check.what}
-                              knownRefs={knownSourceRefs}
-                              activeRef={activeSourceRef}
-                              onHoverRef={setHoveredRef}
-                              onSelectRef={setSelectedRef}
-                            />
-                          </h4>
-                          <div className="qw-pb-check-grid">
-                            {check.how_to_check.length > 0 ? (
-                              <div className="qw-pb-check-col">
-                                <span className="qw-pb-mini-label">
-                                  {t("workspace.playbooks.execution.howToCheck")}
-                                </span>
-                                <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                                  {check.how_to_check.map((line, i) => (
-                                    <li key={`${i}-${line.slice(0, 20)}`}>
-                                      <PlaybookCitedText
-                                        text={line}
-                                        knownRefs={knownSourceRefs}
-                                        activeRef={activeSourceRef}
-                                        onHoverRef={setHoveredRef}
-                                        onSelectRef={setSelectedRef}
-                                      />
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            ) : null}
+                      {execChecks.map((check, idx) => {
+                        const howToCheck = Array.isArray(check?.how_to_check)
+                          ? check.how_to_check
+                          : [];
+                        const passCriteria = Array.isArray(check?.pass_criteria)
+                          ? check.pass_criteria
+                          : [];
+                        const onFail = Array.isArray(check?.on_fail) ? check.on_fail : [];
+                        return (
+                          <article key={`${idx}-${check?.what ?? idx}`} className="qw-pb-check-card">
+                            <h4 className="qw-pb-check-what">
+                              <PlaybookCitedText
+                                text={typeof check?.what === "string" ? check.what : ""}
+                                knownRefs={knownSourceRefs}
+                                activeRef={activeSourceRef}
+                                onHoverRef={setHoveredRef}
+                                onSelectRef={setSelectedRef}
+                              />
+                            </h4>
+                            <div className="qw-pb-check-grid">
+                              {howToCheck.length > 0 ? (
+                                <div className="qw-pb-check-col">
+                                  <span className="qw-pb-mini-label">
+                                    {t("workspace.playbooks.execution.howToCheck")}
+                                  </span>
+                                  <ul className="qw-pb-bullets qw-pb-bullets--compact">
+                                    {howToCheck.map((line, i) => (
+                                      <li key={`${i}-${String(line).slice(0, 20)}`}>
+                                        <PlaybookCitedText
+                                          text={typeof line === "string" ? line : String(line ?? "")}
+                                          knownRefs={knownSourceRefs}
+                                          activeRef={activeSourceRef}
+                                          onHoverRef={setHoveredRef}
+                                          onSelectRef={setSelectedRef}
+                                        />
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ) : null}
 
-                            {check.pass_criteria.length > 0 ? (
-                              <div className="qw-pb-check-col qw-pb-check-col--pass">
-                                <span className="qw-pb-mini-label">
-                                  {t("workspace.playbooks.execution.passCriteria")}
-                                </span>
-                                <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                                  {check.pass_criteria.map((line, i) => (
-                                    <li key={`${i}-${line.slice(0, 20)}`}>
-                                      <PlaybookCitedText
-                                        text={line}
-                                        knownRefs={knownSourceRefs}
-                                        activeRef={activeSourceRef}
-                                        onHoverRef={setHoveredRef}
-                                        onSelectRef={setSelectedRef}
-                                      />
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            ) : null}
+                              {passCriteria.length > 0 ? (
+                                <div className="qw-pb-check-col qw-pb-check-col--pass">
+                                  <span className="qw-pb-mini-label">
+                                    {t("workspace.playbooks.execution.passCriteria")}
+                                  </span>
+                                  <ul className="qw-pb-bullets qw-pb-bullets--compact">
+                                    {passCriteria.map((line, i) => (
+                                      <li key={`${i}-${String(line).slice(0, 20)}`}>
+                                        <PlaybookCitedText
+                                          text={typeof line === "string" ? line : String(line ?? "")}
+                                          knownRefs={knownSourceRefs}
+                                          activeRef={activeSourceRef}
+                                          onHoverRef={setHoveredRef}
+                                          onSelectRef={setSelectedRef}
+                                        />
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ) : null}
 
-                            {check.on_fail && check.on_fail.length > 0 ? (
-                              <div className="qw-pb-check-col qw-pb-check-col--fail">
-                                <span className="qw-pb-mini-label">
-                                  {t("workspace.playbooks.execution.onFail")}
-                                </span>
-                                <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                                  {check.on_fail.map((line, i) => (
-                                    <li key={`${i}-${line.slice(0, 20)}`}>
-                                      <PlaybookCitedText
-                                        text={line}
-                                        knownRefs={knownSourceRefs}
-                                        activeRef={activeSourceRef}
-                                        onHoverRef={setHoveredRef}
-                                        onSelectRef={setSelectedRef}
-                                      />
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            ) : null}
-                          </div>
-                        </article>
-                      ))}
+                              {onFail.length > 0 ? (
+                                <div className="qw-pb-check-col qw-pb-check-col--fail">
+                                  <span className="qw-pb-mini-label">
+                                    {t("workspace.playbooks.execution.onFail")}
+                                  </span>
+                                  <ul className="qw-pb-bullets qw-pb-bullets--compact">
+                                    {onFail.map((line, i) => (
+                                      <li key={`${i}-${String(line).slice(0, 20)}`}>
+                                        <PlaybookCitedText
+                                          text={typeof line === "string" ? line : String(line ?? "")}
+                                          knownRefs={knownSourceRefs}
+                                          activeRef={activeSourceRef}
+                                          onHoverRef={setHoveredRef}
+                                          onSelectRef={setSelectedRef}
+                                        />
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ) : null}
+                            </div>
+                          </article>
+                        );
+                      })}
                     </div>
                   </div>
                 ) : null}
@@ -1563,16 +1691,16 @@ export function PlaybookCardView({
               </div>
               <div className="qw-spec-body">
                 <div className="qw-pb-reality-grid">
-                  {content.reality_check.cost_and_effort.length > 0 ? (
+                  {rcCost.length > 0 ? (
                     <div className="qw-pb-reality-card" data-reality-group="cost">
                       <h3 className="qw-pb-subhead">
                         {t("workspace.playbooks.realityCheck.costAndEffort")}
                       </h3>
                       <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                        {content.reality_check.cost_and_effort.map((item, idx) => (
-                          <li key={`${idx}-${item.slice(0, 24)}`}>
+                        {rcCost.map((item, idx) => (
+                          <li key={`${idx}-${String(item).slice(0, 24)}`}>
                             <PlaybookCitedText
-                              text={item}
+                              text={typeof item === "string" ? item : String(item ?? "")}
                               knownRefs={knownSourceRefs}
                               activeRef={activeSourceRef}
                               onHoverRef={setHoveredRef}
@@ -1584,16 +1712,16 @@ export function PlaybookCardView({
                     </div>
                   ) : null}
 
-                  {content.reality_check.prerequisites_and_tailwinds.length > 0 ? (
+                  {rcPrereqs.length > 0 ? (
                     <div className="qw-pb-reality-card" data-reality-group="prerequisites">
                       <h3 className="qw-pb-subhead">
                         {t("workspace.playbooks.realityCheck.prerequisitesAndTailwinds")}
                       </h3>
                       <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                        {content.reality_check.prerequisites_and_tailwinds.map((item, idx) => (
-                          <li key={`${idx}-${item.slice(0, 24)}`}>
+                        {rcPrereqs.map((item, idx) => (
+                          <li key={`${idx}-${String(item).slice(0, 24)}`}>
                             <PlaybookCitedText
-                              text={item}
+                              text={typeof item === "string" ? item : String(item ?? "")}
                               knownRefs={knownSourceRefs}
                               activeRef={activeSourceRef}
                               onHoverRef={setHoveredRef}
@@ -1605,7 +1733,7 @@ export function PlaybookCardView({
                     </div>
                   ) : null}
 
-                  {content.reality_check.pitfalls_and_bias.length > 0 ? (
+                  {rcPitfalls.length > 0 ? (
                     <div
                       className="qw-pb-reality-card qw-pb-reality-card--caution"
                       data-reality-group="pitfalls"
@@ -1614,10 +1742,10 @@ export function PlaybookCardView({
                         {t("workspace.playbooks.realityCheck.pitfallsAndBias")}
                       </h3>
                       <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                        {content.reality_check.pitfalls_and_bias.map((item, idx) => (
-                          <li key={`${idx}-${item.slice(0, 24)}`}>
+                        {rcPitfalls.map((item, idx) => (
+                          <li key={`${idx}-${String(item).slice(0, 24)}`}>
                             <PlaybookCitedText
-                              text={item}
+                              text={typeof item === "string" ? item : String(item ?? "")}
                               knownRefs={knownSourceRefs}
                               activeRef={activeSourceRef}
                               onHoverRef={setHoveredRef}
@@ -1641,14 +1769,14 @@ export function PlaybookCardView({
                 <h2 className="qw-spec-label">{t("workspace.playbooks.blocks.firstTest")}</h2>
               </div>
               <div className="qw-spec-body qw-pb-block-stack">
-                {content.first_test.experiment.length > 0 ? (
+                {ftExperiment.length > 0 ? (
                   <div className="qw-pb-subsection" data-subsection="experiment">
                     <h3 className="qw-pb-subhead">{t("workspace.playbooks.firstTest.experiment")}</h3>
                     <ul className="qw-pb-bullets">
-                      {content.first_test.experiment.map((item, idx) => (
-                        <li key={`${idx}-${item.slice(0, 24)}`}>
+                      {ftExperiment.map((item, idx) => (
+                        <li key={`${idx}-${String(item).slice(0, 24)}`}>
                           <PlaybookCitedText
-                            text={item}
+                            text={typeof item === "string" ? item : String(item ?? "")}
                             knownRefs={knownSourceRefs}
                             activeRef={activeSourceRef}
                             onHoverRef={setHoveredRef}
@@ -1660,14 +1788,14 @@ export function PlaybookCardView({
                   </div>
                 ) : null}
 
-                {content.first_test.pass_signal.length > 0 ? (
+                {ftPassSignal.length > 0 ? (
                   <div className="qw-pb-pass-callout" data-callout="pass-signal">
                     <h3 className="qw-pb-subhead">{t("workspace.playbooks.firstTest.passSignal")}</h3>
                     <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                      {content.first_test.pass_signal.map((item, idx) => (
-                        <li key={`${idx}-${item.slice(0, 24)}`}>
+                      {ftPassSignal.map((item, idx) => (
+                        <li key={`${idx}-${String(item).slice(0, 24)}`}>
                           <PlaybookCitedText
-                            text={item}
+                            text={typeof item === "string" ? item : String(item ?? "")}
                             knownRefs={knownSourceRefs}
                             activeRef={activeSourceRef}
                             onHoverRef={setHoveredRef}
@@ -1679,7 +1807,7 @@ export function PlaybookCardView({
                   </div>
                 ) : null}
 
-                {content.first_test.kill_criteria.length > 0 ? (
+                {ftKillCriteria.length > 0 ? (
                   <div className="qw-pb-kill-callout" data-callout="kill-criteria">
                     <div className="qw-pb-kill-head">
                       <AlertTriangle size={14} aria-hidden="true" />
@@ -1688,10 +1816,10 @@ export function PlaybookCardView({
                       </h3>
                     </div>
                     <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                      {content.first_test.kill_criteria.map((item, idx) => (
-                        <li key={`${idx}-${item.slice(0, 24)}`}>
+                      {ftKillCriteria.map((item, idx) => (
+                        <li key={`${idx}-${String(item).slice(0, 24)}`}>
                           <PlaybookCitedText
-                            text={item}
+                            text={typeof item === "string" ? item : String(item ?? "")}
                             knownRefs={knownSourceRefs}
                             activeRef={activeSourceRef}
                             onHoverRef={setHoveredRef}
@@ -1713,31 +1841,35 @@ export function PlaybookCardView({
               <h2 className="qw-spec-label">{t("workspace.playbooks.blocks.sources")}</h2>
             </div>
             <div className="qw-spec-body qw-pb-block-stack">
-              {content.sources.length === 0 ? (
+              {sourcesList.length === 0 ? (
                 <p className="qw-spec-empty">{t("workspace.playbooks.sources.empty")}</p>
               ) : (
                 <div className="qw-pb-sources-list" data-subsection="sources-list">
-                  {content.sources.map((src, idx) => (
-                    <PlaybookSourceCard
-                      key={`${src.ref}-${idx}`}
-                      source={src}
-                      isActive={activeSourceRef === src.ref.toUpperCase()}
-                      onHoverRef={setHoveredRef}
-                      formatters={formatters}
-                    />
-                  ))}
+                  {sourcesList.map((src, idx) => {
+                    const normalizedRef =
+                      typeof src?.ref === "string" ? src.ref.trim().toUpperCase() : "";
+                    return (
+                      <PlaybookSourceCard
+                        key={`${normalizedRef || "src"}-${idx}`}
+                        source={src}
+                        isActive={Boolean(normalizedRef && activeSourceRef === normalizedRef)}
+                        onHoverRef={setHoveredRef}
+                        formatters={formatters}
+                      />
+                    );
+                  })}
                 </div>
               )}
 
-              {content.site_verifications.length > 0 ? (
+              {siteVerifications.length > 0 ? (
                 <div className="qw-pb-subsection" data-subsection="site-verifications">
                   <h3 className="qw-pb-subhead">
                     {t("workspace.playbooks.verificationsHeading")}
                   </h3>
                   <div className="qw-pb-verify-grid">
-                    {content.site_verifications.map((sv, idx) => (
+                    {siteVerifications.map((sv, idx) => (
                       <PlaybookSiteVerificationCard
-                        key={`${sv.host}-${sv.verified_at}-${idx}`}
+                        key={`${sv?.host ?? "site"}-${sv?.verified_at ?? ""}-${idx}`}
                         item={sv}
                         siteHref={siteHref}
                         formatters={formatters}
@@ -1747,22 +1879,30 @@ export function PlaybookCardView({
                 </div>
               ) : null}
 
-              {content.claims_checked.length > 0 ? (
+              {claimsChecked.length > 0 ? (
                 <div className="qw-pb-subsection" data-subsection="claims-checked">
                   <h3 className="qw-pb-subhead">{t("workspace.playbooks.claimsHeading")}</h3>
                   <div className="qw-pb-claims-list">
-                    {content.claims_checked.map((claim, idx) => {
-                      const tone = claimVerdictTone(claim.verdict);
+                    {claimsChecked.map((claim, idx) => {
+                      const statement = typeof claim?.statement === "string" ? claim.statement : "";
+                      const verdict = claim?.verdict ?? "insufficient_evidence";
+                      const tone = claimVerdictTone(verdict);
+                      const evidenceSummary = Array.isArray(claim?.evidence_summary)
+                        ? claim.evidence_summary
+                        : [];
+                      const counterEvidence = Array.isArray(claim?.counter_evidence)
+                        ? claim.counter_evidence
+                        : [];
                       return (
                         <article
-                          key={`${idx}-${claim.statement.slice(0, 24)}`}
+                          key={`${idx}-${statement.slice(0, 24)}`}
                           className="qw-pb-claim-card"
-                          data-verdict={claim.verdict}
+                          data-verdict={verdict}
                         >
                           <div className="qw-pb-claim-head">
                             <p className="qw-pb-claim-statement">
                               <PlaybookCitedText
-                                text={claim.statement}
+                                text={statement}
                                 knownRefs={knownSourceRefs}
                                 activeRef={activeSourceRef}
                                 onHoverRef={setHoveredRef}
@@ -1770,51 +1910,53 @@ export function PlaybookCardView({
                               />
                             </p>
                             <span className={`qw-pb-tone-badge qw-pb-tone-badge--${tone}`}>
-                              {t(`workspace.playbooks.claimVerdict.${claim.verdict}`)}
+                              {t(`workspace.playbooks.claimVerdict.${verdict}`)}
                             </span>
                           </div>
-                          <div className="qw-pb-claim-evidence-grid">
-                            {claim.evidence_summary.length > 0 ? (
-                              <div className="qw-pb-subbox">
-                                <span className="qw-pb-mini-label">
-                                  {t("workspace.playbooks.claims.supporting")}
-                                </span>
-                                <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                                  {claim.evidence_summary.map((line, i) => (
-                                    <li key={`${i}-${line.slice(0, 20)}`}>
-                                      <PlaybookCitedText
-                                        text={line}
-                                        knownRefs={knownSourceRefs}
-                                        activeRef={activeSourceRef}
-                                        onHoverRef={setHoveredRef}
-                                        onSelectRef={setSelectedRef}
-                                      />
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            ) : null}
-                            {claim.counter_evidence.length > 0 ? (
-                              <div className="qw-pb-subbox">
-                                <span className="qw-pb-mini-label">
-                                  {t("workspace.playbooks.claims.counter")}
-                                </span>
-                                <ul className="qw-pb-bullets qw-pb-bullets--compact">
-                                  {claim.counter_evidence.map((line, i) => (
-                                    <li key={`${i}-${line.slice(0, 20)}`}>
-                                      <PlaybookCitedText
-                                        text={line}
-                                        knownRefs={knownSourceRefs}
-                                        activeRef={activeSourceRef}
-                                        onHoverRef={setHoveredRef}
-                                        onSelectRef={setSelectedRef}
-                                      />
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            ) : null}
-                          </div>
+                          {evidenceSummary.length > 0 || counterEvidence.length > 0 ? (
+                            <div className="qw-pb-claim-evidence-grid">
+                              {evidenceSummary.length > 0 ? (
+                                <div className="qw-pb-subbox">
+                                  <span className="qw-pb-mini-label">
+                                    {t("workspace.playbooks.claims.supporting")}
+                                  </span>
+                                  <ul className="qw-pb-bullets qw-pb-bullets--compact">
+                                    {evidenceSummary.map((line, i) => (
+                                      <li key={`${i}-${String(line).slice(0, 20)}`}>
+                                        <PlaybookCitedText
+                                          text={typeof line === "string" ? line : String(line ?? "")}
+                                          knownRefs={knownSourceRefs}
+                                          activeRef={activeSourceRef}
+                                          onHoverRef={setHoveredRef}
+                                          onSelectRef={setSelectedRef}
+                                        />
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ) : null}
+                              {counterEvidence.length > 0 ? (
+                                <div className="qw-pb-subbox">
+                                  <span className="qw-pb-mini-label">
+                                    {t("workspace.playbooks.claims.counter")}
+                                  </span>
+                                  <ul className="qw-pb-bullets qw-pb-bullets--compact">
+                                    {counterEvidence.map((line, i) => (
+                                      <li key={`${i}-${String(line).slice(0, 20)}`}>
+                                        <PlaybookCitedText
+                                          text={typeof line === "string" ? line : String(line ?? "")}
+                                          knownRefs={knownSourceRefs}
+                                          activeRef={activeSourceRef}
+                                          onHoverRef={setHoveredRef}
+                                          onSelectRef={setSelectedRef}
+                                        />
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ) : null}
+                            </div>
+                          ) : null}
                         </article>
                       );
                     })}
@@ -1826,25 +1968,27 @@ export function PlaybookCardView({
                 <PlaybookDetectionPanel detection={content.detection} />
               ) : null}
 
-              {content.related.length > 0 ? (
+              {relatedList.length > 0 ? (
                 <div className="qw-pb-subsection" data-subsection="related">
                   <h3 className="qw-pb-subhead">{t("workspace.playbooks.relatedHeading")}</h3>
                   <ul className="qw-pb-related-list">
-                    {content.related.map((rel, idx) => {
-                      const rawHref = relatedHref ? relatedHref(rel.id) : null;
+                    {relatedList.map((rel, idx) => {
+                      const relId = typeof rel?.id === "string" ? rel.id : "";
+                      const relWhy = typeof rel?.why === "string" ? rel.why : "";
+                      const rawHref = relId && relatedHref ? relatedHref(relId) : null;
                       const safeHref = sanitizeRendererHref(rawHref, false);
                       return (
-                        <li key={`${rel.id}-${idx}`} className="qw-pb-related-item">
+                        <li key={`${relId || "rel"}-${idx}`} className="qw-pb-related-item">
                           {safeHref ? (
                             <RendererLink href={safeHref} className="qw-pb-related-id qw-spec-link">
-                              {rel.id}
+                              {relId}
                             </RendererLink>
                           ) : (
-                            <code className="qw-pb-inline-code">{rel.id}</code>
+                            <code className="qw-pb-inline-code">{relId}</code>
                           )}
                           <span className="qw-pb-related-why">
                             <PlaybookCitedText
-                              text={rel.why}
+                              text={relWhy}
                               knownRefs={knownSourceRefs}
                               activeRef={activeSourceRef}
                               onHoverRef={setHoveredRef}
@@ -1858,11 +2002,11 @@ export function PlaybookCardView({
                 </div>
               ) : null}
 
-              {content.notes ? (
+              {notesText ? (
                 <div className="qw-pb-subsection" data-subsection="notes">
                   <h3 className="qw-pb-subhead">{t("workspace.playbooks.notesHeading")}</h3>
                   <div className="qw-pb-notes-body">
-                    {content.notes
+                    {notesText
                       .replace(/\r\n/g, "\n")
                       .split(/\n{2,}/)
                       .map((para, idx) => (
@@ -1880,22 +2024,29 @@ export function PlaybookCardView({
                 </div>
               ) : null}
 
-              {content.history.length > 0 ? (
+              {historyList.length > 0 ? (
                 <details className="qw-pb-history" data-subsection="history">
                   <summary className="qw-pb-history-summary">
                     <span>{t("workspace.playbooks.historyHeading")}</span>
                     <span className="qw-meta-chip">
-                      {t("workspace.playbooks.historyCount", { count: content.history.length })}
+                      {t("workspace.playbooks.historyCount", { count: historyList.length })}
                     </span>
                   </summary>
                   <ol className="qw-pb-history-list">
-                    {content.history.map((entry, idx) => (
-                      <li key={`${entry.at}-${entry.action}-${idx}`} className="qw-pb-history-item">
-                        <span className="qw-meta-period">{formatters.formatDate(entry.at)}</span>
-                        <span className="qw-pb-history-action" data-action={entry.action}>
-                          {entry.action}
-                        </span>
-                        <span className="qw-pb-history-text">{entry.summary}</span>
+                    {historyList.map((entry, idx) => (
+                      <li
+                        key={`${entry?.at ?? ""}-${entry?.action ?? ""}-${idx}`}
+                        className="qw-pb-history-item"
+                      >
+                        {entry?.at ? (
+                          <span className="qw-meta-period">{formatters.formatDate(entry.at)}</span>
+                        ) : null}
+                        {entry?.action ? (
+                          <span className="qw-pb-history-action" data-action={entry.action}>
+                            {entry.action}
+                          </span>
+                        ) : null}
+                        <span className="qw-pb-history-text">{entry?.summary ?? ""}</span>
                       </li>
                     ))}
                   </ol>
