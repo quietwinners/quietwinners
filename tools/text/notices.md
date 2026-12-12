@@ -51,3 +51,7 @@ One or more chapter lengths exceed the soft guideline; you can still save, or ti
 ## NUMBER_MISMATCH
 
 A number in the draft prose may not match its cited evidence; double-check the flagged passage before saving.
+
+## PARTIAL_ITEMS_STOPPED
+
+Only the unlinked monitoring items were stopped; the watched site slot remains active with its other linked items or account-level pin and did not enter swap cooldown.

@@ -101,9 +101,14 @@ async function runCli(argv: readonly string[]): Promise<number> {
   }
 
   const dbPath = stringFlag(flags, "db");
+  const writeUpdateNotice = (n: { message: string | null }) => {
+    if (n.message) {
+      process.stderr.write(`[quietwinners] ${n.message}\n`);
+    }
+  };
 
   if (command === "mcp") {
-    const runtime = createLocalRuntime({ dbPath });
+    const runtime = createLocalRuntime({ dbPath, onUpdateNotice: writeUpdateNotice });
     try {
       await startStdioMcpServer(runtime.dispatch);
       return 0;
@@ -124,7 +129,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
       flags.mcp === true ||
       process.env.QUIETWINNERS_ENABLE_MCP?.trim().toLowerCase() === "true" ||
       process.env.QUIETWINNERS_ENABLE_MCP?.trim() === "1";
-    const runtime = createLocalRuntime({ dbPath });
+    const runtime = createLocalRuntime({ dbPath, onUpdateNotice: writeUpdateNotice });
     const started = await startLocalHttpServer(runtime, { host, port, enableMcp });
     process.stdout.write(`Quiet Winners local viewer running at ${started.url} (${started.mode} mode)\n`);
     if (started.mcpUrl && started.mcpToken) {
@@ -256,7 +261,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
   }
 
   if (command === "status") {
-    const runtime = createLocalRuntime({ dbPath });
+    const runtime = createLocalRuntime({ dbPath, onUpdateNotice: writeUpdateNotice });
     try {
       const sites = runtime.siteResearch.listSites();
       const teardowns = runtime.siteResearch.listTeardowns();

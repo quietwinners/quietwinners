@@ -53,6 +53,226 @@
       "minLength": 1,
       "maxLength": 80
     },
+    "private_playbook_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "private_playbook_source": {
+      "type": "string",
+      "enum": [
+        "user_ui",
+        "ai_via_mcp",
+        "import",
+        "local_file"
+      ]
+    },
+    "private_playbook_revision": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "type": "string"
+        },
+        "body_markdown": {
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/private_playbook_source"
+        },
+        "created_at": {
+          "$ref": "#/$defs/datetime"
+        }
+      },
+      "required": [
+        "version",
+        "title",
+        "tags",
+        "summary",
+        "body_markdown",
+        "source",
+        "created_at"
+      ]
+    },
+    "private_playbook_summary": {
+      "type": "object",
+      "properties": {
+        "private_playbook_id": {
+          "$ref": "#/$defs/private_playbook_id"
+        },
+        "storage": {
+          "type": "string",
+          "enum": [
+            "hosted",
+            "local"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "type": "string"
+        },
+        "base_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "import_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "$ref": "#/$defs/datetime"
+        }
+      },
+      "required": [
+        "private_playbook_id",
+        "storage",
+        "title",
+        "tags",
+        "summary",
+        "base_version",
+        "archived",
+        "updated_at"
+      ]
+    },
+    "private_playbook_detail": {
+      "type": "object",
+      "properties": {
+        "private_playbook_id": {
+          "$ref": "#/$defs/private_playbook_id"
+        },
+        "storage": {
+          "type": "string",
+          "enum": [
+            "hosted",
+            "local"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "type": "string"
+        },
+        "body_markdown": {
+          "type": "string"
+        },
+        "base_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "import_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "$ref": "#/$defs/datetime"
+        },
+        "revisions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/private_playbook_revision"
+          }
+        }
+      },
+      "required": [
+        "private_playbook_id",
+        "storage",
+        "title",
+        "tags",
+        "summary",
+        "body_markdown",
+        "base_version",
+        "archived",
+        "updated_at"
+      ]
+    },
+    "private_playbook_search_hit": {
+      "type": "object",
+      "properties": {
+        "private_playbook_id": {
+          "$ref": "#/$defs/private_playbook_id"
+        },
+        "storage": {
+          "type": "string",
+          "enum": [
+            "hosted",
+            "local"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "type": "string"
+        },
+        "updated_at": {
+          "$ref": "#/$defs/datetime"
+        }
+      },
+      "required": [
+        "private_playbook_id",
+        "storage",
+        "title",
+        "tags",
+        "summary",
+        "updated_at"
+      ],
+      "additionalProperties": false
+    },
     "watch_id": {
       "type": "string",
       "minLength": 1,

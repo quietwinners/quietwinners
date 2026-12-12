@@ -52,6 +52,7 @@ import type {
   CorePorts,
   NewEvidenceInput,
   PlanTokenPayload,
+  SavePrivatePlaybookResult,
   StoredEvidence,
   StoredFinding,
   StoredPlan,
@@ -59,6 +60,17 @@ import type {
   UpdateProjectProfilePatch,
   UpsertDispositionInput,
 } from "./ports.js";
+import {
+  isLocalPrivatePlaybookId,
+  isSafePrivatePlaybookId,
+  MAX_PRIVATE_PLAYBOOK_BODY_BYTES,
+  normalizePrivatePlaybookTags,
+  type PrivatePlaybookSearchHit,
+  type StoredPrivatePlaybookDetail,
+  type StoredPrivatePlaybookSummary,
+  toPrivatePlaybookSearchHit,
+  utf8ByteLength,
+} from "./privatePlaybooks.js";
 import {
   buildProjectContextPacket,
   type BudgetTier,
@@ -1893,6 +1905,174 @@ function hostedPlaybookArgs(args: Record<string, unknown>): Record<string, unkno
   return forwarded;
 }
 
+function formatPrivatePlaybookSummary(item: StoredPrivatePlaybookSummary): Record<string, unknown> {
+  return {
+    private_playbook_id: item.privatePlaybookId,
+    storage: item.storage,
+    title: item.title,
+    tags: [...item.tags],
+    summary: item.summary,
+    base_version: item.baseVersion,
+    archived: item.archived,
+    import_key: item.importKey,
+    location: item.location,
+    updated_at: item.updatedAt,
+  };
+}
+
+function formatPrivatePlaybookDetail(
+  item: StoredPrivatePlaybookDetail,
+  includeRevisions: boolean,
+): Record<string, unknown> {
+  return {
+    ...formatPrivatePlaybookSummary(item),
+    body_markdown: item.bodyMarkdown,
+    ...(includeRevisions
+      ? {
+          revisions: (item.revisions ?? []).map((rev) => ({
+            version: rev.version,
+            title: rev.title,
+            tags: [...rev.tags],
+            summary: rev.summary,
+            body_markdown: rev.bodyMarkdown,
+            source: rev.source,
+            created_at: rev.createdAt,
+          })),
+        }
+      : {}),
+  };
+}
+
+function sanitizeRemotePrivateHit(raw: unknown): PrivatePlaybookSearchHit | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const id = typeof obj.private_playbook_id === "string" ? obj.private_playbook_id.trim() : "";
+  const title = typeof obj.title === "string" ? obj.title : "";
+  const summary = typeof obj.summary === "string" ? obj.summary : "";
+  const updatedAt = typeof obj.updated_at === "string" ? obj.updated_at : "";
+  if (!id || !title || !updatedAt) return null;
+  const storage = obj.storage === "local" ? "local" : "hosted";
+  const tags = Array.isArray(obj.tags) ? obj.tags.filter((t): t is string => typeof t === "string") : [];
+  return {
+    private_playbook_id: id,
+    storage,
+    title,
+    tags,
+    summary,
+    updated_at: updatedAt,
+  };
+}
+
+function sanitizeRemotePrivateSummary(raw: unknown): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const id = typeof obj.private_playbook_id === "string" ? obj.private_playbook_id.trim() : "";
+  const title = typeof obj.title === "string" ? obj.title : "";
+  const summary = typeof obj.summary === "string" ? obj.summary : "";
+  const updatedAt = typeof obj.updated_at === "string" ? obj.updated_at : "";
+  const baseVersion =
+    typeof obj.base_version === "number" && Number.isInteger(obj.base_version) && obj.base_version >= 1
+      ? obj.base_version
+      : 1;
+  if (!id || !title || !updatedAt) return null;
+  const storage = obj.storage === "local" ? "local" : "hosted";
+  const tags = Array.isArray(obj.tags) ? obj.tags.filter((t): t is string => typeof t === "string") : [];
+  return {
+    private_playbook_id: id,
+    storage,
+    title,
+    tags,
+    summary,
+    base_version: baseVersion,
+    archived: obj.archived === true,
+    import_key: typeof obj.import_key === "string" ? obj.import_key : null,
+    location: typeof obj.location === "string" ? obj.location : null,
+    updated_at: updatedAt,
+  };
+}
+
+function comparePrivateItemsDesc(
+  a: { updated_at: string; private_playbook_id: string },
+  b: { updated_at: string; private_playbook_id: string },
+): number {
+  if (b.updated_at !== a.updated_at) {
+    return b.updated_at < a.updated_at ? -1 : 1;
+  }
+  return a.private_playbook_id.localeCompare(b.private_playbook_id);
+}
+
+interface MergedPrivatePlaybookCursor {
+  m: 1;
+  c?: string;
+  cs?: number;
+  cl?: number;
+  cd?: 1;
+  lo?: number;
+}
+
+function encodeMergedPrivateCursor(cursor: MergedPrivatePlaybookCursor): string {
+  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+}
+
+function decodeMergedPrivateCursor(raw: string): MergedPrivatePlaybookCursor | null {
+  if (typeof raw !== "string" || !raw.length || raw.length > 512) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Record<
+      string,
+      unknown
+    >;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || parsed.m !== 1) {
+      return null;
+    }
+    const out: MergedPrivatePlaybookCursor = { m: 1 };
+    if (parsed.c !== undefined) {
+      if (typeof parsed.c !== "string" || !parsed.c.trim() || parsed.c.length > 400) return null;
+      out.c = parsed.c;
+    }
+    if (parsed.cs !== undefined) {
+      if (
+        typeof parsed.cs !== "number" ||
+        !Number.isInteger(parsed.cs) ||
+        parsed.cs < 0 ||
+        parsed.cs > 500
+      ) {
+        return null;
+      }
+      out.cs = parsed.cs;
+    }
+    if (parsed.cl !== undefined) {
+      if (
+        typeof parsed.cl !== "number" ||
+        !Number.isInteger(parsed.cl) ||
+        parsed.cl < 1 ||
+        parsed.cl > 50
+      ) {
+        return null;
+      }
+      out.cl = parsed.cl;
+    }
+    if (parsed.cd !== undefined) {
+      if (parsed.cd !== 1) return null;
+      out.cd = 1;
+    }
+    if (parsed.lo !== undefined) {
+      if (
+        typeof parsed.lo !== "number" ||
+        !Number.isInteger(parsed.lo) ||
+        parsed.lo < 0 ||
+        parsed.lo > 10000
+      ) {
+        return null;
+      }
+      out.lo = parsed.lo;
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 async function handleSearchPlaybooks(
   ports: CorePorts,
   args: Record<string, unknown>,
@@ -1905,10 +2085,7 @@ async function handleSearchPlaybooks(
     }
   }
 
-  if (ports.remote?.isConnected()) {
-    return ports.remote.callTool("search_playbooks", hostedPlaybookArgs(args));
-  }
-
+  const includePrivate = args.include_private === true;
   const limit = typeof args.limit === "number" ? args.limit : 8;
   const ctxOverride =
     args.context_override && typeof args.context_override === "object"
@@ -1918,6 +2095,67 @@ async function handleSearchPlaybooks(
   const overridePitch = typeof ctxOverride?.pitch === "string" ? ctxOverride.pitch.trim() : "";
   const fallbackPitch = !explicitQuery && !overridePitch && project?.pitch ? project.pitch.trim() : "";
   const queryParts = [explicitQuery, overridePitch, fallbackPitch].filter(Boolean);
+  const effectiveQuery = queryParts.length ? queryParts.join(" ") : undefined;
+
+  if (ports.remote?.isConnected()) {
+    const remoteOutcome = await ports.remote.callTool("search_playbooks", hostedPlaybookArgs(args));
+    if (!includePrivate || remoteOutcome.type !== "ok") {
+      return remoteOutcome;
+    }
+
+    const remotePrivateRaw = Array.isArray(remoteOutcome.value.private_playbooks)
+      ? remoteOutcome.value.private_playbooks
+      : [];
+    const seenIds = new Set<string>();
+    const mergedPrivate: PrivatePlaybookSearchHit[] = [];
+
+    for (const rawItem of remotePrivateRaw) {
+      const hit = sanitizeRemotePrivateHit(rawItem);
+      if (!hit || seenIds.has(hit.private_playbook_id)) continue;
+      seenIds.add(hit.private_playbook_id);
+      mergedPrivate.push(hit);
+    }
+
+    if (ports.privatePlaybooks) {
+      const localPrivate = await ports.privatePlaybooks.listPrivatePlaybooks({
+        query: effectiveQuery,
+        includeArchived: false,
+      });
+      for (const item of localPrivate) {
+        const hit = toPrivatePlaybookSearchHit(item);
+        if (seenIds.has(hit.private_playbook_id)) continue;
+        seenIds.add(hit.private_playbook_id);
+        mergedPrivate.push(hit);
+      }
+    }
+
+    mergedPrivate.sort(comparePrivateItemsDesc);
+    const boundedPrivate = mergedPrivate.slice(0, Math.max(1, limit));
+
+    const next = [...(remoteOutcome.next ?? [])];
+    if (
+      boundedPrivate.length > 0 &&
+      !next.some((step) => step.hint === "INSPECT_PRIVATE_PLAYBOOKS")
+    ) {
+      next.push(
+        nextStep("INSPECT_PRIVATE_PLAYBOOKS", {
+          private_playbook_id: boundedPrivate[0]!.private_playbook_id,
+        }),
+      );
+    }
+
+    return okOutcome(
+      {
+        ...remoteOutcome.value,
+        private_playbooks: boundedPrivate,
+      },
+      {
+        ...(remoteOutcome.notices?.length ? { notices: remoteOutcome.notices } : {}),
+        ...(next.length ? { next } : {}),
+      },
+    );
+  }
+
   const stage = (args.stage ?? ctxOverride?.stage ?? project?.stage ?? undefined) as
     | ProjectStage
     | undefined;
@@ -1930,13 +2168,27 @@ async function handleSearchPlaybooks(
 
   const localItems = ports.playbooks
     ? await ports.playbooks.searchLocalPlaybooks({
-        query: queryParts.length ? queryParts.join(" ") : undefined,
+        query: effectiveQuery,
         growthEngine,
         stage,
         budgetTier,
         limit,
       })
     : [];
+
+  let privateHits: PrivatePlaybookSearchHit[] | undefined;
+  if (includePrivate) {
+    const localPrivate = ports.privatePlaybooks
+      ? await ports.privatePlaybooks.listPrivatePlaybooks({
+          query: effectiveQuery,
+          includeArchived: false,
+        })
+      : [];
+    privateHits = localPrivate
+      .map(toPrivatePlaybookSearchHit)
+      .sort(comparePrivateItemsDesc)
+      .slice(0, Math.max(1, limit));
+  }
 
   const dirNote = ports.playbooks
     ? `Offline mode reads only your own Markdown or YAML playbooks from ${ports.playbooks.playbooksDir} (configure with QUIETWINNERS_PLAYBOOKS_DIR).`
@@ -1947,6 +2199,13 @@ async function handleSearchPlaybooks(
   const next: McpNextStep[] = [];
   if (localItems.length > 0) {
     next.push(nextStep("READ_PLAYBOOK", { playbook_id: localItems[0]!.playbookId }));
+  }
+  if (privateHits && privateHits.length > 0) {
+    next.push(
+      nextStep("INSPECT_PRIVATE_PLAYBOOKS", {
+        private_playbook_id: privateHits[0]!.private_playbook_id,
+      }),
+    );
   }
   next.push(nextStep("CONNECT_ACCOUNT"));
 
@@ -1966,6 +2225,7 @@ async function handleSearchPlaybooks(
         adopted_count: null,
         requires_membership: false,
       })),
+      ...(privateHits !== undefined ? { private_playbooks: privateHits } : {}),
       local_guidance: localGuidance,
     },
     { next },
@@ -2053,6 +2313,621 @@ async function handleGetPlaybook(
     [nextStep("CONNECT_ACCOUNT")],
     `Live Quiet Winners playbooks require a connected Pro or Max account (run \`quietwinners login\` or set QUIETWINNERS_TOKEN). ${dirHint}`,
   );
+}
+
+async function handleGetMyPlaybooks(
+  ports: CorePorts,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const includeRevisions = args.include_revisions === true;
+
+  // Single-playbook fetch routed strictly by ID prefix (local_pb_ -> local disk, UUID -> hosted cloud).
+  if (args.private_playbook_id !== undefined) {
+    const rawId = String(args.private_playbook_id);
+    if (!isSafePrivatePlaybookId(rawId)) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: "private_playbook_id", problem: "invalid private playbook identifier" }],
+      });
+    }
+
+    if (isLocalPrivatePlaybookId(rawId)) {
+      if (!ports.privatePlaybooks || ports.privatePlaybooks.storage !== "local") {
+        throw new McpToolError("PRIVATE_PLAYBOOK_NOT_FOUND", { private_playbook_id: rawId });
+      }
+      const found = await ports.privatePlaybooks.getPrivatePlaybook(rawId, { includeRevisions });
+      if (!found) {
+        throw new McpToolError("PRIVATE_PLAYBOOK_NOT_FOUND", { private_playbook_id: rawId });
+      }
+      return okOutcome({
+        storage: found.storage,
+        playbooks: [formatPrivatePlaybookSummary(found)],
+        playbook: formatPrivatePlaybookDetail(found, includeRevisions),
+        next_cursor: null,
+      });
+    }
+
+    if (ports.privatePlaybooks?.storage === "hosted") {
+      const found = await ports.privatePlaybooks.getPrivatePlaybook(rawId, { includeRevisions });
+      if (!found) {
+        throw new McpToolError("PRIVATE_PLAYBOOK_NOT_FOUND", { private_playbook_id: rawId });
+      }
+      return okOutcome({
+        storage: found.storage,
+        playbooks: [formatPrivatePlaybookSummary(found)],
+        playbook: formatPrivatePlaybookDetail(found, includeRevisions),
+        next_cursor: null,
+      });
+    }
+
+    if (ports.remote?.isConnected()) {
+      return ports.remote.callTool("get_my_playbooks", args);
+    }
+
+    throw new McpToolError(
+      "SERVICE_UNAVAILABLE",
+      undefined,
+      [nextStep("CONNECT_ACCOUNT")],
+      "Hosted private playbooks require a connected Quiet Winners account (run `quietwinners login` or set QUIETWINNERS_TOKEN). Local playbooks use the `local_pb_` prefix.",
+    );
+  }
+
+  // List mode: compact metadata only (never returns full bodies in bulk).
+  const query = typeof args.query === "string" && args.query.trim() ? args.query.trim() : undefined;
+  const tags = Array.isArray(args.tags) ? normalizePrivatePlaybookTags(args.tags.map(String)) : [];
+  const includeArchived = args.include_archived === true;
+  const limit =
+    typeof args.limit === "number" && Number.isInteger(args.limit)
+      ? Math.max(1, Math.min(50, args.limit))
+      : 20;
+  const rawCursor = typeof args.cursor === "string" ? args.cursor : null;
+
+  if (ports.remote?.isConnected()) {
+    if (!ports.privatePlaybooks) {
+      return ports.remote.callTool("get_my_playbooks", args);
+    }
+
+    const decodedMerged = rawCursor ? decodeMergedPrivateCursor(rawCursor) : null;
+    if (rawCursor && !decodedMerged) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: "cursor", problem: "invalid private playbooks cursor" }],
+      });
+    }
+
+    const initialCloudCursor = decodedMerged?.c ?? null;
+    const initialCloudSkip = decodedMerged?.cs ?? 0;
+    const initialCloudLimit = decodedMerged?.cl ?? limit;
+    const initialCloudDone = decodedMerged?.cd === 1;
+    const localOffset = decodedMerged?.lo ?? 0;
+
+    interface CloudBatch {
+      requestCursor: string | null;
+      requestLimit: number;
+      rawCount: number;
+      startSkip: number;
+      nextCursor: string | null;
+    }
+
+    const cloudBatches: CloudBatch[] = [];
+    const cloudPool: Array<Record<string, unknown>> = [];
+    let cloudHasMoreAfterBatches = false;
+    let remoteLimits: unknown = undefined;
+
+    if (!initialCloudDone) {
+      let curCloudCursor = initialCloudCursor;
+      let curSkip = initialCloudSkip;
+      let curLimit = Math.min(50, Math.max(limit, curSkip > 0 ? initialCloudLimit : limit));
+
+      while (cloudPool.length < limit && cloudBatches.length < 4) {
+        const cloudArgs: Record<string, unknown> = {
+          limit: curLimit,
+          include_archived: includeArchived,
+          ...(query ? { query } : {}),
+          ...(tags.length ? { tags } : {}),
+          ...(curCloudCursor ? { cursor: curCloudCursor } : {}),
+        };
+        const hostedRes = await ports.remote.callTool("get_my_playbooks", cloudArgs);
+        if (hostedRes.type === "error") return hostedRes;
+        if (remoteLimits === undefined && hostedRes.value.limits !== undefined) {
+          remoteLimits = hostedRes.value.limits;
+        }
+        const rawHosted = Array.isArray(hostedRes.value.playbooks)
+          ? hostedRes.value.playbooks
+          : [];
+        const nextHostedCursor =
+          typeof hostedRes.value.next_cursor === "string" && hostedRes.value.next_cursor.trim()
+            ? hostedRes.value.next_cursor
+            : null;
+
+        cloudBatches.push({
+          requestCursor: curCloudCursor,
+          requestLimit: curLimit,
+          rawCount: rawHosted.length,
+          startSkip: curSkip,
+          nextCursor: nextHostedCursor,
+        });
+
+        for (const rawItem of rawHosted.slice(curSkip)) {
+          const clean = sanitizeRemotePrivateSummary(rawItem);
+          if (clean) cloudPool.push(clean);
+        }
+
+        const canAdvance =
+          nextHostedCursor !== null &&
+          rawHosted.length > 0 &&
+          nextHostedCursor !== curCloudCursor;
+        cloudHasMoreAfterBatches = canAdvance;
+        if (!canAdvance) break;
+
+        curCloudCursor = nextHostedCursor;
+        curSkip = 0;
+        curLimit = limit;
+      }
+    }
+
+    const localAll = (
+      await ports.privatePlaybooks.listPrivatePlaybooks({
+        query,
+        tags: tags.length ? tags : undefined,
+        includeArchived,
+      })
+    )
+      .map(formatPrivatePlaybookSummary)
+      .sort((a, b) =>
+        comparePrivateItemsDesc(
+          {
+            updated_at: String(a.updated_at),
+            private_playbook_id: String(a.private_playbook_id),
+          },
+          {
+            updated_at: String(b.updated_at),
+            private_playbook_id: String(b.private_playbook_id),
+          },
+        ),
+      );
+    const localRemaining = localAll.slice(localOffset);
+
+    const seen = new Set<string>();
+    const merged: Array<{ item: Record<string, unknown>; origin: "cloud" | "local" }> = [];
+
+    for (const item of cloudPool) {
+      const id = String(item.private_playbook_id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      merged.push({ item, origin: "cloud" });
+    }
+    for (const item of localRemaining) {
+      const id = String(item.private_playbook_id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      merged.push({ item, origin: "local" });
+    }
+
+    merged.sort((a, b) =>
+      comparePrivateItemsDesc(
+        {
+          updated_at: String(a.item.updated_at),
+          private_playbook_id: String(a.item.private_playbook_id),
+        },
+        {
+          updated_at: String(b.item.updated_at),
+          private_playbook_id: String(b.item.private_playbook_id),
+        },
+      ),
+    );
+
+    const pageEntries = merged.slice(0, limit);
+    const page = pageEntries.map((e) => e.item);
+
+    let emittedCloud = 0;
+    let emittedLocal = 0;
+    for (const entry of pageEntries) {
+      if (entry.origin === "cloud") emittedCloud += 1;
+      else emittedLocal += 1;
+    }
+
+    let nextCloudDone = initialCloudDone;
+    let nextCloudCursor: string | null = null;
+    let nextCloudSkip = 0;
+    let nextCloudLimit = limit;
+
+    if (!initialCloudDone) {
+      let remaining = emittedCloud;
+      let foundUnexhausted = false;
+      for (const batch of cloudBatches) {
+        const avail = Math.max(0, batch.rawCount - batch.startSkip);
+        if (remaining < avail) {
+          nextCloudCursor = batch.requestCursor;
+          nextCloudSkip = batch.startSkip + remaining;
+          nextCloudLimit = batch.requestLimit;
+          nextCloudDone = false;
+          foundUnexhausted = true;
+          break;
+        }
+        remaining -= avail;
+      }
+      if (!foundUnexhausted) {
+        if (cloudHasMoreAfterBatches && cloudBatches.length > 0) {
+          nextCloudCursor = cloudBatches[cloudBatches.length - 1]!.nextCursor;
+          nextCloudSkip = 0;
+          nextCloudDone = false;
+        } else {
+          nextCloudDone = true;
+        }
+      }
+    }
+
+    const nextLocalOffset = localOffset + emittedLocal;
+    const hasMoreLocal = nextLocalOffset < localAll.length;
+    const hasMore = !nextCloudDone || hasMoreLocal;
+
+    let nextCursor: string | null = null;
+    if (hasMore) {
+      nextCursor = encodeMergedPrivateCursor({
+        m: 1,
+        ...(nextCloudDone
+          ? { cd: 1 as const }
+          : {
+              ...(nextCloudCursor ? { c: nextCloudCursor } : {}),
+              ...(nextCloudSkip > 0 ? { cs: nextCloudSkip, cl: nextCloudLimit } : {}),
+            }),
+        ...(nextLocalOffset > 0 ? { lo: nextLocalOffset } : {}),
+      });
+    }
+
+    const storage = localAll.length > 0 ? "hybrid" : "hosted";
+    return okOutcome({
+      storage,
+      playbooks: page,
+      playbook: null,
+      next_cursor: nextCursor,
+      ...(remoteLimits !== undefined ? { limits: remoteLimits } : {}),
+    });
+  }
+
+  // Offline local mode.
+  let offset = 0;
+  if (rawCursor !== null) {
+    const decoded = decodeCursor(rawCursor);
+    if (decoded === null) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: "cursor", problem: "invalid private playbooks cursor" }],
+      });
+    }
+    offset = decoded;
+  }
+
+  const localAll = ports.privatePlaybooks
+    ? (
+        await ports.privatePlaybooks.listPrivatePlaybooks({
+          query,
+          tags: tags.length ? tags : undefined,
+          includeArchived,
+        })
+      )
+        .map(formatPrivatePlaybookSummary)
+        .sort((a, b) =>
+          comparePrivateItemsDesc(
+            {
+              updated_at: String(a.updated_at),
+              private_playbook_id: String(a.private_playbook_id),
+            },
+            {
+              updated_at: String(b.updated_at),
+              private_playbook_id: String(b.private_playbook_id),
+            },
+          ),
+        )
+    : [];
+
+  const page = localAll.slice(offset, offset + limit);
+  const nextCursor = offset + page.length < localAll.length ? encodeCursor(offset + page.length) : null;
+
+  return okOutcome({
+    storage: ports.privatePlaybooks?.storage ?? "local",
+    playbooks: page,
+    playbook: null,
+    next_cursor: nextCursor,
+  });
+}
+
+function mapSavePrivatePlaybookResult(
+  result: SavePrivatePlaybookResult,
+  targetId?: string,
+  expectedBaseVersion?: number,
+): McpToolOutcome {
+  if (!result.ok) {
+    if (result.code === "PRIVATE_PLAYBOOK_NOT_FOUND") {
+      throw new McpToolError("PRIVATE_PLAYBOOK_NOT_FOUND", {
+        private_playbook_id: targetId ?? "",
+      });
+    }
+    if (result.code === "PRIVATE_PLAYBOOK_VERSION_CONFLICT") {
+      throw new McpToolError(
+        "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+        {
+          private_playbook_id: targetId ?? "",
+          expected_version: expectedBaseVersion ?? 0,
+          current_version: result.currentVersion,
+          updated_at: result.updatedAt,
+        },
+        targetId ? [nextStep("INSPECT_PRIVATE_PLAYBOOKS", { private_playbook_id: targetId })] : undefined,
+      );
+    }
+    if (result.code === "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND") {
+      throw new McpToolError(
+        "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND",
+        {
+          private_playbook_id: targetId ?? "",
+          requested_version: result.requestedVersion,
+          available_versions: result.availableVersions,
+        },
+        targetId
+          ? [
+              nextStep("INSPECT_PRIVATE_PLAYBOOKS", {
+                private_playbook_id: targetId,
+                include_revisions: true,
+              }),
+            ]
+          : undefined,
+      );
+    }
+    if (result.code === "PRIVATE_PLAYBOOK_LIMIT_REACHED") {
+      throw new McpToolError("PRIVATE_PLAYBOOK_LIMIT_REACHED", {
+        max_playbooks: result.maxPlaybooks,
+        active_playbooks: result.activePlaybooks,
+        ...(result.plansUrl ? { plans_url: result.plansUrl } : {}),
+      });
+    }
+    if (result.code === "PRIVATE_PLAYBOOK_ARCHIVED") {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [
+          {
+            path: "archived",
+            problem:
+              "private playbook is archived; set archived to false with base_version to restore before editing",
+          },
+        ],
+      });
+    }
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: result.path, problem: result.problem }],
+    });
+  }
+
+  const pb = result.playbook;
+  return okOutcome({
+    storage: pb.storage,
+    created: result.created,
+    private_playbook_id: pb.privatePlaybookId,
+    title: pb.title,
+    tags: [...pb.tags],
+    summary: pb.summary,
+    base_version: pb.baseVersion,
+    archived: pb.archived,
+    import_key: pb.importKey,
+    location: pb.location,
+    rolled_back_from_version: result.rolledBackFromVersion,
+    updated_at: pb.updatedAt,
+  });
+}
+
+async function handleSaveMyPlaybook(
+  ports: CorePorts,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const problems: Array<{ path: string; problem: string }> = [];
+
+  if (args.title !== undefined && String(args.title).trim().length === 0) {
+    problems.push({ path: "title", problem: "must not be empty" });
+  }
+  if (args.summary !== undefined && String(args.summary).trim().length === 0) {
+    problems.push({ path: "summary", problem: "must not be empty" });
+  }
+  if (args.import_key !== undefined && String(args.import_key).trim().length === 0) {
+    problems.push({ path: "import_key", problem: "must not be empty" });
+  }
+  if (args.body_markdown !== undefined) {
+    const body = String(args.body_markdown);
+    if (body.trim().length === 0) {
+      problems.push({ path: "body_markdown", problem: "must not be empty" });
+    } else if (utf8ByteLength(body) > MAX_PRIVATE_PLAYBOOK_BODY_BYTES) {
+      problems.push({
+        path: "body_markdown",
+        problem: `exceeds maximum size of ${MAX_PRIVATE_PLAYBOOK_BODY_BYTES} bytes`,
+      });
+    }
+  }
+
+  const requestedStorage =
+    args.storage === "hosted" || args.storage === "local" ? args.storage : undefined;
+
+  const isCreate = args.private_playbook_id === undefined;
+  const nowIso = ports.clock.now().toISOString();
+
+  if (isCreate) {
+    if (args.rollback_to_version !== undefined) {
+      problems.push({
+        path: "rollback_to_version",
+        problem: "cannot roll back when creating a new private playbook",
+      });
+    }
+    if (args.archived === true) {
+      problems.push({
+        path: "archived",
+        problem: "cannot create a private playbook as archived",
+      });
+    }
+    if (args.base_version !== undefined) {
+      problems.push({
+        path: "base_version",
+        problem: "omit base_version when creating a new private playbook",
+      });
+    }
+    if (typeof args.title !== "string" || !args.title.trim()) {
+      problems.push({ path: "title", problem: "required when creating a new private playbook" });
+    }
+    if (typeof args.body_markdown !== "string" || !args.body_markdown.trim()) {
+      problems.push({
+        path: "body_markdown",
+        problem: "required when creating a new private playbook",
+      });
+    }
+    if (problems.length) {
+      throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
+    }
+
+    const targetStorage =
+      requestedStorage ??
+      (ports.privatePlaybooks?.storage === "hosted"
+        ? "hosted"
+        : ports.remote?.isConnected()
+          ? "hosted"
+          : "local");
+    if (targetStorage === "hosted") {
+      if (ports.privatePlaybooks?.storage === "hosted") {
+        const tags = Array.isArray(args.tags) ? normalizePrivatePlaybookTags(args.tags.map(String)) : [];
+        const created = await ports.privatePlaybooks.createPrivatePlaybook({
+          title: String(args.title).trim(),
+          tags,
+          summary: typeof args.summary === "string" ? args.summary.trim() : undefined,
+          bodyMarkdown: String(args.body_markdown),
+          importKey: typeof args.import_key === "string" ? args.import_key.trim() : null,
+          source: typeof args.import_key === "string" && args.import_key.trim() ? "import" : "ai_via_mcp",
+          nowIso,
+        });
+        return mapSavePrivatePlaybookResult(created);
+      }
+      if (!ports.remote?.isConnected()) {
+        throw new McpToolError(
+          "SERVICE_UNAVAILABLE",
+          undefined,
+          [nextStep("CONNECT_ACCOUNT")],
+          "Creating a hosted private playbook requires a connected Quiet Winners account (run `quietwinners login` or set QUIETWINNERS_TOKEN), or pass storage `local`.",
+        );
+      }
+      return ports.remote.callTool("save_my_playbook", args);
+    }
+
+    if (!ports.privatePlaybooks || ports.privatePlaybooks.storage !== "local") {
+      throw new McpToolError(
+        "SERVICE_UNAVAILABLE",
+        undefined,
+        undefined,
+        "Local private playbook storage is not configured in this runtime.",
+      );
+    }
+
+    const tags = Array.isArray(args.tags) ? normalizePrivatePlaybookTags(args.tags.map(String)) : [];
+    const created = await ports.privatePlaybooks.createPrivatePlaybook({
+      title: String(args.title).trim(),
+      tags,
+      summary: typeof args.summary === "string" ? args.summary.trim() : undefined,
+      bodyMarkdown: String(args.body_markdown),
+      importKey: typeof args.import_key === "string" ? args.import_key.trim() : null,
+      source: typeof args.import_key === "string" && args.import_key.trim() ? "import" : "ai_via_mcp",
+      nowIso,
+    });
+    return mapSavePrivatePlaybookResult(created);
+  }
+
+  // Update, rollback, or archive path.
+  const rawId = String(args.private_playbook_id);
+  if (!isSafePrivatePlaybookId(rawId)) {
+    problems.push({ path: "private_playbook_id", problem: "invalid private playbook identifier" });
+  }
+  if (args.base_version === undefined) {
+    problems.push({
+      path: "base_version",
+      problem: "required when updating, rolling back, or archiving an existing private playbook",
+    });
+  }
+
+  const isLocalId = isLocalPrivatePlaybookId(rawId);
+  if (isLocalId && requestedStorage === "hosted") {
+    problems.push({
+      path: "storage",
+      problem: "local private_playbook_id cannot target hosted storage",
+    });
+  }
+  if (!isLocalId && requestedStorage === "local") {
+    problems.push({
+      path: "storage",
+      problem: "hosted private_playbook_id cannot target local storage",
+    });
+  }
+
+  const hasRollback = args.rollback_to_version !== undefined;
+  const hasDirectEdits =
+    args.title !== undefined ||
+    args.tags !== undefined ||
+    args.summary !== undefined ||
+    args.body_markdown !== undefined ||
+    args.archived !== undefined;
+  if (hasRollback && hasDirectEdits) {
+    problems.push({
+      path: "rollback_to_version",
+      problem: "cannot combine rollback_to_version with direct field edits in the same call",
+    });
+  }
+  if (!hasRollback && !hasDirectEdits) {
+    problems.push({
+      path: "private_playbook_id",
+      problem:
+        "provide at least one field to update (title, tags, summary, body_markdown, archived) or rollback_to_version",
+    });
+  }
+
+  if (problems.length) {
+    throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
+  }
+
+  // Strict ID-prefix routing: local_pb_* NEVER calls remote; UUID NEVER touches local disk.
+  const expectedBaseVersion = Number(args.base_version);
+  if (!isLocalId) {
+    if (ports.privatePlaybooks?.storage === "hosted") {
+      const updated = await ports.privatePlaybooks.updatePrivatePlaybook({
+        privatePlaybookId: rawId,
+        expectedBaseVersion,
+        ...(typeof args.title === "string" ? { title: args.title.trim() } : {}),
+        ...(Array.isArray(args.tags) ? { tags: normalizePrivatePlaybookTags(args.tags.map(String)) } : {}),
+        ...(typeof args.summary === "string" ? { summary: args.summary.trim() } : {}),
+        ...(typeof args.body_markdown === "string" ? { bodyMarkdown: args.body_markdown } : {}),
+        ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
+        ...(hasRollback ? { rollbackToVersion: Number(args.rollback_to_version) } : {}),
+        source: "ai_via_mcp",
+        nowIso,
+      });
+      return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion);
+    }
+    if (!ports.remote?.isConnected()) {
+      throw new McpToolError(
+        "SERVICE_UNAVAILABLE",
+        undefined,
+        [nextStep("CONNECT_ACCOUNT")],
+        "Updating a hosted private playbook requires a connected Quiet Winners account (run `quietwinners login` or set QUIETWINNERS_TOKEN). Local playbooks use the `local_pb_` prefix.",
+      );
+    }
+    return ports.remote.callTool("save_my_playbook", args);
+  }
+
+  if (!ports.privatePlaybooks || ports.privatePlaybooks.storage !== "local") {
+    throw new McpToolError("PRIVATE_PLAYBOOK_NOT_FOUND", { private_playbook_id: rawId });
+  }
+
+  const updated = await ports.privatePlaybooks.updatePrivatePlaybook({
+    privatePlaybookId: rawId,
+    expectedBaseVersion,
+    ...(typeof args.title === "string" ? { title: args.title.trim() } : {}),
+    ...(Array.isArray(args.tags) ? { tags: normalizePrivatePlaybookTags(args.tags.map(String)) } : {}),
+    ...(typeof args.summary === "string" ? { summary: args.summary.trim() } : {}),
+    ...(typeof args.body_markdown === "string" ? { bodyMarkdown: args.body_markdown } : {}),
+    ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
+    ...(hasRollback ? { rollbackToVersion: Number(args.rollback_to_version) } : {}),
+    source: "ai_via_mcp",
+    nowIso,
+  });
+
+  return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion);
 }
 
 async function buildLocalMatrixSnapshot(
@@ -2592,6 +3467,10 @@ export function createToolDispatcher(ports: CorePorts) {
         return handleSearchPlaybooks(ports, args);
       case "get_playbook":
         return handleGetPlaybook(ports, args);
+      case "get_my_playbooks":
+        return handleGetMyPlaybooks(ports, args);
+      case "save_my_playbook":
+        return handleSaveMyPlaybook(ports, args);
       case "get_my_projects":
         return handleGetMyProjects(ports, reg, args);
       case "save_my_project":

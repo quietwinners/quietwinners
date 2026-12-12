@@ -10,7 +10,7 @@ Search Quiet Winners growth playbooks matching a product pitch, stage, budget ti
 
 Use this tool when the user asks which growth tactics fit their product, wants alternatives to a channel they ruled out, or needs compact candidate playbooks before reading one in full with `get_playbook`. Pass `project_id` to match against a saved project, or pass `context_override` when live workspace context or what the user said in this turn is fresher than the saved snapshot.
 
-Returns compact summaries (`playbook_id`, `title`, `summary`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Full hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.
+Returns compact summaries (`playbook_id`, `title`, `summary`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Full hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). When `include_private` is true, also returns `private_playbooks` containing private playbook metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, and `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.
 
 ## Parameters
 
@@ -81,3 +81,7 @@ Optional product stage filter: `exploring`, `pre_launch`, `launched`, or `scalin
 ### budget_tier
 
 Optional budget tier filter: `bootstrapped`, `low`, `medium`, or `high`.
+
+### include_private
+
+When true, includes matching user private playbooks in `private_playbooks` using metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, and `updated_at`) for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` with `private_playbook_id` to read the full body. Defaults to false.

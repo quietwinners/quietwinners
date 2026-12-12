@@ -23,3 +23,11 @@ Plan id returned by `confirm_teardown_plan`. Pass it to every tool call made for
 ## project_id
 
 Optional project id returned by `get_my_projects` or `save_my_project` to scope the request to one project.
+
+## include_archived
+
+When true, include soft-archived items in the returned list. Defaults to false.
+
+## archived
+
+Set true to soft-archive an existing record, or false to restore an archived record. Soft-archiving preserves history and never hard-deletes data.

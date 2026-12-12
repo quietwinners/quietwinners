@@ -732,7 +732,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         assert.equal(authMcp.status, 200);
         const toolsJson = await authMcp.json();
-        assert.equal(toolsJson.result.tools.length, 23);
+        assert.equal(toolsJson.result.tools.length, 25);
 
         // Non-loopback Host header -> 403
         const badHostStatus = await new Promise((resolve, reject) => {

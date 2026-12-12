@@ -68,6 +68,7 @@ Present browser hands-on findings in words via a `probe_log` figure; never attac
 - `buy_teardown_report`: main agent only.
 - `request_hosted_teardown`: main agent only.
 - `save_my_project`: main agent only (requires user confirmation).
+- `save_my_playbook`: main agent only (requires user confirmation).
 - `update_watchlist`: main agent only.
 - `record_watch_feedback`: main agent only.
 - `query_site_data`: outside this teardown plan.

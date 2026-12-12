@@ -14,6 +14,7 @@ import type {
 import { errorOutcome, MCP_ERROR_CODES, okOutcome } from "@quietwinners/core";
 
 import type { RemoteTaskStore } from "../storage/sqlite.js";
+import { extractRemoteContractVersion } from "../versionCheck.js";
 
 export const AUTH_EXPIRED_MESSAGE =
   "Your token has expired or is no longer valid. Run quietwinners login or create a new token.";
@@ -42,6 +43,8 @@ export interface RemoteClientOptions {
   baseRetryDelayMs?: number;
   /** Maximum total wait time in ms when polling a slow remote task (default 120000, max 600000). */
   maxPollDurationMs?: number;
+  /** Optional non-blocking hook invoked when a remote `/mcp` response advertises a contract version. */
+  onRemoteContractVersion?: (version: string) => void;
 }
 
 export interface SlowToolCallOptions {
@@ -256,6 +259,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
   private readonly maxPollRetries: number;
   private readonly baseRetryDelayMs: number;
   private readonly maxPollDurationMs: number;
+  private readonly onRemoteContractVersion?: (version: string) => void;
 
   constructor(options: RemoteClientOptions) {
     this.apiUrl = options.apiUrl;
@@ -271,6 +275,22 @@ export class RemoteMcpClient implements RemoteToolsPort {
       Math.max(0, Math.floor(options.baseRetryDelayMs ?? 500)),
     );
     this.maxPollDurationMs = clampMaxWaitMs(options.maxPollDurationMs);
+    this.onRemoteContractVersion = options.onRemoteContractVersion;
+  }
+
+  private notifyRemoteContractVersion(
+    headers: { get(name: string): string | null } | null,
+    body: Record<string, unknown> | null,
+  ): void {
+    if (!this.onRemoteContractVersion) return;
+    try {
+      const version = extractRemoteContractVersion({ headers, body });
+      if (version) {
+        this.onRemoteContractVersion(version);
+      }
+    } catch {
+      // Version observation is strictly non-blocking.
+    }
   }
 
   isConnected(): boolean {
@@ -331,6 +351,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
       });
 
       if (res.status === 401) {
+        this.notifyRemoteContractVersion(res.headers, null);
         return errorOutcome(
           "SERVICE_UNAVAILABLE",
           { auth_error: "AUTH_EXPIRED", http_status: 401, transient: false },
@@ -394,6 +415,7 @@ export class RemoteMcpClient implements RemoteToolsPort {
       }
 
       const body = await tryReadJson(res);
+      this.notifyRemoteContractVersion(res.headers, body);
       if (!body) {
         return errorOutcome(
           "SERVICE_UNAVAILABLE",
@@ -808,6 +830,51 @@ export class RemoteMcpClient implements RemoteToolsPort {
         pollImmediately: true,
       },
     );
+  }
+
+  /**
+   * Performs a lightweight, non-blocking `initialize` handshake against the configured remote
+   * `/mcp` endpoint to read its advertised contract version (sends zero user data or domains).
+   */
+  async probeRemoteContractVersion(timeoutMs = 3_000): Promise<string | null> {
+    if (!this.isConnected()) return null;
+    const endpointCheck = validateEndpointUrl(this.apiUrl);
+    if (!endpointCheck.ok) return null;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(100, Math.min(10_000, timeoutMs)));
+    try {
+      const res = await this.fetchFn(this.apiUrl, {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json",
+          authorization: `Bearer ${this.token}`,
+          "mcp-protocol-version": "2025-11-25",
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: randomUUID(),
+          method: "initialize",
+          params: {
+            protocolVersion: "2025-11-25",
+            capabilities: {},
+            clientInfo: { name: "quietwinners-local", version: "0.1.0" },
+          },
+        }),
+      });
+      const body = await tryReadJson(res);
+      const version = extractRemoteContractVersion({ headers: res.headers, body });
+      if (version) {
+        this.notifyRemoteContractVersion(res.headers, body);
+      }
+      return version;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async verifyConnection(): Promise<

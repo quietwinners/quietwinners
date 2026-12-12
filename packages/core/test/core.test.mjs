@@ -22,6 +22,7 @@ import {
   decodeWatchCursor,
   defaultCapUnits,
   defaultProvidersConfig,
+  createToolDispatcher,
   defaultRegistry,
   doesMuteRuleMatch,
   encodeWatchCursor,
@@ -105,13 +106,13 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 23 tools", () => {
+  test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 25 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "1.4.0");
-    assert.equal(MCP_CONTRACT.tools.length, 23);
-    assert.equal(MCP_TOOL_NAMES.length, 23);
-    assert.equal(MCP_ERROR_CODES.length, 50);
+    assert.equal(MCP_CONTRACT.interfaceVersion, "1.5.0");
+    assert.equal(MCP_CONTRACT.tools.length, 25);
+    assert.equal(MCP_TOOL_NAMES.length, 25);
+    assert.equal(MCP_ERROR_CODES.length, 54);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
     assert.equal(reg.questions.get("pricing.plans")?.watchPricingBasis, "not_watchable");
@@ -1005,5 +1006,281 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
       }
     }
     assert.ok(visited.size >= 15, `expected to inspect >= 15 browser modules, got ${visited.size}`);
+  });
+});
+
+describe("contract 1.5.0 private playbooks and update_watchlist notices", () => {
+  test("validates 1.5.0 tool arguments, results, and browser-safe private playbook helpers", () => {
+    assert.equal(
+      validateToolArguments("get_my_playbooks", {
+        query: "seo",
+        tags: ["b2b", "seo"],
+        include_archived: false,
+        limit: 10,
+      }),
+      null,
+    );
+    assert.equal(
+      validateToolArguments("get_my_playbooks", {
+        private_playbook_id: "local_pb_free-tools",
+        include_revisions: true,
+      }),
+      null,
+    );
+    assert.ok(validateToolArguments("get_my_playbooks", { unknown: true }));
+
+    assert.equal(
+      validateToolArguments("save_my_playbook", {
+        title: "Comparison Pages",
+        tags: ["seo", "bofu"],
+        summary: "Capture switching intent.",
+        body_markdown: "# Comparison Pages\n\nBuild honest side-by-side pages.",
+        storage: "local",
+      }),
+      null,
+    );
+    assert.equal(
+      validateToolArguments("save_my_playbook", {
+        private_playbook_id: "local_pb_comparison-pages",
+        base_version: 3,
+        rollback_to_version: 1,
+      }),
+      null,
+    );
+    assert.equal(
+      validateToolArguments("search_playbooks", {
+        query: "calculators",
+        include_private: true,
+        limit: 5,
+      }),
+      null,
+    );
+
+    assert.equal(
+      validateToolResult("update_watchlist", {
+        storage: "hosted",
+        watch_id: "01950000-0000-7000-8000-000000000001",
+        target_type: "site",
+        site: "example.com",
+        watch_status: "active",
+        account_pinned: false,
+        project_ids: [],
+        watch_items: [],
+        estimated_monthly_credits: 0,
+        notices: [
+          {
+            code: "PARTIAL_ITEMS_STOPPED",
+            message: "Only the unlinked monitoring items were stopped.",
+          },
+        ],
+        versions: { registry: "1.5.0", interface: "1.5.0" },
+      }),
+      null,
+    );
+
+    assert.equal(
+      validateToolResult("search_playbooks", {
+        source: "local",
+        playbooks: [],
+        private_playbooks: [
+          {
+            private_playbook_id: "local_pb_notes",
+            storage: "local",
+            title: "My Notes",
+            tags: ["seo"],
+            summary: "Short summary.",
+            updated_at: "2026-12-12T08:00:00.000Z",
+          },
+        ],
+        versions: { registry: "1.5.0", interface: "1.5.0" },
+      }),
+      null,
+    );
+    assert.ok(
+      validateToolResult("search_playbooks", {
+        source: "local",
+        playbooks: [],
+        private_playbooks: [
+          {
+            private_playbook_id: "local_pb_notes",
+            storage: "local",
+            title: "My Notes",
+            tags: ["seo"],
+            summary: "Short summary.",
+            body_markdown: "MUST NOT LEAK",
+            updated_at: "2026-12-12T08:00:00.000Z",
+          },
+        ],
+        versions: { registry: "1.5.0", interface: "1.5.0" },
+      }),
+      "search_playbooks private_playbooks output schema must reject body_markdown",
+    );
+
+    // Browser-safe private playbook helpers
+    assert.equal(browserEntry.isLocalPrivatePlaybookId("local_pb_test"), true);
+    assert.equal(browserEntry.isLocalPrivatePlaybookId("01950000-0000-7000-8000-000000000001"), false);
+    assert.equal(browserEntry.isSafePrivatePlaybookId("local_pb_valid-1"), true);
+    assert.equal(browserEntry.isSafePrivatePlaybookId(" local_pb_padded"), false);
+    assert.equal(browserEntry.isSafePrivatePlaybookId("local_pb_../escape"), false);
+    assert.equal(browserEntry.slugifyPrivatePlaybookTitle("Free Calculators & Micro-Tools!"), "free-calculators-micro-tools");
+    assert.equal(browserEntry.utf8ByteLength("€".repeat(6000)), 18000);
+    assert.equal(
+      browserEntry.matchesPrivatePlaybookMetadata(
+        { title: "SEO Checklist", tags: ["Organic"], summary: "Technical audit guide." },
+        { query: "audit", tags: ["organic"] },
+      ),
+      true,
+    );
+    assert.equal(
+      browserEntry.matchesPrivatePlaybookMetadata(
+        { title: "SEO Checklist", tags: ["Organic"], summary: "Technical audit guide." },
+        { query: "secret-body-only-phrase" },
+      ),
+      false,
+    );
+  });
+
+  test("createToolDispatcher routes private playbooks cleanly and enforces limits, locks, and rollback validation", async () => {
+    const records = new Map();
+    const revisions = new Map();
+    let seq = 0;
+
+    const hostedStore = {
+      storage: "hosted",
+      async listPrivatePlaybooks(opts = {}) {
+        return [...records.values()]
+          .filter((r) => (opts.includeArchived ? true : !r.archived))
+          .filter((r) => browserEntry.matchesPrivatePlaybookMetadata(r, opts));
+      },
+      async getPrivatePlaybook(id, opts = {}) {
+        const rec = records.get(id);
+        if (!rec) return null;
+        return opts.includeRevisions ? { ...rec, revisions: [...(revisions.get(id) ?? [])].reverse() } : rec;
+      },
+      async createPrivatePlaybook(input) {
+        if ([...records.values()].filter((r) => !r.archived).length >= 1) {
+          return {
+            ok: false,
+            code: "PRIVATE_PLAYBOOK_LIMIT_REACHED",
+            maxPlaybooks: 1,
+            activePlaybooks: 1,
+            plansUrl: "https://quietwinners.com/plans",
+          };
+        }
+        const id = `01950000-0000-7000-8000-00000000000${++seq}`;
+        const rec = {
+          privatePlaybookId: id,
+          storage: "hosted",
+          title: input.title,
+          tags: input.tags,
+          summary: input.summary ?? input.title,
+          bodyMarkdown: input.bodyMarkdown,
+          baseVersion: 1,
+          archived: false,
+          importKey: input.importKey ?? null,
+          location: null,
+          updatedAt: input.nowIso,
+        };
+        records.set(id, rec);
+        revisions.set(id, [{ version: 1, title: rec.title, tags: rec.tags, summary: rec.summary, bodyMarkdown: rec.bodyMarkdown, source: input.source, createdAt: input.nowIso }]);
+        return { ok: true, created: true, playbook: rec, rolledBackFromVersion: null };
+      },
+      async updatePrivatePlaybook(input) {
+        const rec = records.get(input.privatePlaybookId);
+        if (!rec) return { ok: false, code: "PRIVATE_PLAYBOOK_NOT_FOUND" };
+        if (rec.baseVersion !== input.expectedBaseVersion) {
+          return {
+            ok: false,
+            code: "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+            currentVersion: rec.baseVersion,
+            updatedAt: rec.updatedAt,
+          };
+        }
+        const nextVersion = rec.baseVersion + 1;
+        const updated = {
+          ...rec,
+          title: input.title ?? rec.title,
+          bodyMarkdown: input.bodyMarkdown ?? rec.bodyMarkdown,
+          archived: input.archived ?? rec.archived,
+          baseVersion: nextVersion,
+          updatedAt: input.nowIso,
+        };
+        records.set(rec.privatePlaybookId, updated);
+        revisions.get(rec.privatePlaybookId).push({
+          version: nextVersion,
+          title: updated.title,
+          tags: updated.tags,
+          summary: updated.summary,
+          bodyMarkdown: updated.bodyMarkdown,
+          source: input.source,
+          createdAt: input.nowIso,
+        });
+        return { ok: true, created: false, playbook: updated, rolledBackFromVersion: input.rollbackToVersion ?? null };
+      },
+    };
+
+    const dummy = () => {
+      throw new Error("unused port");
+    };
+    const dispatch = createToolDispatcher({
+      registry: reg,
+      siteResearch: { getFindings: dummy },
+      quoteVerifier: { verifyQuotes: dummy },
+      dataFetcher: { precheck: dummy, collectAuto: dummy, queryOnDemand: dummy },
+      judgmentRunner: { runJudgment: dummy },
+      billing: {
+        priceList: dummy,
+        balanceUnits: dummy,
+        reserve: dummy,
+        charge: dummy,
+        release: dummy,
+        issuePlanToken: dummy,
+        verifyPlanToken: dummy,
+        issueCapCode: dummy,
+        verifyCapCode: dummy,
+      },
+      clock: { now: () => new Date("2026-12-12T09:00:00.000Z") },
+      privatePlaybooks: hostedStore,
+    });
+
+    const created = await dispatch("save_my_playbook", {
+      title: "Hosted Playbook",
+      tags: ["seo"],
+      body_markdown: "# Hosted\n\nBody text.",
+    });
+    assert.equal(created.type, "ok");
+    assert.equal(created.value.storage, "hosted");
+    assert.equal(created.value.created, true);
+
+    // Second create hits PRIVATE_PLAYBOOK_LIMIT_REACHED.
+    await assert.rejects(
+      () =>
+        dispatch("save_my_playbook", {
+          title: "Over Limit",
+          body_markdown: "# Over\n\nBody.",
+        }),
+      (err) => err.code === "PRIVATE_PLAYBOOK_LIMIT_REACHED" && err.data.max_playbooks === 1,
+    );
+
+    // Rejects combining rollback_to_version with direct edits.
+    await assert.rejects(
+      () =>
+        dispatch("save_my_playbook", {
+          private_playbook_id: created.value.private_playbook_id,
+          base_version: 1,
+          rollback_to_version: 1,
+          title: "Disallowed combination",
+        }),
+      (err) => err.code === "INVALID_ARGUMENTS",
+    );
+
+    // Rejects local_pb_ on hosted-only store.
+    await assert.rejects(
+      () =>
+        dispatch("get_my_playbooks", {
+          private_playbook_id: "local_pb_not-hosted",
+        }),
+      (err) => err.code === "PRIVATE_PLAYBOOK_NOT_FOUND",
+    );
   });
 });

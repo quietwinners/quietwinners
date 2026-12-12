@@ -1,0 +1,1171 @@
+// Tests for local Markdown private playbooks, hybrid prefix routing, partial watch stop notices,
+// and non-blocking contract version update notices.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+
+import { handleMcpMessage, MCP_CONTRACT, validateToolResult } from "@quietwinners/core";
+import {
+  compareSemver,
+  ContractVersionNotifier,
+  createLocalRuntime,
+  extractRemoteContractVersion,
+  isNewerSemver,
+  isUpdateCheckDisabled,
+  RemoteMcpClient,
+  UPDATE_CHECK_DISABLE_ENV,
+} from "../dist/index.js";
+
+function makeTempDir(prefix) {
+  return mkdtempSync(join(tmpdir(), prefix));
+}
+
+async function callChecked(dispatch, toolName, args, seqRef) {
+  const reply = await handleMcpMessage(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: ++seqRef.n,
+      method: "tools/call",
+      params: { name: toolName, arguments: args },
+    }),
+    dispatch,
+  );
+  assert.equal(reply.status, 200);
+  assert.equal(
+    reply.body.result.isError,
+    undefined,
+    `Unexpected tool error on ${toolName}: ${JSON.stringify(reply.body.result)}`,
+  );
+  const structured = reply.body.result.structuredContent;
+  const schemaProblems = validateToolResult(toolName, structured);
+  assert.equal(
+    schemaProblems,
+    null,
+    `Output schema violation for ${toolName}: ${JSON.stringify(schemaProblems)}`,
+  );
+  return structured;
+}
+
+async function callExpectError(dispatch, toolName, args, expectedCode, seqRef) {
+  const reply = await handleMcpMessage(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: ++seqRef.n,
+      method: "tools/call",
+      params: { name: toolName, arguments: args },
+    }),
+    dispatch,
+  );
+  assert.equal(reply.status, 200);
+  assert.equal(reply.body.result.isError, true, `Expected error ${expectedCode} on ${toolName}`);
+  const parsed = JSON.parse(reply.body.result.content[0].text);
+  assert.equal(parsed.error.code, expectedCode);
+  return parsed.error;
+}
+
+describe("Local Markdown private playbooks CRUD, optimistic locks, 5-revision rollback, and archive", () => {
+  it("supports create, frontmatter round-trip, metadata-only list, optimistic lock conflicts, 5-revision retention, rollback, archive, and 16 KB byte limit", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-local-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    let tick = 0;
+    const baseMs = Date.parse("2026-12-12T08:00:00.000Z");
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date(baseMs + ++tick * 1000),
+    });
+    const seq = { n: 0 };
+
+    try {
+      // 1. Create a local playbook with YAML-sensitive characters in title/summary/tags.
+      const created = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          title: 'Programmatic SEO: "Free" Calculators [2026]',
+          tags: ["SEO", "free-tools", "b2b:growth"],
+          summary: 'Build fast single-purpose tools: capture "high-intent" searchers.',
+          body_markdown: "# Calculator Playbook\n\nSecretBodyTokenV1: ship one focused formula per page.",
+        },
+        seq,
+      );
+      assert.equal(created.storage, "local");
+      assert.equal(created.created, true);
+      assert.match(created.private_playbook_id, /^local_pb_programmatic-seo-free-calculators-2026$/);
+      assert.equal(created.base_version, 1);
+      assert.equal(created.archived, false);
+      assert.equal(created.location, "programmatic-seo-free-calculators-2026.md");
+      assert.equal(created.rolled_back_from_version, null);
+
+      const pbId = created.private_playbook_id;
+
+      // Verify frontmatter file exists and carries stable private_playbook_id.
+      const rawFile = readFileSync(join(playbooksDir, created.location), "utf8");
+      assert.match(rawFile, /^---\nprivate_playbook_id: local_pb_programmatic-seo-free-calculators-2026\n/);
+
+      // 2. List returns metadata only (no body_markdown) and filters strictly on metadata.
+      const listed = await callChecked(rt.dispatch, "get_my_playbooks", {}, seq);
+      assert.equal(listed.storage, "local");
+      assert.equal(listed.playbook, null);
+      assert.equal(listed.playbooks.length, 1);
+      assert.equal(listed.playbooks[0].private_playbook_id, pbId);
+      assert.equal(listed.playbooks[0].title, 'Programmatic SEO: "Free" Calculators [2026]');
+      assert.deepEqual(listed.playbooks[0].tags, ["SEO", "free-tools", "b2b:growth"]);
+      assert.equal("body_markdown" in listed.playbooks[0], false);
+
+      // Query matching a body-only token must NOT match in metadata-only list or search_playbooks(include_private).
+      const bodyOnlyList = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { query: "SecretBodyTokenV1" },
+        seq,
+      );
+      assert.equal(bodyOnlyList.playbooks.length, 0);
+
+      const tagFiltered = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { tags: ["seo", "B2B:GROWTH"] },
+        seq,
+      );
+      assert.equal(tagFiltered.playbooks.length, 1);
+
+      const searchPrivate = await callChecked(
+        rt.dispatch,
+        "search_playbooks",
+        { query: "calculators", include_private: true },
+        seq,
+      );
+      assert.equal(searchPrivate.private_playbooks.length, 1);
+      assert.equal(searchPrivate.private_playbooks[0].private_playbook_id, pbId);
+      assert.equal(searchPrivate.private_playbooks[0].storage, "local");
+      assert.equal("body_markdown" in searchPrivate.private_playbooks[0], false);
+
+      const searchBodyLeak = await callChecked(
+        rt.dispatch,
+        "search_playbooks",
+        { query: "SecretBodyTokenV1", include_private: true },
+        seq,
+      );
+      assert.equal(searchBodyLeak.private_playbooks.length, 0);
+
+      // 3. Read full body + revisions via get_my_playbooks(private_playbook_id).
+      const fetched1 = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: pbId, include_revisions: true },
+        seq,
+      );
+      assert.equal(fetched1.playbook.private_playbook_id, pbId);
+      assert.match(fetched1.playbook.body_markdown, /SecretBodyTokenV1/);
+      assert.equal(fetched1.playbook.revisions.length, 1);
+      assert.equal(fetched1.playbook.revisions[0].version, 1);
+
+      // 4. Stale base_version triggers PRIVATE_PLAYBOOK_VERSION_CONFLICT.
+      const v2 = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: pbId,
+          base_version: 1,
+          body_markdown: "# Calculator Playbook\n\nVersion 2 body content.",
+        },
+        seq,
+      );
+      assert.equal(v2.base_version, 2);
+
+      const conflict = await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: pbId,
+          base_version: 1,
+          body_markdown: "# Stale overwrite attempt",
+        },
+        "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+        seq,
+      );
+      assert.equal(conflict.data.expected_version, 1);
+      assert.equal(conflict.data.current_version, 2);
+      assert.ok(conflict.next.some((step) => step.hint === "INSPECT_PRIVATE_PLAYBOOKS"));
+
+      // 5. Retain only the 5 most recent revisions (push to v6 -> v1 pruned, v2..v6 retained).
+      for (let current = 2; current < 6; current += 1) {
+        const res = await callChecked(
+          rt.dispatch,
+          "save_my_playbook",
+          {
+            private_playbook_id: pbId,
+            base_version: current,
+            body_markdown: `# Calculator Playbook\n\nVersion ${current + 1} body content.`,
+          },
+          seq,
+        );
+        assert.equal(res.base_version, current + 1);
+      }
+
+      const fetched6 = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: pbId, include_revisions: true },
+        seq,
+      );
+      assert.deepEqual(
+        fetched6.playbook.revisions.map((r) => r.version),
+        [6, 5, 4, 3, 2],
+      );
+
+      // Attempting rollback to pruned v1 returns PRIVATE_PLAYBOOK_REVISION_NOT_FOUND.
+      const revMissing = await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: pbId,
+          base_version: 6,
+          rollback_to_version: 1,
+        },
+        "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND",
+        seq,
+      );
+      assert.equal(revMissing.data.requested_version, 1);
+      assert.deepEqual(revMissing.data.available_versions, [6, 5, 4, 3, 2]);
+
+      // Rollback to v2 succeeds, bumps base_version to 7, and restores v2 body.
+      const rolled = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: pbId,
+          base_version: 6,
+          rollback_to_version: 2,
+        },
+        seq,
+      );
+      assert.equal(rolled.base_version, 7);
+      assert.equal(rolled.rolled_back_from_version, 2);
+
+      const afterRollback = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: pbId, include_revisions: true },
+        seq,
+      );
+      assert.match(afterRollback.playbook.body_markdown, /Version 2 body content/);
+      assert.deepEqual(
+        afterRollback.playbook.revisions.map((r) => r.version),
+        [7, 6, 5, 4, 3],
+      );
+
+      // 6. Soft-archive and restore.
+      const archived = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: pbId,
+          base_version: 7,
+          archived: true,
+        },
+        seq,
+      );
+      assert.equal(archived.archived, true);
+      assert.equal(archived.base_version, 8);
+
+      assert.equal((await callChecked(rt.dispatch, "get_my_playbooks", {}, seq)).playbooks.length, 0);
+      assert.equal(
+        (await callChecked(rt.dispatch, "get_my_playbooks", { include_archived: true }, seq)).playbooks.length,
+        1,
+      );
+      assert.equal(
+        (await callChecked(rt.dispatch, "search_playbooks", { include_private: true }, seq)).private_playbooks.length,
+        0,
+      );
+
+      // Editing while archived is rejected until restored.
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: pbId,
+          base_version: 8,
+          title: "Cannot edit archived",
+        },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+
+      const restored = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: pbId,
+          base_version: 8,
+          archived: false,
+        },
+        seq,
+      );
+      assert.equal(restored.archived, false);
+      assert.equal(restored.base_version, 9);
+
+      // 7. 16 KB UTF-8 body size limit enforced (including multi-byte UTF-8 under 16,384 chars!).
+      const multiByteOver16Kb = "€".repeat(6000); // 6,000 chars but 18,000 UTF-8 bytes
+      assert.ok(multiByteOver16Kb.length < 16384);
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          title: "Oversized Multi-Byte",
+          body_markdown: multiByteOver16Kb,
+        },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+
+      // 8. Legacy hand-authored .md without private_playbook_id gets stable local_pb_ id and seeds v1 before first update.
+      writeFileSync(
+        join(playbooksDir, "legacy-notes.md"),
+        `---
+title: Legacy Growth Notes
+growth_engine: seo
+stages: [launched]
+---
+
+Original legacy paragraph body.
+`,
+        "utf8",
+      );
+      const legacyRead = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_legacy-notes", include_revisions: true },
+        seq,
+      );
+      assert.equal(legacyRead.playbook.base_version, 1);
+      assert.equal(legacyRead.playbook.revisions.length, 1);
+
+      const legacyUpdated = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: "local_pb_legacy-notes",
+          base_version: 1,
+          body_markdown: "Updated legacy body.",
+        },
+        seq,
+      );
+      assert.equal(legacyUpdated.base_version, 2);
+
+      // Rollback to v1 restores original legacy body.
+      const legacyRollback = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: "local_pb_legacy-notes",
+          base_version: 2,
+          rollback_to_version: 1,
+        },
+        seq,
+      );
+      assert.equal(legacyRollback.base_version, 3);
+      const legacyAfter = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_legacy-notes" },
+        seq,
+      );
+      assert.match(legacyAfter.playbook.body_markdown, /Original legacy paragraph body/);
+
+      // 9. Symlink escape is ignored and never readable/writable.
+      const outside = join(tmpDir, "outside-secret.md");
+      writeFileSync(outside, "# Outside secret\n", "utf8");
+      symlinkSync(outside, join(playbooksDir, "escaped.md"));
+      await callExpectError(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_escaped" },
+        "PRIVATE_PLAYBOOK_NOT_FOUND",
+        seq,
+      );
+
+      // 10. Idempotent import_key updates in place on local create.
+      const imp1 = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          title: "Imported Playbook",
+          body_markdown: "First import version.",
+          import_key: "source_key_1",
+        },
+        seq,
+      );
+      assert.equal(imp1.created, true);
+      const imp2 = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          title: "Imported Playbook Updated",
+          body_markdown: "Second import version.",
+          import_key: "source_key_1",
+        },
+        seq,
+      );
+      assert.equal(imp2.created, false);
+      assert.equal(imp2.private_playbook_id, imp1.private_playbook_id);
+      assert.equal(imp2.base_version, 2);
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Hybrid mode private playbooks merging and strict ID-prefix routing", () => {
+  it("merges lists across local and cloud with pagination, strips leaked bodies in search_playbooks, and strictly prevents cross-writes", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-hybrid-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    const remoteCalls = [];
+    const cloudRecords = new Map([
+      [
+        "01950000-0000-7000-8000-000000000001",
+        {
+          private_playbook_id: "01950000-0000-7000-8000-000000000001",
+          storage: "hosted",
+          title: "Cloud SEO Playbook A",
+          tags: ["seo", "cloud"],
+          summary: "Hosted cloud playbook A summary.",
+          body_markdown: "CONFIDENTIAL_CLOUD_BODY_A",
+          base_version: 2,
+          archived: false,
+          import_key: null,
+          location: null,
+          updated_at: "2026-12-12T10:05:00.000Z",
+        },
+      ],
+      [
+        "01950000-0000-7000-8000-000000000002",
+        {
+          private_playbook_id: "01950000-0000-7000-8000-000000000002",
+          storage: "hosted",
+          title: "Cloud Referral Playbook B",
+          tags: ["referral"],
+          summary: "Hosted cloud playbook B summary.",
+          body_markdown: "CONFIDENTIAL_CLOUD_BODY_B",
+          base_version: 1,
+          archived: false,
+          import_key: null,
+          location: null,
+          updated_at: "2026-12-12T10:03:00.000Z",
+        },
+      ],
+      [
+        "01950000-0000-7000-8000-000000000003",
+        {
+          private_playbook_id: "01950000-0000-7000-8000-000000000003",
+          storage: "hosted",
+          title: "Cloud Content Playbook C",
+          tags: ["seo"],
+          summary: "Hosted cloud playbook C summary.",
+          body_markdown: "CONFIDENTIAL_CLOUD_BODY_C",
+          base_version: 1,
+          archived: false,
+          import_key: null,
+          location: null,
+          updated_at: "2026-12-12T10:01:00.000Z",
+        },
+      ],
+    ]);
+
+    // Seed two local Markdown playbooks interleaved by updated_at with the cloud ones.
+    writeFileSync(
+      join(playbooksDir, "local-one.md"),
+      `---
+private_playbook_id: local_pb_local-one
+title: "Local SEO Playbook One"
+summary: "Local private SEO checklist."
+tags:
+  - "seo"
+  - "local"
+base_version: 1
+archived: false
+updated_at: "2026-12-12T10:04:00.000Z"
+---
+
+CONFIDENTIAL_LOCAL_BODY_ONE
+`,
+      "utf8",
+    );
+    writeFileSync(
+      join(playbooksDir, "local-two.md"),
+      `---
+private_playbook_id: local_pb_local-two
+title: "Local Launch Playbook Two"
+summary: "Local launch distribution playbook."
+tags:
+  - "launch"
+base_version: 1
+archived: false
+updated_at: "2026-12-12T10:02:00.000Z"
+---
+
+CONFIDENTIAL_LOCAL_BODY_TWO
+`,
+      "utf8",
+    );
+
+    const mockFetch = async (_url, init) => {
+      const rpc = JSON.parse(String(init?.body ?? "{}"));
+      const name = rpc.params?.name;
+      const args = rpc.params?.arguments ?? {};
+      remoteCalls.push({ name, args });
+
+      if (name === "get_my_playbooks") {
+        if (args.private_playbook_id) {
+          const rec = cloudRecords.get(args.private_playbook_id);
+          if (!rec) {
+            return new Response(
+              JSON.stringify({
+                jsonrpc: "2.0",
+                id: rpc.id,
+                result: {
+                  isError: true,
+                  content: [
+                    {
+                      type: "text",
+                      text: JSON.stringify({
+                        error: {
+                          code: "PRIVATE_PLAYBOOK_NOT_FOUND",
+                          retryable: false,
+                          message: "Not found",
+                          data: { private_playbook_id: args.private_playbook_id },
+                        },
+                      }),
+                    },
+                  ],
+                },
+              }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            );
+          }
+          return new Response(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: rpc.id,
+              result: {
+                structuredContent: {
+                  storage: "hosted",
+                  playbooks: [{ ...rec, body_markdown: undefined }],
+                  playbook: rec,
+                  next_cursor: null,
+                  versions: { registry: "1.5.0", interface: "1.5.0" },
+                },
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const allCloud = [...cloudRecords.values()].sort((a, b) =>
+          b.updated_at.localeCompare(a.updated_at),
+        );
+        const start = args.cursor ? Number(args.cursor.replace("c_", "")) : 0;
+        const pageLimit = typeof args.limit === "number" ? args.limit : 20;
+        const slice = allCloud.slice(start, start + pageLimit).map(({ body_markdown: _b, ...meta }) => meta);
+        const nextCursor = start + slice.length < allCloud.length ? `c_${start + slice.length}` : null;
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: rpc.id,
+            result: {
+              structuredContent: {
+                storage: "hosted",
+                playbooks: slice,
+                playbook: null,
+                next_cursor: nextCursor,
+                limits: { max_playbooks: 20, active_playbooks: allCloud.length, max_body_bytes: 16384 },
+                versions: { registry: "1.5.0", interface: "1.5.0" },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      if (name === "save_my_playbook") {
+        if (!args.private_playbook_id) {
+          const newId = "01950000-0000-7000-8000-000000000099";
+          const created = {
+            private_playbook_id: newId,
+            storage: "hosted",
+            title: args.title,
+            tags: args.tags ?? [],
+            summary: args.summary ?? args.title,
+            body_markdown: args.body_markdown,
+            base_version: 1,
+            archived: false,
+            import_key: args.import_key ?? null,
+            location: null,
+            updated_at: "2026-12-12T10:10:00.000Z",
+          };
+          cloudRecords.set(newId, created);
+          const { body_markdown: _b, ...out } = created;
+          return new Response(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: rpc.id,
+              result: {
+                structuredContent: {
+                  ...out,
+                  created: true,
+                  rolled_back_from_version: null,
+                  versions: { registry: "1.5.0", interface: "1.5.0" },
+                },
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+
+        const existing = cloudRecords.get(args.private_playbook_id);
+        const updated = {
+          ...existing,
+          title: args.title ?? existing.title,
+          base_version: existing.base_version + 1,
+          updated_at: "2026-12-12T10:11:00.000Z",
+        };
+        cloudRecords.set(args.private_playbook_id, updated);
+        const { body_markdown: _b, ...out } = updated;
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: rpc.id,
+            result: {
+              structuredContent: {
+                ...out,
+                created: false,
+                rolled_back_from_version: args.rollback_to_version ?? null,
+                versions: { registry: "1.5.0", interface: "1.5.0" },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      if (name === "search_playbooks") {
+        // Deliberately include an extra body_markdown field on remote response to verify sanitizer strips it.
+        const remotePrivate = args.include_private
+          ? [
+              {
+                private_playbook_id: "01950000-0000-7000-8000-000000000001",
+                storage: "hosted",
+                title: "Cloud SEO Playbook A",
+                tags: ["seo", "cloud"],
+                summary: "Hosted cloud playbook A summary.",
+                body_markdown: "SHOULD_BE_STRIPPED",
+                updated_at: "2026-12-12T10:05:00.000Z",
+              },
+            ]
+          : undefined;
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: rpc.id,
+            result: {
+              structuredContent: {
+                as_of_month: "2026-11",
+                source: "hosted",
+                playbooks: [
+                  {
+                    playbook_id: "pb_public_seo",
+                    title: "Public SEO Playbook",
+                    summary: "Public growth guide.",
+                    requires_membership: false,
+                  },
+                ],
+                ...(remotePrivate ? { private_playbooks: remotePrivate } : {}),
+                versions: { registry: "1.5.0", interface: "1.5.0" },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+
+      throw new Error(`Unexpected mock remote tool: ${name}`);
+    };
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: "qwpat_hybrid_test",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      remoteFetchImpl: mockFetch,
+      now: () => new Date("2026-12-12T10:15:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      // 1. Paginated hybrid list merges all 3 cloud + 2 local playbooks in exact descending updated_at order.
+      const collected = [];
+      let cursor = undefined;
+      for (let pageIdx = 0; pageIdx < 5; pageIdx += 1) {
+        const res = await callChecked(
+          rt.dispatch,
+          "get_my_playbooks",
+          { limit: 2, ...(cursor ? { cursor } : {}) },
+          seq,
+        );
+        assert.equal(res.storage, "hybrid");
+        assert.equal(res.limits.max_playbooks, 20);
+        for (const item of res.playbooks) {
+          assert.equal("body_markdown" in item, false);
+          collected.push(item);
+        }
+        if (!res.next_cursor) break;
+        cursor = res.next_cursor;
+      }
+      assert.deepEqual(
+        collected.map((p) => p.private_playbook_id),
+        [
+          "01950000-0000-7000-8000-000000000001",
+          "local_pb_local-one",
+          "01950000-0000-7000-8000-000000000002",
+          "local_pb_local-two",
+          "01950000-0000-7000-8000-000000000003",
+        ],
+      );
+      assert.deepEqual(
+        collected.map((p) => p.storage),
+        ["hosted", "local", "hosted", "local", "hosted"],
+      );
+
+      // 2. Strict ID-prefix routing on read: local_pb_* NEVER hits remote; UUID hits ONLY remote.
+      const callsBeforeLocalRead = remoteCalls.length;
+      const localRead = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_local-one" },
+        seq,
+      );
+      assert.equal(remoteCalls.length, callsBeforeLocalRead, "local_pb_ read must never call remote");
+      assert.equal(localRead.storage, "local");
+      assert.match(localRead.playbook.body_markdown, /CONFIDENTIAL_LOCAL_BODY_ONE/);
+
+      const cloudRead = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "01950000-0000-7000-8000-000000000001" },
+        seq,
+      );
+      assert.equal(remoteCalls.length, callsBeforeLocalRead + 1);
+      assert.equal(cloudRead.storage, "hosted");
+      assert.match(cloudRead.playbook.body_markdown, /CONFIDENTIAL_CLOUD_BODY_A/);
+
+      // 3. Strict ID-prefix routing on writes: zero cross-writes!
+      const filesBeforeCloudWrite = readdirSync(playbooksDir).sort();
+      const callsBeforeLocalWrite = remoteCalls.length;
+
+      // Update local_pb_ -> local disk only, ZERO remote calls!
+      const localUpdated = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: "local_pb_local-one",
+          base_version: 1,
+          title: "Local SEO Playbook One (Edited)",
+        },
+        seq,
+      );
+      assert.equal(remoteCalls.length, callsBeforeLocalWrite, "local_pb_ write must never call remote");
+      assert.equal(localUpdated.storage, "local");
+      assert.equal(localUpdated.base_version, 2);
+
+      // Update cloud UUID -> remote only, ZERO local files added or changed!
+      const cloudUpdated = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: "01950000-0000-7000-8000-000000000001",
+          base_version: 2,
+          title: "Cloud SEO Playbook A (Edited)",
+        },
+        seq,
+      );
+      assert.equal(remoteCalls.length, callsBeforeLocalWrite + 1);
+      assert.equal(cloudUpdated.storage, "hosted");
+      assert.equal(cloudUpdated.base_version, 3);
+      assert.deepEqual(
+        readdirSync(playbooksDir).filter((f) => !f.startsWith(".")).sort(),
+        filesBeforeCloudWrite.filter((f) => !f.startsWith(".")).sort(),
+      );
+
+      // Cross-storage attempts rejected with zero side effects.
+      const callsBeforeCross = remoteCalls.length;
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: "local_pb_local-one",
+          storage: "hosted",
+          base_version: 2,
+          title: "Cross-write local to hosted",
+        },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: "01950000-0000-7000-8000-000000000001",
+          storage: "local",
+          base_version: 3,
+          title: "Cross-write hosted to local",
+        },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: " local_pb_local-one",
+          base_version: 2,
+          title: "Whitespace bypass attempt",
+        },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+      assert.equal(remoteCalls.length, callsBeforeCross);
+
+      // Explicit storage: "local" create in hybrid mode stays local; omitted storage creates in cloud.
+      const createdLocal = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          storage: "local",
+          title: "Pure Local Playbook",
+          body_markdown: "Stays on disk only.",
+        },
+        seq,
+      );
+      assert.equal(remoteCalls.length, callsBeforeCross);
+      assert.equal(createdLocal.storage, "local");
+      assert.match(createdLocal.private_playbook_id, /^local_pb_/);
+
+      const createdCloud = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          title: "Imported To Cloud",
+          body_markdown: "Stored in hosted account.",
+          import_key: "local_pb_local-one",
+        },
+        seq,
+      );
+      assert.equal(remoteCalls.length, callsBeforeCross + 1);
+      assert.equal(createdCloud.storage, "hosted");
+      assert.equal(createdCloud.import_key, "local_pb_local-one");
+
+      // 4. search_playbooks(include_private: true) merges hosted + local metadata only, zero body leakage.
+      const searchBeforeCount = remoteCalls.length;
+      const hybridSearch = await callChecked(
+        rt.dispatch,
+        "search_playbooks",
+        { query: "SEO", include_private: true },
+        seq,
+      );
+      assert.equal(remoteCalls.length, searchBeforeCount + 1);
+      // Verify remote request never received any local playbook body or metadata.
+      const sentPayload = JSON.stringify(remoteCalls[remoteCalls.length - 1]);
+      assert.ok(!sentPayload.includes("CONFIDENTIAL_LOCAL_BODY_ONE"));
+      assert.ok(!sentPayload.includes("local_pb_local-one"));
+
+      assert.equal(hybridSearch.source, "hosted");
+      assert.equal(hybridSearch.playbooks.length, 1);
+      assert.equal(hybridSearch.private_playbooks.length, 2);
+      const hitIds = hybridSearch.private_playbooks.map((h) => h.private_playbook_id);
+      assert.ok(hitIds.includes("01950000-0000-7000-8000-000000000001"));
+      assert.ok(hitIds.includes("local_pb_local-one"));
+      for (const hit of hybridSearch.private_playbooks) {
+        assert.equal("body_markdown" in hit, false, "body_markdown must never appear in search_playbooks");
+        assert.deepEqual(
+          Object.keys(hit).sort(),
+          ["private_playbook_id", "storage", "summary", "tags", "title", "updated_at"],
+        );
+      }
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("update_watchlist PARTIAL_ITEMS_STOPPED notice on item-level unlink stop", () => {
+  it("emits PARTIAL_ITEMS_STOPPED when on_last_unlink stop leaves an account-pinned item active", async () => {
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      token: null,
+      now: () => new Date("2026-12-12T08:00:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      const proj = await callChecked(
+        rt.dispatch,
+        "save_my_project",
+        { name: "Watch Notice Test" },
+        seq,
+      );
+
+      // Watch has two items: one account-pinned (pricing) and one project-only (traffic.visits).
+      await callChecked(
+        rt.dispatch,
+        "update_watchlist",
+        {
+          action: "upsert",
+          site: "partial.example",
+          link_project_ids: [proj.project_id],
+          items: [
+            { item_kind: "page_check", question: "pricing", frequency: "weekly", account_pinned: true },
+            { item_kind: "question", question: "traffic.visits", frequency: "monthly", account_pinned: false },
+          ],
+        },
+        seq,
+      );
+
+      // Unlinking last project with on_last_unlink: "stop" stops only the non-pinned item and keeps site active.
+      const partial = await callChecked(
+        rt.dispatch,
+        "update_watchlist",
+        {
+          action: "upsert",
+          site: "partial.example",
+          unlink_project_ids: [proj.project_id],
+          on_last_unlink: "stop",
+        },
+        seq,
+      );
+      assert.equal(partial.watch_status, "active");
+      const pricingItem = partial.watch_items.find((i) => i.question === "pricing");
+      const trafficItem = partial.watch_items.find((i) => i.question === "traffic.visits");
+      assert.equal(pricingItem.status, "active");
+      assert.equal(trafficItem.status, "stopped");
+      assert.ok(
+        Array.isArray(partial.notices) &&
+          partial.notices.some((n) => n.code === "PARTIAL_ITEMS_STOPPED"),
+        `Expected PARTIAL_ITEMS_STOPPED notice, got: ${JSON.stringify(partial.notices)}`,
+      );
+    } finally {
+      rt.close();
+    }
+  });
+});
+
+describe("Non-blocking contract version update notice", () => {
+  it("compares SemVer 2.0.0 cleanly and extracts versions from headers, envelope, and initialize responses", () => {
+    assert.equal(compareSemver("1.6.0", "1.5.0"), 1);
+    assert.equal(compareSemver("1.5.1", "1.5.0"), 1);
+    assert.equal(compareSemver("1.5.0", "1.5.0"), 0);
+    assert.equal(compareSemver("1.4.0", "1.5.0"), -1);
+    assert.equal(compareSemver("1.5.0", "1.5.0-beta.1"), 1);
+    assert.equal(compareSemver("not-a-semver", "1.5.0"), null);
+    assert.equal(isNewerSemver("1.6.0", "1.5.0"), true);
+    assert.equal(isNewerSemver("1.5.0", "1.5.0"), false);
+    assert.equal(isNewerSemver("1.4.9", "1.5.0"), false);
+
+    assert.equal(
+      extractRemoteContractVersion({
+        headers: new Headers({ "x-quietwinners-contract-version": "1.6.0" }),
+      }),
+      "1.6.0",
+    );
+    assert.equal(
+      extractRemoteContractVersion({
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: { serverInfo: { name: "quietwinners", version: "1.7.0" } },
+        },
+      }),
+      "1.7.0",
+    );
+    assert.equal(
+      extractRemoteContractVersion({
+        body: {
+          jsonrpc: "2.0",
+          id: 1,
+          result: {
+            structuredContent: {
+              versions: { interface: "1.6.2", registry: "1.6.2" },
+            },
+          },
+        },
+      }),
+      "1.6.2",
+    );
+    assert.equal(isUpdateCheckDisabled({ [UPDATE_CHECK_DISABLE_ENV]: "1" }), true);
+    assert.equal(isUpdateCheckDisabled({ [UPDATE_CHECK_DISABLE_ENV]: "true" }), true);
+    assert.equal(isUpdateCheckDisabled({}), false);
+  });
+
+  it("emits a gentle one-time notice when remote /mcp advertises a newer contract version, stays silent on same/older, env opt-out, or pure local mode", async () => {
+    // 1. Newer remote version via /mcp response emits strictly once across multiple calls.
+    const noticesNewer = [];
+    let callCount = 0;
+    const rtNewer = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "qwpat_ver_test",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      env: {},
+      onUpdateNotice: (n) => noticesNewer.push(n),
+      remoteFetchImpl: async () => {
+        callCount += 1;
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: callCount,
+            result: {
+              structuredContent: {
+                balance_credits: 100,
+                tier: "pro",
+                versions: { interface: "1.6.0", registry: "1.6.0" },
+              },
+            },
+          }),
+          {
+            status: 200,
+            headers: {
+              "content-type": "application/json",
+              "x-quietwinners-contract-version": "1.6.0",
+            },
+          },
+        );
+      },
+    });
+    try {
+      await rtNewer.dispatch("get_account_credits", {});
+      await rtNewer.dispatch("get_account_credits", {});
+      assert.equal(callCount, 2);
+      assert.equal(noticesNewer.length, 1, "Update notice must fire at most once per session");
+      assert.equal(noticesNewer[0].updateAvailable, true);
+      assert.equal(noticesNewer[0].localVersion, MCP_CONTRACT.interfaceVersion);
+      assert.equal(noticesNewer[0].latestVersion, "1.6.0");
+      assert.equal(noticesNewer[0].source, "remote_mcp");
+      assert.match(noticesNewer[0].message, /1\.6\.0/);
+      assert.match(noticesNewer[0].message, /QUIETWINNERS_NO_UPDATE_CHECK=1/);
+    } finally {
+      rtNewer.close();
+    }
+
+    // 2. Same or older remote version stays completely silent.
+    const noticesSameOrOlder = [];
+    const notifierSame = new ContractVersionNotifier({
+      localVersion: "1.5.0",
+      env: {},
+      onNotice: (n) => noticesSameOrOlder.push(n),
+    });
+    assert.equal(notifierSame.observeRemoteVersion("1.5.0"), null);
+    assert.equal(notifierSame.observeRemoteVersion("1.4.0"), null);
+    assert.equal(noticesSameOrOlder.length, 0);
+
+    // 3. Env opt-out suppresses notice completely.
+    const noticesOptOut = [];
+    const notifierOptOut = new ContractVersionNotifier({
+      localVersion: "1.5.0",
+      env: { [UPDATE_CHECK_DISABLE_ENV]: "1" },
+      onNotice: (n) => noticesOptOut.push(n),
+    });
+    assert.equal(notifierOptOut.observeRemoteVersion("2.0.0"), null);
+    assert.equal(noticesOptOut.length, 0);
+
+    // 4. Pure local mode silently skips with zero network calls.
+    const noticesLocal = [];
+    const notifierLocal = new ContractVersionNotifier({
+      localVersion: "1.5.0",
+      env: {},
+      onNotice: (n) => noticesLocal.push(n),
+    });
+    const skipped = await notifierLocal.checkWithProvider();
+    assert.equal(skipped.source, "skipped");
+    assert.equal(skipped.updateAvailable, false);
+    assert.equal(noticesLocal.length, 0);
+
+    // 5. Pluggable ReleaseVersionProvider works non-blockingly when configured and never throws on failure.
+    const noticesProvider = [];
+    const notifierProvider = new ContractVersionNotifier({
+      localVersion: "1.5.0",
+      env: {},
+      provider: {
+        id: "mock-registry",
+        async fetchLatestVersion() {
+          return "1.6.1";
+        },
+      },
+      onNotice: (n) => noticesProvider.push(n),
+    });
+    const provRes = await notifierProvider.checkWithProvider();
+    assert.equal(provRes.updateAvailable, true);
+    assert.equal(provRes.source, "provider");
+    assert.equal(provRes.latestVersion, "1.6.1");
+    assert.equal(noticesProvider.length, 1);
+
+    const failingProvider = new ContractVersionNotifier({
+      localVersion: "1.5.0",
+      env: {},
+      provider: {
+        id: "broken-registry",
+        async fetchLatestVersion() {
+          throw new Error("network down");
+        },
+      },
+    });
+    const failedRes = await failingProvider.checkWithProvider();
+    assert.equal(failedRes.source, "skipped");
+    assert.equal(failedRes.updateAvailable, false);
+
+    // 6. probeRemoteContractVersion sends zero user data/domains and observes initialize serverInfo.version.
+    const probeBodies = [];
+    const probeNotices = [];
+    const probeNotifier = new ContractVersionNotifier({
+      localVersion: "1.5.0",
+      env: {},
+      onNotice: (n) => probeNotices.push(n),
+    });
+    const probeClient = new RemoteMcpClient({
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      token: "qwpat_probe_test",
+      onRemoteContractVersion: (ver) => probeNotifier.observeRemoteVersion(ver),
+      fetchImpl: async (_url, init) => {
+        probeBodies.push(JSON.parse(String(init?.body ?? "{}")));
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            result: {
+              protocolVersion: "2025-11-25",
+              capabilities: { tools: { listChanged: false } },
+              serverInfo: { name: "quietwinners", title: "Quiet Winners", version: "1.8.0" },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+    const probed = await probeClient.probeRemoteContractVersion();
+    assert.equal(probed, "1.8.0");
+    assert.equal(probeBodies.length, 1);
+    assert.equal(probeBodies[0].method, "initialize");
+    assert.deepEqual(Object.keys(probeBodies[0].params).sort(), [
+      "capabilities",
+      "clientInfo",
+      "protocolVersion",
+    ]);
+    assert.equal(probeNotices.length, 1);
+    assert.equal(probeNotices[0].latestVersion, "1.8.0");
+  });
+});

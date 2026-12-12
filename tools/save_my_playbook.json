@@ -1,0 +1,71 @@
+{
+  "name": "save_my_playbook",
+  "caller": "main",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+      "storage": { "type": "string", "enum": ["hosted", "local"] },
+      "base_version": { "type": "integer", "minimum": 1 },
+      "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+      "tags": {
+        "type": "array",
+        "maxItems": 20,
+        "uniqueItems": true,
+        "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+      },
+      "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+      "body_markdown": { "type": "string", "minLength": 1, "maxLength": 16384 },
+      "archived": { "type": "boolean" },
+      "rollback_to_version": { "type": "integer", "minimum": 1 },
+      "import_key": { "type": "string", "minLength": 1, "maxLength": 120 }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "storage": { "type": "string", "enum": ["hosted", "local"] },
+      "created": { "type": "boolean" },
+      "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+      "title": { "type": "string" },
+      "tags": { "type": "array", "items": { "type": "string" } },
+      "summary": { "type": "string" },
+      "base_version": { "type": "integer", "minimum": 1 },
+      "archived": { "type": "boolean" },
+      "import_key": { "type": ["string", "null"] },
+      "location": { "type": ["string", "null"] },
+      "rolled_back_from_version": { "type": ["integer", "null"], "minimum": 1 },
+      "updated_at": { "$ref": "#/$defs/datetime" }
+    },
+    "required": [
+      "storage",
+      "created",
+      "private_playbook_id",
+      "title",
+      "tags",
+      "summary",
+      "base_version",
+      "archived",
+      "updated_at"
+    ]
+  },
+  "errors": [
+    "INVALID_ARGUMENTS",
+    "INSUFFICIENT_SCOPE",
+    "MEMBERSHIP_REQUIRED",
+    "PRIVATE_PLAYBOOK_NOT_FOUND",
+    "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+    "PRIVATE_PLAYBOOK_LIMIT_REACHED",
+    "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND",
+    "RATE_LIMITED",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR"
+  ],
+  "notices": [],
+  "hints": ["INSPECT_PRIVATE_PLAYBOOKS", "CONNECT_ACCOUNT"]
+}

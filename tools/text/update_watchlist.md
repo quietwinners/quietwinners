@@ -8,7 +8,7 @@ Add, edit, link, or stop watched sites and items
 
 For the main agent: add, update, link, unlink, pause, or stop watched sites and recurring watch items on Quiet Winners. Spends credits over time when paid watch items are active, so always preview costs with `get_watchlist` (`preview_cost`) and get explicit user agreement before passing `confirm_token`.
 
-Use `link_project_ids` and `unlink_project_ids` to adjust project links incrementally without overwriting other projects linked to the same shared account-level watch. When unlinking the last project from a watch that is not pinned at the account level, pass `on_last_unlink` (`stop` to stop watching and enter swap cooldown, or `keep_account_level` to keep it pinned at the account level); otherwise the server returns `WATCH_LAST_UNLINK_ACTION_REQUIRED`.
+Use `link_project_ids` and `unlink_project_ids` to adjust project links incrementally without overwriting other projects linked to the same shared account-level watch. When unlinking the last project from a non-pinned watch or monitoring item, pass `on_last_unlink` (`stop` or `keep_account_level`); otherwise the server returns `WATCH_LAST_UNLINK_ACTION_REQUIRED`. Choosing `stop` stops only the unlinked monitoring items when other active items or an account-level pin remain on the watched site (keeping the site slot active without cooldown and returning `PARTIAL_ITEMS_STOPPED`), or stops the entire watched site slot (entering swap cooldown if applicable) when no active items or pin remain.
 
 Never call this tool in unattended or scheduled runs, and never pass a local project id to hosted cloud watches (`WATCH_LOCAL_PROJECT_NOT_ALLOWED`). For non-destructive actions such as archiving diffs, managing mute rules, or sending feedback, use `record_watch_feedback` instead.
 
@@ -47,7 +47,7 @@ Project ids to incrementally unlink from this watch or listed items. Existing li
 
 ### on_last_unlink
 
-Required when unlinking the last project from a watch that is not `account_pinned`: choose `stop` (stop watching and enter swap cooldown) or `keep_account_level` (convert into an account-level watch, continuing or resuming recurring credit billing for paid items; requires `confirm_token` when reactivating dormant paid items).
+Required when unlinking the last project from a non-pinned watch or monitoring item: choose `stop` or `keep_account_level`. With `stop`, if other active items or an account-level pin remain on the site, only the unlinked monitoring items stop while the watched site slot stays active without cooldown (`PARTIAL_ITEMS_STOPPED`); if no active items or pin remain, the entire watched site slot stops and enters swap cooldown if applicable. With `keep_account_level`, unlinked items convert to account-level pinning and keep running (requires `confirm_token` when reactivating dormant paid items).
 
 ### items
 

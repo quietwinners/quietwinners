@@ -186,12 +186,9 @@ test('contract 1.3.0 defines data-month leaderboard issues, optional related_bri
 
 test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refresh_questions, and watch metadata on all 103 questions', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '1.4.0');
-  assert.equal(contract.registry_version, '1.4.0');
-
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
-  assert.equal(contract.tools.length, 23);
+  assert.ok(contract.tools.length >= 23);
 
   // 1. get_watch_updates
   assert.equal(byName.get_watch_updates.definition.annotations.readOnlyHint, true);
@@ -273,6 +270,67 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
   }
   assert.equal(reg.questions['admission.alive'].watch_pricing_basis, 'free');
   assert.equal(reg.questions['search.clusters'].watch_pricing_basis, 'free');
+});
+
+test('contract 1.5.0 defines 25 tools, private playbooks, search_playbooks.include_private, and update_watchlist PARTIAL_ITEMS_STOPPED', () => {
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  assert.equal(contract.interface_version, '1.5.0');
+  assert.equal(contract.registry_version, '1.5.0');
+  assert.equal(contract.tools.length, 25);
+
+  const tools = builtTools();
+  const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
+
+  // 1. get_my_playbooks
+  assert.equal(byName.get_my_playbooks.definition.annotations.readOnlyHint, true);
+  assert.equal(byName.get_my_playbooks.contract.spends_credits, false);
+  for (const param of ['private_playbook_id', 'query', 'tags', 'include_archived', 'include_revisions', 'limit', 'cursor']) {
+    assert.ok(param in tools.get_my_playbooks.inputSchema.properties, `get_my_playbooks missing input ${param}`);
+  }
+  assert.ok('playbook' in tools.get_my_playbooks.outputSchema.properties);
+  assert.ok('playbooks' in tools.get_my_playbooks.outputSchema.properties);
+  assert.ok('next_cursor' in tools.get_my_playbooks.outputSchema.properties);
+
+  // 2. save_my_playbook
+  assert.equal(byName.save_my_playbook.definition.annotations.readOnlyHint, false);
+  assert.equal(byName.save_my_playbook.definition.annotations.destructiveHint, false);
+  assert.equal(byName.save_my_playbook.contract.spends_credits, false);
+  assert.equal(byName.save_my_playbook.contract.caller, 'main');
+  for (const param of ['private_playbook_id', 'storage', 'base_version', 'title', 'tags', 'summary', 'body_markdown', 'archived', 'rollback_to_version', 'import_key']) {
+    assert.ok(param in tools.save_my_playbook.inputSchema.properties, `save_my_playbook missing input ${param}`);
+  }
+  assert.equal(tools.save_my_playbook.inputSchema.properties.body_markdown.maxLength, 16384);
+  assert.match(tools.save_my_playbook.description, /ask the user to confirm/i);
+
+  // 3. search_playbooks include_private metadata-only extension
+  assert.equal(tools.search_playbooks.inputSchema.properties.include_private.type, 'boolean');
+  assert.equal(tools.search_playbooks.inputSchema.properties.include_private.default, false);
+  assert.match(tools.search_playbooks.description, /metadata only/i);
+  assert.match(tools.search_playbooks.description, /never sends private playbook body content to external models/i);
+  const privateHitSchema = tools.search_playbooks.outputSchema.properties.private_playbooks.items;
+  assert.equal(privateHitSchema.additionalProperties, false);
+  assert.ok(!('body_markdown' in privateHitSchema.properties), 'search_playbooks private hits must not expose body_markdown');
+
+  // 4. update_watchlist PARTIAL_ITEMS_STOPPED notice and item-level on_last_unlink wording
+  assert.ok(byName.update_watchlist.contract.notices.includes('PARTIAL_ITEMS_STOPPED'));
+  const noticeEnum = tools.update_watchlist.outputSchema.properties.notices.items.properties.code.enum;
+  assert.ok(noticeEnum.includes('PARTIAL_ITEMS_STOPPED'));
+  assert.match(tools.update_watchlist.inputSchema.properties.on_last_unlink.description, /PARTIAL_ITEMS_STOPPED/);
+  assert.match(tools.update_watchlist.inputSchema.properties.on_last_unlink.description, /only the unlinked monitoring items stop/i);
+  assert.match(tools.update_watchlist.inputSchema.properties.on_last_unlink.description, /entire watched site slot stops/i);
+
+  // 5. New 1.5.0 error, notice, and hint codes
+  const errorCodes = new Set(contract.errors.map((e) => e.code));
+  for (const code of [
+    'PRIVATE_PLAYBOOK_NOT_FOUND',
+    'PRIVATE_PLAYBOOK_VERSION_CONFLICT',
+    'PRIVATE_PLAYBOOK_LIMIT_REACHED',
+    'PRIVATE_PLAYBOOK_REVISION_NOT_FOUND',
+  ]) {
+    assert.ok(errorCodes.has(code), `missing error code ${code}`);
+  }
+  assert.ok(contract.notices.some((n) => n.code === 'PARTIAL_ITEMS_STOPPED'));
+  assert.ok(contract.hints.some((h) => h.code === 'INSPECT_PRIVATE_PLAYBOOKS' && h.tool === 'get_my_playbooks'));
 });
 
 test('the manifest lists the hash of every contract file', () => {

@@ -104,6 +104,10 @@ Tell the user their balance is too low for this step, and share the links in `ar
 
 Call `get_playbook` with a returned `playbook_id` to read the full playbook guide, cohort stats, and representative site examples.
 
+## INSPECT_PRIVATE_PLAYBOOKS
+
+Call `get_my_playbooks` with `private_playbook_id` to read the full Markdown body, `base_version`, or recent revisions before editing.
+
 ## INSPECT_PROJECTS
 
 Call `get_my_projects` to inspect the latest project profile, `base_version`, `updated_at`, and `updated_via` before updating.

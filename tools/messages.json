@@ -312,6 +312,37 @@
     "PAT_CANNOT_CREATE_PAID_WATCH": {
       "retryable": false,
       "data": {}
+    },
+    "PRIVATE_PLAYBOOK_NOT_FOUND": {
+      "retryable": false,
+      "data": {
+        "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" }
+      }
+    },
+    "PRIVATE_PLAYBOOK_VERSION_CONFLICT": {
+      "retryable": false,
+      "data": {
+        "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+        "expected_version": { "type": "integer", "minimum": 1 },
+        "current_version": { "type": "integer", "minimum": 1 },
+        "updated_at": { "$ref": "#/$defs/datetime" }
+      }
+    },
+    "PRIVATE_PLAYBOOK_LIMIT_REACHED": {
+      "retryable": false,
+      "data": {
+        "max_playbooks": { "type": "integer", "minimum": 0 },
+        "active_playbooks": { "type": "integer", "minimum": 0 },
+        "plans_url": { "$ref": "#/$defs/url" }
+      }
+    },
+    "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND": {
+      "retryable": false,
+      "data": {
+        "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+        "requested_version": { "type": "integer", "minimum": 1 },
+        "available_versions": { "type": "array", "items": { "type": "integer", "minimum": 1 } }
+      }
     }
   },
   "notices": {
@@ -327,7 +358,8 @@
     "PARTIAL_FAILURE": {},
     "QUOTE_UNVERIFIED": {},
     "SOFT_LIMIT_EXCEEDED": {},
-    "NUMBER_MISMATCH": {}
+    "NUMBER_MISMATCH": {},
+    "PARTIAL_ITEMS_STOPPED": {}
   },
   "hints": {
     "TEARDOWN_THIS_SITE": { "tool": "plan_teardown" },
@@ -356,6 +388,7 @@
     "REPLAN": { "tool": "plan_teardown" },
     "ADD_CREDITS": { "tool": null },
     "READ_PLAYBOOK": { "tool": "get_playbook" },
+    "INSPECT_PRIVATE_PLAYBOOKS": { "tool": "get_my_playbooks" },
     "INSPECT_PROJECTS": { "tool": "get_my_projects" },
     "CONNECT_ACCOUNT": { "tool": null },
     "INSPECT_WATCHLIST": { "tool": "get_watchlist" },

@@ -113,7 +113,7 @@ When `record_findings` rejects a finding, reread the exact section named in `met
 - **Language**: write all user-facing messages (including brief progress updates during collection and research) and the saved report directly in the user's `language`. Keep finding `statement` and `sub_items` in English unless both the site and report language are Chinese, and keep evidence `quote` text in the source page's original language.
 - **Gaps and inferences**: never fabricate facts. Include `search_scope` (`source_types` covering every required registry source for that question, plus `queries`) for every `not_found` finding or `not_found` sub-item, and `derivation` for every `uncertain` finding, `estimated` claim, or `inferred` sub-item (optional otherwise).
 - **Hands-on**: record browser runs as `kind` `observation` text; never upload local screenshots or use others' accounts (avoid burner emails).
-- **Project memory**: load project context with `get_my_projects` and playbooks with `search_playbooks` / `get_playbook`; ask the user before calling `save_my_project`, never call it in scheduled or automated tasks, and follow the four-level freshness arbitration in [references/projects.md](references/projects.md).
+- **Project memory**: load projects with `get_my_projects` and playbooks with `search_playbooks` / `get_playbook` / `get_my_playbooks`; ask before calling `save_my_project` or `save_my_playbook`, never call them in scheduled runs, and follow [references/projects.md](references/projects.md).
 - **Private saving**: save only to private **My Teardowns**; never offer to publish or create a share link.
 
 ## When a call fails

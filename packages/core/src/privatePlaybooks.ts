@@ -1,0 +1,174 @@
+// Pure, browser-safe private playbook helpers: ID prefix routing, size bounds, and metadata matching.
+
+const UTF8_ENCODER = new TextEncoder();
+
+export const LOCAL_PRIVATE_PLAYBOOK_PREFIX = "local_pb_";
+export const MAX_PRIVATE_PLAYBOOK_BODY_BYTES = 16 * 1024;
+export const MAX_PRIVATE_PLAYBOOK_REVISIONS = 5;
+export const MAX_PRIVATE_PLAYBOOK_TAGS = 20;
+
+export type PrivatePlaybookStorage = "hosted" | "local";
+export type PrivatePlaybookSource = "user_ui" | "ai_via_mcp" | "import" | "local_file";
+
+export interface StoredPrivatePlaybookSummary {
+  privatePlaybookId: string;
+  storage: PrivatePlaybookStorage;
+  title: string;
+  tags: string[];
+  summary: string;
+  baseVersion: number;
+  archived: boolean;
+  importKey: string | null;
+  location: string | null;
+  updatedAt: string;
+}
+
+export interface StoredPrivatePlaybookRevision {
+  version: number;
+  title: string;
+  tags: string[];
+  summary: string;
+  bodyMarkdown: string;
+  source: PrivatePlaybookSource;
+  createdAt: string;
+}
+
+export interface StoredPrivatePlaybookDetail extends StoredPrivatePlaybookSummary {
+  bodyMarkdown: string;
+  revisions?: StoredPrivatePlaybookRevision[];
+}
+
+export interface PrivatePlaybookSearchHit {
+  private_playbook_id: string;
+  storage: PrivatePlaybookStorage;
+  title: string;
+  tags: string[];
+  summary: string;
+  updated_at: string;
+}
+
+const SAFE_LOCAL_PRIVATE_ID = /^local_pb_[A-Za-z0-9][A-Za-z0-9._-]{0,70}$/;
+const UNSAFE_ID_CHARS = /[\\/\0\u0000-\u001f\u007f]/;
+
+/** Identifies local filesystem private playbook IDs (prefixed with `local_pb_`). */
+export function isLocalPrivatePlaybookId(id: string): boolean {
+  return id.startsWith(LOCAL_PRIVATE_PLAYBOOK_PREFIX);
+}
+
+/** Validates a local private playbook identifier against path traversal and unsafe characters. */
+export function isSafeLocalPrivatePlaybookId(id: string): boolean {
+  return id.length <= 80 && SAFE_LOCAL_PRIVATE_ID.test(id) && !id.includes("..");
+}
+
+/** Validates any private playbook identifier (local `local_pb_*` or hosted UUID). */
+export function isSafePrivatePlaybookId(id: string): boolean {
+  if (id.length === 0 || id.length > 80) return false;
+  if (id !== id.trim()) return false;
+  if (UNSAFE_ID_CHARS.test(id) || id.includes("..")) return false;
+  if (isLocalPrivatePlaybookId(id)) {
+    return isSafeLocalPrivatePlaybookId(id);
+  }
+  return true;
+}
+
+/** Returns exact UTF-8 byte length of a string (browser-safe). */
+export function utf8ByteLength(text: string): number {
+  return UTF8_ENCODER.encode(text).byteLength;
+}
+
+/** Normalizes, trims, and deduplicates private playbook tags (case-insensitive deduplication). */
+export function normalizePrivatePlaybookTags(tags?: readonly string[] | null): string[] {
+  if (!Array.isArray(tags)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of tags) {
+    const cleaned = String(raw).replace(/[\r\n]+/g, " ").trim().slice(0, 64);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+    if (out.length >= MAX_PRIVATE_PLAYBOOK_TAGS) break;
+  }
+  return out;
+}
+
+/** Converts a playbook title into a clean ASCII kebab-case slug suitable for `local_pb_<slug>`. */
+export function slugifyPrivatePlaybookTitle(title: string): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 56)
+    .replace(/-+$/g, "");
+  return slug || "playbook";
+}
+
+/** Derives a compact metadata summary from explicit summary, first body paragraph, or title. */
+export function derivePrivatePlaybookSummary(
+  title: string,
+  bodyMarkdown: string,
+  explicitSummary?: string | null,
+): string {
+  const cleanExplicit = typeof explicitSummary === "string" ? explicitSummary.replace(/[\r\n]+/g, " ").trim() : "";
+  if (cleanExplicit) return cleanExplicit.slice(0, 400);
+  const firstParagraph =
+    bodyMarkdown
+      .replace(/\r\n/g, "\n")
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .find((p) => p && !p.startsWith("#") && !p.startsWith("---"))
+      ?.replace(/\s+/g, " ")
+      .slice(0, 240) ?? "";
+  return firstParagraph || title.replace(/[\r\n]+/g, " ").trim().slice(0, 240);
+}
+
+/**
+ * Filters a private playbook strictly by metadata (`title`, `tags`, `summary`) — never inspects
+ * body content so discovery matches stay metadata-only.
+ */
+export function matchesPrivatePlaybookMetadata(
+  item: { title: string; tags: readonly string[]; summary: string },
+  options: { query?: string; tags?: readonly string[] } = {},
+): boolean {
+  const requiredTags = normalizePrivatePlaybookTags(options.tags);
+  if (requiredTags.length > 0) {
+    const itemTagSet = new Set(item.tags.map((t) => t.toLowerCase()));
+    for (const tag of requiredTags) {
+      if (!itemTagSet.has(tag.toLowerCase())) return false;
+    }
+  }
+
+  const rawQuery = (options.query ?? "").trim().toLowerCase();
+  if (rawQuery) {
+    const terms = rawQuery
+      .split(/\s+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 2);
+    const haystack = `${item.title} ${item.tags.join(" ")} ${item.summary}`.toLowerCase();
+    if (terms.length > 0) {
+      if (!terms.some((term) => haystack.includes(term))) return false;
+    } else if (!haystack.includes(rawQuery)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/** Projects a private playbook onto a strict metadata-only search hit (zero body content). */
+export function toPrivatePlaybookSearchHit(
+  item: Pick<
+    StoredPrivatePlaybookSummary,
+    "privatePlaybookId" | "storage" | "title" | "tags" | "summary" | "updatedAt"
+  >,
+): PrivatePlaybookSearchHit {
+  return {
+    private_playbook_id: item.privatePlaybookId,
+    storage: item.storage,
+    title: item.title,
+    tags: [...item.tags],
+    summary: item.summary,
+    updated_at: item.updatedAt,
+  };
+}

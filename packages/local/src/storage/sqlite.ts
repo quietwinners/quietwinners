@@ -244,7 +244,7 @@ export interface UpsertLocalWatchInput {
 }
 
 export type UpsertLocalWatchResult =
-  | { ok: true; watch: StoredLocalWatch }
+  | { ok: true; watch: StoredLocalWatch; partialItemsStopped?: boolean }
   | { ok: false; code: "WATCH_LAST_UNLINK_ACTION_REQUIRED"; watchId: string; site: string }
   | { ok: false; code: "PROJECT_NOT_FOUND"; projectId: string }
   | { ok: false; code: "PROJECT_FROZEN"; projectId: string };
@@ -2635,6 +2635,7 @@ export class SqliteSiteResearchStore
         currentLinks.add(pid);
       }
 
+      let partialItemsStopped = false;
       const unlinks = input.unlinkProjectIds ?? [];
       if (unlinks.length > 0) {
         const remainingAfterUnlink = [...currentLinks].filter((pid) => !unlinks.includes(pid));
@@ -2650,8 +2651,26 @@ export class SqliteSiteResearchStore
             };
           }
           if (input.onLastUnlink === "stop") {
-            status = "stopped";
-            stoppedAt = nowIso;
+            const hasPinnedActiveItems = items.some(
+              (item) => item.accountPinned && item.status === "active",
+            );
+            if (hasPinnedActiveItems) {
+              let stoppedCount = 0;
+              items = items.map((item) => {
+                if (!item.accountPinned && item.status === "active") {
+                  stoppedCount += 1;
+                  return { ...item, status: "stopped" as WatchItemStatus };
+                }
+                return item;
+              });
+              partialItemsStopped = stoppedCount > 0;
+              status = "active";
+              stoppedAt = null;
+            } else {
+              status = "stopped";
+              stoppedAt = nowIso;
+              items = items.map((item) => ({ ...item, status: "stopped" as WatchItemStatus }));
+            }
           } else if (input.onLastUnlink === "keep_account_level") {
             accountPinned = true;
             status = "active";
@@ -2748,7 +2767,7 @@ export class SqliteSiteResearchStore
         .get(watchId) as Record<string, unknown>;
       const hydrated = this.hydrateLocalWatch(savedRow);
       this.db.exec("COMMIT");
-      return { ok: true, watch: hydrated };
+      return { ok: true, watch: hydrated, partialItemsStopped };
     } catch (error) {
       safeRollback(this.db);
       throw error;

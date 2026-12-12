@@ -199,3 +199,19 @@ This personal access token reached its daily credit cap (`spent_today_credits` o
 ## PAT_CANNOT_CREATE_PAID_WATCH
 
 Personal access tokens with a daily credit cap cannot create recurring paid watches. Confirm recurring paid monitoring on the web Watchlist page or with an uncapped authorization.
+
+## PRIVATE_PLAYBOOK_NOT_FOUND
+
+No private playbook with this `private_playbook_id` was found; call `get_my_playbooks` to list available private playbooks or omit `private_playbook_id` to create a new one.
+
+## PRIVATE_PLAYBOOK_VERSION_CONFLICT
+
+This private playbook changed since `base_version` (now at `current_version`, updated at `updated_at`); call `get_my_playbooks`, reconcile the differences with the user, and retry.
+
+## PRIVATE_PLAYBOOK_LIMIT_REACHED
+
+You reached the private playbook limit (`active_playbooks` of `max_playbooks`) for your current tier; archive or reuse an existing private playbook, store playbooks locally, or upgrade your membership at `plans_url`.
+
+## PRIVATE_PLAYBOOK_REVISION_NOT_FOUND
+
+Revision `requested_version` is no longer available for this private playbook; inspect `available_versions` or call `get_my_playbooks` with `include_revisions` true to view retained versions.

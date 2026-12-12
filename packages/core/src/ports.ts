@@ -19,6 +19,12 @@ import type {
   StoredProjectDisposition,
   StoredProjectLog,
 } from "./projects.js";
+import type {
+  PrivatePlaybookSource,
+  PrivatePlaybookStorage,
+  StoredPrivatePlaybookDetail,
+  StoredPrivatePlaybookSummary,
+} from "./privatePlaybooks.js";
 import type { LevelName, Registry } from "./registry.js";
 import type { ClaimType, FindingStatus, SubItemInput } from "./rules.js";
 
@@ -494,6 +500,75 @@ export interface LocalPlaybookStorePort {
   getLocalPlaybook(playbookId: string): Promise<LocalPlaybookDetail | null>;
 }
 
+export interface CreatePrivatePlaybookInput {
+  title: string;
+  tags: string[];
+  summary?: string;
+  bodyMarkdown: string;
+  importKey?: string | null;
+  source: PrivatePlaybookSource;
+  nowIso: string;
+}
+
+export interface UpdatePrivatePlaybookInput {
+  privatePlaybookId: string;
+  expectedBaseVersion: number;
+  title?: string;
+  tags?: string[];
+  summary?: string;
+  bodyMarkdown?: string;
+  archived?: boolean;
+  rollbackToVersion?: number;
+  source: PrivatePlaybookSource;
+  nowIso: string;
+}
+
+export type SavePrivatePlaybookResult =
+  | {
+      ok: true;
+      created: boolean;
+      playbook: StoredPrivatePlaybookDetail;
+      rolledBackFromVersion: number | null;
+    }
+  | { ok: false; code: "PRIVATE_PLAYBOOK_NOT_FOUND" }
+  | {
+      ok: false;
+      code: "PRIVATE_PLAYBOOK_VERSION_CONFLICT";
+      currentVersion: number;
+      updatedAt: string;
+    }
+  | {
+      ok: false;
+      code: "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND";
+      requestedVersion: number;
+      availableVersions: number[];
+    }
+  | { ok: false; code: "PRIVATE_PLAYBOOK_ARCHIVED" }
+  | {
+      ok: false;
+      code: "PRIVATE_PLAYBOOK_LIMIT_REACHED";
+      maxPlaybooks: number;
+      activePlaybooks: number;
+      plansUrl?: string;
+    }
+  | { ok: false; code: "INVALID_ARGUMENTS"; path: string; problem: string };
+
+/** Optional private playbook storage port (local Markdown files or hosted storage). */
+export interface PrivatePlaybookStorePort {
+  readonly storage: PrivatePlaybookStorage;
+  listPrivatePlaybooks(options?: {
+    query?: string;
+    tags?: readonly string[];
+    includeArchived?: boolean;
+  }): Promise<StoredPrivatePlaybookSummary[]>;
+  getPrivatePlaybook(
+    privatePlaybookId: string,
+    options?: { includeRevisions?: boolean },
+  ): Promise<StoredPrivatePlaybookDetail | null>;
+  createPrivatePlaybook(input: CreatePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
+  updatePrivatePlaybook(input: UpdatePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
+}
+
 export interface CorePorts {
   registry?: Registry;
   siteResearch: SiteResearchPort;
@@ -505,4 +580,5 @@ export interface CorePorts {
   remote?: RemoteToolsPort;
   projects?: ProjectStorePort;
   playbooks?: LocalPlaybookStorePort;
+  privatePlaybooks?: PrivatePlaybookStorePort;
 }

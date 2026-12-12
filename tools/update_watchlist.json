@@ -125,6 +125,6 @@
     "SERVICE_UNAVAILABLE",
     "INTERNAL_ERROR"
   ],
-  "notices": [],
+  "notices": ["PARTIAL_ITEMS_STOPPED"],
   "hints": ["INSPECT_WATCHLIST", "ADD_CREDITS", "CONNECT_ACCOUNT"]
 }

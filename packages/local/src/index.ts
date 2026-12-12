@@ -14,4 +14,5 @@ export * from "./status.js";
 export * from "./storage/localPlaybooks.js";
 export * from "./storage/sqlite.js";
 export * from "./verify/quoteVerifier.js";
+export * from "./versionCheck.js";
 export * from "./viewer/adapt.js";

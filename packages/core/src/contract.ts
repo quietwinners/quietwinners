@@ -83,6 +83,8 @@ export const MCP_TOOL_NAMES = [
   "get_task_result",
   "search_playbooks",
   "get_playbook",
+  "get_my_playbooks",
+  "save_my_playbook",
   "get_my_projects",
   "save_my_project",
   "get_watch_updates",
@@ -145,6 +147,10 @@ export const MCP_ERROR_CODES = [
   "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
   "PAT_DAILY_LIMIT_REACHED",
   "PAT_CANNOT_CREATE_PAID_WATCH",
+  "PRIVATE_PLAYBOOK_NOT_FOUND",
+  "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+  "PRIVATE_PLAYBOOK_LIMIT_REACHED",
+  "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND",
 ] as const;
 
 export type McpErrorCode = (typeof MCP_ERROR_CODES)[number];

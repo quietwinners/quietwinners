@@ -59,6 +59,11 @@ import {
   type StoredSiteDiff,
 } from "./storage/sqlite.js";
 import { LocalQuoteVerifier } from "./verify/quoteVerifier.js";
+import {
+  ContractVersionNotifier,
+  type ReleaseVersionProvider,
+  type VersionCheckResult,
+} from "./versionCheck.js";
 
 export interface LocalRuntimeOptions {
   dbPath?: string;
@@ -83,6 +88,12 @@ export interface LocalRuntimeOptions {
   byokFetchImpl?: typeof fetch;
   allowLoopbackByokBaseUrl?: boolean;
   customProviders?: readonly DataSourceProvider[];
+  /** Optional callback invoked once per session when a newer contract version is observed. */
+  onUpdateNotice?: (notice: VersionCheckResult) => void;
+  /** Optional custom release version provider for pure local mode version checks. */
+  releaseVersionProvider?: ReleaseVersionProvider | null;
+  /** Optional pre-configured version notifier instance. */
+  versionNotifier?: ContractVersionNotifier;
 }
 
 export interface LocalRuntime {
@@ -91,6 +102,7 @@ export interface LocalRuntime {
   siteResearch: SqliteSiteResearchStore;
   remote: RemoteMcpClient;
   providersConfigStore: ProviderConfigStore;
+  versionNotifier: ContractVersionNotifier;
   registerProvider(provider: DataSourceProvider): void;
   listProviders(): Promise<DataSourceProvider[]>;
   updateCloudCredentials(token: string | null, apiUrl?: string): void;
@@ -445,6 +457,14 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   const providersConfigStore: ProviderConfigStore =
     options.providersConfigStore ?? new FileProviderConfigStore(config.providersConfigPath);
 
+  const versionNotifier =
+    options.versionNotifier ??
+    new ContractVersionNotifier({
+      env,
+      onNotice: options.onUpdateNotice,
+      provider: options.releaseVersionProvider ?? null,
+    });
+
   const billingSecret = siteResearch.getOrCreateSecret("billing_hmac_secret");
   const billing = new LocalBillingPort(billingSecret);
   const remote = new RemoteMcpClient({
@@ -457,6 +477,9 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     maxPollRetries: options.remoteMaxPollRetries,
     baseRetryDelayMs: options.remoteBaseRetryDelayMs,
     maxPollDurationMs: options.remoteMaxPollDurationMs,
+    onRemoteContractVersion: (remoteVersion) => {
+      versionNotifier.observeRemoteVersion(remoteVersion);
+    },
   });
 
   const quoteVerifier = new LocalQuoteVerifier(options.fetchOptions);
@@ -512,6 +535,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     remote,
     projects: siteResearch,
     playbooks,
+    privatePlaybooks: playbooks,
   };
 
   const baseDispatch = createToolDispatcher(ports);
@@ -1378,6 +1402,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           cooldown_until: null,
         },
         {
+          ...(res.partialItemsStopped ? { notices: [notice("PARTIAL_ITEMS_STOPPED")] } : {}),
           next: [nextStep("CONNECT_ACCOUNT", undefined, LOCAL_WATCHLIST_OFFLINE_NOTE)],
         },
       );
@@ -1584,6 +1609,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     siteResearch,
     remote,
     providersConfigStore,
+    versionNotifier,
     registerProvider,
     async listProviders() {
       const { providers } = await resolveProviders();
