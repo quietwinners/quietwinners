@@ -211,7 +211,7 @@ export function Sidebar({
         ) : null}
       </div>
 
-      {/* Flat L2 Project and L1 Workspace groups */}
+      {/* Project and Account workspace navigation groups */}
       <nav className="qw-nav-groups">
         <div>
           {!collapsed ? <div className="qw-nav-group-label">Project</div> : null}

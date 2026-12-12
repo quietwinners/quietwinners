@@ -6,7 +6,7 @@ Save project profile, dispositions, or logs
 
 ## Description
 
-Create or update a Quiet Winners project profile, structured exclusions, site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), or append-only project logs and playbook status entries. Spends no credits and never hard-deletes data (soft-archive with `archived` `true`).
+Create or update a Quiet Winners project profile, structured exclusions, site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), or append-only project logs and playbook status entries. Never hard-deletes data (soft-archive with `archived` `true`). Profile updates, dispositions, and logs spend no credits directly, but restoring an archived project (`archived` `false`) reactivates any linked dormant paid watch items and resumes their recurring credit billing.
 
 Always ask the user for confirmation before calling this tool, and never call it from scheduled or automated runs. Omit `project_id` (and provide `name`) to create a new project; pass `project_id` to update an existing one. Updating profile fields or `archived` requires `base_version` for optimistic locking (`PROJECT_VERSION_CONFLICT` if stale), whereas appending `append_logs` or recording `dispositions` alone does not require `base_version`.
 
@@ -80,7 +80,7 @@ Optional list of registry question ids (such as `traffic.visits` or `pricing.pla
 
 ### archived
 
-Set `true` to soft-archive an existing project (requires `base_version`), or `false` to restore an archived project.
+Set `true` to soft-archive an existing project (requires `base_version`), or `false` to restore an archived project. Restoring a project reactivates any linked paused or dormant paid watch items and resumes their recurring credit billing; check linked watches with `get_watchlist` and confirm with the user first.
 
 ### updated_via
 

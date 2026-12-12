@@ -1,7 +1,8 @@
 // Single-file SQLite store implementing SiteResearchPort and ProjectStorePort via Node's built-in node:sqlite.
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import type {
@@ -591,8 +592,69 @@ export function getSqliteUserVersion(db: DatabaseSync): number {
   return Number(row?.user_version ?? 0);
 }
 
+function safeRollback(db: DatabaseSync): void {
+  try {
+    db.exec("ROLLBACK");
+  } catch {
+    // SQLite may auto-rollback transactions on certain errors (e.g. SQLITE_BUSY, SQLITE_FULL,
+    // or ON CONFLICT ROLLBACK). Ignore "cannot rollback - no transaction is active" so the
+    // original error is never overwritten.
+  }
+}
+
+function isSqliteBusyError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as { errcode?: unknown; errstr?: unknown; message?: unknown };
+  if (typeof err.errcode === "number") {
+    const primary = err.errcode & 0xff;
+    // SQLITE_BUSY (5) or SQLITE_LOCKED (6)
+    if (primary === 5 || primary === 6) return true;
+  }
+  const msg = `${String(err.message ?? "")} ${String(err.errstr ?? "")}`.toLowerCase();
+  return (
+    msg.includes("database is locked") ||
+    msg.includes("database is busy") ||
+    msg.includes("sqlite_busy") ||
+    msg.includes("sqlite_locked")
+  );
+}
+
+function sleepSyncMs(ms: number): void {
+  const sab = new SharedArrayBuffer(4);
+  Atomics.wait(new Int32Array(sab), 0, 0, Math.max(1, ms));
+}
+
+function runWithSqliteBusyRetry<T>(fn: () => T, maxAttempts = 10): T {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      return fn();
+    } catch (error) {
+      if (!isSqliteBusyError(error) || attempt === maxAttempts - 1) {
+        throw error;
+      }
+      sleepSyncMs(20 * (attempt + 1));
+    }
+  }
+  throw new Error("SQLite busy retry exhausted");
+}
+
+function hardenSqlitePermissions(dbPath: string): void {
+  if (dbPath === ":memory:") return;
+  for (const filePath of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) {
+    try {
+      if (existsSync(filePath)) {
+        chmodSync(filePath, 0o600);
+      }
+    } catch {
+      // Ignore permission adjustments on platforms/filesystems without POSIX file modes.
+    }
+  }
+}
+
 /**
- * Applies sequential PRAGMA user_version migrations idempotently inside transactions.
+ * Applies sequential PRAGMA user_version migrations idempotently inside IMMEDIATE transactions.
+ * Reads PRAGMA user_version inside each IMMEDIATE transaction so concurrent processes never
+ * race to apply the same migration twice.
  * Databases created before versioning (user_version = 0) upgrade smoothly without losing rows.
  */
 export function runSqliteMigrations(
@@ -611,7 +673,17 @@ export function runSqliteMigrations(
   }
 
   const latest = ordered.length ? ordered[ordered.length - 1]!.version : 0;
-  let current = getSqliteUserVersion(db);
+  let current = runWithSqliteBusyRetry(() => {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const ver = getSqliteUserVersion(db);
+      db.exec("COMMIT");
+      return ver;
+    } catch (error) {
+      safeRollback(db);
+      throw error;
+    }
+  });
   if (current > latest) {
     throw new Error(
       `Local SQLite schema version ${current} is newer than supported version ${latest}. Upgrade the quietwinners CLI.`,
@@ -620,16 +692,28 @@ export function runSqliteMigrations(
 
   for (const migration of ordered) {
     if (migration.version <= current) continue;
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      db.exec(migration.sql);
-      db.exec(`PRAGMA user_version = ${migration.version};`);
-      db.exec("COMMIT");
-      current = migration.version;
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
-    }
+    current = runWithSqliteBusyRetry(() => {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        const lockedCurrent = getSqliteUserVersion(db);
+        if (lockedCurrent > latest) {
+          throw new Error(
+            `Local SQLite schema version ${lockedCurrent} is newer than supported version ${latest}. Upgrade the quietwinners CLI.`,
+          );
+        }
+        if (migration.version <= lockedCurrent) {
+          db.exec("COMMIT");
+          return lockedCurrent;
+        }
+        db.exec(migration.sql);
+        db.exec(`PRAGMA user_version = ${migration.version};`);
+        db.exec("COMMIT");
+        return migration.version;
+      } catch (error) {
+        safeRollback(db);
+        throw error;
+      }
+    });
   }
 
   return current;
@@ -859,15 +943,33 @@ export class SqliteSiteResearchStore
     this.dbPath = options.dbPath;
     this.viewerOrigin = options.viewerOrigin ?? null;
     if (this.dbPath !== ":memory:") {
-      mkdirSync(dirname(this.dbPath), { recursive: true, mode: 0o700 });
+      const dir = resolve(dirname(this.dbPath));
+      mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const resolvedTmp = resolve(tmpdir());
+      if (dir !== dirname(dir) && dir !== resolvedTmp) {
+        try {
+          chmodSync(dir, 0o700);
+        } catch {
+          // Ignore permission adjustments on platforms/filesystems without POSIX file modes.
+        }
+      }
     }
     this.db = new DatabaseSync(this.dbPath);
-    if (this.dbPath !== ":memory:") {
-      this.db.exec("PRAGMA journal_mode = WAL;");
-    }
+    // Set busy_timeout BEFORE checking/enabling WAL so concurrent startup does not fail with SQLITE_BUSY.
     this.db.exec("PRAGMA busy_timeout = 5000;");
     this.db.exec("PRAGMA foreign_keys = ON;");
+    if (this.dbPath !== ":memory:") {
+      runWithSqliteBusyRetry(() => {
+        const modeRow = this.db.prepare("PRAGMA journal_mode;").get() as
+          | { journal_mode?: string }
+          | undefined;
+        if (String(modeRow?.journal_mode ?? "").toLowerCase() !== "wal") {
+          this.db.exec("PRAGMA journal_mode = WAL;");
+        }
+      });
+    }
     runSqliteMigrations(this.db);
+    hardenSqlitePermissions(this.dbPath);
   }
 
   getSchemaVersion(): number {
@@ -986,7 +1088,7 @@ export class SqliteSiteResearchStore
       this.db.exec("COMMIT");
       return out;
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      safeRollback(this.db);
       throw error;
     }
   }
@@ -1052,7 +1154,7 @@ export class SqliteSiteResearchStore
         ...finding,
       };
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      safeRollback(this.db);
       throw error;
     }
   }
@@ -1678,7 +1780,7 @@ export class SqliteSiteResearchStore
       this.db.exec("COMMIT");
       return { project: created, dispositionsSaved, logsAppended };
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      safeRollback(this.db);
       throw error;
     }
   }
@@ -1789,7 +1891,7 @@ export class SqliteSiteResearchStore
         logsAppended,
       };
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      safeRollback(this.db);
       throw error;
     }
   }
@@ -2331,7 +2433,7 @@ export class SqliteSiteResearchStore
       this.db.exec("COMMIT");
       return created;
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      safeRollback(this.db);
       throw error;
     }
   }
@@ -2648,7 +2750,7 @@ export class SqliteSiteResearchStore
       this.db.exec("COMMIT");
       return { ok: true, watch: hydrated };
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      safeRollback(this.db);
       throw error;
     }
   }
@@ -2706,7 +2808,7 @@ export class SqliteSiteResearchStore
       this.db.exec("COMMIT");
       return created;
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      safeRollback(this.db);
       throw error;
     }
   }
@@ -2723,7 +2825,7 @@ export class SqliteSiteResearchStore
       this.db.exec("COMMIT");
       return removed;
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      safeRollback(this.db);
       throw error;
     }
   }
@@ -2768,7 +2870,7 @@ export class SqliteSiteResearchStore
       this.db.exec("COMMIT");
       return feedback;
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      safeRollback(this.db);
       throw error;
     }
   }

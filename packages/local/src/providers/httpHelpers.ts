@@ -5,14 +5,67 @@ import {
   type ProviderFetchOutcome,
 } from "@quietwinners/core";
 
-import { parseRetryAfterSeconds } from "../remote/client.js";
+import {
+  isLoopbackEndpointHost,
+  parseRetryAfterSeconds,
+  validateEndpointUrl,
+} from "../remote/client.js";
+
+export { isLoopbackEndpointHost, validateEndpointUrl };
 
 export type ProviderErrorOutcome = Extract<ProviderFetchOutcome, { status: "error" }>;
+
+export const OFFICIAL_BYOK_BASE_URLS: Readonly<Record<OfficialByokProviderId, string>> = {
+  similarweb: "https://api.similarweb.com",
+  ahrefs: "https://api.ahrefs.com",
+  semrush: "https://api.semrush.com",
+  firecrawl: "https://api.firecrawl.dev",
+  tavily: "https://api.tavily.com",
+};
+
+export const OFFICIAL_BYOK_HOSTNAMES: Readonly<Record<OfficialByokProviderId, string>> = {
+  similarweb: "api.similarweb.com",
+  ahrefs: "api.ahrefs.com",
+  semrush: "api.semrush.com",
+  firecrawl: "api.firecrawl.dev",
+  tavily: "api.tavily.com",
+};
+
+export const OFFICIAL_BYOK_SUPPORTED_QUESTIONS: Readonly<
+  Record<OfficialByokProviderId, ReadonlySet<string>>
+> = {
+  similarweb: new Set([
+    "traffic.visits",
+    "traffic.channels",
+    "traffic.geo_device",
+    "traffic.rivals",
+  ]),
+  ahrefs: new Set(["search.overview", "search.backlinks", "search.rankings"]),
+  semrush: new Set(["search.overview", "search.rankings", "demand_terms.volume"]),
+  firecrawl: new Set([
+    "admission.identity",
+    "pricing.plans",
+    "pricing.free_boundary",
+    "pricing.visibility",
+    "pricing.terms",
+    "product.core_job",
+    "product.first_mile",
+  ]),
+  tavily: new Set([
+    "social.mentions",
+    "timeline_data.first_mentions",
+    "peers.similar",
+    "reviews_data.ratings",
+    "founder.identity",
+  ]),
+};
 
 export interface ByokAdapterOptions {
   apiKey?: string | null;
   enabled?: boolean;
   baseUrl?: string;
+  /** Explicitly allows loopback baseUrl overrides (127.0.0.1, localhost, [::1]) for local testing. */
+  allowLoopbackBaseUrl?: boolean;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   now?: () => Date;
@@ -67,6 +120,30 @@ export function validatePublicHost(raw: string): string | null {
 }
 
 /**
+ * Validates a BYOK adapter `baseUrl` against the adapter's official API hostname.
+ * Rejects arbitrary third-party hosts; permits loopback only when `allowLoopback` is explicitly true.
+ */
+export function validateByokBaseUrl(
+  providerId: OfficialByokProviderId,
+  rawBaseUrl: string,
+  options: { allowLoopback?: boolean } = {},
+): { ok: true; url: string; isOfficialHost: boolean } | { ok: false; error: string } {
+  const checked = validateEndpointUrl(rawBaseUrl);
+  if (!checked.ok) return checked;
+  const officialHost = OFFICIAL_BYOK_HOSTNAMES[providerId];
+  if (checked.hostname === officialHost) {
+    return { ok: true, url: checked.url, isOfficialHost: true };
+  }
+  if (checked.isLoopback && options.allowLoopback === true) {
+    return { ok: true, url: checked.url, isOfficialHost: false };
+  }
+  return {
+    ok: false,
+    error: `Custom baseUrl for ${providerId} must target official host ${officialHost} over https://.`,
+  };
+}
+
+/**
  * Validates an http(s) URL for external scraping, requiring a valid public hostname via
  * `normalizeHost` and rejecting private/loopback/IP targets and embedded credentials.
  */
@@ -85,6 +162,22 @@ export function validatePublicUrl(rawUrl: string): string | null {
   if (!normalizedHost) return null;
   if (normalizedHost === "internal" || normalizedHost.endsWith(".internal")) return null;
   return parsed.href;
+}
+
+/**
+ * Validates a public scrape URL and ensures its host matches `targetHost` or a subdomain of it.
+ */
+export function validateSameSitePublicUrl(rawUrl: string, targetHost: string): string | null {
+  const cleanTarget = validatePublicHost(targetHost);
+  if (!cleanTarget) return null;
+  const validUrl = validatePublicUrl(rawUrl);
+  if (!validUrl) return null;
+  const urlHost = normalizeHost(new URL(validUrl).hostname);
+  if (!urlHost) return null;
+  if (urlHost !== cleanTarget && !urlHost.endsWith(`.${cleanTarget}`)) {
+    return null;
+  }
+  return validUrl;
 }
 
 export function makeByokError(

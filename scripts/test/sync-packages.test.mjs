@@ -222,3 +222,40 @@ test('ignores workspace node_modules inside synced package directories while sti
   assert.equal(fail.status, 1);
   assert.match(out(fail), /stray\.txt exists on disk but is not listed in manifest\.json/);
 });
+
+test('strips sourceMappingURL comments while skipping .map files and rejects unsafe or overlapping target paths', () => {
+  const target = temp('sync-pkg-safety-');
+  writeFileSync(join(target, 'sentinel.txt'), 'keep me\n');
+  assert.equal(runSync(ROOT, '--to', target).status, 0);
+
+  // Synced JS and d.ts files must not carry dangling sourceMappingURL comments or .map files.
+  for (const pkg of ['core', 'renderer']) {
+    const manifest = json(join(target, pkg, 'manifest.json'));
+    for (const rel of Object.keys(manifest.files)) {
+      assert.equal(rel.endsWith('.map'), false, `${pkg}/${rel} must not be synced`);
+      if (rel.endsWith('.js') || rel.endsWith('.d.ts') || rel.endsWith('.css')) {
+        const text = readFileSync(join(target, pkg, rel), 'utf8');
+        assert.equal(
+          /sourceMappingURL=/i.test(text),
+          false,
+          `${pkg}/${rel} must not contain dangling sourceMappingURL comment`,
+        );
+      }
+    }
+  }
+
+  // Reject --map core=. and --map core=./ without deleting sentinel.txt in target root.
+  for (const badMap of ['core=.', 'core=./', 'core=sub/./nested', 'core=a,renderer=a/', 'core=a,renderer=a/nested']) {
+    const res = runSync(ROOT, '--to', target, '--packages', 'core,renderer', '--map', badMap);
+    assert.equal(res.status, 2, `Expected exit 2 for --map ${badMap}, got: ${out(res)}`);
+    assert.equal(existsSync(join(target, 'sentinel.txt')), true, `sentinel.txt must survive rejected --map ${badMap}`);
+  }
+
+  // Reject syncing into a path that overlaps the source repository itself (such as packages/).
+  const repo = copyBuiltSourceRepo();
+  writeFileSync(join(repo, 'packages', 'core', 'sentinel-src.txt'), 'preserve source\n');
+  const selfOverlap = runSync(repo, '--to', join(repo, 'packages'));
+  assert.equal(selfOverlap.status, 2, `Expected exit 2 for self-overlapping target, got: ${out(selfOverlap)}`);
+  assert.match(out(selfOverlap), /overlaps this source repository/);
+  assert.equal(existsSync(join(repo, 'packages', 'core', 'sentinel-src.txt')), true);
+});

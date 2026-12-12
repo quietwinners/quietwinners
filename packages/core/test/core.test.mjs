@@ -526,7 +526,7 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
     assert.equal(decodeWatchCursor("!!!not-base64!!!"), null);
     assert.equal(decodeWatchCursor(""), null);
 
-    // Callback-based cost estimate with zero concrete prices in core
+    // Callback-based monthly unit estimate
     const estimate = estimateWatchMonthlyUnits(
       [
         { itemKind: "page_check", question: "pricing", frequency: "weekly" },
@@ -604,9 +604,13 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
       true,
     );
 
-    // Account mute vetoes EVERYTHING (single-project, summary, and account_pinned!)
+    // Account mute vetoes EVERYTHING (single-project, summary, and account_pinned!),
+    // including when projectId is omitted/undefined.
     assert.equal(isWatchUpdateMuted(itemBothProjects, [muteAccount], { projectId: "p2" }), true);
     assert.equal(isWatchUpdateMuted(itemAccountPinned, [muteAccount]), true);
+    const muteAccountNoProjectId = { scope: "account", match: { host: "rival.example" } };
+    assert.equal(isWatchUpdateMuted(itemBothProjects, [muteAccountNoProjectId], { projectId: "p2" }), true);
+    assert.equal(isWatchUpdateMuted(itemAccountPinned, [muteAccountNoProjectId]), true);
 
     // Host normalization and non-finite impactScore handling in mute matcher
     assert.equal(
@@ -744,13 +748,24 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
     assert.equal(routed.providerId, "quietwinners_cloud");
     assert.equal(byokCalled, false, "must never silently fall through to another paid provider on error");
 
-    // Per-question override promotes selected provider first
+    // Per-question override restricts candidates strictly to the named provider
     const overridden = resolveProviderCandidates(
       "search.overview",
       [byokBackup, cloudFailing, freeUnconfigured],
       { questionOverrides: { "search.overview": "ahrefs" } },
     );
-    assert.equal(overridden[0]?.id, "ahrefs");
+    assert.deepEqual(
+      overridden.map((p) => p.id),
+      ["ahrefs"],
+    );
+    assert.deepEqual(
+      resolveProviderCandidates(
+        "search.overview",
+        [byokBackup, cloudFailing, freeUnconfigured],
+        { questionOverrides: { "search.overview": "similar_web_typo" } },
+      ),
+      [],
+    );
 
     // Multi-question batch skips providers with partial support and routes to a provider supporting all questions
     let freeBatchCalled = false;
@@ -828,14 +843,72 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
     assert.equal(sharedOverrideOutcome.status, "done");
     assert.equal(sharedOverrideOutcome.providerId, "ahrefs");
 
-    // Shared override that does not support all batch questions is not selected; falls back to full-batch provider
+    // Explicit override NEVER silently falls back to Cloud when unsupported, typo'd, or unconfigured
+    let cloudCallsOnOverrideError = 0;
+    const cloudTracked = {
+      ...cloudAll,
+      fetch: async (req) => {
+        cloudCallsOnOverrideError += 1;
+        return cloudAll.fetch(req);
+      },
+    };
+    const unconfiguredAhrefs = {
+      ...ahrefsSearch,
+      isConfigured: () => false,
+    };
+
+    // 1. Unsupported question override returns INVALID_ARGUMENTS with 0 cloud calls
     const unsupportedOverrideOutcome = await routeProviderFetch(
       { host: "example.com", questions: ["search.overview", "traffic.visits"] },
-      [cloudAll, ahrefsSearch],
+      [cloudTracked, ahrefsSearch],
       { questionOverrides: { "search.overview": "ahrefs", "traffic.visits": "ahrefs" } },
     );
-    assert.equal(unsupportedOverrideOutcome.status, "done");
-    assert.equal(unsupportedOverrideOutcome.providerId, "quietwinners_cloud");
+    assert.equal(unsupportedOverrideOutcome.status, "error");
+    assert.equal(unsupportedOverrideOutcome.code, "INVALID_ARGUMENTS");
+    assert.match(unsupportedOverrideOutcome.message, /traffic\.visits/);
+    assert.equal(cloudCallsOnOverrideError, 0);
+
+    // 2. Typo / unknown provider ID override returns INVALID_ARGUMENTS with 0 cloud calls
+    const typoOverrideOutcome = await routeProviderFetch(
+      { host: "example.com", questions: ["traffic.visits"] },
+      [cloudTracked, ahrefsSearch],
+      { questionOverrides: { "traffic.visits": "similar_web" } },
+    );
+    assert.equal(typoOverrideOutcome.status, "error");
+    assert.equal(typoOverrideOutcome.code, "INVALID_ARGUMENTS");
+    assert.match(typoOverrideOutcome.message, /similar_web/);
+    assert.equal(cloudCallsOnOverrideError, 0);
+
+    // 3. Unconfigured (missing API key) override returns unconfigured with 0 cloud calls
+    const unconfiguredOverrideOutcome = await routeProviderFetch(
+      { host: "example.com", questions: ["search.overview"] },
+      [cloudTracked, unconfiguredAhrefs],
+      { questionOverrides: { "search.overview": "ahrefs" } },
+    );
+    assert.equal(unconfiguredOverrideOutcome.status, "unconfigured");
+    assert.equal(unconfiguredOverrideOutcome.providerId, "ahrefs");
+    assert.equal(cloudCallsOnOverrideError, 0);
+
+    // 4. validateProvidersConfig with providers rejects unsupported and unknown questionOverrides
+    assert.ok(
+      validateProvidersConfig(
+        { version: 1, questionOverrides: { "traffic.visits": "ahrefs" } },
+        { providers: [cloudTracked, ahrefsSearch] },
+      ).length > 0,
+    );
+    assert.ok(
+      validateProvidersConfig(
+        { version: 1, questionOverrides: { "traffic.visits": "similar_web" } },
+        { providers: [cloudTracked, ahrefsSearch] },
+      ).length > 0,
+    );
+    assert.deepEqual(
+      validateProvidersConfig(
+        { version: 1, questionOverrides: { "search.overview": "ahrefs" } },
+        { providers: [cloudTracked, ahrefsSearch] },
+      ),
+      [],
+    );
   });
 
   test("validates 1.4.0 tool arguments and forward-extensible watch update results", () => {

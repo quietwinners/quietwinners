@@ -9,23 +9,19 @@ import type {
 
 import {
   makeByokError,
+  OFFICIAL_BYOK_BASE_URLS,
+  OFFICIAL_BYOK_SUPPORTED_QUESTIONS,
   parseByokJsonObject,
   performByokHttpRequest,
   redactSecretText,
+  validateByokBaseUrl,
   validatePublicHost,
   type ByokAdapterOptions,
   type ByokRequestContext,
 } from "../httpHelpers.js";
 
-const DEFAULT_BASE_URL = "https://api.tavily.com";
-
-const SUPPORTED_QUESTIONS: ReadonlySet<string> = new Set([
-  "social.mentions",
-  "timeline_data.first_mentions",
-  "peers.similar",
-  "reviews_data.ratings",
-  "founder.identity",
-]);
+const DEFAULT_BASE_URL = OFFICIAL_BYOK_BASE_URLS.tavily;
+const SUPPORTED_QUESTIONS = OFFICIAL_BYOK_SUPPORTED_QUESTIONS.tavily;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -92,12 +88,18 @@ export class TavilyProvider implements DataSourceProvider {
   private readonly apiKey: string | null;
   private readonly enabled: boolean;
   private readonly baseUrl: string;
+  private readonly baseUrlError: string | null;
   private readonly ctx: ByokRequestContext;
 
   constructor(options: ByokAdapterOptions = {}) {
     this.apiKey = options.apiKey?.trim() || null;
     this.enabled = options.enabled ?? true;
-    this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    const rawBaseUrl = options.baseUrl?.trim() ? options.baseUrl.trim() : DEFAULT_BASE_URL;
+    const baseCheck = validateByokBaseUrl(this.id, rawBaseUrl, {
+      allowLoopback: options.allowLoopbackBaseUrl === true,
+    });
+    this.baseUrl = baseCheck.ok ? baseCheck.url : DEFAULT_BASE_URL;
+    this.baseUrlError = baseCheck.ok ? null : baseCheck.error;
     this.ctx = {
       providerId: this.id,
       displayName: this.displayName,
@@ -209,6 +211,10 @@ export class TavilyProvider implements DataSourceProvider {
         tier: this.tier,
         reason: "Tavily BYOK adapter is not configured. Set TAVILY_API_KEY or add it to ~/.quietwinners/providers.json.",
       };
+    }
+
+    if (this.baseUrlError) {
+      return makeByokError(this.id, "INVALID_ARGUMENTS", false, this.baseUrlError);
     }
 
     const domain = validatePublicHost(request.host);

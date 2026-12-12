@@ -53,6 +53,8 @@ import {
   isLoopbackBindHost,
   parseCookieHeader,
   parsePublicOriginUrl,
+  parseTrustedProxyConfig,
+  resolveClientIp,
   sanitizeExportFilename,
   SESSION_COOKIE_NAME,
   validateAuthToken,
@@ -118,10 +120,14 @@ export interface LocalHttpServerOptions {
   env?: NodeJS.ProcessEnv;
   /** Optional override for built web SPA directory; pass null to disable SPA and use SSR fallback. */
   webDistDir?: string | null;
-  /** Optional login endpoint per-IP rate limit maximum attempts (defaults to 5). */
+  /** Optional auth failure per-IP rate limit maximum attempts across login, /api, and /mcp (defaults to 5). */
   loginRateLimitMax?: number;
-  /** Optional login endpoint per-IP rate limit window in ms (defaults to 60000). */
+  /** Optional auth failure per-IP rate limit window in ms (defaults to 60000). */
   loginRateLimitWindowMs?: number;
+  /** Optional trusted reverse-proxy client IP header name (e.g. "x-forwarded-for"); falls back to QUIETWINNERS_TRUSTED_PROXY_HEADER. */
+  trustedProxyHeader?: string;
+  /** Optional allowlist of trusted reverse-proxy peer IPs; falls back to QUIETWINNERS_TRUSTED_PROXY_IPS. */
+  trustedProxyIps?: readonly string[];
 }
 
 export interface StartedLocalHttpServer {
@@ -369,7 +375,9 @@ export async function startLocalHttpServer(
 
     const missing: string[] = [];
     if (!authToken) {
-      missing.push("QUIETWINNERS_AUTH_TOKEN (at least 32 non-whitespace characters)");
+      missing.push(
+        "QUIETWINNERS_AUTH_TOKEN (high-entropy secret with at least 32 non-whitespace characters)",
+      );
     }
     if (!publicOrigin) {
       missing.push(
@@ -390,9 +398,16 @@ export async function startLocalHttpServer(
     : null;
 
   const sessionSecret = runtime.siteResearch.getOrCreateSecret("http_session_hmac_secret");
-  const loginRateLimiter = new IpRateLimiter(
+  const authRateLimiter = new IpRateLimiter(
     options.loginRateLimitMax ?? DEFAULT_LOGIN_RATE_LIMIT_MAX,
     options.loginRateLimitWindowMs ?? DEFAULT_LOGIN_RATE_LIMIT_WINDOW_MS,
+  );
+  const trustedProxy = parseTrustedProxyConfig(
+    {
+      trustedProxyHeader: options.trustedProxyHeader,
+      trustedProxyIps: options.trustedProxyIps,
+    },
+    env,
   );
 
   const resolvedWebDistDir =
@@ -412,7 +427,28 @@ export async function startLocalHttpServer(
     publicOrigin,
   });
 
-  const isAuthenticated = (req: IncomingMessage): boolean => {
+  const clientIpOf = (req: IncomingMessage): string => resolveClientIp(req, trustedProxy);
+
+  const sendRateLimited = (res: ServerResponse, retryAfterSeconds: number): void => {
+    sendJson(
+      res,
+      429,
+      { error: "Too many failed authentication attempts. Try again later." },
+      { "retry-after": String(retryAfterSeconds) },
+    );
+  };
+
+  const hasAuthCredentials = (req: IncomingMessage): boolean => {
+    if (typeof req.headers.authorization === "string" && req.headers.authorization.trim()) {
+      return true;
+    }
+    const cookies = parseCookieHeader(
+      typeof req.headers.cookie === "string" ? req.headers.cookie : undefined,
+    );
+    return Boolean(cookies[SESSION_COOKIE_NAME]);
+  };
+
+  const verifyRemoteCredentials = (req: IncomingMessage): boolean => {
     if (loopback) return true;
     if (!authToken) return false;
     const authHeader =
@@ -422,6 +458,51 @@ export async function startLocalHttpServer(
       typeof req.headers.cookie === "string" ? req.headers.cookie : undefined,
     );
     return verifySessionCookieValue(cookies[SESSION_COOKIE_NAME], sessionSecret, authToken);
+  };
+
+  /**
+   * Enforces authentication and unified failure rate limiting on protected endpoints (/api/*, /teardowns/*).
+   * Returns true if authenticated, or writes 429/401 and returns false.
+   */
+  const requireAuthenticated = (req: IncomingMessage, res: ServerResponse): boolean => {
+    if (loopback) return true;
+    const clientIp = clientIpOf(req);
+    const rate = authRateLimiter.check(clientIp);
+    if (!rate.allowed) {
+      sendRateLimited(res, rate.retryAfterSeconds);
+      return false;
+    }
+    if (verifyRemoteCredentials(req)) {
+      return true;
+    }
+    authRateLimiter.recordFailure(clientIp);
+    sendJson(res, 401, { error: "Authentication required." });
+    return false;
+  };
+
+  /**
+   * Checks authentication for non-401 endpoints (/api/auth/status, SPA shell).
+   * Rate-limits and records failures whenever credentials (Bearer or session cookie) are presented.
+   */
+  const inspectOptionalAuth = (
+    req: IncomingMessage,
+    res: ServerResponse,
+  ): { ok: true; authenticated: boolean } | { ok: false } => {
+    if (loopback) return { ok: true, authenticated: true };
+    if (!hasAuthCredentials(req)) {
+      return { ok: true, authenticated: false };
+    }
+    const clientIp = clientIpOf(req);
+    const rate = authRateLimiter.check(clientIp);
+    if (!rate.allowed) {
+      sendRateLimited(res, rate.retryAfterSeconds);
+      return { ok: false };
+    }
+    if (verifyRemoteCredentials(req)) {
+      return { ok: true, authenticated: true };
+    }
+    authRateLimiter.recordFailure(clientIp);
+    return { ok: true, authenticated: false };
   };
 
   const renderSpaShell = (res: ServerResponse, status: number, authenticated: boolean): void => {
@@ -530,9 +611,16 @@ export async function startLocalHttpServer(
           sendMethodNotAllowed(res, "POST");
           return;
         }
+        const clientIp = clientIpOf(req);
+        const mcpRate = authRateLimiter.check(clientIp);
+        if (!mcpRate.allowed) {
+          sendRateLimited(res, mcpRate.retryAfterSeconds);
+          return;
+        }
         const authHeader =
           typeof req.headers.authorization === "string" ? req.headers.authorization : undefined;
         if (!verifyBearerToken(authHeader, mcpToken)) {
+          authRateLimiter.recordFailure(clientIp);
           res.writeHead(401, {
             "content-type": "application/json; charset=utf-8",
             "www-authenticate": 'Bearer realm="quietwinners-local-mcp"',
@@ -573,9 +661,11 @@ export async function startLocalHttpServer(
           sendMethodNotAllowed(res, "GET");
           return;
         }
+        const authCheck = inspectOptionalAuth(req, res);
+        if (!authCheck.ok) return;
         sendJson(res, 200, {
           authRequired: !loopback,
-          authenticated: isAuthenticated(req),
+          authenticated: authCheck.authenticated,
           mode: policy.mode,
         });
         return;
@@ -591,15 +681,10 @@ export async function startLocalHttpServer(
           sendJson(res, 403, { error: originCheck.reason });
           return;
         }
-        const clientIp = req.socket.remoteAddress ?? "unknown";
-        const rate = loginRateLimiter.checkAndConsume(clientIp);
+        const clientIp = clientIpOf(req);
+        const rate = authRateLimiter.check(clientIp);
         if (!rate.allowed) {
-          sendJson(
-            res,
-            429,
-            { error: "Too many login attempts. Try again later." },
-            { "retry-after": String(rate.retryAfterSeconds) },
-          );
+          sendRateLimited(res, rate.retryAfterSeconds);
           return;
         }
         if (loopback || !authToken) {
@@ -613,6 +698,7 @@ export async function startLocalHttpServer(
         }
         const submitted = typeof parsed.data.token === "string" ? parsed.data.token.trim() : "";
         if (!constantTimeStringEqual(submitted, authToken)) {
+          authRateLimiter.recordFailure(clientIp);
           sendJson(res, 401, { error: "Invalid access token." });
           return;
         }
@@ -674,8 +760,7 @@ export async function startLocalHttpServer(
           }
         }
 
-        if (!isAuthenticated(req)) {
-          sendJson(res, 401, { error: "Authentication required." });
+        if (!requireAuthenticated(req, res)) {
           return;
         }
 
@@ -933,8 +1018,7 @@ export async function startLocalHttpServer(
       // 6. Teardown report viewer and standalone offline HTML export (preserved intact).
       const exportMatch = pathname.match(/^\/teardowns\/([^/]+)\/export\/?$/);
       if (method === "GET" && exportMatch?.[1]) {
-        if (!isAuthenticated(req)) {
-          sendJson(res, 401, { error: "Authentication required." });
+        if (!requireAuthenticated(req, res)) {
           return;
         }
         let id: string;
@@ -965,8 +1049,7 @@ export async function startLocalHttpServer(
 
       const teardownMatch = pathname.match(/^\/teardowns\/([^/]+)\/?$/);
       if (method === "GET" && teardownMatch?.[1]) {
-        if (!isAuthenticated(req)) {
-          sendJson(res, 401, { error: "Authentication required." });
+        if (!requireAuthenticated(req, res)) {
           return;
         }
         let id: string;
@@ -1003,8 +1086,9 @@ export async function startLocalHttpServer(
       // 7. Site detail route: keep strict 404 escaping for unknown/malformed hosts, serve SPA for known sites.
       const siteMatch = pathname.match(/^\/sites\/([^/]+)\/?$/);
       if (method === "GET" && siteMatch?.[1]) {
-        const authed = isAuthenticated(req);
-        if (!authed) {
+        const authCheck = inspectOptionalAuth(req, res);
+        if (!authCheck.ok) return;
+        if (!authCheck.authenticated) {
           renderSpaShell(res, 200, false);
           return;
         }
@@ -1075,7 +1159,9 @@ export async function startLocalHttpServer(
         method === "GET" &&
         (SPA_ROOT_ROUTES.has(cleanPath) || /^\/playbooks\/[^/]+$/.test(cleanPath))
       ) {
-        renderSpaShell(res, 200, isAuthenticated(req));
+        const authCheck = inspectOptionalAuth(req, res);
+        if (!authCheck.ok) return;
+        renderSpaShell(res, 200, authCheck.authenticated);
         return;
       }
 

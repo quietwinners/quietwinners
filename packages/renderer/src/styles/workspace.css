@@ -1,4 +1,4 @@
-/* Isolated surfer-light spec-table styles for shared workspace components.
+/* Isolated high-contrast light spec-table styles for shared workspace components.
  * Every selector is strictly scoped under .qw-ui and only reads --qw-* custom properties. */
 
 .qw-ui {

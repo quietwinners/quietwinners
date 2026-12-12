@@ -38,6 +38,7 @@ import {
   buildProviderChain,
   FileProviderConfigStore,
   normalizeCloudQuestionResult,
+  OFFICIAL_BYOK_ENV_VARS,
   persistProviderResultsToSiteResearch,
   ProvidersConfigError,
   routeQuestionsAcrossProviders,
@@ -80,6 +81,7 @@ export interface LocalRuntimeOptions {
   remoteMaxPollDurationMs?: number;
   remoteWaitForCompletion?: boolean;
   byokFetchImpl?: typeof fetch;
+  allowLoopbackByokBaseUrl?: boolean;
   customProviders?: readonly DataSourceProvider[];
 }
 
@@ -243,6 +245,76 @@ function isBeforeCursor(
     if (item.created_at > cursor.createdAt) return false;
   }
   return item.id < cursor.lastId;
+}
+
+interface MergedWatchUpdatesCursor {
+  m: 1;
+  c?: string;
+  cs?: number;
+  cl?: number;
+  cd?: 1;
+  lt?: string;
+  li?: string;
+}
+
+function encodeMergedWatchCursor(cursor: MergedWatchUpdatesCursor): string {
+  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+}
+
+function decodeMergedWatchCursor(raw: string): MergedWatchUpdatesCursor | null {
+  if (typeof raw !== "string" || !raw.length || raw.length > 512) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as Record<
+      string,
+      unknown
+    >;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || parsed.m !== 1) {
+      return null;
+    }
+    const out: MergedWatchUpdatesCursor = { m: 1 };
+    if (parsed.c !== undefined) {
+      if (typeof parsed.c !== "string" || !parsed.c.trim() || parsed.c.length > 400) return null;
+      out.c = parsed.c;
+    }
+    if (parsed.cs !== undefined) {
+      if (
+        typeof parsed.cs !== "number" ||
+        !Number.isInteger(parsed.cs) ||
+        parsed.cs < 0 ||
+        parsed.cs > 500
+      ) {
+        return null;
+      }
+      out.cs = parsed.cs;
+    }
+    if (parsed.cl !== undefined) {
+      if (
+        typeof parsed.cl !== "number" ||
+        !Number.isInteger(parsed.cl) ||
+        parsed.cl < 1 ||
+        parsed.cl > 50
+      ) {
+        return null;
+      }
+      out.cl = parsed.cl;
+    }
+    if (parsed.cd !== undefined) {
+      if (parsed.cd !== 1) return null;
+      out.cd = 1;
+    }
+    if (parsed.lt !== undefined) {
+      if (typeof parsed.lt !== "string" || !parsed.lt.trim() || parsed.lt.length > 64) return null;
+      out.lt = parsed.lt;
+    }
+    if (parsed.li !== undefined) {
+      if (typeof parsed.li !== "string" || !parsed.li.trim() || parsed.li.length > 128) return null;
+      out.li = parsed.li;
+    }
+    return out;
+  } catch {
+    return null;
+  }
 }
 
 function mapProviderErrorToMcpOutcome(outcome: {
@@ -420,6 +492,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       config: providerCfg,
       env,
       byokFetchImpl: options.byokFetchImpl,
+      allowLoopbackByokBaseUrl: options.allowLoopbackByokBaseUrl,
       now: nowFn,
       maxPollDurationMs: options.remoteMaxPollDurationMs,
       waitForCompletion: options.remoteWaitForCompletion,
@@ -509,6 +582,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         throw error;
       }
 
+      const now = nowFn();
       const routed = await routeQuestionsAcrossProviders(
         {
           host: checked.site.host,
@@ -518,14 +592,37 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         },
         resolved.providers,
         resolved.config,
+        {
+          onGroupDone: async (groupEvent) => {
+            // Persist every succeeded non-cloud group immediately so BYOK/free results are never
+            // lost if another group fails or returns pending.
+            // (QuietWinnersCloudProvider already persists its own results with source_name "Quiet Winners Cloud".)
+            if (groupEvent.providerId === "quietwinners_cloud") return;
+            await persistProviderResultsToSiteResearch({
+              siteResearch,
+              registry,
+              host: checked.site.host,
+              providerId: groupEvent.providerId,
+              sourceName: groupEvent.providerId,
+              findingSource: "local",
+              results: groupEvent.results,
+              params,
+              now,
+            });
+          },
+        },
       );
 
       if (routed.status === "unconfigured") {
+        const envVarHint =
+          routed.providerId in OFFICIAL_BYOK_ENV_VARS
+            ? ` Set ${OFFICIAL_BYOK_ENV_VARS[routed.providerId as keyof typeof OFFICIAL_BYOK_ENV_VARS]} or add it to ~/.quietwinners/providers.json, or remove the per-question override.`
+            : " Run `quietwinners login`, set QUIETWINNERS_TOKEN, or configure an optional BYOK adapter key in ~/.quietwinners/providers.json.";
         return errorOutcome(
           "SERVICE_UNAVAILABLE",
           { provider: routed.providerId },
           [nextStep("CONNECT_ACCOUNT")],
-          `${routed.reason} Run \`quietwinners login\`, set QUIETWINNERS_TOKEN, or configure an optional BYOK adapter key in ~/.quietwinners/providers.json.`,
+          `${routed.reason}${envVarHint}`,
         );
       }
 
@@ -534,6 +631,11 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       }
 
       if (routed.status === "pending") {
+        const completedCount = routed.completedResults?.length ?? 0;
+        const checkMsg =
+          completedCount > 0
+            ? `Poll task_id for remaining cloud results; ${completedCount} completed question(s) have already been saved to local site research.`
+            : undefined;
         return okOutcome(
           {
             status: "pending",
@@ -542,33 +644,29 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             ...(routed.etaSeconds !== null && routed.etaSeconds !== undefined
               ? { eta_seconds: routed.etaSeconds }
               : {}),
+            ...(completedCount > 0
+              ? { progress: { done: completedCount, total: rawQuestions.length } }
+              : {}),
           },
-          { next: [nextStep("CHECK_TASK", { task_id: routed.taskId })] },
+          { next: [nextStep("CHECK_TASK", { task_id: routed.taskId }, checkMsg)] },
         );
       }
 
-      // Persist each non-cloud item with its exact per-question provider provenance
-      // (QuietWinnersCloudProvider already persists its own results with source_name "Quiet Winners Cloud").
-      const now = nowFn();
-      for (const item of routed.results) {
-        const itemProviderId =
-          routed.providerByQuestion[item.question] ?? routed.providerIds[0] ?? "local";
-        if (itemProviderId === "quietwinners_cloud") continue;
-        await persistProviderResultsToSiteResearch({
-          siteResearch,
-          registry,
-          host: checked.site.host,
-          providerId: itemProviderId,
-          sourceName: itemProviderId,
-          findingSource: "local",
-          results: [item],
-          params,
-          now,
-        });
-      }
-
       const formattedResults = routed.results.map(formatContractQuestionResult);
-      const hasFailed = routed.results.some((r) => r.status === "failed");
+      const hasFailed =
+        routed.results.some((r) => r.status === "failed") ||
+        Boolean(routed.partialFailures && routed.partialFailures.length > 0);
+      const extraNext = [];
+      if (routed.partialFailures?.some((f) => f.code === "INSUFFICIENT_CREDITS")) {
+        extraNext.push(nextStep("ADD_CREDITS"));
+      }
+      if (
+        routed.partialFailures?.some(
+          (f) => f.code === "AUTH_EXPIRED" || f.code === "AUTH_INVALID" || f.code === "UNCONFIGURED",
+        )
+      ) {
+        extraNext.push(nextStep("CONNECT_ACCOUNT"));
+      }
       return okOutcome(
         {
           status: "done",
@@ -578,7 +676,10 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           charged_credits: routed.chargedCredits,
           balance_credits: null,
         },
-        hasFailed ? { notices: [notice("PARTIAL_FAILURE")] } : {},
+        {
+          ...(hasFailed ? { notices: [notice("PARTIAL_FAILURE")] } : {}),
+          ...(extraNext.length > 0 ? { next: extraNext } : {}),
+        },
       );
     }
 
@@ -706,14 +807,26 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           : 20;
       const includeArchived = args.include_archived === true;
       const rawCursor = typeof args.cursor === "string" ? args.cursor : null;
-      const decodedCursor = rawCursor ? decodeWatchCursor(rawCursor) : null;
-      if (rawCursor && !decodedCursor) {
+      const decodedMergedCursor = rawCursor ? decodeMergedWatchCursor(rawCursor) : null;
+      const decodedSingleCursor =
+        rawCursor && !decodedMergedCursor ? decodeWatchCursor(rawCursor) : null;
+
+      // Cloud UUID project_id routes directly to hosted cloud with its own opaque cursor format.
+      if (remote.isConnected() && projectId && !isLocalProjectId(projectId)) {
+        return remote.callTool("get_watch_updates", args);
+      }
+
+      const isMergedAccountQuery = remote.isConnected() && !projectId;
+      if (rawCursor && !decodedSingleCursor && !(isMergedAccountQuery && decodedMergedCursor)) {
         return errorOutcome("INVALID_ARGUMENTS", {
           fields: [{ path: "cursor", problem: "invalid watch updates cursor" }],
         });
       }
 
-      const loadLocalUpdateItems = async (filterProjectId: string | null) => {
+      const loadLocalUpdateItems = async (
+        filterProjectId: string | null,
+        localWatermark: { lastId: string; createdAt?: string } | null,
+      ) => {
         if (filterProjectId) {
           const localProj = await siteResearch.getProjectById(filterProjectId);
           if (!localProj) {
@@ -745,8 +858,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             ...rest
           }): ContractWatchUpdateItem => rest,
         );
-        const cursorFiltered = decodedCursor
-          ? visible.filter((item) => isBeforeCursor(item, decodedCursor))
+        const cursorFiltered = localWatermark
+          ? visible.filter((item) => isBeforeCursor(item, localWatermark))
           : visible;
         return { items: cursorFiltered };
       };
@@ -754,7 +867,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       if (remote.isConnected()) {
         // Strict ID prefix routing: local proj_ IDs never leave this machine.
         if (projectId && isLocalProjectId(projectId)) {
-          const localOnly = await loadLocalUpdateItems(projectId);
+          const localOnly = await loadLocalUpdateItems(projectId, decodedSingleCursor);
           if ("error" in localOnly && localOnly.error) return localOnly.error;
           const allLocal = localOnly.items;
           const page = allLocal.slice(0, limit);
@@ -779,45 +892,183 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           );
         }
 
-        // Cloud UUID project_id routes directly to hosted cloud.
-        if (projectId) {
-          return remote.callTool("get_watch_updates", args);
+        // Account-wide summary: merge paginated hosted cloud updates and local site_diffs
+        // using a composite cursor that tracks each stream's exact position without dropping items.
+        const initialCloudCursor: string | null = decodedMergedCursor
+          ? (decodedMergedCursor.c ?? null)
+          : decodedSingleCursor
+            ? rawCursor
+            : null;
+        const initialCloudSkip = decodedMergedCursor?.cs ?? 0;
+        const initialCloudLimit = decodedMergedCursor?.cl ?? limit;
+        const initialCloudDone = decodedMergedCursor?.cd === 1;
+        const initialLocalWatermark: { lastId: string; createdAt?: string } | null =
+          decodedMergedCursor?.li
+            ? {
+                lastId: decodedMergedCursor.li,
+                ...(decodedMergedCursor.lt ? { createdAt: decodedMergedCursor.lt } : {}),
+              }
+            : decodedSingleCursor;
+
+        interface CloudBatchRecord {
+          requestCursor: string | null;
+          requestLimit: number;
+          rawCount: number;
+          startSkip: number;
+          nextCursor: string | null;
+        }
+        const cloudBatches: CloudBatchRecord[] = [];
+        const cloudPool: ContractWatchUpdateItem[] = [];
+        let cloudHasMoreAfterBatches = false;
+
+        if (!initialCloudDone) {
+          let curCloudCursor = initialCloudCursor;
+          let curSkip = initialCloudSkip;
+          let curLimit = Math.min(50, Math.max(limit, curSkip > 0 ? initialCloudLimit : limit));
+
+          while (cloudPool.length < limit && cloudBatches.length < 4) {
+            const cloudArgs: Record<string, unknown> = {
+              limit: curLimit,
+              include_archived: includeArchived,
+              ...(curCloudCursor ? { cursor: curCloudCursor } : {}),
+            };
+            const hostedRes = await remote.callTool("get_watch_updates", cloudArgs);
+            if (hostedRes.type === "error") return hostedRes;
+            const rawHosted = Array.isArray(hostedRes.value.items)
+              ? (hostedRes.value.items as ContractWatchUpdateItem[])
+              : [];
+            const nextHostedCursor =
+              typeof hostedRes.value.next_cursor === "string" && hostedRes.value.next_cursor.trim()
+                ? hostedRes.value.next_cursor
+                : null;
+
+            cloudBatches.push({
+              requestCursor: curCloudCursor,
+              requestLimit: curLimit,
+              rawCount: rawHosted.length,
+              startSkip: curSkip,
+              nextCursor: nextHostedCursor,
+            });
+
+            const available = rawHosted.slice(curSkip);
+            for (const item of available) {
+              cloudPool.push(item);
+            }
+
+            const canAdvance =
+              nextHostedCursor !== null &&
+              rawHosted.length > 0 &&
+              nextHostedCursor !== curCloudCursor;
+            cloudHasMoreAfterBatches = canAdvance;
+            if (!canAdvance) break;
+
+            curCloudCursor = nextHostedCursor;
+            curSkip = 0;
+            curLimit = limit;
+          }
         }
 
-        // Account-wide summary: fetch hosted updates and merge local site_diffs.
-        const hostedRes = await remote.callTool("get_watch_updates", args);
-        if (hostedRes.type === "error") return hostedRes;
-        const hostedItems = Array.isArray(hostedRes.value.items)
-          ? (hostedRes.value.items as ContractWatchUpdateItem[])
-          : [];
-        const localLoaded = await loadLocalUpdateItems(null);
+        const localLoaded = await loadLocalUpdateItems(null, initialLocalWatermark);
         const localItems =
           "items" in localLoaded && Array.isArray(localLoaded.items) ? localLoaded.items : [];
+
         const seen = new Set<string>();
-        const merged: ContractWatchUpdateItem[] = [];
-        for (const item of [...hostedItems, ...localItems]) {
+        const mergedEntries: Array<{
+          item: ContractWatchUpdateItem;
+          origin: "cloud" | "local";
+        }> = [];
+        let uniqueLocalCount = 0;
+
+        for (const item of cloudPool) {
           if (!item || typeof item.id !== "string" || seen.has(item.id)) continue;
           seen.add(item.id);
-          merged.push(item);
+          mergedEntries.push({ item, origin: "cloud" });
         }
-        merged.sort((a, b) => {
-          const tCmp = String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""));
-          return tCmp !== 0 ? tCmp : String(b.id).localeCompare(String(a.id));
+        for (const item of localItems) {
+          if (!item || typeof item.id !== "string" || seen.has(item.id)) continue;
+          seen.add(item.id);
+          uniqueLocalCount += 1;
+          mergedEntries.push({ item, origin: "local" });
+        }
+
+        mergedEntries.sort((a, b) => {
+          const tCmp = String(b.item.created_at ?? "").localeCompare(String(a.item.created_at ?? ""));
+          return tCmp !== 0 ? tCmp : String(b.item.id).localeCompare(String(a.item.id));
         });
-        const page = merged.slice(0, limit);
-        const hostedCursor =
-          typeof hostedRes.value.next_cursor === "string" ? hostedRes.value.next_cursor : null;
-        const overflowed = merged.length > limit;
-        const tail = page[page.length - 1];
-        const nextCursor =
-          hostedCursor ??
-          (overflowed && tail
-            ? encodeWatchCursor({
-                lastId: tail.id,
-                createdAt: tail.created_at,
-                source: tail.diff_source,
-              })
-            : null);
+
+        const pageEntries = mergedEntries.slice(0, limit);
+        const page = pageEntries.map((e) => e.item);
+
+        // Advance cloud stream position accurately across fetched batches.
+        let emittedCloudCount = 0;
+        let emittedLocalCount = 0;
+        let lastEmittedLocal: ContractWatchUpdateItem | null = null;
+        for (const entry of pageEntries) {
+          if (entry.origin === "cloud") {
+            emittedCloudCount += 1;
+          } else {
+            emittedLocalCount += 1;
+            lastEmittedLocal = entry.item;
+          }
+        }
+
+        let nextCloudDone = initialCloudDone;
+        let nextCloudCursor: string | null = null;
+        let nextCloudSkip = 0;
+        let nextCloudLimit = limit;
+
+        if (!initialCloudDone) {
+          let remaining = emittedCloudCount;
+          let foundUnexhausted = false;
+          for (const batch of cloudBatches) {
+            const avail = Math.max(0, batch.rawCount - batch.startSkip);
+            if (remaining < avail) {
+              nextCloudCursor = batch.requestCursor;
+              nextCloudSkip = batch.startSkip + remaining;
+              nextCloudLimit = batch.requestLimit;
+              nextCloudDone = false;
+              foundUnexhausted = true;
+              break;
+            }
+            remaining -= avail;
+          }
+          if (!foundUnexhausted) {
+            if (cloudHasMoreAfterBatches && cloudBatches.length > 0) {
+              nextCloudCursor = cloudBatches[cloudBatches.length - 1]!.nextCursor;
+              nextCloudSkip = 0;
+              nextCloudDone = false;
+            } else {
+              nextCloudDone = true;
+            }
+          }
+        }
+
+        const nextLocalWatermark = lastEmittedLocal
+          ? { createdAt: lastEmittedLocal.created_at, lastId: lastEmittedLocal.id }
+          : initialLocalWatermark;
+        const hasMoreLocal = uniqueLocalCount > emittedLocalCount;
+        const hasMore = !nextCloudDone || hasMoreLocal;
+
+        let nextCursor: string | null = null;
+        if (hasMore) {
+          const payload: MergedWatchUpdatesCursor = {
+            m: 1,
+            ...(nextCloudDone
+              ? { cd: 1 as const }
+              : {
+                  ...(nextCloudCursor ? { c: nextCloudCursor } : {}),
+                  ...(nextCloudSkip > 0 ? { cs: nextCloudSkip, cl: nextCloudLimit } : {}),
+                }),
+            ...(nextLocalWatermark
+              ? {
+                  ...(nextLocalWatermark.createdAt ? { lt: nextLocalWatermark.createdAt } : {}),
+                  li: nextLocalWatermark.lastId,
+                }
+              : {}),
+          };
+          nextCursor = encodeMergedWatchCursor(payload);
+        }
+
         return okOutcome({
           storage: "hosted",
           items: page,
@@ -826,7 +1077,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       }
 
       // Offline local mode: read local site_diffs only and surface clear cloud monitoring hint.
-      const localRes = await loadLocalUpdateItems(projectId || null);
+      const localRes = await loadLocalUpdateItems(projectId || null, decodedSingleCursor);
       if ("error" in localRes && localRes.error) return localRes.error;
       const page = localRes.items.slice(0, limit);
       const hasMore = localRes.items.length > limit;

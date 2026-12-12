@@ -61,6 +61,57 @@ export interface ResumeTaskOptions {
 }
 
 const KNOWN_ERROR_CODES = new Set<string>(MCP_ERROR_CODES);
+const LOOPBACK_ENDPOINT_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+
+export function isLoopbackEndpointHost(hostname: string): boolean {
+  const clean = hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  return LOOPBACK_ENDPOINT_HOSTS.has(clean);
+}
+
+/**
+ * Validates an API endpoint URL (Cloud MCP endpoint or BYOK baseUrl).
+ * Requires `https://` for non-loopback hosts; permits `http://` only for loopback
+ * (`127.0.0.1`, `localhost`, `[::1]`). Rejects credentials, query strings, fragments, and backslashes.
+ */
+export function validateEndpointUrl(
+  raw: string,
+): { ok: true; url: string; hostname: string; isLoopback: boolean } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed || /[\s\u0000-\u001f\u007f]/.test(trimmed) || trimmed.includes("\\")) {
+    return { ok: false, error: "Endpoint URL must be a valid https:// URL." };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: "Endpoint URL is malformed." };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "Endpoint URL must not include embedded credentials." };
+  }
+  if (parsed.search || parsed.hash) {
+    return { ok: false, error: "Endpoint URL must not include a query string or fragment." };
+  }
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!hostname) {
+    return { ok: false, error: "Endpoint URL must include a valid hostname." };
+  }
+  const loopback = isLoopbackEndpointHost(hostname);
+  if (parsed.protocol === "https:") {
+    return { ok: true, url: trimmed.replace(/\/+$/, ""), hostname, isLoopback: loopback };
+  }
+  if (parsed.protocol === "http:") {
+    if (!loopback) {
+      return {
+        ok: false,
+        error:
+          "Non-loopback endpoint URLs must use https:// (http:// is allowed only for loopback hosts 127.0.0.1, localhost, or [::1]).",
+      };
+    }
+    return { ok: true, url: trimmed.replace(/\/+$/, ""), hostname, isLoopback: true };
+  }
+  return { ok: false, error: "Endpoint URL must use https:// (or http:// for loopback only)." };
+}
 
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -243,6 +294,16 @@ export class RemoteMcpClient implements RemoteToolsPort {
         undefined,
         undefined,
         "No Quiet Winners account token is configured. Run `quietwinners login` or set QUIETWINNERS_TOKEN.",
+      );
+    }
+
+    const endpointCheck = validateEndpointUrl(this.apiUrl);
+    if (!endpointCheck.ok) {
+      return errorOutcome(
+        "INVALID_ARGUMENTS",
+        { fields: [{ path: "apiUrl", problem: endpointCheck.error }] },
+        undefined,
+        `Refusing to send credentials to unsafe Quiet Winners Cloud endpoint URL: ${endpointCheck.error}`,
       );
     }
 

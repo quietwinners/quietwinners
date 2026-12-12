@@ -21,8 +21,8 @@
 // Exit codes: 0 in sync; 1 out of sync or unbuilt; 2 usage error or check could not run.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,6 +34,7 @@ const DEFAULT_PACKAGES = [
 ];
 const COPY_DOCS = ['LICENSE', 'README.md'];
 const SKIP_DIST_SUFFIXES = ['.tsbuildinfo', '.map'];
+const SOURCE_MAP_COMMENT_EXTS = ['.js', '.mjs', '.cjs', '.d.ts', '.css'];
 
 // Git calls inspect this repository by path. Drop git hook variables (GIT_DIR, GIT_INDEX_FILE, ...)
 // so running inside another repository's hook never reads or touches that repository.
@@ -72,8 +73,60 @@ function parseArgs(argv) {
   return { to, check, packagesArg, prefixArg, mapArg };
 }
 
-function selectPackages(packagesArg, prefixArg, mapArg) {
-  if (prefixArg && (prefixArg.includes('..') || prefixArg.includes('/') || prefixArg.includes('\\'))) {
+function canonicalPath(p) {
+  const abs = resolve(p);
+  const suffix = [];
+  let cur = abs;
+  while (!existsSync(cur)) {
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    suffix.unshift(cur.slice(parent.length + (parent.endsWith(sep) ? 0 : 1)));
+    cur = parent;
+  }
+  let base = cur;
+  try {
+    base = realpathSync(cur);
+  } catch {
+    base = cur;
+  }
+  return suffix.length ? join(base, ...suffix) : base;
+}
+
+function pathsOverlap(a, b) {
+  const ra = canonicalPath(a);
+  const rb = canonicalPath(b);
+  if (ra === rb) return true;
+  const relAB = relative(ra, rb);
+  const relBA = relative(rb, ra);
+  return (
+    (relAB !== '' && !relAB.startsWith('..') && !isAbsolute(relAB)) ||
+    (relBA !== '' && !relBA.startsWith('..') && !isAbsolute(relBA))
+  );
+}
+
+function stripSourceMappingUrl(rel, buf) {
+  if (!SOURCE_MAP_COMMENT_EXTS.some((ext) => rel.endsWith(ext))) return buf;
+  const text = buf.toString('utf8');
+  const stripped = text
+    .replace(/^[ \t]*\/\/[#@][ \t]*sourceMappingURL=.*(?:\r?\n|$)/gm, '')
+    .replace(/^[ \t]*\/\*[#@][ \t]*sourceMappingURL=.*?\*\/[ \t]*(?:\r?\n|$)/gm, '');
+  return stripped === text ? buf : Buffer.from(stripped, 'utf8');
+}
+
+function normalizeTargetSubdir(raw, flagName) {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('\\') || trimmed.startsWith('/') || isAbsolute(trimmed)) {
+    usage(`Invalid target subdirectory "${raw}" in ${flagName}.`);
+  }
+  const segments = trimmed.split('/').filter((seg) => seg.length > 0);
+  if (segments.length === 0 || segments.some((seg) => seg === '.' || seg === '..')) {
+    usage(`Invalid target subdirectory "${raw}" in ${flagName}.`);
+  }
+  return segments.join('/');
+}
+
+function selectPackages(packagesArg, prefixArg, mapArg, targetRoot) {
+  if (prefixArg && (prefixArg.includes('..') || prefixArg.includes('/') || prefixArg.includes('\\') || prefixArg === '.')) {
     usage(`Invalid --prefix "${prefixArg}".`);
   }
   const byKey = new Map(
@@ -92,22 +145,41 @@ function selectPackages(packagesArg, prefixArg, mapArg) {
       const idx = pair.indexOf('=');
       if (idx <= 0 || idx === pair.length - 1) usage(`Invalid --map entry "${pair}". Use <package>=<subdir>.`);
       const key = resolveKey(pair.slice(0, idx));
-      const subdir = pair.slice(idx + 1).trim();
-      if (!subdir || subdir.includes('..') || subdir.startsWith('/') || subdir.startsWith('\\')) {
-        usage(`Invalid target subdirectory "${subdir}" in --map.`);
-      }
+      const subdir = normalizeTargetSubdir(pair.slice(idx + 1), '--map');
       byKey.get(key).targetDir = subdir;
     }
   }
 
+  const baseDir = canonicalPath(targetRoot);
+  if (baseDir === dirname(baseDir)) {
+    usage(`Refusing to target filesystem root "${baseDir}".`);
+  }
+
   const keys = packagesArg ? packagesArg.split(',').map(resolveKey) : DEFAULT_PACKAGES.map((p) => p.key);
   const uniqueKeys = [...new Set(keys)];
-  const targets = new Set();
+  const resolvedTargets = [];
   const selected = [];
   for (const key of uniqueKeys) {
     const entry = byKey.get(key);
-    if (targets.has(entry.targetDir)) usage(`Duplicate target subdirectory "${entry.targetDir}".`);
-    targets.add(entry.targetDir);
+    const normalizedSubdir = normalizeTargetSubdir(entry.targetDir, '--prefix/--map');
+    const destDir = canonicalPath(join(baseDir, normalizedSubdir));
+    const relToBase = relative(baseDir, destDir);
+    if (!relToBase || relToBase === '.' || relToBase.startsWith('..') || isAbsolute(relToBase)) {
+      usage(`Target subdirectory "${entry.targetDir}" must resolve strictly inside "${baseDir}".`);
+    }
+    if (pathsOverlap(destDir, ROOT)) {
+      usage(`Refusing to target "${destDir}" because it overlaps this source repository "${ROOT}".`);
+    }
+    for (const prev of resolvedTargets) {
+      if (prev.destDir === destDir) {
+        usage(`Duplicate target subdirectory "${normalizedSubdir}".`);
+      }
+      if (pathsOverlap(prev.destDir, destDir)) {
+        usage(`Overlapping target subdirectories "${prev.subdir}" and "${normalizedSubdir}".`);
+      }
+    }
+    entry.targetDir = relToBase.split(sep).join('/');
+    resolvedTargets.push({ subdir: entry.targetDir, destDir });
     selected.push(entry);
   }
   return selected;
@@ -242,7 +314,7 @@ function preparePackage(pkgSpec, contractManifest) {
       process.exit(1);
     }
     for (const rel of distFiles) {
-      files.set(`compiled/${rel}`, readFileSync(join(distDir, rel)));
+      files.set(`compiled/${rel}`, stripSourceMappingUrl(rel, readFileSync(join(distDir, rel))));
     }
   }
 
@@ -404,7 +476,7 @@ function checkDir(dir, prepared, contractManifest) {
 }
 
 const { to, check, packagesArg, prefixArg, mapArg } = parseArgs(process.argv.slice(2));
-const selected = selectPackages(packagesArg, prefixArg, mapArg);
+const selected = selectPackages(packagesArg, prefixArg, mapArg, to ?? check);
 const contractManifest = readRootContractManifest();
 const prepared = selected.map((spec) => preparePackage(spec, contractManifest));
 

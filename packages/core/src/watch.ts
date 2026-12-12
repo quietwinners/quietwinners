@@ -75,7 +75,7 @@ export function isLocalProjectId(projectId: string): boolean {
   return projectId.startsWith("proj_");
 }
 
-// ---- Callback-based monthly cost estimation (zero concrete prices) ----
+// ---- Callback-based monthly unit estimation ----
 
 export interface WatchCostItemInput {
   itemKind: WatchItemKind;
@@ -113,8 +113,7 @@ export interface WatchMonthlyCostEstimate {
 }
 
 /**
- * Estimates fixed-schedule monthly units using a caller-supplied pricing callback.
- * Contains no concrete prices; callers supply unit quotes from their own price list.
+ * Estimates fixed-schedule monthly units using a caller-supplied unit quote callback.
  */
 export function estimateWatchMonthlyUnits(
   items: readonly WatchCostItemInput[],
@@ -263,7 +262,7 @@ export interface WatchMuteScope {
 
 export interface WatchMuteRule {
   scope: "account" | "project";
-  projectId: string | null;
+  projectId?: string | null;
   match: WatchMuteScope;
 }
 
@@ -361,9 +360,9 @@ export function isWatchUpdateMuted(
   rules: readonly WatchMuteRule[],
   options: { projectId?: string | null } = {},
 ): boolean {
-  // 1. Account-level mutes always veto.
+  // 1. Account-level mutes always veto (whether projectId is null or omitted/undefined).
   for (const rule of rules) {
-    if (rule.scope === "account" && rule.projectId === null && doesMuteRuleMatch(rule.match, item)) {
+    if (rule.scope === "account" && doesMuteRuleMatch(rule.match, item)) {
       return true;
     }
   }

@@ -5,6 +5,7 @@ import {
   OFFICIAL_BYOK_PROVIDERS,
   checkAnalyzableHost,
   normalizeHost,
+  validateProviderQuestionOverrides,
   type McpToolName,
   type McpToolOutcome,
   type OfficialByokProviderId,
@@ -27,6 +28,7 @@ import {
   ProvidersConfigError,
   resolveByokCredentials,
 } from "../providers/configStore.js";
+import { validateByokBaseUrl, validateEndpointUrl } from "../providers/httpHelpers.js";
 import type { LocalRuntime } from "../runtime.js";
 import type { StoredSiteDiff } from "../storage/sqlite.js";
 
@@ -57,13 +59,9 @@ async function safeDispatch(
   }
 }
 
-function isSafeHttpOriginOrUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    return (parsed.protocol === "http:" || parsed.protocol === "https:") && !parsed.username && !parsed.password;
-  } catch {
-    return false;
-  }
+function normalizeEndpointForComparison(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed.replace(/\/+$/, "") : undefined;
 }
 
 export interface LocalUiPreferences {
@@ -673,9 +671,35 @@ export async function applyCloudSettingsUpdate(
   const rawApiUrl =
     typeof body.apiUrl === "string" && body.apiUrl.trim()
       ? body.apiUrl.trim().replace(/\/+$/, "")
-      : runtime.config.apiUrl;
-  if (!isSafeHttpOriginOrUrl(rawApiUrl)) {
-    return { ok: false, status: 400, error: "Invalid Quiet Winners Cloud MCP endpoint URL." };
+      : runtime.config.apiUrl.replace(/\/+$/, "");
+  const endpointCheck = validateEndpointUrl(rawApiUrl);
+  if (!endpointCheck.ok) {
+    return { ok: false, status: 400, error: endpointCheck.error };
+  }
+  const normalizedApiUrl = endpointCheck.url;
+
+  const newToken = typeof body.token === "string" && body.token.trim() ? body.token.trim() : null;
+  const currentStored = readStoredConfig(runtime.config.configPath);
+  const prevRuntimeApiUrl = normalizeEndpointForComparison(runtime.config.apiUrl);
+  const prevStoredApiUrl = normalizeEndpointForComparison(currentStored.apiUrl);
+  const prevProvidersApiUrl = normalizeEndpointForComparison(providersConfig.cloud?.apiUrl);
+  const apiUrlChanged =
+    normalizedApiUrl !== prevRuntimeApiUrl ||
+    (prevStoredApiUrl !== undefined && normalizedApiUrl !== prevStoredApiUrl) ||
+    (prevProvidersApiUrl !== undefined && normalizedApiUrl !== prevProvidersApiUrl);
+
+  if (apiUrlChanged && !newToken) {
+    // Wipe any previously stored credential when refusing to reuse it across a changed endpoint.
+    if (currentStored.token) {
+      clearStoredToken(runtime.config.configPath);
+      runtime.updateCloudCredentials(null, runtime.config.apiUrl);
+    }
+    return {
+      ok: false,
+      status: 400,
+      error:
+        "Changing the Quiet Winners Cloud endpoint URL clears any stored token and requires providing a token in the same request.",
+    };
   }
 
   const enabled = typeof body.enabled === "boolean" ? body.enabled : (providersConfig.cloud?.enabled ?? true);
@@ -685,7 +709,7 @@ export async function applyCloudSettingsUpdate(
       cloud: {
         ...(providersConfig.cloud ?? { enabled: true }),
         enabled,
-        apiUrl: rawApiUrl,
+        apiUrl: normalizedApiUrl,
       },
     });
   } catch (err) {
@@ -695,17 +719,21 @@ export async function applyCloudSettingsUpdate(
     throw err;
   }
 
-  const newToken = typeof body.token === "string" && body.token.trim() ? body.token.trim() : null;
-  const currentStored = readStoredConfig(runtime.config.configPath);
-  const tokenToStore = newToken ?? currentStored.token;
-  if (tokenToStore) {
-    writeStoredConfig({ token: tokenToStore, apiUrl: rawApiUrl }, runtime.config.configPath);
+  if (apiUrlChanged) {
+    clearStoredToken(runtime.config.configPath);
+    writeStoredConfig({ token: newToken!, apiUrl: normalizedApiUrl }, runtime.config.configPath);
+    runtime.updateCloudCredentials(newToken!, normalizedApiUrl);
   } else {
-    writeStoredConfig({ apiUrl: rawApiUrl }, runtime.config.configPath);
+    const tokenToStore = newToken ?? currentStored.token;
+    if (tokenToStore) {
+      writeStoredConfig({ token: tokenToStore, apiUrl: normalizedApiUrl }, runtime.config.configPath);
+    } else {
+      writeStoredConfig({ apiUrl: normalizedApiUrl }, runtime.config.configPath);
+    }
+    const envToken = env.QUIETWINNERS_TOKEN?.trim() || null;
+    const effectiveToken = newToken ?? envToken ?? currentStored.token ?? null;
+    runtime.updateCloudCredentials(effectiveToken, normalizedApiUrl);
   }
-
-  const effectiveToken = newToken ?? env.QUIETWINNERS_TOKEN?.trim() ?? currentStored.token ?? null;
-  runtime.updateCloudCredentials(effectiveToken, rawApiUrl);
 
   return { ok: true, settings: await buildSettingsPayload(runtime, env) };
 }
@@ -715,11 +743,6 @@ export async function applyByokProviderUpdate(
   body: Record<string, unknown>,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ ok: true; settings: Record<string, unknown> } | { ok: false; status: number; error: string }> {
-  const providerId = typeof body.providerId === "string" ? body.providerId.trim().toLowerCase() : "";
-  if (!VALID_BYOK_SET.has(providerId)) {
-    return { ok: false, status: 400, error: `Unsupported BYOK provider "${providerId}".` };
-  }
-  const typedId = providerId as OfficialByokProviderId;
   let current: StoredProvidersConfig;
   try {
     current = await runtime.providersConfigStore.read();
@@ -729,31 +752,120 @@ export async function applyByokProviderUpdate(
     }
     throw err;
   }
-  const prevEntry = current.byok?.[typedId];
 
-  const enabled = typeof body.enabled === "boolean" ? body.enabled : (prevEntry?.enabled ?? true);
-  let apiKey = prevEntry?.apiKey;
-  if (body.clearApiKey === true) {
-    apiKey = undefined;
-  } else if (typeof body.apiKey === "string" && body.apiKey.trim()) {
-    apiKey = body.apiKey.trim();
+  let nextQuestionOverrides = current.questionOverrides ? { ...current.questionOverrides } : {};
+  if (body.questionOverrides !== undefined) {
+    if (!isRecord(body.questionOverrides)) {
+      return { ok: false, status: 400, error: "questionOverrides must be an object mapping question IDs to provider IDs." };
+    }
+    const candidateOverrides: Record<string, string> = {};
+    for (const [q, rawProvider] of Object.entries(body.questionOverrides)) {
+      if (typeof rawProvider !== "string" || !rawProvider.trim()) {
+        return {
+          ok: false,
+          status: 400,
+          error: `Invalid provider override for question "${q}": expected a non-empty provider ID.`,
+        };
+      }
+      candidateOverrides[q] = rawProvider.trim();
+    }
+    const activeProviders = await runtime.listProviders();
+    const overrideProblems = validateProviderQuestionOverrides(
+      candidateOverrides,
+      activeProviders,
+      runtime.registry.questions,
+    );
+    if (overrideProblems.length > 0) {
+      return {
+        ok: false,
+        status: 400,
+        error: overrideProblems.map((p) => `${p.path}: ${p.problem}`).join("; "),
+      };
+    }
+    nextQuestionOverrides = candidateOverrides;
   }
 
-  let baseUrl = prevEntry?.baseUrl;
-  if (body.baseUrl === null || body.baseUrl === "") {
-    baseUrl = undefined;
-  } else if (typeof body.baseUrl === "string" && body.baseUrl.trim()) {
-    const trimmed = body.baseUrl.trim();
-    if (!isSafeHttpOriginOrUrl(trimmed)) {
-      return { ok: false, status: 400, error: "Custom base URL must start with http:// or https://." };
+  const hasProviderId = body.providerId !== undefined;
+  if (!hasProviderId && body.questionOverrides !== undefined) {
+    const nextConfig: StoredProvidersConfig = {
+      ...current,
+      questionOverrides: nextQuestionOverrides,
+    };
+    try {
+      await runtime.providersConfigStore.write(nextConfig);
+    } catch (err) {
+      if (err instanceof ProvidersConfigError) {
+        return { ok: false, status: 400, error: err.message };
+      }
+      throw err;
     }
-    baseUrl = trimmed;
+    return { ok: true, settings: await buildSettingsPayload(runtime, env) };
+  }
+
+  const providerId = typeof body.providerId === "string" ? body.providerId.trim().toLowerCase() : "";
+  if (!VALID_BYOK_SET.has(providerId)) {
+    return { ok: false, status: 400, error: `Unsupported BYOK provider "${providerId}".` };
+  }
+  const typedId = providerId as OfficialByokProviderId;
+  const prevEntry = current.byok?.[typedId];
+  const prevBaseUrl = normalizeEndpointForComparison(prevEntry?.baseUrl);
+  const allowLoopback = env.QUIETWINNERS_ALLOW_LOOPBACK_BYOK === "1";
+
+  let nextBaseUrl = prevBaseUrl;
+  let baseUrlChanged = false;
+  if (body.baseUrl === null || (typeof body.baseUrl === "string" && !body.baseUrl.trim())) {
+    nextBaseUrl = undefined;
+    baseUrlChanged = prevBaseUrl !== undefined;
+  } else if (typeof body.baseUrl === "string" && body.baseUrl.trim()) {
+    const baseCheck = validateByokBaseUrl(typedId, body.baseUrl.trim(), { allowLoopback });
+    if (!baseCheck.ok) {
+      return { ok: false, status: 400, error: baseCheck.error };
+    }
+    nextBaseUrl = baseCheck.url;
+    baseUrlChanged = nextBaseUrl !== prevBaseUrl;
+  }
+
+  const enabled = typeof body.enabled === "boolean" ? body.enabled : (prevEntry?.enabled ?? true);
+  const suppliedApiKey =
+    typeof body.apiKey === "string" && body.apiKey.trim() ? body.apiKey.trim() : null;
+
+  if (baseUrlChanged && !suppliedApiKey) {
+    // Wipe any previously stored credential so it can never be reused across endpoints.
+    if (prevEntry?.apiKey) {
+      const wipedEntry = {
+        enabled: prevEntry.enabled,
+        ...(prevBaseUrl ? { baseUrl: prevBaseUrl } : {}),
+      };
+      await runtime.providersConfigStore.write({
+        ...current,
+        byok: {
+          ...(current.byok ?? {}),
+          [typedId]: wipedEntry,
+        },
+      });
+    }
+    return {
+      ok: false,
+      status: 400,
+      error: `Changing ${BYOK_DISPLAY_NAMES[typedId]} baseUrl clears any stored API key and requires providing the API key in the same request.`,
+    };
+  }
+
+  let apiKey: string | undefined;
+  if (baseUrlChanged) {
+    apiKey = suppliedApiKey!;
+  } else if (body.clearApiKey === true) {
+    apiKey = undefined;
+  } else if (suppliedApiKey) {
+    apiKey = suppliedApiKey;
+  } else {
+    apiKey = prevEntry?.apiKey;
   }
 
   const nextEntry = {
     enabled,
     ...(apiKey ? { apiKey } : {}),
-    ...(baseUrl ? { baseUrl } : {}),
+    ...(nextBaseUrl ? { baseUrl: nextBaseUrl } : {}),
   };
 
   const nextConfig: StoredProvidersConfig = {
@@ -762,6 +874,7 @@ export async function applyByokProviderUpdate(
       ...(current.byok ?? {}),
       [typedId]: nextEntry,
     },
+    questionOverrides: nextQuestionOverrides,
   };
   try {
     await runtime.providersConfigStore.write(nextConfig);

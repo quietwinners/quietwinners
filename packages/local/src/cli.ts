@@ -15,7 +15,7 @@ import {
   writeStoredConfig,
 } from "./config.js";
 import { ProvidersConfigError } from "./providers/configStore.js";
-import { RemoteMcpClient } from "./remote/client.js";
+import { RemoteMcpClient, validateEndpointUrl } from "./remote/client.js";
 import { createLocalRuntime } from "./runtime.js";
 import { startLocalHttpServer } from "./server/http.js";
 import { sanitizeExportFilename } from "./server/security.js";
@@ -207,7 +207,13 @@ async function runCli(argv: readonly string[]): Promise<number> {
 
   if (command === "login") {
     let token = stringFlag(flags, "token");
-    const apiUrl = stringFlag(flags, "api-url") ?? DEFAULT_REMOTE_API_URL;
+    const rawApiUrl = stringFlag(flags, "api-url") ?? DEFAULT_REMOTE_API_URL;
+    const urlCheck = validateEndpointUrl(rawApiUrl);
+    if (!urlCheck.ok) {
+      process.stderr.write(`Invalid --api-url: ${urlCheck.error}\n`);
+      return 1;
+    }
+    const apiUrl = urlCheck.url;
     if (token) {
       process.stderr.write(
         "Warning: passing --token on the command line can record credentials in shell history. Prefer interactive prompt or QUIETWINNERS_TOKEN.\n",

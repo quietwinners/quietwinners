@@ -16,7 +16,10 @@ services:
       # Required: strong access token (32+ characters) protecting dashboard login and /mcp Bearer auth.
       QUIETWINNERS_AUTH_TOKEN: "${QUIETWINNERS_AUTH_TOKEN:?Set a 32+ character QUIETWINNERS_AUTH_TOKEN}"
       # Required: exact public http:// or https:// origin (no trailing path) enforced against Host and Origin headers.
-      QUIETWINNERS_PUBLIC_URL: "${QUIETWINNERS_PUBLIC_URL:-http://127.0.0.1:3478}"
+      # Defaults to http://localhost:3478 so opening localhost in a local browser works out of the box.
+      # Behind a reverse proxy, set this to the public https:// origin, forward the matching Host header,
+      # and optionally configure QUIETWINNERS_TRUSTED_PROXY_HEADER for per-client rate limiting.
+      QUIETWINNERS_PUBLIC_URL: "${QUIETWINNERS_PUBLIC_URL:-http://localhost:3478}"
       # Optional: connect a Quiet Winners Cloud personal access token for hosted leaderboards, watchlists, and data.
       QUIETWINNERS_TOKEN: "${QUIETWINNERS_TOKEN:-}"
       QUIETWINNERS_API_URL: "${QUIETWINNERS_API_URL:-https://mcp.quietwinners.com/mcp}"

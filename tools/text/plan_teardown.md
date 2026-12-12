@@ -37,7 +37,7 @@ Additional research units to upgrade to `deep` on top of `mode` (accepts researc
 
 ### force_refresh_questions
 
-Optional list of question ids to fetch fresh instead of reusing recent findings from site research. Forced refreshes bypass fresh-finding reuse and are quoted and charged at current prices; free questions with upstream collection cost cannot be force-refreshed.
+Optional list of question ids to fetch fresh instead of reusing recent findings from site research. Forced refreshes bypass fresh-finding reuse and are quoted and charged at current prices; free questions cannot be force-refreshed.
 
 ### max_credits
 

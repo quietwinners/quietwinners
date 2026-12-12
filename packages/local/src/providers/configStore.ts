@@ -14,6 +14,133 @@ import {
 } from "@quietwinners/core";
 
 import { resolveProvidersConfigPath } from "../config.js";
+import {
+  OFFICIAL_BYOK_HOSTNAMES,
+  OFFICIAL_BYOK_SUPPORTED_QUESTIONS,
+  validateByokBaseUrl,
+  validateEndpointUrl,
+} from "./httpHelpers.js";
+
+const BUILTIN_NON_BYOK_PROVIDERS = new Set(["free_public", "quietwinners_cloud"]);
+const OFFICIAL_BYOK_SET = new Set<string>(OFFICIAL_BYOK_PROVIDERS);
+
+function lineAndColumnFromOffset(text: string, offset: number): { line: number; column: number } {
+  const safeOffset = Math.max(0, Math.min(text.length, offset));
+  let line = 1;
+  let column = 1;
+  for (let i = 0; i < safeOffset; i += 1) {
+    if (text.charCodeAt(i) === 10) {
+      line += 1;
+      column = 1;
+    } else {
+      column += 1;
+    }
+  }
+  return { line, column };
+}
+
+function findFirstInvalidJsonTokenOffset(text: string): number | null {
+  let i = 0;
+  const len = text.length;
+  while (i < len) {
+    const ch = text[i]!;
+    if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
+      i += 1;
+      continue;
+    }
+    if (ch === "{" || ch === "}" || ch === "[" || ch === "]" || ch === ":" || ch === ",") {
+      i += 1;
+      continue;
+    }
+    if (ch === '"') {
+      i += 1;
+      let closed = false;
+      while (i < len) {
+        const c = text[i]!;
+        if (c === "\\") {
+          i += 2;
+          continue;
+        }
+        if (c === '"') {
+          i += 1;
+          closed = true;
+          break;
+        }
+        if (c.charCodeAt(0) < 0x20) {
+          return i;
+        }
+        i += 1;
+      }
+      if (!closed) return len;
+      continue;
+    }
+    if (ch === "-" || (ch >= "0" && ch <= "9")) {
+      const rest = text.slice(i);
+      const numMatch = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/.exec(rest);
+      if (!numMatch) return i;
+      i += numMatch[0].length;
+      continue;
+    }
+    if (text.startsWith("true", i)) {
+      i += 4;
+      continue;
+    }
+    if (text.startsWith("false", i)) {
+      i += 5;
+      continue;
+    }
+    if (text.startsWith("null", i)) {
+      i += 4;
+      continue;
+    }
+    return i;
+  }
+  return null;
+}
+
+/**
+ * Extracts only line and column numbers from a JSON parse error without ever
+ * quoting raw file text that could contain API keys or tokens.
+ */
+function formatSafeJsonErrorLocation(rawText: string, error: unknown): string {
+  const msg = error instanceof Error ? error.message : "";
+  const lineColMatch = /line\s+(\d+)\s+column\s+(\d+)/i.exec(msg);
+  if (lineColMatch?.[1] && lineColMatch[2]) {
+    return `line ${lineColMatch[1]}, column ${lineColMatch[2]}`;
+  }
+  const posMatch = /position\s+(\d+)/i.exec(msg);
+  if (posMatch?.[1]) {
+    const pos = Number(posMatch[1]);
+    if (Number.isFinite(pos) && pos >= 0) {
+      const loc = lineAndColumnFromOffset(rawText, pos);
+      return `line ${loc.line}, column ${loc.column}`;
+    }
+  }
+  const tokenOffset = findFirstInvalidJsonTokenOffset(rawText);
+  if (tokenOffset !== null) {
+    const loc = lineAndColumnFromOffset(rawText, tokenOffset);
+    return `line ${loc.line}, column ${loc.column}`;
+  }
+  return "syntax error";
+}
+
+function isOfficialByokBaseUrl(id: OfficialByokProviderId, baseUrl: string | undefined): boolean {
+  if (!baseUrl || !baseUrl.trim()) return true;
+  try {
+    const parsed = new URL(baseUrl.trim());
+    return (
+      parsed.protocol === "https:" &&
+      parsed.hostname.toLowerCase() === OFFICIAL_BYOK_HOSTNAMES[id]
+    );
+  } catch {
+    return false;
+  }
+}
+
+export interface WriteProvidersConfigOptions {
+  allowLoopbackByok?: boolean;
+  allowedCustomProviderIds?: readonly string[];
+}
 
 /** Environment variable names for optional user-supplied BYOK backup adapters. */
 export const OFFICIAL_BYOK_ENV_VARS: Readonly<Record<OfficialByokProviderId, string>> = {
@@ -72,9 +199,10 @@ export class FileProviderConfigStore implements ProviderConfigStore {
     try {
       parsed = JSON.parse(rawText);
     } catch (error) {
+      const location = formatSafeJsonErrorLocation(rawText, error);
       throw new ProvidersConfigError(
         this.filePath,
-        `Malformed JSON in providers configuration at ${this.filePath}: ${error instanceof Error ? error.message : String(error)}. Fix or remove the file instead of falling back to defaults.`,
+        `Malformed JSON in providers configuration at ${this.filePath} (${location}). Fix or remove the file instead of falling back to defaults.`,
       );
     }
 
@@ -102,7 +230,7 @@ export class FileProviderConfigStore implements ProviderConfigStore {
     return this.readSync();
   }
 
-  writeSync(config: StoredProvidersConfig): void {
+  writeSync(config: StoredProvidersConfig, options: WriteProvidersConfigOptions = {}): void {
     const problems = validateProvidersConfig(config);
     if (problems.length > 0) {
       const detail = problems.map((p) => `${p.path || "config"}: ${p.problem}`).join("; ");
@@ -111,6 +239,59 @@ export class FileProviderConfigStore implements ProviderConfigStore {
         `Invalid providers configuration: ${detail}`,
       );
     }
+
+    if (config.cloud?.apiUrl) {
+      const cloudUrlCheck = validateEndpointUrl(config.cloud.apiUrl);
+      if (!cloudUrlCheck.ok) {
+        throw new ProvidersConfigError(
+          this.filePath,
+          `Invalid providers configuration: cloud.apiUrl: ${cloudUrlCheck.error}`,
+        );
+      }
+    }
+
+    const allowLoopback =
+      options.allowLoopbackByok ?? process.env.QUIETWINNERS_ALLOW_LOOPBACK_BYOK === "1";
+    for (const id of OFFICIAL_BYOK_PROVIDERS) {
+      const entry = config.byok?.[id];
+      if (entry?.baseUrl) {
+        const baseCheck = validateByokBaseUrl(id, entry.baseUrl, { allowLoopback });
+        if (!baseCheck.ok) {
+          throw new ProvidersConfigError(
+            this.filePath,
+            `Invalid providers configuration: byok.${id}.baseUrl: ${baseCheck.error}`,
+          );
+        }
+      }
+    }
+
+    if (config.questionOverrides) {
+      const customSet = new Set([
+        ...Object.keys(config.custom ?? {}),
+        ...(options.allowedCustomProviderIds ?? []),
+      ]);
+      for (const [question, rawProviderId] of Object.entries(config.questionOverrides)) {
+        const providerId = rawProviderId.trim();
+        if (OFFICIAL_BYOK_SET.has(providerId)) {
+          const supported = OFFICIAL_BYOK_SUPPORTED_QUESTIONS[providerId as OfficialByokProviderId];
+          if (!supported.has(question)) {
+            throw new ProvidersConfigError(
+              this.filePath,
+              `Invalid providers configuration: questionOverrides.${question}: provider "${providerId}" does not support question "${question}"`,
+            );
+          }
+          continue;
+        }
+        if (BUILTIN_NON_BYOK_PROVIDERS.has(providerId) || customSet.has(providerId)) {
+          continue;
+        }
+        throw new ProvidersConfigError(
+          this.filePath,
+          `Invalid providers configuration: questionOverrides.${question}: unknown provider "${providerId}"`,
+        );
+      }
+    }
+
     mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 });
     writeFileSync(this.filePath, `${JSON.stringify(config, null, 2)}\n`, { mode: 0o600 });
     try {
@@ -120,8 +301,11 @@ export class FileProviderConfigStore implements ProviderConfigStore {
     }
   }
 
-  async write(config: StoredProvidersConfig): Promise<void> {
-    this.writeSync(config);
+  async write(
+    config: StoredProvidersConfig,
+    options?: WriteProvidersConfigOptions,
+  ): Promise<void> {
+    this.writeSync(config, options);
   }
 }
 
@@ -145,7 +329,9 @@ export function resolveByokCredentials(
   }
   const envName = OFFICIAL_BYOK_ENV_VARS[id];
   const envKey = env[envName]?.trim() || null;
-  if (envKey) {
+  const officialHost = isOfficialByokBaseUrl(id, entry?.baseUrl);
+  // Never forward an ambient environment API key to a non-official custom baseUrl.
+  if (envKey && officialHost) {
     return {
       enabled: true,
       apiKey: envKey,

@@ -91,13 +91,38 @@ Run `quietwinners status` to inspect which providers are configured and which ov
   - `QUIETWINNERS_DB`: custom SQLite file path.
   - `QUIETWINNERS_HOME`: custom data directory (default `~/.quietwinners`).
   - `QUIETWINNERS_PROVIDERS_CONFIG`: custom path for `providers.json`.
+  - `QUIETWINNERS_HOST`: HTTP server bind address (default `127.0.0.1`; set `0.0.0.0` for container or LAN deployment).
+  - `QUIETWINNERS_PORT`: HTTP server port (default `3478`).
+  - `QUIETWINNERS_ENABLE_MCP`: set `true` or `1` to enable the `/mcp` Streamable HTTP endpoint alongside the dashboard.
+  - `QUIETWINNERS_AUTH_TOKEN`: required high-entropy access token (at least 32 non-whitespace characters) protecting dashboard login and `/mcp` Bearer auth when binding to a non-loopback address.
+  - `QUIETWINNERS_PUBLIC_URL`: required exact `http://` or `https://` origin (no path, query, or fragment) enforced against `Host` and `Origin` headers in non-loopback mode.
+  - `QUIETWINNERS_TRUSTED_PROXY_HEADER`: optional client IP header name (such as `x-forwarded-for` or `x-real-ip`) read only from trusted reverse proxies so auth rate limiting tracks each client IP independently.
+  - `QUIETWINNERS_TRUSTED_PROXY_IPS`: optional comma-separated allowlist of trusted proxy peer IP addresses (defaults to loopback and private network addresses when `QUIETWINNERS_TRUSTED_PROXY_HEADER` is set).
   - `QUIETWINNERS_TOKEN`: personal access token for Quiet Winners Cloud.
-  - `QUIETWINNERS_API_URL`: optional Quiet Winners Cloud MCP endpoint override (default `https://mcp.quietwinners.com/mcp`).
+  - `QUIETWINNERS_API_URL`: optional Quiet Winners Cloud MCP endpoint override (default `https://mcp.quietwinners.com/mcp`; non-loopback URLs require `https://`).
   - `QUIETWINNERS_VIEWER_URL`: optional base URL used when formatting saved teardown links.
   - `SIMILARWEB_API_KEY`, `AHREFS_API_KEY`, `SEMRUSH_API_KEY`, `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`: optional keys for user-supplied BYOK backup adapters.
 
+## Self-Hosting with Docker and Reverse Proxies
+
+The repository includes a production `Dockerfile` and `docker-compose.yml` for running the web dashboard and `/mcp` endpoint inside a container:
+
+```bash
+export QUIETWINNERS_AUTH_TOKEN="$(openssl rand -hex 32)"
+docker compose up -d
+```
+
+By default, `docker-compose.yml` binds port `3478` on `127.0.0.1` and sets `QUIETWINNERS_PUBLIC_URL=http://localhost:3478` so opening `http://localhost:3478` works immediately.
+
+When exposing the container behind a reverse proxy (such as nginx, Caddy, or Traefik):
+
+1. Set `QUIETWINNERS_PUBLIC_URL` to your exact public origin (for example `https://qw.example.com`). Using `https://` automatically enables the `Secure` attribute on session cookies.
+2. Configure the reverse proxy to forward the exact `Host` header matching `QUIETWINNERS_PUBLIC_URL` (for example `proxy_set_header Host $http_host;` in nginx). Requests whose `Host` or `Origin` header does not match `QUIETWINNERS_PUBLIC_URL` are rejected with HTTP `403`.
+3. Optionally set `QUIETWINNERS_TRUSTED_PROXY_HEADER=x-forwarded-for` (or `x-real-ip` / `cf-connecting-ip`) and `QUIETWINNERS_TRUSTED_PROXY_IPS` so failed authentication attempts are rate-limited per client IP instead of sharing a single bucket for the proxy address.
+
 ## Security
 
-- The local HTTP viewer and optional `--mcp` endpoint bind strictly to loopback (`127.0.0.1` or `::1`), reject non-loopback `Host` headers to prevent DNS rebinding, and reject cross-origin `Origin` headers.
+- By default, `quietwinners serve` binds to loopback (`127.0.0.1` or `::1`), rejects non-loopback `Host` headers to prevent DNS rebinding, and enforces exact loopback `Origin` headers on state-changing requests.
+- When bound to a non-loopback address (for example `--host 0.0.0.0` or Docker), the server refuses to start unless both a high-entropy `QUIETWINNERS_AUTH_TOKEN` (at least 32 characters) and an exact `QUIETWINNERS_PUBLIC_URL` are set. Failed authentication attempts across login, `/api/*`, and `/mcp` share a unified per-client rate limiter.
 - Live quote verification and public data fetchers resolve DNS on every redirect hop and block loopback, private RFC1918, link-local, CGNAT, and cloud metadata IP ranges.
-- Credential files (`config.json` and `providers.json`) are created with `0600` POSIX permissions, and `quietwinners status` redacts all secret values.
+- Data directories are hardened to `0700` and credential files (`config.json`, `providers.json`) plus the local SQLite database are hardened to `0600` POSIX permissions; `quietwinners status` and API responses redact all secret values.

@@ -59,9 +59,9 @@ Requires Node.js 22.13 or later.
 
 ### Versions
 
-The contract carries two versions, both recorded in `contract/manifest.json`: `interface_version` in `tools/index.json` for the tools and `version` in `registry/registry.json` for the registry. The two always carry the same number, which is also the contract tag, and from 1.0.0 on the contract only grows:
+The contract carries two versions, both recorded in `contract/manifest.json`: `interface_version` in `tools/index.json` for the tools and `version` in `registry/registry.json` for the registry. The two always carry the same number, which is also the contract tag, and starting from the first public release the contract is additive-only:
 
-- Add tools, parameters, codes, enum values and question ids; never rename or remove them.
+- Add tools, parameters, codes, enum values and question ids; never rename or remove them once publicly released.
 - An addition bumps the minor version, and a change to wording alone bumps the patch version. Bump both versions together, even when only the tools or only the registry changed, so each release has one number and one tag.
 - Each contract release is tagged `contract-vX.Y.Z`, so another project can check its copy with `node <this repo>/scripts/sync-contract.mjs --check <dir> --tag contract-vX.Y.Z`.
 - The npm package `@quietwinners/contract` (`packages/contract/package.json`) uses the contract version as its own, so its `version` changes with the other two; `npm run check` fails until it does. Each publishable workspace package keeps `"private": true` until release; the release commit removes it. Before `npm publish` uploads `@quietwinners/contract`, `prepublishOnly` runs `scripts/check-package.mjs --release`, which requires the tag `contract-vX.Y.Z`, identical contract files to that tag, and no uncommitted changes to files going into the package.

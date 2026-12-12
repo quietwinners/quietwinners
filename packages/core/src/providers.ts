@@ -195,9 +195,65 @@ export function defaultProvidersConfig(): StoredProvidersConfig {
   };
 }
 
+export interface ValidateProvidersConfigOptions {
+  providers?: readonly DataSourceProvider[];
+  knownQuestions?: ReadonlySet<string> | ReadonlyMap<string, unknown>;
+}
+
+/**
+ * Validates `questionOverrides` entries against registered providers and optional known question IDs.
+ * Rejects unknown question IDs, unknown/typo provider IDs, and providers that do not support the question.
+ */
+export function validateProviderQuestionOverrides(
+  overrides: Readonly<Record<string, string>> | undefined,
+  providers: readonly DataSourceProvider[],
+  knownQuestions?: ReadonlySet<string> | ReadonlyMap<string, unknown>,
+): McpFieldProblem[] {
+  if (!overrides) return [];
+  const problems: McpFieldProblem[] = [];
+  const byId = new Map<string, DataSourceProvider>(providers.map((p) => [p.id, p]));
+  for (const [question, rawProviderId] of Object.entries(overrides)) {
+    const providerId = typeof rawProviderId === "string" ? rawProviderId.trim() : "";
+    if (knownQuestions && !knownQuestions.has(question)) {
+      problems.push({
+        path: `questionOverrides.${question}`,
+        problem: `unknown question id "${question}"`,
+      });
+      continue;
+    }
+    const target = byId.get(providerId);
+    if (!target) {
+      problems.push({
+        path: `questionOverrides.${question}`,
+        problem: `unknown provider "${providerId}"`,
+      });
+      continue;
+    }
+    if (!target.supportsQuestion(question)) {
+      problems.push({
+        path: `questionOverrides.${question}`,
+        problem: `provider "${target.id}" (${target.displayName}) does not support question "${question}"`,
+      });
+    }
+  }
+  return problems;
+}
+
 /** Validates a provider configuration object using the built-in JSON Schema validator. */
-export function validateProvidersConfig(value: unknown): McpFieldProblem[] {
-  return validateSchema(PROVIDER_CONFIG_SCHEMA, value, PROVIDER_CONFIG_SCHEMA, "");
+export function validateProvidersConfig(
+  value: unknown,
+  options?: ValidateProvidersConfigOptions,
+): McpFieldProblem[] {
+  const problems = validateSchema(PROVIDER_CONFIG_SCHEMA, value, PROVIDER_CONFIG_SCHEMA, "");
+  if (problems.length > 0 || !options?.providers) {
+    return problems;
+  }
+  const cfg = value as StoredProvidersConfig;
+  return validateProviderQuestionOverrides(
+    cfg.questionOverrides,
+    options.providers,
+    options.knownQuestions,
+  );
 }
 
 /** Returns a UI- and CLI-safe view of provider configuration that never exposes plaintext keys. */
@@ -237,22 +293,28 @@ export function redactProvidersConfig(config: StoredProvidersConfig): RedactedPr
 /**
  * Resolves ordered candidate providers for a single question according to the 4-tier priority
  * (`free -> cloud -> byok -> custom`) and any per-question override.
+ *
+ * When a question has an explicit per-question override, candidate selection is restricted
+ * strictly to that named provider so an unconfigured, unknown, or unsupported override never
+ * silently falls through to another tier.
  */
 export function resolveProviderCandidates(
   question: string,
   providers: readonly DataSourceProvider[],
   config: Pick<StoredProvidersConfig, "tierOrder" | "questionOverrides"> = {},
 ): DataSourceProvider[] {
+  const rawOverride = config.questionOverrides?.[question];
+  const overrideId =
+    typeof rawOverride === "string" && rawOverride.trim().length > 0 ? rawOverride.trim() : null;
+  if (overrideId) {
+    return providers.filter((p) => p.id === overrideId && p.supportsQuestion(question));
+  }
+
   const supported = providers.filter((p) => p.supportsQuestion(question));
   const tierOrder = config.tierOrder?.length ? config.tierOrder : PROVIDER_TIERS;
   const tierRank = new Map<ProviderTier, number>(tierOrder.map((t, i) => [t, i]));
-  const overrideId = config.questionOverrides?.[question];
 
   return [...supported].sort((a, b) => {
-    if (overrideId) {
-      if (a.id === overrideId && b.id !== overrideId) return -1;
-      if (b.id === overrideId && a.id !== overrideId) return 1;
-    }
     const rankA = tierRank.get(a.tier) ?? PROVIDER_TIERS.length;
     const rankB = tierRank.get(b.tier) ?? PROVIDER_TIERS.length;
     return rankA - rankB;
@@ -261,8 +323,12 @@ export function resolveProviderCandidates(
 
 /**
  * Executes a provider fetch along the resolved tier chain with strict failure semantics:
- * only unconfigured providers fall through to the next tier. A configured provider that fails
- * returns its error immediately instead of silently falling through to spend on another tier.
+ * - When a question has an explicit `questionOverrides` target, routing is restricted strictly
+ *   to that named provider and NEVER falls through to Cloud or another tier if the provider is
+ *   unknown, unsupported for the question, or unconfigured.
+ * - Without an explicit override, only unconfigured providers fall through to the next tier.
+ *   A configured provider that fails returns its error immediately instead of silently falling
+ *   through to spend on another tier.
  *
  * For multi-question batches, every candidate provider must support all requested questions.
  * If questions map to different `questionOverrides` targets (or only a subset has an override),
@@ -304,19 +370,46 @@ export async function routeProviderFetch(
   }
 
   const sharedOverrideId = [...overrideTargets][0] ?? null;
+  if (sharedOverrideId) {
+    const target = providers.find((p) => p.id === sharedOverrideId);
+    if (!target) {
+      return {
+        status: "error",
+        providerId: sharedOverrideId,
+        tier: "custom",
+        code: "INVALID_ARGUMENTS",
+        retryable: false,
+        message: `Explicit question override points to unknown provider "${sharedOverrideId}". Check the provider ID or remove the override in ~/.quietwinners/providers.json.`,
+      };
+    }
+    const unsupported = request.questions.filter((q) => !target.supportsQuestion(q));
+    if (unsupported.length > 0) {
+      return {
+        status: "error",
+        providerId: target.id,
+        tier: target.tier,
+        code: "INVALID_ARGUMENTS",
+        retryable: false,
+        message: `Explicit question override "${target.id}" (${target.displayName}) does not support question(s): ${unsupported.join(", ")}. Update or remove the override in ~/.quietwinners/providers.json.`,
+      };
+    }
+    if (!target.isConfigured()) {
+      return {
+        status: "unconfigured",
+        providerId: target.id,
+        tier: target.tier,
+        reason: `Explicit override provider "${target.id}" (${target.displayName}) is not configured. Set its API key or remove the override in ~/.quietwinners/providers.json.`,
+      };
+    }
+    // Never fall through from an explicit override to any other tier.
+    return target.fetch(request);
+  }
+
   const supported = providers.filter((p) => request.questions.every((q) => p.supportsQuestion(q)));
   const tierOrder = config.tierOrder?.length ? config.tierOrder : PROVIDER_TIERS;
   const tierRank = new Map<ProviderTier, number>(tierOrder.map((t, i) => [t, i]));
-  const effectiveOverrideId =
-    sharedOverrideId && supported.some((p) => p.id === sharedOverrideId)
-      ? sharedOverrideId
-      : null;
 
   const candidates = [...supported].sort((a, b) => {
-    if (effectiveOverrideId) {
-      if (a.id === effectiveOverrideId && b.id !== effectiveOverrideId) return -1;
-      if (b.id === effectiveOverrideId && a.id !== effectiveOverrideId) return 1;
-    }
     const rankA = tierRank.get(a.tier) ?? PROVIDER_TIERS.length;
     const rankB = tierRank.get(b.tier) ?? PROVIDER_TIERS.length;
     return rankA - rankB;

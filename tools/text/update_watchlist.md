@@ -23,7 +23,7 @@ Examples:
 
 ### action
 
-Watch operation to perform: `upsert` (default; add or update the watch, its items, or project links), `stop` (stop watching the site, starting swap cooldown if applicable), or `resume` (reactivate a stopped or paused watch).
+Watch operation to perform: `upsert` (default; add or update the watch, its items, or project links), `stop` (stop watching the site, starting swap cooldown if applicable), or `resume` (reactivate a stopped or paused watch; reactivating paid watch items resumes recurring credit billing and requires `confirm_token`).
 
 ### target_type
 
@@ -35,11 +35,11 @@ Optional existing watch id from `get_watchlist` to disambiguate the target watch
 
 ### account_pinned
 
-When true, explicitly pins the site watch at the account level so it keeps running even without linked active projects. Set false to unpin.
+When true, explicitly pins the site watch at the account level so it keeps running even without linked active projects. Pinning a watch with paused or dormant paid items resumes recurring credit billing and requires `confirm_token`. Set false to unpin.
 
 ### link_project_ids
 
-Project ids to incrementally link to this watch and any listed items. Existing links to other projects are preserved.
+Project ids to incrementally link to this watch and any listed items. Existing links to other projects are preserved. Linking an active project to paused or dormant paid watch items resumes recurring credit billing and requires a `confirm_token` from `get_watchlist` (`preview_cost`).
 
 ### unlink_project_ids
 
@@ -47,7 +47,7 @@ Project ids to incrementally unlink from this watch or listed items. Existing li
 
 ### on_last_unlink
 
-Required when unlinking the last project from a watch that is not `account_pinned`: choose `stop` (stop watching and enter swap cooldown) or `keep_account_level` (convert into an account-level watch).
+Required when unlinking the last project from a watch that is not `account_pinned`: choose `stop` (stop watching and enter swap cooldown) or `keep_account_level` (convert into an account-level watch, continuing or resuming recurring credit billing for paid items; requires `confirm_token` when reactivating dormant paid items).
 
 ### items
 
@@ -107,7 +107,7 @@ Recurring check schedule (`weekly`, `biweekly`, or `monthly`). Required when cre
 
 ### items[].account_pinned
 
-When true, pins this specific watch item at the account level so it runs even when no active project links it.
+When true, pins this specific watch item at the account level so it runs even when no active project links it. Pinning a dormant paid item resumes recurring credit billing and requires `confirm_token`.
 
 ### items[].monthly_credit_cap
 
@@ -119,4 +119,4 @@ When true, stops only this watch item while leaving other items on the same site
 
 ### confirm_token
 
-Short-lived confirmation token returned by `get_watchlist` (`preview_cost`). Required when adding or increasing paid recurring watch items; share the quoted monthly cost with the user before passing it.
+Short-lived confirmation token returned by `get_watchlist` (`preview_cost`). Required when adding, increasing, or reactivating paid recurring watch items (including via `resume`, `account_pinned`, `link_project_ids`, or `keep_account_level` on paused or dormant items); share the quoted monthly cost with the user before passing it.

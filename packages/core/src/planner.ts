@@ -235,7 +235,7 @@ export interface PlanQuote {
 
 /**
  * Optional pricing strategy hooks injected by a host runtime to customize how
- * data questions are quoted without embedding billing rules in the core package.
+ * data questions are quoted.
  */
 export interface PricingStrategy {
   /** Overrides the unit price quoted for a single auto-fetched data question. */

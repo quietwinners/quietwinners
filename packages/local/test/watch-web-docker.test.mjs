@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 
-import { handleMcpMessage, validateToolResult } from "@quietwinners/core";
+import { encodeWatchCursor, handleMcpMessage, validateToolResult } from "@quietwinners/core";
 import {
   createLocalRuntime,
   getSqliteUserVersion,
@@ -21,7 +23,13 @@ import {
   IpRateLimiter,
   isExactMatchingLocalOrigin,
   parsePublicOriginUrl,
+  parseTrustedProxyConfig,
+  resolveClientIp,
+  validateAuthToken,
 } from "../dist/server/security.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const DIST_INDEX_PATH = join(HERE, "..", "dist", "index.js");
 
 function mcpOkResponse(id, structuredContent) {
   return new Response(
@@ -949,7 +957,37 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         assert.equal(authedBoot.status, 200);
         assert.ok(authedBoot.text.includes("secret-rival.example"));
 
-        // Rate-limit login endpoint (limit=3; 1 already consumed above -> 2 more allowed, 4th returns 429).
+        // /mcp requires constant-time Authorization: Bearer <QUIETWINNERS_AUTH_TOKEN>.
+        // Test /mcp valid Bearer before exhausting the shared auth failure bucket for this IP.
+        const authedMcp = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/mcp",
+            method: "POST",
+            headers: {
+              Host: "qw.example.com",
+              Authorization: `Bearer ${strongToken}`,
+              "Content-Type": "application/json",
+            },
+          },
+          { jsonrpc: "2.0", id: 1, method: "ping" },
+        );
+        assert.equal(authedMcp.status, 200);
+
+        const unauthMcp = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/mcp",
+            method: "POST",
+            headers: { Host: "qw.example.com", "Content-Type": "application/json" },
+          },
+          { jsonrpc: "2.0", id: 1, method: "ping" },
+        );
+        assert.equal(unauthMcp.status, 401);
+
+        // Unified auth failure rate limit (limit=3; 1 failure from unauthApi + 1 from unauthMcp -> 1 more failure allowed, next returns 429 across login, /api, and /mcp).
         const wrong1 = await rawHttpRequest(
           {
             hostname: "127.0.0.1",
@@ -966,23 +1004,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         );
         assert.equal(wrong1.status, 401);
 
-        const wrong2 = await rawHttpRequest(
-          {
-            hostname: "127.0.0.1",
-            port: srv.port,
-            path: "/api/auth/login",
-            method: "POST",
-            headers: {
-              Host: "qw.example.com",
-              Origin: "https://qw.example.com",
-              "Content-Type": "application/json",
-            },
-          },
-          { token: "wrong-token-value" },
-        );
-        assert.equal(wrong2.status, 401);
-
-        const rateLimited = await rawHttpRequest(
+        const rateLimitedLogin = await rawHttpRequest(
           {
             hostname: "127.0.0.1",
             port: srv.port,
@@ -996,23 +1018,23 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
           },
           { token: strongToken },
         );
-        assert.equal(rateLimited.status, 429);
-        assert.ok(Number(rateLimited.headers["retry-after"]) >= 1);
+        assert.equal(rateLimitedLogin.status, 429);
+        assert.ok(Number(rateLimitedLogin.headers["retry-after"]) >= 1);
 
-        // /mcp requires constant-time Authorization: Bearer <QUIETWINNERS_AUTH_TOKEN>.
-        const unauthMcp = await rawHttpRequest(
-          {
-            hostname: "127.0.0.1",
-            port: srv.port,
-            path: "/mcp",
-            method: "POST",
-            headers: { Host: "qw.example.com", "Content-Type": "application/json" },
+        // Once throttled, /api/* and /mcp Bearer guesses MUST also return 429 (cannot bypass login limiter).
+        const rateLimitedApi = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/api/bootstrap",
+          method: "GET",
+          headers: {
+            Host: "qw.example.com",
+            Authorization: "Bearer wrong-bearer-guess",
           },
-          { jsonrpc: "2.0", id: 1, method: "ping" },
-        );
-        assert.equal(unauthMcp.status, 401);
+        });
+        assert.equal(rateLimitedApi.status, 429);
 
-        const authedMcp = await rawHttpRequest(
+        const rateLimitedMcp = await rawHttpRequest(
           {
             hostname: "127.0.0.1",
             port: srv.port,
@@ -1020,13 +1042,13 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
             method: "POST",
             headers: {
               Host: "qw.example.com",
-              Authorization: `Bearer ${strongToken}`,
+              Authorization: "Bearer wrong-bearer-guess",
               "Content-Type": "application/json",
             },
           },
-          { jsonrpc: "2.0", id: 1, method: "ping" },
+          { jsonrpc: "2.0", id: 2, method: "ping" },
         );
-        assert.equal(authedMcp.status, 200);
+        assert.equal(rateLimitedMcp.status, 429);
       } finally {
         await srv.close();
       }
@@ -1142,7 +1164,7 @@ describe("Security and correctness regressions", () => {
       token: null,
       env: {},
     });
-    const strongToken = "b".repeat(48);
+    const strongToken = "x9k2m7p4q1w8e5r3t6y0u2i4o7p9a1s3d5f7g9h2j4k6l8z0";
 
     try {
       await rt.siteResearch.writeFinding("private-rival.example", {
@@ -1557,6 +1579,464 @@ describe("Security and correctness regressions", () => {
       assert.equal(updatedWatch.watch.items.length, 1);
     } finally {
       rt.close();
+    }
+  });
+
+  it("paginates 25 cloud + 6 interleaved local watch updates at page size 20 returning all 31 unique items without drops", async () => {
+    // Generate 25 cloud items (timestamps 2026-12-11T10:25:00Z down to 10:01:00Z)
+    // and 6 local items interleaved across pages (10:24:30Z, 10:20:30Z, 10:15:30Z, 10:10:30Z, 10:05:30Z, 10:00:30Z).
+    const allCloudItems = Array.from({ length: 25 }, (_, i) => {
+      const minute = 25 - i;
+      const mm = String(minute).padStart(2, "0");
+      const seq = String(25 - i).padStart(2, "0");
+      return {
+        id: `01950000-0000-7000-8000-0000000000${seq}`,
+        diff_source: "site_diffs",
+        diff_type: "traffic_surge",
+        host: `cloud-${seq}.example`,
+        project_ids: [],
+        account_level: true,
+        data_month: "2026-12",
+        summary: `Cloud diff #${seq}`,
+        created_at: `2026-12-11T10:${mm}:00.000Z`,
+      };
+    });
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "tok-merged-pagination",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      remoteFetchImpl: async (_url, init) => {
+        const req = JSON.parse(String(init?.body ?? "{}"));
+        assert.equal(req.params.name, "get_watch_updates");
+        const args = req.params.arguments ?? {};
+        const reqLimit = typeof args.limit === "number" ? args.limit : 20;
+        const rawCur = typeof args.cursor === "string" ? args.cursor : null;
+        let startIdx = 0;
+        if (rawCur) {
+          const m = /^cloud_offset_(\d+)$/.exec(rawCur);
+          assert.ok(m, `Unexpected cloud cursor received: ${rawCur}`);
+          startIdx = Number(m[1]);
+        }
+        const slice = allCloudItems.slice(startIdx, startIdx + reqLimit);
+        const nextIdx = startIdx + slice.length;
+        return mcpOkResponse(req.id, {
+          storage: "hosted",
+          items: slice,
+          next_cursor: nextIdx < allCloudItems.length ? `cloud_offset_${nextIdx}` : null,
+        });
+      },
+    });
+
+    try {
+      const localMinutes = [24, 20, 15, 10, 5, 0];
+      const localIds = [];
+      for (const minute of localMinutes) {
+        const mm = String(minute).padStart(2, "0");
+        const diff = rt.siteResearch.recordSiteDiff({
+          host: `local-${mm}.example`,
+          diffType: "pricing_changed",
+          question: "pricing.plans",
+          dataMonth: "2026-12",
+          summary: `Local diff at 10:${mm}:30`,
+          createdAt: `2026-12-11T10:${mm}:30.000Z`,
+        });
+        localIds.push(diff.id);
+      }
+
+      const collected = [];
+      let cursor = undefined;
+      let pages = 0;
+      do {
+        pages += 1;
+        assert.ok(pages <= 5, "Pagination must converge without looping");
+        const pageOut = await callChecked(rt.dispatch, "get_watch_updates", {
+          limit: 20,
+          ...(cursor ? { cursor } : {}),
+        });
+        assert.equal(pageOut.storage, "hosted");
+        assert.ok(pageOut.items.length <= 20);
+        collected.push(...pageOut.items);
+        cursor = pageOut.next_cursor;
+      } while (cursor);
+
+      assert.equal(collected.length, 31, `Expected all 31 items (25 cloud + 6 local), got ${collected.length}`);
+      const uniqueIds = new Set(collected.map((item) => item.id));
+      assert.equal(uniqueIds.size, 31, "All 31 returned items must be unique");
+
+      for (const c of allCloudItems) {
+        assert.ok(uniqueIds.has(c.id), `Missing cloud item ${c.id}`);
+      }
+      for (const lid of localIds) {
+        assert.ok(uniqueIds.has(lid), `Missing local item ${lid}`);
+      }
+
+      // Verify strict descending (created_at DESC, id DESC) ordering across pages.
+      for (let i = 1; i < collected.length; i += 1) {
+        const prev = collected[i - 1];
+        const curr = collected[i];
+        const cmp =
+          prev.created_at.localeCompare(curr.created_at) || prev.id.localeCompare(curr.id);
+        assert.ok(cmp > 0, `Expected descending order at index ${i}: ${prev.created_at} vs ${curr.created_at}`);
+      }
+    } finally {
+      rt.close();
+    }
+  });
+
+  it("wipes credentials on Cloud apiUrl or BYOK baseUrl changes, enforces https/official hosts, and rejects invalid dashboard questionOverrides", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-endpoint-wipe-"));
+    const dbPath = join(tmpDir, "quietwinners.db");
+    const configPath = join(tmpDir, "config.json");
+    const providersPath = join(tmpDir, "providers.json");
+
+    const receivedRequests = [];
+    const rt = createLocalRuntime({
+      dbPath,
+      configPath,
+      providersConfigPath: providersPath,
+      token: null,
+      env: {},
+      remoteFetchImpl: async (url, init) => {
+        receivedRequests.push({
+          url: String(url),
+          auth: init?.headers?.authorization ?? null,
+        });
+        return mcpOkResponse(1, {
+          storage: "hosted",
+          limits: { max_sites: 10, active_sites: 0, cooldown_sites: 0, cooldown_days: 7 },
+          watches: [],
+          watch_items: [],
+          mute_rules: [],
+          monthly_usage: { estimated_monthly_credits: 0, spent_this_month_credits: 0 },
+          preview_cost: null,
+        });
+      },
+    });
+    const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: {} });
+
+    try {
+      const originalCloudToken = "test-cloud-tok-alpha";
+      const freshCloudToken = "test-cloud-tok-beta";
+      const save1 = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          token: originalCloudToken,
+          apiUrl: "https://mcp.quietwinners.com/mcp",
+        }),
+      });
+      assert.equal(save1.status, 200);
+      receivedRequests.length = 0;
+
+      // 1. Non-loopback plain http:// Cloud endpoint is rejected with 400.
+      const httpCloud = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          token: freshCloudToken,
+          apiUrl: "http://evil.example/mcp",
+        }),
+      });
+      assert.equal(httpCloud.status, 400);
+
+      // 2. Changing Cloud apiUrl WITHOUT supplying a token in the same request returns 400,
+      // wipes the stored token, and NEVER sends the old token to the new URL!
+      const urlChangeNoToken = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          apiUrl: "http://127.0.0.1:19999/mcp",
+        }),
+      });
+      assert.equal(urlChangeNoToken.status, 400);
+      assert.equal(receivedRequests.length, 0, "Old cloud token must NEVER be sent to changed apiUrl");
+      assert.equal(rt.remote.isConnected(), false, "Stored cloud token must be wiped on rejected endpoint switch");
+
+      // 3. Changing Cloud apiUrl WITH a new token in the same request succeeds and uses ONLY the new token.
+      const newCloudToken = "test-cloud-tok-gamma";
+      const urlChangeWithToken = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          apiUrl: "https://staging.quietwinners.example/mcp",
+          token: newCloudToken,
+        }),
+      });
+      assert.equal(urlChangeWithToken.status, 200);
+      assert.ok(receivedRequests.length >= 1);
+      assert.equal(receivedRequests[0].url, "https://staging.quietwinners.example/mcp");
+      assert.equal(receivedRequests[0].auth, `Bearer ${newCloudToken}`);
+
+      // 4. BYOK: save valid Similarweb key on default host, then reject arbitrary third-party baseUrl and default loopback baseUrl.
+      const saveSw = await fetch(`${srv.url}/api/settings/providers`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ providerId: "similarweb", enabled: true, apiKey: "sw-orig-secret" }),
+      });
+      assert.equal(saveSw.status, 200);
+
+      for (const badByokUrl of ["https://attacker.example", "http://api.similarweb.com", "http://127.0.0.1:18888"]) {
+        const res = await fetch(`${srv.url}/api/settings/providers`, {
+          method: "POST",
+          headers: { origin: srv.url, "content-type": "application/json" },
+          body: JSON.stringify({ providerId: "similarweb", enabled: true, baseUrl: badByokUrl, apiKey: "sw-new" }),
+        });
+        assert.equal(res.status, 400, `Expected 400 for BYOK baseUrl ${badByokUrl}`);
+      }
+
+      // Changing BYOK baseUrl to an official path override without apiKey wipes stored key and returns 400.
+      const byokChangeNoKey = await fetch(`${srv.url}/api/settings/providers`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({
+          providerId: "similarweb",
+          enabled: true,
+          baseUrl: "https://api.similarweb.com/custom-proxy",
+        }),
+      });
+      assert.equal(byokChangeNoKey.status, 400);
+      const settingsAfterWipe = await (await fetch(`${srv.url}/api/settings`)).json();
+      assert.equal(
+        settingsAfterWipe.byokDetails.find((b) => b.id === "similarweb")?.configured,
+        false,
+        "Stored BYOK API key must be wiped when changing baseUrl without a new key",
+      );
+
+      // 5. Dashboard rejects unsupported or typo questionOverrides with 400.
+      const badOverrideRes = await fetch(`${srv.url}/api/settings/providers`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ questionOverrides: { "traffic.visits": "ahrefs" } }),
+      });
+      assert.equal(badOverrideRes.status, 400);
+
+      const typoOverrideRes = await fetch(`${srv.url}/api/settings/providers`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ questionOverrides: { "traffic.visits": "similar_web" } }),
+      });
+      assert.equal(typoOverrideRes.status, 400);
+    } finally {
+      await srv.close();
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects low-entropy auth tokens and isolates reverse-proxied clients using trusted proxy headers", async () => {
+    // 1. Token entropy checks reject repeated chars, repeated substrings, and low-diversity strings.
+    for (const weak of [
+      "a".repeat(32),
+      "b".repeat(48),
+      "ab".repeat(20),
+      "12345678".repeat(4),
+      "0000000000000000000000000abcdefg",
+      "short",
+    ]) {
+      assert.equal(validateAuthToken(weak), null, `Expected validateAuthToken to reject weak token "${weak}"`);
+    }
+    const validHighEntropy = "k8m2p9q4w1e7r3t5y0u6i8o2p4a9s1d3f5g7h9j2k4l6z8x0";
+    assert.equal(validateAuthToken(validHighEntropy), validHighEntropy);
+
+    // 2. Trusted proxy IP resolution ignores X-Forwarded-For when unconfigured and resists leftmost spoofing when configured.
+    const fakeReq = {
+      headers: { "x-forwarded-for": "198.51.100.99, 203.0.113.10" },
+      socket: { remoteAddress: "127.0.0.1" },
+    };
+    assert.equal(resolveClientIp(fakeReq, null), "127.0.0.1");
+    const proxyCfg = parseTrustedProxyConfig({ trustedProxyHeader: "x-forwarded-for" }, {});
+    assert.equal(resolveClientIp(fakeReq, proxyCfg), "203.0.113.10");
+
+    const rt = createLocalRuntime({ dbPath: ":memory:", token: null, env: {} });
+    try {
+      // Weak token refused on non-loopback startup.
+      await assert.rejects(
+        () =>
+          startLocalHttpServer(rt, {
+            host: "0.0.0.0",
+            port: 0,
+            authToken: "a".repeat(32),
+            publicUrl: "https://qw.example.com",
+            env: {},
+          }),
+        /QUIETWINNERS_AUTH_TOKEN/,
+      );
+
+      // With trustedProxyHeader configured, two proxied clients have independent rate-limit buckets.
+      const srv = await startLocalHttpServer(rt, {
+        host: "0.0.0.0",
+        port: 0,
+        enableMcp: true,
+        authToken: validHighEntropy,
+        publicUrl: "https://qw.example.com",
+        loginRateLimitMax: 2,
+        loginRateLimitWindowMs: 60_000,
+        trustedProxyHeader: "x-forwarded-for",
+        env: {},
+      });
+      try {
+        // Client A exhausts its limit of 2 via /api/bootstrap and /mcp wrong Bearer attempts.
+        const a1 = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/api/bootstrap",
+          method: "GET",
+          headers: {
+            Host: "qw.example.com",
+            "X-Forwarded-For": "203.0.113.10",
+            Authorization: "Bearer bad-a-1",
+          },
+        });
+        assert.equal(a1.status, 401);
+
+        const a2 = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/mcp",
+            method: "POST",
+            headers: {
+              Host: "qw.example.com",
+              "X-Forwarded-For": "203.0.113.10",
+              Authorization: "Bearer bad-a-2",
+              "Content-Type": "application/json",
+            },
+          },
+          { jsonrpc: "2.0", id: 1, method: "ping" },
+        );
+        assert.equal(a2.status, 401);
+
+        // Client A is now locked out on login even if it tries to spoof a leftmost X-Forwarded-For entry!
+        const a3 = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/api/auth/login",
+            method: "POST",
+            headers: {
+              Host: "qw.example.com",
+              Origin: "https://qw.example.com",
+              "X-Forwarded-For": "198.51.100.77, 203.0.113.10",
+              "Content-Type": "application/json",
+            },
+          },
+          { token: validHighEntropy },
+        );
+        assert.equal(a3.status, 429);
+
+        // Client B (different real IP behind same proxy) is NOT locked out and logs in cleanly!
+        const bLogin = await rawHttpRequest(
+          {
+            hostname: "127.0.0.1",
+            port: srv.port,
+            path: "/api/auth/login",
+            method: "POST",
+            headers: {
+              Host: "qw.example.com",
+              Origin: "https://qw.example.com",
+              "X-Forwarded-For": "203.0.113.20",
+              "Content-Type": "application/json",
+            },
+          },
+          { token: validHighEntropy },
+        );
+        assert.equal(bLogin.status, 200);
+      } finally {
+        await srv.close();
+      }
+    } finally {
+      rt.close();
+    }
+  });
+
+  it("handles concurrent multi-process SQLite startup cleanly, enforces 0700/0600 permissions, and preserves auto-rolled-back migration errors", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-concurrent-"));
+    const dataDir = join(tmpDir, "data");
+    mkdirSync(dataDir, { recursive: true, mode: 0o755 });
+    if (process.platform !== "win32") {
+      chmodSync(dataDir, 0o755);
+    }
+    const dbPath = join(dataDir, "quietwinners.db");
+
+    const runConcurrentWorkers = (count) =>
+      Promise.all(
+        Array.from({ length: count }, () =>
+          new Promise((resolveProc) => {
+            const child = spawn(
+              process.execPath,
+              [
+                "--input-type=module",
+                "-e",
+                `import { SqliteSiteResearchStore } from ${JSON.stringify(DIST_INDEX_PATH)};
+                 const store = new SqliteSiteResearchStore({ dbPath: ${JSON.stringify(dbPath)} });
+                 const v = store.getSchemaVersion();
+                 const s = store.getOrCreateSecret("concurrent_secret");
+                 store.close();
+                 if (v < 2 || !s) process.exit(2);`,
+              ],
+              { stdio: ["ignore", "pipe", "pipe"] },
+            );
+            let stderr = "";
+            child.stderr.on("data", (c) => {
+              stderr += c.toString("utf8");
+            });
+            child.on("close", (code) => resolveProc({ code, stderr }));
+          }),
+        ),
+      );
+
+    try {
+      // 1. Fresh DB concurrent startup across 4 processes (no SQLITE_BUSY / database is locked).
+      const freshResults = await runConcurrentWorkers(4);
+      for (const r of freshResults) {
+        assert.equal(r.code, 0, `Fresh concurrent startup failed: ${r.stderr}`);
+      }
+
+      // 2. Existing DB concurrent startup across 4 processes.
+      const existingResults = await runConcurrentWorkers(4);
+      for (const r of existingResults) {
+        assert.equal(r.code, 0, `Existing concurrent startup failed: ${r.stderr}`);
+      }
+
+      // 3. Enforce 0700 on pre-existing data dir and 0600 on SQLite DB file.
+      if (process.platform !== "win32") {
+        assert.equal(statSync(dataDir).mode & 0o777, 0o700, "Data directory must be tightened to 0700");
+        assert.equal(statSync(dbPath).mode & 0o777, 0o600, "SQLite DB file must be hardened to 0600");
+      }
+
+      // 4. Migration failure after an auto-rollback (ON CONFLICT ROLLBACK) preserves the original constraint error.
+      const memDb = new DatabaseSync(":memory:");
+      try {
+        assert.throws(
+          () =>
+            runSqliteMigrations(memDb, [
+              {
+                version: 1,
+                name: "auto_rollback_conflict",
+                sql: `
+                  CREATE TABLE t_rb (id INTEGER PRIMARY KEY ON CONFLICT ROLLBACK);
+                  INSERT INTO t_rb (id) VALUES (1);
+                  INSERT INTO t_rb (id) VALUES (1);
+                `,
+              },
+            ]),
+          (err) => {
+            const msg = err instanceof Error ? err.message : String(err);
+            assert.match(msg, /UNIQUE constraint failed/i);
+            assert.equal(/cannot rollback/i.test(msg), false, `Original error was masked: ${msg}`);
+            return true;
+          },
+        );
+      } finally {
+        memDb.close();
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });

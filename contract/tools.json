@@ -2050,7 +2050,7 @@
               "uniqueItems": true
             },
             "force_refresh_questions": {
-              "description": "Optional list of question ids to fetch fresh instead of reusing recent findings from site research. Forced refreshes bypass fresh-finding reuse and are quoted and charged at current prices; free questions with upstream collection cost cannot be force-refreshed.",
+              "description": "Optional list of question ids to fetch fresh instead of reusing recent findings from site research. Forced refreshes bypass fresh-finding reuse and are quoted and charged at current prices; free questions cannot be force-refreshed.",
               "type": "array",
               "items": {
                 "type": "string",
@@ -8972,7 +8972,7 @@
       "definition": {
         "name": "save_my_project",
         "title": "Save project profile, dispositions, or logs",
-        "description": "Create or update a Quiet Winners project profile, structured exclusions, site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), or append-only project logs and playbook status entries. Spends no credits and never hard-deletes data (soft-archive with `archived` `true`).\n\nAlways ask the user for confirmation before calling this tool, and never call it from scheduled or automated runs. Omit `project_id` (and provide `name`) to create a new project; pass `project_id` to update an existing one. Updating profile fields or `archived` requires `base_version` for optimistic locking (`PROJECT_VERSION_CONFLICT` if stale), whereas appending `append_logs` or recording `dispositions` alone does not require `base_version`.\n\nWriting to a frozen project returns `PROJECT_FROZEN`. In local self-hosted mode, all project data stays 100% inside the local SQLite database (`storage` `local`) and is never uploaded.",
+        "description": "Create or update a Quiet Winners project profile, structured exclusions, site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), or append-only project logs and playbook status entries. Never hard-deletes data (soft-archive with `archived` `true`). Profile updates, dispositions, and logs spend no credits directly, but restoring an archived project (`archived` `false`) reactivates any linked dormant paid watch items and resumes their recurring credit billing.\n\nAlways ask the user for confirmation before calling this tool, and never call it from scheduled or automated runs. Omit `project_id` (and provide `name`) to create a new project; pass `project_id` to update an existing one. Updating profile fields or `archived` requires `base_version` for optimistic locking (`PROJECT_VERSION_CONFLICT` if stale), whereas appending `append_logs` or recording `dispositions` alone does not require `base_version`.\n\nWriting to a frozen project returns `PROJECT_FROZEN`. In local self-hosted mode, all project data stays 100% inside the local SQLite database (`storage` `local`) and is never uploaded.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -9114,7 +9114,7 @@
               }
             },
             "archived": {
-              "description": "Set `true` to soft-archive an existing project (requires `base_version`), or `false` to restore an archived project.",
+              "description": "Set `true` to soft-archive an existing project (requires `base_version`), or `false` to restore an archived project. Restoring a project reactivates any linked paused or dormant paid watch items and resumes their recurring credit billing; check linked watches with `get_watchlist` and confirm with the user first.",
               "type": "boolean"
             },
             "updated_via": {
@@ -10619,7 +10619,7 @@
           "type": "object",
           "properties": {
             "action": {
-              "description": "Watch operation to perform: `upsert` (default; add or update the watch, its items, or project links), `stop` (stop watching the site, starting swap cooldown if applicable), or `resume` (reactivate a stopped or paused watch).",
+              "description": "Watch operation to perform: `upsert` (default; add or update the watch, its items, or project links), `stop` (stop watching the site, starting swap cooldown if applicable), or `resume` (reactivate a stopped or paused watch; reactivating paid watch items resumes recurring credit billing and requires `confirm_token`).",
               "type": "string",
               "enum": [
                 "upsert",
@@ -10649,11 +10649,11 @@
               "maxLength": 64
             },
             "account_pinned": {
-              "description": "When true, explicitly pins the site watch at the account level so it keeps running even without linked active projects. Set false to unpin.",
+              "description": "When true, explicitly pins the site watch at the account level so it keeps running even without linked active projects. Pinning a watch with paused or dormant paid items resumes recurring credit billing and requires `confirm_token`. Set false to unpin.",
               "type": "boolean"
             },
             "link_project_ids": {
-              "description": "Project ids to incrementally link to this watch and any listed items. Existing links to other projects are preserved.",
+              "description": "Project ids to incrementally link to this watch and any listed items. Existing links to other projects are preserved. Linking an active project to paused or dormant paid watch items resumes recurring credit billing and requires a `confirm_token` from `get_watchlist` (`preview_cost`).",
               "type": "array",
               "minItems": 1,
               "maxItems": 20,
@@ -10677,7 +10677,7 @@
               }
             },
             "on_last_unlink": {
-              "description": "Required when unlinking the last project from a watch that is not `account_pinned`: choose `stop` (stop watching and enter swap cooldown) or `keep_account_level` (convert into an account-level watch).",
+              "description": "Required when unlinking the last project from a watch that is not `account_pinned`: choose `stop` (stop watching and enter swap cooldown) or `keep_account_level` (convert into an account-level watch, continuing or resuming recurring credit billing for paid items; requires `confirm_token` when reactivating dormant paid items).",
               "type": "string",
               "enum": [
                 "stop",
@@ -10777,7 +10777,7 @@
                     ]
                   },
                   "account_pinned": {
-                    "description": "When true, pins this specific watch item at the account level so it runs even when no active project links it.",
+                    "description": "When true, pins this specific watch item at the account level so it runs even when no active project links it. Pinning a dormant paid item resumes recurring credit billing and requires `confirm_token`.",
                     "type": "boolean"
                   },
                   "monthly_credit_cap": {
@@ -10799,7 +10799,7 @@
               }
             },
             "confirm_token": {
-              "description": "Short-lived confirmation token returned by `get_watchlist` (`preview_cost`). Required when adding or increasing paid recurring watch items; share the quoted monthly cost with the user before passing it.",
+              "description": "Short-lived confirmation token returned by `get_watchlist` (`preview_cost`). Required when adding, increasing, or reactivating paid recurring watch items (including via `resume`, `account_pinned`, `link_project_ids`, or `keep_account_level` on paused or dormant items); share the quoted monthly cost with the user before passing it.",
               "type": "string",
               "minLength": 1,
               "maxLength": 4096

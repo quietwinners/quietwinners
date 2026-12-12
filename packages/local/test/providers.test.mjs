@@ -342,13 +342,13 @@ describe("Resilient RemoteMcpClient and QuietWinnersCloudProvider", () => {
           status: "done",
           host: "acme.example",
           provider: "quietwinners_cloud",
-          charged_credits: 2.4,
-          balance_credits: 47.6,
+          charged_credits: 7,
+          balance_credits: 93,
           results: [
             {
               question: "traffic.visits",
               status: "ok",
-              charged_credits: 2.4,
+              charged_credits: 7,
               as_of: "2026-11-30",
               value: { low: 85000, high: null, unit: "visits_per_month", qualifier: "about" },
               summary: "About 85,000 monthly visits in 2026-11.",
@@ -362,11 +362,11 @@ describe("Resilient RemoteMcpClient and QuietWinnersCloudProvider", () => {
       const out = await callChecked(runtime.dispatch, "query_site_data", {
         host: "acme.example",
         questions: ["traffic.visits"],
-        max_credits: 5,
+        max_credits: 15,
       });
       assert.equal(out.status, "done");
       assert.equal(out.provider, "quietwinners_cloud");
-      assert.equal(out.charged_credits, 2.4);
+      assert.equal(out.charged_credits, 7);
       assert.equal(calls, 1);
 
       const storedFindings = await runtime.siteResearch.getFindings("acme.example");
@@ -586,10 +586,10 @@ describe("Resilient RemoteMcpClient and QuietWinnersCloudProvider", () => {
             tool: "query_site_data",
             result: {
               host: "resume.example",
-              charged_credits: 2.4,
+              charged_credits: 12,
               results: [
-                { question: "traffic.visits", status: "ok", charged_credits: 2.4, as_of: "2026-11-30", value: { low: 50000 } },
-                { question: "traffic.channels", status: "ok", charged_credits: 0, as_of: "2026-11-30", value: [{ channel: "Direct", share: 0.6 }] },
+                { question: "traffic.visits", status: "ok", charged_credits: 7, as_of: "2026-11-30", value: { low: 50000 } },
+                { question: "traffic.channels", status: "ok", charged_credits: 5, as_of: "2026-11-30", value: [{ channel: "Direct", share: 0.6 }] },
               ],
             },
           });
@@ -1116,12 +1116,12 @@ describe("4-tier routing, strict no-silent-fallback, per-question overrides, and
           return mcpJsonResponse(req.id, {
             status: "done",
             host: "acme.example",
-            charged_credits: 1.5,
+            charged_credits: 5,
             results: [
               {
                 question: "traffic.channels",
                 status: "ok",
-                charged_credits: 1.5,
+                charged_credits: 5,
                 as_of: "2026-11-30",
                 value: [{ channel: "Organic Search", share: 0.72 }],
               },
@@ -1901,6 +1901,314 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
             }),
           (err) => err.status === 1 && String(err.stderr).includes("providers configuration"),
         );
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("never falls back to Cloud on explicit BYOK override missing key, typo ID, or unsupported question and rejects invalid overrides on save", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-override-strict-"));
+    const providersPath = join(tmpDir, "providers.json");
+    try {
+      const store = new FileProviderConfigStore(providersPath);
+
+      // Saving unsupported or typo questionOverrides is rejected immediately.
+      await assert.rejects(
+        () =>
+          store.write({
+            version: 1,
+            cloud: { enabled: true },
+            questionOverrides: { "traffic.visits": "ahrefs" },
+          }),
+        /does not support question "traffic\.visits"/,
+      );
+      await assert.rejects(
+        () =>
+          store.write({
+            version: 1,
+            cloud: { enabled: true },
+            questionOverrides: { "traffic.visits": "similar_web" },
+          }),
+        /unknown provider "similar_web"/,
+      );
+
+      // Even if hand-edited on disk, none of missing key / typo / unsupported override may call Cloud.
+      const cases = [
+        {
+          label: "missing key",
+          config: { version: 1, cloud: { enabled: true }, byok: {}, questionOverrides: { "traffic.visits": "similarweb" } },
+          expectedCode: "SERVICE_UNAVAILABLE",
+          expectedMatch: /SIMILARWEB_API_KEY|not configured/i,
+        },
+        {
+          label: "typo provider ID",
+          config: { version: 1, cloud: { enabled: true }, questionOverrides: { "traffic.visits": "similar_web" } },
+          expectedCode: "INVALID_ARGUMENTS",
+          expectedMatch: /similar_web/,
+        },
+        {
+          label: "unsupported question override",
+          config: {
+            version: 1,
+            cloud: { enabled: true },
+            byok: { ahrefs: { enabled: true, apiKey: "ahrefs-key" } },
+            questionOverrides: { "traffic.visits": "ahrefs" },
+          },
+          expectedCode: "INVALID_ARGUMENTS",
+          expectedMatch: /does not support/,
+        },
+      ];
+
+      for (const tc of cases) {
+        writeFileSync(providersPath, `${JSON.stringify(tc.config, null, 2)}\n`, "utf8");
+        let cloudCalls = 0;
+        const rt = createLocalRuntime({
+          dbPath: ":memory:",
+          providersConfigPath: providersPath,
+          token: "tok-cloud-must-not-call",
+          apiUrl: "https://mcp.quietwinners.test/mcp",
+          env: {},
+          remoteFetchImpl: async () => {
+            cloudCalls += 1;
+            return new Response("should never call cloud", { status: 200 });
+          },
+        });
+        try {
+          const err = await callExpectError(rt.dispatch, "query_site_data", {
+            host: "acme.example",
+            questions: ["traffic.visits"],
+          });
+          assert.equal(err.code, tc.expectedCode, `Case "${tc.label}" expected ${tc.expectedCode}`);
+          assert.match(err.message, tc.expectedMatch, `Case "${tc.label}" message mismatch`);
+          assert.equal(cloudCalls, 0, `Case "${tc.label}" must NEVER call Cloud`);
+        } finally {
+          rt.close();
+        }
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("persists succeeded BYOK groups immediately even when a cloud group fails or returns pending", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-partial-persist-"));
+    const providersPath = join(tmpDir, "providers.json");
+    try {
+      const store = new FileProviderConfigStore(providersPath);
+      await store.write({
+        version: 1,
+        cloud: { enabled: true },
+        byok: {
+          similarweb: { enabled: true, apiKey: "sw-persist-key" },
+        },
+        questionOverrides: {
+          "traffic.visits": "similarweb",
+        },
+      });
+
+      // Scenario A: Similarweb BYOK succeeds while Cloud fails with INSUFFICIENT_CREDITS.
+      let swCalls = 0;
+      const rtFail = createLocalRuntime({
+        dbPath: ":memory:",
+        providersConfigPath: providersPath,
+        token: "tok-cloud-low",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        env: {},
+        remoteFetchImpl: async (_url, init) => {
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          return mcpErrorResponse(req.id, "INSUFFICIENT_CREDITS", "Not enough credits.");
+        },
+        byokFetchImpl: async () => {
+          swCalls += 1;
+          return new Response(
+            JSON.stringify({
+              meta: { status: "Success", last_updated: "2026-12-05" },
+              visits: [{ date: "2026-11-01", visits: 77000 }],
+            }),
+            { status: 200 },
+          );
+        },
+      });
+      try {
+        const out = await callChecked(rtFail.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["traffic.visits", "search.overview"],
+        });
+        assert.equal(swCalls, 1);
+        assert.equal(out.status, "done");
+        assert.ok(out.notices?.some((n) => n.code === "PARTIAL_FAILURE"));
+        const visitsRes = out.results.find((r) => r.question === "traffic.visits");
+        const searchRes = out.results.find((r) => r.question === "search.overview");
+        assert.equal(visitsRes?.status, "ok");
+        assert.equal(visitsRes?.value?.low, 77000);
+        assert.equal(searchRes?.status, "failed");
+        assert.equal(searchRes?.error_code, "SOURCE_UNAVAILABLE");
+        assert.match(searchRes?.summary ?? "", /INSUFFICIENT_CREDITS/);
+
+        // Succeeded BYOK answer MUST already be persisted in SQLite!
+        const storedFindings = await rtFail.siteResearch.getFindings("acme.example");
+        assert.equal(storedFindings.length, 1);
+        assert.equal(storedFindings[0].question, "traffic.visits");
+        assert.equal(storedFindings[0].extra?.provider, "similarweb");
+      } finally {
+        rtFail.close();
+      }
+
+      // Scenario B: Cloud is listed first and returns pending, yet BYOK group STILL executes and persists!
+      let swCallsPending = 0;
+      const rtPending = createLocalRuntime({
+        dbPath: ":memory:",
+        providersConfigPath: providersPath,
+        token: "tok-cloud-slow",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        env: {},
+        remoteWaitForCompletion: false,
+        remoteFetchImpl: async (_url, init) => {
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          return mcpJsonResponse(req.id, {
+            status: "pending",
+            task_id: "task_mixed_pending_1",
+            retry_after_seconds: 15,
+          });
+        },
+        byokFetchImpl: async () => {
+          swCallsPending += 1;
+          return new Response(
+            JSON.stringify({
+              meta: { status: "Success", last_updated: "2026-12-05" },
+              visits: [{ date: "2026-11-01", visits: 88000 }],
+            }),
+            { status: 200 },
+          );
+        },
+      });
+      try {
+        const out = await callChecked(rtPending.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["search.overview", "traffic.visits"],
+        });
+        assert.equal(swCallsPending, 1, "BYOK group must still execute when cloud group returns pending");
+        assert.equal(out.status, "pending");
+        assert.equal(out.task_id, "task_mixed_pending_1");
+        assert.deepEqual(out.progress, { done: 1, total: 2 });
+
+        const storedFindings = await rtPending.siteResearch.getFindings("acme.example");
+        assert.equal(storedFindings.length, 1);
+        assert.equal(storedFindings[0].question, "traffic.visits");
+        assert.equal(storedFindings[0].value?.low, 88000);
+      } finally {
+        rtPending.close();
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("validates BYOK official hostnames, rejects non-loopback http endpoints, restricts Firecrawl params.url to same host, and never leaks secrets on malformed JSON", async () => {
+    let fetchCalls = 0;
+    const guardFetch = async () => {
+      fetchCalls += 1;
+      return new Response("should not be called", { status: 200 });
+    };
+
+    // 1. All 5 BYOK adapters reject arbitrary third-party hosts and unapproved loopback baseUrls with 0 HTTP calls.
+    const badBaseAdapters = [
+      [new SimilarwebProvider({ apiKey: "k", baseUrl: "https://evil.example", fetchImpl: guardFetch }), "traffic.visits"],
+      [new SimilarwebProvider({ apiKey: "k", baseUrl: "http://127.0.0.1:9999", fetchImpl: guardFetch }), "traffic.visits"],
+      [new AhrefsProvider({ apiKey: "k", baseUrl: "https://evil.example", fetchImpl: guardFetch }), "search.backlinks"],
+      [new SemrushProvider({ apiKey: "k", baseUrl: "https://evil.example", fetchImpl: guardFetch }), "search.overview"],
+      [new FirecrawlProvider({ apiKey: "k", baseUrl: "https://evil.example", fetchImpl: guardFetch }), "pricing.plans"],
+      [new TavilyProvider({ apiKey: "k", baseUrl: "https://evil.example", fetchImpl: guardFetch }), "social.mentions"],
+    ];
+    for (const [adapter, question] of badBaseAdapters) {
+      const res = await adapter.fetch({ host: "acme.example", questions: [question] });
+      assert.equal(res.status, "error");
+      assert.equal(res.code, "INVALID_ARGUMENTS");
+    }
+
+    // 2. RemoteMcpClient rejects non-loopback http:// before sending Bearer token.
+    const insecureClient = new RemoteMcpClient({
+      apiUrl: "http://mcp.quietwinners.example/mcp",
+      token: "secret-pat-do-not-send",
+      fetchImpl: guardFetch,
+    });
+    const insecureRes = await insecureClient.callTool("get_account_credits", {});
+    assert.equal(insecureRes.type, "error");
+    assert.equal(insecureRes.code, "INVALID_ARGUMENTS");
+
+    // 3. Firecrawl restricts params.url to same host or subdomain of request.host.
+    const fc = new FirecrawlProvider({ apiKey: "fc-key", fetchImpl: guardFetch });
+    for (const crossHostUrl of [
+      "https://other.example/pricing",
+      "https://evilacme.example/pricing",
+      "https://acme.example.attacker.org/pricing",
+    ]) {
+      const res = await fc.fetch({
+        host: "acme.example",
+        questions: ["pricing.plans"],
+        params: { url: crossHostUrl },
+      });
+      assert.equal(res.status, "error", `Expected Firecrawl to reject cross-host ${crossHostUrl}`);
+      assert.equal(res.code, "INVALID_ARGUMENTS");
+    }
+    assert.equal(fetchCalls, 0);
+
+    // Same host (including www.) and subdomains are allowed by Firecrawl.
+    let fcAllowedCalls = 0;
+    const fcAllowed = new FirecrawlProvider({
+      apiKey: "fc-key",
+      fetchImpl: async () => {
+        fcAllowedCalls += 1;
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { markdown: "# Plans\nPro $29/mo", metadata: { sourceURL: "https://billing.acme.example/plans" } },
+          }),
+          { status: 200 },
+        );
+      },
+    });
+    const sameSubRes = await fcAllowed.fetch({
+      host: "acme.example",
+      questions: ["pricing.plans"],
+      params: { url: "https://billing.acme.example/plans" },
+    });
+    assert.equal(sameSubRes.status, "done");
+    assert.equal(fcAllowedCalls, 1);
+
+    // 4. Malformed providers.json reports only line/column and NEVER leaks secret characters.
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-json-noleak-"));
+    const providersPath = join(tmpDir, "providers.json");
+    try {
+      const secretVal = "SW_SECRET_DO_NOT_LEAK_987654";
+      writeFileSync(
+        providersPath,
+        `{\n  "version": 1,\n  "byok": {\n    "similarweb": {\n      "enabled": true,\n      "apiKey": ${secretVal}\n    }\n  }\n}\n`,
+        "utf8",
+      );
+      const store = new FileProviderConfigStore(providersPath);
+      await assert.rejects(
+        () => store.read(),
+        (err) => {
+          assert.ok(err instanceof ProvidersConfigError);
+          assert.match(err.message, /line 6, column \d+/);
+          assert.equal(err.message.includes("SW_SECRET"), false, `Leaked secret fragment: ${err.message}`);
+          return true;
+        },
+      );
+
+      const rt = createLocalRuntime({ dbPath: ":memory:", providersConfigPath: providersPath });
+      try {
+        const mcpErr = await callExpectError(rt.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["traffic.visits"],
+        });
+        assert.equal(mcpErr.code, "INVALID_ARGUMENTS");
+        assert.match(mcpErr.message, /line 6, column \d+/);
+        assert.equal(mcpErr.message.includes("SW_SECRET"), false);
+      } finally {
+        rt.close();
       }
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });

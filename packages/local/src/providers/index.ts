@@ -6,6 +6,7 @@ import {
   type ProviderFetchOutcome,
   type ProviderFetchRequest,
   type ProviderQuestionResult,
+  type ProviderTier,
   type Registry,
   type StoredProvidersConfig,
 } from "@quietwinners/core";
@@ -43,6 +44,7 @@ export interface BuildProvidersOptions {
   config: StoredProvidersConfig;
   env?: NodeJS.ProcessEnv;
   byokFetchImpl?: typeof fetch;
+  allowLoopbackByokBaseUrl?: boolean;
   now?: () => Date;
   maxPollDurationMs?: number;
   waitForCompletion?: boolean;
@@ -71,11 +73,15 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
   const firecrawlCreds = resolveByokCredentials("firecrawl", options.config, env);
   const tavilyCreds = resolveByokCredentials("tavily", options.config, env);
 
+  const allowLoopbackBaseUrl =
+    options.allowLoopbackByokBaseUrl ?? env.QUIETWINNERS_ALLOW_LOOPBACK_BYOK === "1";
+
   const byokProviders: DataSourceProvider[] = [
     new SimilarwebProvider({
       apiKey: swCreds.apiKey,
       enabled: swCreds.enabled,
       baseUrl: swCreds.baseUrl,
+      allowLoopbackBaseUrl,
       fetchImpl: options.byokFetchImpl,
       now,
     }),
@@ -83,6 +89,7 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
       apiKey: ahrefsCreds.apiKey,
       enabled: ahrefsCreds.enabled,
       baseUrl: ahrefsCreds.baseUrl,
+      allowLoopbackBaseUrl,
       fetchImpl: options.byokFetchImpl,
       now,
     }),
@@ -90,6 +97,7 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
       apiKey: semrushCreds.apiKey,
       enabled: semrushCreds.enabled,
       baseUrl: semrushCreds.baseUrl,
+      allowLoopbackBaseUrl,
       fetchImpl: options.byokFetchImpl,
       now,
     }),
@@ -97,6 +105,7 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
       apiKey: firecrawlCreds.apiKey,
       enabled: firecrawlCreds.enabled,
       baseUrl: firecrawlCreds.baseUrl,
+      allowLoopbackBaseUrl,
       fetchImpl: options.byokFetchImpl,
       now,
     }),
@@ -104,6 +113,7 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
       apiKey: tavilyCreds.apiKey,
       enabled: tavilyCreds.enabled,
       baseUrl: tavilyCreds.baseUrl,
+      allowLoopbackBaseUrl,
       fetchImpl: options.byokFetchImpl,
       now,
     }),
@@ -113,6 +123,28 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
   return [freeProvider, cloudProvider, ...byokProviders, ...customProviders];
 }
 
+export interface ProviderGroupFailure {
+  questions: string[];
+  providerId: string;
+  tier: ProviderTier;
+  kind: "error" | "unconfigured";
+  code: string;
+  message: string;
+  retryable: boolean;
+  retryAfterSeconds?: number;
+}
+
+export interface RouteQuestionsOptions {
+  /** Invoked immediately as soon as any independent provider group completes so callers can persist results without waiting for other groups. */
+  onGroupDone?: (event: {
+    providerId: string;
+    tier: ProviderTier;
+    questions: readonly string[];
+    results: readonly ProviderQuestionResult[];
+    chargedCredits: number;
+  }) => void | Promise<void>;
+}
+
 export type MultiProviderFetchOutcome =
   | {
       status: "done";
@@ -120,18 +152,36 @@ export type MultiProviderFetchOutcome =
       providerByQuestion: Record<string, string>;
       results: ProviderQuestionResult[];
       chargedCredits: number;
+      partialFailures?: ProviderGroupFailure[];
     }
-  | Extract<ProviderFetchOutcome, { status: "pending" | "unconfigured" | "error" }>;
+  | (Extract<ProviderFetchOutcome, { status: "pending" }> & {
+      completedResults?: ProviderQuestionResult[];
+      completedProviderIds?: string[];
+      providerByQuestion?: Record<string, string>;
+      chargedCredits?: number;
+      partialFailures?: ProviderGroupFailure[];
+    })
+  | Extract<ProviderFetchOutcome, { status: "unconfigured" | "error" }>;
+
+function mapGroupFailureToItemErrorCode(code: string): string {
+  if (code === "INVALID_ARGUMENTS") return "INVALID_ARGUMENTS";
+  if (code === "SITE_RESTRICTED") return "SITE_RESTRICTED";
+  if (code === "INTERNAL_ERROR") return "INTERNAL_ERROR";
+  return "SOURCE_UNAVAILABLE";
+}
 
 /**
  * Routes a multi-question request through `@quietwinners/core`'s `routeProviderFetch`.
- * Preserves strict failure semantics: only unconfigured providers fall through to the next tier;
- * any configured provider failure returns immediately without falling through to another tier.
+ * - Questions with explicit `questionOverrides` are grouped strictly by their override target so
+ *   unconfigured, unknown, or unsupported overrides never silently fall through to Cloud.
+ * - Independent provider groups all run to completion without dropping succeeded BYOK/free results
+ *   if another group fails or returns `pending`. `options.onGroupDone` fires immediately per group.
  */
 export async function routeQuestionsAcrossProviders(
   request: ProviderFetchRequest,
   providers: readonly DataSourceProvider[],
   config: Pick<StoredProvidersConfig, "tierOrder" | "questionOverrides"> = {},
+  options: RouteQuestionsOptions = {},
 ): Promise<MultiProviderFetchOutcome> {
   if (request.questions.length === 0) {
     return {
@@ -144,17 +194,23 @@ export async function routeQuestionsAcrossProviders(
     };
   }
 
-  // Group questions by their top resolved configured provider (and override key) so batches
-  // spanning multiple tiers (e.g. free + cloud) or per-question overrides route cleanly.
+  // Group questions by explicit override (strict) or top resolved configured provider so batches
+  // spanning multiple tiers (e.g. free + BYOK + cloud) execute independently and cleanly.
   const groups = new Map<string, string[]>();
   const overrides = config.questionOverrides ?? {};
 
   for (const question of request.questions) {
-    const candidates = resolveProviderCandidates(question, providers, config);
-    const chosen = candidates.find((p) => p.isConfigured()) ?? candidates[0] ?? null;
     const rawOverride = overrides[question];
-    const overrideKey = typeof rawOverride === "string" && rawOverride.trim() ? rawOverride.trim() : "";
-    const groupKey = `${overrideKey}::${chosen ? chosen.id : "__none__"}`;
+    const overrideKey =
+      typeof rawOverride === "string" && rawOverride.trim() ? rawOverride.trim() : "";
+    let groupKey: string;
+    if (overrideKey) {
+      groupKey = `override::${overrideKey}`;
+    } else {
+      const candidates = resolveProviderCandidates(question, providers, config);
+      const chosen = candidates.find((p) => p.isConfigured()) ?? candidates[0] ?? null;
+      groupKey = `tier::${chosen ? chosen.id : "__none__"}`;
+    }
     const list = groups.get(groupKey);
     if (list) list.push(question);
     else groups.set(groupKey, [question]);
@@ -164,6 +220,12 @@ export async function routeQuestionsAcrossProviders(
   const providerByQuestion: Record<string, string> = {};
   const providerIds: string[] = [];
   let totalChargedCredits = 0;
+  let succeededGroupCount = 0;
+  const pendingOutcomes: Array<Extract<ProviderFetchOutcome, { status: "pending" }>> = [];
+  const failedGroups: ProviderGroupFailure[] = [];
+  let firstErrorOutcome: Extract<ProviderFetchOutcome, { status: "error" }> | null = null;
+  let firstUnconfiguredOutcome: Extract<ProviderFetchOutcome, { status: "unconfigured" }> | null =
+    null;
 
   for (const groupQuestions of groups.values()) {
     const outcome = await routeProviderFetch(
@@ -175,20 +237,119 @@ export async function routeQuestionsAcrossProviders(
       config,
     );
 
-    if (outcome.status !== "done") {
-      return outcome;
+    if (outcome.status === "done") {
+      succeededGroupCount += 1;
+      if (!providerIds.includes(outcome.providerId)) {
+        providerIds.push(outcome.providerId);
+      }
+      const groupCredits = outcome.chargedCredits ?? 0;
+      totalChargedCredits += groupCredits;
+      for (const q of groupQuestions) {
+        providerByQuestion[q] = outcome.providerId;
+      }
+      for (const item of outcome.results) {
+        byQuestion.set(item.question, item);
+        providerByQuestion[item.question] = outcome.providerId;
+      }
+      await options.onGroupDone?.({
+        providerId: outcome.providerId,
+        tier: outcome.tier,
+        questions: groupQuestions,
+        results: outcome.results,
+        chargedCredits: groupCredits,
+      });
+      continue;
     }
 
-    if (!providerIds.includes(outcome.providerId)) {
-      providerIds.push(outcome.providerId);
+    if (outcome.status === "pending") {
+      pendingOutcomes.push(outcome);
+      continue;
     }
-    totalChargedCredits += outcome.chargedCredits ?? 0;
+
+    if (outcome.status === "error") {
+      if (!firstErrorOutcome) firstErrorOutcome = outcome;
+      failedGroups.push({
+        questions: [...groupQuestions],
+        providerId: outcome.providerId,
+        tier: outcome.tier,
+        kind: "error",
+        code: outcome.code,
+        message: outcome.message,
+        retryable: outcome.retryable,
+        ...(outcome.retryAfterSeconds !== undefined
+          ? { retryAfterSeconds: outcome.retryAfterSeconds }
+          : {}),
+      });
+      for (const q of groupQuestions) {
+        providerByQuestion[q] = outcome.providerId;
+        byQuestion.set(q, {
+          question: q,
+          status: "failed",
+          chargedCredits: 0,
+          asOf: null,
+          summary: `[${outcome.code}] ${outcome.message}`,
+          errorCode: mapGroupFailureToItemErrorCode(outcome.code),
+          errorMessage: outcome.message,
+        });
+      }
+      continue;
+    }
+
+    // outcome.status === "unconfigured"
+    if (!firstUnconfiguredOutcome) firstUnconfiguredOutcome = outcome;
+    failedGroups.push({
+      questions: [...groupQuestions],
+      providerId: outcome.providerId,
+      tier: outcome.tier,
+      kind: "unconfigured",
+      code: "UNCONFIGURED",
+      message: outcome.reason,
+      retryable: false,
+    });
     for (const q of groupQuestions) {
       providerByQuestion[q] = outcome.providerId;
+      byQuestion.set(q, {
+        question: q,
+        status: "failed",
+        chargedCredits: 0,
+        asOf: null,
+        summary: `[UNCONFIGURED] ${outcome.reason}`,
+        errorCode: "SOURCE_UNAVAILABLE",
+        errorMessage: outcome.reason,
+      });
     }
-    for (const item of outcome.results) {
-      byQuestion.set(item.question, item);
-      providerByQuestion[item.question] = outcome.providerId;
+  }
+
+  // If any group returned pending, preserve completed results (already persisted via onGroupDone)
+  // and return the pending task so the caller can poll for the remaining remote questions.
+  if (pendingOutcomes.length > 0) {
+    const firstPending = pendingOutcomes[0]!;
+    if (succeededGroupCount === 0 && failedGroups.length === 0) {
+      return firstPending;
+    }
+    const completedResults = request.questions
+      .map((q) => byQuestion.get(q))
+      .filter((item): item is ProviderQuestionResult => Boolean(item && item.status !== "failed"));
+    return {
+      ...firstPending,
+      completedResults,
+      completedProviderIds: providerIds,
+      providerByQuestion,
+      chargedCredits: Math.round(totalChargedCredits * 100) / 100,
+      ...(failedGroups.length > 0 ? { partialFailures: failedGroups } : {}),
+    };
+  }
+
+  // If zero groups succeeded, preserve single-error / unconfigured semantics directly.
+  if (succeededGroupCount === 0) {
+    if (firstErrorOutcome) return firstErrorOutcome;
+    if (firstUnconfiguredOutcome) return firstUnconfiguredOutcome;
+  }
+
+  // At least one group succeeded (possibly with partial failures in another independent group).
+  for (const failure of failedGroups) {
+    if (!providerIds.includes(failure.providerId)) {
+      providerIds.push(failure.providerId);
     }
   }
 
@@ -209,5 +370,6 @@ export async function routeQuestionsAcrossProviders(
     providerByQuestion,
     results: orderedResults,
     chargedCredits: Math.round(totalChargedCredits * 100) / 100,
+    ...(failedGroups.length > 0 ? { partialFailures: failedGroups } : {}),
   };
 }

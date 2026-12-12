@@ -9,37 +9,31 @@ import type {
 
 import {
   makeByokError,
+  OFFICIAL_BYOK_BASE_URLS,
+  OFFICIAL_BYOK_SUPPORTED_QUESTIONS,
   parseByokJsonObject,
   performByokHttpRequest,
   redactSecretText,
+  validateByokBaseUrl,
   validatePublicHost,
-  validatePublicUrl,
+  validateSameSitePublicUrl,
   type ByokAdapterOptions,
   type ByokRequestContext,
 } from "../httpHelpers.js";
 
-const DEFAULT_BASE_URL = "https://api.firecrawl.dev";
-
-const SUPPORTED_QUESTIONS: ReadonlySet<string> = new Set([
-  "admission.identity",
-  "pricing.plans",
-  "pricing.free_boundary",
-  "pricing.visibility",
-  "pricing.terms",
-  "product.core_job",
-  "product.first_mile",
-]);
+const DEFAULT_BASE_URL = OFFICIAL_BYOK_BASE_URLS.firecrawl;
+const SUPPORTED_QUESTIONS = OFFICIAL_BYOK_SUPPORTED_QUESTIONS.firecrawl;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function resolveTargetUrl(host: string, question: string, rawParamUrl?: string): string | null {
-  if (rawParamUrl !== undefined) {
-    return validatePublicUrl(rawParamUrl);
-  }
   const cleanHost = validatePublicHost(host);
   if (!cleanHost) return null;
+  if (rawParamUrl !== undefined) {
+    return validateSameSitePublicUrl(rawParamUrl, cleanHost);
+  }
   if (question.startsWith("pricing.")) {
     return `https://${cleanHost}/pricing`;
   }
@@ -54,12 +48,18 @@ export class FirecrawlProvider implements DataSourceProvider {
   private readonly apiKey: string | null;
   private readonly enabled: boolean;
   private readonly baseUrl: string;
+  private readonly baseUrlError: string | null;
   private readonly ctx: ByokRequestContext;
 
   constructor(options: ByokAdapterOptions = {}) {
     this.apiKey = options.apiKey?.trim() || null;
     this.enabled = options.enabled ?? true;
-    this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    const rawBaseUrl = options.baseUrl?.trim() ? options.baseUrl.trim() : DEFAULT_BASE_URL;
+    const baseCheck = validateByokBaseUrl(this.id, rawBaseUrl, {
+      allowLoopback: options.allowLoopbackBaseUrl === true,
+    });
+    this.baseUrl = baseCheck.ok ? baseCheck.url : DEFAULT_BASE_URL;
+    this.baseUrlError = baseCheck.ok ? null : baseCheck.error;
     this.ctx = {
       providerId: this.id,
       displayName: this.displayName,
@@ -180,6 +180,10 @@ export class FirecrawlProvider implements DataSourceProvider {
       };
     }
 
+    if (this.baseUrlError) {
+      return makeByokError(this.id, "INVALID_ARGUMENTS", false, this.baseUrlError);
+    }
+
     const validatedHost = validatePublicHost(request.host);
     if (!validatedHost) {
       return makeByokError(
@@ -213,7 +217,7 @@ export class FirecrawlProvider implements DataSourceProvider {
           this.id,
           "INVALID_ARGUMENTS",
           false,
-          `${this.displayName} requires a valid public http or https URL.`,
+          `${this.displayName} requires params.url to be a valid public http or https URL on ${validatedHost} or one of its subdomains.`,
         );
       }
 

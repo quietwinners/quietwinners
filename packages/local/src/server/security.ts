@@ -1,16 +1,27 @@
 // Security helpers for loopback and hardened non-loopback HTTP viewer, web APIs, and MCP endpoint.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
+import { isIP } from "node:net";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 const LOOPBACK_REMOTE_ADDRS = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 export const MIN_AUTH_TOKEN_LENGTH = 32;
+export const MIN_AUTH_TOKEN_UNIQUE_CHARS = 8;
+export const MIN_AUTH_TOKEN_SHANNON_BITS_PER_CHAR = 3.0;
+export const MIN_AUTH_TOKEN_TOTAL_ENTROPY_BITS = 96;
 export const SESSION_COOKIE_NAME = "quietwinners_session";
 export const DEFAULT_SESSION_TTL_SECONDS = 12 * 60 * 60;
 export const DEFAULT_LOGIN_RATE_LIMIT_MAX = 5;
 export const DEFAULT_LOGIN_RATE_LIMIT_WINDOW_MS = 60_000;
 export const DEFAULT_LOGIN_RATE_LIMIT_MAX_ENTRIES = 10_000;
+
+export interface TrustedProxyConfig {
+  /** Normalized lowercase header name (e.g. "x-forwarded-for", "x-real-ip", "cf-connecting-ip"). */
+  headerName: string;
+  /** Optional explicit allowlist of normalized proxy peer IPs; when null, trusts loopback and private network peers. */
+  trustedIps: ReadonlySet<string> | null;
+}
 
 export interface ParsedPublicOrigin {
   origin: string;
@@ -57,15 +68,185 @@ export function isLoopbackRemoteAddress(remoteAddress: string | undefined): bool
   return LOOPBACK_REMOTE_ADDRS.has(remoteAddress.trim().toLowerCase());
 }
 
+function hasRepeatingPeriod(value: string): boolean {
+  const len = value.length;
+  const maxPeriod = Math.floor(len / 2);
+  for (let period = 1; period <= maxPeriod; period += 1) {
+    const unit = value.slice(0, period);
+    const repeated = unit.repeat(Math.ceil(len / period)).slice(0, len);
+    if (repeated === value) return true;
+  }
+  return false;
+}
+
+function shannonBitsPerChar(value: string): { uniqueChars: number; bitsPerChar: number; totalBits: number } {
+  const counts = new Map<string, number>();
+  for (const ch of value) {
+    counts.set(ch, (counts.get(ch) ?? 0) + 1);
+  }
+  let bits = 0;
+  const len = value.length;
+  for (const count of counts.values()) {
+    const p = count / len;
+    bits -= p * Math.log2(p);
+  }
+  return {
+    uniqueChars: counts.size,
+    bitsPerChar: bits,
+    totalBits: bits * len,
+  };
+}
+
 /**
- * Validates QUIETWINNERS_AUTH_TOKEN for non-loopback exposure (>= 32 printable non-whitespace chars).
+ * Validates QUIETWINNERS_AUTH_TOKEN for non-loopback exposure:
+ * - at least 32 printable non-whitespace characters
+ * - not a simple repeated pattern (such as 32x "a" or repeated short substrings)
+ * - sufficient character diversity and Shannon entropy (>= 8 unique chars, >= 3.0 bits/char, >= 96 bits total)
  */
 export function validateAuthToken(raw: string | undefined): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   if (trimmed.length < MIN_AUTH_TOKEN_LENGTH) return null;
   if (/[\s\u0000-\u001f\u007f]/.test(trimmed)) return null;
+  if (hasRepeatingPeriod(trimmed)) return null;
+  const entropy = shannonBitsPerChar(trimmed);
+  if (
+    entropy.uniqueChars < MIN_AUTH_TOKEN_UNIQUE_CHARS ||
+    entropy.bitsPerChar < MIN_AUTH_TOKEN_SHANNON_BITS_PER_CHAR ||
+    entropy.totalBits < MIN_AUTH_TOKEN_TOTAL_ENTROPY_BITS
+  ) {
+    return null;
+  }
   return trimmed;
+}
+
+export function normalizeIpAddress(raw: string | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  let cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return null;
+  // Strip IPv6 brackets and optional port (e.g. "[2001:db8::1]:1234").
+  if (cleaned.startsWith("[")) {
+    const end = cleaned.indexOf("]");
+    if (end > 1) cleaned = cleaned.slice(1, end);
+  }
+  if (cleaned.startsWith("::ffff:")) {
+    const mapped = cleaned.slice("::ffff:".length);
+    if (isIP(mapped) === 4) cleaned = mapped;
+  }
+  const zoneIdx = cleaned.indexOf("%");
+  if (zoneIdx > 0) cleaned = cleaned.slice(0, zoneIdx);
+  return isIP(cleaned) !== 0 ? cleaned : null;
+}
+
+export function isPrivateOrLoopbackIp(ip: string): boolean {
+  const normalized = normalizeIpAddress(ip);
+  if (!normalized) return false;
+  if (normalized === "::1" || normalized === "127.0.0.1") return true;
+  if (isIP(normalized) === 4) {
+    const parts = normalized.split(".").map(Number);
+    if (parts.length !== 4) return false;
+    const [a, b] = parts as [number, number, number, number];
+    if (a === 127 || a === 10) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  // IPv6 loopback, link-local (fe80::/10), or unique local (fc00::/7)
+  if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true;
+  if (/^fe[89ab]/.test(normalized)) return true;
+  return false;
+}
+
+export function parseTrustedProxyConfig(
+  options: {
+    trustedProxyHeader?: string;
+    trustedProxyIps?: readonly string[];
+  } = {},
+  env: NodeJS.ProcessEnv = process.env,
+): TrustedProxyConfig | null {
+  const rawHeader = (
+    options.trustedProxyHeader ??
+    env.QUIETWINNERS_TRUSTED_PROXY_HEADER ??
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  if (!rawHeader || !/^[a-z0-9-]+$/.test(rawHeader)) {
+    return null;
+  }
+
+  let rawIps: string[] | null = null;
+  if (options.trustedProxyIps && options.trustedProxyIps.length > 0) {
+    rawIps = [...options.trustedProxyIps];
+  } else if (env.QUIETWINNERS_TRUSTED_PROXY_IPS?.trim()) {
+    rawIps = env.QUIETWINNERS_TRUSTED_PROXY_IPS.split(",");
+  }
+
+  let trustedIps: Set<string> | null = null;
+  if (rawIps) {
+    trustedIps = new Set<string>();
+    for (const entry of rawIps) {
+      const trimmed = entry.trim();
+      if (!trimmed) continue;
+      if (trimmed === "*") {
+        trustedIps.add("*");
+        continue;
+      }
+      const norm = normalizeIpAddress(trimmed);
+      if (norm) trustedIps.add(norm);
+    }
+    if (trustedIps.size === 0) trustedIps = null;
+  }
+
+  return { headerName: rawHeader, trustedIps };
+}
+
+function isTrustedProxyPeer(peerIp: string, config: TrustedProxyConfig): boolean {
+  if (config.trustedIps) {
+    return config.trustedIps.has("*") || config.trustedIps.has(peerIp);
+  }
+  return isPrivateOrLoopbackIp(peerIp);
+}
+
+/**
+ * Resolves the effective client IP for auth rate limiting.
+ * Never trusts forwarded headers unless `trustedProxy` is explicitly configured AND the TCP peer
+ * is a trusted proxy. For comma-separated headers such as X-Forwarded-For, walks right-to-left
+ * skipping trusted proxy hops so clients cannot spoof leftmost entries.
+ */
+export function resolveClientIp(
+  req: Pick<IncomingMessage, "headers" | "socket">,
+  trustedProxy: TrustedProxyConfig | null = null,
+): string {
+  const peerRaw = req.socket?.remoteAddress;
+  const peerIp = normalizeIpAddress(peerRaw) ?? (peerRaw?.trim().toLowerCase() || "unknown");
+  if (!trustedProxy || !isTrustedProxyPeer(peerIp, trustedProxy)) {
+    return peerIp;
+  }
+
+  const headerVal = req.headers[trustedProxy.headerName];
+  const rawText = Array.isArray(headerVal)
+    ? headerVal.join(",")
+    : typeof headerVal === "string"
+      ? headerVal
+      : "";
+  if (!rawText.trim()) return peerIp;
+
+  const hops = rawText
+    .split(",")
+    .map((part) => normalizeIpAddress(part))
+    .filter((ip): ip is string => ip !== null);
+  if (hops.length === 0) return peerIp;
+
+  for (let i = hops.length - 1; i >= 0; i -= 1) {
+    const candidate = hops[i]!;
+    if (!isTrustedProxyPeer(candidate, trustedProxy)) {
+      return candidate;
+    }
+  }
+  return hops[0]!;
 }
 
 /**
@@ -403,6 +584,37 @@ export class IpRateLimiter {
       if (fresh.length === 0) this.hits.delete(ip);
       else this.hits.set(ip, fresh);
     }
+  }
+
+  check(
+    clientIp: string,
+    nowMs = Date.now(),
+  ): { allowed: true } | { allowed: false; retryAfterSeconds: number } {
+    const key = clientIp.trim().toLowerCase() || "unknown";
+    const cutoff = nowMs - this.windowMs;
+    const existing = this.hits.get(key);
+    if (!existing) return { allowed: true };
+    const prev = existing.filter((ts) => ts > cutoff);
+    if (prev.length === 0) {
+      this.hits.delete(key);
+      return { allowed: true };
+    }
+    if (prev.length >= this.maxAttempts) {
+      this.hits.delete(key);
+      this.hits.set(key, prev);
+      const oldest = prev[0]!;
+      const retryAfterSeconds = Math.max(1, Math.ceil((oldest + this.windowMs - nowMs) / 1000));
+      return { allowed: false, retryAfterSeconds };
+    }
+    this.hits.set(key, prev);
+    return { allowed: true };
+  }
+
+  recordFailure(
+    clientIp: string,
+    nowMs = Date.now(),
+  ): { allowed: true } | { allowed: false; retryAfterSeconds: number } {
+    return this.checkAndConsume(clientIp, nowMs);
   }
 
   checkAndConsume(

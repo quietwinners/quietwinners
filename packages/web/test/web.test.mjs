@@ -57,7 +57,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
     );
   });
 
-  it("routes SPA paths cleanly and renders L2 Matrix, L1 Settings, Sidebar, and LoginGate via SSR", async () => {
+  it("routes SPA paths cleanly and renders Project Matrix, Account Settings, Sidebar, and LoginGate via SSR", async () => {
     const vite = await createViteServer({
       root: WEB_DIR,
       logLevel: "silent",
@@ -182,7 +182,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       assert.equal(vm.rows[1].cells["pricing.plans"].display, "Pro $29/month");
       assert.equal(vm.dispositionTabs.find((t) => t.id === "core_rival")?.count, 1);
 
-      // SSR render Sidebar (240px collapsible L2 + L1 nav)
+      // SSR render Sidebar (240px collapsible Project + Account nav)
       const sidebarHtml = renderToString(
         React.createElement(Sidebar, {
           collapsed: false,
