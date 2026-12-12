@@ -11,7 +11,13 @@
       "playbook_id": { "$ref": "#/$defs/playbook_id" },
       "project_id": { "$ref": "#/$defs/project_id" },
       "context_override": { "$ref": "#/$defs/context_override" },
-      "include_examples": { "type": "boolean", "default": true }
+      "include_examples": { "type": "boolean", "default": true },
+      "include_related": { "type": "boolean", "default": false },
+      "fields": {
+        "type": "array",
+        "maxItems": 20,
+        "items": { "type": "string", "minLength": 1, "maxLength": 40 }
+      }
     },
     "required": ["playbook_id"],
     "additionalProperties": false
@@ -28,13 +34,12 @@
           "summary": { "type": "string" },
           "version": { "type": "integer", "minimum": 1 },
           "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
-          "growth_engine": { "type": ["string", "null"] },
-          "body_markdown": { "type": "string" },
-          "prerequisites": { "type": "array", "items": { "type": "string" } },
-          "steps": { "type": "array", "items": { "type": "string" } },
-          "risks": { "type": "array", "items": { "type": "string" } }
+          "is_sample": { "type": "boolean" },
+          "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
+          "content": { "$ref": "#/$defs/playbook_content" },
+          "body_markdown": { "type": "string" }
         },
-        "required": ["playbook_id", "title", "summary", "body_markdown"]
+        "required": ["playbook_id", "title", "summary", "is_sample", "content", "body_markdown"]
       },
       "stats": {
         "type": ["object", "null"],
@@ -65,6 +70,10 @@
           },
           "required": ["site", "role", "period", "summary"]
         }
+      },
+      "related_playbooks": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/playbook_related_summary" }
       }
     },
     "required": ["source", "playbook", "examples"]

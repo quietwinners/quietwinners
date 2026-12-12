@@ -8,6 +8,7 @@ export * from "./outcome.js";
 export * from "./params.js";
 export * from "./planner.js";
 export * from "./planStatus.js";
+export * from "./playbook/index.js";
 export * from "./ports.js";
 export * from "./privatePlaybooks.js";
 export * from "./projects.js";

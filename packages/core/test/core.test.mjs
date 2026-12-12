@@ -109,10 +109,10 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 25 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "1.5.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "1.6.0");
     assert.equal(MCP_CONTRACT.tools.length, 25);
     assert.equal(MCP_TOOL_NAMES.length, 25);
-    assert.equal(MCP_ERROR_CODES.length, 54);
+    assert.equal(MCP_ERROR_CODES.length, 56);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
     assert.equal(reg.questions.get("pricing.plans")?.watchPricingBasis, "not_watchable");
@@ -1009,14 +1009,95 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
   });
 });
 
-describe("contract 1.5.0 private playbooks and update_watchlist notices", () => {
-  test("validates 1.5.0 tool arguments, results, and browser-safe private playbook helpers", () => {
+function makeSampleActiveContent() {
+  return {
+    entry_kind: "tactic",
+    knowledge_status: "active",
+    evidence_level: "L3",
+    primary_goal: "acquisition",
+    secondary_goals: ["revenue"],
+    categories: ["programmatic_seo"],
+    mechanism: [
+      "Comparison pages capture switching intent directly from branded search queries [R1].",
+    ],
+    execution: {
+      inputs: ["List of top 5 competitors with pricing differences [R1]."],
+      steps: [
+        {
+          title: "Build side-by-side matrix",
+          detail: "Publish honest feature and pricing tables with verified pricing dates [R1].",
+        },
+      ],
+      checks: [
+        {
+          what: "Comparison pages are indexable and cite current pricing",
+          how_to_check: ["Inspect page source and robots meta tag"],
+          pass_criteria: ["HTTP 200 and noindex absent"],
+        },
+      ],
+    },
+    reality_check: {
+      cost_and_effort: ["Takes 4-6 hours to publish the first 3 pages [Inference]."],
+      prerequisites_and_tailwinds: ["Requires existing competitor search demand [R1]."],
+      pitfalls_and_bias: ["Aggressive competitor bashing triggers legal takedowns [R1]."],
+    },
+    first_test: {
+      experiment: ["Ship 3 high-intent vs pages targeting top alternatives [Inference]."],
+      pass_signal: ["At least 50 impressions and 2 trial signups within 30 days [Inference]."],
+      kill_criteria: ["Zero impressions after 45 days means keyword difficulty is too high [Inference]."],
+    },
+    sources: [
+      {
+        ref: "R1",
+        title: "BOFU Comparison Page Case Study",
+        author: "Alex Builder",
+        url: "https://example.com/blog/comparison-pages",
+        publisher: "Example Growth",
+        evidence_level: "L3",
+        published_at: "2026-10-01",
+        verified_at: "2026-12-12",
+        data_support: {
+          type: "quantitative",
+          origin: "first_party_internal",
+          summary: "Author shared first-party conversion rate across 14 comparison pages.",
+        },
+        caveats: ["B2B SaaS dataset with existing DR 45 domain."],
+        source_skepticism: "Author runs an SEO agency; treat traffic multiples conservatively.",
+        excerpt: "Comparison pages converted at 4.2% compared to 0.8% for top-of-funnel blog posts.",
+      },
+    ],
+    site_verifications: [],
+    claims_checked: [],
+    conflicts: [],
+    related: [],
+    history: [
+      {
+        at: "2026-12-12",
+        action: "NEW",
+        summary: "Initial structured distillation from BOFU case study.",
+      },
+    ],
+  };
+}
+
+describe("contract 1.6.0 structured private playbooks and update_watchlist notices", () => {
+  test("validates 1.6.0 tool arguments, results, and browser-safe private playbook helpers", () => {
     assert.equal(
       validateToolArguments("get_my_playbooks", {
+        mode: "list",
         query: "seo",
+        goal: "acquisition",
+        category: "programmatic_seo",
         tags: ["b2b", "seo"],
         include_archived: false,
+        include_superseded: false,
         limit: 10,
+      }),
+      null,
+    );
+    assert.equal(
+      validateToolArguments("get_my_playbooks", {
+        mode: "audit",
       }),
       null,
     );
@@ -1024,6 +1105,8 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
       validateToolArguments("get_my_playbooks", {
         private_playbook_id: "local_pb_free-tools",
         include_revisions: true,
+        include_related: true,
+        fields: ["mechanism", "first_test"],
       }),
       null,
     );
@@ -1031,16 +1114,18 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
 
     assert.equal(
       validateToolArguments("save_my_playbook", {
+        action: "create",
         title: "Comparison Pages",
         tags: ["seo", "bofu"],
         summary: "Capture switching intent.",
-        body_markdown: "# Comparison Pages\n\nBuild honest side-by-side pages.",
+        content: makeSampleActiveContent(),
         storage: "local",
       }),
       null,
     );
     assert.equal(
       validateToolArguments("save_my_playbook", {
+        action: "rollback",
         private_playbook_id: "local_pb_comparison-pages",
         base_version: 3,
         rollback_to_version: 1,
@@ -1048,8 +1133,18 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
       null,
     );
     assert.equal(
+      validateToolArguments("save_my_playbook", {
+        action: "fork",
+        source_playbook_id: "pb_programmatic_seo",
+        storage: "local",
+      }),
+      null,
+    );
+    assert.equal(
       validateToolArguments("search_playbooks", {
         query: "calculators",
+        goal: "acquisition",
+        category: "programmatic_seo",
         include_private: true,
         limit: 5,
       }),
@@ -1073,7 +1168,7 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
             message: "Only the unlinked monitoring items were stopped.",
           },
         ],
-        versions: { registry: "1.5.0", interface: "1.5.0" },
+        versions: { registry: "1.6.0", interface: "1.6.0" },
       }),
       null,
     );
@@ -1089,10 +1184,18 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
             title: "My Notes",
             tags: ["seo"],
             summary: "Short summary.",
+            entry_kind: "tactic",
+            knowledge_status: "active",
+            evidence_level: "L3",
+            primary_goal: "acquisition",
+            secondary_goals: [],
+            categories: ["programmatic_seo"],
+            source_urls: ["https://example.com/blog/comparison-pages"],
+            related_ids: [],
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "1.5.0", interface: "1.5.0" },
+        versions: { registry: "1.6.0", interface: "1.6.0" },
       }),
       null,
     );
@@ -1107,11 +1210,19 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
             title: "My Notes",
             tags: ["seo"],
             summary: "Short summary.",
+            entry_kind: "tactic",
+            knowledge_status: "active",
+            evidence_level: "L3",
+            primary_goal: "acquisition",
+            secondary_goals: [],
+            categories: ["programmatic_seo"],
+            source_urls: [],
+            related_ids: [],
             body_markdown: "MUST NOT LEAK",
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "1.5.0", interface: "1.5.0" },
+        versions: { registry: "1.6.0", interface: "1.6.0" },
       }),
       "search_playbooks private_playbooks output schema must reject body_markdown",
     );
@@ -1126,24 +1237,49 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
     assert.equal(browserEntry.utf8ByteLength("€".repeat(6000)), 18000);
     assert.equal(
       browserEntry.matchesPrivatePlaybookMetadata(
-        { title: "SEO Checklist", tags: ["Organic"], summary: "Technical audit guide." },
-        { query: "audit", tags: ["organic"] },
+        {
+          title: "SEO Checklist",
+          tags: ["Organic"],
+          summary: "Technical audit guide.",
+          primaryGoal: "acquisition",
+          secondaryGoals: ["activation"],
+          categories: ["programmatic_seo"],
+          knowledgeStatus: "active",
+        },
+        { query: "audit", tags: ["organic"], goal: "activation", category: "programmatic_seo" },
       ),
       true,
     );
     assert.equal(
       browserEntry.matchesPrivatePlaybookMetadata(
-        { title: "SEO Checklist", tags: ["Organic"], summary: "Technical audit guide." },
-        { query: "secret-body-only-phrase" },
+        {
+          title: "Retired Tactic",
+          tags: ["seo"],
+          summary: "Old tactic.",
+          primaryGoal: "acquisition",
+          secondaryGoals: [],
+          categories: ["programmatic_seo"],
+          knowledgeStatus: "superseded",
+        },
+        { query: "retired" },
       ),
       false,
     );
   });
 
-  test("createToolDispatcher routes private playbooks cleanly and enforces limits, locks, and rollback validation", async () => {
+  test("createToolDispatcher routes structured private playbooks cleanly and enforces limits, evolve, audit, and rollback validation", async () => {
     const records = new Map();
     const revisions = new Map();
     let seq = 0;
+
+    const emptyQuality = {
+      total_statements: 1,
+      cited_statements: 1,
+      inference_only_statements: 0,
+      unverified_statements: 0,
+      inference_only_ratio: 0,
+      warnings: [],
+    };
 
     const hostedStore = {
       storage: "hosted",
@@ -1168,13 +1304,26 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
           };
         }
         const id = `01950000-0000-7000-8000-00000000000${++seq}`;
+        const meta = browserEntry.extractPlaybookContentMeta(input.content);
+        const bodyMd = browserEntry.renderPlaybookMarkdown(input.title, input.summary ?? input.title, input.content);
         const rec = {
           privatePlaybookId: id,
           storage: "hosted",
           title: input.title,
           tags: input.tags,
           summary: input.summary ?? input.title,
-          bodyMarkdown: input.bodyMarkdown,
+          entryKind: meta.entry_kind,
+          knowledgeStatus: meta.knowledge_status,
+          evidenceLevel: meta.evidence_level,
+          primaryGoal: meta.primary_goal,
+          secondaryGoals: meta.secondary_goals,
+          categories: meta.categories,
+          appliesTo: input.appliesTo ?? {},
+          sourceUrls: meta.source_urls,
+          relatedIds: meta.related_ids,
+          firstTestKillCriteria: meta.first_test_kill_criteria,
+          content: input.content,
+          bodyMarkdown: bodyMd,
           baseVersion: 1,
           archived: false,
           importKey: input.importKey ?? null,
@@ -1182,8 +1331,64 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
           updatedAt: input.nowIso,
         };
         records.set(id, rec);
-        revisions.set(id, [{ version: 1, title: rec.title, tags: rec.tags, summary: rec.summary, bodyMarkdown: rec.bodyMarkdown, source: input.source, createdAt: input.nowIso }]);
-        return { ok: true, created: true, playbook: rec, rolledBackFromVersion: null };
+        revisions.set(id, [{
+          version: 1,
+          title: rec.title,
+          tags: rec.tags,
+          summary: rec.summary,
+          appliesTo: rec.appliesTo,
+          content: rec.content,
+          bodyMarkdown: rec.bodyMarkdown,
+          source: input.source,
+          createdAt: input.nowIso,
+        }]);
+        return {
+          ok: true,
+          created: true,
+          playbook: rec,
+          rolledBackFromVersion: null,
+          qualityReport: emptyQuality,
+          normalizations: [],
+        };
+      },
+      async evolvePrivatePlaybook(input) {
+        const rec = records.get(input.privatePlaybookId);
+        if (!rec) return { ok: false, code: "PRIVATE_PLAYBOOK_NOT_FOUND" };
+        if (rec.baseVersion !== input.expectedBaseVersion) {
+          return {
+            ok: false,
+            code: "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+            currentVersion: rec.baseVersion,
+            updatedAt: rec.updatedAt,
+          };
+        }
+        const patched = browserEntry.applyPlaybookEvolutionPatch(rec.content, input.patch, {
+          action: input.evolutionAction,
+          changeReason: input.changeReason,
+          todayIso: input.nowIso,
+        });
+        if (!patched.ok) return { ok: false, code: "PLAYBOOK_VALIDATION_FAILED", issues: patched.issues };
+        const meta = browserEntry.extractPlaybookContentMeta(patched.content);
+        const nextVersion = rec.baseVersion + 1;
+        const updated = {
+          ...rec,
+          title: input.title ?? rec.title,
+          content: patched.content,
+          knowledgeStatus: meta.knowledge_status,
+          evidenceLevel: meta.evidence_level,
+          bodyMarkdown: browserEntry.renderPlaybookMarkdown(input.title ?? rec.title, rec.summary, patched.content),
+          baseVersion: nextVersion,
+          updatedAt: input.nowIso,
+        };
+        records.set(rec.privatePlaybookId, updated);
+        return {
+          ok: true,
+          created: false,
+          playbook: updated,
+          rolledBackFromVersion: null,
+          qualityReport: emptyQuality,
+          normalizations: [],
+        };
       },
       async updatePrivatePlaybook(input) {
         const rec = records.get(input.privatePlaybookId);
@@ -1200,22 +1405,33 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
         const updated = {
           ...rec,
           title: input.title ?? rec.title,
-          bodyMarkdown: input.bodyMarkdown ?? rec.bodyMarkdown,
           archived: input.archived ?? rec.archived,
           baseVersion: nextVersion,
           updatedAt: input.nowIso,
         };
         records.set(rec.privatePlaybookId, updated);
-        revisions.get(rec.privatePlaybookId).push({
-          version: nextVersion,
-          title: updated.title,
-          tags: updated.tags,
-          summary: updated.summary,
-          bodyMarkdown: updated.bodyMarkdown,
-          source: input.source,
-          createdAt: input.nowIso,
-        });
-        return { ok: true, created: false, playbook: updated, rolledBackFromVersion: input.rollbackToVersion ?? null };
+        return {
+          ok: true,
+          created: false,
+          playbook: updated,
+          rolledBackFromVersion: input.rollbackToVersion ?? null,
+          qualityReport: emptyQuality,
+          normalizations: [],
+        };
+      },
+      async auditPrivatePlaybooks(nowIso) {
+        return browserEntry.auditPlaybooks(
+          [...records.values()].map((r) => ({
+            id: r.privatePlaybookId,
+            title: r.title,
+            summary: r.summary,
+            archived: r.archived,
+            updatedAt: r.updatedAt,
+            appliesTo: r.appliesTo,
+            content: r.content,
+          })),
+          { nowIso },
+        );
       },
     };
 
@@ -1244,20 +1460,41 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
     });
 
     const created = await dispatch("save_my_playbook", {
+      action: "create",
       title: "Hosted Playbook",
       tags: ["seo"],
-      body_markdown: "# Hosted\n\nBody text.",
+      content: makeSampleActiveContent(),
     });
     assert.equal(created.type, "ok");
     assert.equal(created.value.storage, "hosted");
     assert.equal(created.value.created, true);
+    assert.equal(created.value.primary_goal, "acquisition");
+
+    // Evolve works cleanly and appends history.
+    const evolved = await dispatch("save_my_playbook", {
+      action: "evolve",
+      private_playbook_id: created.value.private_playbook_id,
+      base_version: 1,
+      evolution_action: "REINFORCE",
+      change_reason: "Validated in own B2B launch test",
+      patch: { append_experiment: ["Tested 2 pages with 3.8% trial conversion [Inference]."] },
+    });
+    assert.equal(evolved.type, "ok");
+    assert.equal(evolved.value.base_version, 2);
+
+    // Audit mode returns clean report.
+    const audited = await dispatch("get_my_playbooks", { mode: "audit" });
+    assert.equal(audited.type, "ok");
+    assert.equal(audited.value.audit.total_playbooks, 1);
+    assert.equal(audited.value.audit.active_count, 1);
 
     // Second create hits PRIVATE_PLAYBOOK_LIMIT_REACHED.
     await assert.rejects(
       () =>
         dispatch("save_my_playbook", {
+          action: "create",
           title: "Over Limit",
-          body_markdown: "# Over\n\nBody.",
+          content: makeSampleActiveContent(),
         }),
       (err) => err.code === "PRIVATE_PLAYBOOK_LIMIT_REACHED" && err.data.max_playbooks === 1,
     );
@@ -1266,8 +1503,9 @@ describe("contract 1.5.0 private playbooks and update_watchlist notices", () => 
     await assert.rejects(
       () =>
         dispatch("save_my_playbook", {
+          action: "rollback",
           private_playbook_id: created.value.private_playbook_id,
-          base_version: 1,
+          base_version: 2,
           rollback_to_version: 1,
           title: "Disallowed combination",
         }),

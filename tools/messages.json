@@ -343,6 +343,20 @@
         "requested_version": { "type": "integer", "minimum": 1 },
         "available_versions": { "type": "array", "items": { "type": "integer", "minimum": 1 } }
       }
+    },
+    "PLAYBOOK_VALIDATION_FAILED": {
+      "retryable": false,
+      "data": {
+        "issues": { "type": "array", "items": { "$ref": "#/$defs/playbook_validation_issue" } }
+      }
+    },
+    "PLAYBOOK_DUPLICATE_DETECTED": {
+      "retryable": false,
+      "data": {
+        "existing_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+        "reason": { "type": "string" },
+        "matched_url": { "type": ["string", "null"] }
+      }
     }
   },
   "notices": {

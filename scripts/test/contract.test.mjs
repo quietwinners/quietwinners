@@ -272,10 +272,10 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
   assert.equal(reg.questions['search.clusters'].watch_pricing_basis, 'free');
 });
 
-test('contract 1.5.0 defines 25 tools, private playbooks, search_playbooks.include_private, and update_watchlist PARTIAL_ITEMS_STOPPED', () => {
+test('contract 1.6.0 defines 25 tools, structured playbooks, AARRR dual-axis, evolution, audit, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '1.5.0');
-  assert.equal(contract.registry_version, '1.5.0');
+  assert.equal(contract.interface_version, '1.6.0');
+  assert.equal(contract.registry_version, '1.6.0');
   assert.equal(contract.tools.length, 25);
 
   const tools = builtTools();
@@ -284,32 +284,77 @@ test('contract 1.5.0 defines 25 tools, private playbooks, search_playbooks.inclu
   // 1. get_my_playbooks
   assert.equal(byName.get_my_playbooks.definition.annotations.readOnlyHint, true);
   assert.equal(byName.get_my_playbooks.contract.spends_credits, false);
-  for (const param of ['private_playbook_id', 'query', 'tags', 'include_archived', 'include_revisions', 'limit', 'cursor']) {
+  for (const param of [
+    'mode',
+    'private_playbook_id',
+    'query',
+    'goal',
+    'category',
+    'tags',
+    'include_archived',
+    'include_superseded',
+    'include_revisions',
+    'include_related',
+    'fields',
+    'limit',
+    'cursor',
+  ]) {
     assert.ok(param in tools.get_my_playbooks.inputSchema.properties, `get_my_playbooks missing input ${param}`);
   }
   assert.ok('playbook' in tools.get_my_playbooks.outputSchema.properties);
   assert.ok('playbooks' in tools.get_my_playbooks.outputSchema.properties);
+  assert.ok('audit' in tools.get_my_playbooks.outputSchema.properties);
   assert.ok('next_cursor' in tools.get_my_playbooks.outputSchema.properties);
+  assert.deepEqual(
+    tools.get_my_playbooks.outputSchema.properties.limits.properties.max_playbooks.type,
+    ['integer', 'null'],
+  );
 
   // 2. save_my_playbook
   assert.equal(byName.save_my_playbook.definition.annotations.readOnlyHint, false);
   assert.equal(byName.save_my_playbook.definition.annotations.destructiveHint, false);
   assert.equal(byName.save_my_playbook.contract.spends_credits, false);
   assert.equal(byName.save_my_playbook.contract.caller, 'main');
-  for (const param of ['private_playbook_id', 'storage', 'base_version', 'title', 'tags', 'summary', 'body_markdown', 'archived', 'rollback_to_version', 'import_key']) {
+  for (const param of [
+    'action',
+    'private_playbook_id',
+    'source_playbook_id',
+    'storage',
+    'base_version',
+    'title',
+    'tags',
+    'summary',
+    'applies_to',
+    'content',
+    'evolution_action',
+    'change_reason',
+    'patch',
+    'allow_duplicate',
+    'archived',
+    'rollback_to_version',
+    'import_key',
+  ]) {
     assert.ok(param in tools.save_my_playbook.inputSchema.properties, `save_my_playbook missing input ${param}`);
   }
-  assert.equal(tools.save_my_playbook.inputSchema.properties.body_markdown.maxLength, 16384);
+  assert.ok(!('body_markdown' in tools.save_my_playbook.inputSchema.properties), 'save_my_playbook uses structured content, not raw body_markdown');
   assert.match(tools.save_my_playbook.description, /ask the user to confirm/i);
 
-  // 3. search_playbooks include_private metadata-only extension
+  // 3. search_playbooks & get_playbook 1.6.0 extensions
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.type, 'boolean');
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.default, false);
+  assert.ok('goal' in tools.search_playbooks.inputSchema.properties);
+  assert.ok('category' in tools.search_playbooks.inputSchema.properties);
+  assert.ok('include_superseded' in tools.search_playbooks.inputSchema.properties);
   assert.match(tools.search_playbooks.description, /metadata only/i);
   assert.match(tools.search_playbooks.description, /never sends private playbook body content to external models/i);
   const privateHitSchema = tools.search_playbooks.outputSchema.properties.private_playbooks.items;
   assert.equal(privateHitSchema.additionalProperties, false);
   assert.ok(!('body_markdown' in privateHitSchema.properties), 'search_playbooks private hits must not expose body_markdown');
+  assert.ok(!('content' in privateHitSchema.properties), 'search_playbooks private hits must not expose content');
+  assert.ok('fields' in tools.get_playbook.inputSchema.properties);
+  assert.ok('include_related' in tools.get_playbook.inputSchema.properties);
+  assert.ok('is_sample' in tools.get_playbook.outputSchema.properties.playbook.properties);
+  assert.ok('content' in tools.get_playbook.outputSchema.properties.playbook.properties);
 
   // 4. update_watchlist PARTIAL_ITEMS_STOPPED notice and item-level on_last_unlink wording
   assert.ok(byName.update_watchlist.contract.notices.includes('PARTIAL_ITEMS_STOPPED'));
@@ -319,13 +364,15 @@ test('contract 1.5.0 defines 25 tools, private playbooks, search_playbooks.inclu
   assert.match(tools.update_watchlist.inputSchema.properties.on_last_unlink.description, /only the unlinked monitoring items stop/i);
   assert.match(tools.update_watchlist.inputSchema.properties.on_last_unlink.description, /entire watched site slot stops/i);
 
-  // 5. New 1.5.0 error, notice, and hint codes
+  // 5. Playbook error, notice, and hint codes
   const errorCodes = new Set(contract.errors.map((e) => e.code));
   for (const code of [
     'PRIVATE_PLAYBOOK_NOT_FOUND',
     'PRIVATE_PLAYBOOK_VERSION_CONFLICT',
     'PRIVATE_PLAYBOOK_LIMIT_REACHED',
     'PRIVATE_PLAYBOOK_REVISION_NOT_FOUND',
+    'PLAYBOOK_VALIDATION_FAILED',
+    'PLAYBOOK_DUPLICATE_DETECTED',
   ]) {
     assert.ok(errorCodes.has(code), `missing error code ${code}`);
   }

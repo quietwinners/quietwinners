@@ -2,30 +2,54 @@
 
 ## Title
 
-Read or list private growth playbooks
+Read, list, or audit private growth playbooks
 
 ## Description
 
-List or read the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.
+List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.
 
-Omit `private_playbook_id` to list compact metadata (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `base_version`, `archived`, `location`, and `updated_at`) without returning full bodies. Pass optional `query`, `tags`, `include_archived`, `limit`, and `cursor` to filter and paginate the list.
+In `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `goal`, `category`, `tags`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` to read one private playbook's full `body_markdown` along with optional recent version history (`include_revisions` true returns up to five recent revisions for review or rollback). Local playbooks use the `local_pb_<slug>` prefix and are read directly from the local playbooks directory without uploading; hosted playbooks use UUID identifiers and require a connected Quiet Winners account.
+Pass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, stale entries over 180 days old, and high inference ratios). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.
 
 ## Parameters
 
+### mode
+
+Operation mode: `list` (compact metadata listing), `detail` (single playbook full content; inferred automatically when `private_playbook_id` is provided), or `audit` (deterministic health report across all private playbooks). Defaults to `list`.
+
 ### private_playbook_id
 
-Optional private playbook identifier (`local_pb_<slug>` for local files or a hosted UUID). When provided, returns that playbook's full `body_markdown` and optional `revisions`; when omitted, lists compact metadata only.
+Optional private playbook identifier (`local_pb_<slug>` for local files or a hosted UUID). When provided, returns that playbook's structured `content`, derived `body_markdown`, and optional `revisions`.
 
 ### query
 
-Optional plain-language search phrase used in list mode to filter private playbooks by `title`, `tags`, and `summary` metadata.
+Optional plain-language search phrase used in `list` mode to filter private playbooks by metadata (`title`, `tags`, `summary`, goal, and categories) without scanning full bodies.
+
+### goal
+
+Optional AARRR funnel goal filter (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) matching a playbook's primary or secondary goal.
+
+### category
+
+Optional tactical category filter (such as `programmatic_seo`, `creators_affiliates`, or `pricing_paywalls`) used in `list` mode.
 
 ### tags
 
-Optional list of tag names used in list mode to return only private playbooks matching all specified tags (case-insensitive).
+Optional list of tag names used in `list` mode to return only private playbooks matching all specified tags (case-insensitive).
+
+### include_superseded
+
+When true, include playbooks with `knowledge_status` `superseded` in `list` mode. Defaults to false.
 
 ### include_revisions
 
 When true together with `private_playbook_id`, includes up to five recent stored revisions (`revisions`) so the user can review changes or choose a version for `rollback_to_version`. Defaults to false.
+
+### include_related
+
+When true together with `private_playbook_id`, returns compact summaries (`related_playbooks`) for one-hop linked playbooks listed in `content.related`. Defaults to false.
+
+### fields
+
+Optional list of `content` section names (such as `mechanism`, `execution`, `reality_check`, `first_test`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.

@@ -1,6 +1,6 @@
 {
-  "interface_version": "1.5.0",
-  "registry_version": "1.5.0",
+  "interface_version": "1.6.0",
+  "registry_version": "1.6.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -7231,7 +7231,9 @@
                         "PRIVATE_PLAYBOOK_NOT_FOUND",
                         "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
                         "PRIVATE_PLAYBOOK_LIMIT_REACHED",
-                        "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND"
+                        "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND",
+                        "PLAYBOOK_VALIDATION_FAILED",
+                        "PLAYBOOK_DUPLICATE_DETECTED"
                       ]
                     },
                     "retryable": {
@@ -7505,8 +7507,19 @@
               },
               "additionalProperties": false
             },
+            "goal": {
+              "description": "Optional AARRR funnel goal filter (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) matching each playbook's primary or secondary goal.",
+              "type": "string",
+              "enum": [
+                "acquisition",
+                "activation",
+                "retention",
+                "revenue",
+                "referral"
+              ]
+            },
             "category": {
-              "description": "Optional site category filter to narrow matching playbooks.",
+              "description": "Optional tactical category filter (such as `programmatic_seo`, `creators_affiliates`, or `pricing_paywalls`) or site category filter to narrow matching playbooks.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
@@ -7539,6 +7552,11 @@
             },
             "include_private": {
               "description": "When true, includes matching user private playbooks in `private_playbooks` using metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, and `updated_at`) for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` with `private_playbook_id` to read the full body. Defaults to false.",
+              "type": "boolean",
+              "default": false
+            },
+            "include_superseded": {
+              "description": "When true, include playbooks marked `superseded` in the returned results. Defaults to false so active and contested playbooks surface first.",
               "type": "boolean",
               "default": false
             },
@@ -7588,6 +7606,78 @@
                   },
                   "summary": {
                     "type": "string"
+                  },
+                  "entry_kind": {
+                    "type": "string",
+                    "enum": [
+                      "tactic",
+                      "case_study",
+                      "claim_check"
+                    ]
+                  },
+                  "knowledge_status": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "active",
+                      "contested",
+                      "superseded"
+                    ]
+                  },
+                  "evidence_level": {
+                    "type": "string",
+                    "enum": [
+                      "L1",
+                      "L2",
+                      "L3",
+                      "L4",
+                      "L5"
+                    ]
+                  },
+                  "primary_goal": {
+                    "type": "string",
+                    "enum": [
+                      "acquisition",
+                      "activation",
+                      "retention",
+                      "revenue",
+                      "referral"
+                    ]
+                  },
+                  "secondary_goals": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acquisition",
+                        "activation",
+                        "retention",
+                        "revenue",
+                        "referral"
+                      ]
+                    }
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "programmatic_seo",
+                        "content_social",
+                        "creators_affiliates",
+                        "paid_acquisition",
+                        "directories_ecosystems",
+                        "geo_ai_search",
+                        "outbound_partnerships",
+                        "landing_onboarding",
+                        "pricing_paywalls",
+                        "lifecycle_retention",
+                        "product_led_virality"
+                      ]
+                    }
+                  },
+                  "is_sample": {
+                    "type": "boolean"
                   },
                   "growth_engine": {
                     "type": [
@@ -7643,6 +7733,30 @@
                     ],
                     "minimum": 0
                   },
+                  "source_urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "related_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "steps_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "checks_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "examples_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
                   "requires_membership": {
                     "type": "boolean"
                   }
@@ -7651,6 +7765,13 @@
                   "playbook_id",
                   "title",
                   "summary",
+                  "entry_kind",
+                  "knowledge_status",
+                  "evidence_level",
+                  "primary_goal",
+                  "secondary_goals",
+                  "categories",
+                  "is_sample",
                   "requires_membership"
                 ]
               }
@@ -7684,6 +7805,87 @@
                   "summary": {
                     "type": "string"
                   },
+                  "entry_kind": {
+                    "type": "string",
+                    "enum": [
+                      "tactic",
+                      "case_study",
+                      "claim_check"
+                    ]
+                  },
+                  "knowledge_status": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "active",
+                      "contested",
+                      "superseded"
+                    ]
+                  },
+                  "evidence_level": {
+                    "type": "string",
+                    "enum": [
+                      "L1",
+                      "L2",
+                      "L3",
+                      "L4",
+                      "L5"
+                    ]
+                  },
+                  "primary_goal": {
+                    "type": "string",
+                    "enum": [
+                      "acquisition",
+                      "activation",
+                      "retention",
+                      "revenue",
+                      "referral"
+                    ]
+                  },
+                  "secondary_goals": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acquisition",
+                        "activation",
+                        "retention",
+                        "revenue",
+                        "referral"
+                      ]
+                    }
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "programmatic_seo",
+                        "content_social",
+                        "creators_affiliates",
+                        "paid_acquisition",
+                        "directories_ecosystems",
+                        "geo_ai_search",
+                        "outbound_partnerships",
+                        "landing_onboarding",
+                        "pricing_paywalls",
+                        "lifecycle_retention",
+                        "product_led_virality"
+                      ]
+                    }
+                  },
+                  "source_urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "related_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "updated_at": {
                     "type": "string",
                     "format": "date-time"
@@ -7695,6 +7897,14 @@
                   "title",
                   "tags",
                   "summary",
+                  "entry_kind",
+                  "knowledge_status",
+                  "evidence_level",
+                  "primary_goal",
+                  "secondary_goals",
+                  "categories",
+                  "source_urls",
+                  "related_ids",
                   "updated_at"
                 ],
                 "additionalProperties": false
@@ -8027,9 +8237,24 @@
               "additionalProperties": false
             },
             "include_examples": {
-              "description": "Whether to include representative `examples` alongside the playbook body (`true` by default). Set to `false` to fetch only the playbook guide and cohort statistics.",
+              "description": "Whether to include representative `examples` alongside the playbook content (`true` by default). Set to `false` to fetch only the playbook guide and cohort statistics.",
               "type": "boolean",
               "default": true
+            },
+            "include_related": {
+              "description": "When true, also returns compact summaries (`related_playbooks`) for one-hop linked playbooks listed in `content.related`. Defaults to false.",
+              "type": "boolean",
+              "default": false
+            },
+            "fields": {
+              "description": "Optional list of top-level `content` section names (such as `mechanism`, `execution`, `reality_check`, `first_test`, or `sources`) to keep while trimming unselected sections to save tokens.",
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
             }
           },
           "required": [
@@ -8076,38 +8301,237 @@
                     }
                   ]
                 },
-                "growth_engine": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                "is_sample": {
+                  "type": "boolean"
+                },
+                "applies_to": {
+                  "type": "object",
+                  "properties": {
+                    "site_types": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "stages": {
+                      "type": "array",
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "budget_tiers": {
+                      "type": "array",
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    },
+                    "markets": {
+                      "type": "array",
+                      "maxItems": 30,
+                      "items": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 8
+                      }
+                    },
+                    "languages": {
+                      "type": "array",
+                      "maxItems": 20,
+                      "items": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 16
+                      }
+                    },
+                    "channels": {
+                      "type": "array",
+                      "maxItems": 30,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "content": {
+                  "type": "object",
+                  "properties": {
+                    "entry_kind": {
+                      "type": "string",
+                      "enum": [
+                        "tactic",
+                        "case_study",
+                        "claim_check"
+                      ]
+                    },
+                    "knowledge_status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "active",
+                        "contested",
+                        "superseded"
+                      ]
+                    },
+                    "evidence_level": {
+                      "type": "string",
+                      "enum": [
+                        "L1",
+                        "L2",
+                        "L3",
+                        "L4",
+                        "L5"
+                      ]
+                    },
+                    "primary_goal": {
+                      "type": "string",
+                      "enum": [
+                        "acquisition",
+                        "activation",
+                        "retention",
+                        "revenue",
+                        "referral"
+                      ]
+                    },
+                    "secondary_goals": {
+                      "type": "array",
+                      "maxItems": 1,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acquisition",
+                          "activation",
+                          "retention",
+                          "revenue",
+                          "referral"
+                        ]
+                      }
+                    },
+                    "categories": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "programmatic_seo",
+                          "content_social",
+                          "creators_affiliates",
+                          "paid_acquisition",
+                          "directories_ecosystems",
+                          "geo_ai_search",
+                          "outbound_partnerships",
+                          "landing_onboarding",
+                          "pricing_paywalls",
+                          "lifecycle_retention",
+                          "product_led_virality"
+                        ]
+                      }
+                    },
+                    "mechanism": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "execution": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "reality_check": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "first_test": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "site_verifications": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "claims_checked": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "detection": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "conflicts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "superseded": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "related": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "notes": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "entry_kind",
+                    "knowledge_status",
+                    "evidence_level",
+                    "primary_goal",
+                    "categories",
+                    "sources",
+                    "history"
+                  ],
+                  "additionalProperties": false
                 },
                 "body_markdown": {
                   "type": "string"
-                },
-                "prerequisites": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "steps": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "risks": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "required": [
                 "playbook_id",
                 "title",
                 "summary",
+                "is_sample",
+                "content",
                 "body_markdown"
               ]
             },
@@ -8218,6 +8642,59 @@
                   "period",
                   "summary"
                 ]
+              }
+            },
+            "related_playbooks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "storage": {
+                    "type": "string",
+                    "enum": [
+                      "hosted",
+                      "local"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "primary_goal": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "knowledge_status": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "evidence_level": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "why": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "storage",
+                  "title",
+                  "summary",
+                  "why"
+                ],
+                "additionalProperties": false
               }
             },
             "versions": {
@@ -8415,25 +8892,63 @@
     {
       "definition": {
         "name": "get_my_playbooks",
-        "title": "Read or list private growth playbooks",
-        "description": "List or read the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.\n\nOmit `private_playbook_id` to list compact metadata (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `base_version`, `archived`, `location`, and `updated_at`) without returning full bodies. Pass optional `query`, `tags`, `include_archived`, `limit`, and `cursor` to filter and paginate the list.\n\nPass `private_playbook_id` to read one private playbook's full `body_markdown` along with optional recent version history (`include_revisions` true returns up to five recent revisions for review or rollback). Local playbooks use the `local_pb_<slug>` prefix and are read directly from the local playbooks directory without uploading; hosted playbooks use UUID identifiers and require a connected Quiet Winners account.",
+        "title": "Read, list, or audit private growth playbooks",
+        "description": "List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `goal`, `category`, `tags`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, stale entries over 180 days old, and high inference ratios). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.",
         "inputSchema": {
           "type": "object",
           "properties": {
+            "mode": {
+              "description": "Operation mode: `list` (compact metadata listing), `detail` (single playbook full content; inferred automatically when `private_playbook_id` is provided), or `audit` (deterministic health report across all private playbooks). Defaults to `list`.",
+              "type": "string",
+              "enum": [
+                "list",
+                "detail",
+                "audit"
+              ],
+              "default": "list"
+            },
             "private_playbook_id": {
-              "description": "Optional private playbook identifier (`local_pb_<slug>` for local files or a hosted UUID). When provided, returns that playbook's full `body_markdown` and optional `revisions`; when omitted, lists compact metadata only.",
+              "description": "Optional private playbook identifier (`local_pb_<slug>` for local files or a hosted UUID). When provided, returns that playbook's structured `content`, derived `body_markdown`, and optional `revisions`.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
             },
             "query": {
-              "description": "Optional plain-language search phrase used in list mode to filter private playbooks by `title`, `tags`, and `summary` metadata.",
+              "description": "Optional plain-language search phrase used in `list` mode to filter private playbooks by metadata (`title`, `tags`, `summary`, goal, and categories) without scanning full bodies.",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
             },
+            "goal": {
+              "description": "Optional AARRR funnel goal filter (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) matching a playbook's primary or secondary goal.",
+              "type": "string",
+              "enum": [
+                "acquisition",
+                "activation",
+                "retention",
+                "revenue",
+                "referral"
+              ]
+            },
+            "category": {
+              "description": "Optional tactical category filter (such as `programmatic_seo`, `creators_affiliates`, or `pricing_paywalls`) used in `list` mode.",
+              "type": "string",
+              "enum": [
+                "programmatic_seo",
+                "content_social",
+                "creators_affiliates",
+                "paid_acquisition",
+                "directories_ecosystems",
+                "geo_ai_search",
+                "outbound_partnerships",
+                "landing_onboarding",
+                "pricing_paywalls",
+                "lifecycle_retention",
+                "product_led_virality"
+              ]
+            },
             "tags": {
-              "description": "Optional list of tag names used in list mode to return only private playbooks matching all specified tags (case-insensitive).",
+              "description": "Optional list of tag names used in `list` mode to return only private playbooks matching all specified tags (case-insensitive).",
               "type": "array",
               "minItems": 1,
               "maxItems": 20,
@@ -8449,10 +8964,30 @@
               "type": "boolean",
               "default": false
             },
+            "include_superseded": {
+              "description": "When true, include playbooks with `knowledge_status` `superseded` in `list` mode. Defaults to false.",
+              "type": "boolean",
+              "default": false
+            },
             "include_revisions": {
               "description": "When true together with `private_playbook_id`, includes up to five recent stored revisions (`revisions`) so the user can review changes or choose a version for `rollback_to_version`. Defaults to false.",
               "type": "boolean",
               "default": false
+            },
+            "include_related": {
+              "description": "When true together with `private_playbook_id`, returns compact summaries (`related_playbooks`) for one-hop linked playbooks listed in `content.related`. Defaults to false.",
+              "type": "boolean",
+              "default": false
+            },
+            "fields": {
+              "description": "Optional list of `content` section names (such as `mechanism`, `execution`, `reality_check`, `first_test`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.",
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              }
             },
             "limit": {
               "description": "Maximum number of items to return per page. Defaults and maximums vary by tool; omit to use the tool default.",
@@ -8510,6 +9045,153 @@
                   "summary": {
                     "type": "string"
                   },
+                  "entry_kind": {
+                    "type": "string",
+                    "enum": [
+                      "tactic",
+                      "case_study",
+                      "claim_check"
+                    ]
+                  },
+                  "knowledge_status": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "active",
+                      "contested",
+                      "superseded"
+                    ]
+                  },
+                  "evidence_level": {
+                    "type": "string",
+                    "enum": [
+                      "L1",
+                      "L2",
+                      "L3",
+                      "L4",
+                      "L5"
+                    ]
+                  },
+                  "primary_goal": {
+                    "type": "string",
+                    "enum": [
+                      "acquisition",
+                      "activation",
+                      "retention",
+                      "revenue",
+                      "referral"
+                    ]
+                  },
+                  "secondary_goals": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "acquisition",
+                        "activation",
+                        "retention",
+                        "revenue",
+                        "referral"
+                      ]
+                    }
+                  },
+                  "categories": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "programmatic_seo",
+                        "content_social",
+                        "creators_affiliates",
+                        "paid_acquisition",
+                        "directories_ecosystems",
+                        "geo_ai_search",
+                        "outbound_partnerships",
+                        "landing_onboarding",
+                        "pricing_paywalls",
+                        "lifecycle_retention",
+                        "product_led_virality"
+                      ]
+                    }
+                  },
+                  "applies_to": {
+                    "type": "object",
+                    "properties": {
+                      "site_types": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "stages": {
+                        "type": "array",
+                        "maxItems": 8,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "budget_tiers": {
+                        "type": "array",
+                        "maxItems": 8,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      },
+                      "markets": {
+                        "type": "array",
+                        "maxItems": 30,
+                        "items": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 8
+                        }
+                      },
+                      "languages": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "items": {
+                          "type": "string",
+                          "minLength": 2,
+                          "maxLength": 16
+                        }
+                      },
+                      "channels": {
+                        "type": "array",
+                        "maxItems": 30,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 64
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "source_urls": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "related_ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "first_test_kill_criteria": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "base_version": {
                     "type": "integer",
                     "minimum": 1
@@ -8540,6 +9222,14 @@
                   "title",
                   "tags",
                   "summary",
+                  "entry_kind",
+                  "knowledge_status",
+                  "evidence_level",
+                  "primary_goal",
+                  "secondary_goals",
+                  "categories",
+                  "source_urls",
+                  "related_ids",
                   "base_version",
                   "archived",
                   "updated_at"
@@ -8574,6 +9264,311 @@
                     },
                     "summary": {
                       "type": "string"
+                    },
+                    "entry_kind": {
+                      "type": "string",
+                      "enum": [
+                        "tactic",
+                        "case_study",
+                        "claim_check"
+                      ]
+                    },
+                    "knowledge_status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "active",
+                        "contested",
+                        "superseded"
+                      ]
+                    },
+                    "evidence_level": {
+                      "type": "string",
+                      "enum": [
+                        "L1",
+                        "L2",
+                        "L3",
+                        "L4",
+                        "L5"
+                      ]
+                    },
+                    "primary_goal": {
+                      "type": "string",
+                      "enum": [
+                        "acquisition",
+                        "activation",
+                        "retention",
+                        "revenue",
+                        "referral"
+                      ]
+                    },
+                    "secondary_goals": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "acquisition",
+                          "activation",
+                          "retention",
+                          "revenue",
+                          "referral"
+                        ]
+                      }
+                    },
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "programmatic_seo",
+                          "content_social",
+                          "creators_affiliates",
+                          "paid_acquisition",
+                          "directories_ecosystems",
+                          "geo_ai_search",
+                          "outbound_partnerships",
+                          "landing_onboarding",
+                          "pricing_paywalls",
+                          "lifecycle_retention",
+                          "product_led_virality"
+                        ]
+                      }
+                    },
+                    "applies_to": {
+                      "type": "object",
+                      "properties": {
+                        "site_types": {
+                          "type": "array",
+                          "maxItems": 20,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "stages": {
+                          "type": "array",
+                          "maxItems": 8,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "budget_tiers": {
+                          "type": "array",
+                          "maxItems": 8,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "markets": {
+                          "type": "array",
+                          "maxItems": 30,
+                          "items": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 8
+                          }
+                        },
+                        "languages": {
+                          "type": "array",
+                          "maxItems": 20,
+                          "items": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 16
+                          }
+                        },
+                        "channels": {
+                          "type": "array",
+                          "maxItems": 30,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "source_urls": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "related_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "first_test_kill_criteria": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "content": {
+                      "type": "object",
+                      "properties": {
+                        "entry_kind": {
+                          "type": "string",
+                          "enum": [
+                            "tactic",
+                            "case_study",
+                            "claim_check"
+                          ]
+                        },
+                        "knowledge_status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "active",
+                            "contested",
+                            "superseded"
+                          ]
+                        },
+                        "evidence_level": {
+                          "type": "string",
+                          "enum": [
+                            "L1",
+                            "L2",
+                            "L3",
+                            "L4",
+                            "L5"
+                          ]
+                        },
+                        "primary_goal": {
+                          "type": "string",
+                          "enum": [
+                            "acquisition",
+                            "activation",
+                            "retention",
+                            "revenue",
+                            "referral"
+                          ]
+                        },
+                        "secondary_goals": {
+                          "type": "array",
+                          "maxItems": 1,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "acquisition",
+                              "activation",
+                              "retention",
+                              "revenue",
+                              "referral"
+                            ]
+                          }
+                        },
+                        "categories": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 2,
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "programmatic_seo",
+                              "content_social",
+                              "creators_affiliates",
+                              "paid_acquisition",
+                              "directories_ecosystems",
+                              "geo_ai_search",
+                              "outbound_partnerships",
+                              "landing_onboarding",
+                              "pricing_paywalls",
+                              "lifecycle_retention",
+                              "product_led_virality"
+                            ]
+                          }
+                        },
+                        "mechanism": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "execution": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "reality_check": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "first_test": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "site_verifications": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "claims_checked": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "detection": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "conflicts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "superseded": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "related": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "notes": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "entry_kind",
+                        "knowledge_status",
+                        "evidence_level",
+                        "primary_goal",
+                        "categories",
+                        "sources",
+                        "history"
+                      ],
+                      "additionalProperties": false
                     },
                     "body_markdown": {
                       "type": "string"
@@ -8622,6 +9617,224 @@
                           "summary": {
                             "type": "string"
                           },
+                          "applies_to": {
+                            "type": "object",
+                            "properties": {
+                              "site_types": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              },
+                              "stages": {
+                                "type": "array",
+                                "maxItems": 8,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              },
+                              "budget_tiers": {
+                                "type": "array",
+                                "maxItems": 8,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              },
+                              "markets": {
+                                "type": "array",
+                                "maxItems": 30,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 2,
+                                  "maxLength": 8
+                                }
+                              },
+                              "languages": {
+                                "type": "array",
+                                "maxItems": 20,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 2,
+                                  "maxLength": 16
+                                }
+                              },
+                              "channels": {
+                                "type": "array",
+                                "maxItems": 30,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 64
+                                }
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "content": {
+                            "type": "object",
+                            "properties": {
+                              "entry_kind": {
+                                "type": "string",
+                                "enum": [
+                                  "tactic",
+                                  "case_study",
+                                  "claim_check"
+                                ]
+                              },
+                              "knowledge_status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "active",
+                                  "contested",
+                                  "superseded"
+                                ]
+                              },
+                              "evidence_level": {
+                                "type": "string",
+                                "enum": [
+                                  "L1",
+                                  "L2",
+                                  "L3",
+                                  "L4",
+                                  "L5"
+                                ]
+                              },
+                              "primary_goal": {
+                                "type": "string",
+                                "enum": [
+                                  "acquisition",
+                                  "activation",
+                                  "retention",
+                                  "revenue",
+                                  "referral"
+                                ]
+                              },
+                              "secondary_goals": {
+                                "type": "array",
+                                "maxItems": 1,
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "acquisition",
+                                    "activation",
+                                    "retention",
+                                    "revenue",
+                                    "referral"
+                                  ]
+                                }
+                              },
+                              "categories": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 2,
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "programmatic_seo",
+                                    "content_social",
+                                    "creators_affiliates",
+                                    "paid_acquisition",
+                                    "directories_ecosystems",
+                                    "geo_ai_search",
+                                    "outbound_partnerships",
+                                    "landing_onboarding",
+                                    "pricing_paywalls",
+                                    "lifecycle_retention",
+                                    "product_led_virality"
+                                  ]
+                                }
+                              },
+                              "mechanism": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "execution": {
+                                "type": "object",
+                                "additionalProperties": true
+                              },
+                              "reality_check": {
+                                "type": "object",
+                                "additionalProperties": true
+                              },
+                              "first_test": {
+                                "type": "object",
+                                "additionalProperties": true
+                              },
+                              "sources": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
+                              "site_verifications": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
+                              "claims_checked": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
+                              "detection": {
+                                "type": "object",
+                                "additionalProperties": true
+                              },
+                              "conflicts": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
+                              "superseded": {
+                                "type": "object",
+                                "additionalProperties": true
+                              },
+                              "related": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
+                              "history": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
+                              "notes": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "entry_kind",
+                              "knowledge_status",
+                              "evidence_level",
+                              "primary_goal",
+                              "categories",
+                              "sources",
+                              "history"
+                            ],
+                            "additionalProperties": false
+                          },
                           "body_markdown": {
                             "type": "string"
                           },
@@ -8644,6 +9857,7 @@
                           "title",
                           "tags",
                           "summary",
+                          "content",
                           "body_markdown",
                           "source",
                           "created_at"
@@ -8657,11 +9871,178 @@
                     "title",
                     "tags",
                     "summary",
+                    "entry_kind",
+                    "knowledge_status",
+                    "evidence_level",
+                    "primary_goal",
+                    "secondary_goals",
+                    "categories",
+                    "source_urls",
+                    "related_ids",
+                    "content",
                     "body_markdown",
                     "base_version",
                     "archived",
                     "updated_at"
                   ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "related_playbooks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "storage": {
+                    "type": "string",
+                    "enum": [
+                      "hosted",
+                      "local"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "primary_goal": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "knowledge_status": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "evidence_level": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "why": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "storage",
+                  "title",
+                  "summary",
+                  "why"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "audit": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "total_playbooks": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "active_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "draft_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "contested_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "superseded_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "archived_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "contested_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "stale_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "high_inference_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "superseded_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "playbook_id": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "playbook_id",
+                          "code",
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "total_playbooks",
+                    "active_count",
+                    "draft_count",
+                    "contested_count",
+                    "superseded_count",
+                    "archived_count",
+                    "contested_ids",
+                    "stale_ids",
+                    "high_inference_ids",
+                    "superseded_ids",
+                    "issues"
+                  ],
+                  "additionalProperties": false
                 },
                 {
                   "type": "null"
@@ -8687,7 +10068,10 @@
               ],
               "properties": {
                 "max_playbooks": {
-                  "type": "integer",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
                   "minimum": 0
                 },
                 "active_playbooks": {
@@ -8870,7 +10254,7 @@
           ]
         },
         "annotations": {
-          "title": "Read or list private growth playbooks",
+          "title": "Read, list, or audit private growth playbooks",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -8901,19 +10285,36 @@
     {
       "definition": {
         "name": "save_my_playbook",
-        "title": "Create, update, roll back, or archive a private playbook",
-        "description": "Create, update, roll back, or soft-archive a private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.\n\nAlways ask the user to confirm the exact action and content before calling this tool to create, overwrite, roll back, or archive a private playbook, and never call it from scheduled or automated runs. Omit `private_playbook_id` (and provide `title` and `body_markdown`, up to 16 KB) to create a new playbook; pass `private_playbook_id` and its current `base_version` to update, soft-archive (`archived` true), restore (`archived` false), or revert to one of the five most recent revisions (`rollback_to_version`).\n\nUpdates use optimistic locking via `base_version` and return `PRIVATE_PLAYBOOK_VERSION_CONFLICT` when stale so you can re-read with `get_my_playbooks` and reconcile with the user. Local playbooks (`local_pb_<slug>`) and hosted playbooks (UUIDs) are routed strictly by identifier prefix and never cross-written; pass `import_key` when importing a local playbook to hosted storage so repeated imports update in place without creating duplicates.",
+        "title": "Save, evolve, fork, or archive a private playbook",
+        "description": "Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.\n\nAlways ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Every write runs deterministic validation gates (inline [R#] source closure, controlled AARRR and category vocabularies, active completeness, secret detection, and duplicate source or title checks) and returns `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths.\n\nUse `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.",
         "inputSchema": {
           "type": "object",
           "properties": {
+            "action": {
+              "description": "Mutation to perform: `create`, `evolve`, `fork`, `rollback`, or `archive`. Omit only when unambiguous from the other parameters.",
+              "type": "string",
+              "enum": [
+                "create",
+                "evolve",
+                "fork",
+                "rollback",
+                "archive"
+              ]
+            },
             "private_playbook_id": {
-              "description": "Optional existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit to create a new private playbook; required for updates, rollbacks, or archiving.",
+              "description": "Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create` or `fork`; required for `evolve`, `rollback`, or `archive`.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "source_playbook_id": {
+              "description": "Official public playbook identifier (for example pb_programmatic_seo or a slug) to copy into your private library when `action` is `fork`.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
             },
             "storage": {
-              "description": "Optional target storage (`hosted` or `local`) when creating a new private playbook in hybrid mode. Defaults to `hosted` when connected to a Quiet Winners account and `local` offline; must match the identifier prefix when `private_playbook_id` is supplied.",
+              "description": "Target storage (`hosted` or `local`) when creating or forking a new private playbook in hybrid mode. Defaults to `hosted` when connected and `local` offline; must match the ID prefix when `private_playbook_id` is supplied.",
               "type": "string",
               "enum": [
                 "hosted",
@@ -8921,12 +10322,12 @@
               ]
             },
             "base_version": {
-              "description": "Current `base_version` from `get_my_playbooks`. Required when updating, rolling back, archiving, or restoring an existing private playbook (`PRIVATE_PLAYBOOK_VERSION_CONFLICT` if stale); omit when creating a new playbook.",
+              "description": "Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback`, or `archive` (`PRIVATE_PLAYBOOK_VERSION_CONFLICT` if stale); omit for `create` or `fork`.",
               "type": "integer",
               "minimum": 1
             },
             "title": {
-              "description": "Short display title for the private playbook (up to 160 characters). Required when creating a new playbook; optional when updating an existing one.",
+              "description": "Display title for the private playbook (up to 160 characters). Required for `create`; optional override for `fork` or `evolve`.",
               "type": "string",
               "minLength": 1,
               "maxLength": 160
@@ -8943,28 +10344,496 @@
               }
             },
             "summary": {
-              "description": "Optional concise summary of the private playbook (up to 400 characters) returned in metadata listings and `search_playbooks` (`include_private` true).",
+              "description": "Concise summary of the private playbook (up to 400 characters) returned in metadata listings and `search_playbooks` (`include_private` true).",
               "type": "string",
               "minLength": 1,
               "maxLength": 400
             },
-            "body_markdown": {
-              "description": "Full Markdown body of the private playbook (up to 16,384 bytes / 16 KB). Required when creating a new playbook; optional when updating metadata or archiving.",
+            "applies_to": {
+              "description": "Optional controlled applicability metadata (`site_types`, `stages`, `budget_tiers`, `markets`, `languages`, and `channels`) used for filtering.",
+              "type": "object",
+              "properties": {
+                "site_types": {
+                  "description": "Optional list of controlled site type identifiers (such as saas, ai_tool, or tool_utility).",
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "stages": {
+                  "description": "Optional list of project lifecycle stages (`exploring`, `pre_launch`, `launched`, `scaling`).",
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "budget_tiers": {
+                  "description": "Optional list of marketing budget tiers (`bootstrapped`, `low`, `medium`, `high`).",
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "markets": {
+                  "description": "Optional list of two-letter ISO country codes (such as US or GB).",
+                  "type": "array",
+                  "maxItems": 30,
+                  "items": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 8
+                  }
+                },
+                "languages": {
+                  "description": "Optional list of BCP 47 language tags (such as en or zh-Hans).",
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 16
+                  }
+                },
+                "channels": {
+                  "description": "Optional list of acquisition or lifecycle channel identifiers (such as `programmatic_seo`, `x`, or email_marketing).",
+                  "type": "array",
+                  "maxItems": 30,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "content": {
+              "description": "Structured 5-block playbook body (up to 32 KB serialized JSON) with AARRR classification, execution steps, reality check, first test, and cited sources. Required for `create`; optional customization override for `fork`.",
+              "type": "object",
+              "properties": {
+                "entry_kind": {
+                  "description": "Entry type: `tactic` (default), `case_study`, or `claim_check`.",
+                  "type": "string",
+                  "enum": [
+                    "tactic",
+                    "case_study",
+                    "claim_check"
+                  ]
+                },
+                "knowledge_status": {
+                  "description": "Maturity status: `draft` (quick capture, relaxed deep fields), `active` (full validation), `contested` (requires `conflicts`), or `superseded` (requires `superseded` reason).",
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "active",
+                    "contested",
+                    "superseded"
+                  ]
+                },
+                "evidence_level": {
+                  "description": "Strength of the core conclusion: `L1` (official policy or spec), `L2` (controlled study), `L3` (first-party or observed external data), `L4` (author claim or post), or `L5` (synthesis or inference).",
+                  "type": "string",
+                  "enum": [
+                    "L1",
+                    "L2",
+                    "L3",
+                    "L4",
+                    "L5"
+                  ]
+                },
+                "primary_goal": {
+                  "description": "Primary AARRR funnel goal (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) determining main shelf placement.",
+                  "type": "string",
+                  "enum": [
+                    "acquisition",
+                    "activation",
+                    "retention",
+                    "revenue",
+                    "referral"
+                  ]
+                },
+                "secondary_goals": {
+                  "description": "Optional secondary AARRR goal (at most 1, distinct from `primary_goal`) for cross-goal filtering.",
+                  "type": "array",
+                  "maxItems": 1,
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "acquisition",
+                      "activation",
+                      "retention",
+                      "revenue",
+                      "referral"
+                    ]
+                  }
+                },
+                "categories": {
+                  "description": "One or two controlled tactical categories (such as `programmatic_seo`, `creators_affiliates`, or `pricing_paywalls`).",
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "programmatic_seo",
+                      "content_social",
+                      "creators_affiliates",
+                      "paid_acquisition",
+                      "directories_ecosystems",
+                      "geo_ai_search",
+                      "outbound_partnerships",
+                      "landing_onboarding",
+                      "pricing_paywalls",
+                      "lifecycle_retention",
+                      "product_led_virality"
+                    ]
+                  }
+                },
+                "mechanism": {
+                  "description": "Core statements explaining why the tactic works, with inline [R#] source citations or [Inference] tags.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "execution": {
+                  "description": "Execution block holding required inputs (string list), ordered steps (title and detail), and objective verification checks (what, how_to_check, pass_criteria, on_fail).",
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "reality_check": {
+                  "description": "Reality check block holding cost_and_effort, prerequisites_and_tailwinds, and pitfalls_and_bias (all three required for active tactics).",
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "first_test": {
+                  "description": "Cheapest validation block holding experiment, pass_signal, and explicit kill_criteria.",
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "sources": {
+                  "description": "Grounded source records (ref like R1, title, author, url or null with locator, publisher, evidence_level, published_at with date_note when null or month-only, verified_at, data_support, caveats, source_skepticism, and original-language excerpt). Every [R#] cited must exist and every source must be cited.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "site_verifications": {
+                  "description": "Optional list of cross-checks against real website traffic, leaderboard, site research, or diff observations (host, verified_at, data_sources, observed_summary, alignment, note).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "claims_checked": {
+                  "description": "Optional list of author claims evaluated inline (statement, verdict, evidence_summary, counter_evidence).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "detection": {
+                  "description": "Optional external detectability specification (observability, observability_reason, signals, false_positives, false_negatives).",
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "conflicts": {
+                  "description": "Required when `knowledge_status` is `contested`; list of entries juxtaposing side_a, side_b, and open_question.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "superseded": {
+                  "description": "Required when `knowledge_status` is `superseded`; tombstone holding at, by, and reason preserving why the tactic was retired.",
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "related": {
+                  "description": "Optional links to related official or private playbooks (id and why).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "history": {
+                  "description": "Chronological evolution log (at, action, summary; at least 1 record).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "notes": {
+                  "description": "Optional brief free-form notes for quick `draft` captures or supplementary context.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "entry_kind",
+                "knowledge_status",
+                "evidence_level",
+                "primary_goal",
+                "categories",
+                "sources",
+                "history"
+              ],
+              "additionalProperties": false
+            },
+            "evolution_action": {
+              "description": "Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`.",
               "type": "string",
-              "minLength": 1,
-              "maxLength": 16384
+              "enum": [
+                "REINFORCE",
+                "REFINE",
+                "CONFLICT",
+                "SUPERSEDE"
+              ]
+            },
+            "change_reason": {
+              "description": "Concise explanation (3 to 500 characters) of why the playbook is evolving; appended to `content.history`. Required when `action` is `evolve`.",
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 500
+            },
+            "patch": {
+              "description": "Partial structured patch applied deterministically when `action` is `evolve`, appending new evidence or updating fields without overwriting prior history.",
+              "type": "object",
+              "properties": {
+                "knowledge_status": {
+                  "description": "Optional updated lifecycle status (`draft`, `active`, `contested`, or `superseded`).",
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "active",
+                    "contested",
+                    "superseded"
+                  ]
+                },
+                "evidence_level": {
+                  "description": "Optional updated evidence level (`L1` through `L5`) when stronger evidence reinforces the playbook.",
+                  "type": "string",
+                  "enum": [
+                    "L1",
+                    "L2",
+                    "L3",
+                    "L4",
+                    "L5"
+                  ]
+                },
+                "primary_goal": {
+                  "description": "Optional updated primary AARRR goal.",
+                  "type": "string",
+                  "enum": [
+                    "acquisition",
+                    "activation",
+                    "retention",
+                    "revenue",
+                    "referral"
+                  ]
+                },
+                "secondary_goals": {
+                  "description": "Optional replacement secondary AARRR goal list (at most 1 item).",
+                  "type": "array",
+                  "maxItems": 1,
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "acquisition",
+                      "activation",
+                      "retention",
+                      "revenue",
+                      "referral"
+                    ]
+                  }
+                },
+                "categories": {
+                  "description": "Optional replacement tactical category list (1 to 2 items).",
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "programmatic_seo",
+                      "content_social",
+                      "creators_affiliates",
+                      "paid_acquisition",
+                      "directories_ecosystems",
+                      "geo_ai_search",
+                      "outbound_partnerships",
+                      "landing_onboarding",
+                      "pricing_paywalls",
+                      "lifecycle_retention",
+                      "product_led_virality"
+                    ]
+                  }
+                },
+                "append_mechanism": {
+                  "description": "Additional mechanism statements to append without removing existing ones.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "append_inputs": {
+                  "description": "Additional required inputs to append to the execution inputs list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "append_steps": {
+                  "description": "Additional execution steps (title and detail) to append.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "append_checks": {
+                  "description": "Additional objective verification checks to append to the execution checks list.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "append_cost_and_effort": {
+                  "description": "Additional cost, timing, or maintenance findings to append to the reality check cost_and_effort list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "append_prerequisites_and_tailwinds": {
+                  "description": "Additional prerequisites or hidden tailwinds to append to the reality check prerequisites_and_tailwinds list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "append_pitfalls_and_bias": {
+                  "description": "Additional failure modes, policy risks, or source bias notes to append to the reality check pitfalls_and_bias list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "append_experiment": {
+                  "description": "Additional experiment steps to append to the first test experiment list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "append_pass_signal": {
+                  "description": "Additional pass signals to append to the first test pass_signal list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "append_kill_criteria": {
+                  "description": "Additional stop-loss signals to append to the first test kill_criteria list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "append_sources": {
+                  "description": "New source records to append to `content.sources` using unused ref identifiers (such as R2, R3).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "append_site_verifications": {
+                  "description": "New website cross-verification records to append to `content.site_verifications`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "append_claims_checked": {
+                  "description": "New evaluated claim entries to append to `content.claims_checked`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "add_conflicts": {
+                  "description": "New conflict entries (side_a, side_b, open_question) to append; required when `evolution_action` is `CONFLICT`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "append_related": {
+                  "description": "New related playbook links (id and why) to append.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "set_detection": {
+                  "description": "Optional replacement `detection` object, or null to clear it.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "additionalProperties": true
+                },
+                "set_superseded": {
+                  "description": "Optional tombstone object (at, by, reason); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`.",
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "set_notes": {
+                  "description": "Optional replacement `notes` string, or null to clear notes.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "allow_duplicate": {
+              "description": "Set true during `create` to intentionally save a distinct tactic that shares a source URL or similar title with an existing playbook. Defaults to false.",
+              "type": "boolean",
+              "default": false
             },
             "archived": {
-              "description": "Set true to soft-archive an existing record, or false to restore an archived record. Soft-archiving preserves history and never hard-deletes data.",
+              "description": "Set true to soft-archive or false to restore a private playbook when `action` is `archive` or `evolve`. Soft-archived playbooks never hard-delete and remain restorable.",
               "type": "boolean"
             },
             "rollback_to_version": {
-              "description": "Optional prior version number from the five most recent stored revisions to restore onto this playbook. Requires `private_playbook_id` and `base_version`, and cannot be combined with direct field edits in the same call.",
+              "description": "Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`.",
               "type": "integer",
               "minimum": 1
             },
             "import_key": {
-              "description": "Optional stable source key (such as a `local_pb_<slug>` identifier) for idempotent local-to-hosted import. Re-importing with the same `import_key` updates the matching hosted playbook in place instead of creating a duplicate.",
+              "description": "Optional stable source key (such as `local_pb_<slug>`) for idempotent local-to-hosted import. Re-importing with the same `import_key` updates in place without creating duplicates.",
               "type": "string",
               "minLength": 1,
               "maxLength": 120
@@ -9002,6 +10871,75 @@
             "summary": {
               "type": "string"
             },
+            "entry_kind": {
+              "type": "string",
+              "enum": [
+                "tactic",
+                "case_study",
+                "claim_check"
+              ]
+            },
+            "knowledge_status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "active",
+                "contested",
+                "superseded"
+              ]
+            },
+            "evidence_level": {
+              "type": "string",
+              "enum": [
+                "L1",
+                "L2",
+                "L3",
+                "L4",
+                "L5"
+              ]
+            },
+            "primary_goal": {
+              "type": "string",
+              "enum": [
+                "acquisition",
+                "activation",
+                "retention",
+                "revenue",
+                "referral"
+              ]
+            },
+            "secondary_goals": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "acquisition",
+                  "activation",
+                  "retention",
+                  "revenue",
+                  "referral"
+                ]
+              }
+            },
+            "categories": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "programmatic_seo",
+                  "content_social",
+                  "creators_affiliates",
+                  "paid_acquisition",
+                  "directories_ecosystems",
+                  "geo_ai_search",
+                  "outbound_partnerships",
+                  "landing_onboarding",
+                  "pricing_paywalls",
+                  "lifecycle_retention",
+                  "product_led_virality"
+                ]
+              }
+            },
             "base_version": {
               "type": "integer",
               "minimum": 1
@@ -9027,6 +10965,95 @@
                 "null"
               ],
               "minimum": 1
+            },
+            "quality_report": {
+              "type": "object",
+              "properties": {
+                "total_statements": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "cited_statements": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "inference_only_statements": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unverified_statements": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "inference_only_ratio": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "warnings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "error",
+                          "warning"
+                        ]
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "message": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "severity",
+                      "code",
+                      "path",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "total_statements",
+                "cited_statements",
+                "inference_only_statements",
+                "unverified_statements",
+                "inference_only_ratio",
+                "warnings"
+              ],
+              "additionalProperties": false
+            },
+            "normalizations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
             },
             "updated_at": {
               "type": "string",
@@ -9196,14 +11223,21 @@
             "title",
             "tags",
             "summary",
+            "entry_kind",
+            "knowledge_status",
+            "evidence_level",
+            "primary_goal",
+            "secondary_goals",
+            "categories",
             "base_version",
             "archived",
+            "quality_report",
             "updated_at",
             "versions"
           ]
         },
         "annotations": {
-          "title": "Create, update, roll back, or archive a private playbook",
+          "title": "Save, evolve, fork, or archive a private playbook",
           "readOnlyHint": false,
           "destructiveHint": false,
           "idempotentHint": false,
@@ -9218,6 +11252,9 @@
           "INVALID_ARGUMENTS",
           "INSUFFICIENT_SCOPE",
           "MEMBERSHIP_REQUIRED",
+          "PLAYBOOK_NOT_FOUND",
+          "PLAYBOOK_VALIDATION_FAILED",
+          "PLAYBOOK_DUPLICATE_DETECTED",
           "PRIVATE_PLAYBOOK_NOT_FOUND",
           "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
           "PRIVATE_PLAYBOOK_LIMIT_REACHED",
@@ -13897,6 +15934,71 @@
           }
         }
       }
+    },
+    {
+      "code": "PLAYBOOK_VALIDATION_FAILED",
+      "retryable": false,
+      "message": "The structured playbook content failed deterministic validation gates listed in `issues` (dangling or orphan refs, missing active fields, invalid terms, or secrets). Fix each reported `path` and retry `save_my_playbook`.",
+      "data": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warning"
+                  ]
+                },
+                "code": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "severity",
+                "code",
+                "path",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "code": "PLAYBOOK_DUPLICATE_DETECTED",
+      "retryable": false,
+      "message": "A playbook with a matching source URL or near-identical title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `save_my_playbook` with `action` `evolve`, or set `allow_duplicate` true for a distinct tactic.",
+      "data": {
+        "type": "object",
+        "properties": {
+          "existing_playbook_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "reason": {
+            "type": "string"
+          },
+          "matched_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
     }
   ],
   "notices": [
@@ -14177,7 +16279,9 @@
                 "PRIVATE_PLAYBOOK_NOT_FOUND",
                 "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
                 "PRIVATE_PLAYBOOK_LIMIT_REACHED",
-                "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND"
+                "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND",
+                "PLAYBOOK_VALIDATION_FAILED",
+                "PLAYBOOK_DUPLICATE_DETECTED"
               ]
             },
             "retryable": {

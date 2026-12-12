@@ -390,9 +390,10 @@ export async function buildPlaybooksListPayload(
     source: "local",
     href: `/playbooks/${encodeURIComponent(p.playbookId)}`,
     tags: [
-      ...(p.growthEngine ? [{ key: `engine:${p.growthEngine}`, label: p.growthEngine }] : []),
-      ...p.stages.map((s) => ({ key: `stage:${s}`, label: s })),
-      ...p.budgetTiers.map((b) => ({ key: `budget:${b}`, label: b })),
+      { key: `goal:${p.primaryGoal}`, label: p.primaryGoal },
+      ...p.categories.map((c) => ({ key: `category:${c}`, label: c })),
+      ...(p.appliesTo.stages ?? []).map((s) => ({ key: `stage:${s}`, label: s })),
+      ...(p.appliesTo.budget_tiers ?? []).map((b) => ({ key: `budget:${b}`, label: b })),
     ],
   }));
   return {
@@ -416,22 +417,24 @@ export async function buildPlaybookDetailPayload(
     source: "local",
     href: `/playbooks/${encodeURIComponent(loaded.playbookId)}`,
     tags: [
-      ...(loaded.growthEngine
-        ? [{ key: `engine:${loaded.growthEngine}`, label: loaded.growthEngine }]
-        : []),
-      ...loaded.stages.map((s) => ({ key: `stage:${s}`, label: s })),
-      ...loaded.budgetTiers.map((b) => ({ key: `budget:${b}`, label: b })),
+      { key: `goal:${loaded.primaryGoal}`, label: loaded.primaryGoal },
+      ...loaded.categories.map((c) => ({ key: `category:${c}`, label: c })),
+      ...(loaded.appliesTo.stages ?? []).map((s) => ({ key: `stage:${s}`, label: s })),
+      ...(loaded.appliesTo.budget_tiers ?? []).map((b) => ({ key: `budget:${b}`, label: b })),
     ],
   };
   const detail: PlaybookDetailData = {
     mechanismMd: loaded.bodyMarkdown,
-    prerequisites: loaded.prerequisites,
-    steps: loaded.steps.map((step, i) => ({
-      title: `Step ${i + 1}`,
-      detailMd: step,
+    prerequisites: loaded.content.execution.inputs,
+    steps: loaded.content.execution.steps.map((step) => ({
+      title: step.title,
+      detailMd: step.detail,
     })),
-    boundaries: [],
-    risksMd: loaded.risks.length > 0 ? loaded.risks.map((r) => `- ${r}`).join("\n") : null,
+    boundaries: loaded.content.reality_check.prerequisites_and_tailwinds,
+    risksMd:
+      loaded.content.reality_check.pitfalls_and_bias.length > 0
+        ? loaded.content.reality_check.pitfalls_and_bias.map((r) => `- ${r}`).join("\n")
+        : null,
     examples: [],
   };
   return { playbook, detail };

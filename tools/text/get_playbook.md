@@ -68,4 +68,12 @@ Optional short plain-language exclusion notes.
 
 ### include_examples
 
-Whether to include representative `examples` alongside the playbook body (`true` by default). Set to `false` to fetch only the playbook guide and cohort statistics.
+Whether to include representative `examples` alongside the playbook content (`true` by default). Set to `false` to fetch only the playbook guide and cohort statistics.
+
+### include_related
+
+When true, also returns compact summaries (`related_playbooks`) for one-hop linked playbooks listed in `content.related`. Defaults to false.
+
+### fields
+
+Optional list of top-level `content` section names (such as `mechanism`, `execution`, `reality_check`, `first_test`, or `sources`) to keep while trimming unselected sections to save tokens.

@@ -215,3 +215,11 @@ You reached the private playbook limit (`active_playbooks` of `max_playbooks`) f
 ## PRIVATE_PLAYBOOK_REVISION_NOT_FOUND
 
 Revision `requested_version` is no longer available for this private playbook; inspect `available_versions` or call `get_my_playbooks` with `include_revisions` true to view retained versions.
+
+## PLAYBOOK_VALIDATION_FAILED
+
+The structured playbook content failed deterministic validation gates listed in `issues` (dangling or orphan refs, missing active fields, invalid terms, or secrets). Fix each reported `path` and retry `save_my_playbook`.
+
+## PLAYBOOK_DUPLICATE_DETECTED
+
+A playbook with a matching source URL or near-identical title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `save_my_playbook` with `action` `evolve`, or set `allow_duplicate` true for a distinct tactic.

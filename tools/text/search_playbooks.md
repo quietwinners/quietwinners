@@ -68,7 +68,15 @@ Optional short plain-language exclusion notes for constraints not covered by the
 
 ### category
 
-Optional site category filter to narrow matching playbooks.
+Optional tactical category filter (such as `programmatic_seo`, `creators_affiliates`, or `pricing_paywalls`) or site category filter to narrow matching playbooks.
+
+### goal
+
+Optional AARRR funnel goal filter (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) matching each playbook's primary or secondary goal.
+
+### include_superseded
+
+When true, include playbooks marked `superseded` in the returned results. Defaults to false so active and contested playbooks surface first.
 
 ### growth_engine
 

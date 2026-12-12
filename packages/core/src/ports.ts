@@ -20,6 +20,21 @@ import type {
   StoredProjectLog,
 } from "./projects.js";
 import type {
+  AarrrGoal,
+  EvolveAction,
+  PlaybookAppliesTo,
+  PlaybookAuditReport,
+  PlaybookCategory,
+  PlaybookContent,
+  PlaybookEntryKind,
+  PlaybookEvidenceLevel,
+  PlaybookEvolutionPatch,
+  PlaybookKnowledgeStatus,
+  PlaybookQualityReport,
+  PlaybookValidationIssue,
+  TermNormalization,
+} from "./playbook/index.js";
+import type {
   PrivatePlaybookSource,
   PrivatePlaybookStorage,
   StoredPrivatePlaybookDetail,
@@ -476,26 +491,34 @@ export interface LocalPlaybookSummary {
   playbookId: string;
   title: string;
   summary: string;
-  growthEngine: string | null;
-  stages: ProjectStage[];
-  budgetTiers: BudgetTier[];
+  entryKind: PlaybookEntryKind;
+  knowledgeStatus: PlaybookKnowledgeStatus;
+  evidenceLevel: PlaybookEvidenceLevel;
+  primaryGoal: AarrrGoal;
+  secondaryGoals: AarrrGoal[];
+  categories: PlaybookCategory[];
+  appliesTo: PlaybookAppliesTo;
+  sourceUrls: string[];
+  relatedIds: string[];
+  stepsCount: number;
+  checksCount: number;
 }
 
 export interface LocalPlaybookDetail extends LocalPlaybookSummary {
+  content: PlaybookContent;
   bodyMarkdown: string;
-  prerequisites: string[];
-  steps: string[];
-  risks: string[];
 }
 
-/** Optional local Markdown/YAML playbook reader for offline self-hosted mode. */
+/** Optional local YAML/Markdown playbook reader for offline self-hosted mode. */
 export interface LocalPlaybookStorePort {
   readonly playbooksDir: string;
   searchLocalPlaybooks(query: {
     query?: string;
-    growthEngine?: string;
+    goal?: AarrrGoal;
+    category?: PlaybookCategory;
     stage?: ProjectStage;
     budgetTier?: BudgetTier;
+    includeSuperseded?: boolean;
     limit: number;
   }): Promise<LocalPlaybookSummary[]>;
   getLocalPlaybook(playbookId: string): Promise<LocalPlaybookDetail | null>;
@@ -505,7 +528,9 @@ export interface CreatePrivatePlaybookInput {
   title: string;
   tags: string[];
   summary?: string;
-  bodyMarkdown: string;
+  appliesTo?: PlaybookAppliesTo;
+  content: PlaybookContent;
+  allowDuplicate?: boolean;
   importKey?: string | null;
   source: PrivatePlaybookSource;
   nowIso: string;
@@ -517,9 +542,24 @@ export interface UpdatePrivatePlaybookInput {
   title?: string;
   tags?: string[];
   summary?: string;
-  bodyMarkdown?: string;
+  appliesTo?: PlaybookAppliesTo;
+  content?: PlaybookContent;
   archived?: boolean;
   rollbackToVersion?: number;
+  source: PrivatePlaybookSource;
+  nowIso: string;
+}
+
+export interface EvolvePrivatePlaybookInput {
+  privatePlaybookId: string;
+  expectedBaseVersion: number;
+  evolutionAction: EvolveAction;
+  changeReason: string;
+  patch: PlaybookEvolutionPatch;
+  title?: string;
+  tags?: string[];
+  summary?: string;
+  appliesTo?: PlaybookAppliesTo;
   source: PrivatePlaybookSource;
   nowIso: string;
 }
@@ -530,6 +570,8 @@ export type SavePrivatePlaybookResult =
       created: boolean;
       playbook: StoredPrivatePlaybookDetail;
       rolledBackFromVersion: number | null;
+      qualityReport: PlaybookQualityReport;
+      normalizations: TermNormalization[];
     }
   | { ok: false; code: "PRIVATE_PLAYBOOK_NOT_FOUND" }
   | {
@@ -553,15 +595,30 @@ export type SavePrivatePlaybookResult =
       plansUrl?: string;
       message?: string;
     }
+  | {
+      ok: false;
+      code: "PLAYBOOK_VALIDATION_FAILED";
+      issues: PlaybookValidationIssue[];
+    }
+  | {
+      ok: false;
+      code: "PLAYBOOK_DUPLICATE_DETECTED";
+      existingPlaybookId: string;
+      reason: string;
+      matchedUrl: string | null;
+    }
   | { ok: false; code: "INVALID_ARGUMENTS"; path: string; problem: string };
 
-/** Optional private playbook storage port (local Markdown files or hosted storage). */
+/** Optional private playbook storage port (local YAML/Markdown files or hosted storage). */
 export interface PrivatePlaybookStorePort {
   readonly storage: PrivatePlaybookStorage;
   listPrivatePlaybooks(options?: {
     query?: string;
     tags?: readonly string[];
+    goal?: AarrrGoal;
+    category?: PlaybookCategory;
     includeArchived?: boolean;
+    includeSuperseded?: boolean;
   }): Promise<StoredPrivatePlaybookSummary[]>;
   getPrivatePlaybook(
     privatePlaybookId: string,
@@ -569,6 +626,8 @@ export interface PrivatePlaybookStorePort {
   ): Promise<StoredPrivatePlaybookDetail | null>;
   createPrivatePlaybook(input: CreatePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
   updatePrivatePlaybook(input: UpdatePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
+  evolvePrivatePlaybook(input: EvolvePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
+  auditPrivatePlaybooks(nowIso: string): Promise<PlaybookAuditReport>;
 }
 
 export interface CorePorts {

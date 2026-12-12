@@ -1,9 +1,19 @@
 // Pure, browser-safe private playbook helpers: ID prefix routing, size bounds, and metadata matching.
+import type {
+  AarrrGoal,
+  PlaybookAppliesTo,
+  PlaybookCategory,
+  PlaybookContent,
+  PlaybookEntryKind,
+  PlaybookEvidenceLevel,
+  PlaybookKnowledgeStatus,
+} from "./playbook/types.js";
 
 const UTF8_ENCODER = new TextEncoder();
 
 export const LOCAL_PRIVATE_PLAYBOOK_PREFIX = "local_pb_";
-export const MAX_PRIVATE_PLAYBOOK_BODY_BYTES = 16 * 1024;
+export const MAX_PRIVATE_PLAYBOOK_BODY_BYTES = 32 * 1024;
+export const PRIVATE_PLAYBOOK_SAFETY_CAP = 1000;
 export const MAX_PRIVATE_PLAYBOOK_REVISIONS = 5;
 export const MAX_PRIVATE_PLAYBOOK_TAGS = 20;
 
@@ -16,6 +26,16 @@ export interface StoredPrivatePlaybookSummary {
   title: string;
   tags: string[];
   summary: string;
+  entryKind: PlaybookEntryKind;
+  knowledgeStatus: PlaybookKnowledgeStatus;
+  evidenceLevel: PlaybookEvidenceLevel;
+  primaryGoal: AarrrGoal;
+  secondaryGoals: AarrrGoal[];
+  categories: PlaybookCategory[];
+  appliesTo: PlaybookAppliesTo;
+  sourceUrls: string[];
+  relatedIds: string[];
+  firstTestKillCriteria: string[];
   baseVersion: number;
   archived: boolean;
   importKey: string | null;
@@ -28,12 +48,15 @@ export interface StoredPrivatePlaybookRevision {
   title: string;
   tags: string[];
   summary: string;
+  appliesTo: PlaybookAppliesTo;
+  content: PlaybookContent;
   bodyMarkdown: string;
   source: PrivatePlaybookSource;
   createdAt: string;
 }
 
 export interface StoredPrivatePlaybookDetail extends StoredPrivatePlaybookSummary {
+  content: PlaybookContent;
   bodyMarkdown: string;
   revisions?: StoredPrivatePlaybookRevision[];
 }
@@ -44,6 +67,14 @@ export interface PrivatePlaybookSearchHit {
   title: string;
   tags: string[];
   summary: string;
+  entry_kind: PlaybookEntryKind;
+  knowledge_status: PlaybookKnowledgeStatus;
+  evidence_level: PlaybookEvidenceLevel;
+  primary_goal: AarrrGoal;
+  secondary_goals: AarrrGoal[];
+  categories: PlaybookCategory[];
+  source_urls: string[];
+  related_ids: string[];
   updated_at: string;
 }
 
@@ -121,20 +152,48 @@ export function derivePrivatePlaybookSummary(
       .replace(/\r\n/g, "\n")
       .split(/\n{2,}/)
       .map((p) => p.trim())
-      .find((p) => p && !p.startsWith("#") && !p.startsWith("---"))
+      .find((p) => p && !p.startsWith("#") && !p.startsWith("---") && !p.startsWith(">"))
       ?.replace(/\s+/g, " ")
       .slice(0, 240) ?? "";
   return firstParagraph || title.replace(/[\r\n]+/g, " ").trim().slice(0, 240);
 }
 
 /**
- * Filters a private playbook strictly by metadata (`title`, `tags`, `summary`) — never inspects
- * body content so discovery matches stay metadata-only.
+ * Filters a private playbook strictly by metadata (`title`, `tags`, `summary`, `primaryGoal`,
+ * `secondaryGoals`, `categories`, `knowledgeStatus`) — never inspects full body content.
  */
 export function matchesPrivatePlaybookMetadata(
-  item: { title: string; tags: readonly string[]; summary: string },
-  options: { query?: string; tags?: readonly string[] } = {},
+  item: {
+    title: string;
+    tags: readonly string[];
+    summary: string;
+    primaryGoal?: AarrrGoal;
+    secondaryGoals?: readonly AarrrGoal[];
+    categories?: readonly PlaybookCategory[];
+    knowledgeStatus?: PlaybookKnowledgeStatus;
+  },
+  options: {
+    query?: string;
+    tags?: readonly string[];
+    goal?: AarrrGoal;
+    category?: PlaybookCategory;
+    includeSuperseded?: boolean;
+  } = {},
 ): boolean {
+  if (!options.includeSuperseded && item.knowledgeStatus === "superseded") {
+    return false;
+  }
+
+  if (options.goal) {
+    const matchesPrimary = item.primaryGoal === options.goal;
+    const matchesSecondary = Boolean(item.secondaryGoals?.includes(options.goal));
+    if (!matchesPrimary && !matchesSecondary) return false;
+  }
+
+  if (options.category) {
+    if (!item.categories?.includes(options.category)) return false;
+  }
+
   const requiredTags = normalizePrivatePlaybookTags(options.tags);
   if (requiredTags.length > 0) {
     const itemTagSet = new Set(item.tags.map((t) => t.toLowerCase()));
@@ -149,7 +208,16 @@ export function matchesPrivatePlaybookMetadata(
       .split(/\s+/)
       .map((t) => t.trim())
       .filter((t) => t.length >= 2);
-    const haystack = `${item.title} ${item.tags.join(" ")} ${item.summary}`.toLowerCase();
+    const haystack = [
+      item.title,
+      item.tags.join(" "),
+      item.summary,
+      item.primaryGoal ?? "",
+      (item.secondaryGoals ?? []).join(" "),
+      (item.categories ?? []).join(" "),
+    ]
+      .join(" ")
+      .toLowerCase();
     if (terms.length > 0) {
       if (!terms.some((term) => haystack.includes(term))) return false;
     } else if (!haystack.includes(rawQuery)) {
@@ -164,7 +232,20 @@ export function matchesPrivatePlaybookMetadata(
 export function toPrivatePlaybookSearchHit(
   item: Pick<
     StoredPrivatePlaybookSummary,
-    "privatePlaybookId" | "storage" | "title" | "tags" | "summary" | "updatedAt"
+    | "privatePlaybookId"
+    | "storage"
+    | "title"
+    | "tags"
+    | "summary"
+    | "entryKind"
+    | "knowledgeStatus"
+    | "evidenceLevel"
+    | "primaryGoal"
+    | "secondaryGoals"
+    | "categories"
+    | "sourceUrls"
+    | "relatedIds"
+    | "updatedAt"
   >,
 ): PrivatePlaybookSearchHit {
   return {
@@ -173,6 +254,14 @@ export function toPrivatePlaybookSearchHit(
     title: item.title,
     tags: [...item.tags],
     summary: item.summary,
+    entry_kind: item.entryKind,
+    knowledge_status: item.knowledgeStatus,
+    evidence_level: item.evidenceLevel,
+    primary_goal: item.primaryGoal,
+    secondary_goals: [...item.secondaryGoals],
+    categories: [...item.categories],
+    source_urls: [...item.sourceUrls],
+    related_ids: [...item.relatedIds],
     updated_at: item.updatedAt,
   };
 }
