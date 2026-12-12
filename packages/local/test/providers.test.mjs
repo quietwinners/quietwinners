@@ -2214,4 +2214,165 @@ describe("Security, Retry-After bounds, params resume, and strict config regress
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("rejects unsupported free_public and quietwinners_cloud questionOverrides on save while accepting valid builtin overrides", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-builtin-overrides-"));
+    const providersPath = join(tmpDir, "providers.json");
+    try {
+      const store = new FileProviderConfigStore(providersPath);
+
+      await assert.rejects(
+        () =>
+          store.write({
+            version: 1,
+            cloud: { enabled: true },
+            questionOverrides: { "traffic.visits": "free_public" },
+          }),
+        (err) => {
+          assert.ok(err instanceof ProvidersConfigError);
+          assert.match(err.message, /free_public.*does not support/);
+          return true;
+        },
+      );
+
+      await assert.rejects(
+        () =>
+          store.write({
+            version: 1,
+            cloud: { enabled: true },
+            questionOverrides: { "pricing.plans": "quietwinners_cloud" },
+          }),
+        (err) => {
+          assert.ok(err instanceof ProvidersConfigError);
+          assert.match(err.message, /quietwinners_cloud.*does not support/);
+          return true;
+        },
+      );
+
+      await store.write({
+        version: 1,
+        cloud: { enabled: true },
+        questionOverrides: {
+          "admission.alive": "free_public",
+          "traffic.visits": "quietwinners_cloud",
+        },
+      });
+      const saved = await store.read();
+      assert.deepEqual(saved.questionOverrides, {
+        "admission.alive": "free_public",
+        "traffic.visits": "quietwinners_cloud",
+      });
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("surfaces PARTIAL_FAILURE and guidance on pending multi-provider queries and prefers local remoteTask.host on get_task_result persistence", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-pending-partial-host-"));
+    const providersPath = join(tmpDir, "providers.json");
+    try {
+      const store = new FileProviderConfigStore(providersPath);
+      await store.write({
+        version: 1,
+        cloud: { enabled: true },
+        byok: {
+          similarweb: { enabled: true, apiKey: "sw-bad-auth-key" },
+        },
+        questionOverrides: {
+          "traffic.visits": "similarweb",
+        },
+      });
+
+      const rt = createLocalRuntime({
+        dbPath: ":memory:",
+        providersConfigPath: providersPath,
+        token: "tok-cloud-mixed",
+        apiUrl: "https://mcp.quietwinners.test/mcp",
+        env: {},
+        now: () => new Date("2026-12-11T12:00:00.000Z"),
+        remoteWaitForCompletion: false,
+        remoteFetchImpl: async (_url, init) => {
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          if (req.params.name === "query_site_data") {
+            return mcpJsonResponse(req.id, {
+              status: "pending",
+              task_id: "task_pending_with_fail",
+              retry_after_seconds: 15,
+            });
+          }
+          assert.equal(req.params.name, "get_task_result");
+          return mcpJsonResponse(req.id, {
+            status: "done",
+            task_id: "task_host_pin",
+            tool: "query_site_data",
+            result: {
+              host: "spoofed.other.example",
+              charged_credits: 2,
+              results: [
+                {
+                  question: "traffic.rivals",
+                  status: "ok",
+                  charged_credits: 2,
+                  as_of: "2026-12-11",
+                  value: { low: 41000, high: null, unit: "visits_per_month" },
+                  summary: "Rival visits 41,000/mo.",
+                },
+              ],
+            },
+          });
+        },
+        byokFetchImpl: async () => new Response("Unauthorized", { status: 401 }),
+      });
+
+      try {
+        // 1. Mixed query: Cloud returns pending while Similarweb BYOK group fails with AUTH_INVALID.
+        const out = await callChecked(rt.dispatch, "query_site_data", {
+          host: "acme.example",
+          questions: ["search.overview", "traffic.visits"],
+        });
+        assert.equal(out.status, "pending");
+        assert.equal(out.task_id, "task_pending_with_fail");
+        assert.ok(
+          out.notices?.some((n) => n.code === "PARTIAL_FAILURE"),
+          `Expected PARTIAL_FAILURE notice, got ${JSON.stringify(out.notices)}`,
+        );
+        const checkStep = out.next?.find((n) => n.hint === "CHECK_TASK");
+        assert.ok(checkStep, "Expected CHECK_TASK next step");
+        assert.match(checkStep.message ?? "", /traffic\.visits/);
+        assert.match(checkStep.message ?? "", /similarweb/);
+        assert.ok(
+          out.next?.some((n) => n.hint === "CONNECT_ACCOUNT"),
+          `Expected CONNECT_ACCOUNT guidance in next steps, got ${JSON.stringify(out.next)}`,
+        );
+
+        // 2. get_task_result completion prefers local remoteTask.host over remote resultObj.host.
+        rt.siteResearch.saveRemoteTask({
+          taskId: "task_host_pin",
+          toolName: "query_site_data",
+          host: "expected.example",
+          questions: ["traffic.rivals"],
+          params: null,
+          status: "pending",
+          retryAfterSeconds: 15,
+          result: null,
+          createdAt: "2026-12-11T11:55:00.000Z",
+          updatedAt: "2026-12-11T11:55:00.000Z",
+        });
+        const polled = await callChecked(rt.dispatch, "get_task_result", {
+          task_id: "task_host_pin",
+        });
+        assert.equal(polled.status, "done");
+
+        const expectedFindings = await rt.siteResearch.getFindings("expected.example");
+        const spoofedFindings = await rt.siteResearch.getFindings("spoofed.other.example");
+        assert.equal(expectedFindings.length, 1);
+        assert.equal(expectedFindings[0].question, "traffic.rivals");
+        assert.equal(spoofedFindings.length, 0, "Remote result.host must not override local remoteTask.host");
+      } finally {
+        rt.close();
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

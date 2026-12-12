@@ -20,6 +20,8 @@ services:
       # Behind a reverse proxy, set this to the public https:// origin, forward the matching Host header,
       # and optionally configure QUIETWINNERS_TRUSTED_PROXY_HEADER for per-client rate limiting.
       QUIETWINNERS_PUBLIC_URL: "${QUIETWINNERS_PUBLIC_URL:-http://localhost:3478}"
+      QUIETWINNERS_TRUSTED_PROXY_HEADER: "${QUIETWINNERS_TRUSTED_PROXY_HEADER:-}"
+      QUIETWINNERS_TRUSTED_PROXY_IPS: "${QUIETWINNERS_TRUSTED_PROXY_IPS:-}"
       # Optional: connect a Quiet Winners Cloud personal access token for hosted leaderboards, watchlists, and data.
       QUIETWINNERS_TOKEN: "${QUIETWINNERS_TOKEN:-}"
       QUIETWINNERS_API_URL: "${QUIETWINNERS_API_URL:-https://mcp.quietwinners.com/mcp}"

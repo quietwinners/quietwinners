@@ -197,7 +197,8 @@ export function parseTrustedProxyConfig(
       const norm = normalizeIpAddress(trimmed);
       if (norm) trustedIps.add(norm);
     }
-    if (trustedIps.size === 0) trustedIps = null;
+    // Fail closed: if an explicit allowlist was configured with zero valid entries, keep an empty set
+    // so no proxy peer is trusted rather than falling back to trusting all private/loopback peers.
   }
 
   return { headerName: rawHeader, trustedIps };
@@ -208,6 +209,16 @@ function isTrustedProxyPeer(peerIp: string, config: TrustedProxyConfig): boolean
     return config.trustedIps.has("*") || config.trustedIps.has(peerIp);
   }
   return isPrivateOrLoopbackIp(peerIp);
+}
+
+function isStrippableForwardedHop(candidateIp: string, config: TrustedProxyConfig): boolean {
+  if (!config.trustedIps) {
+    return isPrivateOrLoopbackIp(candidateIp);
+  }
+  if (config.trustedIps.has("*")) {
+    return config.trustedIps.has(candidateIp) || isPrivateOrLoopbackIp(candidateIp);
+  }
+  return config.trustedIps.has(candidateIp);
 }
 
 /**
@@ -242,7 +253,7 @@ export function resolveClientIp(
 
   for (let i = hops.length - 1; i >= 0; i -= 1) {
     const candidate = hops[i]!;
-    if (!isTrustedProxyPeer(candidate, trustedProxy)) {
+    if (!isStrippableForwardedHop(candidate, trustedProxy)) {
       return candidate;
     }
   }

@@ -21,7 +21,13 @@ import type {
   WorkspaceEvidenceRef,
 } from "@quietwinners/renderer";
 
-import { clearStoredToken, readStoredConfig, writeStoredConfig } from "../config.js";
+import {
+  clearStoredToken,
+  normalizeEndpointForComparison,
+  readStoredConfig,
+  resolveExpectedEnvApiUrl,
+  writeStoredConfig,
+} from "../config.js";
 import {
   buildEffectiveRedactedProvidersStatus,
   OFFICIAL_BYOK_ENV_VARS,
@@ -57,11 +63,6 @@ async function safeDispatch(
     if (err instanceof McpToolError) return err.toOutcome();
     throw err;
   }
-}
-
-function normalizeEndpointForComparison(raw: string | undefined): string | undefined {
-  const trimmed = raw?.trim();
-  return trimmed ? trimmed.replace(/\/+$/, "") : undefined;
 }
 
 export interface LocalUiPreferences {
@@ -532,7 +533,10 @@ export async function buildSettingsPayload(
   const providersConfig = await runtime.providersConfigStore.read();
   const redacted = buildEffectiveRedactedProvidersStatus(providersConfig, env);
   const storedCfg = readStoredConfig(runtime.config.configPath);
-  const envToken = env.QUIETWINNERS_TOKEN?.trim() || null;
+  const expectedEnvApiUrl = resolveExpectedEnvApiUrl(env);
+  const envTokenApplies =
+    normalizeEndpointForComparison(runtime.config.apiUrl) === expectedEnvApiUrl;
+  const envToken = envTokenApplies ? (env.QUIETWINNERS_TOKEN?.trim() || null) : null;
   const storedToken = storedCfg.token?.trim() || null;
   const activeToken = runtime.config.token?.trim() || null;
   const connected = runtime.remote.isConnected();
@@ -641,9 +645,14 @@ export async function applyCloudSettingsUpdate(
     throw err;
   }
 
+  const expectedEnvApiUrl = resolveExpectedEnvApiUrl(env);
+
   if (action === "disconnect") {
     clearStoredToken(runtime.config.configPath);
-    const envToken = env.QUIETWINNERS_TOKEN?.trim() || null;
+    const envToken =
+      normalizeEndpointForComparison(runtime.config.apiUrl) === expectedEnvApiUrl
+        ? (env.QUIETWINNERS_TOKEN?.trim() || null)
+        : null;
     runtime.updateCloudCredentials(envToken, runtime.config.apiUrl);
     return { ok: true, settings: await buildSettingsPayload(runtime, env) };
   }
@@ -677,6 +686,7 @@ export async function applyCloudSettingsUpdate(
     return { ok: false, status: 400, error: endpointCheck.error };
   }
   const normalizedApiUrl = endpointCheck.url;
+  const normalizedApiUrlKey = normalizeEndpointForComparison(normalizedApiUrl);
 
   const newToken = typeof body.token === "string" && body.token.trim() ? body.token.trim() : null;
   const currentStored = readStoredConfig(runtime.config.configPath);
@@ -684,9 +694,9 @@ export async function applyCloudSettingsUpdate(
   const prevStoredApiUrl = normalizeEndpointForComparison(currentStored.apiUrl);
   const prevProvidersApiUrl = normalizeEndpointForComparison(providersConfig.cloud?.apiUrl);
   const apiUrlChanged =
-    normalizedApiUrl !== prevRuntimeApiUrl ||
-    (prevStoredApiUrl !== undefined && normalizedApiUrl !== prevStoredApiUrl) ||
-    (prevProvidersApiUrl !== undefined && normalizedApiUrl !== prevProvidersApiUrl);
+    normalizedApiUrlKey !== prevRuntimeApiUrl ||
+    (prevStoredApiUrl !== undefined && normalizedApiUrlKey !== prevStoredApiUrl) ||
+    (prevProvidersApiUrl !== undefined && normalizedApiUrlKey !== prevProvidersApiUrl);
 
   if (apiUrlChanged && !newToken) {
     // Wipe any previously stored credential when refusing to reuse it across a changed endpoint.
@@ -730,7 +740,8 @@ export async function applyCloudSettingsUpdate(
     } else {
       writeStoredConfig({ apiUrl: normalizedApiUrl }, runtime.config.configPath);
     }
-    const envToken = env.QUIETWINNERS_TOKEN?.trim() || null;
+    const envToken =
+      normalizedApiUrlKey === expectedEnvApiUrl ? (env.QUIETWINNERS_TOKEN?.trim() || null) : null;
     const effectiveToken = newToken ?? envToken ?? currentStored.token ?? null;
     runtime.updateCloudCredentials(effectiveToken, normalizedApiUrl);
   }
@@ -808,21 +819,22 @@ export async function applyByokProviderUpdate(
   }
   const typedId = providerId as OfficialByokProviderId;
   const prevEntry = current.byok?.[typedId];
-  const prevBaseUrl = normalizeEndpointForComparison(prevEntry?.baseUrl);
+  const prevBaseUrl = prevEntry?.baseUrl?.trim().replace(/\/+$/, "") || undefined;
+  const prevBaseUrlKey = normalizeEndpointForComparison(prevEntry?.baseUrl);
   const allowLoopback = env.QUIETWINNERS_ALLOW_LOOPBACK_BYOK === "1";
 
   let nextBaseUrl = prevBaseUrl;
   let baseUrlChanged = false;
   if (body.baseUrl === null || (typeof body.baseUrl === "string" && !body.baseUrl.trim())) {
     nextBaseUrl = undefined;
-    baseUrlChanged = prevBaseUrl !== undefined;
+    baseUrlChanged = prevBaseUrlKey !== undefined;
   } else if (typeof body.baseUrl === "string" && body.baseUrl.trim()) {
     const baseCheck = validateByokBaseUrl(typedId, body.baseUrl.trim(), { allowLoopback });
     if (!baseCheck.ok) {
       return { ok: false, status: 400, error: baseCheck.error };
     }
     nextBaseUrl = baseCheck.url;
-    baseUrlChanged = nextBaseUrl !== prevBaseUrl;
+    baseUrlChanged = normalizeEndpointForComparison(baseCheck.url) !== prevBaseUrlKey;
   }
 
   const enabled = typeof body.enabled === "boolean" ? body.enabled : (prevEntry?.enabled ?? true);
@@ -836,13 +848,20 @@ export async function applyByokProviderUpdate(
         enabled: prevEntry.enabled,
         ...(prevBaseUrl ? { baseUrl: prevBaseUrl } : {}),
       };
-      await runtime.providersConfigStore.write({
-        ...current,
-        byok: {
-          ...(current.byok ?? {}),
-          [typedId]: wipedEntry,
-        },
-      });
+      try {
+        await runtime.providersConfigStore.write({
+          ...current,
+          byok: {
+            ...(current.byok ?? {}),
+            [typedId]: wipedEntry,
+          },
+        });
+      } catch (err) {
+        if (err instanceof ProvidersConfigError) {
+          return { ok: false, status: 400, error: err.message };
+        }
+        throw err;
+      }
     }
     return {
       ok: false,

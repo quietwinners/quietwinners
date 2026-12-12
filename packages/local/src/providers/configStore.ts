@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 
 import {
   defaultProvidersConfig,
+  defaultRegistry,
   OFFICIAL_BYOK_PROVIDERS,
   redactProvidersConfig,
   validateProvidersConfig,
@@ -14,6 +15,7 @@ import {
 } from "@quietwinners/core";
 
 import { resolveProvidersConfigPath } from "../config.js";
+import { FREE_PUBLIC_QUESTIONS } from "./freePublicProvider.js";
 import {
   OFFICIAL_BYOK_HOSTNAMES,
   OFFICIAL_BYOK_SUPPORTED_QUESTIONS,
@@ -21,7 +23,6 @@ import {
   validateEndpointUrl,
 } from "./httpHelpers.js";
 
-const BUILTIN_NON_BYOK_PROVIDERS = new Set(["free_public", "quietwinners_cloud"]);
 const OFFICIAL_BYOK_SET = new Set<string>(OFFICIAL_BYOK_PROVIDERS);
 
 function lineAndColumnFromOffset(text: string, offset: number): { line: number; column: number } {
@@ -266,6 +267,7 @@ export class FileProviderConfigStore implements ProviderConfigStore {
     }
 
     if (config.questionOverrides) {
+      const registryQuestions = defaultRegistry().questions;
       const customSet = new Set([
         ...Object.keys(config.custom ?? {}),
         ...(options.allowedCustomProviderIds ?? []),
@@ -282,7 +284,26 @@ export class FileProviderConfigStore implements ProviderConfigStore {
           }
           continue;
         }
-        if (BUILTIN_NON_BYOK_PROVIDERS.has(providerId) || customSet.has(providerId)) {
+        if (providerId === "free_public") {
+          if (!FREE_PUBLIC_QUESTIONS.has(question)) {
+            throw new ProvidersConfigError(
+              this.filePath,
+              `Invalid providers configuration: questionOverrides.${question}: provider "free_public" does not support question "${question}"`,
+            );
+          }
+          continue;
+        }
+        if (providerId === "quietwinners_cloud") {
+          const def = registryQuestions.get(question);
+          if (!def || (def.fetchMode !== "auto_on_confirm" && def.fetchMode !== "on_demand")) {
+            throw new ProvidersConfigError(
+              this.filePath,
+              `Invalid providers configuration: questionOverrides.${question}: provider "quietwinners_cloud" does not support question "${question}"`,
+            );
+          }
+          continue;
+        }
+        if (customSet.has(providerId)) {
           continue;
         }
         throw new ProvidersConfigError(

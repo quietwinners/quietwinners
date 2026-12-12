@@ -632,10 +632,35 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
 
       if (routed.status === "pending") {
         const completedCount = routed.completedResults?.length ?? 0;
-        const checkMsg =
-          completedCount > 0
-            ? `Poll task_id for remaining cloud results; ${completedCount} completed question(s) have already been saved to local site research.`
-            : undefined;
+        const partialFailures = routed.partialFailures ?? [];
+        const hasPartialFailures = partialFailures.length > 0;
+        const msgParts: string[] = [];
+        if (completedCount > 0 || hasPartialFailures) {
+          msgParts.push("Poll task_id for remaining cloud results.");
+        }
+        if (completedCount > 0) {
+          msgParts.push(
+            `${completedCount} completed question(s) have already been saved to local site research.`,
+          );
+        }
+        if (hasPartialFailures) {
+          const failureSummary = partialFailures
+            .map((f) => `${f.questions.join(", ")} (${f.providerId}: ${f.code} - ${f.message})`)
+            .join("; ");
+          msgParts.push(`Other provider group(s) failed: ${failureSummary}`);
+        }
+        const checkMsg = msgParts.length > 0 ? msgParts.join(" ") : undefined;
+        const nextSteps = [nextStep("CHECK_TASK", { task_id: routed.taskId }, checkMsg)];
+        if (partialFailures.some((f) => f.code === "INSUFFICIENT_CREDITS")) {
+          nextSteps.push(nextStep("ADD_CREDITS"));
+        }
+        if (
+          partialFailures.some(
+            (f) => f.code === "AUTH_EXPIRED" || f.code === "AUTH_INVALID" || f.code === "UNCONFIGURED",
+          )
+        ) {
+          nextSteps.push(nextStep("CONNECT_ACCOUNT"));
+        }
         return okOutcome(
           {
             status: "pending",
@@ -648,7 +673,10 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
               ? { progress: { done: completedCount, total: rawQuestions.length } }
               : {}),
           },
-          { next: [nextStep("CHECK_TASK", { task_id: routed.taskId }, checkMsg)] },
+          {
+            ...(hasPartialFailures ? { notices: [notice("PARTIAL_FAILURE")] } : {}),
+            next: nextSteps,
+          },
         );
       }
 
@@ -758,9 +786,10 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
                   if (parsed) normalizedItems.push(parsed);
                 }
                 const targetHost =
-                  typeof resultObj.host === "string" && resultObj.host.trim()
+                  remoteTask.host.trim() ||
+                  (typeof resultObj.host === "string" && resultObj.host.trim()
                     ? resultObj.host.trim()
-                    : remoteTask.host;
+                    : "");
                 if (targetHost && normalizedItems.length > 0) {
                   await persistProviderResultsToSiteResearch({
                     siteResearch,
@@ -992,8 +1021,12 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         }
 
         mergedEntries.sort((a, b) => {
-          const tCmp = String(b.item.created_at ?? "").localeCompare(String(a.item.created_at ?? ""));
-          return tCmp !== 0 ? tCmp : String(b.item.id).localeCompare(String(a.item.id));
+          const aTime = String(a.item.created_at ?? "");
+          const bTime = String(b.item.created_at ?? "");
+          if (bTime !== aTime) return bTime < aTime ? -1 : 1;
+          const aId = String(a.item.id);
+          const bId = String(b.item.id);
+          return bId === aId ? 0 : bId < aId ? -1 : 1;
         });
 
         const pageEntries = mergedEntries.slice(0, limit);
@@ -1002,13 +1035,11 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         // Advance cloud stream position accurately across fetched batches.
         let emittedCloudCount = 0;
         let emittedLocalCount = 0;
-        let lastEmittedLocal: ContractWatchUpdateItem | null = null;
         for (const entry of pageEntries) {
           if (entry.origin === "cloud") {
             emittedCloudCount += 1;
           } else {
             emittedLocalCount += 1;
-            lastEmittedLocal = entry.item;
           }
         }
 
@@ -1043,9 +1074,17 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           }
         }
 
-        const nextLocalWatermark = lastEmittedLocal
-          ? { createdAt: lastEmittedLocal.created_at, lastId: lastEmittedLocal.id }
-          : initialLocalWatermark;
+        const pageTail = pageEntries.length > 0 ? pageEntries[pageEntries.length - 1]!.item : null;
+        let nextLocalWatermark = initialLocalWatermark;
+        if (pageTail) {
+          const tailWm = { createdAt: pageTail.created_at, lastId: pageTail.id };
+          if (
+            !nextLocalWatermark ||
+            isBeforeCursor({ created_at: tailWm.createdAt, id: tailWm.lastId }, nextLocalWatermark)
+          ) {
+            nextLocalWatermark = tailWm;
+          }
+        }
         const hasMoreLocal = uniqueLocalCount > emittedLocalCount;
         const hasMore = !nextCloudDone || hasMoreLocal;
 

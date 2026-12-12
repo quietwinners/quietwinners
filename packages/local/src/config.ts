@@ -127,6 +127,21 @@ export function clearStoredToken(configPath = resolveConfigPath()): boolean {
   return true;
 }
 
+export function normalizeEndpointForComparison(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  try {
+    return new URL(trimmed).href.replace(/\/+$/, "");
+  } catch {
+    return trimmed.replace(/\/+$/, "");
+  }
+}
+
+export function resolveExpectedEnvApiUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const raw = env.QUIETWINNERS_API_URL?.trim() || DEFAULT_REMOTE_API_URL;
+  return normalizeEndpointForComparison(raw) ?? DEFAULT_REMOTE_API_URL;
+}
+
 export function loadLocalConfig(
   options: {
     dbPath?: string;
@@ -143,15 +158,19 @@ export function loadLocalConfig(
   const configPath = options.configPath ?? resolveConfigPath(env);
   const providersConfigPath = resolveProvidersConfigPath(options.providersConfigPath, env);
   const stored = readStoredConfig(configPath);
-  const envToken = env.QUIETWINNERS_TOKEN?.trim() || null;
-  const token =
-    options.token !== undefined ? options.token : (envToken ?? stored.token ?? null);
   const apiUrl = (
     options.apiUrl ??
-    env.QUIETWINNERS_API_URL?.trim() ??
+    (env.QUIETWINNERS_API_URL?.trim() || undefined) ??
     stored.apiUrl ??
     DEFAULT_REMOTE_API_URL
   ).replace(/\/+$/, "");
+  const expectedEnvApiUrl = resolveExpectedEnvApiUrl(env);
+  const envToken =
+    normalizeEndpointForComparison(apiUrl) === expectedEnvApiUrl
+      ? (env.QUIETWINNERS_TOKEN?.trim() || null)
+      : null;
+  const token =
+    options.token !== undefined ? options.token : (envToken ?? stored.token ?? null);
   const viewerOrigin =
     options.viewerOrigin !== undefined
       ? options.viewerOrigin

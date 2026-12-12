@@ -14,10 +14,12 @@ import {
   createLocalRuntime,
   getSqliteUserVersion,
   LATEST_SCHEMA_VERSION,
+  loadLocalConfig,
   runSqliteMigrations,
   SQLITE_MIGRATIONS,
   SqliteSiteResearchStore,
   startLocalHttpServer,
+  writeStoredConfig,
 } from "../dist/index.js";
 import {
   IpRateLimiter,
@@ -2038,5 +2040,372 @@ describe("Security and correctness regressions", () => {
     } finally {
       rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it("blocks ambient QUIETWINNERS_TOKEN from leaking to changed Cloud apiUrl across save, disconnect, and restart, and handles pre-existing BYOK loopback wipe cleanly", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-env-noleak-"));
+    const dbPath = join(tmpDir, "quietwinners.db");
+    const configPath = join(tmpDir, "config.json");
+    const providersPath = join(tmpDir, "providers.json");
+
+    const ambientEnvCred = "env-ambient-cred-do-not-leak";
+    const customCred = "custom-endpoint-cred-explicit";
+    const envWithAmbient = { QUIETWINNERS_TOKEN: ambientEnvCred };
+    const receivedRequests = [];
+
+    const rt = createLocalRuntime({
+      dbPath,
+      configPath,
+      providersConfigPath: providersPath,
+      env: envWithAmbient,
+      remoteFetchImpl: async (url, init) => {
+        receivedRequests.push({
+          url: String(url),
+          auth: init?.headers?.authorization ?? null,
+        });
+        return mcpOkResponse(1, {
+          storage: "hosted",
+          limits: { max_sites: 10, active_sites: 0, cooldown_sites: 0, cooldown_days: 7 },
+          watches: [],
+          watch_items: [],
+          mute_rules: [],
+          monthly_usage: { estimated_monthly_credits: 0, spent_this_month_credits: 0 },
+          preview_cost: null,
+        });
+      },
+    });
+    const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: envWithAmbient });
+
+    try {
+      const customApiUrl = "https://custom.endpoint.example/mcp";
+
+      // 1. Switch to custom apiUrl with an explicit token -> only customCred is sent.
+      const step1 = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ action: "save", apiUrl: customApiUrl, token: customCred }),
+      });
+      assert.equal(step1.status, 200);
+      const step1Body = await step1.json();
+      assert.equal(step1Body.cloud.tokenSource, "config");
+      assert.equal(step1Body.cloud.envTokenNotice, null);
+      assert.ok(receivedRequests.every((r) => r.auth !== `Bearer ${ambientEnvCred}`));
+      receivedRequests.length = 0;
+
+      // 2. Second save on customApiUrl WITHOUT a token must NOT promote ambientEnvCred.
+      const step2 = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ action: "save", apiUrl: customApiUrl }),
+      });
+      assert.equal(step2.status, 200);
+      assert.equal(rt.config.token, customCred);
+      assert.ok(receivedRequests.every((r) => r.auth === `Bearer ${customCred}`));
+      receivedRequests.length = 0;
+
+      // 3. Disconnect while on customApiUrl must NOT fall back to ambientEnvCred.
+      const step3 = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ action: "disconnect" }),
+      });
+      assert.equal(step3.status, 200);
+      const step3Body = await step3.json();
+      assert.equal(rt.remote.isConnected(), false);
+      assert.equal(rt.config.token, null);
+      assert.equal(step3Body.cloud.connected, false);
+      assert.equal(step3Body.cloud.tokenSource, "none");
+      assert.equal(receivedRequests.length, 0);
+
+      // 4. Subsequent save on customApiUrl without a token after disconnect stays disconnected (0 leaks).
+      const step4 = await fetch(`${srv.url}/api/settings/cloud`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ action: "save", apiUrl: customApiUrl }),
+      });
+      assert.equal(step4.status, 200);
+      assert.equal(rt.remote.isConnected(), false);
+      assert.equal(rt.config.token, null);
+      assert.equal(receivedRequests.length, 0);
+
+      // 5. Simulated restart via loadLocalConfig must NEVER bind ambientEnvCred to stored customApiUrl.
+      const restartedNoStoredToken = loadLocalConfig(
+        { configPath, providersConfigPath: providersPath },
+        envWithAmbient,
+      );
+      assert.equal(restartedNoStoredToken.apiUrl, customApiUrl);
+      assert.equal(restartedNoStoredToken.token, null);
+
+      writeStoredConfig({ apiUrl: customApiUrl, token: customCred }, configPath);
+      const restartedWithStoredToken = loadLocalConfig(
+        { configPath, providersConfigPath: providersPath },
+        envWithAmbient,
+      );
+      assert.equal(restartedWithStoredToken.apiUrl, customApiUrl);
+      assert.equal(restartedWithStoredToken.token, customCred);
+
+      // Matching QUIETWINNERS_API_URL still picks up ambientEnvCred.
+      const matchingEnvCfg = loadLocalConfig(
+        { configPath, providersConfigPath: providersPath },
+        { QUIETWINNERS_TOKEN: ambientEnvCred, QUIETWINNERS_API_URL: customApiUrl },
+      );
+      assert.equal(matchingEnvCfg.token, ambientEnvCred);
+
+      // 6. Pre-existing loopback BYOK baseUrl with QUIETWINNERS_ALLOW_LOOPBACK_BYOK unset returns 400 (never 500) on key wipe.
+      writeFileSync(
+        providersPath,
+        `${JSON.stringify(
+          {
+            version: 1,
+            cloud: { enabled: true },
+            byok: {
+              similarweb: {
+                enabled: true,
+                apiKey: "sw-loopback-existing",
+                baseUrl: "http://127.0.0.1:18765",
+              },
+            },
+          },
+          null,
+          2,
+        )}\n`,
+        "utf8",
+      );
+      const wipeLoopbackRes = await fetch(`${srv.url}/api/settings/providers`, {
+        method: "POST",
+        headers: { origin: srv.url, "content-type": "application/json" },
+        body: JSON.stringify({ providerId: "similarweb", baseUrl: null }),
+      });
+      assert.equal(wipeLoopbackRes.status, 400);
+      const wipeBody = await wipeLoopbackRes.json();
+      assert.match(wipeBody.error, /baseUrl|loopback/i);
+    } finally {
+      await srv.close();
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("advances merged watch pagination watermark monotonically across duplicate Cloud+Local IDs and empty-stream edge cases", async () => {
+    const mkCloudItem = (id, createdAt) => ({
+      id,
+      diff_source: "site_diffs",
+      diff_type: "pricing_changed",
+      host: "dup.example",
+      project_ids: [],
+      account_level: true,
+      data_month: null,
+      summary: `Cloud update ${id}`,
+      variant_kind: null,
+      question: "pricing.plans",
+      insight: null,
+      detail: null,
+      archived: false,
+      created_at: createdAt,
+    });
+
+    const createPagedCloudMock = (cloudItems) => {
+      let calls = 0;
+      return {
+        getCalls: () => calls,
+        fetchImpl: async (_url, init) => {
+          calls += 1;
+          const req = JSON.parse(String(init?.body ?? "{}"));
+          assert.equal(req.params.name, "get_watch_updates");
+          const limit = req.params.arguments?.limit ?? 20;
+          const cursor = req.params.arguments?.cursor ?? null;
+          const start = cursor ? Number(String(cursor).replace("cloud_page_", "")) : 0;
+          const slice = cloudItems.slice(start, start + limit);
+          const nextIdx = start + slice.length;
+          return mcpOkResponse(req.id, {
+            storage: "hosted",
+            items: slice,
+            next_cursor: nextIdx < cloudItems.length ? `cloud_page_${nextIdx}` : null,
+          });
+        },
+      };
+    };
+
+    // Case A: 21 cloud items + 2 local items sharing dup_shared_diff_01 on page 1 -> emitted once in strict descending order.
+    const dupId = "dup_shared_diff_01";
+    const cloud21 = [];
+    for (let i = 21; i >= 1; i -= 1) {
+      const id = i === 15 ? dupId : `cloud_dup_${String(i).padStart(2, "0")}`;
+      const ts = `2026-12-11T00:${String(i).padStart(2, "0")}:00.000Z`;
+      cloud21.push(mkCloudItem(id, ts));
+    }
+    const mockA = createPagedCloudMock(cloud21);
+    const rtA = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "tok-dup-page",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      env: {},
+      remoteFetchImpl: mockA.fetchImpl,
+    });
+    try {
+      rtA.siteResearch.recordSiteDiff({
+        id: dupId,
+        host: "dup.example",
+        diffType: "pricing_changed",
+        question: "pricing.plans",
+        dataMonth: "2026-12",
+        summary: "Local duplicate copy",
+        createdAt: "2026-12-11T00:15:00.000Z",
+      });
+      rtA.siteResearch.recordSiteDiff({
+        id: "local_tail_oldest",
+        host: "dup.example",
+        diffType: "pricing_changed",
+        question: "pricing.plans",
+        dataMonth: "2026-12",
+        summary: "Oldest local update",
+        createdAt: "2026-12-10T23:59:00.000Z",
+      });
+
+      const allA = [];
+      let cursorA = null;
+      for (let p = 0; p < 5; p += 1) {
+        const res = await callChecked(rtA.dispatch, "get_watch_updates", {
+          limit: 20,
+          ...(cursorA ? { cursor: cursorA } : {}),
+        });
+        allA.push(...res.items);
+        cursorA = res.next_cursor;
+        if (!cursorA) break;
+      }
+      assert.equal(cursorA, null);
+      assert.equal(allA.length, 22, "Expected 21 cloud + 1 unique local = 22 items");
+      assert.equal(allA.filter((x) => x.id === dupId).length, 1, "Shared ID must be emitted exactly once");
+      assert.equal(new Set(allA.map((x) => x.id)).size, 22);
+      for (let i = 1; i < allA.length; i += 1) {
+        const prev = allA[i - 1];
+        const curr = allA[i];
+        const ordered =
+          prev.created_at > curr.created_at ||
+          (prev.created_at === curr.created_at && prev.id > curr.id);
+        assert.ok(ordered, `Expected strict descending order at index ${i}`);
+      }
+    } finally {
+      rtA.close();
+    }
+
+    // Case B: Empty local (25 cloud + 0 local) paginates cleanly across 2 pages.
+    const cloud25 = Array.from({ length: 25 }, (_, idx) => {
+      const n = 25 - idx;
+      return mkCloudItem(`cloud_only_${String(n).padStart(2, "0")}`, `2026-12-11T01:${String(n).padStart(2, "0")}:00.000Z`);
+    });
+    const mockB = createPagedCloudMock(cloud25);
+    const rtB = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "tok-empty-local",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      env: {},
+      remoteFetchImpl: mockB.fetchImpl,
+    });
+    try {
+      const p1 = await callChecked(rtB.dispatch, "get_watch_updates", { limit: 20 });
+      assert.equal(p1.items.length, 20);
+      assert.ok(p1.next_cursor);
+      const p2 = await callChecked(rtB.dispatch, "get_watch_updates", { limit: 20, cursor: p1.next_cursor });
+      assert.equal(p2.items.length, 5);
+      assert.equal(p2.next_cursor, null);
+      assert.equal(new Set([...p1.items, ...p2.items].map((i) => i.id)).size, 25);
+    } finally {
+      rtB.close();
+    }
+
+    // Case C: Empty cloud (0 cloud + 25 local) paginates cleanly without re-querying exhausted cloud stream.
+    const mockC = createPagedCloudMock([]);
+    const rtC = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "tok-empty-cloud",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      env: {},
+      remoteFetchImpl: mockC.fetchImpl,
+    });
+    try {
+      for (let n = 1; n <= 25; n += 1) {
+        rtC.siteResearch.recordSiteDiff({
+          id: `local_only_${String(n).padStart(2, "0")}`,
+          host: "localonly.example",
+          diffType: "pricing_changed",
+          question: "pricing.plans",
+          dataMonth: "2026-12",
+          summary: `Local only #${n}`,
+          createdAt: `2026-12-11T02:${String(n).padStart(2, "0")}:00.000Z`,
+        });
+      }
+      const p1 = await callChecked(rtC.dispatch, "get_watch_updates", { limit: 20 });
+      assert.equal(p1.items.length, 20);
+      assert.ok(p1.next_cursor);
+      const callsAfterP1 = mockC.getCalls();
+      const p2 = await callChecked(rtC.dispatch, "get_watch_updates", { limit: 20, cursor: p1.next_cursor });
+      assert.equal(p2.items.length, 5);
+      assert.equal(p2.next_cursor, null);
+      assert.equal(mockC.getCalls(), callsAfterP1, "Exhausted cloud stream must not be re-queried on page 2");
+      assert.equal(new Set([...p1.items, ...p2.items].map((i) => i.id)).size, 25);
+    } finally {
+      rtC.close();
+    }
+  });
+
+  it("resists leftmost X-Forwarded-For spoofing under wildcard trusted proxy IPs and fails closed on invalid proxy allowlists", () => {
+    // 1. Wildcard "*" trusts any peer TCP IP, yet NEVER strips public forwarded hops (no leftmost spoofing).
+    const wildcardCfg = parseTrustedProxyConfig(
+      { trustedProxyHeader: "x-forwarded-for", trustedProxyIps: ["*"] },
+      {},
+    );
+    assert.ok(wildcardCfg);
+    assert.equal(
+      resolveClientIp(
+        {
+          headers: { "x-forwarded-for": "198.51.100.99, 203.0.113.10" },
+          socket: { remoteAddress: "198.51.100.5" },
+        },
+        wildcardCfg,
+      ),
+      "203.0.113.10",
+    );
+    assert.equal(
+      resolveClientIp(
+        {
+          headers: { "x-forwarded-for": "198.51.100.99, 203.0.113.10, 10.0.0.5" },
+          socket: { remoteAddress: "198.51.100.5" },
+        },
+        wildcardCfg,
+      ),
+      "203.0.113.10",
+    );
+
+    // 2. Explicit allowlist containing only invalid entries (e.g. CIDR notation) fails closed (trusts NO peer).
+    const invalidAllowlistCfg = parseTrustedProxyConfig(
+      {},
+      {
+        QUIETWINNERS_TRUSTED_PROXY_HEADER: "x-forwarded-for",
+        QUIETWINNERS_TRUSTED_PROXY_IPS: "10.0.0.1/32",
+      },
+    );
+    assert.ok(invalidAllowlistCfg);
+    assert.equal(invalidAllowlistCfg.trustedIps?.size, 0);
+    assert.equal(
+      resolveClientIp(
+        {
+          headers: { "x-forwarded-for": "203.0.113.10" },
+          socket: { remoteAddress: "127.0.0.1" },
+        },
+        invalidAllowlistCfg,
+      ),
+      "127.0.0.1",
+    );
+    assert.equal(
+      resolveClientIp(
+        {
+          headers: { "x-forwarded-for": "203.0.113.10" },
+          socket: { remoteAddress: "10.0.0.1" },
+        },
+        invalidAllowlistCfg,
+      ),
+      "10.0.0.1",
+    );
   });
 });
