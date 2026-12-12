@@ -1991,14 +1991,60 @@ function sanitizeRemotePrivateSummary(raw: unknown): Record<string, unknown> | n
   };
 }
 
+function compareIsoDesc(a: string, b: string): number {
+  const ta = Date.parse(a);
+  const tb = Date.parse(b);
+  if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) {
+    return tb - ta;
+  }
+  if (b !== a) return b < a ? -1 : 1;
+  return 0;
+}
+
 function comparePrivateItemsDesc(
   a: { updated_at: string; private_playbook_id: string },
   b: { updated_at: string; private_playbook_id: string },
 ): number {
-  if (b.updated_at !== a.updated_at) {
-    return b.updated_at < a.updated_at ? -1 : 1;
-  }
+  const timeCmp = compareIsoDesc(a.updated_at, b.updated_at);
+  if (timeCmp !== 0) return timeCmp;
   return a.private_playbook_id.localeCompare(b.private_playbook_id);
+}
+
+function extractMcpNextSteps(raw: unknown): McpNextStep[] {
+  if (!Array.isArray(raw)) return [];
+  const out: McpNextStep[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const obj = entry as Record<string, unknown>;
+    if (typeof obj.hint !== "string" || !obj.hint.trim()) continue;
+    if (typeof obj.message !== "string") continue;
+    out.push({
+      hint: obj.hint,
+      tool: typeof obj.tool === "string" ? obj.tool : null,
+      message: obj.message,
+      ...(obj.args && typeof obj.args === "object" && !Array.isArray(obj.args)
+        ? { args: obj.args as Record<string, unknown> }
+        : {}),
+    });
+  }
+  return out;
+}
+
+function extractMcpNotices(raw: unknown): McpNotice[] {
+  if (!Array.isArray(raw)) return [];
+  const out: McpNotice[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const obj = entry as Record<string, unknown>;
+    if (typeof obj.code !== "string" || !obj.code.trim()) continue;
+    if (typeof obj.message !== "string") continue;
+    out.push({
+      code: obj.code,
+      message: obj.message,
+      ...(typeof obj.path === "string" ? { path: obj.path } : {}),
+    });
+  }
+  return out;
 }
 
 interface MergedPrivatePlaybookCursor {
@@ -2132,7 +2178,25 @@ async function handleSearchPlaybooks(
     mergedPrivate.sort(comparePrivateItemsDesc);
     const boundedPrivate = mergedPrivate.slice(0, Math.max(1, limit));
 
-    const next = [...(remoteOutcome.next ?? [])];
+    const {
+      next: rawRemoteNext,
+      notices: rawRemoteNotices,
+      versions: _rawRemoteVersions,
+      ...cleanRemoteValue
+    } = remoteOutcome.value;
+
+    const rawNextCandidates = [
+      ...(remoteOutcome.next ?? []),
+      ...extractMcpNextSteps(rawRemoteNext),
+    ];
+    const seenNext = new Set<string>();
+    const next: McpNextStep[] = [];
+    for (const step of rawNextCandidates) {
+      const key = `${step.hint}|${JSON.stringify(step.args ?? null)}`;
+      if (seenNext.has(key)) continue;
+      seenNext.add(key);
+      next.push(step);
+    }
     if (
       boundedPrivate.length > 0 &&
       !next.some((step) => step.hint === "INSPECT_PRIVATE_PLAYBOOKS")
@@ -2144,13 +2208,26 @@ async function handleSearchPlaybooks(
       );
     }
 
+    const rawNoticeCandidates = [
+      ...(remoteOutcome.notices ?? []),
+      ...extractMcpNotices(rawRemoteNotices),
+    ];
+    const seenNotices = new Set<string>();
+    const notices: McpNotice[] = [];
+    for (const entry of rawNoticeCandidates) {
+      const key = `${entry.code}|${entry.path ?? ""}|${entry.message}`;
+      if (seenNotices.has(key)) continue;
+      seenNotices.add(key);
+      notices.push(entry);
+    }
+
     return okOutcome(
       {
-        ...remoteOutcome.value,
+        ...cleanRemoteValue,
         private_playbooks: boundedPrivate,
       },
       {
-        ...(remoteOutcome.notices?.length ? { notices: remoteOutcome.notices } : {}),
+        ...(notices.length ? { notices } : {}),
         ...(next.length ? { next } : {}),
       },
     );
@@ -2407,8 +2484,15 @@ async function handleGetMyPlaybooks(
       nextCursor: string | null;
     }
 
+    interface CloudPoolEntry {
+      item: Record<string, unknown>;
+      batchIdx: number;
+      rawIdx: number;
+    }
+
     const cloudBatches: CloudBatch[] = [];
-    const cloudPool: Array<Record<string, unknown>> = [];
+    const cloudPool: CloudPoolEntry[] = [];
+    const cloudSeenIds = new Set<string>();
     let cloudHasMoreAfterBatches = false;
     let remoteLimits: unknown = undefined;
 
@@ -2438,6 +2522,7 @@ async function handleGetMyPlaybooks(
             ? hostedRes.value.next_cursor
             : null;
 
+        const batchIdx = cloudBatches.length;
         cloudBatches.push({
           requestCursor: curCloudCursor,
           requestLimit: curLimit,
@@ -2446,9 +2531,13 @@ async function handleGetMyPlaybooks(
           nextCursor: nextHostedCursor,
         });
 
-        for (const rawItem of rawHosted.slice(curSkip)) {
-          const clean = sanitizeRemotePrivateSummary(rawItem);
-          if (clean) cloudPool.push(clean);
+        for (let rawIdx = curSkip; rawIdx < rawHosted.length; rawIdx += 1) {
+          const clean = sanitizeRemotePrivateSummary(rawHosted[rawIdx]);
+          if (!clean) continue;
+          const id = String(clean.private_playbook_id);
+          if (cloudSeenIds.has(id)) continue;
+          cloudSeenIds.add(id);
+          cloudPool.push({ item: clean, batchIdx, rawIdx });
         }
 
         const canAdvance =
@@ -2486,43 +2575,73 @@ async function handleGetMyPlaybooks(
       );
     const localRemaining = localAll.slice(localOffset);
 
-    const seen = new Set<string>();
-    const merged: Array<{ item: Record<string, unknown>; origin: "cloud" | "local" }> = [];
+    // 2-pointer merge preserving exact cloud stream order (without re-sorting cloud rows among
+    // themselves) against sorted local rows.
+    const emittedIds = new Set<string>();
+    const page: Array<Record<string, unknown>> = [];
+    let ci = 0;
+    let li = 0;
 
-    for (const item of cloudPool) {
-      const id = String(item.private_playbook_id);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      merged.push({ item, origin: "cloud" });
+    while (page.length < limit && (ci < cloudPool.length || li < localRemaining.length)) {
+      while (
+        ci < cloudPool.length &&
+        emittedIds.has(String(cloudPool[ci]!.item.private_playbook_id))
+      ) {
+        ci += 1;
+      }
+      while (
+        li < localRemaining.length &&
+        emittedIds.has(String(localRemaining[li]!.private_playbook_id))
+      ) {
+        li += 1;
+      }
+      if (ci >= cloudPool.length && li >= localRemaining.length) break;
+
+      let takeCloud: boolean;
+      if (ci >= cloudPool.length) {
+        takeCloud = false;
+      } else if (li >= localRemaining.length) {
+        takeCloud = true;
+      } else {
+        const cItem = cloudPool[ci]!.item;
+        const lItem = localRemaining[li]!;
+        const cmp = comparePrivateItemsDesc(
+          {
+            updated_at: String(cItem.updated_at),
+            private_playbook_id: String(cItem.private_playbook_id),
+          },
+          {
+            updated_at: String(lItem.updated_at),
+            private_playbook_id: String(lItem.private_playbook_id),
+          },
+        );
+        takeCloud = cmp <= 0;
+      }
+
+      if (takeCloud) {
+        const entry = cloudPool[ci]!;
+        ci += 1;
+        emittedIds.add(String(entry.item.private_playbook_id));
+        page.push(entry.item);
+      } else {
+        const item = localRemaining[li]!;
+        li += 1;
+        emittedIds.add(String(item.private_playbook_id));
+        page.push(item);
+      }
     }
-    for (const item of localRemaining) {
-      const id = String(item.private_playbook_id);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      merged.push({ item, origin: "local" });
+
+    while (
+      ci < cloudPool.length &&
+      emittedIds.has(String(cloudPool[ci]!.item.private_playbook_id))
+    ) {
+      ci += 1;
     }
-
-    merged.sort((a, b) =>
-      comparePrivateItemsDesc(
-        {
-          updated_at: String(a.item.updated_at),
-          private_playbook_id: String(a.item.private_playbook_id),
-        },
-        {
-          updated_at: String(b.item.updated_at),
-          private_playbook_id: String(b.item.private_playbook_id),
-        },
-      ),
-    );
-
-    const pageEntries = merged.slice(0, limit);
-    const page = pageEntries.map((e) => e.item);
-
-    let emittedCloud = 0;
-    let emittedLocal = 0;
-    for (const entry of pageEntries) {
-      if (entry.origin === "cloud") emittedCloud += 1;
-      else emittedLocal += 1;
+    while (
+      li < localRemaining.length &&
+      emittedIds.has(String(localRemaining[li]!.private_playbook_id))
+    ) {
+      li += 1;
     }
 
     let nextCloudDone = initialCloudDone;
@@ -2531,32 +2650,24 @@ async function handleGetMyPlaybooks(
     let nextCloudLimit = limit;
 
     if (!initialCloudDone) {
-      let remaining = emittedCloud;
-      let foundUnexhausted = false;
-      for (const batch of cloudBatches) {
-        const avail = Math.max(0, batch.rawCount - batch.startSkip);
-        if (remaining < avail) {
-          nextCloudCursor = batch.requestCursor;
-          nextCloudSkip = batch.startSkip + remaining;
-          nextCloudLimit = batch.requestLimit;
-          nextCloudDone = false;
-          foundUnexhausted = true;
-          break;
-        }
-        remaining -= avail;
-      }
-      if (!foundUnexhausted) {
-        if (cloudHasMoreAfterBatches && cloudBatches.length > 0) {
-          nextCloudCursor = cloudBatches[cloudBatches.length - 1]!.nextCursor;
-          nextCloudSkip = 0;
-          nextCloudDone = false;
-        } else {
-          nextCloudDone = true;
-        }
+      if (ci < cloudPool.length) {
+        const nextEntry = cloudPool[ci]!;
+        const batch = cloudBatches[nextEntry.batchIdx]!;
+        nextCloudCursor = batch.requestCursor;
+        nextCloudSkip = nextEntry.rawIdx;
+        nextCloudLimit = batch.requestLimit;
+        nextCloudDone = false;
+      } else if (cloudHasMoreAfterBatches && cloudBatches.length > 0) {
+        nextCloudCursor = cloudBatches[cloudBatches.length - 1]!.nextCursor;
+        nextCloudSkip = 0;
+        nextCloudLimit = limit;
+        nextCloudDone = false;
+      } else {
+        nextCloudDone = true;
       }
     }
 
-    const nextLocalOffset = localOffset + emittedLocal;
+    const nextLocalOffset = localOffset + li;
     const hasMoreLocal = nextLocalOffset < localAll.length;
     const hasMore = !nextCloudDone || hasMoreLocal;
 

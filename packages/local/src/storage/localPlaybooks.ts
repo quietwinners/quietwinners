@@ -255,10 +255,11 @@ function parseLocalRecord(
   const archived = boolField(meta, "archived", false);
   const importKey = stringField(meta, "import_key");
   const rawUpdatedAt = stringField(meta, "updated_at");
-  const updatedAt =
-    rawUpdatedAt && ISO_DATETIME_RE.test(rawUpdatedAt) && !Number.isNaN(Date.parse(rawUpdatedAt))
-      ? rawUpdatedAt
-      : mtimeIso;
+  const parsedUpdatedMs =
+    rawUpdatedAt && ISO_DATETIME_RE.test(rawUpdatedAt) ? Date.parse(rawUpdatedAt) : Number.NaN;
+  const updatedAt = Number.isFinite(parsedUpdatedMs)
+    ? new Date(parsedUpdatedMs).toISOString()
+    : mtimeIso;
 
   const growthEngine = stringField(meta, "growth_engine");
   const stages = listField(meta, "stages").filter((s): s is ProjectStage =>
@@ -404,6 +405,56 @@ function toPrivateDetail(
   };
 }
 
+function revisionMatchesRecord(
+  rev: StoredPrivatePlaybookRevision,
+  record: ParsedLocalRecord,
+): boolean {
+  return (
+    rev.version === record.baseVersion &&
+    rev.title === record.title &&
+    rev.summary === record.summary &&
+    rev.bodyMarkdown === record.bodyMarkdown &&
+    rev.tags.length === record.tags.length &&
+    rev.tags.every((tag, idx) => tag === record.tags[idx])
+  );
+}
+
+function isCanonicalBasenameId(record: ParsedLocalRecord): boolean {
+  return (
+    record.privatePlaybookId === record.basenameId ||
+    record.privatePlaybookId === `${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${record.basenameId}`
+  );
+}
+
+function allocateUniqueFallbackPrivateId(basenameId: string, claimedIds: ReadonlySet<string>): string | null {
+  const baseCandidate = isSafeLocalPrivatePlaybookId(basenameId)
+    ? basenameId
+    : `${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${basenameId}`;
+  if (isSafeLocalPrivatePlaybookId(baseCandidate) && !claimedIds.has(baseCandidate)) {
+    return baseCandidate;
+  }
+  const stem = baseCandidate.startsWith(LOCAL_PRIVATE_PLAYBOOK_PREFIX)
+    ? baseCandidate.slice(LOCAL_PRIVATE_PLAYBOOK_PREFIX.length)
+    : basenameId;
+  for (let suffix = 2; suffix <= 500; suffix += 1) {
+    const candidate = `${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${stem.slice(0, 60)}-${suffix}`;
+    if (isSafeLocalPrivatePlaybookId(candidate) && !claimedIds.has(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function compareIsoDesc(a: string, b: string): number {
+  const ta = Date.parse(a);
+  const tb = Date.parse(b);
+  if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) {
+    return tb - ta;
+  }
+  if (b !== a) return b < a ? -1 : 1;
+  return 0;
+}
+
 function isValidRevision(raw: unknown): raw is StoredPrivatePlaybookRevision {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
   const obj = raw as Record<string, unknown>;
@@ -515,13 +566,13 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const rootReal = this.resolveRootReal();
     if (!rootReal) return [];
 
-    const entries = readdirSync(this.playbooksDir, { withFileTypes: true }).sort((a, b) =>
+    const entries = readdirSync(rootReal, { withFileTypes: true }).sort((a, b) =>
       a.name.localeCompare(b.name),
     );
-    const out: ParsedLocalRecord[] = [];
+    const parsedRecords: ParsedLocalRecord[] = [];
     const seenBasenames = new Set<string>();
     for (const entry of entries) {
-      if (out.length >= MAX_PLAYBOOK_FILES) break;
+      if (parsedRecords.length >= MAX_PLAYBOOK_FILES) break;
       if (entry.name.startsWith(".")) continue;
       const rawExt = extname(entry.name);
       const ext = rawExt.toLowerCase();
@@ -529,20 +580,58 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       const id = basename(entry.name, rawExt);
       if (!isSafeLocalId(id) || seenBasenames.has(id)) continue;
 
-      const fullPath = join(this.playbooksDir, entry.name);
+      const fullPath = join(rootReal, entry.name);
       try {
+        const entryLstat = lstatSync(fullPath);
+        if (entryLstat.isSymbolicLink() || !entryLstat.isFile() || entryLstat.size > MAX_FILE_BYTES) {
+          continue;
+        }
         const real = realpathSync(fullPath);
         if (!isInsideRoot(rootReal, real)) continue;
-        const stat = lstatSync(real);
-        if (!stat.isFile() || stat.size > MAX_FILE_BYTES) continue;
         const raw = readFileSync(real, "utf8");
-        const parsed = parseLocalRecord(id, entry.name, ext, real, stat.mtime.toISOString(), raw);
+        const parsed = parseLocalRecord(
+          id,
+          entry.name,
+          ext,
+          real,
+          entryLstat.mtime.toISOString(),
+          raw,
+        );
         if (!parsed) continue;
         seenBasenames.add(id);
-        out.push(parsed);
+        parsedRecords.push(parsed);
       } catch {
         // Ignore unreadable entries.
       }
+    }
+
+    // Deduplicate privatePlaybookId deterministically: canonical basename matches win first;
+    // any duplicate frontmatter ID falls back to a unique basename-derived ID.
+    const claimedIds = new Set<string>();
+    const assigned = new Set<ParsedLocalRecord>();
+
+    for (const record of parsedRecords) {
+      if (isCanonicalBasenameId(record) && !claimedIds.has(record.privatePlaybookId)) {
+        claimedIds.add(record.privatePlaybookId);
+        assigned.add(record);
+      }
+    }
+
+    const out: ParsedLocalRecord[] = [];
+    for (const record of parsedRecords) {
+      if (assigned.has(record)) {
+        out.push(record);
+        continue;
+      }
+      if (!claimedIds.has(record.privatePlaybookId)) {
+        claimedIds.add(record.privatePlaybookId);
+        out.push(record);
+        continue;
+      }
+      const fallbackId = allocateUniqueFallbackPrivateId(record.basenameId, claimedIds);
+      if (!fallbackId) continue;
+      claimedIds.add(fallbackId);
+      out.push({ ...record, privatePlaybookId: fallbackId });
     }
     return out;
   }
@@ -611,7 +700,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const rootReal = this.resolveRootReal();
     if (!rootReal) return null;
 
-    const entries = readdirSync(this.playbooksDir, { withFileTypes: true });
+    const entries = readdirSync(rootReal, { withFileTypes: true });
     const matches: Array<{ name: string; ext: string; priority: number }> = [];
     for (const entry of entries) {
       if (entry.name.startsWith(".")) continue;
@@ -625,18 +714,20 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     matches.sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name));
 
     for (const match of matches) {
-      const candidate = join(this.playbooksDir, match.name);
+      const candidate = join(rootReal, match.name);
       try {
+        const entryLstat = lstatSync(candidate);
+        if (entryLstat.isSymbolicLink() || !entryLstat.isFile() || entryLstat.size > MAX_FILE_BYTES) {
+          continue;
+        }
         const real = realpathSync(candidate);
         if (!isInsideRoot(rootReal, real)) continue;
-        const stat = lstatSync(real);
-        if (!stat.isFile() || stat.size > MAX_FILE_BYTES) continue;
         const parsed = parseLocalRecord(
           playbookId,
           match.name,
           match.ext,
           real,
-          stat.mtime.toISOString(),
+          entryLstat.mtime.toISOString(),
           readFileSync(real, "utf8"),
         );
         if (parsed) return toLegacyDetail(parsed);
@@ -663,7 +754,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     });
 
     filtered.sort((a, b) => {
-      if (b.updatedAt !== a.updatedAt) return b.updatedAt < a.updatedAt ? -1 : 1;
+      const timeCmp = compareIsoDesc(a.updatedAt, b.updatedAt);
+      if (timeCmp !== 0) return timeCmp;
       return a.privatePlaybookId.localeCompare(b.privatePlaybookId);
     });
 
@@ -683,18 +775,29 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     }
 
     let revisions = this.readRevisions(rootReal, record.privatePlaybookId);
-    if (revisions.length === 0) {
-      revisions = [
-        {
-          version: record.baseVersion,
-          title: record.title,
-          tags: [...record.tags],
-          summary: record.summary,
-          bodyMarkdown: record.bodyMarkdown,
-          source: "local_file",
-          createdAt: record.updatedAt,
-        },
-      ];
+    const latestStoredRev = revisions.length > 0 ? revisions[revisions.length - 1]! : null;
+    if (!latestStoredRev || !revisionMatchesRecord(latestStoredRev, record)) {
+      const diskSnapshot: StoredPrivatePlaybookRevision = {
+        version: record.baseVersion,
+        title: record.title,
+        tags: [...record.tags],
+        summary: record.summary,
+        bodyMarkdown: record.bodyMarkdown,
+        source: "local_file",
+        createdAt: record.updatedAt,
+      };
+      const existingIdx = revisions.findIndex((r) => r.version === record.baseVersion);
+      if (existingIdx >= 0) {
+        revisions = [
+          ...revisions.slice(0, existingIdx),
+          diskSnapshot,
+          ...revisions.slice(existingIdx + 1),
+        ];
+      } else {
+        revisions = [...revisions, diskSnapshot]
+          .sort((a, b) => a.version - b.version)
+          .slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
+      }
     }
     const newestFirst = [...revisions].sort((a, b) => b.version - a.version);
     return toPrivateDetail(record, newestFirst);
@@ -727,7 +830,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           expectedBaseVersion: existingByImport.baseVersion,
           title: input.title,
           tags: input.tags,
-          summary: input.summary,
+          summary: input.summary ?? derivePrivatePlaybookSummary(input.title, input.bodyMarkdown),
           bodyMarkdown: input.bodyMarkdown,
           archived: false,
           source: input.source,
@@ -848,18 +951,29 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     }
 
     let revisions = this.readRevisions(rootReal, record.privatePlaybookId);
-    if (revisions.length === 0) {
-      revisions = [
-        {
-          version: record.baseVersion,
-          title: record.title,
-          tags: [...record.tags],
-          summary: record.summary,
-          bodyMarkdown: record.bodyMarkdown,
-          source: "local_file",
-          createdAt: record.updatedAt,
-        },
-      ];
+    const latestStoredRev = revisions.length > 0 ? revisions[revisions.length - 1]! : null;
+    if (!latestStoredRev || !revisionMatchesRecord(latestStoredRev, record)) {
+      const diskSnapshot: StoredPrivatePlaybookRevision = {
+        version: record.baseVersion,
+        title: record.title,
+        tags: [...record.tags],
+        summary: record.summary,
+        bodyMarkdown: record.bodyMarkdown,
+        source: "local_file",
+        createdAt: record.updatedAt,
+      };
+      const existingIdx = revisions.findIndex((r) => r.version === record.baseVersion);
+      if (existingIdx >= 0) {
+        revisions = [
+          ...revisions.slice(0, existingIdx),
+          diskSnapshot,
+          ...revisions.slice(existingIdx + 1),
+        ];
+      } else {
+        revisions = [...revisions, diskSnapshot]
+          .sort((a, b) => a.version - b.version)
+          .slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
+      }
     }
 
     if (input.rollbackToVersion !== undefined) {

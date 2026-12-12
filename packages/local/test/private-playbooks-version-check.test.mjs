@@ -1169,3 +1169,477 @@ describe("Non-blocking contract version update notice", () => {
     assert.equal(probeNotices[0].latestVersion, "1.8.0");
   });
 });
+
+describe("Hybrid pagination, local symlink dedup, search envelope merging, and edge cases", () => {
+  it("paginates equal-timestamp id DESC cloud batches, malformed/duplicate remote items, and mixed ISO timezones without drops, dupes, or loops", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-regress-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    // Local files with non-UTC offset and fractional timestamp.
+    // 12:30:00+02:00 === 10:30:00.000Z (newer than 10:00:00Z cloud items)
+    // 04:30:00-05:00 === 09:30:00.000Z (older than 10:00:00Z cloud items)
+    writeFileSync(
+      join(playbooksDir, "tz-newer.md"),
+      `---
+private_playbook_id: local_pb_tz-newer
+title: "Offset Newer Playbook"
+summary: "Newer in UTC despite +02:00 offset."
+tags: ["tz"]
+base_version: 1
+archived: false
+updated_at: "2026-12-12T12:30:00+02:00"
+---
+
+Newer UTC body.
+`,
+      "utf8",
+    );
+    writeFileSync(
+      join(playbooksDir, "tz-older.md"),
+      `---
+private_playbook_id: local_pb_tz-older
+title: "Offset Older Playbook"
+summary: "Older in UTC with -05:00 offset."
+tags: ["tz"]
+base_version: 1
+archived: false
+updated_at: "2026-12-12T04:30:00.500-05:00"
+---
+
+Older UTC body.
+`,
+      "utf8",
+    );
+
+    // Cloud batches with equal timestamps ordered id DESC (uuid_9, uuid_5, uuid_2)
+    // plus malformed entries and a duplicate entry to verify sanitizer skipping never loops.
+    const batch0 = [
+      { broken: true },
+      {
+        private_playbook_id: "01950000-0000-7000-8000-000000000009",
+        storage: "hosted",
+        title: "Cloud Equal 9",
+        tags: ["eq"],
+        summary: "Cloud equal ts 9.",
+        base_version: 1,
+        archived: false,
+        updated_at: "2026-12-12T10:00:00.000Z",
+      },
+      {
+        private_playbook_id: "01950000-0000-7000-8000-000000000009",
+        storage: "hosted",
+        title: "Cloud Equal 9 Duplicate",
+        tags: ["eq"],
+        summary: "Duplicate should be skipped.",
+        base_version: 1,
+        archived: false,
+        updated_at: "2026-12-12T10:00:00.000Z",
+      },
+      {
+        private_playbook_id: "01950000-0000-7000-8000-000000000005",
+        storage: "hosted",
+        title: "Cloud Equal 5",
+        tags: ["eq"],
+        summary: "Cloud equal ts 5.",
+        base_version: 1,
+        archived: false,
+        updated_at: "2026-12-12T10:00:00Z",
+      },
+    ];
+    const batch1 = [
+      { not_valid: 123 },
+      {
+        private_playbook_id: "01950000-0000-7000-8000-000000000002",
+        storage: "hosted",
+        title: "Cloud Equal 2",
+        tags: ["eq"],
+        summary: "Cloud equal ts 2.",
+        base_version: 1,
+        archived: false,
+        updated_at: "2026-12-12T10:00:00+00:00",
+      },
+      null,
+    ];
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: "qwpat_regress_token",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      remoteFetchImpl: async (_url, init) => {
+        const rpc = JSON.parse(String(init?.body ?? "{}"));
+        const args = rpc.params?.arguments ?? {};
+        const isPage2 = args.cursor === "batch_1";
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: rpc.id,
+            result: {
+              structuredContent: {
+                storage: "hosted",
+                playbooks: isPage2 ? batch1 : batch0,
+                playbook: null,
+                next_cursor: isPage2 ? null : "batch_1",
+                versions: { registry: "1.5.0", interface: "1.5.0" },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+    const seq = { n: 0 };
+
+    try {
+      const seen = [];
+      let cursor = undefined;
+      let pageCount = 0;
+      while (pageCount < 10) {
+        pageCount += 1;
+        const res = await callChecked(
+          rt.dispatch,
+          "get_my_playbooks",
+          { limit: 2, ...(cursor ? { cursor } : {}) },
+          seq,
+        );
+        seen.push(...res.playbooks);
+        if (!res.next_cursor) break;
+        cursor = res.next_cursor;
+      }
+      assert.ok(pageCount <= 4, `Pagination must terminate promptly, took ${pageCount} pages`);
+      assert.deepEqual(
+        seen.map((p) => p.private_playbook_id),
+        [
+          "local_pb_tz-newer",
+          "01950000-0000-7000-8000-000000000009",
+          "01950000-0000-7000-8000-000000000005",
+          "01950000-0000-7000-8000-000000000002",
+          "local_pb_tz-older",
+        ],
+      );
+      // Local timestamps are normalized to canonical UTC ISO strings.
+      assert.equal(seen[0].updated_at, "2026-12-12T10:30:00.000Z");
+      assert.equal(seen[4].updated_at, "2026-12-12T09:30:00.500Z");
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores in-directory child symlinks and deduplicates copied frontmatter private_playbook_id cleanly", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-symlink-dedup-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    writeFileSync(
+      join(playbooksDir, "seo-guide.md"),
+      `---
+private_playbook_id: local_pb_seo-guide
+title: "Canonical SEO Guide"
+summary: "Original file."
+tags: ["seo"]
+base_version: 1
+archived: false
+updated_at: "2026-12-12T10:00:00.000Z"
+---
+
+Original SEO body.
+`,
+      "utf8",
+    );
+
+    // 1. Lexicographically earlier in-directory symlink pointing at seo-guide.md must be ignored.
+    symlinkSync(join(playbooksDir, "seo-guide.md"), join(playbooksDir, "a-symlink-shadow.md"));
+
+    // 2. Lexicographically earlier copied regular file claiming the same frontmatter private_playbook_id.
+    writeFileSync(
+      join(playbooksDir, "aaa-copy.md"),
+      `---
+private_playbook_id: local_pb_seo-guide
+title: "Copied SEO Guide"
+summary: "Copied file with duplicate frontmatter id."
+tags: ["seo"]
+base_version: 1
+archived: false
+updated_at: "2026-12-12T10:01:00.000Z"
+---
+
+Copied SEO body.
+`,
+      "utf8",
+    );
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date("2026-12-12T10:10:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      const listed = await callChecked(rt.dispatch, "get_my_playbooks", {}, seq);
+      const ids = listed.playbooks.map((p) => p.private_playbook_id).sort();
+      assert.deepEqual(ids, ["local_pb_aaa-copy", "local_pb_seo-guide"]);
+      const canonical = listed.playbooks.find((p) => p.private_playbook_id === "local_pb_seo-guide");
+      const copy = listed.playbooks.find((p) => p.private_playbook_id === "local_pb_aaa-copy");
+      assert.equal(canonical.location, "seo-guide.md");
+      assert.equal(copy.location, "aaa-copy.md");
+
+      // In-directory symlink must also be ignored by get_playbook.
+      await callExpectError(
+        rt.dispatch,
+        "get_playbook",
+        { playbook_id: "a-symlink-shadow" },
+        "SERVICE_UNAVAILABLE",
+        seq,
+      );
+
+      // Updating local_pb_seo-guide writes to canonical seo-guide.md (never blocked by symlink or shadowed by copy).
+      const updated = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: "local_pb_seo-guide",
+          base_version: 1,
+          body_markdown: "Updated canonical SEO body.",
+        },
+        seq,
+      );
+      assert.equal(updated.base_version, 2);
+      assert.match(readFileSync(join(playbooksDir, "seo-guide.md"), "utf8"), /Updated canonical SEO body/);
+      assert.match(readFileSync(join(playbooksDir, "aaa-copy.md"), "utf8"), /Copied SEO body/);
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves remote next hints and notices in hybrid search_playbooks(include_private: true)", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-envelope-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+    writeFileSync(
+      join(playbooksDir, "local-seo.md"),
+      `---
+private_playbook_id: local_pb_local-seo
+title: "Local SEO Playbook"
+summary: "Local SEO notes."
+tags: ["seo"]
+base_version: 1
+archived: false
+updated_at: "2026-12-12T10:00:00.000Z"
+---
+
+Local body.
+`,
+      "utf8",
+    );
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: "qwpat_envelope_test",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      remoteFetchImpl: async (_url, init) => {
+        const rpc = JSON.parse(String(init?.body ?? "{}"));
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: rpc.id,
+            result: {
+              structuredContent: {
+                as_of_month: "2026-11",
+                source: "hosted",
+                playbooks: [
+                  {
+                    playbook_id: "pb_public_seo",
+                    title: "Public SEO",
+                    summary: "Public SEO playbook.",
+                    requires_membership: false,
+                  },
+                ],
+                private_playbooks: [],
+                notices: [
+                  {
+                    code: "CACHED_RESULT",
+                    message: "Returned cached result.",
+                  },
+                ],
+                next: [
+                  {
+                    hint: "READ_PLAYBOOK",
+                    tool: "get_playbook",
+                    message: "Call get_playbook to read the full guide.",
+                    args: { playbook_id: "pb_public_seo" },
+                  },
+                ],
+                versions: { registry: "1.5.0", interface: "1.5.0" },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+    const seq = { n: 0 };
+
+    try {
+      const res = await callChecked(
+        rt.dispatch,
+        "search_playbooks",
+        { query: "SEO", include_private: true },
+        seq,
+      );
+      assert.equal(res.private_playbooks.length, 1);
+      assert.ok(
+        Array.isArray(res.notices) && res.notices.some((n) => n.code === "CACHED_RESULT"),
+        `Expected remote CACHED_RESULT notice to survive, got: ${JSON.stringify(res.notices)}`,
+      );
+      const hints = (res.next ?? []).map((s) => s.hint);
+      assert.ok(hints.includes("READ_PLAYBOOK"), `Expected READ_PLAYBOOK hint to survive, got: ${JSON.stringify(hints)}`);
+      assert.ok(
+        hints.includes("INSPECT_PRIVATE_PLAYBOOKS"),
+        `Expected INSPECT_PRIVATE_PLAYBOOKS hint to be appended, got: ${JSON.stringify(hints)}`,
+      );
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("handles watchlist stop notice suppression, manual disk edit rollback, import_key summary refresh, and strict semver", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-edges-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    let tick = 0;
+    const baseMs = Date.parse("2026-12-12T11:00:00.000Z");
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date(baseMs + ++tick * 1000),
+    });
+    const seq = { n: 0 };
+
+    try {
+      // 1. action: "stop" combined with unlink + on_last_unlink: "stop" never emits PARTIAL_ITEMS_STOPPED.
+      const proj = await callChecked(rt.dispatch, "save_my_project", { name: "Stop Guard" }, seq);
+      await callChecked(
+        rt.dispatch,
+        "update_watchlist",
+        {
+          action: "upsert",
+          site: "stopguard.example",
+          link_project_ids: [proj.project_id],
+          items: [
+            { item_kind: "page_check", question: "pricing", frequency: "weekly", account_pinned: true },
+            { item_kind: "question", question: "traffic.visits", frequency: "monthly", account_pinned: false },
+          ],
+        },
+        seq,
+      );
+      const fullStop = await callChecked(
+        rt.dispatch,
+        "update_watchlist",
+        {
+          action: "stop",
+          site: "stopguard.example",
+          unlink_project_ids: [proj.project_id],
+          on_last_unlink: "stop",
+        },
+        seq,
+      );
+      assert.equal(fullStop.watch_status, "stopped");
+      assert.equal(
+        (fullStop.notices ?? []).some((n) => n.code === "PARTIAL_ITEMS_STOPPED"),
+        false,
+        "Fully stopped watch must not emit PARTIAL_ITEMS_STOPPED",
+      );
+
+      // 2. Manual disk edit is snapshotted before AI update so rollback recovers manual edit.
+      const created = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          title: "Manual Edit Playbook",
+          summary: "Initial summary.",
+          body_markdown: "Initial AI body.",
+        },
+        seq,
+      );
+      const filePath = join(playbooksDir, created.location);
+      const beforeDiskEdit = readFileSync(filePath, "utf8");
+      const editedRaw = beforeDiskEdit.replace("Initial AI body.", "Hand-edited on disk.");
+      assert.notEqual(editedRaw, beforeDiskEdit);
+      writeFileSync(filePath, editedRaw, "utf8");
+
+      const aiOverwrite = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: created.private_playbook_id,
+          base_version: 1,
+          body_markdown: "Second AI overwrite.",
+        },
+        seq,
+      );
+      assert.equal(aiOverwrite.base_version, 2);
+
+      const rolledBack = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          private_playbook_id: created.private_playbook_id,
+          base_version: 2,
+          rollback_to_version: 1,
+        },
+        seq,
+      );
+      assert.equal(rolledBack.base_version, 3);
+      const afterRollback = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: created.private_playbook_id },
+        seq,
+      );
+      assert.equal(afterRollback.playbook.body_markdown, "Hand-edited on disk.");
+
+      // 3. Idempotent import_key without explicit summary refreshes derived summary from new body.
+      const imp1 = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          title: "Import Refresh",
+          body_markdown: "Old first paragraph summary.",
+          import_key: "refresh_key_1",
+        },
+        seq,
+      );
+      assert.equal(imp1.summary, "Old first paragraph summary.");
+
+      const imp2 = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          title: "Import Refresh",
+          body_markdown: "Fresh second paragraph summary.",
+          import_key: "refresh_key_1",
+        },
+        seq,
+      );
+      assert.equal(imp2.created, false);
+      assert.equal(imp2.summary, "Fresh second paragraph summary.");
+
+      // 4. Strict semver rejects empty dot-segments in prerelease/build metadata.
+      assert.equal(compareSemver("1.5.0-alpha..1", "1.5.0"), null);
+      assert.equal(compareSemver("1.5.0-.alpha", "1.5.0"), null);
+      assert.equal(compareSemver("1.5.0-alpha.", "1.5.0"), null);
+      assert.equal(compareSemver("1.5.0+build..1", "1.5.0"), null);
+      assert.equal(compareSemver("1.6.0-beta.1+build.2", "1.5.0"), 1);
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

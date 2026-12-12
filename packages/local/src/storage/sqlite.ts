@@ -2687,6 +2687,7 @@ export class SqliteSiteResearchStore
       }
 
       if (input.action === "stop") {
+        partialItemsStopped = false;
         status = "stopped";
         stoppedAt = nowIso;
         items = items.map((item) => ({ ...item, status: "stopped" as WatchItemStatus }));

@@ -1402,7 +1402,9 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           cooldown_until: null,
         },
         {
-          ...(res.partialItemsStopped ? { notices: [notice("PARTIAL_ITEMS_STOPPED")] } : {}),
+          ...(res.partialItemsStopped && w.status !== "stopped"
+            ? { notices: [notice("PARTIAL_ITEMS_STOPPED")] }
+            : {}),
           next: [nextStep("CONNECT_ACCOUNT", undefined, LOCAL_WATCHLIST_OFFLINE_NOTE)],
         },
       );

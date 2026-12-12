@@ -38,7 +38,8 @@ export interface ContractVersionNotifierOptions {
   provider?: ReleaseVersionProvider | null;
 }
 
-const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
+const SEMVER_RE =
+  /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
 const CONTRACT_VERSION_HEADERS = [
   "x-quietwinners-contract-version",
   "x-mcp-contract-version",
