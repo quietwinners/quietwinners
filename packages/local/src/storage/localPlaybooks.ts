@@ -1764,9 +1764,8 @@ function extractCanonicalBodyAfterHeader(md: string): string | null {
   return (match[1] ?? "").trim();
 }
 
-function buildHandEditedMarkdownConflictMessage(diskMarkdownBody: string): string {
-  const diskSha = sha256Hex(normalizeMarkdownBody(diskMarkdownBody));
-  return `The Markdown body on disk was hand-edited (sha256: ${diskSha}) and differs from the structured YAML frontmatter. Read body_markdown via get_my_playbooks, fold or migrate your edits, confirm with the user, and retry evolve with reconcile_markdown_sha256 set to ${diskSha}.`;
+function buildHandEditedMarkdownConflictMessage(): string {
+  return "The Markdown body on disk was hand-edited and differs from the structured YAML frontmatter. Read body_markdown via get_my_playbooks, fold or migrate your edits, confirm with the user, and retry evolve with reconcile_markdown_sha256 set to the SHA-256 hex digest of body_markdown.";
 }
 
 function deriveLocalPrivateId(meta: Record<string, unknown>, basenameId: string): string | null {
@@ -2973,7 +2972,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
               severity: "error",
               code: "HAND_EDITED_MARKDOWN_CONFLICT",
               path: record.fileName,
-              message: buildHandEditedMarkdownConflictMessage(record.diskMarkdownBody),
+              message: buildHandEditedMarkdownConflictMessage(),
             },
           ],
         };
@@ -3345,7 +3344,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
               severity: "error",
               code: "HAND_EDITED_MARKDOWN_CONFLICT",
               path: record.fileName,
-              message: buildHandEditedMarkdownConflictMessage(record.diskMarkdownBody),
+              message: buildHandEditedMarkdownConflictMessage(),
             },
           ],
         };
@@ -3518,7 +3517,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
             playbook_id: r.privatePlaybookId,
             code: "HAND_EDITED_MARKDOWN_CONFLICT",
             path: r.fileName,
-            message: buildHandEditedMarkdownConflictMessage(r.diskMarkdownBody),
+            message: buildHandEditedMarkdownConflictMessage(),
           });
         }
       }

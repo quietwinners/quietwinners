@@ -1,6 +1,7 @@
 // Tests for structured local YAML/Markdown private playbooks, hybrid prefix routing,
 // evolution, fork, audit, dedup, validation gates, partial watch stop notices, and version checks.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -3449,9 +3450,25 @@ content:
         conflictAuditIssue,
         `Expected audit to report HAND_EDITED_MARKDOWN_CONFLICT, got: ${JSON.stringify(auditHandEdited.audit.issues)}`,
       );
-      const shaMatch = /sha256:\s*([0-9a-f]{64})/i.exec(conflictAuditIssue.message);
-      assert.ok(shaMatch, `Expected 64-hex sha256 in audit conflict message: ${conflictAuditIssue.message}`);
-      const diskBodySha = shaMatch[1];
+      assert.equal(
+        /[0-9a-f]{64}/i.test(conflictAuditIssue.message),
+        false,
+        `Audit conflict message must not leak a copyable SHA-256 digest: ${conflictAuditIssue.message}`,
+      );
+
+      const inspectedHand = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: id },
+        seq,
+      );
+      assert.ok(
+        inspectedHand.playbook.body_markdown.includes("## My Personal Field Notes"),
+        "get_my_playbooks must expose the hand-edited Markdown body so caller can inspect and hash it",
+      );
+      const diskBodySha = createHash("sha256")
+        .update(inspectedHand.playbook.body_markdown)
+        .digest("hex");
 
       const blockedErr = await callExpectError(
         rt.dispatch,
@@ -3470,6 +3487,16 @@ content:
       assert.equal(blockedErr.data.issues[0].code, "HAND_EDITED_MARKDOWN_CONFLICT");
       assert.match(blockedErr.message, /HAND_EDITED_MARKDOWN_CONFLICT/);
       assert.match(blockedErr.message, /reconcile_markdown_sha256/);
+      assert.equal(
+        blockedErr.message.includes(diskBodySha) || /[0-9a-f]{64}/i.test(blockedErr.message),
+        false,
+        `Evolve conflict message must not leak a copyable SHA-256 digest: ${blockedErr.message}`,
+      );
+      assert.equal(
+        /[0-9a-f]{64}/i.test(blockedErr.data.issues[0].message),
+        false,
+        `Conflict issue message must not leak a copyable SHA-256 digest: ${blockedErr.data.issues[0].message}`,
+      );
       assert.equal(blockedErr.next?.[0]?.tool, "get_my_playbooks");
 
       // Blind evolve passing patch.set_notes (string or null) WITHOUT reconcile_markdown_sha256 must ALSO block!
