@@ -143,13 +143,8 @@ function cleanStringArray(
 }
 
 function truncateSafe(raw: string, maxLen: number): string {
-  if (raw.length <= maxLen) return raw;
-  let end = maxLen;
-  const lastCode = raw.charCodeAt(end - 1);
-  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
-    end -= 1;
-  }
-  return raw.slice(0, end);
+  const cps = Array.from(raw);
+  return cps.length <= maxLen ? raw : cps.slice(0, maxLen).join("");
 }
 
 function scanSecretsInUnknown(

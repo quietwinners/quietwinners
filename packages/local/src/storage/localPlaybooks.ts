@@ -209,9 +209,16 @@ function strVal(obj: Record<string, unknown>, key: string): string | null {
 function strList(obj: Record<string, unknown>, key: string): string[] {
   const v = obj[key];
   if (Array.isArray(v)) {
-    return v
-      .map((item) => (typeof item === "string" ? item.trim() : String(item ?? "").trim()))
-      .filter(Boolean);
+    const out: string[] = [];
+    for (const item of v) {
+      if (typeof item === "string") {
+        const trimmed = item.trim();
+        if (trimmed) out.push(trimmed);
+      } else if (typeof item === "number" && Number.isInteger(item)) {
+        out.push(String(item));
+      }
+    }
+    return out;
   }
   if (typeof v === "string" && v.trim()) return [v.trim()];
   if (typeof v === "number" && Number.isInteger(v)) return [String(v)];
@@ -220,6 +227,11 @@ function strList(obj: Record<string, unknown>, key: string): string[] {
 
 function codePointLength(text: string): number {
   return Array.from(text).length;
+}
+
+function sliceByCodePoints(text: string, maxCodePoints: number): string {
+  const cps = Array.from(text);
+  return cps.length <= maxCodePoints ? text : cps.slice(0, maxCodePoints).join("");
 }
 
 function sha256Hex(text: string): string {
@@ -1638,14 +1650,14 @@ function buildDraftContentFromLooseFile(
   }));
   const pitfalls = strList(meta, "risks");
 
-  const firstParagraph =
+  const rawParagraph =
     body
       .replace(/\r\n/g, "\n")
       .split(/\n{2,}/)
       .map((p) => p.trim())
       .find((p) => p && !p.startsWith("#") && !p.startsWith("---"))
-      ?.replace(/\s+/g, " ")
-      .slice(0, 400) ?? "";
+      ?.replace(/\s+/g, " ") ?? "";
+  const firstParagraph = sliceByCodePoints(rawParagraph, 400);
   const dayIso = dateIso.slice(0, 10);
 
   return {

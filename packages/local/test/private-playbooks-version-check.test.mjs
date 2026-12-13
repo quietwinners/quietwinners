@@ -4089,8 +4089,12 @@ content:
       );
       assert.deepEqual(evolvedNumTags.tags, ["2024", "seo"]);
 
-      // 3. Emoji title with 150 code points (300 UTF-16 code units, <= 160 code points) must create, audit, and evolve cleanly.
+      // 3. Emoji title/summary/tag/excerpt measured by Unicode code points must create, audit, and evolve losslessly,
+      // and loose .md with emoji body + non-string tag objects must neither split surrogate pairs nor stringify "[object Object]".
       const emojiTitle = "\u{1F680}".repeat(150);
+      const emojiExcerpt = "\u{1F680}".repeat(390);
+      const emojiDraft = makeDraftContent("Emoji length test [R1].");
+      emojiDraft.sources[0].excerpt = emojiExcerpt;
       const emojiCreated = await callChecked(
         rt.dispatch,
         "save_my_playbook",
@@ -4099,9 +4103,20 @@ content:
           title: emojiTitle,
           summary: "\u{1F680}".repeat(390),
           tags: ["\u{1F680}".repeat(60)],
-          content: makeDraftContent("Emoji length test [R1]."),
+          content: emojiDraft,
         },
         seq,
+      );
+      const emojiDetail = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: emojiCreated.private_playbook_id },
+        seq,
+      );
+      assert.equal(
+        emojiDetail.playbook.content.sources[0].excerpt,
+        emojiExcerpt,
+        "390-emoji excerpt must not be truncated by UTF-16 code units",
       );
       const auditEmoji = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.deepEqual(
@@ -4120,6 +4135,33 @@ content:
           patch: { append_mechanism: ["Confirmed emoji code points [R1]."] },
         },
         seq,
+      );
+      const emojiAfterEvolve = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: emojiCreated.private_playbook_id },
+        seq,
+      );
+      assert.equal(emojiAfterEvolve.playbook.content.sources[0].excerpt, emojiExcerpt);
+
+      // Loose .md with object tag and 250-emoji body must neither emit "[object Object]" nor split a surrogate pair.
+      writeFileSync(
+        join(playbooksDir, "loose-emoji-tags.md"),
+        `---\ntitle: Loose Emoji Safe\ntags:\n  - a: 1\n  - 2025\n  - growth\n---\n\nA${"\u{1F680}".repeat(250)}\n`,
+        "utf8",
+      );
+      const looseEmojiDetail = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_loose-emoji-tags" },
+        seq,
+      );
+      assert.deepEqual(looseEmojiDetail.playbook.tags, ["2025", "growth"]);
+      const looseExcerpt = looseEmojiDetail.playbook.content.sources[0].excerpt ?? "";
+      assert.equal(
+        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(looseExcerpt),
+        false,
+        "Loose .md excerpt must not contain lone UTF-16 surrogates",
       );
 
       // 4. Store-written .md -> hand-edit body -> archive -> unarchive -> hand-edit summary line AGAIN

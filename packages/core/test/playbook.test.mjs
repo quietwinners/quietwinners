@@ -688,7 +688,8 @@ describe("@quietwinners/core/playbook engine", () => {
     const okRes = validatePlaybookContent(twoSources, { title: "Grouped Ref Test" });
     assert.equal(okRes.ok, true, `Expected grouped refs to pass, got: ${JSON.stringify(okRes.issues)}`);
     const truncated = okRes.content.sources[1].excerpt;
-    assert.equal(truncated.length, 399, "Must not split trailing UTF-16 surrogate pair at 400-char boundary");
+    assert.equal(Array.from(truncated).length, 400, "Must truncate by Unicode code points without splitting surrogate pairs");
+    assert.equal(truncated, `${"a".repeat(399)}\u{1F680}`);
 
     const danglingGrouped = validActiveContent({
       mechanism: ["Cites missing ref [R1, R9]."],
