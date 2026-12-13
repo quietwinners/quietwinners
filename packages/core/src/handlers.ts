@@ -3437,9 +3437,23 @@ function mapSavePrivatePlaybookResult(
       );
     }
     if (result.code === "PLAYBOOK_VALIDATION_FAILED") {
-      throw new McpToolError("PLAYBOOK_VALIDATION_FAILED", {
-        issues: result.issues,
-      });
+      const detailSummary = result.issues
+        .slice(0, 3)
+        .map((issue) => `${issue.code} (${issue.path}): ${issue.message}`)
+        .join("; ");
+      const needsInspect =
+        Boolean(targetId) &&
+        result.issues.some((issue) => issue.code === "HAND_EDITED_MARKDOWN_CONFLICT");
+      throw new McpToolError(
+        "PLAYBOOK_VALIDATION_FAILED",
+        {
+          issues: result.issues,
+        },
+        needsInspect && targetId
+          ? [nextStep("INSPECT_PRIVATE_PLAYBOOKS", { private_playbook_id: targetId })]
+          : undefined,
+        detailSummary || undefined,
+      );
     }
     if (result.code === "PLAYBOOK_DUPLICATE_DETECTED") {
       throw new McpToolError(
@@ -3677,7 +3691,16 @@ async function handleSaveMyPlaybook(
           },
         );
         if (!patched.ok) {
-          throw new McpToolError("PLAYBOOK_VALIDATION_FAILED", { issues: patched.issues });
+          const detailSummary = patched.issues
+            .slice(0, 3)
+            .map((issue) => `${issue.code} (${issue.path}): ${issue.message}`)
+            .join("; ");
+          throw new McpToolError(
+            "PLAYBOOK_VALIDATION_FAILED",
+            { issues: patched.issues },
+            undefined,
+            detailSummary || undefined,
+          );
         }
         finalContent = patched.content;
       } else {

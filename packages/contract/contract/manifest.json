@@ -4,7 +4,7 @@
   "mcp_spec": "2026-07-28",
   "files": {
     "registry/registry.json": "sha256:93f19e944a77a6e29827a8181b9b109f3a7f2a98d885a64c191de33396a9bf4f",
-    "contract/tools.json": "sha256:6169f38eb3af0a8ce5cae703298b11c666cfd2727da82c9e099971800d4e5825",
+    "contract/tools.json": "sha256:c2bcc77373ce09711dfdb60d129981de4d22895eb6430862303d584918041b3f",
     "contract/snapshots.json": "sha256:2b411725393755f5ebd34c59cc1f1d110e63eb8696cfe2439396b71451dcffc8",
     "contract/answers.schema.json": "sha256:ae9481b5a8a170143f44e6e42868d3dcacecb9b6a1dbedd85bb1e28b8bd25874"
   }

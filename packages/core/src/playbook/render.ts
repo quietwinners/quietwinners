@@ -267,11 +267,17 @@ const PLAIN_SAFE_KEY_RE = /^[A-Za-z0-9_.-]+$/;
 const YAML_RESERVED_SCALARS =
   /^(?:true|false|null|~|y|n|yes|no|on|off|[+-]?(?:\.inf|\.nan)|0[xo][0-9a-f_]+|\d{4}-\d{2}-\d{2}(?:[T\s].*)?|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)$/i;
 
+function jsonStringifyYamlSafe(value: string): string {
+  return JSON.stringify(value)
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
 function formatYamlKey(key: string): string {
   if (PLAIN_SAFE_KEY_RE.test(key) && !YAML_RESERVED_SCALARS.test(key)) {
     return key;
   }
-  return JSON.stringify(key);
+  return jsonStringifyYamlSafe(key);
 }
 
 function formatYamlScalar(value: string | number | boolean | null): string {
@@ -282,6 +288,8 @@ function formatYamlScalar(value: string | number | boolean | null): string {
   if (
     !value.includes("\n") &&
     !value.includes("\r") &&
+    !value.includes("\u2028") &&
+    !value.includes("\u2029") &&
     !value.includes(": ") &&
     !value.endsWith(":") &&
     !value.includes(" #") &&
@@ -292,7 +300,7 @@ function formatYamlScalar(value: string | number | boolean | null): string {
   ) {
     return value;
   }
-  return JSON.stringify(value);
+  return jsonStringifyYamlSafe(value);
 }
 
 function serializeYamlNode(value: unknown, indent: number): string[] {
@@ -371,6 +379,11 @@ export interface PlaybookYamlDocument {
   content: PlaybookContent;
 }
 
+/** Serializes an arbitrary plain object into clean 2-space YAML. */
+export function serializeYamlObject(obj: Record<string, unknown>): string {
+  return `${serializeYamlNode(obj, 0).join("\n")}\n`;
+}
+
 /** Serializes a structured playbook envelope and PlaybookContent into clean 2-space YAML. */
 export function serializePlaybookYaml(doc: PlaybookYamlDocument): string {
   const ordered: Record<string, unknown> = {};
@@ -412,8 +425,24 @@ interface YamlParseState {
   error: string | null;
 }
 
-const DOC_START_RE = /^---(?:\s+(?:#.*)?|\s*)$/;
-const DOC_END_RE = /^\.\.\.(?:\s+(?:#.*)?|\s*)$/;
+const DOC_START_RE = /^---(?:[ \t]+(?:#[\s\S]*)?|[ \t]*)$/;
+const DOC_END_RE = /^\.\.\.(?:[ \t]+(?:#[\s\S]*)?|[ \t]*)$/;
+const MAX_YAML_NESTING_DEPTH = 64;
+
+function setOwnProp(obj: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(obj, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+}
+
+function assignOwnProps(target: Record<string, unknown>, source: Record<string, unknown>): void {
+  for (const key of Object.keys(source)) {
+    setOwnProp(target, key, source[key]);
+  }
+}
 
 function preprocessYamlLines(raw: string): YamlLine[] {
   const out: YamlLine[] = [];
@@ -520,8 +549,9 @@ function parseSingleQuotedScalar(raw: string): { ok: true; value: string } | { o
   return { ok: true, value: out };
 }
 
-function parseFlowCollection(raw: string): { ok: true; value: unknown } | { ok: false } {
+function parseFlowCollection(raw: string): { ok: true; value: unknown } | { ok: false; error?: string } {
   let pos = 0;
+  let depthExceeded = false;
 
   const skipWs = () => {
     while (pos < raw.length && /\s/.test(raw[pos]!)) pos += 1;
@@ -570,12 +600,16 @@ function parseFlowCollection(raw: string): { ok: true; value: unknown } | { ok: 
     return { ok: false };
   };
 
-  const parseValue = (stopChars: string): { ok: true; value: unknown } | { ok: false } => {
+  const parseValue = (stopChars: string, depth: number): { ok: true; value: unknown } | { ok: false } => {
+    if (depth > MAX_YAML_NESTING_DEPTH) {
+      depthExceeded = true;
+      return { ok: false };
+    }
     skipWs();
     if (pos >= raw.length) return { ok: false };
     const ch = raw[pos]!;
-    if (ch === "[") return parseArray();
-    if (ch === "{") return parseObject();
+    if (ch === "[") return parseArray(depth + 1);
+    if (ch === "{") return parseObject(depth + 1);
     if (ch === '"') return parseQuotedDouble();
     if (ch === "'") return parseQuotedSingle();
 
@@ -587,7 +621,11 @@ function parseFlowCollection(raw: string): { ok: true; value: unknown } | { ok: 
     return { ok: true, value: parsePlainAtom(text) };
   };
 
-  const parseArray = (): { ok: true; value: unknown[] } | { ok: false } => {
+  const parseArray = (depth: number): { ok: true; value: unknown[] } | { ok: false } => {
+    if (depth > MAX_YAML_NESTING_DEPTH) {
+      depthExceeded = true;
+      return { ok: false };
+    }
     pos += 1; // skip '['
     const arr: unknown[] = [];
     skipWs();
@@ -596,7 +634,7 @@ function parseFlowCollection(raw: string): { ok: true; value: unknown } | { ok: 
       return { ok: true, value: arr };
     }
     while (pos < raw.length) {
-      const item = parseValue(",]");
+      const item = parseValue(",]", depth);
       if (!item.ok) return { ok: false };
       arr.push(item.value);
       skipWs();
@@ -619,7 +657,11 @@ function parseFlowCollection(raw: string): { ok: true; value: unknown } | { ok: 
     return { ok: false };
   };
 
-  const parseObject = (): { ok: true; value: Record<string, unknown> } | { ok: false } => {
+  const parseObject = (depth: number): { ok: true; value: Record<string, unknown> } | { ok: false } => {
+    if (depth > MAX_YAML_NESTING_DEPTH) {
+      depthExceeded = true;
+      return { ok: false };
+    }
     pos += 1; // skip '{'
     const obj: Record<string, unknown> = {};
     skipWs();
@@ -643,7 +685,7 @@ function parseFlowCollection(raw: string): { ok: true; value: unknown } | { ok: 
         const start = pos;
         while (pos < raw.length) {
           const cur = raw[pos]!;
-          if (cur === ":" && (pos + 1 >= raw.length || /[\s,}]/.test(raw[pos + 1]!))) {
+          if (cur === ":" && (pos + 1 >= raw.length || /[\s,}\[\]{]/.test(raw[pos + 1]!))) {
             break;
           }
           if (cur === "," || cur === "}") return { ok: false };
@@ -658,11 +700,11 @@ function parseFlowCollection(raw: string): { ok: true; value: unknown } | { ok: 
       pos += 1; // skip ':'
       skipWs();
       if (pos < raw.length && (raw[pos] === "," || raw[pos] === "}")) {
-        obj[key] = null;
+        setOwnProp(obj, key, null);
       } else {
-        const val = parseValue(",}");
+        const val = parseValue(",}", depth);
         if (!val.ok) return { ok: false };
-        obj[key] = val.value;
+        setOwnProp(obj, key, val.value);
       }
       skipWs();
       if (pos >= raw.length) return { ok: false };
@@ -686,8 +728,12 @@ function parseFlowCollection(raw: string): { ok: true; value: unknown } | { ok: 
 
   skipWs();
   if (pos >= raw.length) return { ok: false };
-  const result = raw[pos] === "[" ? parseArray() : raw[pos] === "{" ? parseObject() : { ok: false as const };
-  if (!result.ok) return { ok: false };
+  const result = raw[pos] === "[" ? parseArray(1) : raw[pos] === "{" ? parseObject(1) : { ok: false as const };
+  if (!result.ok) {
+    return depthExceeded
+      ? { ok: false, error: `Maximum YAML nesting depth (${MAX_YAML_NESTING_DEPTH}) exceeded.` }
+      : { ok: false };
+  }
   skipWs();
   if (pos !== raw.length) return { ok: false };
   return result;
@@ -730,29 +776,82 @@ function parseYamlScalarStrict(raw: string): { ok: true; value: unknown } | { ok
   return { ok: true, value: parsePlainAtom(trimmed) };
 }
 
-function splitKeyValue(text: string): { key: string; rest: string } | null {
+/** Splits a single YAML mapping entry line into key and raw value (supports quoted, spaced, Unicode, and punctuation keys). */
+export function splitYamlKeyValue(text: string): { key: string; rest: string } | null {
+  if (!text) return null;
   if (text.startsWith('"')) {
-    const quoted = /^("(?:[^"\\]|\\.)*"):(?:\s+(.*)|\s*)$/.exec(text);
+    const quoted = /^("(?:[^"\\]|\\.)*"):(?:[ \t]+([\s\S]*)|[ \t]*)$/.exec(text);
     if (!quoted) return null;
     try {
       const key = JSON.parse(quoted[1]!) as unknown;
       if (typeof key === "string") {
-        return { key, rest: (quoted[2] ?? "").trim() };
+        return { key, rest: (quoted[2] ?? "").replace(/^[ \t]+|[ \t]+$/g, "") };
       }
     } catch {
       return null;
     }
+    return null;
   }
   if (text.startsWith("'")) {
-    const single = /^('(?:[^']|'')*'):(?:\s+(.*)|\s*)$/.exec(text);
+    const single = /^('(?:[^']|'')*'):(?:[ \t]+([\s\S]*)|[ \t]*)$/.exec(text);
     if (!single) return null;
     const parsedKey = parseSingleQuotedScalar(single[1]!);
     if (!parsedKey.ok) return null;
-    return { key: parsedKey.value, rest: (single[2] ?? "").trim() };
+    return { key: parsedKey.value, rest: (single[2] ?? "").replace(/^[ \t]+|[ \t]+$/g, "") };
   }
-  const match = /^([A-Za-z0-9_.-]+):(?:\s+(.*)|\s*)$/.exec(text);
-  if (!match) return null;
-  return { key: match[1]!, rest: (match[2] ?? "").trim() };
+  const first = text[0]!;
+  if (
+    first === "#" ||
+    first === "[" ||
+    first === "]" ||
+    first === "{" ||
+    first === "}" ||
+    first === "," ||
+    first === "&" ||
+    first === "*" ||
+    first === "!" ||
+    first === "|" ||
+    first === ">" ||
+    first === "%" ||
+    first === "@" ||
+    first === "`"
+  ) {
+    return null;
+  }
+  if ((first === "-" || first === "?" || first === ":") && (text.length === 1 || /[ \t]/.test(text[1]!))) {
+    return null;
+  }
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (ch === "#" && i > 0 && /[ \t]/.test(text[i - 1]!)) {
+      return null;
+    }
+    if (
+      ch === "[" ||
+      ch === "]" ||
+      ch === "{" ||
+      ch === "}" ||
+      ch === "," ||
+      ch === "\n" ||
+      ch === "\r"
+    ) {
+      return null;
+    }
+    if (ch === ":") {
+      const next = text[i + 1];
+      if (next === undefined || next === " " || next === "\t") {
+        const key = text.slice(0, i).replace(/^[ \t]+|[ \t]+$/g, "");
+        if (!key) return null;
+        const rest = next === undefined ? "" : text.slice(i + 1).replace(/^[ \t]+|[ \t]+$/g, "");
+        return { key, rest };
+      }
+    }
+  }
+  return null;
+}
+
+function splitKeyValue(text: string): { key: string; rest: string } | null {
+  return splitYamlKeyValue(text);
 }
 
 function isPlainScalarCandidate(trimmed: string): boolean {
@@ -833,7 +932,12 @@ function parseYamlBlock(
   minIndent: number,
   state: YamlParseState,
   scalarParentIndent?: number,
+  depth = 1,
 ): { value: unknown; nextIdx: number } {
+  if (depth > MAX_YAML_NESTING_DEPTH) {
+    state.error = "YAML nesting depth exceeds maximum supported limit.";
+    return { value: null, nextIdx: startIdx };
+  }
   const idx = skipIgnorableYamlLines(lines, startIdx);
   if (idx >= lines.length || lines[idx]!.indent < minIndent) {
     return { value: null, nextIdx: idx };
@@ -844,10 +948,10 @@ function parseYamlBlock(
     return { value: null, nextIdx: idx };
   }
   if (first.text === "-" || first.text.startsWith("- ")) {
-    return parseYamlSequence(lines, idx, first.indent, state);
+    return parseYamlSequence(lines, idx, first.indent, state, depth + 1);
   }
   if (splitKeyValue(first.text)) {
-    return parseYamlMapping(lines, idx, first.indent, state);
+    return parseYamlMapping(lines, idx, first.indent, state, depth + 1);
   }
   const parentIndent = scalarParentIndent !== undefined ? scalarParentIndent : Math.max(-1, first.indent - 1);
   return collectPlainScalarValue(lines, idx + 1, parentIndent, first.text, state);
@@ -934,7 +1038,12 @@ function parseYamlSequence(
   startIdx: number,
   seqIndent: number,
   state: YamlParseState,
+  depth = 1,
 ): { value: unknown[]; nextIdx: number } {
+  if (depth > MAX_YAML_NESTING_DEPTH) {
+    state.error = "YAML nesting depth exceeds maximum supported limit.";
+    return { value: [], nextIdx: startIdx };
+  }
   const arr: unknown[] = [];
   let idx = startIdx;
   while (idx < lines.length && !state.error) {
@@ -954,12 +1063,12 @@ function parseYamlSequence(
 
     const dashRest = cur.text.slice(1);
     const wsAfterDash = /^ +/.exec(dashRest)?.[0].length ?? 0;
-    const afterDash = cur.text === "-" ? "" : dashRest.slice(wsAfterDash).trim();
+    const afterDash = cur.text === "-" ? "" : dashRest.slice(wsAfterDash).replace(/^[ \t]+|[ \t]+$/g, "");
     const itemIndent = seqIndent + 1 + Math.max(1, wsAfterDash);
     idx += 1;
 
     if (!afterDash || afterDash.startsWith("#")) {
-      const child = parseYamlBlock(lines, idx, seqIndent + 1, state, seqIndent);
+      const child = parseYamlBlock(lines, idx, seqIndent + 1, state, seqIndent, depth + 1);
       arr.push(child.value);
       idx = child.nextIdx;
       continue;
@@ -980,28 +1089,28 @@ function parseYamlSequence(
       const kvBlockHeader = kv.rest ? parseBlockScalarHeader(kv.rest) : null;
       if (kvBlockHeader) {
         const collected = collectYamlBlockScalar(lines, idx, itemIndent, kvBlockHeader);
-        obj[kv.key] = collected.value;
+        setOwnProp(obj, kv.key, collected.value);
         idx = collected.nextIdx;
       } else if (restStripped === "") {
         const nextIdx = skipIgnorableYamlLines(lines, idx);
         if (nextIdx < lines.length && lines[nextIdx]!.indent > itemIndent) {
-          const child = parseYamlBlock(lines, nextIdx, lines[nextIdx]!.indent, state, itemIndent);
-          obj[kv.key] = child.value;
+          const child = parseYamlBlock(lines, nextIdx, lines[nextIdx]!.indent, state, itemIndent, depth + 1);
+          setOwnProp(obj, kv.key, child.value);
           idx = child.nextIdx;
         } else if (
           nextIdx < lines.length &&
           lines[nextIdx]!.indent === itemIndent &&
           (lines[nextIdx]!.text === "-" || lines[nextIdx]!.text.startsWith("- "))
         ) {
-          const child = parseYamlSequence(lines, nextIdx, itemIndent, state);
-          obj[kv.key] = child.value;
+          const child = parseYamlSequence(lines, nextIdx, itemIndent, state, depth + 1);
+          setOwnProp(obj, kv.key, child.value);
           idx = child.nextIdx;
         } else {
-          obj[kv.key] = null;
+          setOwnProp(obj, kv.key, null);
         }
       } else {
         const val = collectPlainScalarValue(lines, idx, itemIndent, kv.rest, state);
-        obj[kv.key] = val.value;
+        setOwnProp(obj, kv.key, val.value);
         idx = val.nextIdx;
       }
       if (state.error) break;
@@ -1011,8 +1120,8 @@ function parseYamlSequence(
         break;
       }
       if (nextMeaningful < lines.length && lines[nextMeaningful]!.indent === itemIndent) {
-        const restMap = parseYamlMapping(lines, nextMeaningful, itemIndent, state);
-        Object.assign(obj, restMap.value);
+        const restMap = parseYamlMapping(lines, nextMeaningful, itemIndent, state, depth + 1);
+        assignOwnProps(obj, restMap.value);
         idx = restMap.nextIdx;
       }
       arr.push(obj);
@@ -1031,7 +1140,12 @@ function parseYamlMapping(
   startIdx: number,
   mapIndent: number,
   state: YamlParseState,
+  depth = 1,
 ): { value: Record<string, unknown>; nextIdx: number } {
+  if (depth > MAX_YAML_NESTING_DEPTH) {
+    state.error = "YAML nesting depth exceeds maximum supported limit.";
+    return { value: {}, nextIdx: startIdx };
+  }
   const obj: Record<string, unknown> = {};
   let idx = startIdx;
   while (idx < lines.length && !state.error) {
@@ -1058,41 +1172,79 @@ function parseYamlMapping(
     const blockHeader = kv.rest ? parseBlockScalarHeader(kv.rest) : null;
     if (blockHeader) {
       const collected = collectYamlBlockScalar(lines, idx, mapIndent, blockHeader);
-      obj[kv.key] = collected.value;
+      setOwnProp(obj, kv.key, collected.value);
       idx = collected.nextIdx;
     } else if (restStripped === "") {
       const nextIdx = skipIgnorableYamlLines(lines, idx);
       if (nextIdx < lines.length && lines[nextIdx]!.indent > mapIndent) {
-        const child = parseYamlBlock(lines, nextIdx, lines[nextIdx]!.indent, state, mapIndent);
-        obj[kv.key] = child.value;
+        const child = parseYamlBlock(lines, nextIdx, lines[nextIdx]!.indent, state, mapIndent, depth + 1);
+        setOwnProp(obj, kv.key, child.value);
         idx = child.nextIdx;
       } else if (
         nextIdx < lines.length &&
         lines[nextIdx]!.indent === mapIndent &&
         (lines[nextIdx]!.text === "-" || lines[nextIdx]!.text.startsWith("- "))
       ) {
-        const child = parseYamlSequence(lines, nextIdx, mapIndent, state);
-        obj[kv.key] = child.value;
+        const child = parseYamlSequence(lines, nextIdx, mapIndent, state, depth + 1);
+        setOwnProp(obj, kv.key, child.value);
         idx = child.nextIdx;
       } else {
-        obj[kv.key] = null;
+        setOwnProp(obj, kv.key, null);
       }
     } else {
       const val = collectPlainScalarValue(lines, idx, mapIndent, kv.rest, state);
-      obj[kv.key] = val.value;
+      setOwnProp(obj, kv.key, val.value);
       idx = val.nextIdx;
     }
   }
   return { value: obj, nextIdx: idx };
 }
 
+function exceedsFlowNestingDepth(raw: string, maxDepth: number): boolean {
+  let depth = 0;
+  let inDouble = false;
+  let inSingle = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]!;
+    if (inDouble) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (inSingle) {
+      if (ch === "'") {
+        if (raw[i + 1] === "'") i += 1;
+        else inSingle = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inDouble = true;
+    } else if (ch === "'" && (i === 0 || /[\s\[{,:]/.test(raw[i - 1]!))) {
+      inSingle = true;
+    } else if (ch === "{" || ch === "[") {
+      depth += 1;
+      if (depth > maxDepth) return true;
+    } else if (ch === "}" || ch === "]") {
+      depth = Math.max(0, depth - 1);
+    }
+  }
+  return false;
+}
+
 /** Parses a structured YAML document (or JSON string) and returns either the object or a diagnostic error. */
 export function parsePlaybookYamlWithError(
   raw: string,
 ): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
-  const trimmed = raw.trim();
+  const withoutBom = raw.startsWith("\uFEFF") ? raw.slice(1) : raw;
+  const trimmed = withoutBom.trim();
   if (!trimmed) return { ok: false, error: "YAML document is empty." };
   if (trimmed.startsWith("{")) {
+    if (exceedsFlowNestingDepth(trimmed, MAX_YAML_NESTING_DEPTH)) {
+      return { ok: false, error: `Maximum YAML nesting depth (${MAX_YAML_NESTING_DEPTH}) exceeded.` };
+    }
     try {
       const parsed = JSON.parse(trimmed) as unknown;
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
@@ -1105,11 +1257,14 @@ export function parsePlaybookYamlWithError(
       if (flow.ok && flow.value && typeof flow.value === "object" && !Array.isArray(flow.value)) {
         return { ok: true, value: flow.value as Record<string, unknown> };
       }
-      return { ok: false, error: "Invalid JSON or flow YAML mapping in playbook document." };
+      return {
+        ok: false,
+        error: !flow.ok && flow.error ? flow.error : "Invalid JSON or flow YAML mapping in playbook document.",
+      };
     }
   }
 
-  let lines = preprocessYamlLines(raw);
+  let lines = preprocessYamlLines(withoutBom);
   let startIdx = skipIgnorableYamlLines(lines, 0);
   if (startIdx >= lines.length) {
     return { ok: false, error: "YAML document contains no entries." };
@@ -1138,6 +1293,22 @@ export function parsePlaybookYamlWithError(
     return {
       ok: false,
       error: `Tabs are not allowed for YAML indentation on line ${lines[firstMeaningful]!.lineNumber}.`,
+    };
+  }
+  if (lines[firstMeaningful]!.text.startsWith("{")) {
+    const flowBody = lines
+      .slice(firstMeaningful)
+      .map((l) => l.raw)
+      .join("\n")
+      .trim();
+    const strippedFlow = stripInlineComment(flowBody).text.trim();
+    const flow = parseFlowCollection(strippedFlow);
+    if (flow.ok && flow.value && typeof flow.value === "object" && !Array.isArray(flow.value)) {
+      return { ok: true, value: flow.value as Record<string, unknown> };
+    }
+    return {
+      ok: false,
+      error: !flow.ok && flow.error ? flow.error : "Invalid JSON or flow YAML mapping in playbook document.",
     };
   }
   if (!splitKeyValue(lines[firstMeaningful]!.text)) {

@@ -658,13 +658,13 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.mechanism` | array of string | no |  | Core statements explaining why the tactic works, with inline [R#] source citations or [Inference] tags. |
 | `content.execution` | object | no |  | Execution block holding required inputs (string list), ordered steps (title and detail), and objective verification checks (what, how_to_check, pass_criteria, on_fail). |
 | `content.reality_check` | object | no |  | Reality check block holding cost_and_effort, prerequisites_and_tailwinds, and pitfalls_and_bias (all three required for active tactics). |
-| `content.first_test` | object | no |  | Cheapest validation block holding experiment, pass_signal, and explicit kill_criteria. |
+| `content.first_test` | object | no |  | Smallest practical validation block holding experiment, pass_signal, and explicit kill_criteria. |
 | `content.sources` | array of object | yes |  | Grounded source records (ref like R1, title, author, url or null with locator, publisher, evidence_level, published_at with date_note when null or month-only, verified_at, data_support, caveats, source_skepticism, and original-language excerpt). Every [R#] cited must exist and every source must be cited. |
 | `content.site_verifications` | array of object | no |  | Optional list of cross-checks against real website traffic, leaderboard, site research, or diff observations (host, verified_at, data_sources, observed_summary, alignment, note). |
 | `content.claims_checked` | array of object | no |  | Optional list of author claims evaluated inline (statement, verdict, evidence_summary, counter_evidence). |
 | `content.detection` | object | no |  | Optional external detectability specification (observability, observability_reason, signals, false_positives, false_negatives). |
 | `content.conflicts` | array of object | no |  | Required when `knowledge_status` is `contested`; list of entries juxtaposing side_a, side_b, and open_question. |
-| `content.superseded` | object | no |  | Required when `knowledge_status` is `superseded`; tombstone holding at, by, and reason preserving why the tactic was retired. |
+| `content.superseded` | object | no |  | Required when `knowledge_status` is `superseded`; retirement record holding at, by, and reason explaining why the tactic was retired. |
 | `content.related` | array of object | no |  | Optional links to related official or private playbooks (id and why). |
 | `content.history` | array of object | yes |  | Chronological evolution log (at, action, summary; at least 1 record). |
 | `content.notes` | string | no |  | Optional brief free-form notes for quick `draft` captures or supplementary context. |
@@ -693,7 +693,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.append_related` | array of object | no |  | New related playbook links (id and why) to append. |
 | `patch.set_detection` | object or null | no |  | Optional replacement `detection` object, or null to clear it. |
 | `patch.set_superseded` | object or null | no |  | Optional tombstone object (at, by, reason); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`. |
-| `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear notes. |
+| `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear notes. Setting this field on `evolve` also resolves hand-edited Markdown body conflicts on local files after preserving or migrating custom edits. |
 | `allow_duplicate` | boolean | no | default false | Set true during `create` or `fork` to intentionally save a distinct tactic that shares a source URL or similar title with an existing playbook. Defaults to false. |
 | `archived` | boolean | no |  | Set true to soft-archive or false to restore a private playbook when `action` is `archive` or `evolve`. Soft-archived playbooks never hard-delete and remain restorable. |
 | `rollback_to_version` | integer | no | min 1 | Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`. |
@@ -1051,7 +1051,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `PRIVATE_PLAYBOOK_VERSION_CONFLICT` | no | `private_playbook_id`, `expected_version`, `current_version`, `updated_at` | This private playbook changed since `base_version` (now at `current_version`, updated at `updated_at`); call `get_my_playbooks`, reconcile the differences with the user, and retry. |
 | `PRIVATE_PLAYBOOK_LIMIT_REACHED` | no | `max_playbooks`, `active_playbooks`, `plans_url` | You reached the private playbook limit (`active_playbooks` of `max_playbooks`) for your current tier; archive or reuse an existing private playbook, store playbooks locally, or upgrade your membership at `plans_url`. |
 | `PRIVATE_PLAYBOOK_REVISION_NOT_FOUND` | no | `private_playbook_id`, `requested_version`, `available_versions` | Revision `requested_version` is no longer available for this private playbook; inspect `available_versions` or call `get_my_playbooks` with `include_revisions` true to view retained versions. |
-| `PLAYBOOK_VALIDATION_FAILED` | no | `issues` | The structured playbook content failed deterministic validation gates listed in `issues` (dangling or orphan refs, missing active fields, invalid terms, or secrets). Fix each reported `path` and retry `save_my_playbook`. |
+| `PLAYBOOK_VALIDATION_FAILED` | no | `issues` | The playbook content or local file failed validation checks listed in `issues` (refs, required fields, terms, secrets, YAML syntax, or hand-edited Markdown conflicts). Fix each reported `path` and retry `save_my_playbook`. |
 | `PLAYBOOK_DUPLICATE_DETECTED` | no | `existing_playbook_id`, `reason`, `matched_url` | A playbook with a matching source URL or near-identical title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `save_my_playbook` with `action` `evolve`, or set `allow_duplicate` true for a distinct tactic. |
 
 ## Notices

@@ -6,7 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { handleMcpMessage, MCP_CONTRACT, PRIVATE_PLAYBOOK_SAFETY_CAP, validateToolResult } from "@quietwinners/core";
+import {
+  handleMcpMessage,
+  MCP_CONTRACT,
+  parsePlaybookYaml,
+  PRIVATE_PLAYBOOK_SAFETY_CAP,
+  renderPlaybookMarkdown,
+  validateToolResult,
+} from "@quietwinners/core";
 import {
   compareSemver,
   ContractVersionNotifier,
@@ -2789,6 +2796,744 @@ content:
       assert.ok(extraIssues.some((i) => i.path.startsWith("content.related")));
       assert.ok(extraIssues.some((i) => i.path === "content.notes"));
       assert.ok(extraIssues.some((i) => i.path.startsWith("applies_to.stages")));
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("archives, restores, and rolls back BOM structured .md, flow-root YAML, indented YAML, and trailing-comma JSON without corruption while rejecting unparseable YAML archive", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-archive-formats-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    const bomMdPath = join(playbooksDir, "bom-card.md");
+    const bomFrontmatter = [
+      "private_playbook_id: local_pb_bom-card",
+      "title: BOM Structured Card",
+      "summary: Clean BOM summary.",
+      "tags:",
+      "  - seo",
+      "base_version: 1",
+      "archived: false",
+      "updated_at: 2026-12-13T01:00:00.000Z",
+      "content:",
+      "  entry_kind: tactic",
+      "  knowledge_status: draft",
+      "  evidence_level: L4",
+      "  primary_goal: acquisition",
+      "  secondary_goals: []",
+      "  categories:",
+      "    - programmatic_seo",
+      "  mechanism:",
+      "    - Works cleanly with BOM prefix [R1].",
+      "  execution:",
+      "    inputs: []",
+      "    steps: []",
+      "    checks: []",
+      "  reality_check:",
+      "    cost_and_effort: []",
+      "    prerequisites_and_tailwinds: []",
+      "    pitfalls_and_bias: []",
+      "  first_test:",
+      "    experiment: []",
+      "    pass_signal: []",
+      "    kill_criteria: []",
+      "  sources:",
+      "    - ref: R1",
+      "      title: BOM Source",
+      "      author: Alice",
+      "      url: https://example.com/bom-source",
+      "      publisher: Blog",
+      "      evidence_level: L4",
+      "      published_at: 2026-12-01",
+      "      verified_at: 2026-12-13",
+      "      data_support:",
+      "        type: qualitative_only",
+      "        origin: author_claim",
+      "        summary: Valid qualitative basis",
+      "      caveats: []",
+      "      source_skepticism: []",
+      "  site_verifications: []",
+      "  claims_checked: []",
+      "  conflicts: []",
+      "  related: []",
+      "  history:",
+      "    - at: 2026-12-13",
+      "      action: NEW",
+      "      summary: Created with BOM",
+    ].join("\n");
+    writeFileSync(
+      bomMdPath,
+      `\uFEFF---\n${bomFrontmatter}\n---\n\n# BOM Structured Card\n\nClean BOM summary.\n\n> **Goal (AARRR):** acquisition | **Categories:** programmatic_seo | **Status:** draft | **Evidence:** L4\n\n## How it works\n\n- Works cleanly with BOM prefix [R1].\n`,
+      "utf8",
+    );
+
+    const flowYamlPath = join(playbooksDir, "flow-root.yaml");
+    writeFileSync(
+      flowYamlPath,
+      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", primary_goal: "acquisition", categories: ["programmatic_seo"], mechanism: ["Flow works [R1]"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", url: "https://example.com/flow", publisher: "Blog", evidence_level: "L4", published_at: "2026-12-01", verified_at: "2026-12-13", data_support: { type: "qualitative_only", origin: "author_claim", summary: "Basis" }, caveats: [], source_skepticism: [] }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
+      "utf8",
+    );
+
+    const trailingJsonPath = join(playbooksDir, "trailing-json.yaml");
+    writeFileSync(
+      trailingJsonPath,
+      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "draft",\n    "evidence_level": "L4",\n    "primary_goal": "acquisition",\n    "categories": ["programmatic_seo",],\n    "mechanism": ["Trailing comma works [R1]",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "url": "https://example.com/json",\n      "publisher": "Blog",\n      "evidence_level": "L4",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n      "data_support": { "type": "qualitative_only", "origin": "author_claim", "summary": "Basis", },\n      "caveats": [],\n      "source_skepticism": [],\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
+      "utf8",
+    );
+
+    const indentedYamlPath = join(playbooksDir, "indented-doc.yaml");
+    writeFileSync(
+      indentedYamlPath,
+      [
+        "  private_playbook_id: local_pb_indented-doc",
+        "  title: Indented Document Card",
+        "  summary: Indented root summary",
+        "  custom_note: keep me",
+        "  base_version: 1",
+        "  archived: false",
+        "  content:",
+        "    entry_kind: tactic",
+        "    knowledge_status: draft",
+        "    evidence_level: L4",
+        "    primary_goal: acquisition",
+        "    categories:",
+        "      - programmatic_seo",
+        "    mechanism:",
+        "      - Indented root works [R1]",
+        "    sources:",
+        "      - ref: R1",
+        "        title: Indented Ref",
+        "        author: Dana",
+        "        url: https://example.com/indented",
+        "        publisher: Blog",
+        "        evidence_level: L4",
+        "        published_at: 2026-12-01",
+        "        verified_at: 2026-12-13",
+        "        data_support:",
+        "          type: qualitative_only",
+        "          origin: author_claim",
+        "          summary: Basis",
+        "    history:",
+        "      - at: 2026-12-13",
+        "        action: NEW",
+        "        summary: Init",
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    const brokenYamlPath = join(playbooksDir, "broken-archive.yaml");
+    writeFileSync(brokenYamlPath, 'title: "unclosed quote\nbase_version: 1\n', "utf8");
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date("2026-12-13T05:00:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      for (const [id, filePath, expectedTitle] of [
+        ["local_pb_bom-card", bomMdPath, "BOM Structured Card"],
+        ["local_pb_flow-root", flowYamlPath, "Flow Root Card"],
+        ["local_pb_trailing-json", trailingJsonPath, "Trailing Comma JSON"],
+        ["local_pb_indented-doc", indentedYamlPath, "Indented Document Card"],
+      ]) {
+        const archived = await callChecked(
+          rt.dispatch,
+          "save_my_playbook",
+          { action: "archive", private_playbook_id: id, base_version: 1, archived: true },
+          seq,
+        );
+        assert.equal(archived.base_version, 2);
+        assert.equal(archived.archived, true);
+
+        const afterArchive = await callChecked(
+          rt.dispatch,
+          "get_my_playbooks",
+          { private_playbook_id: id },
+          seq,
+        );
+        assert.equal(afterArchive.playbook.title, expectedTitle);
+        assert.equal(afterArchive.playbook.archived, true);
+
+        const restored = await callChecked(
+          rt.dispatch,
+          "save_my_playbook",
+          { action: "archive", private_playbook_id: id, base_version: 2, archived: false },
+          seq,
+        );
+        assert.equal(restored.base_version, 3);
+        assert.equal(restored.archived, false);
+
+        const rolled = await callChecked(
+          rt.dispatch,
+          "save_my_playbook",
+          { action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 1 },
+          seq,
+        );
+        assert.equal(rolled.base_version, 4);
+        const afterRollback = await callChecked(
+          rt.dispatch,
+          "get_my_playbooks",
+          { private_playbook_id: id },
+          seq,
+        );
+        assert.equal(afterRollback.playbook.title, expectedTitle);
+        assert.ok(afterRollback.playbook.content.mechanism[0].includes("[R1]"));
+
+        if (id === "local_pb_bom-card") {
+          const disk = readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
+          assert.equal((disk.match(/^---$/gm) ?? []).length, 2, "BOM .md must keep exactly one frontmatter block");
+        }
+      }
+
+      // Evolving flow-root and indented-doc preserves their custom top-level keys cleanly.
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_flow-root",
+          base_version: 4,
+          evolution_action: "REINFORCE",
+          change_reason: "Confirm custom key survives flow evolve",
+          patch: { append_mechanism: ["Confirmed flow [R1]"] },
+        },
+        seq,
+      );
+      assert.ok(readFileSync(flowYamlPath, "utf8").includes("custom_owner: Eve"));
+
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_indented-doc",
+          base_version: 4,
+          evolution_action: "REINFORCE",
+          change_reason: "Confirm custom key survives indented evolve",
+          patch: { append_mechanism: ["Confirmed indented [R1]"] },
+        },
+        seq,
+      );
+      assert.ok(readFileSync(indentedYamlPath, "utf8").includes("custom_note: keep me"));
+
+      // Archiving an unparseable YAML file must fail with YAML_PARSE_ERROR instead of returning archived: true.
+      const brokenArchiveErr = await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "archive",
+          private_playbook_id: "local_pb_broken-archive",
+          base_version: 1,
+          archived: true,
+        },
+        "PLAYBOOK_VALIDATION_FAILED",
+        seq,
+      );
+      assert.equal(brokenArchiveErr.data.issues[0].code, "YAML_PARSE_ERROR");
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("round-trips U+2028/U+2029 through create, list, get, audit, and evolve cleanly", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-u2028-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date("2026-12-13T05:10:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      const created = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "PDF Excerpt Playbook",
+          summary: "Contains Unicode line separators.",
+          tags: ["pdf"],
+          content: {
+            ...makeDraftContent("Mechanism line\u2028with line separator [R1]."),
+            execution: {
+              inputs: ["Source PDF"],
+              steps: [
+                {
+                  title: "Step 1",
+                  detail: "Paste excerpt\u2028and paragraph\u2029separator cleanly [R1].",
+                },
+              ],
+              checks: [],
+            },
+            notes: "Note line one\u2028line two\u2029paragraph two",
+          },
+        },
+        seq,
+      );
+      const id = created.private_playbook_id;
+      const listed = await callChecked(rt.dispatch, "get_my_playbooks", {}, seq);
+      assert.equal(listed.playbooks.length, 1);
+      assert.equal(listed.playbooks[0].title, "PDF Excerpt Playbook");
+
+      const audited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.equal(audited.audit.ok, true, `Expected clean audit, got: ${JSON.stringify(audited.audit.issues)}`);
+
+      const detail = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: id }, seq);
+      assert.equal(detail.playbook.content.notes, "Note line one\u2028line two\u2029paragraph two");
+      assert.equal(
+        detail.playbook.content.execution.steps[0].detail,
+        "Paste excerpt\u2028and paragraph\u2029separator cleanly [R1].",
+      );
+
+      const evolved = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: id,
+          base_version: 1,
+          evolution_action: "REINFORCE",
+          change_reason: "Add second bullet with separator",
+          patch: { append_mechanism: ["Second\u2029bullet [R1]."] },
+        },
+        seq,
+      );
+      assert.equal(evolved.base_version, 2);
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("blocks silent truncation/drops on evolve, surfaces them in audit, preserves Obsidian/uppercase/quoted keys, and stays fast on 60k blank lines", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-no-silent-loss-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    const unicodeKey = "\u4f5c\u8005";
+
+    const makeBaseStructuredYaml = (overrides) =>
+      [
+        "private_playbook_id: " + overrides.id,
+        "title: " + (overrides.title ?? "Guard Card"),
+        "summary: " + (overrides.summary ?? "Short summary"),
+        ...(overrides.extraTop ?? []),
+        "base_version: 1",
+        "archived: false",
+        ...(overrides.appliesTo ?? []),
+        "content:",
+        "  entry_kind: tactic",
+        "  knowledge_status: draft",
+        "  evidence_level: L4",
+        "  primary_goal: acquisition",
+        "  categories:",
+        "    - programmatic_seo",
+        ...(overrides.mechanism ?? ["  mechanism:", "    - Valid point [R1]"]),
+        ...(overrides.execution ?? []),
+        ...(overrides.realityCheck ?? []),
+        "  sources:",
+        "    - ref: R1",
+        "      title: Valid Ref",
+        "      author: Alice",
+        "      url: https://example.com/" + overrides.id,
+        "      publisher: Blog",
+        "      evidence_level: L4",
+        "      published_at: 2026-12-01",
+        "      verified_at: 2026-12-13",
+        ...(overrides.sourceExtra ?? []),
+        "      data_support:",
+        "        type: qualitative_only",
+        "        origin: author_claim",
+        "        summary: Valid note",
+        "  history:",
+        "    - at: 2026-12-13",
+        "      action: NEW",
+        "      summary: Init",
+      ].join("\n") + "\n";
+
+    // 1. Summary > 400 chars
+    writeFileSync(
+      join(playbooksDir, "long-summary.yaml"),
+      makeBaseStructuredYaml({
+        id: "local_pb_long-summary",
+        summary: "x".repeat(420),
+      }),
+      "utf8",
+    );
+
+    // 2. Tags > 20, single tag > 64 chars, case-only dup
+    writeFileSync(
+      join(playbooksDir, "bad-tags.yaml"),
+      makeBaseStructuredYaml({
+        id: "local_pb_bad-tags",
+        extraTop: [
+          "tags:",
+          ...Array.from({ length: 21 }, (_, idx) => `  - tag-${idx + 1}`),
+          `  - ${"t".repeat(70)}`,
+          "  - TAG-1",
+        ],
+      }),
+      "utf8",
+    );
+
+    // 3. Nested custom keys + mapping inside string list (must never become "[object Object]")
+    writeFileSync(
+      join(playbooksDir, "nested-custom.yaml"),
+      makeBaseStructuredYaml({
+        id: "local_pb_nested-custom",
+        appliesTo: ["applies_to:", "  custom_scope: enterprise"],
+        mechanism: ["  mechanism:", "    - Valid point [R1]", "    - { nested_map: value }"],
+        execution: [
+          "  execution:",
+          "    steps:",
+          "      - title: Step 1",
+          "        detail: Execute cleanly [R1]",
+          "        owner: Alice",
+          "    checks:",
+          "      - what: Verify launch",
+          "        how_to_check:",
+          "          - Open page",
+          "        pass_criteria:",
+          "          - Returns 200",
+          "        reviewer: Bob",
+        ],
+        realityCheck: [
+          "  reality_check:",
+          "    extra_caveat: keep me",
+        ],
+        sourceExtra: [
+          "      custom_citation_id: C-42",
+          `      excerpt: ${"e".repeat(420)}`,
+        ],
+      }),
+      "utf8",
+    );
+
+    // 4. Obsidian property names, uppercase Title:, quoted custom key on structured .md -> must parse cleanly & survive evolve!
+    const obsidianMdPath = join(playbooksDir, "obsidian-props.md");
+    const obsidianFrontmatter = makeBaseStructuredYaml({
+      id: "local_pb_obsidian-props",
+      title: "Obsidian Props Card",
+      extraTop: [
+        "Title: Uppercase Custom Value",
+        "date created: 2026-12-13",
+        `${unicodeKey}: Alice`,
+        "rating (1-5): 5",
+        '"custom:key": "hello:world"',
+      ],
+    }).trimEnd();
+    const obsidianParsed = parsePlaybookYaml(obsidianFrontmatter);
+    assert.ok(obsidianParsed);
+    const obsidianBody = renderPlaybookMarkdown(
+      obsidianParsed.title,
+      obsidianParsed.summary,
+      obsidianParsed.content,
+    );
+    writeFileSync(obsidianMdPath, `---\n${obsidianFrontmatter}\n---\n\n${obsidianBody}`, "utf8");
+
+    // 5. File with 60,000 blank lines must stay linear time (< 500ms).
+    writeFileSync(
+      join(playbooksDir, "many-blanks.yaml"),
+      `title: Blank Line Stress\nsummary: Still fast\n${"\n".repeat(60000)}base_version: 1\n`,
+      "utf8",
+    );
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date("2026-12-13T05:20:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      const startMs = Date.now();
+      const listed = await callChecked(rt.dispatch, "get_my_playbooks", {}, seq);
+      const elapsedMs = Date.now() - startMs;
+      assert.ok(elapsedMs < 1000, `Expected linear-time parsing with 60k blank lines, took ${elapsedMs}ms`);
+      assert.ok(listed.playbooks.some((p) => p.private_playbook_id === "local_pb_obsidian-props"));
+
+      const audited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      const issuesFor = (id) => audited.audit.issues.filter((i) => i.playbook_id === id);
+
+      assert.ok(issuesFor("local_pb_long-summary").some((i) => i.path === "summary" && i.code === "INVALID_VALUE"));
+      assert.ok(issuesFor("local_pb_bad-tags").some((i) => i.path === "tags" && i.code === "INVALID_VALUE"));
+      assert.ok(issuesFor("local_pb_bad-tags").some((i) => i.path.startsWith("tags[") && i.code === "INVALID_VALUE"));
+
+      const nestedIssues = issuesFor("local_pb_nested-custom");
+      assert.ok(nestedIssues.some((i) => i.path === "applies_to.custom_scope" && i.code === "UNKNOWN_FIELD"));
+      assert.ok(nestedIssues.some((i) => i.path === "content.execution.steps[0].owner" && i.code === "UNKNOWN_FIELD"));
+      assert.ok(nestedIssues.some((i) => i.path === "content.execution.checks[0].reviewer" && i.code === "UNKNOWN_FIELD"));
+      assert.ok(nestedIssues.some((i) => i.path === "content.reality_check.extra_caveat" && i.code === "UNKNOWN_FIELD"));
+      assert.ok(nestedIssues.some((i) => i.path === "content.sources[0].custom_citation_id" && i.code === "UNKNOWN_FIELD"));
+      assert.ok(nestedIssues.some((i) => i.path === "content.sources[0].excerpt" && i.code === "INVALID_VALUE"));
+      assert.ok(nestedIssues.some((i) => i.path === "content.mechanism[1]" && i.code === "INVALID_TYPE"));
+
+      const nestedDetail = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_nested-custom" },
+        seq,
+      );
+      assert.ok(
+        !nestedDetail.playbook.content.mechanism.some((m) => m.includes("[object Object]")),
+        "Non-string list items must never stringify to [object Object]",
+      );
+
+      // All three malformed cards must be rejected by evolve with zero silent overwrite.
+      for (const badId of ["local_pb_long-summary", "local_pb_bad-tags", "local_pb_nested-custom"]) {
+        await callExpectError(
+          rt.dispatch,
+          "save_my_playbook",
+          {
+            action: "evolve",
+            private_playbook_id: badId,
+            base_version: 1,
+            evolution_action: "REINFORCE",
+            change_reason: "Should block silent loss",
+            patch: { append_mechanism: ["More [R1]"] },
+          },
+          "PLAYBOOK_VALIDATION_FAILED",
+          seq,
+        );
+      }
+
+      // Obsidian card has ZERO audit issues and preserves all Obsidian/uppercase/quoted properties across evolve & archive.
+      assert.deepEqual(issuesFor("local_pb_obsidian-props"), []);
+      const evolvedObsidian = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_obsidian-props",
+          base_version: 1,
+          evolution_action: "REINFORCE",
+          change_reason: "Add extra insight while keeping Obsidian properties",
+          patch: { append_mechanism: ["Obsidian-safe evolution [R1]"] },
+        },
+        seq,
+      );
+      assert.equal(evolvedObsidian.base_version, 2);
+      const obsidianDisk = readFileSync(obsidianMdPath, "utf8");
+      assert.ok(obsidianDisk.includes("Title: Uppercase Custom Value"));
+      assert.ok(obsidianDisk.includes("date created: 2026-12-13"));
+      assert.ok(obsidianDisk.includes(`${unicodeKey}: Alice`));
+      assert.ok(obsidianDisk.includes("rating (1-5): 5"));
+      assert.ok(obsidianDisk.includes('"custom:key": "hello:world"'));
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("avoids false positives on Obsidian frontmatter-only edits and old store-written .md files, audits real body edits, and resolves HAND_EDITED_MARKDOWN_CONFLICT via MCP", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-md-conflict-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date("2026-12-13T05:30:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      // Create a card and export it as a structured .md file in the playbooks folder.
+      const created = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Obsidian Workflow Card",
+          summary: "Original summary line.",
+          tags: ["obsidian"],
+          content: makeDraftContent("Initial mechanism insight [R1]."),
+        },
+        seq,
+      );
+      const id = created.private_playbook_id;
+      const exported = await rt.ports.playbooks.exportLocalPlaybook(id, "md");
+      assert.ok(exported);
+
+      // Replace the .yaml file with the exported .md file (simulating Obsidian vault usage).
+      rmSync(join(playbooksDir, created.location));
+      const mdPath = join(playbooksDir, exported.fileName);
+      writeFileSync(mdPath, exported.content, "utf8");
+
+      // 1. Edit ONLY frontmatter summary & title in Obsidian (body untouched) -> audit clean & evolve succeeds!
+      const frontmatterOnlyEdited = exported.content
+        .replace("title: Obsidian Workflow Card", "title: Obsidian Renamed In Frontmatter")
+        .replace("summary: Original summary line.", "summary: Edited summary in Obsidian Properties.");
+      writeFileSync(mdPath, frontmatterOnlyEdited, "utf8");
+
+      const auditAfterFmEdit = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.equal(
+        auditAfterFmEdit.audit.ok,
+        true,
+        `Frontmatter-only edit must not trigger conflict, got: ${JSON.stringify(auditAfterFmEdit.audit.issues)}`,
+      );
+
+      const evolve1 = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: id,
+          base_version: 1,
+          evolution_action: "REINFORCE",
+          change_reason: "Evolve after Obsidian frontmatter edit",
+          patch: { append_mechanism: ["Confirmed mechanism [R1]."] },
+        },
+        seq,
+      );
+      assert.equal(evolve1.base_version, 2);
+
+      // 2. Simulate an older store-written .md whose body formatting differs from the current renderer,
+      // while matching the stored revision's bodyMarkdown (user never touched the body).
+      const oldStyleBody = "# Obsidian Renamed In Frontmatter\n\nLegacy renderer body format\n";
+      const revPath = join(playbooksDir, ".revisions", `${id}.json`);
+      const revJson = JSON.parse(readFileSync(revPath, "utf8"));
+      const latestRev = revJson.revisions[revJson.revisions.length - 1];
+      latestRev.bodyMarkdown = oldStyleBody;
+      writeFileSync(revPath, JSON.stringify(revJson, null, 2), "utf8");
+      const currentMd = readFileSync(mdPath, "utf8");
+      const splitIdx = currentMd.indexOf("\n---\n", 4);
+      writeFileSync(mdPath, `${currentMd.slice(0, splitIdx + 5)}\n${oldStyleBody}`, "utf8");
+
+      const auditOldRenderer = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.equal(
+        auditOldRenderer.audit.ok,
+        true,
+        `Untouched older-renderer .md must not false-positive, got: ${JSON.stringify(auditOldRenderer.audit.issues)}`,
+      );
+      const evolve2 = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: id,
+          base_version: 2,
+          evolution_action: "REFINE",
+          change_reason: "Evolve untouched older-renderer .md",
+          patch: { append_mechanism: ["Upgraded cleanly [R1]."] },
+        },
+        seq,
+      );
+      assert.equal(evolve2.base_version, 3);
+
+      // 3. Genuine hand-edit to Markdown body -> audit reports HAND_EDITED_MARKDOWN_CONFLICT,
+      // evolve without patch.set_notes rejects with clear top-level message + next step,
+      // and archive/unarchive cycle preserves conflict detection!
+      const handEditedMd = `${readFileSync(mdPath, "utf8").trimEnd()}\n\n## My Personal Field Notes\n\nWorked well on our Q4 launch.\n`;
+      writeFileSync(mdPath, handEditedMd, "utf8");
+
+      const auditHandEdited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.equal(auditHandEdited.audit.ok, false);
+      assert.ok(
+        auditHandEdited.audit.issues.some(
+          (i) => i.playbook_id === id && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
+        ),
+        `Expected audit to report HAND_EDITED_MARKDOWN_CONFLICT, got: ${JSON.stringify(auditHandEdited.audit.issues)}`,
+      );
+
+      const blockedErr = await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: id,
+          base_version: 3,
+          evolution_action: "REINFORCE",
+          change_reason: "Attempt evolve without reconciling hand edits",
+          patch: { append_mechanism: ["Should block [R1]."] },
+        },
+        "PLAYBOOK_VALIDATION_FAILED",
+        seq,
+      );
+      assert.equal(blockedErr.data.issues[0].code, "HAND_EDITED_MARKDOWN_CONFLICT");
+      assert.match(blockedErr.message, /HAND_EDITED_MARKDOWN_CONFLICT/);
+      assert.match(blockedErr.message, /patch\.set_notes/);
+      assert.equal(blockedErr.next?.[0]?.tool, "get_my_playbooks");
+
+      // Archiving and restoring the hand-edited .md must NOT erase conflict detection.
+      const archivedHand = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: id, base_version: 3, archived: true },
+        seq,
+      );
+      const restoredHand = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: id, base_version: archivedHand.base_version, archived: false },
+        seq,
+      );
+      const auditAfterRestore = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.ok(
+        auditAfterRestore.audit.issues.some(
+          (i) => i.playbook_id === id && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
+        ),
+        "Archive + restore must not silence hand-edited Markdown conflict",
+      );
+
+      // 4. Resolve HAND_EDITED_MARKDOWN_CONFLICT natively via MCP by passing patch.set_notes!
+      const resolvedEvolve = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: id,
+          base_version: restoredHand.base_version,
+          evolution_action: "REFINE",
+          change_reason: "Fold personal field notes into structured content.notes",
+          patch: {
+            append_mechanism: ["Confirmed post-reconciliation [R1]."],
+            set_notes: "My Personal Field Notes: Worked well on our Q4 launch.",
+          },
+        },
+        seq,
+      );
+      assert.equal(resolvedEvolve.base_version, restoredHand.base_version + 1);
+      const detailAfterResolve = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: id },
+        seq,
+      );
+      assert.equal(
+        detailAfterResolve.playbook.content.notes,
+        "My Personal Field Notes: Worked well on our Q4 launch.",
+      );
+
+      const auditAfterResolve = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.equal(auditAfterResolve.audit.ok, true);
+
+      // Rolling back to the pre-reconciliation version still restores the original hand-edited Markdown verbatim!
+      const rolledBack = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "rollback",
+          private_playbook_id: id,
+          base_version: resolvedEvolve.base_version,
+          rollback_to_version: restoredHand.base_version,
+        },
+        seq,
+      );
+      assert.equal(rolledBack.base_version, resolvedEvolve.base_version + 1);
+      assert.ok(readFileSync(mdPath, "utf8").includes("## My Personal Field Notes"));
     } finally {
       rt.close();
       rmSync(tmpDir, { recursive: true, force: true });

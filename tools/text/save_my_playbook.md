@@ -116,7 +116,7 @@ Reality check block holding cost_and_effort, prerequisites_and_tailwinds, and pi
 
 ### content.first_test
 
-Cheapest validation block holding experiment, pass_signal, and explicit kill_criteria.
+Smallest practical validation block holding experiment, pass_signal, and explicit kill_criteria.
 
 ### content.sources
 
@@ -140,7 +140,7 @@ Required when `knowledge_status` is `contested`; list of entries juxtaposing sid
 
 ### content.superseded
 
-Required when `knowledge_status` is `superseded`; tombstone holding at, by, and reason preserving why the tactic was retired.
+Required when `knowledge_status` is `superseded`; retirement record holding at, by, and reason explaining why the tactic was retired.
 
 ### content.related
 
@@ -256,7 +256,7 @@ Optional tombstone object (at, by, reason); auto-filled from `change_reason` whe
 
 ### patch.set_notes
 
-Optional replacement `notes` string, or null to clear notes.
+Optional replacement `notes` string, or null to clear notes. Setting this field on `evolve` also resolves hand-edited Markdown body conflicts on local files after preserving or migrating custom edits.
 
 ### allow_duplicate
 

@@ -10516,7 +10516,7 @@
                   "additionalProperties": true
                 },
                 "first_test": {
-                  "description": "Cheapest validation block holding experiment, pass_signal, and explicit kill_criteria.",
+                  "description": "Smallest practical validation block holding experiment, pass_signal, and explicit kill_criteria.",
                   "type": "object",
                   "additionalProperties": true
                 },
@@ -10558,7 +10558,7 @@
                   }
                 },
                 "superseded": {
-                  "description": "Required when `knowledge_status` is `superseded`; tombstone holding at, by, and reason preserving why the tactic was retired.",
+                  "description": "Required when `knowledge_status` is `superseded`; retirement record holding at, by, and reason explaining why the tactic was retired.",
                   "type": "object",
                   "additionalProperties": true
                 },
@@ -10812,7 +10812,7 @@
                   "additionalProperties": true
                 },
                 "set_notes": {
-                  "description": "Optional replacement `notes` string, or null to clear notes.",
+                  "description": "Optional replacement `notes` string, or null to clear notes. Setting this field on `evolve` also resolves hand-edited Markdown body conflicts on local files after preserving or migrating custom edits.",
                   "type": [
                     "string",
                     "null"
@@ -15941,7 +15941,7 @@
     {
       "code": "PLAYBOOK_VALIDATION_FAILED",
       "retryable": false,
-      "message": "The structured playbook content failed deterministic validation gates listed in `issues` (dangling or orphan refs, missing active fields, invalid terms, or secrets). Fix each reported `path` and retry `save_my_playbook`.",
+      "message": "The playbook content or local file failed validation checks listed in `issues` (refs, required fields, terms, secrets, YAML syntax, or hand-edited Markdown conflicts). Fix each reported `path` and retry `save_my_playbook`.",
       "data": {
         "type": "object",
         "properties": {

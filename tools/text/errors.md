@@ -218,7 +218,7 @@ Revision `requested_version` is no longer available for this private playbook; i
 
 ## PLAYBOOK_VALIDATION_FAILED
 
-The structured playbook content failed deterministic validation gates listed in `issues` (dangling or orphan refs, missing active fields, invalid terms, or secrets). Fix each reported `path` and retry `save_my_playbook`.
+The playbook content or local file failed validation checks listed in `issues` (refs, required fields, terms, secrets, YAML syntax, or hand-edited Markdown conflicts). Fix each reported `path` and retry `save_my_playbook`.
 
 ## PLAYBOOK_DUPLICATE_DETECTED
 

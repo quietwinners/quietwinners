@@ -19,6 +19,7 @@ import {
   resolvePlaybookStage,
   serializePlaybookDocumentMarkdown,
   serializePlaybookYaml,
+  serializeYamlObject,
   validatePlaybookContent,
 } from "../dist/browser.js";
 
@@ -776,5 +777,212 @@ describe("@quietwinners/core/playbook engine", () => {
 
     // Over-indented sibling key inside a sequence mapping item must be rejected.
     assert.equal(parsePlaybookYaml('items:\n  - a: "1"\n      b: 2'), null);
+  });
+
+  test("round-trips U+2028/U+2029 separators, Obsidian property keys, BOM, __proto__ own properties, and bounds deep nesting", () => {
+    const ls = "\u2028";
+    const ps = "\u2029";
+    const unicodeKey = "\u4f5c\u8005";
+
+    const docWithSeparators = {
+      title: `Line${ls}Sep Playbook`,
+      summary: `Summary with${ps}paragraph sep`,
+      tags: [`tag${ls}a`],
+      content: validActiveContent({
+        mechanism: [`Mechanism with ${ls} and ${ps} [R1].`],
+        execution: {
+          inputs: ["Input one"],
+          steps: [{ title: "Step 1", detail: `Detail line${ls}part two [R1].` }],
+          checks: [],
+        },
+        notes: `Copied from PDF${ls}next line${ps}next para`,
+      }),
+    };
+
+    const serialized = serializePlaybookYaml(docWithSeparators);
+    assert.ok(!serialized.includes(ls), "Serialized YAML must escape U+2028");
+    assert.ok(!serialized.includes(ps), "Serialized YAML must escape U+2029");
+    const reparsed = parsePlaybookYamlWithError(serialized);
+    assert.equal(reparsed.ok, true, `Expected U+2028/U+2029 round-trip, got: ${reparsed.ok ? "" : reparsed.error}`);
+    if (reparsed.ok) {
+      assert.equal(reparsed.value.title, docWithSeparators.title);
+      assert.equal(reparsed.value.summary, docWithSeparators.summary);
+      assert.equal(reparsed.value.content.notes, docWithSeparators.content.notes);
+      assert.equal(
+        reparsed.value.content.execution.steps[0].detail,
+        docWithSeparators.content.execution.steps[0].detail,
+      );
+    }
+
+    // Raw YAML containing literal unescaped U+2028/U+2029 must also parse cleanly.
+    const rawWithSep = `title: "Raw${ls}Title"\nnotes: Raw${ps}Value\n`;
+    const parsedRawSep = parsePlaybookYamlWithError(rawWithSep);
+    assert.equal(parsedRawSep.ok, true);
+    if (parsedRawSep.ok) {
+      assert.equal(parsedRawSep.value.title, `Raw${ls}Title`);
+      assert.equal(parsedRawSep.value.notes, `Raw${ps}Value`);
+    }
+
+    // Obsidian property names: spaces, non-ASCII Unicode, parentheses, quoted keys, uppercase variants, and leading BOM.
+    const obsidianYaml = [
+      "\uFEFF---",
+      "title: Obsidian Card",
+      "Title: Uppercase Custom",
+      "date created: 2026-12-13",
+      `${unicodeKey}: Alice`,
+      "rating (1-5): 5",
+      '"custom:key": "value:with:colons"',
+      "tags: [seo, obsidian]",
+    ].join("\n");
+    const parsedObsidian = parsePlaybookYamlWithError(obsidianYaml);
+    assert.equal(parsedObsidian.ok, true, `Expected Obsidian keys to parse, got: ${parsedObsidian.ok ? "" : parsedObsidian.error}`);
+    if (parsedObsidian.ok) {
+      assert.equal(parsedObsidian.value.title, "Obsidian Card");
+      assert.equal(parsedObsidian.value.Title, "Uppercase Custom");
+      assert.equal(parsedObsidian.value["date created"], "2026-12-13");
+      assert.equal(parsedObsidian.value[unicodeKey], "Alice");
+      assert.equal(parsedObsidian.value["rating (1-5)"], 5);
+      assert.equal(parsedObsidian.value["custom:key"], "value:with:colons");
+    }
+
+    // Own __proto__ property must round-trip as an own property without mutating prototypes.
+    const withProto = {};
+    Object.defineProperty(withProto, "__proto__", {
+      value: { polluted: true },
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    withProto.title = "Proto Safe";
+    const protoYaml = serializeYamlObject(withProto);
+    const parsedProto = parsePlaybookYamlWithError(protoYaml);
+    assert.equal(parsedProto.ok, true);
+    if (parsedProto.ok) {
+      assert.equal(({}).polluted, undefined, "Object.prototype must not be polluted");
+      assert.equal(Object.prototype.hasOwnProperty.call(parsedProto.value, "__proto__"), true);
+      assert.deepEqual(Object.getOwnPropertyDescriptor(parsedProto.value, "__proto__")?.value, {
+        polluted: true,
+      });
+    }
+
+    // Deeply nested flow YAML and 50,000-level JSON must return a structured error rather than throwing RangeError.
+    const deepFlow = `${"{a:".repeat(200)}1${"}".repeat(200)}`;
+    const parsedDeep = parsePlaybookYamlWithError(deepFlow);
+    assert.equal(parsedDeep.ok, false);
+    if (!parsedDeep.ok) {
+      assert.match(parsedDeep.error, /nesting depth/i);
+    }
+    const hugeJson = `${'{"a":'.repeat(50000)}1${"}".repeat(50000)}`;
+    const parsedHuge = parsePlaybookYamlWithError(hugeJson);
+    assert.equal(parsedHuge.ok, false);
+    if (!parsedHuge.ok) {
+      assert.match(parsedHuge.error, /nesting depth/i);
+    }
+  });
+
+  test("round-trips 200 seeded fuzzed YAML objects with tricky keys, scalars, Unicode, and nesting losslessly", () => {
+    let seed = 0x51a7c0de;
+    const nextRand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
+    const pick = (arr) => arr[Math.floor(nextRand() * arr.length)];
+
+    const trickyFragments = [
+      "plain",
+      "hello: world",
+      "url https://example.com/a#frag # not comment",
+      "leading space",
+      " trailing space ",
+      "true",
+      "false",
+      "null",
+      "~",
+      "yes",
+      "no",
+      "0123",
+      "-42.5",
+      "1e5",
+      "line1\nline2",
+      "line1\n\nline3\n",
+      "sep\u2028char",
+      "para\u2029char",
+      "quote 'single' and \"double\" \\ slash",
+      "[bracketed] {braced}",
+      "- dash prefix",
+      "? question prefix",
+      "@at `backtick` !bang &amp *star %pct |pipe >gt",
+      "---",
+      "...",
+      "\u4f5c\u8005 \u6807\u7b7e \u{1F680}",
+      "",
+    ];
+    const trickyKeys = [
+      "alpha",
+      "date created",
+      "rating (1-5)",
+      "\u4f5c\u8005",
+      "custom:key",
+      "Title",
+      "key with # hash",
+      "key\u2028sep",
+      "true",
+      "123",
+      "-dash-key",
+      "nested_obj",
+    ];
+
+    const genScalar = () => {
+      const r = nextRand();
+      if (r < 0.55) {
+        const a = pick(trickyFragments);
+        const b = pick(trickyFragments);
+        return nextRand() < 0.5 ? a : `${a} ${b}`;
+      }
+      if (r < 0.7) return Math.floor(nextRand() * 2000) - 1000;
+      if (r < 0.8) return Number(((nextRand() - 0.5) * 100).toFixed(3));
+      if (r < 0.9) return nextRand() < 0.5;
+      return null;
+    };
+
+    const genValue = (depth) => {
+      if (depth >= 3) return genScalar();
+      const r = nextRand();
+      if (r < 0.5) return genScalar();
+      if (r < 0.78) {
+        const len = Math.floor(nextRand() * 4);
+        return Array.from({ length: len }, () => genValue(depth + 1));
+      }
+      const obj = {};
+      const keyCount = Math.floor(nextRand() * 4);
+      for (let i = 0; i < keyCount; i += 1) {
+        const k = `${pick(trickyKeys)}_${i}`;
+        obj[k] = genValue(depth + 1);
+      }
+      return obj;
+    };
+
+    for (let iter = 0; iter < 200; iter += 1) {
+      const root = {};
+      const fieldCount = 1 + Math.floor(nextRand() * 5);
+      for (let f = 0; f < fieldCount; f += 1) {
+        const key = f === 0 ? pick(trickyKeys) : `${pick(trickyKeys)}_${f}`;
+        root[key] = genValue(0);
+      }
+      const yamlText = serializeYamlObject(root);
+      const parsed = parsePlaybookYamlWithError(yamlText);
+      assert.equal(
+        parsed.ok,
+        true,
+        `Fuzz iter ${iter} failed to parse: ${parsed.ok ? "" : parsed.error}\nYAML:\n${yamlText}`,
+      );
+      if (parsed.ok) {
+        assert.deepEqual(
+          parsed.value,
+          root,
+          `Fuzz iter ${iter} round-trip mismatch\nYAML:\n${yamlText}`,
+        );
+      }
+    }
   });
 });
