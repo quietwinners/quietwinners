@@ -29,14 +29,12 @@ import {
   normalizeAarrrGoal,
   normalizePlaybookCategory,
   normalizePrivatePlaybookTags,
-  parsePlaybookYaml,
-  PRIVATE_PLAYBOOK_SAFETY_CAP,
+  parsePlaybookYamlWithError,
   renderPlaybookMarkdown,
   resolvePlaybookBudgetTier,
   resolvePlaybookChannel,
   resolvePlaybookSiteType,
   resolvePlaybookStage,
-  serializePlaybookDocumentMarkdown,
   serializePlaybookYaml,
   slugifyPrivatePlaybookTitle,
   utf8ByteLength,
@@ -49,10 +47,12 @@ import {
   type LocalPlaybookStorePort,
   type LocalPlaybookSummary,
   type PlaybookAppliesTo,
+  type PlaybookAuditIssue,
   type PlaybookAuditReport,
   type PlaybookCategory,
   type PlaybookContent,
   type PlaybookQualityReport,
+  type PlaybookValidationIssue,
   type PrivatePlaybookSource,
   type PrivatePlaybookStorePort,
   type ProjectStage,
@@ -73,13 +73,51 @@ const VALID_SOURCES = new Set<PrivatePlaybookSource>([
   "import",
   "local_file",
 ]);
-const MAX_PLAYBOOK_FILES = PRIVATE_PLAYBOOK_SAFETY_CAP;
 const MAX_FILE_BYTES = 256 * 1024;
 const MAX_REVISION_FILE_BYTES = 2 * 1024 * 1024;
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
 const EXT_PRIORITY = [".yaml", ".yml", ".md"] as const;
 const REVISIONS_DIR_NAME = ".revisions";
 const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+
+const KNOWN_TOP_LEVEL_KEYS = new Set([
+  "private_playbook_id",
+  "title",
+  "summary",
+  "tags",
+  "base_version",
+  "archived",
+  "import_key",
+  "updated_at",
+  "applies_to",
+  "content",
+]);
+
+const KNOWN_CONTENT_KEYS = new Set([
+  "entry_kind",
+  "knowledge_status",
+  "evidence_level",
+  "primary_goal",
+  "secondary_goals",
+  "categories",
+  "mechanism",
+  "execution",
+  "reality_check",
+  "first_test",
+  "sources",
+  "site_verifications",
+  "claims_checked",
+  "detection",
+  "conflicts",
+  "superseded",
+  "related",
+  "history",
+  "notes",
+]);
+
+const VALID_ENTRY_KINDS = new Set(["tactic", "case_study", "claim_check"]);
+const VALID_KNOWLEDGE_STATUSES = new Set(["draft", "active", "contested", "superseded"]);
+const VALID_EVIDENCE_LEVELS = new Set(["L1", "L2", "L3", "L4", "L5"]);
 
 function isSafeLocalId(id: string): boolean {
   return SAFE_ID.test(id) && !id.includes("..");
@@ -143,8 +181,200 @@ function pathOccupied(filePath: string): boolean {
   }
 }
 
-function patchLooseMarkdownFrontmatter(
+function trimTrailingBlankLines(lines: readonly string[]): string[] {
+  let end = lines.length;
+  while (end > 0 && lines[end - 1]!.trim() === "") {
+    end -= 1;
+  }
+  return lines.slice(0, end);
+}
+
+function hasIndentedOrSequenceAhead(lines: readonly string[], startIdx: number): boolean {
+  for (let i = startIdx; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (line.trim() === "") continue;
+    return /^[ \t]+/.test(line) || /^-(?:\s+.*)?$/.test(line);
+  }
+  return false;
+}
+
+function extractExtraTopLevelLines(rawYaml: string): string[] {
+  const normalized = rawYaml.replace(/\r\n/g, "\n");
+  if (normalized.trimStart().startsWith("{")) return [];
+
+  const allLines = normalized.split("\n");
+  let start = 0;
+  while (start < allLines.length && allLines[start]!.trim() === "") start += 1;
+  if (start < allLines.length && /^---(?:\s+(?:#.*)?|\s*)$/.test(allLines[start]!)) {
+    start += 1;
+  }
+  let end = allLines.length;
+  for (let idx = start; idx < allLines.length; idx += 1) {
+    if (/^\.\.\.(?:\s+(?:#.*)?|\s*)$/.test(allLines[idx]!)) {
+      end = idx;
+      break;
+    }
+  }
+  const lines = allLines.slice(start, end);
+  const extraLines: string[] = [];
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i]!;
+    const trimmed = line.trim();
+    if (trimmed === "") {
+      i += 1;
+      continue;
+    }
+    if (trimmed.startsWith("#")) {
+      extraLines.push(line);
+      i += 1;
+      continue;
+    }
+
+    const kv = /^([A-Za-z0-9_.-]+):(?:\s+(.*)|\s*)$/.exec(line);
+    if (!kv) {
+      extraLines.push(line);
+      i += 1;
+      continue;
+    }
+
+    const key = kv[1]!.toLowerCase();
+    const rest = (kv[2] ?? "").trim();
+    const startIdx = i;
+    i += 1;
+
+    if (/^[|>][+-]?(?:\s+#.*)?$/.test(rest)) {
+      while (i < lines.length) {
+        const cur = lines[i]!;
+        if (cur.trim() === "" || /^[ \t]+/.test(cur)) {
+          i += 1;
+          continue;
+        }
+        break;
+      }
+      if (!KNOWN_TOP_LEVEL_KEYS.has(key)) {
+        extraLines.push(...trimTrailingBlankLines(lines.slice(startIdx, i)));
+      }
+      continue;
+    }
+
+    if (rest === "" || rest.startsWith("#")) {
+      while (i < lines.length) {
+        const nextLine = lines[i]!;
+        if (nextLine.trim() === "") {
+          if (hasIndentedOrSequenceAhead(lines, i + 1)) {
+            i += 1;
+            continue;
+          }
+          break;
+        }
+        if (/^[ \t]+/.test(nextLine) || /^-(?:\s+.*)?$/.test(nextLine)) {
+          i += 1;
+          continue;
+        }
+        break;
+      }
+      if (!KNOWN_TOP_LEVEL_KEYS.has(key)) {
+        extraLines.push(...trimTrailingBlankLines(lines.slice(startIdx, i)));
+      }
+      continue;
+    }
+
+    while (i < lines.length && /^[ \t]+\S/.test(lines[i]!)) {
+      i += 1;
+    }
+    if (!KNOWN_TOP_LEVEL_KEYS.has(key)) {
+      extraLines.push(...trimTrailingBlankLines(lines.slice(startIdx, i)));
+    }
+  }
+
+  return trimTrailingBlankLines(extraLines);
+}
+
+function spliceExtraTopLevelLines(yamlText: string, extraLines: readonly string[]): string {
+  const cleaned = trimTrailingBlankLines(extraLines);
+  if (cleaned.length === 0) return yamlText;
+
+  const leadingComments: string[] = [];
+  let splitIdx = 0;
+  while (splitIdx < cleaned.length && cleaned[splitIdx]!.trim().startsWith("#")) {
+    leadingComments.push(cleaned[splitIdx]!);
+    splitIdx += 1;
+  }
+  const restExtra = cleaned.slice(splitIdx);
+
+  let outLines = yamlText.trimEnd().split("\n");
+  if (restExtra.length > 0) {
+    const contentIdx = outLines.findIndex((line) => line === "content:" || line.startsWith("content: "));
+    if (contentIdx >= 0) {
+      outLines = [...outLines.slice(0, contentIdx), ...restExtra, ...outLines.slice(contentIdx)];
+    } else {
+      outLines = [...outLines, ...restExtra];
+    }
+  }
+  if (leadingComments.length > 0) {
+    outLines = [...leadingComments, ...outLines];
+  }
+  return `${outLines.join("\n")}\n`;
+}
+
+function patchYamlStatusLines(
+  yamlLines: readonly string[],
+  updates: {
+    baseVersion: number;
+    archived: boolean;
+    updatedAt: string;
+  },
+): string[] {
+  const out: string[] = [];
+  let sawVersion = false;
+  let sawArchived = false;
+  let sawUpdated = false;
+  for (const line of yamlLines) {
+    const kv = /^([A-Za-z0-9_.-]+):/.exec(line);
+    const key = kv?.[1]?.toLowerCase();
+    if (key === "base_version") {
+      if (!sawVersion) {
+        out.push(`base_version: ${updates.baseVersion}`);
+        sawVersion = true;
+      }
+      continue;
+    }
+    if (key === "archived") {
+      if (!sawArchived) {
+        out.push(`archived: ${updates.archived ? "true" : "false"}`);
+        sawArchived = true;
+      }
+      continue;
+    }
+    if (key === "updated_at") {
+      if (!sawUpdated) {
+        out.push(`updated_at: ${JSON.stringify(updates.updatedAt)}`);
+        sawUpdated = true;
+      }
+      continue;
+    }
+    out.push(line);
+  }
+
+  const missing: string[] = [];
+  if (!sawVersion) missing.push(`base_version: ${updates.baseVersion}`);
+  if (!sawArchived) missing.push(`archived: ${updates.archived ? "true" : "false"}`);
+  if (!sawUpdated) missing.push(`updated_at: ${JSON.stringify(updates.updatedAt)}`);
+
+  if (missing.length > 0) {
+    const contentIdx = out.findIndex((line) => line === "content:" || line.startsWith("content: "));
+    const docEndIdx = out.findIndex((line) => /^\.\.\.(?:\s+(?:#.*)?|\s*)$/.test(line));
+    const insertAt = contentIdx >= 0 ? contentIdx : docEndIdx >= 0 ? docEndIdx : out.length;
+    out.splice(insertAt, 0, ...missing);
+  }
+  return out;
+}
+
+function patchRawStatusFields(
   rawText: string,
+  ext: string,
   updates: {
     baseVersion: number;
     archived: boolean;
@@ -152,60 +382,46 @@ function patchLooseMarkdownFrontmatter(
   },
 ): string {
   const normalized = rawText.replace(/\r\n/g, "\n");
-  const patchLines = (fmLines: readonly string[]): string[] => {
-    const out: string[] = [];
-    let sawVersion = false;
-    let sawArchived = false;
-    let sawUpdated = false;
-    for (const line of fmLines) {
-      const kv = /^([A-Za-z0-9_.-]+):/.exec(line);
-      const key = kv?.[1]?.toLowerCase();
-      if (key === "base_version") {
-        if (!sawVersion) {
-          out.push(`base_version: ${updates.baseVersion}`);
-          sawVersion = true;
-        }
-        continue;
-      }
-      if (key === "archived") {
-        if (!sawArchived) {
-          out.push(`archived: ${updates.archived ? "true" : "false"}`);
-          sawArchived = true;
-        }
-        continue;
-      }
-      if (key === "updated_at") {
-        if (!sawUpdated) {
-          out.push(`updated_at: ${JSON.stringify(updates.updatedAt)}`);
-          sawUpdated = true;
-        }
-        continue;
-      }
-      out.push(line);
+  if (ext === ".md") {
+    const fmMatch = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
+    if (fmMatch) {
+      const patched = patchYamlStatusLines(fmMatch[1]!.split("\n"), updates);
+      const body = fmMatch[2]!;
+      const suffix = body.endsWith("\n") ? body : `${body}\n`;
+      return `---\n${patched.join("\n")}\n---\n${suffix}`;
     }
-    if (!sawVersion) out.push(`base_version: ${updates.baseVersion}`);
-    if (!sawArchived) out.push(`archived: ${updates.archived ? "true" : "false"}`);
-    if (!sawUpdated) out.push(`updated_at: ${JSON.stringify(updates.updatedAt)}`);
-    return out;
-  };
+    const emptyFm = /^---[ \t]*\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
+    if (emptyFm) {
+      const patched = patchYamlStatusLines([], updates);
+      const body = emptyFm[1]!;
+      const suffix = body.endsWith("\n") ? body : `${body}\n`;
+      return `---\n${patched.join("\n")}\n---\n${suffix}`;
+    }
+    const patched = patchYamlStatusLines([], updates);
+    const suffix = normalized.endsWith("\n") ? normalized : `${normalized}\n`;
+    return `---\n${patched.join("\n")}\n---\n\n${suffix}`;
+  }
 
-  const fmMatch = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
-  if (fmMatch) {
-    const patched = patchLines(fmMatch[1]!.split("\n"));
-    const body = fmMatch[2]!;
-    const suffix = body.endsWith("\n") ? body : `${body}\n`;
-    return `---\n${patched.join("\n")}\n---\n${suffix}`;
+  if (normalized.trimStart().startsWith("{")) {
+    try {
+      const parsed = JSON.parse(normalized) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const obj = {
+          ...(parsed as Record<string, unknown>),
+          base_version: updates.baseVersion,
+          archived: updates.archived,
+          updated_at: updates.updatedAt,
+        };
+        return `${JSON.stringify(obj, null, 2)}\n`;
+      }
+    } catch {
+      // Fall through to line-preserving YAML patching when JSON cannot be parsed cleanly.
+    }
   }
-  const emptyFm = /^---[ \t]*\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
-  if (emptyFm) {
-    const patched = patchLines([]);
-    const body = emptyFm[1]!;
-    const suffix = body.endsWith("\n") ? body : `${body}\n`;
-    return `---\n${patched.join("\n")}\n---\n${suffix}`;
-  }
-  const patched = patchLines([]);
-  const suffix = normalized.endsWith("\n") ? normalized : `${normalized}\n`;
-  return `---\n${patched.join("\n")}\n---\n\n${suffix}`;
+
+  const lines = normalized.endsWith("\n") ? normalized.slice(0, -1).split("\n") : normalized.split("\n");
+  const patched = patchYamlStatusLines(lines, updates);
+  return `${patched.join("\n")}\n`;
 }
 
 function coerceAppliesTo(raw: Record<string, unknown>): PlaybookAppliesTo {
@@ -249,95 +465,300 @@ function coerceAppliesTo(raw: Record<string, unknown>): PlaybookAppliesTo {
 function coerceStructuredContent(
   rawContent: Record<string, unknown>,
   fallbackDateIso: string,
-): PlaybookContent {
-  const entryKind =
-    rawContent.entry_kind === "case_study" || rawContent.entry_kind === "claim_check"
-      ? rawContent.entry_kind
+): { content: PlaybookContent; coercionIssues: PlaybookValidationIssue[] } {
+  const coercionIssues: PlaybookValidationIssue[] = [];
+
+  for (const key of Object.keys(rawContent)) {
+    if (!KNOWN_CONTENT_KEYS.has(key)) {
+      coercionIssues.push({
+        severity: "error",
+        code: "UNKNOWN_FIELD",
+        path: `content.${key}`,
+        message: `Unknown field "${key}" inside content would be dropped if overwritten; edit or remove it manually before evolving.`,
+      });
+    }
+  }
+
+  const rawEntryKind = rawContent.entry_kind;
+  const entryKind: PlaybookContent["entry_kind"] =
+    typeof rawEntryKind === "string" && VALID_ENTRY_KINDS.has(rawEntryKind)
+      ? (rawEntryKind as PlaybookContent["entry_kind"])
       : "tactic";
-  const knowledgeStatus =
-    rawContent.knowledge_status === "draft" ||
-    rawContent.knowledge_status === "active" ||
-    rawContent.knowledge_status === "contested" ||
-    rawContent.knowledge_status === "superseded"
-      ? rawContent.knowledge_status
+  if (rawEntryKind !== undefined && (typeof rawEntryKind !== "string" || !VALID_ENTRY_KINDS.has(rawEntryKind))) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_ENUM",
+      path: "content.entry_kind",
+      message: `Invalid entry_kind "${String(rawEntryKind)}"; allowed values: tactic, case_study, claim_check.`,
+    });
+  }
+
+  const rawStatus = rawContent.knowledge_status;
+  const knowledgeStatus: PlaybookContent["knowledge_status"] =
+    typeof rawStatus === "string" && VALID_KNOWLEDGE_STATUSES.has(rawStatus)
+      ? (rawStatus as PlaybookContent["knowledge_status"])
       : "active";
-  const evidenceLevel =
-    rawContent.evidence_level === "L1" ||
-    rawContent.evidence_level === "L2" ||
-    rawContent.evidence_level === "L3" ||
-    rawContent.evidence_level === "L4" ||
-    rawContent.evidence_level === "L5"
-      ? rawContent.evidence_level
+  if (rawStatus !== undefined && (typeof rawStatus !== "string" || !VALID_KNOWLEDGE_STATUSES.has(rawStatus))) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_ENUM",
+      path: "content.knowledge_status",
+      message: `Invalid knowledge_status "${String(rawStatus)}"; allowed values: draft, active, contested, superseded.`,
+    });
+  }
+
+  const rawEvidence = rawContent.evidence_level;
+  const evidenceLevel: PlaybookContent["evidence_level"] =
+    typeof rawEvidence === "string" && VALID_EVIDENCE_LEVELS.has(rawEvidence)
+      ? (rawEvidence as PlaybookContent["evidence_level"])
       : "L4";
+  if (rawEvidence !== undefined && (typeof rawEvidence !== "string" || !VALID_EVIDENCE_LEVELS.has(rawEvidence))) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_ENUM",
+      path: "content.evidence_level",
+      message: `Invalid evidence_level "${String(rawEvidence)}"; allowed values: L1, L2, L3, L4, L5.`,
+    });
+  }
 
   const rawPrimary = typeof rawContent.primary_goal === "string" ? rawContent.primary_goal : "";
-  const primaryGoal: AarrrGoal = normalizeAarrrGoal(rawPrimary) ?? "acquisition";
+  const resolvedPrimary = rawPrimary ? normalizeAarrrGoal(rawPrimary) : null;
+  if (rawContent.primary_goal !== undefined && !resolvedPrimary) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_VOCABULARY_TERM",
+      path: "content.primary_goal",
+      message: `Invalid primary_goal "${String(rawContent.primary_goal)}".`,
+    });
+  }
+  const primaryGoal: AarrrGoal = resolvedPrimary ?? "acquisition";
 
   const secondaryGoals: AarrrGoal[] = [];
-  if (Array.isArray(rawContent.secondary_goals)) {
-    for (const item of rawContent.secondary_goals) {
-      if (typeof item !== "string") continue;
+  if (rawContent.secondary_goals !== undefined && !Array.isArray(rawContent.secondary_goals)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.secondary_goals",
+      message: "content.secondary_goals must be an array of AARRR goals.",
+    });
+  } else if (Array.isArray(rawContent.secondary_goals)) {
+    rawContent.secondary_goals.forEach((item, idx) => {
+      if (typeof item !== "string") {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `content.secondary_goals[${idx}]`,
+          message: "Secondary goal must be a string.",
+        });
+        return;
+      }
       const norm = normalizeAarrrGoal(item);
-      if (norm && norm !== primaryGoal && !secondaryGoals.includes(norm)) {
+      if (!norm) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_VOCABULARY_TERM",
+          path: `content.secondary_goals[${idx}]`,
+          message: `Unknown secondary_goal "${item}".`,
+        });
+        return;
+      }
+      if (norm !== primaryGoal && !secondaryGoals.includes(norm) && secondaryGoals.length < 1) {
         secondaryGoals.push(norm);
       }
-      if (secondaryGoals.length >= 1) break;
-    }
+    });
   }
 
   const categories: PlaybookCategory[] = [];
-  if (Array.isArray(rawContent.categories)) {
-    for (const item of rawContent.categories) {
-      if (typeof item !== "string") continue;
+  if (rawContent.categories !== undefined && !Array.isArray(rawContent.categories)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.categories",
+      message: "content.categories must be an array of category identifiers.",
+    });
+  } else if (Array.isArray(rawContent.categories)) {
+    rawContent.categories.forEach((item, idx) => {
+      if (typeof item !== "string") {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `content.categories[${idx}]`,
+          message: "Category must be a string.",
+        });
+        return;
+      }
       const norm = normalizePlaybookCategory(item);
-      if (norm && !categories.includes(norm)) categories.push(norm);
-      if (categories.length >= 2) break;
-    }
+      if (!norm) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_VOCABULARY_TERM",
+          path: `content.categories[${idx}]`,
+          message: `Unknown category "${item}".`,
+        });
+        return;
+      }
+      if (!categories.includes(norm) && categories.length < 2) {
+        categories.push(norm);
+      }
+    });
   }
-  if (categories.length === 0) categories.push("content_social");
+  if (categories.length === 0) {
+    coercionIssues.push({
+      severity: "error",
+      code: "REQUIRED_FIELD",
+      path: "content.categories",
+      message: "content.categories requires at least 1 valid tactical category.",
+    });
+    categories.push("content_social");
+  }
 
   const execObj = asRecord(rawContent.execution) ?? {};
-  const steps = Array.isArray(execObj.steps)
-    ? execObj.steps
-        .map((s) => {
-          const obj = asRecord(s);
-          if (!obj) return null;
-          const title = strVal(obj, "title");
-          const detail = strVal(obj, "detail");
-          return title && detail ? { title, detail } : null;
-        })
-        .filter((s): s is { title: string; detail: string } => s !== null)
-    : [];
+  const steps: PlaybookContent["execution"]["steps"] = [];
+  if (execObj.steps !== undefined && !Array.isArray(execObj.steps)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.execution.steps",
+      message: "content.execution.steps must be an array of { title, detail } objects.",
+    });
+  } else if (Array.isArray(execObj.steps)) {
+    execObj.steps.forEach((s, idx) => {
+      const obj = asRecord(s);
+      if (!obj) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `content.execution.steps[${idx}]`,
+          message: "Each step must be an object with title and detail strings.",
+        });
+        return;
+      }
+      const title = strVal(obj, "title");
+      const detail = strVal(obj, "detail");
+      if (!title || !detail) {
+        coercionIssues.push({
+          severity: "error",
+          code: "REQUIRED_FIELD",
+          path: `content.execution.steps[${idx}]`,
+          message: "Each step requires both title and detail strings.",
+        });
+        return;
+      }
+      steps.push({ title, detail });
+    });
+  }
 
-  const checks = Array.isArray(execObj.checks)
-    ? execObj.checks
-        .map((c) => {
-          const obj = asRecord(c);
-          if (!obj) return null;
-          const what = strVal(obj, "what");
-          if (!what) return null;
-          const onFail = strList(obj, "on_fail");
-          return {
-            what,
-            how_to_check: strList(obj, "how_to_check"),
-            pass_criteria: strList(obj, "pass_criteria"),
-            ...(onFail.length ? { on_fail: onFail } : {}),
-          };
-        })
-        .filter((c): c is PlaybookContent["execution"]["checks"][number] => c !== null)
-    : [];
+  const checks: PlaybookContent["execution"]["checks"] = [];
+  if (execObj.checks !== undefined && !Array.isArray(execObj.checks)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.execution.checks",
+      message: "content.execution.checks must be an array of check objects.",
+    });
+  } else if (Array.isArray(execObj.checks)) {
+    execObj.checks.forEach((c, idx) => {
+      const obj = asRecord(c);
+      if (!obj) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `content.execution.checks[${idx}]`,
+          message: "Each check item must be an object.",
+        });
+        return;
+      }
+      const what = strVal(obj, "what");
+      if (!what) {
+        coercionIssues.push({
+          severity: "error",
+          code: "REQUIRED_FIELD",
+          path: `content.execution.checks[${idx}].what`,
+          message: "Check item requires a non-empty what string.",
+        });
+        return;
+      }
+      const onFail = strList(obj, "on_fail");
+      checks.push({
+        what,
+        how_to_check: strList(obj, "how_to_check"),
+        pass_criteria: strList(obj, "pass_criteria"),
+        ...(onFail.length ? { on_fail: onFail } : {}),
+      });
+    });
+  }
 
   const rcObj = asRecord(rawContent.reality_check) ?? {};
   const ftObj = asRecord(rawContent.first_test) ?? {};
 
-  const sources = Array.isArray(rawContent.sources)
-    ? (rawContent.sources.filter((s) => Boolean(asRecord(s))) as PlaybookContent["sources"])
-    : [];
-  const siteVerifications = Array.isArray(rawContent.site_verifications)
-    ? (rawContent.site_verifications.filter((s) =>
-        Boolean(asRecord(s)),
-      ) as PlaybookContent["site_verifications"])
-    : [];
+  const sources: PlaybookContent["sources"] = [];
+  if (rawContent.sources !== undefined && !Array.isArray(rawContent.sources)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.sources",
+      message: "content.sources must be an array of source objects.",
+    });
+  } else if (Array.isArray(rawContent.sources)) {
+    rawContent.sources.forEach((rawSrc, idx) => {
+      const obj = asRecord(rawSrc);
+      if (!obj) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `content.sources[${idx}]`,
+          message: "Each source entry must be an object.",
+        });
+        return;
+      }
+      const sanitized: Record<string, unknown> = { ...obj };
+      if (obj.url !== undefined && obj.url !== null && typeof obj.url !== "string") {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `content.sources[${idx}].url`,
+          message: "Source url must be an http(s) URL string or null.",
+        });
+        sanitized.url = null;
+      }
+      sources.push(sanitized as unknown as PlaybookContent["sources"][number]);
+    });
+  }
+
+  const siteVerifications: PlaybookContent["site_verifications"] = [];
+  if (rawContent.site_verifications !== undefined && !Array.isArray(rawContent.site_verifications)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.site_verifications",
+      message: "content.site_verifications must be an array.",
+    });
+  } else if (Array.isArray(rawContent.site_verifications)) {
+    rawContent.site_verifications.forEach((rawSv, idx) => {
+      const obj = asRecord(rawSv);
+      if (!obj) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `content.site_verifications[${idx}]`,
+          message: "Each site verification entry must be an object.",
+        });
+        return;
+      }
+      const sanitized: Record<string, unknown> = { ...obj };
+      if (obj.data_sources !== undefined && !Array.isArray(obj.data_sources)) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `content.site_verifications[${idx}].data_sources`,
+          message: "data_sources must be an array of verification source identifiers.",
+        });
+        sanitized.data_sources = strList(obj, "data_sources");
+      }
+      siteVerifications.push(sanitized as unknown as PlaybookContent["site_verifications"][number]);
+    });
+  }
+
   const claimsChecked = Array.isArray(rawContent.claims_checked)
     ? (rawContent.claims_checked.filter((c) =>
         Boolean(asRecord(c)),
@@ -351,59 +772,56 @@ function coerceStructuredContent(
     : [];
   const history = Array.isArray(rawContent.history)
     ? (rawContent.history.filter((h) => Boolean(asRecord(h))) as PlaybookContent["history"])
-    : [
-        {
-          at: fallbackDateIso.slice(0, 10),
-          action: "NEW" as const,
-          summary: "Loaded from local playbook file.",
-        },
-      ];
+    : [];
 
   const detection = asRecord(rawContent.detection) as PlaybookContent["detection"] | null;
   const superseded = asRecord(rawContent.superseded) as PlaybookContent["superseded"] | null;
   const notes = typeof rawContent.notes === "string" && rawContent.notes.trim() ? rawContent.notes.trim() : undefined;
 
   return {
-    entry_kind: entryKind,
-    knowledge_status: knowledgeStatus,
-    evidence_level: evidenceLevel,
-    primary_goal: primaryGoal,
-    secondary_goals: secondaryGoals,
-    categories,
-    mechanism: strList(rawContent, "mechanism"),
-    execution: {
-      inputs: strList(execObj, "inputs"),
-      steps,
-      checks,
+    content: {
+      entry_kind: entryKind,
+      knowledge_status: knowledgeStatus,
+      evidence_level: evidenceLevel,
+      primary_goal: primaryGoal,
+      secondary_goals: secondaryGoals,
+      categories,
+      mechanism: strList(rawContent, "mechanism"),
+      execution: {
+        inputs: strList(execObj, "inputs"),
+        steps,
+        checks,
+      },
+      reality_check: {
+        cost_and_effort: strList(rcObj, "cost_and_effort"),
+        prerequisites_and_tailwinds: strList(rcObj, "prerequisites_and_tailwinds"),
+        pitfalls_and_bias: strList(rcObj, "pitfalls_and_bias"),
+      },
+      first_test: {
+        experiment: strList(ftObj, "experiment"),
+        pass_signal: strList(ftObj, "pass_signal"),
+        kill_criteria: strList(ftObj, "kill_criteria"),
+      },
+      sources,
+      site_verifications: siteVerifications,
+      claims_checked: claimsChecked,
+      ...(detection ? { detection } : {}),
+      conflicts,
+      ...(superseded ? { superseded } : {}),
+      related,
+      history:
+        history.length > 0
+          ? history
+          : [
+              {
+                at: fallbackDateIso.slice(0, 10),
+                action: "NEW",
+                summary: "Loaded from local playbook file.",
+              },
+            ],
+      ...(notes ? { notes } : {}),
     },
-    reality_check: {
-      cost_and_effort: strList(rcObj, "cost_and_effort"),
-      prerequisites_and_tailwinds: strList(rcObj, "prerequisites_and_tailwinds"),
-      pitfalls_and_bias: strList(rcObj, "pitfalls_and_bias"),
-    },
-    first_test: {
-      experiment: strList(ftObj, "experiment"),
-      pass_signal: strList(ftObj, "pass_signal"),
-      kill_criteria: strList(ftObj, "kill_criteria"),
-    },
-    sources,
-    site_verifications: siteVerifications,
-    claims_checked: claimsChecked,
-    ...(detection ? { detection } : {}),
-    conflicts,
-    ...(superseded ? { superseded } : {}),
-    related,
-    history:
-      history.length > 0
-        ? history
-        : [
-            {
-              at: fallbackDateIso.slice(0, 10),
-              action: "NEW",
-              summary: "Loaded from local playbook file.",
-            },
-          ],
-    ...(notes ? { notes } : {}),
+    coercionIssues,
   };
 }
 
@@ -515,6 +933,10 @@ interface ParsedLocalRecord {
   bodyMarkdown: string;
   rawText: string;
   isLooseMarkdown: boolean;
+  hasCustomMarkdownBody: boolean;
+  extraFrontmatterLines: string[];
+  parseError: string | null;
+  coercionIssues: PlaybookValidationIssue[];
 }
 
 interface LocalStoredRevision extends StoredPrivatePlaybookRevision {
@@ -556,18 +978,39 @@ function parseLocalRecord(
   const normalized = rawText.replace(/\r\n/g, "\n").trim();
   let meta: Record<string, unknown> = {};
   let markdownBody = "";
+  let extraFrontmatterLines: string[] = [];
+  let parseError: string | null = null;
 
   if (ext === ".md") {
     const fm = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
     if (fm) {
-      meta = parsePlaybookYaml(fm[1]!) ?? {};
+      const fmRaw = fm[1]!;
       markdownBody = fm[2]!.trim();
+      extraFrontmatterLines = extractExtraTopLevelLines(fmRaw);
+      if (fmRaw.trim().length > 0) {
+        const parsed = parsePlaybookYamlWithError(fmRaw);
+        if (parsed.ok) {
+          meta = parsed.value;
+        } else {
+          parseError = `Failed to parse YAML frontmatter: ${parsed.error}`;
+        }
+      }
     } else {
       const emptyFm = /^---[ \t]*\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
       markdownBody = emptyFm ? emptyFm[1]!.trim() : normalized;
     }
   } else {
-    meta = parsePlaybookYaml(normalized) ?? {};
+    extraFrontmatterLines = extractExtraTopLevelLines(normalized);
+    if (normalized.length > 0) {
+      const parsed = parsePlaybookYamlWithError(normalized);
+      if (parsed.ok) {
+        meta = parsed.value;
+      } else {
+        parseError = `Failed to parse YAML playbook: ${parsed.error}`;
+      }
+    } else {
+      parseError = "YAML playbook file is empty.";
+    }
   }
 
   const privatePlaybookId = deriveLocalPrivateId(meta, basenameId);
@@ -588,18 +1031,30 @@ function parseLocalRecord(
   const importKey = strVal(meta, "import_key");
   const appliesTo = coerceAppliesTo(meta);
 
-  const structuredRaw = asRecord(meta.content);
-  const content = structuredRaw
-    ? coerceStructuredContent(structuredRaw, updatedAt)
-    : buildDraftContentFromLooseFile(meta, markdownBody || normalized, updatedAt, fileName, title);
+  const structuredRaw = parseError ? null : asRecord(meta.content);
+  let content: PlaybookContent;
+  let coercionIssues: PlaybookValidationIssue[] = [];
+  if (structuredRaw) {
+    const coerced = coerceStructuredContent(structuredRaw, updatedAt);
+    content = coerced.content;
+    coercionIssues = coerced.coercionIssues;
+  } else {
+    content = buildDraftContentFromLooseFile(meta, markdownBody || normalized, updatedAt, fileName, title);
+  }
 
   const explicitSummary = strVal(meta, "summary");
   const fallbackBodyForSummary =
     markdownBody || content.mechanism[0] || content.notes || title;
   const summary = derivePrivatePlaybookSummary(title, fallbackBodyForSummary, explicitSummary);
-  const bodyMarkdown = structuredRaw
-    ? renderPlaybookMarkdown(title, summary, content)
-    : markdownBody || renderPlaybookMarkdown(title, summary, content);
+  const renderedCanonical = renderPlaybookMarkdown(title, summary, content);
+  const hasDiskMarkdownBody = ext === ".md" && markdownBody.length > 0;
+  const bodyMarkdown = hasDiskMarkdownBody ? markdownBody : renderedCanonical;
+  const hasCustomMarkdownBody = Boolean(
+    ext === ".md" &&
+      structuredRaw &&
+      hasDiskMarkdownBody &&
+      markdownBody.replace(/\r\n/g, "\n").trim() !== renderedCanonical.replace(/\r\n/g, "\n").trim(),
+  );
 
   return {
     basenameId,
@@ -619,6 +1074,10 @@ function parseLocalRecord(
     bodyMarkdown,
     rawText,
     isLooseMarkdown: ext === ".md" && !structuredRaw,
+    hasCustomMarkdownBody,
+    extraFrontmatterLines,
+    parseError,
+    coercionIssues,
   };
 }
 
@@ -635,6 +1094,7 @@ function serializeRecordForExt(
     updatedAt: string;
     appliesTo: PlaybookAppliesTo;
     content: PlaybookContent;
+    extraFrontmatterLines?: readonly string[];
   },
 ): string {
   const doc = {
@@ -649,7 +1109,13 @@ function serializeRecordForExt(
     ...(Object.keys(record.appliesTo).length > 0 ? { applies_to: record.appliesTo } : {}),
     content: record.content,
   };
-  return ext === ".md" ? serializePlaybookDocumentMarkdown(doc) : serializePlaybookYaml(doc);
+  const extra = record.extraFrontmatterLines ?? [];
+  if (ext === ".md") {
+    const yamlWithExtras = spliceExtraTopLevelLines(serializePlaybookYaml(doc), extra).trimEnd();
+    const body = renderPlaybookMarkdown(doc.title, doc.summary, doc.content);
+    return `---\n${yamlWithExtras}\n---\n\n${body}`;
+  }
+  return spliceExtraTopLevelLines(serializePlaybookYaml(doc), extra);
 }
 
 function atomicWriteFile(targetPath: string, content: string): void {
@@ -836,9 +1302,11 @@ const EMPTY_QUALITY_REPORT: PlaybookQualityReport = {
 export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybookStorePort {
   readonly playbooksDir: string;
   readonly storage = "local" as const;
+  private readonly maxFiles: number;
 
-  constructor(playbooksDir: string) {
+  constructor(playbooksDir: string, options?: { maxFiles?: number }) {
     this.playbooksDir = resolve(playbooksDir);
+    this.maxFiles = options?.maxFiles ?? Number.POSITIVE_INFINITY;
   }
 
   private resolveRootReal(): string | null {
@@ -962,7 +1430,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const parsedRecords: ParsedLocalRecord[] = [];
     const seenBasenames = new Set<string>();
     for (const entry of entries) {
-      if (parsedRecords.length >= MAX_PLAYBOOK_FILES) break;
+      if (parsedRecords.length >= this.maxFiles) break;
       if (entry.name.startsWith(".")) continue;
       const rawExt = extname(entry.name);
       const ext = rawExt.toLowerCase();
@@ -1254,6 +1722,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const validation = validatePlaybookContent(input.content, {
       title: cleanTitle,
       summary: input.summary,
+      tags: cleanTags,
       applies_to: input.appliesTo,
     });
     if (!validation.ok) {
@@ -1324,16 +1793,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           matchedUrl: dup.matched_url,
         };
       }
-    }
-
-    if (existingAll.length >= MAX_PLAYBOOK_FILES) {
-      return {
-        ok: false,
-        code: "PRIVATE_PLAYBOOK_LIMIT_REACHED",
-        maxPlaybooks: MAX_PLAYBOOK_FILES,
-        activePlaybooks: existingAll.length,
-        message: `Local playbooks directory reached the safety limit of ${MAX_PLAYBOOK_FILES} playbook files; consolidate existing files before creating a new one.`,
-      };
     }
 
     const usedIds = new Set(existingAll.map((r) => r.privatePlaybookId));
@@ -1468,6 +1927,42 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     if (record.archived && input.archived !== false) {
       return { ok: false, code: "PRIVATE_PLAYBOOK_ARCHIVED" };
     }
+    if (record.parseError) {
+      return {
+        ok: false,
+        code: "PLAYBOOK_VALIDATION_FAILED",
+        issues: [
+          {
+            severity: "error",
+            code: "YAML_PARSE_ERROR",
+            path: record.fileName,
+            message: record.parseError,
+          },
+        ],
+      };
+    }
+    if (record.coercionIssues.length > 0) {
+      return {
+        ok: false,
+        code: "PLAYBOOK_VALIDATION_FAILED",
+        issues: record.coercionIssues,
+      };
+    }
+    if (record.ext === ".md" && !record.isLooseMarkdown && record.hasCustomMarkdownBody) {
+      return {
+        ok: false,
+        code: "PLAYBOOK_VALIDATION_FAILED",
+        issues: [
+          {
+            severity: "error",
+            code: "HAND_EDITED_MARKDOWN_CONFLICT",
+            path: record.fileName,
+            message:
+              "The Markdown body on disk was hand-edited and differs from the structured YAML frontmatter; reconcile your Markdown edits before evolving so hand-written notes are not overwritten.",
+          },
+        ],
+      };
+    }
     const nextArchived = input.archived !== undefined ? input.archived : record.archived;
 
     const patched = applyPlaybookEvolutionPatch(record.content, input.patch, {
@@ -1496,6 +1991,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const validation = validatePlaybookContent(patched.content, {
       title: nextTitle,
       summary: nextSummary,
+      tags: nextTags,
       applies_to: nextAppliesTo,
     });
     if (!validation.ok) {
@@ -1533,6 +2029,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       updatedAt: input.nowIso,
       appliesTo: normalizedAppliesTo,
       content: normalizedContent,
+      extraFrontmatterLines: record.extraFrontmatterLines,
     });
 
     atomicWriteFile(record.realPath, serialized);
@@ -1637,12 +2134,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
 
       const nextVersion = record.baseVersion + 1;
-      const restoreLoose = Boolean(targetRev.is_loose_markdown && typeof targetRev.raw_text === "string");
-      const bodyMd = restoreLoose
-        ? targetRev.bodyMarkdown
-        : renderPlaybookMarkdown(targetRev.title, targetRev.summary, targetRev.content);
-      const serialized = restoreLoose
-        ? patchLooseMarkdownFrontmatter(targetRev.raw_text!, {
+      const hasRawSnapshot = typeof targetRev.raw_text === "string";
+      const serialized = hasRawSnapshot
+        ? patchRawStatusFields(targetRev.raw_text!, record.ext, {
             baseVersion: nextVersion,
             archived: record.archived,
             updatedAt: input.nowIso,
@@ -1658,31 +2152,54 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
             updatedAt: input.nowIso,
             appliesTo: targetRev.appliesTo,
             content: targetRev.content,
+            extraFrontmatterLines: record.extraFrontmatterLines,
           });
+      const restoredParsed = hasRawSnapshot
+        ? parseLocalRecord(
+            record.basenameId,
+            record.fileName,
+            record.ext,
+            record.realPath,
+            input.nowIso,
+            serialized,
+          )
+        : null;
+      const bodyMd =
+        restoredParsed?.bodyMarkdown ??
+        (hasRawSnapshot
+          ? targetRev.bodyMarkdown
+          : renderPlaybookMarkdown(targetRev.title, targetRev.summary, targetRev.content));
+      const restoredTitle = restoredParsed?.title ?? targetRev.title;
+      const restoredTags = restoredParsed ? [...restoredParsed.tags] : [...targetRev.tags];
+      const restoredSummary = restoredParsed?.summary ?? targetRev.summary;
+      const restoredAppliesTo = restoredParsed?.appliesTo ?? targetRev.appliesTo;
+      const restoredContent = restoredParsed?.content ?? targetRev.content;
+      const restoredLoose = restoredParsed?.isLooseMarkdown ?? Boolean(targetRev.is_loose_markdown);
 
       atomicWriteFile(record.realPath, serialized);
 
       const newRev: LocalStoredRevision = {
         version: nextVersion,
-        title: targetRev.title,
-        tags: [...targetRev.tags],
-        summary: targetRev.summary,
-        appliesTo: targetRev.appliesTo,
-        content: targetRev.content,
+        title: restoredTitle,
+        tags: [...restoredTags],
+        summary: restoredSummary,
+        appliesTo: restoredAppliesTo,
+        content: restoredContent,
         bodyMarkdown: bodyMd,
         source: input.source,
         createdAt: input.nowIso,
         raw_text: serialized,
-        ...(restoreLoose ? { is_loose_markdown: true } : {}),
+        ...(restoredLoose ? { is_loose_markdown: true } : {}),
       };
       this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev]);
 
-      const check = validatePlaybookContent(targetRev.content, {
-        title: targetRev.title,
-        summary: targetRev.summary,
-        applies_to: targetRev.appliesTo,
+      const check = validatePlaybookContent(restoredContent, {
+        title: restoredTitle,
+        summary: restoredSummary,
+        tags: restoredTags,
+        applies_to: restoredAppliesTo,
       });
-      const meta = extractPlaybookContentMeta(targetRev.content);
+      const meta = extractPlaybookContentMeta(restoredContent);
       return {
         ok: true,
         created: false,
@@ -1692,16 +2209,16 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         playbook: {
           privatePlaybookId: record.privatePlaybookId,
           storage: "local",
-          title: targetRev.title,
-          tags: [...targetRev.tags],
-          summary: targetRev.summary,
+          title: restoredTitle,
+          tags: [...restoredTags],
+          summary: restoredSummary,
           entryKind: meta.entry_kind,
           knowledgeStatus: meta.knowledge_status,
           evidenceLevel: meta.evidence_level,
           primaryGoal: meta.primary_goal,
           secondaryGoals: meta.secondary_goals,
           categories: meta.categories,
-          appliesTo: targetRev.appliesTo,
+          appliesTo: restoredAppliesTo,
           sourceUrls: meta.source_urls,
           relatedIds: meta.related_ids,
           firstTestKillCriteria: meta.first_test_kill_criteria,
@@ -1710,7 +2227,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           importKey: record.importKey,
           location: record.fileName,
           updatedAt: input.nowIso,
-          content: targetRev.content,
+          content: restoredContent,
           bodyMarkdown: bodyMd,
         },
       };
@@ -1740,6 +2257,45 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       input.appliesTo === undefined &&
       input.content === undefined;
 
+    if (!isArchiveOnly && input.content === undefined) {
+      if (record.parseError) {
+        return {
+          ok: false,
+          code: "PLAYBOOK_VALIDATION_FAILED",
+          issues: [
+            {
+              severity: "error",
+              code: "YAML_PARSE_ERROR",
+              path: record.fileName,
+              message: record.parseError,
+            },
+          ],
+        };
+      }
+      if (record.coercionIssues.length > 0) {
+        return {
+          ok: false,
+          code: "PLAYBOOK_VALIDATION_FAILED",
+          issues: record.coercionIssues,
+        };
+      }
+      if (record.ext === ".md" && !record.isLooseMarkdown && record.hasCustomMarkdownBody) {
+        return {
+          ok: false,
+          code: "PLAYBOOK_VALIDATION_FAILED",
+          issues: [
+            {
+              severity: "error",
+              code: "HAND_EDITED_MARKDOWN_CONFLICT",
+              path: record.fileName,
+              message:
+                "The Markdown body on disk was hand-edited and differs from the structured YAML frontmatter; pass explicit replacement content or reconcile the file manually before updating.",
+            },
+          ],
+        };
+      }
+    }
+
     let finalContent = nextContentRaw;
     let finalAppliesTo = nextAppliesTo;
     let qualityReport = EMPTY_QUALITY_REPORT;
@@ -1748,6 +2304,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const check = validatePlaybookContent(nextContentRaw, {
       title: nextTitle,
       summary: nextSummary,
+      tags: nextTags,
       applies_to: nextAppliesTo,
     });
     if (!isArchiveOnly && !check.ok) {
@@ -1776,12 +2333,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
 
     const nextVersion = record.baseVersion + 1;
-    const preserveLoose = isArchiveOnly && record.isLooseMarkdown;
-    const nextBodyMarkdown = preserveLoose
+    const nextBodyMarkdown = isArchiveOnly
       ? record.bodyMarkdown
       : renderPlaybookMarkdown(nextTitle, nextSummary, finalContent);
-    const serialized = preserveLoose
-      ? patchLooseMarkdownFrontmatter(record.rawText, {
+    const serialized = isArchiveOnly
+      ? patchRawStatusFields(record.rawText, record.ext, {
           baseVersion: nextVersion,
           archived: nextArchived,
           updatedAt: input.nowIso,
@@ -1797,6 +2353,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           updatedAt: input.nowIso,
           appliesTo: finalAppliesTo,
           content: finalContent,
+          extraFrontmatterLines: record.extraFrontmatterLines,
         });
 
     atomicWriteFile(record.realPath, serialized);
@@ -1812,7 +2369,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       source: input.source,
       createdAt: input.nowIso,
       raw_text: serialized,
-      ...(preserveLoose ? { is_loose_markdown: true } : {}),
+      ...(isArchiveOnly && record.isLooseMarkdown ? { is_loose_markdown: true } : {}),
     };
     this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev]);
 
@@ -1852,17 +2409,63 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
   async auditPrivatePlaybooks(nowIso: string): Promise<PlaybookAuditReport> {
     const records = this.loadAllRecords();
-    return auditPlaybooks(
-      records.map((r) => ({
-        id: r.privatePlaybookId,
-        title: r.title,
-        summary: r.summary,
-        archived: r.archived,
-        updatedAt: r.updatedAt,
-        appliesTo: r.appliesTo,
-        content: r.content,
-      })),
+    const parseFailedIds = new Set<string>();
+    const extraIssues: PlaybookAuditIssue[] = [];
+
+    for (const r of records) {
+      if (r.archived) continue;
+      if (r.parseError) {
+        parseFailedIds.add(r.privatePlaybookId);
+        extraIssues.push({
+          playbook_id: r.privatePlaybookId,
+          code: "YAML_PARSE_ERROR",
+          path: r.fileName,
+          message: r.parseError,
+        });
+      } else if (r.coercionIssues.length > 0) {
+        for (const issue of r.coercionIssues) {
+          extraIssues.push({
+            playbook_id: r.privatePlaybookId,
+            code: issue.code,
+            path: issue.path,
+            message: issue.message,
+          });
+        }
+      }
+    }
+
+    const report = auditPlaybooks(
+      records
+        .filter((r) => !parseFailedIds.has(r.privatePlaybookId))
+        .map((r) => ({
+          id: r.privatePlaybookId,
+          title: r.title,
+          summary: r.summary,
+          archived: r.archived,
+          updatedAt: r.updatedAt,
+          appliesTo: r.appliesTo,
+          content: r.content,
+        })),
       { nowIso },
     );
+
+    const seenKeys = new Set(
+      report.issues.map((i) => `${i.playbook_id}|${i.code}|${i.path}|${i.message}`),
+    );
+    const mergedIssues = [...report.issues];
+    for (const issue of extraIssues) {
+      const key = `${issue.playbook_id}|${issue.code}|${issue.path}|${issue.message}`;
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        mergedIssues.push(issue);
+      }
+    }
+
+    return {
+      ...report,
+      total_playbooks: records.length,
+      ok: mergedIssues.length === 0,
+      issues: mergedIssues,
+    };
   }
 }

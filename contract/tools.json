@@ -7383,7 +7383,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search growth playbooks",
-        "description": "Search Quiet Winners growth playbooks matching a product pitch, stage, budget tier, growth engine, or saved project context. Read-only and spends no credits.\n\nUse this tool when the user asks which growth tactics fit their product, wants alternatives to a channel they ruled out, or needs compact candidate playbooks before reading one in full with `get_playbook`. Pass `project_id` to match against a saved project, or pass `context_override` when live workspace context or what the user said in this turn is fresher than the saved snapshot.\n\nReturns compact summaries (`playbook_id`, `title`, `summary`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Full hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). When `include_private` is true, also returns `private_playbooks` containing private playbook metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, and `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.",
+        "description": "Search Quiet Winners growth playbooks matching a product pitch, stage, budget tier, growth engine, or saved project context. Read-only and spends no credits.\n\nUse this tool when the user asks which growth tactics fit their product, wants alternatives to a channel they ruled out, or needs compact candidate playbooks before reading one in full with `get_playbook`. Pass `project_id` to match against a saved project, or pass `context_override` when live workspace context or what the user said in this turn is fresher than the saved snapshot.\n\nReturns compact summaries (`playbook_id`, `title`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `secondary_goals`, `categories`, `is_sample`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). When `include_private` is true, also returns `private_playbooks` containing private playbook metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `secondary_goals`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -7551,12 +7551,12 @@
               ]
             },
             "include_private": {
-              "description": "When true, includes matching user private playbooks in `private_playbooks` using metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, and `updated_at`) for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` with `private_playbook_id` to read the full body. Defaults to false.",
+              "description": "When true, includes matching user private playbooks in `private_playbooks` using metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `secondary_goals`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` with `private_playbook_id` to read the full body. Defaults to false.",
               "type": "boolean",
               "default": false
             },
             "include_superseded": {
-              "description": "When true, include playbooks marked `superseded` in the returned results. Defaults to false so active and contested playbooks surface first.",
+              "description": "When true, include playbooks marked `superseded` in the returned results. Defaults to false so retired playbooks are hidden unless requested.",
               "type": "boolean",
               "default": false
             },
@@ -8112,7 +8112,7 @@
       "definition": {
         "name": "get_playbook",
         "title": "Read a growth playbook",
-        "description": "Read the full Quiet Winners growth playbook for a given `playbook_id`, including prerequisites, execution steps, risks, monthly cohort statistics, and representative site examples. Read-only and spends no credits.\n\nUse this tool after shortlisting one or two candidates with `search_playbooks`. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.\n\nHosted live playbooks return full Markdown guidance, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`, and require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads a matching Markdown or YAML file from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.",
+        "description": "Read the full Quiet Winners growth playbook for a given `playbook_id`, including its structured 5-block content (mechanism, execution and checks, reality check, first test and kill criteria, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.\n\nUse this tool after shortlisting one or two candidates with `search_playbooks`. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.\n\nHosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads a matching Markdown or YAML file from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8893,7 +8893,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private growth playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `goal`, `category`, `tags`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, stale entries over 180 days old, and high inference ratios). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.",
+        "description": "List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `goal`, `category`, `tags`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or site verifications — or `updated_at` when none — is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10286,7 +10286,7 @@
       "definition": {
         "name": "save_my_playbook",
         "title": "Save, evolve, fork, or archive a private playbook",
-        "description": "Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.\n\nAlways ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Every write runs deterministic validation gates (inline [R#] source closure, controlled AARRR and category vocabularies, active completeness, secret detection, and duplicate source or title checks) and returns `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths.\n\nUse `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.",
+        "description": "Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.\n\nAlways ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic validation gates (inline [R#] source closure, controlled AARRR and category vocabularies, active completeness, secret detection, and duplicate source or title checks) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.\n\nUse `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10421,7 +10421,7 @@
               "type": "object",
               "properties": {
                 "entry_kind": {
-                  "description": "Entry type: `tactic` (default), `case_study`, or `claim_check`.",
+                  "description": "Required entry type: `tactic`, `case_study`, or `claim_check`.",
                   "type": "string",
                   "enum": [
                     "tactic",
@@ -10451,7 +10451,7 @@
                   ]
                 },
                 "primary_goal": {
-                  "description": "Primary AARRR funnel goal (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) determining main shelf placement.",
+                  "description": "Primary AARRR funnel goal (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) used for primary grouping.",
                   "type": "string",
                   "enum": [
                     "acquisition",
@@ -10822,7 +10822,7 @@
               "additionalProperties": false
             },
             "allow_duplicate": {
-              "description": "Set true during `create` to intentionally save a distinct tactic that shares a source URL or similar title with an existing playbook. Defaults to false.",
+              "description": "Set true during `create` or `fork` to intentionally save a distinct tactic that shares a source URL or similar title with an existing playbook. Defaults to false.",
               "type": "boolean",
               "default": false
             },

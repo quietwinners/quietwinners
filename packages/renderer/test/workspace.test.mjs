@@ -1358,3 +1358,97 @@ test("Minor polish regressions: safeFaviconSrc SVG rejection, SiteLiveCardGrid d
   const between = feedHtml.slice(listboxStart, promoTogglePos);
   assert.match(between, /<\/div>\s*<div class="$/, "promo toggle must appear after listbox closing tag");
 });
+
+test("PlaybookCardView handles malformed hand-edited fields, unknown enums, and bodyMarkdown fallback without crashing", () => {
+  const malformedContent = {
+    entry_kind: "future_kind",
+    knowledge_status: "superseded",
+    evidence_level: "L9",
+    primary_goal: "future_goal",
+    secondary_goals: ["retention", { bad: true }],
+    categories: ["future_category"],
+    mechanism: ["Valid line [R1]", 12345, { invalid: true }],
+    execution: {
+      inputs: ["Valid input [R1]", { nested: 1 }],
+      steps: [{ title: { bad: 1 }, detail: 99 }, "not-an-object"],
+      checks: [{ what: { bad: 1 }, how_to_check: "not-array", pass_criteria: [42] }],
+    },
+    reality_check: {
+      cost_and_effort: ["$0"],
+      prerequisites_and_tailwinds: [null],
+      pitfalls_and_bias: [{ bad: 1 }],
+    },
+    first_test: {
+      experiment: ["Test"],
+      pass_signal: [100],
+      kill_criteria: ["Stop"],
+    },
+    sources: [{ ref: "R1", title: { bad: 1 }, url: 999, data_support: { type: "unknown_type" } }],
+    site_verifications: [{ host: "example.com", alignment: "unknown_align", data_sources: ["unknown_src"] }],
+    claims_checked: [{ statement: "Claim", verdict: "unknown_verdict", evidence_summary: [42] }],
+    detection: {
+      observability: "unknown_obs",
+      observability_reason: 42,
+      signals: ["Signal A", { nested: true }],
+      false_positives: [123],
+      false_negatives: [{ bad: 1 }],
+    },
+    superseded: {
+      at: 20261213,
+      by: { bad: 1 },
+      reason: { nested: "bad" },
+    },
+    conflicts: [{ side_a: 1, side_b: { bad: 1 }, open_question: "Still open?" }],
+    related: [{ id: "pb_other", why: { bad: 1 } }],
+    history: [{ at: 20261213, action: { nested: 1 }, summary: ["not-string"] }],
+  };
+
+  const malformedHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: {
+          id: "local_pb_malformed",
+          slug: "malformed",
+          title: "Malformed Hand-Edited Card",
+          summary: "Summary",
+          source: "local",
+        },
+        detail: {
+          content: malformedContent,
+          examples: [],
+        },
+      }),
+    ),
+  );
+  assert.match(malformedHtml, /Malformed Hand-Edited Card/);
+  assert.match(malformedHtml, /Future Goal/);
+  assert.equal(malformedHtml.includes("workspace.playbooks.goal.future_goal"), false);
+  assert.equal(malformedHtml.includes("workspace.playbooks.category.future_category"), false);
+
+  const fallbackHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: {
+          id: "pb_fallback",
+          slug: "fallback",
+          title: "Markdown Fallback Card",
+          summary: "Summary",
+          source: "local",
+        },
+        detail: {
+          content: null,
+          bodyMarkdown: "Fallback body copy rendered cleanly.",
+          examples: [],
+        },
+      }),
+    ),
+  );
+  assert.match(fallbackHtml, /Fallback body copy rendered cleanly/);
+  assert.equal(fallbackHtml.includes("data-section-kind=\"examples\""), false);
+});

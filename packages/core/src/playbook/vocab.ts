@@ -328,9 +328,11 @@ function resolveWithAliases<T extends string>(
   if (allowedSet.has(key)) {
     return { ok: true, value: key as T, normalizedFrom: trimmed };
   }
-  const mapped = aliases[key];
-  if (mapped) {
-    return { ok: true, value: mapped, normalizedFrom: trimmed };
+  if (Object.prototype.hasOwnProperty.call(aliases, key)) {
+    const mapped = aliases[key];
+    if (mapped && allowedSet.has(mapped)) {
+      return { ok: true, value: mapped, normalizedFrom: trimmed };
+    }
   }
   return { ok: false, raw: trimmed, allowed };
 }

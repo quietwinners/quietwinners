@@ -10,8 +10,13 @@ import {
   extractPlaybookContentMeta,
   normalizePlaybookSourceUrl,
   parsePlaybookYaml,
+  parsePlaybookYamlWithError,
   projectPlaybookContentFields,
   renderPlaybookMarkdown,
+  resolveAarrrGoal,
+  resolvePlaybookBudgetTier,
+  resolvePlaybookCategory,
+  resolvePlaybookStage,
   serializePlaybookDocumentMarkdown,
   serializePlaybookYaml,
   validatePlaybookContent,
@@ -582,5 +587,155 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(revived.ok, true);
     assert.equal(revived.content.superseded, undefined);
     assert.equal(normalizePlaybookSourceUrl("https://example.com:8443/guide/"), "https://example.com:8443/guide");
+  });
+
+  test("guards vocabulary alias lookups against Object.prototype keys", () => {
+    for (const protoKey of ["constructor", "__proto__", "toString", "valueOf", "hasOwnProperty"]) {
+      assert.equal(resolvePlaybookStage(protoKey).ok, false, `stage "${protoKey}" must not resolve`);
+      assert.equal(resolvePlaybookBudgetTier(protoKey).ok, false, `budget "${protoKey}" must not resolve`);
+      assert.equal(resolveAarrrGoal(protoKey).ok, false, `goal "${protoKey}" must not resolve`);
+      assert.equal(resolvePlaybookCategory(protoKey).ok, false, `category "${protoKey}" must not resolve`);
+    }
+  });
+
+  test("avoids false positives on brand slugs with sk- prefix while blocking real secrets in tags, applies_to, and object keys", () => {
+    const brandSlug1 = ["sk", "ii", "facial", "treatment", "essence", "review"].join("-");
+    const brandSlug2 = ["sk", "hynix", "posts", "record", "profit", "2026"].join("-");
+    const brandUrlsContent = validActiveContent({
+      sources: [
+        {
+          ...validActiveContent().sources[0],
+          url: `https://reviews.example.com/${brandSlug1}`,
+          excerpt: `Compare https://news.example.com/${brandSlug2} benchmarks.`,
+        },
+      ],
+    });
+    const brandRes = validatePlaybookContent(brandUrlsContent, {
+      title: "Brand URL Review",
+      tags: ["sk-ii-case-study"],
+    });
+    assert.equal(brandRes.ok, true, `Unexpected validation errors: ${JSON.stringify(brandRes.issues)}`);
+
+    const realSecretCases = [
+      { label: "classic key", value: ["sk", "1234567890abcdef1234567890abcdef"].join("-") },
+      { label: "project key", value: ["sk", "proj", "1234567890abcdef1234567890"].join("-") },
+      { label: "AWS temporary key", value: ["ASIA", "1234567890ABCDEF"].join("") },
+      { label: "webhook secret", value: ["whsec", "1234567890abcdef1234567890"].join("_") },
+    ];
+    for (const sc of realSecretCases) {
+      const bad = validatePlaybookContent(
+        validActiveContent({ notes: `Token ${sc.value}` }),
+        { title: "Secret Test" },
+      );
+      assert.equal(bad.ok, false, `${sc.label} must fail validation`);
+      assert.ok(bad.issues.some((i) => i.code === "SECRET_DETECTED"), `${sc.label} must report SECRET_DETECTED`);
+    }
+
+    const fakeGhToken = `ghp_${"x".repeat(24)}`;
+    assert.equal(
+      validatePlaybookContent(validActiveContent(), { title: "Tag Secret", tags: [fakeGhToken] }).ok,
+      false,
+    );
+    assert.equal(
+      validatePlaybookContent(validActiveContent(), {
+        title: "AppliesTo Secret",
+        applies_to: { markets: [fakeGhToken] },
+      }).ok,
+      false,
+    );
+    const keySecretContent = validActiveContent();
+    keySecretContent.sources[0].observed = {
+      captured_at: "2026-12-12",
+      [fakeGhToken]: 100,
+    };
+    assert.equal(
+      validatePlaybookContent(keySecretContent, { title: "Observed Key Secret" }).ok,
+      false,
+    );
+  });
+
+  test("supports grouped inline citations [R1, R2] and safe surrogate-pair excerpt truncation", () => {
+    const base = validActiveContent();
+    const twoSources = validActiveContent({
+      mechanism: ["Combined insight from both sources [R1, R2]."],
+      execution: {
+        inputs: ["Input from first source [R1]."],
+        steps: [{ title: "Step 1", detail: "Action backed by both [R1, R2]." }],
+        checks: base.execution.checks,
+      },
+      reality_check: {
+        cost_and_effort: ["Low cost [R1]."],
+        prerequisites_and_tailwinds: ["Clean domain [R2]."],
+        pitfalls_and_bias: ["Watch drift [R1, R2]."],
+      },
+      first_test: {
+        experiment: ["Run small test [R1]."],
+        pass_signal: ["3% conversion [R2]."],
+        kill_criteria: ["Stop after 30 days [R1]."],
+      },
+      sources: [
+        base.sources[0],
+        {
+          ...base.sources[0],
+          ref: "R2",
+          title: "Second corroborating source",
+          url: "https://example.org/second-study",
+          excerpt: `${"a".repeat(399)}\u{1F680}trailing`,
+        },
+      ],
+    });
+    const okRes = validatePlaybookContent(twoSources, { title: "Grouped Ref Test" });
+    assert.equal(okRes.ok, true, `Expected grouped refs to pass, got: ${JSON.stringify(okRes.issues)}`);
+    const truncated = okRes.content.sources[1].excerpt;
+    assert.equal(truncated.length, 399, "Must not split trailing UTF-16 surrogate pair at 400-char boundary");
+
+    const danglingGrouped = validActiveContent({
+      mechanism: ["Cites missing ref [R1, R9]."],
+    });
+    const badRes = validatePlaybookContent(danglingGrouped, { title: "Dangling Grouped Ref" });
+    assert.equal(badRes.ok, false);
+    assert.ok(badRes.issues.some((i) => i.code === "DANGLING_REFERENCE" && i.message.includes("[R9]")));
+  });
+
+  test("parses YAML document markers, wrapped plain scalars, inline comments, and flow mappings while rejecting malformed YAML", () => {
+    const yamlText = [
+      "---",
+      "# Header comment",
+      "title: Wrapped Playbook # inline comment",
+      "summary: First line of a wrapped summary",
+      "  continued on line two",
+      "  and line three",
+      "custom_meta: { owner: marketing, priority: high, url: \"https://example.com/p#frag\" }",
+      "tags: [seo, growth] # tag comment",
+      "content:",
+      "  entry_kind: tactic # comment after enum",
+      "  primary_goal: acquisition",
+      "  sources:",
+      "    - ref: R1",
+      "      url: https://example.com/guide#anchor # keep fragment strip comment",
+      "...",
+    ].join("\n");
+
+    const parsed = parsePlaybookYamlWithError(yamlText);
+    assert.equal(parsed.ok, true, `Expected YAML to parse, got: ${parsed.ok ? "" : parsed.error}`);
+    if (parsed.ok) {
+      assert.equal(parsed.value.title, "Wrapped Playbook");
+      assert.equal(
+        parsed.value.summary,
+        "First line of a wrapped summary continued on line two and line three",
+      );
+      assert.deepEqual(parsed.value.custom_meta, {
+        owner: "marketing",
+        priority: "high",
+        url: "https://example.com/p#frag",
+      });
+      assert.deepEqual(parsed.value.tags, ["seo", "growth"]);
+      assert.equal(parsed.value.content.entry_kind, "tactic");
+      assert.equal(parsed.value.content.sources[0].url, "https://example.com/guide#anchor");
+    }
+
+    assert.equal(parsePlaybookYaml('title: "unclosed string\ncontent:\n  entry_kind: tactic'), null);
+    assert.equal(parsePlaybookYaml("title: Good\n\tbad_tab: true"), null);
+    assert.equal(parsePlaybookYaml("title: Good\nnot a valid mapping line"), null);
   });
 });

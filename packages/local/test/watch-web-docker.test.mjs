@@ -1149,7 +1149,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       token: null,
       env: {},
     });
-    const strongToken = "k8Q2mZ9xP4vN7rW1tY6bC3fH5jL0sD8uA4eG2nR9";
+    const strongToken = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0";
 
     try {
       const created = await rt.ports.privatePlaybooks.createPrivatePlaybook({

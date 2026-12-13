@@ -2116,7 +2116,7 @@ Long filename body.
       rt.close();
     }
 
-    // Safety cap (PRIVATE_PLAYBOOK_SAFETY_CAP = 1000) enforced cleanly on local create.
+    // Local directory supports > 1,000 files without silent truncation or count rejection.
     assert.equal(PRIVATE_PLAYBOOK_SAFETY_CAP, 1000);
     const oversizedCloudCursor = "c".repeat(460);
     const hybridRt = createLocalRuntime({
@@ -2157,6 +2157,499 @@ Long filename body.
       assert.ok(boundedCursorRes.notices.some((n) => n.code === "PARTIAL_FAILURE"));
     } finally {
       hybridRt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("LocalPlaybookStore hand-edited preservation, strict YAML audit, and unlimited local directory", () => {
+  it("preserves unknown custom frontmatter keys and comments, parses block scalars properly, and restores raw pre-edit content on rollback", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-fm-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    const originalRaw = `---
+# Hand-authored growth playbook
+title: Obsidian Growth Playbook
+author: Alice Founder
+source: https://example.com/playbook
+summary: |
+  First line of block scalar summary.
+  Second line of block scalar summary.
+aliases:
+  - Growth Checklist
+  - Launch Playbook
+custom_meta:
+  owner: marketing
+  priority: high
+---
+
+Original hand-authored body content.
+`;
+    const filePath = join(playbooksDir, "obsidian-growth.md");
+    writeFileSync(filePath, originalRaw, "utf8");
+
+    writeFileSync(
+      join(playbooksDir, "folded-summary.md"),
+      `---
+title: Folded Summary Playbook
+summary: >-
+  Folded line one
+  folded line two.
+---
+
+Folded body text.
+`,
+      "utf8",
+    );
+
+    let tick = 0;
+    const baseMs = Date.parse("2026-12-12T12:00:00.000Z");
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date(baseMs + ++tick * 1000),
+    });
+    const seq = { n: 0 };
+
+    try {
+      const readObsidian = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_obsidian-growth" },
+        seq,
+      );
+      assert.equal(
+        readObsidian.playbook.summary,
+        "First line of block scalar summary. Second line of block scalar summary.",
+      );
+      assert.notEqual(readObsidian.playbook.summary, "|");
+      assert.ok(readObsidian.playbook.body_markdown.includes("Original hand-authored body content."));
+
+      const readFolded = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_folded-summary" },
+        seq,
+      );
+      assert.equal(readFolded.playbook.summary, "Folded line one folded line two.");
+
+      const evolved = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_obsidian-growth",
+          base_version: 1,
+          evolution_action: "REINFORCE",
+          change_reason: "Add refined takeaway while keeping custom frontmatter",
+          patch: {
+            append_mechanism: ["AI refined mechanism takeaway [R1]."],
+          },
+        },
+        seq,
+      );
+      assert.equal(evolved.base_version, 2);
+      assert.equal(
+        evolved.summary,
+        "First line of block scalar summary. Second line of block scalar summary.",
+      );
+
+      const diskAfterEvolve = readFileSync(filePath, "utf8");
+      assert.ok(diskAfterEvolve.includes("# Hand-authored growth playbook"));
+      assert.ok(diskAfterEvolve.includes("author: Alice Founder"));
+      assert.ok(diskAfterEvolve.includes("source: https://example.com/playbook"));
+      assert.ok(diskAfterEvolve.includes("aliases:\n  - Growth Checklist\n  - Launch Playbook"));
+      assert.ok(diskAfterEvolve.includes("custom_meta:\n  owner: marketing\n  priority: high"));
+      assert.ok(diskAfterEvolve.includes("AI refined mechanism takeaway [R1]."));
+
+      const revJson = JSON.parse(
+        readFileSync(join(playbooksDir, ".revisions", "local_pb_obsidian-growth.json"), "utf8"),
+      );
+      const rev1 = revJson.revisions.find((r) => r.version === 1);
+      assert.ok(rev1 && typeof rev1.raw_text === "string");
+      assert.equal(rev1.raw_text, originalRaw);
+
+      const rolled = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "rollback",
+          private_playbook_id: "local_pb_obsidian-growth",
+          base_version: 2,
+          rollback_to_version: 1,
+        },
+        seq,
+      );
+      assert.equal(rolled.base_version, 3);
+      assert.equal(rolled.rolled_back_from_version, 1);
+
+      const diskAfterRollback = readFileSync(filePath, "utf8");
+      assert.ok(diskAfterRollback.includes("summary: |"));
+      assert.ok(diskAfterRollback.includes("# Hand-authored growth playbook"));
+      assert.ok(diskAfterRollback.includes("author: Alice Founder"));
+      assert.ok(diskAfterRollback.includes("aliases:\n  - Growth Checklist\n  - Launch Playbook"));
+      assert.ok(diskAfterRollback.includes("Original hand-authored body content."));
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("reads hand-edited structured .md bodies, preserves them on archive, and refuses silent overwrite on evolve", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-md-body-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    let tick = 0;
+    const baseMs = Date.parse("2026-12-13T01:00:00.000Z");
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date(baseMs + ++tick * 1000),
+    });
+    const seq = { n: 0 };
+
+    try {
+      const created = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Structured Obsidian Card",
+          summary: "Initial structured summary.",
+          tags: ["obsidian"],
+          content: makeDraftContent("Structured obsidian draft note."),
+        },
+        seq,
+      );
+      const exported = await rt.ports.privatePlaybooks.exportLocalPlaybook(
+        created.private_playbook_id,
+        "md",
+      );
+      assert.ok(exported);
+
+      const mdPath = join(playbooksDir, "structured-obsidian.md");
+      const withCustomFm = exported.content
+        .replace(created.private_playbook_id, "local_pb_structured-obsidian")
+        .replace(
+          "title: Structured Obsidian Card",
+          "# Obsidian custom comment\ncssclasses:\n  - playbook-card\naliases:\n  - My Card\ntitle: Structured Obsidian Card",
+        );
+      writeFileSync(mdPath, withCustomFm, "utf8");
+
+      // Evolve while body still matches canonical render -> succeeds and keeps custom frontmatter.
+      const evolved1 = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_structured-obsidian",
+          base_version: 1,
+          evolution_action: "REINFORCE",
+          change_reason: "Add extra point before hand edit",
+          patch: { append_mechanism: ["Second mechanism bullet [R1]."] },
+        },
+        seq,
+      );
+      assert.equal(evolved1.base_version, 2);
+      const afterEvolve1 = readFileSync(mdPath, "utf8");
+      assert.ok(afterEvolve1.includes("# Obsidian custom comment"));
+      assert.ok(afterEvolve1.includes("cssclasses:\n  - playbook-card"));
+
+      // Hand-edit Markdown body directly on disk (Obsidian workflow).
+      writeFileSync(mdPath, `${afterEvolve1}\n## My Obsidian Personal Notes\n\nKeep this hand-written note.\n`, "utf8");
+
+      // Reading exposes the real hand-edited Markdown body on disk.
+      const detail = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_structured-obsidian" },
+        seq,
+      );
+      assert.ok(detail.playbook.body_markdown.includes("Keep this hand-written note."));
+
+      // Archiving and restoring preserve custom frontmatter and hand-edited body verbatim.
+      const archived = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "archive",
+          private_playbook_id: "local_pb_structured-obsidian",
+          base_version: 2,
+          archived: true,
+        },
+        seq,
+      );
+      assert.equal(archived.archived, true);
+      const afterArchive = readFileSync(mdPath, "utf8");
+      assert.ok(afterArchive.includes("# Obsidian custom comment"));
+      assert.ok(afterArchive.includes("Keep this hand-written note."));
+
+      const restored = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "archive",
+          private_playbook_id: "local_pb_structured-obsidian",
+          base_version: 3,
+          archived: false,
+        },
+        seq,
+      );
+      assert.equal(restored.archived, false);
+
+      // Evolve refuses silent overwrite of hand-edited Markdown body.
+      await assert.rejects(
+        () =>
+          rt.dispatch("save_my_playbook", {
+            action: "evolve",
+            private_playbook_id: "local_pb_structured-obsidian",
+            base_version: 4,
+            evolution_action: "REFINE",
+            change_reason: "Should refuse overwriting hand-edited body",
+            patch: { append_mechanism: ["Should not wipe Obsidian note [R1]."] },
+          }),
+        (err) =>
+          err?.code === "PLAYBOOK_VALIDATION_FAILED" &&
+          Array.isArray(err?.data?.issues) &&
+          err.data.issues.some((i) => i.code === "HAND_EDITED_MARKDOWN_CONFLICT"),
+      );
+      assert.ok(readFileSync(mdPath, "utf8").includes("Keep this hand-written note."));
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves hand-written YAML verbatim on archive, blocks lossy evolve, and reports parse or type issues in audit without crashing list", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-yaml-guard-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    const handYamlPath = join(playbooksDir, "hand-yaml.yaml");
+    const handYamlRaw = `---
+# Hand-written YAML comment
+title: Hand Written YAML
+author: Bob Builder
+summary: Wrapped summary line one
+  continued on line two
+custom_meta: { owner: growth, priority: high }
+base_version: 1
+archived: false
+content:
+  entry_kind: tactic
+  knowledge_status: testing
+  evidence_level: L4
+  primary_goal: acquisition
+  categories:
+    - unknown_custom_category
+  mechanism:
+    - Works well [R1]
+  execution:
+    steps:
+      - Plain string step one
+      - Plain string step two
+  sources:
+    - ref: R1
+      title: Source with numeric url
+      author: Bob
+      url: 12345
+      publisher: Notes
+      evidence_level: L4
+      published_at: 2026-12-01
+      verified_at: 2026-12-10
+      data_support:
+        type: qualitative_only
+        origin: author_claim
+        summary: Hand note
+  site_verifications:
+    - host: example.com
+      verified_at: 2026-12-10
+      data_sources: live_traffic_lookup
+      observed_summary: Scalar data_sources should not crash list
+      alignment: supports
+  history:
+    - at: 2026-12-10
+      action: NEW
+      summary: Created by hand
+...
+`;
+    writeFileSync(handYamlPath, handYamlRaw, "utf8");
+
+    const brokenYamlPath = join(playbooksDir, "broken-syntax.yaml");
+    writeFileSync(brokenYamlPath, 'title: "Unclosed quote\ncontent:\n  entry_kind: tactic\n', "utf8");
+
+    let tick = 0;
+    const baseMs = Date.parse("2026-12-13T02:00:00.000Z");
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date(baseMs + ++tick * 1000),
+    });
+    const seq = { n: 0 };
+
+    try {
+      // List and search do not crash even with numeric url / scalar data_sources / broken YAML.
+      const listed = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "list" }, seq);
+      assert.equal(listed.playbooks.length, 2);
+      const handSummary = listed.playbooks.find((p) => p.private_playbook_id === "local_pb_hand-yaml");
+      assert.ok(handSummary);
+      assert.equal(handSummary.summary, "Wrapped summary line one continued on line two");
+
+      const searched = await callChecked(
+        rt.dispatch,
+        "search_playbooks",
+        { query: "Hand Written", include_private: true },
+        seq,
+      );
+      assert.ok(searched.private_playbooks.some((p) => p.private_playbook_id === "local_pb_hand-yaml"));
+
+      // Audit surfaces both broken YAML syntax and coerced hand-written schema issues.
+      const audited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.equal(audited.audit.ok, false);
+      assert.ok(
+        audited.audit.issues.some(
+          (i) => i.playbook_id === "local_pb_broken-syntax" && i.code === "YAML_PARSE_ERROR",
+        ),
+      );
+      assert.ok(
+        audited.audit.issues.some(
+          (i) => i.playbook_id === "local_pb_hand-yaml" && i.path === "content.knowledge_status",
+        ),
+      );
+      assert.ok(
+        audited.audit.issues.some(
+          (i) => i.playbook_id === "local_pb_hand-yaml" && i.path.startsWith("content.execution.steps"),
+        ),
+      );
+
+      // Evolve refuses silent overwrite of both broken YAML and coerced hand-written YAML.
+      await assert.rejects(
+        () =>
+          rt.dispatch("save_my_playbook", {
+            action: "evolve",
+            private_playbook_id: "local_pb_hand-yaml",
+            base_version: 1,
+            evolution_action: "REINFORCE",
+            change_reason: "Must not silently mutate testing or drop string steps",
+            patch: { append_mechanism: ["Extra [R1]"] },
+          }),
+        (err) => err?.code === "PLAYBOOK_VALIDATION_FAILED",
+      );
+      await assert.rejects(
+        () =>
+          rt.dispatch("save_my_playbook", {
+            action: "evolve",
+            private_playbook_id: "local_pb_broken-syntax",
+            base_version: 1,
+            evolution_action: "REINFORCE",
+            change_reason: "Must not overwrite unparseable YAML",
+            patch: { append_mechanism: ["Extra [R1]"] },
+          }),
+        (err) => err?.code === "PLAYBOOK_VALIDATION_FAILED",
+      );
+
+      // Archive-only preserves every comment, custom key, invalid status, and string step verbatim.
+      const archived = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "archive",
+          private_playbook_id: "local_pb_hand-yaml",
+          base_version: 1,
+          archived: true,
+        },
+        seq,
+      );
+      assert.equal(archived.base_version, 2);
+      assert.equal(archived.archived, true);
+      const diskArchived = readFileSync(handYamlPath, "utf8");
+      assert.ok(diskArchived.includes("# Hand-written YAML comment"));
+      assert.ok(diskArchived.includes("author: Bob Builder"));
+      assert.ok(diskArchived.includes("custom_meta: { owner: growth, priority: high }"));
+      assert.ok(diskArchived.includes("knowledge_status: testing"));
+      assert.ok(diskArchived.includes("- Plain string step one"));
+      assert.ok(diskArchived.includes("archived: true"));
+
+      // Restore and rollback to v1 keep every hand-written detail intact.
+      const restored = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "archive",
+          private_playbook_id: "local_pb_hand-yaml",
+          base_version: 2,
+          archived: false,
+        },
+        seq,
+      );
+      assert.equal(restored.base_version, 3);
+      const rolled = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "rollback",
+          private_playbook_id: "local_pb_hand-yaml",
+          base_version: 3,
+          rollback_to_version: 1,
+        },
+        seq,
+      );
+      assert.equal(rolled.base_version, 4);
+      const diskRolled = readFileSync(handYamlPath, "utf8");
+      assert.ok(diskRolled.includes("# Hand-written YAML comment"));
+      assert.ok(diskRolled.includes("knowledge_status: testing"));
+      assert.ok(diskRolled.includes("- Plain string step one"));
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("handles more than 1,000 local playbook files without truncation or count limits", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-unlimited-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    const totalSeed = 1005;
+    for (let i = 1; i <= totalSeed; i += 1) {
+      const padded = String(i).padStart(4, "0");
+      writeFileSync(
+        join(playbooksDir, `pb-${padded}.md`),
+        `---\ntitle: Local Card ${padded}\n---\n\nNote ${padded}.\n`,
+        "utf8",
+      );
+    }
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+    });
+    try {
+      const listed = await rt.ports.privatePlaybooks.listPrivatePlaybooks({});
+      assert.equal(listed.length, totalSeed, "Local store must not truncate at 1,000 files");
+
+      const lastRead = await rt.ports.privatePlaybooks.getPrivatePlaybook("local_pb_pb-1005");
+      assert.ok(lastRead, "File #1005 must remain directly readable");
+      assert.equal(lastRead.title, "Local Card 1005");
+
+      const created = await rt.ports.privatePlaybooks.createPrivatePlaybook({
+        title: "Local Card 1006 Created After 1005",
+        summary: "Confirms local creation has no count limit.",
+        tags: ["unlimited"],
+        appliesTo: {},
+        content: makeDraftContent("Created after 1005 local files."),
+        source: "ai_via_mcp",
+        nowIso: "2026-12-13T03:00:00.000Z",
+      });
+      assert.equal(created.ok, true, "Local creation must succeed past 1,000 files");
+    } finally {
+      rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });

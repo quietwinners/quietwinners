@@ -40,11 +40,50 @@ import {
 } from "./WorkspacePrimitives.js";
 
 const INLINE_TOKEN_RE =
-  /(\[R[1-9]\d*(?:(?:\s*,\s*R[1-9]\d*)+|\s+[^\]]+)?\]|\[Inference\]|\[Unverified\]|\u3014\u63a8\u6f14\u3015|\u3014\u672a\u6838\u3015)/gi;
-const SINGLE_REF_RE = /^\[(R[1-9]\d*)(?:\s+([^\]]+))?\]$/i;
+  /(\[R[1-9]\d*(?:(?:\s*,\s*R[1-9]\d*)+|\s+[^\]]{1,80})?\]|\[Inference\]|\[Unverified\]|\u3014\u63a8\u6f14\u3015|\u3014\u672a\u6838\u3015)/gi;
+const SINGLE_REF_RE = /^\[(R[1-9]\d*)(?:\s+([^\]]{1,80}))?\]$/i;
 const MULTI_REF_RE = /^\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]$/i;
 const INFERENCE_TOKEN_RE = /^(?:\[Inference\]|\u3014\u63a8\u6f14\u3015)$/i;
 const UNVERIFIED_TOKEN_RE = /^(?:\[Unverified\]|\u3014\u672a\u6838\u3015)$/i;
+
+function asText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return "";
+}
+
+function asTrimmedText(value: unknown): string {
+  return asText(value).trim();
+}
+
+function asTextList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    const text = asTrimmedText(item);
+    if (text) out.push(text);
+  }
+  return out;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function resolveEnumLabel(
+  messages: Readonly<Record<string, string>>,
+  t: (key: string) => string,
+  prefix: string,
+  raw: unknown,
+): string {
+  const token = asTrimmedText(raw);
+  if (!token) return "";
+  const key = `${prefix}.${token}`;
+  if (Object.prototype.hasOwnProperty.call(messages, key)) {
+    return t(key);
+  }
+  return humanizeToken(token);
+}
 
 function toPercentageValue(
   raw: number | null | undefined,
@@ -104,24 +143,24 @@ function sourceDomId(ref: string): string {
 }
 
 function formatAppliesToBadges(appliesTo?: PlaybookAppliesTo | null): Array<{ key: string; label: string }> {
-  if (!appliesTo) return [];
+  if (!isPlainRecord(appliesTo)) return [];
   const out: Array<{ key: string; label: string }> = [];
-  for (const s of appliesTo.site_types ?? []) {
+  for (const s of asTextList(appliesTo.site_types)) {
     out.push({ key: `site_type:${s}`, label: humanizeToken(s) });
   }
-  for (const st of appliesTo.stages ?? []) {
+  for (const st of asTextList(appliesTo.stages)) {
     out.push({ key: `stage:${st}`, label: humanizeToken(st) });
   }
-  for (const b of appliesTo.budget_tiers ?? []) {
+  for (const b of asTextList(appliesTo.budget_tiers)) {
     out.push({ key: `budget:${b}`, label: `${humanizeToken(b)} budget` });
   }
-  for (const c of appliesTo.channels ?? []) {
+  for (const c of asTextList(appliesTo.channels)) {
     out.push({ key: `channel:${c}`, label: humanizeToken(c) });
   }
-  for (const m of appliesTo.markets ?? []) {
+  for (const m of asTextList(appliesTo.markets)) {
     out.push({ key: `market:${m}`, label: m });
   }
-  for (const l of appliesTo.languages ?? []) {
+  for (const l of asTextList(appliesTo.languages)) {
     out.push({ key: `lang:${l}`, label: l });
   }
   return out;
@@ -145,8 +184,9 @@ function PlaybookCitedText({
   onSelectRef: (ref: string) => void;
 }) {
   const { t } = useRendererContext();
-  if (!text) return null;
-  const parts = text.split(INLINE_TOKEN_RE);
+  const safeText = asText(text);
+  const parts = useMemo(() => (safeText ? safeText.split(INLINE_TOKEN_RE) : []), [safeText]);
+  if (!safeText) return null;
 
   return (
     <span className="qw-pb-cited-text">
@@ -279,14 +319,21 @@ function PlaybookTaxonomyBadges({
   showCategories?: boolean;
   showEntryKind?: boolean;
 }) {
-  const { t } = useRendererContext();
+  const { t, messages } = useRendererContext();
+  const safePrimaryGoal = asTrimmedText(primaryGoal);
+  const safeSecondaryGoals = asTextList(secondaryGoals);
+  const safeCategories = asTextList(categories);
+  const safeEvidenceLevel = asTrimmedText(evidenceLevel);
+  const safeKnowledgeStatus = asTrimmedText(knowledgeStatus);
+  const safeEntryKind = asTrimmedText(entryKind);
+
   const hasAny =
-    Boolean(primaryGoal) ||
-    Boolean(secondaryGoals && secondaryGoals.length > 0) ||
-    Boolean(showCategories && categories && categories.length > 0) ||
-    Boolean(evidenceLevel) ||
-    Boolean(knowledgeStatus) ||
-    Boolean(showEntryKind && entryKind) ||
+    Boolean(safePrimaryGoal) ||
+    safeSecondaryGoals.length > 0 ||
+    Boolean(showCategories && safeCategories.length > 0) ||
+    Boolean(safeEvidenceLevel) ||
+    Boolean(safeKnowledgeStatus) ||
+    Boolean(showEntryKind && safeEntryKind) ||
     Boolean(isSample);
   if (!hasAny) return null;
 
@@ -298,46 +345,46 @@ function PlaybookTaxonomyBadges({
         </span>
       ) : null}
 
-      {primaryGoal ? (
-        <span className="qw-pb-goal-badge" data-goal={primaryGoal}>
-          {t(`workspace.playbooks.goal.${primaryGoal}`)}
+      {safePrimaryGoal ? (
+        <span className="qw-pb-goal-badge" data-goal={safePrimaryGoal}>
+          {resolveEnumLabel(messages, t, "workspace.playbooks.goal", safePrimaryGoal)}
         </span>
       ) : null}
 
-      {secondaryGoals && secondaryGoals.length > 0
-        ? secondaryGoals.map((goal) => (
+      {safeSecondaryGoals.length > 0
+        ? safeSecondaryGoals.map((goal) => (
             <span
               key={goal}
               className="qw-pb-goal-badge qw-pb-goal-badge--secondary"
               data-goal={goal}
             >
-              {`${t("workspace.playbooks.secondaryGoalPrefix")}: ${t(`workspace.playbooks.goal.${goal}`)}`}
+              {`${t("workspace.playbooks.secondaryGoalPrefix")}: ${resolveEnumLabel(messages, t, "workspace.playbooks.goal", goal)}`}
             </span>
           ))
         : null}
 
-      {evidenceLevel ? (
-        <span className="qw-pb-evidence-badge" data-evidence-level={evidenceLevel}>
-          {t(`workspace.playbooks.evidenceLevel.${evidenceLevel}`)}
+      {safeEvidenceLevel ? (
+        <span className="qw-pb-evidence-badge" data-evidence-level={safeEvidenceLevel}>
+          {resolveEnumLabel(messages, t, "workspace.playbooks.evidenceLevel", safeEvidenceLevel)}
         </span>
       ) : null}
 
-      {knowledgeStatus ? (
-        <span className="qw-pb-status-badge" data-knowledge-status={knowledgeStatus}>
-          {t(`workspace.playbooks.knowledgeStatus.${knowledgeStatus}`)}
+      {safeKnowledgeStatus ? (
+        <span className="qw-pb-status-badge" data-knowledge-status={safeKnowledgeStatus}>
+          {resolveEnumLabel(messages, t, "workspace.playbooks.knowledgeStatus", safeKnowledgeStatus)}
         </span>
       ) : null}
 
-      {showEntryKind && entryKind ? (
-        <span className="qw-meta-chip" data-entry-kind={entryKind}>
-          {t(`workspace.playbooks.entryKind.${entryKind}`)}
+      {showEntryKind && safeEntryKind ? (
+        <span className="qw-meta-chip" data-entry-kind={safeEntryKind}>
+          {resolveEnumLabel(messages, t, "workspace.playbooks.entryKind", safeEntryKind)}
         </span>
       ) : null}
 
-      {showCategories && categories && categories.length > 0
-        ? categories.map((cat) => (
+      {showCategories && safeCategories.length > 0
+        ? safeCategories.map((cat) => (
             <span key={cat} className="qw-pb-cat-pill" data-category={cat}>
-              {t(`workspace.playbooks.category.${cat}`)}
+              {resolveEnumLabel(messages, t, "workspace.playbooks.category", cat)}
             </span>
           ))
         : null}
@@ -513,56 +560,33 @@ function PlaybookSourceCard({
   onHoverRef: (ref: string | null) => void;
   formatters: ReturnType<typeof useMergedWorkspaceFormatters>;
 }) {
-  const { t } = useRendererContext();
-  const rawRef = typeof source?.ref === "string" ? source.ref.trim() : "";
+  const { t, messages } = useRendererContext();
+  const rawRef = asTrimmedText(source?.ref);
   const refKey = rawRef ? rawRef.toUpperCase() : "REF";
-  const title = typeof source?.title === "string" ? source.title : "";
-  const author = typeof source?.author === "string" ? source.author.trim() : "";
-  const publisher = typeof source?.publisher === "string" ? source.publisher.trim() : "";
-  const evidenceLevel =
-    typeof source?.evidence_level === "string" && source.evidence_level.trim()
-      ? source.evidence_level.trim()
-      : null;
-  const dataSupport =
-    source?.data_support && typeof source.data_support === "object" ? source.data_support : null;
-  const supportType =
-    typeof dataSupport?.type === "string" && dataSupport.type.trim() ? dataSupport.type.trim() : null;
-  const supportOrigin =
-    typeof dataSupport?.origin === "string" && dataSupport.origin.trim()
-      ? dataSupport.origin.trim()
-      : null;
-  const supportSummary =
-    typeof dataSupport?.summary === "string" ? dataSupport.summary.trim() : "";
-  const publishedAt =
-    typeof source?.published_at === "string" && source.published_at.trim()
-      ? source.published_at.trim()
-      : null;
-  const dateNote =
-    typeof source?.date_note === "string" && source.date_note.trim() ? source.date_note.trim() : null;
-  const verifiedAt =
-    typeof source?.verified_at === "string" && source.verified_at.trim()
-      ? source.verified_at.trim()
-      : null;
-  const locator =
-    typeof source?.locator === "string" && source.locator.trim() ? source.locator.trim() : null;
-  const excerpt =
-    typeof source?.excerpt === "string" && source.excerpt.trim() ? source.excerpt.trim() : null;
-  const caveats = Array.isArray(source?.caveats)
-    ? source.caveats.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-    : [];
-  const skepticism = Array.isArray(source?.source_skepticism)
-    ? source.source_skepticism.filter(
-        (item): item is string => typeof item === "string" && item.trim().length > 0,
+  const title = asText(source?.title);
+  const author = asTrimmedText(source?.author);
+  const publisher = asTrimmedText(source?.publisher);
+  const evidenceLevel = asTrimmedText(source?.evidence_level) || null;
+  const dataSupport = isPlainRecord(source?.data_support) ? source.data_support : null;
+  const supportType = asTrimmedText(dataSupport?.type) || null;
+  const supportOrigin = asTrimmedText(dataSupport?.origin) || null;
+  const supportSummary = asTrimmedText(dataSupport?.summary);
+  const publishedAt = asTrimmedText(source?.published_at) || null;
+  const dateNote = asTrimmedText(source?.date_note) || null;
+  const verifiedAt = asTrimmedText(source?.verified_at) || null;
+  const locator = asTrimmedText(source?.locator) || null;
+  const excerpt = asTrimmedText(source?.excerpt) || null;
+  const caveats = asTextList(source?.caveats);
+  const skepticism = asTextList(source?.source_skepticism);
+  const safeUrl = sanitizeRendererHref(typeof source?.url === "string" ? source.url : null, true);
+  const observedEntries = isPlainRecord(source?.observed)
+    ? Object.entries(source.observed).filter(
+        ([k, v]) =>
+          k !== "captured_at" &&
+          (typeof v === "string" || typeof v === "number" || typeof v === "boolean") &&
+          String(v).trim().length > 0,
       )
     : [];
-  const safeUrl = sanitizeRendererHref(source?.url, true);
-  const observedEntries =
-    source?.observed && typeof source.observed === "object"
-      ? Object.entries(source.observed).filter(
-          ([k, v]) =>
-            k !== "captured_at" && v !== null && v !== undefined && String(v).trim().length > 0,
-        )
-      : [];
 
   const metaItems: string[] = [];
   if (author) metaItems.push(author);
@@ -606,17 +630,17 @@ function PlaybookSourceCard({
           <div className="qw-pb-source-badges">
             {evidenceLevel ? (
               <span className="qw-pb-evidence-badge" data-evidence-level={evidenceLevel}>
-                {t(`workspace.playbooks.evidenceLevel.${evidenceLevel}`)}
+                {resolveEnumLabel(messages, t, "workspace.playbooks.evidenceLevel", evidenceLevel)}
               </span>
             ) : null}
             {supportType ? (
               <span className="qw-meta-chip">
-                {t(`workspace.playbooks.dataSupportType.${supportType}`)}
+                {resolveEnumLabel(messages, t, "workspace.playbooks.dataSupportType", supportType)}
               </span>
             ) : null}
             {supportOrigin ? (
               <span className="qw-meta-chip">
-                {t(`workspace.playbooks.dataOrigin.${supportOrigin}`)}
+                {resolveEnumLabel(messages, t, "workspace.playbooks.dataOrigin", supportOrigin)}
               </span>
             ) : null}
           </div>
@@ -708,14 +732,14 @@ function PlaybookSiteVerificationCard({
   siteHref?: (host: string) => string | null | undefined;
   formatters: ReturnType<typeof useMergedWorkspaceFormatters>;
 }) {
-  const { t } = useRendererContext();
-  const host = typeof item?.host === "string" ? item.host : "";
-  const alignment = item?.alignment ?? "insufficient_data";
+  const { t, messages } = useRendererContext();
+  const host = asTrimmedText(item?.host);
+  const alignment = (asTrimmedText(item?.alignment) || "insufficient_data") as PlaybookSiteVerification["alignment"];
   const tone = alignmentTone(alignment);
-  const dataSources = Array.isArray(item?.data_sources) ? item.data_sources : [];
-  const observedSummary = typeof item?.observed_summary === "string" ? item.observed_summary : "";
-  const verifiedAt = typeof item?.verified_at === "string" && item.verified_at.trim() ? item.verified_at : null;
-  const note = typeof item?.note === "string" && item.note.trim() ? item.note : null;
+  const dataSources = asTextList(item?.data_sources);
+  const observedSummary = asTrimmedText(item?.observed_summary);
+  const verifiedAt = asTrimmedText(item?.verified_at) || null;
+  const note = asTrimmedText(item?.note) || null;
   const rawHref = host && siteHref ? siteHref(host) : null;
   const safeHref = sanitizeRendererHref(rawHref, false);
 
@@ -734,7 +758,7 @@ function PlaybookSiteVerificationCard({
         </div>
         <div className="qw-pb-example-badges">
           <span className={`qw-pb-tone-badge qw-pb-tone-badge--${tone}`}>
-            {t(`workspace.playbooks.alignment.${alignment}`)}
+            {resolveEnumLabel(messages, t, "workspace.playbooks.alignment", alignment)}
           </span>
           {verifiedAt ? <span className="qw-meta-period">{formatters.formatDate(verifiedAt)}</span> : null}
         </div>
@@ -742,9 +766,9 @@ function PlaybookSiteVerificationCard({
 
       {dataSources.length > 0 ? (
         <div className="qw-pb-tags qw-pb-tags--tight">
-          {dataSources.map((src) => (
-            <span key={src} className="qw-pb-tag">
-              {t(`workspace.playbooks.verificationSource.${src}`)}
+          {dataSources.map((src, idx) => (
+            <span key={`${src}-${idx}`} className="qw-pb-tag">
+              {resolveEnumLabel(messages, t, "workspace.playbooks.verificationSource", src)}
             </span>
           ))}
         </div>
@@ -757,19 +781,20 @@ function PlaybookSiteVerificationCard({
 }
 
 function PlaybookDetectionPanel({ detection }: { detection: PlaybookDetection }) {
-  const { t } = useRendererContext();
-  const observability = detection?.observability ?? "low";
-  const reason = typeof detection?.observability_reason === "string" ? detection.observability_reason : "";
-  const signals = Array.isArray(detection?.signals) ? detection.signals : [];
-  const falsePositives = Array.isArray(detection?.false_positives) ? detection.false_positives : [];
-  const falseNegatives = Array.isArray(detection?.false_negatives) ? detection.false_negatives : [];
+  const { t, messages } = useRendererContext();
+  if (!isPlainRecord(detection)) return null;
+  const observability = asTrimmedText(detection.observability) || "low";
+  const reason = asTrimmedText(detection.observability_reason);
+  const signals = asTextList(detection.signals);
+  const falsePositives = asTextList(detection.false_positives);
+  const falseNegatives = asTextList(detection.false_negatives);
 
   return (
     <div className="qw-pb-subsection" data-subsection="detection">
       <div className="qw-pb-subhead-row">
         <h3 className="qw-pb-subhead">{t("workspace.playbooks.detectionHeading")}</h3>
         <span className="qw-meta-chip" data-observability={observability}>
-          {`${t("workspace.playbooks.detection.observability")}: ${t(`workspace.playbooks.observability.${observability}`)}`}
+          {`${t("workspace.playbooks.detection.observability")}: ${resolveEnumLabel(messages, t, "workspace.playbooks.observability", observability)}`}
         </span>
       </div>
       {reason ? <p className="qw-pb-subcopy">{reason}</p> : null}
@@ -916,7 +941,7 @@ export function PlaybookCardView({
   formatters: formatterOverrides,
   className,
 }: PlaybookCardViewProps) {
-  const { t } = useRendererContext();
+  const { t, messages } = useRendererContext();
   const formatters = useMergedWorkspaceFormatters(formatterOverrides);
   const [hoveredRef, setHoveredRef] = useState<string | null>(null);
   const [selectedRef, setSelectedRef] = useState<string | null>(null);
@@ -1290,43 +1315,46 @@ export function PlaybookCardView({
   );
 
   const safeBackHref = sanitizeRendererHref(backHref, false);
-  const superseded = content?.superseded ?? null;
+  const superseded = isPlainRecord(content?.superseded) ? content.superseded : null;
+  const supersededAt = asTrimmedText(superseded?.at);
+  const supersededReason = asTrimmedText(superseded?.reason);
+  const supersededBy = asTrimmedText(superseded?.by);
   const supersededByHref =
-    superseded?.by && relatedHref
-      ? sanitizeRendererHref(relatedHref(superseded.by), false)
-      : null;
+    supersededBy && relatedHref ? sanitizeRendererHref(relatedHref(supersededBy), false) : null;
 
-  const mechanismItems = Array.isArray(content?.mechanism) ? content.mechanism : [];
-  const execInputs = Array.isArray(content?.execution?.inputs) ? content.execution.inputs : [];
-  const execSteps = Array.isArray(content?.execution?.steps) ? content.execution.steps : [];
-  const execChecks = Array.isArray(content?.execution?.checks) ? content.execution.checks : [];
-  const rcCost = Array.isArray(content?.reality_check?.cost_and_effort)
-    ? content.reality_check.cost_and_effort
+  const mechanismItems = asTextList(content?.mechanism);
+  const execInputs = asTextList(content?.execution?.inputs);
+  const execSteps = Array.isArray(content?.execution?.steps)
+    ? content.execution.steps.filter((step) => isPlainRecord(step))
     : [];
-  const rcPrereqs = Array.isArray(content?.reality_check?.prerequisites_and_tailwinds)
-    ? content.reality_check.prerequisites_and_tailwinds
+  const execChecks = Array.isArray(content?.execution?.checks)
+    ? content.execution.checks.filter((chk) => isPlainRecord(chk))
     : [];
-  const rcPitfalls = Array.isArray(content?.reality_check?.pitfalls_and_bias)
-    ? content.reality_check.pitfalls_and_bias
+  const rcCost = asTextList(content?.reality_check?.cost_and_effort);
+  const rcPrereqs = asTextList(content?.reality_check?.prerequisites_and_tailwinds);
+  const rcPitfalls = asTextList(content?.reality_check?.pitfalls_and_bias);
+  const ftExperiment = asTextList(content?.first_test?.experiment);
+  const ftPassSignal = asTextList(content?.first_test?.pass_signal);
+  const ftKillCriteria = asTextList(content?.first_test?.kill_criteria);
+  const sourcesList = Array.isArray(content?.sources)
+    ? content.sources.filter((src) => isPlainRecord(src))
     : [];
-  const ftExperiment = Array.isArray(content?.first_test?.experiment)
-    ? content.first_test.experiment
-    : [];
-  const ftPassSignal = Array.isArray(content?.first_test?.pass_signal)
-    ? content.first_test.pass_signal
-    : [];
-  const ftKillCriteria = Array.isArray(content?.first_test?.kill_criteria)
-    ? content.first_test.kill_criteria
-    : [];
-  const sourcesList = Array.isArray(content?.sources) ? content.sources : [];
   const siteVerifications = Array.isArray(content?.site_verifications)
-    ? content.site_verifications
+    ? content.site_verifications.filter((sv) => isPlainRecord(sv))
     : [];
-  const claimsChecked = Array.isArray(content?.claims_checked) ? content.claims_checked : [];
-  const conflictsList = Array.isArray(content?.conflicts) ? content.conflicts : [];
-  const relatedList = Array.isArray(content?.related) ? content.related : [];
-  const historyList = Array.isArray(content?.history) ? content.history : [];
-  const notesText = typeof content?.notes === "string" && content.notes.trim() ? content.notes : "";
+  const claimsChecked = Array.isArray(content?.claims_checked)
+    ? content.claims_checked.filter((cc) => isPlainRecord(cc))
+    : [];
+  const conflictsList = Array.isArray(content?.conflicts)
+    ? content.conflicts.filter((c) => isPlainRecord(c))
+    : [];
+  const relatedList = Array.isArray(content?.related)
+    ? content.related.filter((rel) => isPlainRecord(rel))
+    : [];
+  const historyList = Array.isArray(content?.history)
+    ? content.history.filter((entry) => isPlainRecord(entry))
+    : [];
+  const notesText = asTrimmedText(content?.notes);
 
   const hasExecutionBlock = Boolean(
     content && (execInputs.length > 0 || execSteps.length > 0 || execChecks.length > 0),
@@ -1412,18 +1440,18 @@ export function PlaybookCardView({
             <strong className="qw-pb-banner-title">
               {t("workspace.playbooks.supersededTitle")}
             </strong>
-            {superseded?.at ? (
+            {supersededAt ? (
               <span className="qw-meta-period">
                 {t("workspace.playbooks.supersededOn", {
-                  date: formatters.formatDate(superseded.at),
+                  date: formatters.formatDate(supersededAt),
                 })}
               </span>
             ) : null}
           </div>
-          {superseded?.reason ? (
+          {supersededReason ? (
             <p className="qw-pb-banner-body">
               <PlaybookCitedText
-                text={superseded.reason}
+                text={supersededReason}
                 knownRefs={knownSourceRefs}
                 activeRef={activeSourceRef}
                 onHoverRef={setHoveredRef}
@@ -1431,15 +1459,15 @@ export function PlaybookCardView({
               />
             </p>
           ) : null}
-          {superseded?.by ? (
+          {supersededBy ? (
             <div className="qw-pb-banner-replacement">
               <span>{t("workspace.playbooks.supersededBy")}:</span>{" "}
               {supersededByHref ? (
                 <RendererLink href={supersededByHref} className="qw-spec-link">
-                  {superseded.by}
+                  {supersededBy}
                 </RendererLink>
               ) : (
-                <code className="qw-pb-inline-code">{superseded.by}</code>
+                <code className="qw-pb-inline-code">{supersededBy}</code>
               )}
             </div>
           ) : null}
@@ -1564,23 +1592,27 @@ export function PlaybookCardView({
                   <div className="qw-pb-subsection" data-subsection="steps">
                     <h3 className="qw-pb-subhead">{t("workspace.playbooks.execution.steps")}</h3>
                     <ol className="qw-pb-steps">
-                      {execSteps.map((step, idx) => (
-                        <li key={`${idx}-${step?.title ?? idx}`} className="qw-pb-step">
-                          <div className="qw-pb-step-head">
-                            <span className="qw-pb-step-num">#{idx + 1}</span>
-                            <h4 className="qw-pb-step-title">{step?.title ?? ""}</h4>
-                          </div>
-                          <p className="qw-pb-step-detail">
-                            <PlaybookCitedText
-                              text={typeof step?.detail === "string" ? step.detail : ""}
-                              knownRefs={knownSourceRefs}
-                              activeRef={activeSourceRef}
-                              onHoverRef={setHoveredRef}
-                              onSelectRef={setSelectedRef}
-                            />
-                          </p>
-                        </li>
-                      ))}
+                      {execSteps.map((step, idx) => {
+                        const stepTitle = asTrimmedText(step?.title);
+                        const stepDetail = asText(step?.detail);
+                        return (
+                          <li key={`${idx}-${stepTitle || idx}`} className="qw-pb-step">
+                            <div className="qw-pb-step-head">
+                              <span className="qw-pb-step-num">#{idx + 1}</span>
+                              <h4 className="qw-pb-step-title">{stepTitle}</h4>
+                            </div>
+                            <p className="qw-pb-step-detail">
+                              <PlaybookCitedText
+                                text={stepDetail}
+                                knownRefs={knownSourceRefs}
+                                activeRef={activeSourceRef}
+                                onHoverRef={setHoveredRef}
+                                onSelectRef={setSelectedRef}
+                              />
+                            </p>
+                          </li>
+                        );
+                      })}
                     </ol>
                   </div>
                 ) : null}
@@ -1590,18 +1622,15 @@ export function PlaybookCardView({
                     <h3 className="qw-pb-subhead">{t("workspace.playbooks.execution.checks")}</h3>
                     <div className="qw-pb-checks">
                       {execChecks.map((check, idx) => {
-                        const howToCheck = Array.isArray(check?.how_to_check)
-                          ? check.how_to_check
-                          : [];
-                        const passCriteria = Array.isArray(check?.pass_criteria)
-                          ? check.pass_criteria
-                          : [];
-                        const onFail = Array.isArray(check?.on_fail) ? check.on_fail : [];
+                        const checkWhat = asTrimmedText(check?.what);
+                        const howToCheck = asTextList(check?.how_to_check);
+                        const passCriteria = asTextList(check?.pass_criteria);
+                        const onFail = asTextList(check?.on_fail);
                         return (
-                          <article key={`${idx}-${check?.what ?? idx}`} className="qw-pb-check-card">
+                          <article key={`${idx}-${checkWhat || idx}`} className="qw-pb-check-card">
                             <h4 className="qw-pb-check-what">
                               <PlaybookCitedText
-                                text={typeof check?.what === "string" ? check.what : ""}
+                                text={checkWhat}
                                 knownRefs={knownSourceRefs}
                                 activeRef={activeSourceRef}
                                 onHoverRef={setHoveredRef}
@@ -1884,15 +1913,11 @@ export function PlaybookCardView({
                   <h3 className="qw-pb-subhead">{t("workspace.playbooks.claimsHeading")}</h3>
                   <div className="qw-pb-claims-list">
                     {claimsChecked.map((claim, idx) => {
-                      const statement = typeof claim?.statement === "string" ? claim.statement : "";
-                      const verdict = claim?.verdict ?? "insufficient_evidence";
+                      const statement = asText(claim?.statement);
+                      const verdict = (asTrimmedText(claim?.verdict) || "insufficient_evidence") as PlaybookClaimCheck["verdict"];
                       const tone = claimVerdictTone(verdict);
-                      const evidenceSummary = Array.isArray(claim?.evidence_summary)
-                        ? claim.evidence_summary
-                        : [];
-                      const counterEvidence = Array.isArray(claim?.counter_evidence)
-                        ? claim.counter_evidence
-                        : [];
+                      const evidenceSummary = asTextList(claim?.evidence_summary);
+                      const counterEvidence = asTextList(claim?.counter_evidence);
                       return (
                         <article
                           key={`${idx}-${statement.slice(0, 24)}`}
@@ -1910,7 +1935,7 @@ export function PlaybookCardView({
                               />
                             </p>
                             <span className={`qw-pb-tone-badge qw-pb-tone-badge--${tone}`}>
-                              {t(`workspace.playbooks.claimVerdict.${verdict}`)}
+                              {resolveEnumLabel(messages, t, "workspace.playbooks.claimVerdict", verdict)}
                             </span>
                           </div>
                           {evidenceSummary.length > 0 || counterEvidence.length > 0 ? (
@@ -1964,7 +1989,7 @@ export function PlaybookCardView({
                 </div>
               ) : null}
 
-              {content.detection ? (
+              {isPlainRecord(content.detection) ? (
                 <PlaybookDetectionPanel detection={content.detection} />
               ) : null}
 
@@ -1973,8 +1998,8 @@ export function PlaybookCardView({
                   <h3 className="qw-pb-subhead">{t("workspace.playbooks.relatedHeading")}</h3>
                   <ul className="qw-pb-related-list">
                     {relatedList.map((rel, idx) => {
-                      const relId = typeof rel?.id === "string" ? rel.id : "";
-                      const relWhy = typeof rel?.why === "string" ? rel.why : "";
+                      const relId = asTrimmedText(rel?.id);
+                      const relWhy = asText(rel?.why);
                       const rawHref = relId && relatedHref ? relatedHref(relId) : null;
                       const safeHref = sanitizeRendererHref(rawHref, false);
                       return (
@@ -2033,22 +2058,27 @@ export function PlaybookCardView({
                     </span>
                   </summary>
                   <ol className="qw-pb-history-list">
-                    {historyList.map((entry, idx) => (
-                      <li
-                        key={`${entry?.at ?? ""}-${entry?.action ?? ""}-${idx}`}
-                        className="qw-pb-history-item"
-                      >
-                        {entry?.at ? (
-                          <span className="qw-meta-period">{formatters.formatDate(entry.at)}</span>
-                        ) : null}
-                        {entry?.action ? (
-                          <span className="qw-pb-history-action" data-action={entry.action}>
-                            {entry.action}
-                          </span>
-                        ) : null}
-                        <span className="qw-pb-history-text">{entry?.summary ?? ""}</span>
-                      </li>
-                    ))}
+                    {historyList.map((entry, idx) => {
+                      const entryAt = asTrimmedText(entry?.at);
+                      const entryAction = asTrimmedText(entry?.action);
+                      const entrySummary = asText(entry?.summary);
+                      return (
+                        <li
+                          key={`${entryAt}-${entryAction}-${idx}`}
+                          className="qw-pb-history-item"
+                        >
+                          {entryAt ? (
+                            <span className="qw-meta-period">{formatters.formatDate(entryAt)}</span>
+                          ) : null}
+                          {entryAction ? (
+                            <span className="qw-pb-history-action" data-action={entryAction}>
+                              {entryAction}
+                            </span>
+                          ) : null}
+                          <span className="qw-pb-history-text">{entrySummary}</span>
+                        </li>
+                      );
+                    })}
                   </ol>
                 </details>
               ) : null}
@@ -2132,7 +2162,21 @@ export function PlaybookCardView({
             </section>
           ) : null}
 
-          {renderExamplesSection()}
+          {!detail.mechanismMd &&
+          (!detail.steps || detail.steps.length === 0) &&
+          !detail.risksMd &&
+          asTrimmedText(detail.bodyMarkdown) ? (
+            <section className="qw-spec-section" data-section-kind="markdown-fallback">
+              <div className="qw-spec-rail">
+                <h2 className="qw-spec-label">{t("workspace.playbooks.blocks.mechanism")}</h2>
+              </div>
+              <div className="qw-spec-body">
+                <WorkspaceMarkdown text={asTrimmedText(detail.bodyMarkdown)} />
+              </div>
+            </section>
+          ) : null}
+
+          {allExamples.length > 0 ? renderExamplesSection() : null}
         </>
       ) : null}
     </div>

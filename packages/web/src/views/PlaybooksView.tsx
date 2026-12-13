@@ -15,7 +15,7 @@ import {
   FileText,
   Search,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import {
   PlaybookCardView,
@@ -304,6 +304,40 @@ function PlaybookAuditBanner({
   );
 }
 
+class PlaybookDetailErrorBoundary extends Component<
+  { playbookId: string; onBack: () => void; children: ReactNode },
+  { hasError: boolean; message: string | null }
+> {
+  constructor(props: { playbookId: string; onBack: () => void; children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: null };
+  }
+
+  static getDerivedStateFromError(error: unknown): { hasError: boolean; message: string | null } {
+    return {
+      hasError: true,
+      message: error instanceof Error ? error.message : "Could not render playbook.",
+    };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="qw-notice qw-notice--error" role="alert">
+          <p>
+            Could not render playbook <code>{this.props.playbookId}</code>:{" "}
+            {this.state.message ?? "Malformed playbook data."}
+          </p>
+          <button type="button" className="qw-btn-subtle" onClick={this.props.onBack}>
+            Back to all local playbooks
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function PlaybooksView({
   playbookId,
   onNavigate,
@@ -419,46 +453,54 @@ export function PlaybooksView({
         {error ? <div className="qw-notice qw-notice--error">{error}</div> : null}
         {loading ? <p className="qw-page-sub">Loading local playbook...</p> : null}
         {activeDetailData ? (
-          <PlaybookCardView
-            mode="detail"
-            playbook={activeDetailData.playbook}
-            detail={activeDetailData.detail}
-            backHref="/playbooks"
-            backLabel="All Local Playbooks"
-            relatedHref={(id) => `/playbooks/${encodeURIComponent(id)}`}
-            siteHref={(host) => `/sites/${encodeURIComponent(host)}`}
-            onInspect={onInspect}
-            onPeek={onPeek}
-            headerActionsSlot={
-              <div className="qw-row" data-playbook-export-actions="true">
-                {activeDetailData.location ? (
-                  <span className="qw-meta-chip" title="Local file">
-                    {activeDetailData.location}
-                  </span>
-                ) : null}
-                <a
-                  href={yamlExportHref}
-                  download
-                  className="qw-btn-subtle"
-                  data-export-format="yaml"
-                >
-                  <FileCode2 size={13} aria-hidden="true" />
-                  <span>Export .yaml</span>
-                  <Download size={12} aria-hidden="true" />
-                </a>
-                <a
-                  href={mdExportHref}
-                  download
-                  className="qw-btn-subtle"
-                  data-export-format="md"
-                >
-                  <FileText size={13} aria-hidden="true" />
-                  <span>Export .md</span>
-                  <Download size={12} aria-hidden="true" />
-                </a>
-              </div>
-            }
-          />
+          <PlaybookDetailErrorBoundary
+            key={playbookId}
+            playbookId={playbookId}
+            onBack={() => onNavigate("/playbooks")}
+          >
+            <PlaybookCardView
+              mode="detail"
+              playbook={activeDetailData.playbook}
+              detail={activeDetailData.detail}
+              backHref="/playbooks"
+              backLabel="All Local Playbooks"
+              relatedHref={(id) =>
+                id.startsWith("pb_") ? null : `/playbooks/${encodeURIComponent(id)}`
+              }
+              siteHref={(host) => `/sites/${encodeURIComponent(host)}`}
+              onInspect={onInspect}
+              onPeek={onPeek}
+              headerActionsSlot={
+                <div className="qw-row" data-playbook-export-actions="true">
+                  {activeDetailData.location ? (
+                    <span className="qw-meta-chip" title="Local file">
+                      {activeDetailData.location}
+                    </span>
+                  ) : null}
+                  <a
+                    href={yamlExportHref}
+                    download
+                    className="qw-btn-subtle"
+                    data-export-format="yaml"
+                  >
+                    <FileCode2 size={13} aria-hidden="true" />
+                    <span>Export .yaml</span>
+                    <Download size={12} aria-hidden="true" />
+                  </a>
+                  <a
+                    href={mdExportHref}
+                    download
+                    className="qw-btn-subtle"
+                    data-export-format="md"
+                  >
+                    <FileText size={13} aria-hidden="true" />
+                    <span>Export .md</span>
+                    <Download size={12} aria-hidden="true" />
+                  </a>
+                </div>
+              }
+            />
+          </PlaybookDetailErrorBoundary>
         ) : null}
       </div>
     );

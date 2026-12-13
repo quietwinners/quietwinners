@@ -167,6 +167,12 @@ export function applyPlaybookEvolutionPatch(
         reason,
       };
     }
+  } else if (
+    next.knowledge_status !== "superseded" &&
+    patch.set_superseded === undefined &&
+    next.superseded
+  ) {
+    delete next.superseded;
   }
 
   if (issues.length > 0) {
@@ -224,8 +230,9 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
 } {
   const sourceUrls: string[] = [];
   const seenUrls = new Set<string>();
-  for (const src of content.sources) {
-    if (!src.url) continue;
+  const rawSources = Array.isArray(content?.sources) ? content.sources : [];
+  for (const src of rawSources) {
+    if (!src || typeof src.url !== "string" || !src.url.trim()) continue;
     const norm = normalizePlaybookSourceUrl(src.url) ?? src.url.trim();
     if (!seenUrls.has(norm)) {
       seenUrls.add(norm);
@@ -235,22 +242,31 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
 
   const relatedIds: string[] = [];
   const seenRel = new Set<string>();
-  for (const rel of content.related) {
-    if (rel.id && !seenRel.has(rel.id)) {
-      seenRel.add(rel.id);
-      relatedIds.push(rel.id);
+  const rawRelated = Array.isArray(content?.related) ? content.related : [];
+  for (const rel of rawRelated) {
+    if (!rel || typeof rel.id !== "string") continue;
+    const cleanId = rel.id.trim();
+    if (cleanId && !seenRel.has(cleanId)) {
+      seenRel.add(cleanId);
+      relatedIds.push(cleanId);
     }
   }
+
+  const rawKillCriteria = Array.isArray(content?.first_test?.kill_criteria)
+    ? content.first_test.kill_criteria.filter(
+        (item): item is string => typeof item === "string" && item.trim().length > 0,
+      )
+    : [];
 
   return {
     entry_kind: content.entry_kind,
     knowledge_status: content.knowledge_status,
     evidence_level: content.evidence_level,
     primary_goal: content.primary_goal,
-    secondary_goals: [...content.secondary_goals],
-    categories: [...content.categories],
+    secondary_goals: Array.isArray(content.secondary_goals) ? [...content.secondary_goals] : [],
+    categories: Array.isArray(content.categories) ? [...content.categories] : [],
     source_urls: sourceUrls,
     related_ids: relatedIds,
-    first_test_kill_criteria: content.first_test.kill_criteria.slice(0, 5),
+    first_test_kill_criteria: rawKillCriteria.slice(0, 5),
   };
 }

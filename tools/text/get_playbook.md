@@ -6,11 +6,11 @@ Read a growth playbook
 
 ## Description
 
-Read the full Quiet Winners growth playbook for a given `playbook_id`, including prerequisites, execution steps, risks, monthly cohort statistics, and representative site examples. Read-only and spends no credits.
+Read the full Quiet Winners growth playbook for a given `playbook_id`, including its structured 5-block content (mechanism, execution and checks, reality check, first test and kill criteria, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.
 
 Use this tool after shortlisting one or two candidates with `search_playbooks`. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.
 
-Hosted live playbooks return full Markdown guidance, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`, and require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads a matching Markdown or YAML file from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.
+Hosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads a matching Markdown or YAML file from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.
 
 ## Parameters
 

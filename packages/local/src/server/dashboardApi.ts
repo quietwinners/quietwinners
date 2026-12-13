@@ -3,7 +3,6 @@
 import {
   McpToolError,
   OFFICIAL_BYOK_PROVIDERS,
-  PRIVATE_PLAYBOOK_SAFETY_CAP,
   checkAnalyzableHost,
   normalizeHost,
   validateProviderQuestionOverrides,
@@ -252,7 +251,7 @@ export async function buildBootstrapPayload(
 
   const localPlaybooks = runtime.ports.playbooks
     ? await runtime.ports.playbooks.searchLocalPlaybooks({
-        limit: PRIVATE_PLAYBOOK_SAFETY_CAP,
+        limit: Number.MAX_SAFE_INTEGER,
         includeSuperseded: true,
       })
     : [];
@@ -435,7 +434,7 @@ export async function buildPlaybooksListPayload(
   const [summaries, privateSummaries, audit] = await Promise.all([
     runtime.ports.playbooks
       ? runtime.ports.playbooks.searchLocalPlaybooks({
-          limit: PRIVATE_PLAYBOOK_SAFETY_CAP,
+          limit: Number.MAX_SAFE_INTEGER,
           includeSuperseded: true,
         })
       : Promise.resolve([]),
@@ -523,7 +522,7 @@ export async function buildPlaybookDetailPayload(
       version: privateLoaded.baseVersion,
       source: "local",
       href: `/playbooks/${encodeURIComponent(slug)}`,
-      tags: buildLocalPlaybookTags(privateLoaded.tags, privateLoaded.appliesTo),
+      tags: buildLocalPlaybookTags(privateLoaded.tags),
       entryKind: privateLoaded.entryKind,
       knowledgeStatus: privateLoaded.knowledgeStatus,
       evidenceLevel: privateLoaded.evidenceLevel,
@@ -578,7 +577,7 @@ export async function buildPlaybookDetailPayload(
     version: baseVersion,
     source: "local",
     href: `/playbooks/${encodeURIComponent(loaded.playbookId)}`,
-    tags: buildLocalPlaybookTags(privMeta?.tags ?? [], loaded.appliesTo),
+    tags: buildLocalPlaybookTags(privMeta?.tags ?? []),
     entryKind: loaded.entryKind,
     knowledgeStatus: loaded.knowledgeStatus,
     evidenceLevel: loaded.evidenceLevel,

@@ -1,6 +1,21 @@
 // Deterministic Markdown renderer and zero-dependency lossless YAML serializer/parser for playbooks.
 import type { PlaybookAppliesTo, PlaybookContent } from "./types.js";
 
+function safeText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function safeInlineText(value: unknown): string {
+  return safeText(value).replace(/\r?\n+/g, " ");
+}
+
+function safeStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
+    .filter(Boolean);
+}
+
 /** Renders structured PlaybookContent into clean, deterministic Markdown for reading, export, and Coding Agents. */
 export function renderPlaybookMarkdown(
   title: string,
@@ -8,218 +23,237 @@ export function renderPlaybookMarkdown(
   content: PlaybookContent,
 ): string {
   const lines: string[] = [];
-  lines.push(`# ${title.trim()}`);
+  lines.push(`# ${safeInlineText(title)}`);
   lines.push("");
-  if (summary.trim()) {
-    lines.push(summary.trim());
+  if (safeText(summary)) {
+    lines.push(safeText(summary));
     lines.push("");
   }
 
-  const goalBadge = [content.primary_goal, ...content.secondary_goals].join(" / ");
+  const secondaryGoals = safeStringList(content?.secondary_goals);
+  const categories = safeStringList(content?.categories);
+  const goalBadge = [safeInlineText(content?.primary_goal), ...secondaryGoals].filter(Boolean).join(" / ");
   lines.push(
-    `> **Goal (AARRR):** ${goalBadge} | **Categories:** ${content.categories.join(", ")} | **Status:** ${content.knowledge_status} | **Evidence:** ${content.evidence_level}`,
+    `> **Goal (AARRR):** ${goalBadge} | **Categories:** ${categories.join(", ")} | **Status:** ${safeInlineText(content?.knowledge_status)} | **Evidence:** ${safeInlineText(content?.evidence_level)}`,
   );
   lines.push("");
 
-  if (content.superseded) {
+  if (content?.superseded && typeof content.superseded === "object") {
+    const supAt = safeInlineText(content.superseded.at);
+    const supBy = safeInlineText(content.superseded.by);
+    const supReason = safeInlineText(content.superseded.reason);
     lines.push("## Superseded");
     lines.push("");
     lines.push(
-      `- **Superseded on:** ${content.superseded.at}${content.superseded.by ? ` (replaced by \`${content.superseded.by}\`)` : ""}`,
+      `- **Superseded on:** ${supAt}${supBy ? ` (replaced by \`${supBy}\`)` : ""}`,
     );
-    lines.push(`- **Reason:** ${content.superseded.reason}`);
+    lines.push(`- **Reason:** ${supReason}`);
     lines.push("");
   }
 
-  if (content.mechanism.length > 0) {
+  const mechanism = safeStringList(content?.mechanism);
+  if (mechanism.length > 0) {
     lines.push("## How it works");
     lines.push("");
-    for (const item of content.mechanism) {
-      lines.push(`- ${item}`);
+    for (const item of mechanism) {
+      lines.push(`- ${safeInlineText(item)}`);
     }
     lines.push("");
   }
 
-  if (
-    content.execution.inputs.length > 0 ||
-    content.execution.steps.length > 0 ||
-    content.execution.checks.length > 0
-  ) {
+  const execInputs = safeStringList(content?.execution?.inputs);
+  const execSteps = Array.isArray(content?.execution?.steps) ? content.execution.steps : [];
+  const execChecks = Array.isArray(content?.execution?.checks) ? content.execution.checks : [];
+
+  if (execInputs.length > 0 || execSteps.length > 0 || execChecks.length > 0) {
     lines.push("## Execution & checks");
     lines.push("");
-    if (content.execution.inputs.length > 0) {
+    if (execInputs.length > 0) {
       lines.push("### Required inputs");
-      for (const inp of content.execution.inputs) {
-        lines.push(`- ${inp}`);
+      for (const inp of execInputs) {
+        lines.push(`- ${safeInlineText(inp)}`);
       }
       lines.push("");
     }
-    if (content.execution.steps.length > 0) {
+    if (execSteps.length > 0) {
       lines.push("### Steps");
-      content.execution.steps.forEach((step, idx) => {
-        lines.push(`${idx + 1}. **${step.title}**: ${step.detail}`);
+      execSteps.forEach((step, idx) => {
+        lines.push(`${idx + 1}. **${safeInlineText(step?.title)}**: ${safeInlineText(step?.detail)}`);
       });
       lines.push("");
     }
-    if (content.execution.checks.length > 0) {
+    if (execChecks.length > 0) {
       lines.push("### Verification checks");
-      for (const chk of content.execution.checks) {
-        lines.push(`- **${chk.what}**`);
-        for (const how of chk.how_to_check) {
-          lines.push(`  - Check: ${how}`);
+      for (const chk of execChecks) {
+        lines.push(`- **${safeInlineText(chk?.what)}**`);
+        for (const how of safeStringList(chk?.how_to_check)) {
+          lines.push(`  - Check: ${safeInlineText(how)}`);
         }
-        for (const pass of chk.pass_criteria) {
-          lines.push(`  - Pass criteria: ${pass}`);
+        for (const pass of safeStringList(chk?.pass_criteria)) {
+          lines.push(`  - Pass criteria: ${safeInlineText(pass)}`);
         }
-        if (chk.on_fail?.length) {
-          for (const failAction of chk.on_fail) {
-            lines.push(`  - On fail: ${failAction}`);
-          }
+        for (const failAction of safeStringList(chk?.on_fail)) {
+          lines.push(`  - On fail: ${safeInlineText(failAction)}`);
         }
       }
       lines.push("");
     }
   }
 
-  if (
-    content.reality_check.cost_and_effort.length > 0 ||
-    content.reality_check.prerequisites_and_tailwinds.length > 0 ||
-    content.reality_check.pitfalls_and_bias.length > 0
-  ) {
+  const rcCost = safeStringList(content?.reality_check?.cost_and_effort);
+  const rcPrereqs = safeStringList(content?.reality_check?.prerequisites_and_tailwinds);
+  const rcPitfalls = safeStringList(content?.reality_check?.pitfalls_and_bias);
+  if (rcCost.length > 0 || rcPrereqs.length > 0 || rcPitfalls.length > 0) {
     lines.push("## Reality check");
     lines.push("");
-    if (content.reality_check.cost_and_effort.length > 0) {
+    if (rcCost.length > 0) {
       lines.push("### Cost & effort");
-      for (const item of content.reality_check.cost_and_effort) {
-        lines.push(`- ${item}`);
+      for (const item of rcCost) {
+        lines.push(`- ${safeInlineText(item)}`);
       }
       lines.push("");
     }
-    if (content.reality_check.prerequisites_and_tailwinds.length > 0) {
+    if (rcPrereqs.length > 0) {
       lines.push("### Prerequisites & hidden tailwinds");
-      for (const item of content.reality_check.prerequisites_and_tailwinds) {
-        lines.push(`- ${item}`);
+      for (const item of rcPrereqs) {
+        lines.push(`- ${safeInlineText(item)}`);
       }
       lines.push("");
     }
-    if (content.reality_check.pitfalls_and_bias.length > 0) {
+    if (rcPitfalls.length > 0) {
       lines.push("### Pitfalls & source bias");
-      for (const item of content.reality_check.pitfalls_and_bias) {
-        lines.push(`- ${item}`);
+      for (const item of rcPitfalls) {
+        lines.push(`- ${safeInlineText(item)}`);
       }
       lines.push("");
     }
   }
 
-  if (
-    content.first_test.experiment.length > 0 ||
-    content.first_test.pass_signal.length > 0 ||
-    content.first_test.kill_criteria.length > 0
-  ) {
+  const ftExp = safeStringList(content?.first_test?.experiment);
+  const ftPass = safeStringList(content?.first_test?.pass_signal);
+  const ftKill = safeStringList(content?.first_test?.kill_criteria);
+  if (ftExp.length > 0 || ftPass.length > 0 || ftKill.length > 0) {
     lines.push("## First test & kill criteria");
     lines.push("");
-    if (content.first_test.experiment.length > 0) {
+    if (ftExp.length > 0) {
       lines.push("### Cheapest experiment");
-      for (const item of content.first_test.experiment) {
-        lines.push(`- ${item}`);
+      for (const item of ftExp) {
+        lines.push(`- ${safeInlineText(item)}`);
       }
       lines.push("");
     }
-    if (content.first_test.pass_signal.length > 0) {
+    if (ftPass.length > 0) {
       lines.push("### Pass signals");
-      for (const item of content.first_test.pass_signal) {
-        lines.push(`- ${item}`);
+      for (const item of ftPass) {
+        lines.push(`- ${safeInlineText(item)}`);
       }
       lines.push("");
     }
-    if (content.first_test.kill_criteria.length > 0) {
+    if (ftKill.length > 0) {
       lines.push("### Kill criteria");
-      for (const item of content.first_test.kill_criteria) {
-        lines.push(`- ${item}`);
+      for (const item of ftKill) {
+        lines.push(`- ${safeInlineText(item)}`);
       }
       lines.push("");
     }
   }
 
-  if (content.claims_checked.length > 0) {
+  const claimsChecked = Array.isArray(content?.claims_checked) ? content.claims_checked : [];
+  if (claimsChecked.length > 0) {
     lines.push("## Claims checked");
     lines.push("");
-    for (const claim of content.claims_checked) {
-      lines.push(`- **${claim.statement}** (${claim.verdict})`);
-      for (const ev of claim.evidence_summary ?? []) {
-        lines.push(`  - Evidence: ${ev}`);
+    for (const claim of claimsChecked) {
+      lines.push(`- **${safeInlineText(claim?.statement)}** (${safeInlineText(claim?.verdict)})`);
+      for (const ev of safeStringList(claim?.evidence_summary)) {
+        lines.push(`  - Evidence: ${safeInlineText(ev)}`);
       }
-      for (const ce of claim.counter_evidence ?? []) {
-        lines.push(`  - Counter-evidence: ${ce}`);
+      for (const ce of safeStringList(claim?.counter_evidence)) {
+        lines.push(`  - Counter-evidence: ${safeInlineText(ce)}`);
       }
     }
     lines.push("");
   }
 
-  if (content.site_verifications.length > 0) {
+  const siteVerifications = Array.isArray(content?.site_verifications) ? content.site_verifications : [];
+  if (siteVerifications.length > 0) {
     lines.push("## Site verifications");
     lines.push("");
-    for (const sv of content.site_verifications) {
+    for (const sv of siteVerifications) {
+      const dsList = safeStringList(sv?.data_sources);
+      const note = safeInlineText(sv?.note);
       lines.push(
-        `- **${sv.host}** (${sv.alignment}, verified ${sv.verified_at}, via ${(sv.data_sources ?? []).join(", ")}): ${sv.observed_summary}${sv.note ? ` - ${sv.note}` : ""}`,
+        `- **${safeInlineText(sv?.host)}** (${safeInlineText(sv?.alignment)}, verified ${safeInlineText(sv?.verified_at)}, via ${dsList.join(", ")}): ${safeInlineText(sv?.observed_summary)}${note ? ` - ${note}` : ""}`,
       );
     }
     lines.push("");
   }
 
-  if (content.conflicts.length > 0) {
+  const conflicts = Array.isArray(content?.conflicts) ? content.conflicts : [];
+  if (conflicts.length > 0) {
     lines.push("## Open conflicts");
     lines.push("");
-    for (const c of content.conflicts) {
-      lines.push(`- **Side A:** ${c.side_a}`);
-      lines.push(`  - **Side B:** ${c.side_b}`);
-      lines.push(`  - **Open question:** ${c.open_question}`);
+    for (const c of conflicts) {
+      lines.push(`- **Side A:** ${safeInlineText(c?.side_a)}`);
+      lines.push(`  - **Side B:** ${safeInlineText(c?.side_b)}`);
+      lines.push(`  - **Open question:** ${safeInlineText(c?.open_question)}`);
     }
     lines.push("");
   }
 
-  if (content.detection) {
+  if (content?.detection && typeof content.detection === "object") {
     lines.push("## Detection signals");
     lines.push("");
-    lines.push(`- **Observability:** ${content.detection.observability} - ${content.detection.observability_reason}`);
-    for (const sig of content.detection.signals ?? []) lines.push(`- Signal: ${sig}`);
-    for (const fp of content.detection.false_positives ?? []) lines.push(`- False positive: ${fp}`);
-    for (const fn of content.detection.false_negatives ?? []) lines.push(`- False negative: ${fn}`);
+    lines.push(
+      `- **Observability:** ${safeInlineText(content.detection.observability)} - ${safeInlineText(content.detection.observability_reason)}`,
+    );
+    for (const sig of safeStringList(content.detection.signals)) lines.push(`- Signal: ${safeInlineText(sig)}`);
+    for (const fp of safeStringList(content.detection.false_positives)) lines.push(`- False positive: ${safeInlineText(fp)}`);
+    for (const fn of safeStringList(content.detection.false_negatives)) lines.push(`- False negative: ${safeInlineText(fn)}`);
     lines.push("");
   }
 
-  if (content.sources.length > 0) {
+  const sources = Array.isArray(content?.sources) ? content.sources : [];
+  if (sources.length > 0) {
     lines.push("## Sources");
     lines.push("");
-    for (const src of content.sources) {
-      const dateStr = src.published_at ?? `undated (${src.date_note ?? "no date"})`;
-      const linkPart = src.url ? src.url : `locator: ${src.locator ?? "n/a"}`;
+    for (const src of sources) {
+      const pubAt = safeInlineText(src?.published_at);
+      const dateNote = safeInlineText(src?.date_note);
+      const dateStr = pubAt || `undated (${dateNote || "no date"})`;
+      const urlText = safeInlineText(src?.url);
+      const locatorText = safeInlineText(src?.locator);
+      const linkPart = urlText ? urlText : `locator: ${locatorText || "n/a"}`;
       lines.push(
-        `- **[${src.ref}]** ${src.title} - ${src.author} (${src.publisher}, ${src.evidence_level}, published ${dateStr}, verified ${src.verified_at}) | ${linkPart}`,
+        `- **[${safeInlineText(src?.ref)}]** ${safeInlineText(src?.title)} - ${safeInlineText(src?.author)} (${safeInlineText(src?.publisher)}, ${safeInlineText(src?.evidence_level)}, published ${dateStr}, verified ${safeInlineText(src?.verified_at)}) | ${linkPart}`,
       );
-      if (src.data_support) {
-        lines.push(`  - Data support (${src.data_support.type} / ${src.data_support.origin}): ${src.data_support.summary}`);
+      if (src?.data_support && typeof src.data_support === "object") {
+        lines.push(
+          `  - Data support (${safeInlineText(src.data_support.type)} / ${safeInlineText(src.data_support.origin)}): ${safeInlineText(src.data_support.summary)}`,
+        );
       }
-      if (src.excerpt) {
-        lines.push(`  - Excerpt: "${src.excerpt}"`);
+      const excerptText = safeInlineText(src?.excerpt);
+      if (excerptText) {
+        lines.push(`  - Excerpt: "${excerptText}"`);
       }
     }
     lines.push("");
   }
 
-  if (content.related.length > 0) {
+  const related = Array.isArray(content?.related) ? content.related : [];
+  if (related.length > 0) {
     lines.push("## Related playbooks");
     lines.push("");
-    for (const rel of content.related) {
-      lines.push(`- \`${rel.id}\`: ${rel.why}`);
+    for (const rel of related) {
+      lines.push(`- \`${safeInlineText(rel?.id)}\`: ${safeInlineText(rel?.why)}`);
     }
     lines.push("");
   }
 
-  if (content.notes) {
+  const notesText = safeText(content?.notes);
+  if (notesText) {
     lines.push("## Notes");
     lines.push("");
-    lines.push(content.notes);
+    lines.push(notesText);
     lines.push("");
   }
 
@@ -230,7 +264,8 @@ export function renderPlaybookMarkdown(
 
 const PLAIN_SAFE_STRING_RE = /^[A-Za-z0-9_/][A-Za-z0-9._/@+ -]*$/;
 const PLAIN_SAFE_KEY_RE = /^[A-Za-z0-9_.-]+$/;
-const YAML_RESERVED_SCALARS = /^(?:true|false|null|~|yes|no|on|off|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)$/i;
+const YAML_RESERVED_SCALARS =
+  /^(?:true|false|null|~|y|n|yes|no|on|off|[+-]?(?:\.inf|\.nan)|0[xo][0-9a-f_]+|\d{4}-\d{2}-\d{2}(?:[T\s].*)?|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)$/i;
 
 function formatYamlKey(key: string): string {
   if (PLAIN_SAFE_KEY_RE.test(key) && !YAML_RESERVED_SCALARS.test(key)) {
@@ -361,23 +396,39 @@ export function serializePlaybookDocumentMarkdown(doc: PlaybookYamlDocument): st
   return `---\n${yamlFrontmatter}\n---\n\n${body}`;
 }
 
-// ---- Recursive zero-dep YAML parser (supports our emitted YAML plus hand-edited block YAML) ----
+// ---- Recursive zero-dep YAML parser (supports emitted YAML plus hand-edited block & flow YAML) ----
 
 interface YamlLine {
+  lineNumber: number;
   indent: number;
+  hasLeadingTab: boolean;
   text: string;
   raw: string;
   blank: boolean;
   comment: boolean;
 }
 
+interface YamlParseState {
+  error: string | null;
+}
+
+const DOC_START_RE = /^---(?:\s+(?:#.*)?|\s*)$/;
+const DOC_END_RE = /^\.\.\.(?:\s+(?:#.*)?|\s*)$/;
+
 function preprocessYamlLines(raw: string): YamlLine[] {
   const out: YamlLine[] = [];
-  for (const line of raw.replace(/\r\n/g, "\n").split("\n")) {
+  const rawLines = raw.replace(/\r\n/g, "\n").split("\n");
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const line = rawLines[i]!;
     const trimmed = line.trim();
+    const indentMatch = /^([ \t]*)/.exec(line);
+    const leadingWs = indentMatch ? indentMatch[1]! : "";
+    const hasLeadingTab = leadingWs.includes("\t");
     const indent = /^ */.exec(line)![0].length;
     out.push({
+      lineNumber: i + 1,
       indent,
+      hasLeadingTab,
       text: line.slice(indent),
       raw: line,
       blank: trimmed.length === 0,
@@ -395,36 +446,280 @@ function skipIgnorableYamlLines(lines: readonly YamlLine[], idx: number): number
   return i;
 }
 
-function parseYamlScalar(raw: string): unknown {
-  const trimmed = raw.trim();
+function stripInlineComment(raw: string): { text: string; hadComment: boolean } {
+  let inSingle = false;
+  let inDouble = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i]!;
+    if (inSingle) {
+      if (ch === "'") {
+        if (raw[i + 1] === "'") {
+          i += 1;
+        } else {
+          inSingle = false;
+        }
+      }
+      continue;
+    }
+    if (inDouble) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inDouble = false;
+      }
+      continue;
+    }
+    if (ch === "'") {
+      inSingle = true;
+    } else if (ch === '"') {
+      inDouble = true;
+    } else if (ch === "#" && (i === 0 || /\s/.test(raw[i - 1]!))) {
+      return { text: raw.slice(0, i).trimEnd(), hadComment: true };
+    }
+  }
+  return { text: raw.trimEnd(), hadComment: false };
+}
+
+function parsePlainAtom(trimmed: string): unknown {
   if (trimmed === "" || trimmed === "null" || trimmed === "~") return null;
   if (trimmed === "true") return true;
   if (trimmed === "false") return false;
-  if (trimmed === "[]") return [];
-  if (trimmed === "{}") return {};
-  if (
-    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-    (trimmed.startsWith("[") && trimmed.endsWith("]")) ||
-    (trimmed.startsWith("{") && trimmed.endsWith("}"))
-  ) {
-    try {
-      return JSON.parse(trimmed);
-    } catch {
-      if (trimmed.startsWith("[") && trimmed.endsWith("]") && !trimmed.includes("] ")) {
-        const inner = trimmed.slice(1, -1).trim();
-        if (!inner) return [];
-        return inner.split(",").map((part) => parseYamlScalar(part));
-      }
-    }
-  }
-  if (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length >= 2) {
-    return trimmed.slice(1, -1).replace(/''/g, "'");
-  }
-  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trimmed)) {
+  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(trimmed)) {
     const num = Number(trimmed);
     if (Number.isFinite(num)) return num;
   }
   return trimmed;
+}
+
+function parseSingleQuotedScalar(raw: string): { ok: true; value: string } | { ok: false } {
+  if (!raw.startsWith("'") || !raw.endsWith("'") || raw.length < 2) {
+    return { ok: false };
+  }
+  let out = "";
+  for (let i = 1; i < raw.length - 1; i += 1) {
+    const ch = raw[i]!;
+    if (ch === "'") {
+      if (raw[i + 1] === "'") {
+        out += "'";
+        i += 1;
+      } else {
+        return { ok: false };
+      }
+    } else {
+      out += ch;
+    }
+  }
+  return { ok: true, value: out };
+}
+
+function parseFlowCollection(raw: string): { ok: true; value: unknown } | { ok: false } {
+  let pos = 0;
+
+  const skipWs = () => {
+    while (pos < raw.length && /\s/.test(raw[pos]!)) pos += 1;
+  };
+
+  const parseQuotedDouble = (): { ok: true; value: string } | { ok: false } => {
+    const start = pos;
+    pos += 1;
+    let escaped = false;
+    while (pos < raw.length) {
+      const ch = raw[pos]!;
+      pos += 1;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        try {
+          const parsed = JSON.parse(raw.slice(start, pos)) as unknown;
+          return typeof parsed === "string" ? { ok: true, value: parsed } : { ok: false };
+        } catch {
+          return { ok: false };
+        }
+      }
+    }
+    return { ok: false };
+  };
+
+  const parseQuotedSingle = (): { ok: true; value: string } | { ok: false } => {
+    pos += 1;
+    let out = "";
+    while (pos < raw.length) {
+      const ch = raw[pos]!;
+      pos += 1;
+      if (ch === "'") {
+        if (raw[pos] === "'") {
+          out += "'";
+          pos += 1;
+        } else {
+          return { ok: true, value: out };
+        }
+      } else {
+        out += ch;
+      }
+    }
+    return { ok: false };
+  };
+
+  const parseValue = (stopChars: string): { ok: true; value: unknown } | { ok: false } => {
+    skipWs();
+    if (pos >= raw.length) return { ok: false };
+    const ch = raw[pos]!;
+    if (ch === "[") return parseArray();
+    if (ch === "{") return parseObject();
+    if (ch === '"') return parseQuotedDouble();
+    if (ch === "'") return parseQuotedSingle();
+
+    const start = pos;
+    while (pos < raw.length && !stopChars.includes(raw[pos]!)) {
+      pos += 1;
+    }
+    const text = raw.slice(start, pos).trim();
+    return { ok: true, value: parsePlainAtom(text) };
+  };
+
+  const parseArray = (): { ok: true; value: unknown[] } | { ok: false } => {
+    pos += 1; // skip '['
+    const arr: unknown[] = [];
+    skipWs();
+    if (pos < raw.length && raw[pos] === "]") {
+      pos += 1;
+      return { ok: true, value: arr };
+    }
+    while (pos < raw.length) {
+      const item = parseValue(",]");
+      if (!item.ok) return { ok: false };
+      arr.push(item.value);
+      skipWs();
+      if (pos >= raw.length) return { ok: false };
+      if (raw[pos] === ",") {
+        pos += 1;
+        skipWs();
+        if (pos < raw.length && raw[pos] === "]") {
+          pos += 1;
+          return { ok: true, value: arr };
+        }
+        continue;
+      }
+      if (raw[pos] === "]") {
+        pos += 1;
+        return { ok: true, value: arr };
+      }
+      return { ok: false };
+    }
+    return { ok: false };
+  };
+
+  const parseObject = (): { ok: true; value: Record<string, unknown> } | { ok: false } => {
+    pos += 1; // skip '{'
+    const obj: Record<string, unknown> = {};
+    skipWs();
+    if (pos < raw.length && raw[pos] === "}") {
+      pos += 1;
+      return { ok: true, value: obj };
+    }
+    while (pos < raw.length) {
+      skipWs();
+      if (pos >= raw.length) return { ok: false };
+      let key: string;
+      if (raw[pos] === '"') {
+        const k = parseQuotedDouble();
+        if (!k.ok) return { ok: false };
+        key = k.value;
+      } else if (raw[pos] === "'") {
+        const k = parseQuotedSingle();
+        if (!k.ok) return { ok: false };
+        key = k.value;
+      } else {
+        const start = pos;
+        while (pos < raw.length) {
+          const cur = raw[pos]!;
+          if (cur === ":" && (pos + 1 >= raw.length || /[\s,}]/.test(raw[pos + 1]!))) {
+            break;
+          }
+          if (cur === "," || cur === "}") return { ok: false };
+          pos += 1;
+        }
+        key = raw.slice(start, pos).trim();
+        if (!key) return { ok: false };
+      }
+
+      skipWs();
+      if (pos >= raw.length || raw[pos] !== ":") return { ok: false };
+      pos += 1; // skip ':'
+      skipWs();
+      if (pos < raw.length && (raw[pos] === "," || raw[pos] === "}")) {
+        obj[key] = null;
+      } else {
+        const val = parseValue(",}");
+        if (!val.ok) return { ok: false };
+        obj[key] = val.value;
+      }
+      skipWs();
+      if (pos >= raw.length) return { ok: false };
+      if (raw[pos] === ",") {
+        pos += 1;
+        skipWs();
+        if (pos < raw.length && raw[pos] === "}") {
+          pos += 1;
+          return { ok: true, value: obj };
+        }
+        continue;
+      }
+      if (raw[pos] === "}") {
+        pos += 1;
+        return { ok: true, value: obj };
+      }
+      return { ok: false };
+    }
+    return { ok: false };
+  };
+
+  skipWs();
+  if (pos >= raw.length) return { ok: false };
+  const result = raw[pos] === "[" ? parseArray() : raw[pos] === "{" ? parseObject() : { ok: false as const };
+  if (!result.ok) return { ok: false };
+  skipWs();
+  if (pos !== raw.length) return { ok: false };
+  return result;
+}
+
+function parseYamlScalarStrict(raw: string): { ok: true; value: unknown } | { ok: false } {
+  const trimmed = stripInlineComment(raw).text.trim();
+  if (trimmed === "" || trimmed === "null" || trimmed === "~") return { ok: true, value: null };
+  if (trimmed === "true") return { ok: true, value: true };
+  if (trimmed === "false") return { ok: true, value: false };
+  if (trimmed === "[]") return { ok: true, value: [] };
+  if (trimmed === "{}") return { ok: true, value: {} };
+
+  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+    const flow = parseFlowCollection(trimmed);
+    if (flow.ok) return flow;
+    if (
+      trimmed.startsWith("[") &&
+      /^(?:\[R[1-9]\d*(?:\s*,\s*R[1-9]\d*)*\]|\[(?:Inference|Unverified)\])\s+/i.test(trimmed)
+    ) {
+      return { ok: true, value: trimmed };
+    }
+    return { ok: false };
+  }
+  if (trimmed.startsWith('"')) {
+    if (!trimmed.endsWith('"') || trimmed.length < 2) return { ok: false };
+    try {
+      const parsed = JSON.parse(trimmed) as unknown;
+      return typeof parsed === "string" ? { ok: true, value: parsed } : { ok: false };
+    } catch {
+      return { ok: false };
+    }
+  }
+  if (trimmed.startsWith("'")) {
+    return parseSingleQuotedScalar(trimmed);
+  }
+  return { ok: true, value: parsePlainAtom(trimmed) };
 }
 
 function splitKeyValue(text: string): { key: string; rest: string } | null {
@@ -440,24 +735,112 @@ function splitKeyValue(text: string): { key: string; rest: string } | null {
       return null;
     }
   }
+  if (text.startsWith("'")) {
+    const single = /^('(?:[^']|'')*'):(?:\s+(.*)|\s*)$/.exec(text);
+    if (!single) return null;
+    const parsedKey = parseSingleQuotedScalar(single[1]!);
+    if (!parsedKey.ok) return null;
+    return { key: parsedKey.value, rest: (single[2] ?? "").trim() };
+  }
   const match = /^([A-Za-z0-9_.-]+):(?:\s+(.*)|\s*)$/.exec(text);
   if (!match) return null;
   return { key: match[1]!, rest: (match[2] ?? "").trim() };
 }
 
-function parseYamlBlock(lines: readonly YamlLine[], startIdx: number, minIndent: number): { value: unknown; nextIdx: number } {
+function isPlainScalarCandidate(trimmed: string): boolean {
+  if (!trimmed) return false;
+  const first = trimmed[0]!;
+  return first !== '"' && first !== "'" && first !== "[" && first !== "{" && first !== "|" && first !== ">";
+}
+
+function collectPlainScalarValue(
+  lines: readonly YamlLine[],
+  startIdx: number,
+  parentIndent: number,
+  rawFirst: string,
+  state: YamlParseState,
+): { value: unknown; nextIdx: number } {
+  const firstStripped = stripInlineComment(rawFirst);
+  const firstTrimmed = firstStripped.text.trim();
+  if (!isPlainScalarCandidate(firstTrimmed) || firstStripped.hadComment) {
+    const parsed = parseYamlScalarStrict(rawFirst);
+    if (!parsed.ok) {
+      state.error = `Invalid YAML scalar near line ${lines[Math.max(0, startIdx - 1)]?.lineNumber ?? 1}.`;
+      return { value: null, nextIdx: startIdx };
+    }
+    return { value: parsed.value, nextIdx: startIdx };
+  }
+
+  let idx = startIdx;
+  const chunks: Array<{ text: string; blankLinesBefore: number }> = [
+    { text: firstTrimmed, blankLinesBefore: 0 },
+  ];
+
+  while (idx < lines.length) {
+    let scan = idx;
+    let blanks = 0;
+    while (scan < lines.length && lines[scan]!.blank) {
+      blanks += 1;
+      scan += 1;
+    }
+    if (scan >= lines.length) break;
+    const cur = lines[scan]!;
+    if (cur.comment || cur.indent <= parentIndent) break;
+    if (cur.hasLeadingTab) {
+      state.error = `Tabs are not allowed for YAML indentation on line ${cur.lineNumber}.`;
+      return { value: null, nextIdx: scan };
+    }
+    if (cur.text === "-" || cur.text.startsWith("- ")) {
+      state.error = `Unexpected sequence item under scalar on line ${cur.lineNumber}.`;
+      return { value: null, nextIdx: scan };
+    }
+    if (splitKeyValue(cur.text)) {
+      state.error = `Unexpected nested mapping key under scalar on line ${cur.lineNumber}.`;
+      return { value: null, nextIdx: scan };
+    }
+    const stripped = stripInlineComment(cur.text);
+    const contText = stripped.text.trim();
+    if (!contText) break;
+    chunks.push({ text: contText, blankLinesBefore: blanks });
+    idx = scan + 1;
+    if (stripped.hadComment) break;
+  }
+
+  if (chunks.length === 1) {
+    return { value: parsePlainAtom(firstTrimmed), nextIdx: idx };
+  }
+
+  let combined = chunks[0]!.text;
+  for (let i = 1; i < chunks.length; i += 1) {
+    const piece = chunks[i]!;
+    combined += piece.blankLinesBefore > 0 ? "\n".repeat(piece.blankLinesBefore) : " ";
+    combined += piece.text;
+  }
+  return { value: combined, nextIdx: idx };
+}
+
+function parseYamlBlock(
+  lines: readonly YamlLine[],
+  startIdx: number,
+  minIndent: number,
+  state: YamlParseState,
+): { value: unknown; nextIdx: number } {
   const idx = skipIgnorableYamlLines(lines, startIdx);
   if (idx >= lines.length || lines[idx]!.indent < minIndent) {
     return { value: null, nextIdx: idx };
   }
   const first = lines[idx]!;
+  if (first.hasLeadingTab) {
+    state.error = `Tabs are not allowed for YAML indentation on line ${first.lineNumber}.`;
+    return { value: null, nextIdx: idx };
+  }
   if (first.text === "-" || first.text.startsWith("- ")) {
-    return parseYamlSequence(lines, idx, first.indent);
+    return parseYamlSequence(lines, idx, first.indent, state);
   }
   if (splitKeyValue(first.text)) {
-    return parseYamlMapping(lines, idx, first.indent);
+    return parseYamlMapping(lines, idx, first.indent, state);
   }
-  return { value: parseYamlScalar(first.text), nextIdx: idx + 1 };
+  return collectPlainScalarValue(lines, idx + 1, first.indent, first.text, state);
 }
 
 function parseBlockScalarHeader(
@@ -529,22 +912,34 @@ function collectYamlBlockScalar(
   return { value: joined, nextIdx: idx };
 }
 
-function parseYamlSequence(lines: readonly YamlLine[], startIdx: number, seqIndent: number): { value: unknown[]; nextIdx: number } {
+function parseYamlSequence(
+  lines: readonly YamlLine[],
+  startIdx: number,
+  seqIndent: number,
+  state: YamlParseState,
+): { value: unknown[]; nextIdx: number } {
   const arr: unknown[] = [];
   let idx = startIdx;
-  while (idx < lines.length) {
+  while (idx < lines.length && !state.error) {
     idx = skipIgnorableYamlLines(lines, idx);
     if (idx >= lines.length) break;
     const cur = lines[idx]!;
+    if (cur.hasLeadingTab) {
+      state.error = `Tabs are not allowed for YAML indentation on line ${cur.lineNumber}.`;
+      break;
+    }
     if (cur.indent < seqIndent) break;
-    if (cur.indent > seqIndent) break;
+    if (cur.indent > seqIndent) {
+      state.error = `Unexpected indentation on line ${cur.lineNumber}.`;
+      break;
+    }
     if (!(cur.text === "-" || cur.text.startsWith("- "))) break;
 
     const afterDash = cur.text === "-" ? "" : cur.text.slice(2).trim();
     idx += 1;
 
-    if (!afterDash) {
-      const child = parseYamlBlock(lines, idx, seqIndent + 1);
+    if (!afterDash || afterDash.startsWith("#")) {
+      const child = parseYamlBlock(lines, idx, seqIndent + 1, state);
       arr.push(child.value);
       idx = child.nextIdx;
       continue;
@@ -562,21 +957,25 @@ function parseYamlSequence(lines: readonly YamlLine[], startIdx: number, seqInde
     if (kv) {
       const obj: Record<string, unknown> = {};
       const itemIndent = seqIndent + 2;
+      const restStripped = stripInlineComment(kv.rest).text.trim();
       const kvBlockHeader = kv.rest ? parseBlockScalarHeader(kv.rest) : null;
       if (kvBlockHeader) {
         const collected = collectYamlBlockScalar(lines, idx, itemIndent, kvBlockHeader);
         obj[kv.key] = collected.value;
         idx = collected.nextIdx;
-      } else if (kv.rest === "") {
-        const child = parseYamlBlock(lines, idx, itemIndent + 1);
+      } else if (restStripped === "") {
+        const child = parseYamlBlock(lines, idx, itemIndent + 1, state);
         obj[kv.key] = child.value;
         idx = child.nextIdx;
       } else {
-        obj[kv.key] = parseYamlScalar(kv.rest);
+        const val = collectPlainScalarValue(lines, idx, itemIndent, kv.rest, state);
+        obj[kv.key] = val.value;
+        idx = val.nextIdx;
       }
+      if (state.error) break;
       const nextMeaningful = skipIgnorableYamlLines(lines, idx);
       if (nextMeaningful < lines.length && lines[nextMeaningful]!.indent >= itemIndent) {
-        const restMap = parseYamlMapping(lines, nextMeaningful, lines[nextMeaningful]!.indent);
+        const restMap = parseYamlMapping(lines, nextMeaningful, lines[nextMeaningful]!.indent, state);
         Object.assign(obj, restMap.value);
         idx = restMap.nextIdx;
       }
@@ -584,7 +983,9 @@ function parseYamlSequence(lines: readonly YamlLine[], startIdx: number, seqInde
       continue;
     }
 
-    arr.push(parseYamlScalar(afterDash));
+    const scalar = collectPlainScalarValue(lines, idx, seqIndent, afterDash, state);
+    arr.push(scalar.value);
+    idx = scalar.nextIdx;
   }
   return { value: arr, nextIdx: idx };
 }
@@ -593,65 +994,135 @@ function parseYamlMapping(
   lines: readonly YamlLine[],
   startIdx: number,
   mapIndent: number,
+  state: YamlParseState,
 ): { value: Record<string, unknown>; nextIdx: number } {
   const obj: Record<string, unknown> = {};
   let idx = startIdx;
-  while (idx < lines.length) {
+  while (idx < lines.length && !state.error) {
     idx = skipIgnorableYamlLines(lines, idx);
     if (idx >= lines.length) break;
     const cur = lines[idx]!;
+    if (cur.hasLeadingTab) {
+      state.error = `Tabs are not allowed for YAML indentation on line ${cur.lineNumber}.`;
+      break;
+    }
     if (cur.indent < mapIndent) break;
-    if (cur.indent > mapIndent) break;
+    if (cur.indent > mapIndent) {
+      state.error = `Unexpected indentation on line ${cur.lineNumber}.`;
+      break;
+    }
     if (cur.text === "-" || cur.text.startsWith("- ")) break;
     const kv = splitKeyValue(cur.text);
     if (!kv) {
-      idx += 1;
-      continue;
+      state.error = `Expected "key: value" mapping entry on line ${cur.lineNumber}.`;
+      break;
     }
     idx += 1;
+    const restStripped = stripInlineComment(kv.rest).text.trim();
     const blockHeader = kv.rest ? parseBlockScalarHeader(kv.rest) : null;
     if (blockHeader) {
       const collected = collectYamlBlockScalar(lines, idx, mapIndent, blockHeader);
       obj[kv.key] = collected.value;
       idx = collected.nextIdx;
-    } else if (kv.rest === "") {
+    } else if (restStripped === "") {
       const nextIdx = skipIgnorableYamlLines(lines, idx);
       if (nextIdx < lines.length && lines[nextIdx]!.indent > mapIndent) {
-        const child = parseYamlBlock(lines, nextIdx, lines[nextIdx]!.indent);
+        const child = parseYamlBlock(lines, nextIdx, lines[nextIdx]!.indent, state);
         obj[kv.key] = child.value;
         idx = child.nextIdx;
-      } else if (nextIdx < lines.length && lines[nextIdx]!.indent === mapIndent && (lines[nextIdx]!.text === "-" || lines[nextIdx]!.text.startsWith("- "))) {
-        const child = parseYamlSequence(lines, nextIdx, mapIndent);
+      } else if (
+        nextIdx < lines.length &&
+        lines[nextIdx]!.indent === mapIndent &&
+        (lines[nextIdx]!.text === "-" || lines[nextIdx]!.text.startsWith("- "))
+      ) {
+        const child = parseYamlSequence(lines, nextIdx, mapIndent, state);
         obj[kv.key] = child.value;
         idx = child.nextIdx;
       } else {
         obj[kv.key] = null;
       }
     } else {
-      obj[kv.key] = parseYamlScalar(kv.rest);
+      const val = collectPlainScalarValue(lines, idx, mapIndent, kv.rest, state);
+      obj[kv.key] = val.value;
+      idx = val.nextIdx;
     }
   }
   return { value: obj, nextIdx: idx };
 }
 
-/** Parses a structured YAML document (or JSON string) into a plain JS object. */
-export function parsePlaybookYaml(raw: string): Record<string, unknown> | null {
+/** Parses a structured YAML document (or JSON string) and returns either the object or a diagnostic error. */
+export function parsePlaybookYamlWithError(
+  raw: string,
+): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed) return { ok: false, error: "YAML document is empty." };
   if (trimmed.startsWith("{")) {
     try {
       const parsed = JSON.parse(trimmed) as unknown;
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-        ? (parsed as Record<string, unknown>)
-        : null;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return { ok: true, value: parsed as Record<string, unknown> };
+      }
+      return { ok: false, error: "JSON root value must be an object." };
     } catch {
-      return null;
+      return { ok: false, error: "Invalid JSON syntax in playbook document." };
     }
   }
-  const lines = preprocessYamlLines(trimmed);
-  if (lines.length === 0) return null;
-  const parsed = parseYamlBlock(lines, 0, 0).value;
-  return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-    ? (parsed as Record<string, unknown>)
-    : null;
+
+  let lines = preprocessYamlLines(raw);
+  let startIdx = skipIgnorableYamlLines(lines, 0);
+  if (startIdx >= lines.length) {
+    return { ok: false, error: "YAML document contains no entries." };
+  }
+  if (lines[startIdx]!.indent === 0 && DOC_START_RE.test(lines[startIdx]!.text)) {
+    startIdx = skipIgnorableYamlLines(lines, startIdx + 1);
+  }
+  if (startIdx >= lines.length) {
+    return { ok: false, error: "YAML document contains no entries after document start marker." };
+  }
+
+  let endIdx = lines.length;
+  for (let i = startIdx; i < lines.length; i += 1) {
+    const cur = lines[i]!;
+    if (cur.indent === 0 && DOC_END_RE.test(cur.text)) {
+      endIdx = i;
+      break;
+    }
+  }
+  lines = lines.slice(startIdx, endIdx);
+  const firstMeaningful = skipIgnorableYamlLines(lines, 0);
+  if (firstMeaningful >= lines.length) {
+    return { ok: false, error: "YAML document contains no mapping entries." };
+  }
+  if (lines[firstMeaningful]!.hasLeadingTab) {
+    return {
+      ok: false,
+      error: `Tabs are not allowed for YAML indentation on line ${lines[firstMeaningful]!.lineNumber}.`,
+    };
+  }
+  if (!splitKeyValue(lines[firstMeaningful]!.text)) {
+    return {
+      ok: false,
+      error: `Expected a top-level YAML mapping starting at line ${lines[firstMeaningful]!.lineNumber}.`,
+    };
+  }
+
+  const state: YamlParseState = { error: null };
+  const parsed = parseYamlMapping(lines, firstMeaningful, lines[firstMeaningful]!.indent, state);
+  if (state.error) {
+    return { ok: false, error: state.error };
+  }
+  const trailingIdx = skipIgnorableYamlLines(lines, parsed.nextIdx);
+  if (trailingIdx < lines.length) {
+    return {
+      ok: false,
+      error: `Unexpected trailing YAML content on line ${lines[trailingIdx]!.lineNumber}.`,
+    };
+  }
+  return { ok: true, value: parsed.value };
+}
+
+/** Parses a structured YAML document (or JSON string) into a plain JS object. */
+export function parsePlaybookYaml(raw: string): Record<string, unknown> | null {
+  const result = parsePlaybookYamlWithError(raw);
+  return result.ok ? result.value : null;
 }

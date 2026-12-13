@@ -4,34 +4,42 @@ Authoritative scoring, taxonomy, and writing rubric for `quietwinners-playbook`.
 
 ## 1. Value Gate
 
-### Three yes/no filter questions
+### Two must-pass baselines
 
-A source must answer **Yes to all three** to merit an `active` `tactic` or `case_study`:
+A source must pass **both baselines** to merit an `active` `tactic` or `case_study`:
 
-| # | Filter question | Pass bar | If No |
+| # | Baseline | Pass bar | If it fails |
 |---|---|---|---|
-| 1 | **Concrete mechanism?** Does it explain *why* the lever moves metrics (buyer behavior, channel mechanics, feed/search dynamics, or pricing structure)? | Clear causal link from action to effect. | Skip, or offer Quick Capture `draft` if user only wants a bookmark. |
-| 2 | **Actionable execution or verifiable evidence?** Does it give repeatable steps, real constraints, or inspectable artifacts/numbers? | Specific enough to test or verify live. | Skip, or save as `claim_check` if a popular myth warrants debunking. |
-| 3 | **Reusable beyond one lucky break?** Can another product test the core lever without a one-off viral fluke, celebrity following, or undisclosed paid spend? | Mechanic survives stripping one-off tailwinds. | Skip, or save as a skeptical `case_study` spotlighting `prerequisites_and_tailwinds`. |
+| 1 | **Decision-changing value** | Reading this entry would change what a builder actually executes, skips, or stops early — concrete mechanics, constraints, or stop-loss guardrails rather than generic advice. | Skip, or offer Quick Capture (`draft`) only if the user explicitly wants a personal bookmark. |
+| 2 | **Verifiable grounding** | Core claims rest on inspectable evidence (primary docs, live pages, reproducible artifacts, real metrics, or first-party test logs), or are explicitly tagged `[Unverified]` / `[Inference]` without hype. | Skip, or save as a `claim_check` if a widely repeated myth is worth debunking. |
+
+### Four-pick-one delta
+
+To earn a new `active` playbook (or justify an evolution update), the source must also deliver **at least one** concrete increment:
+
+1. **Reframes a common assumption**: Challenges default conventional wisdom or exposes a hidden condition where standard advice breaks down.
+2. **Transferable mechanism or observable signal**: Explains a repeatable causal lever (why it moves metrics) or external signals that help a team spot the pattern on real sites.
+3. **Expensive pitfall, stop-loss boundary, or policy guardrail**: Captures a costly failure mode, concrete time/budget kill criteria, or platform compliance limit that prevents wasted effort or account risk.
+4. **Hard evidence or counter-example for an existing playbook**: Contributes `L1`–`L3` data, live site verification, or a real crash/failure case that reinforces, refines, contests, or supersedes an existing entry.
 
 ### Five red flags
 
-Advise skipping (unless the user wants a `claim_check` or Quick Capture `draft`) when a source matches:
+Advise skipping (unless the user wants a `claim_check` to debunk a myth or a Quick Capture `draft`) when a source hits any of these:
 
-1. **Vague fluff or listicles**: platitudes ("be consistent", "10 growth hacks") with no mechanics or evidence.
-2. **Unverifiable income/traffic brags**: screenshots with no named site, product, or reproducible mechanism.
-3. **Platform-TOS violations or deception**: spam automation, fake reviews, cloaking, impersonation, or bot manipulation. Never codify TOS violations as actionable tactics.
-4. **Disguised vendor pitch**: post exists solely to sell the author's tool, agency, or course without an independent lever.
-5. **Obsolete platform exploit**: tactic broken by later algorithm or policy changes. Record only as `superseded` or `claim_check`, never `active`.
+1. **Vague fluff or generic listicles**: Platitudes ("stay consistent", "10 growth hacks") with no concrete mechanics, constraints, or verifiable evidence.
+2. **Grand causal claims from tiny or unverified samples**: Extrapolating universal rules from a single viral break, revenue screenshot brag, or tiny sample while hiding starting assets, ad spend, or survivorship bias.
+3. **Pure restatement with no new evidence**: Paraphrases an existing library entry without new steps, tighter boundaries, fresh data, or a counter-example — skip instead of logging an empty `REINFORCE`.
+4. **Disguised vendor pitch**: Exists primarily to sell the author's tool, agency, newsletter, or course rather than document an independent, testable lever.
+5. **Platform-TOS violation or obsolete exploit**: Relies on spam automation, fake reviews, cloaking, impersonation, or a patched loophole. Never codify TOS violations as actionable tactics; record retired exploits only as `superseded` or `claim_check`.
 
-## 2. 1-N Atomicity Split (Four Rules)
+## 2. Multi-Tactic Splitting (Four Rules)
 
 Extract the natural number of independent tactics a source actually supports — **1, 2, 5, or more**. **Never apply an arbitrary cap (such as 3)** and never pad one tactic into artificial duplicates.
 
 1. **Independent reusability test**: split A and B into separate playbooks only if a team could adopt, test, or drop A independently of B (distinct steps, `first_test`, or AARRR goal/category). Keep tightly coupled sub-steps inside one playbook's `execution.steps`.
 2. **Evidence sufficiency test**: do not spin off a standalone `active` playbook for a passing one-line mention. Thin items stay as bullets inside the main playbook, drop to Quick Capture (`draft`), or are skipped.
-3. **Merge before creating (`evolve` first)**: check existing private playbooks (`get_my_playbooks` / `search_playbooks` with `include_private` `true`) for every candidate atom. If a candidate reinforces, refines, contradicts, or supersedes an existing playbook, route it to `action` `evolve` (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`) instead of duplicating.
-4. **Ranked shortlist before full extraction**: when > 1 candidate atom emerges, present a ranked shortlist first (ordered by evidence strength, actionability, and novelty vs the library) showing title, `entry_kind`, `primary_goal` + `categories`, `NEW` vs `evolve <id>`, and recommended speed (**Deep Distill** / **Quick Capture** / **Skip**). Wait for user selection before building full 5-block entries.
+3. **Merge before creating (`evolve` first)**: check existing private playbooks (`get_my_playbooks` / `search_playbooks` with `include_private` `true`) for every candidate tactic. If a candidate reinforces, refines, contradicts, or supersedes an existing playbook, route it to `action` `evolve` (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`) instead of duplicating.
+4. **Ranked shortlist before full extraction**: when > 1 candidate tactic emerges, present a ranked shortlist first (ordered by evidence strength, actionability, and novelty vs the library) showing title, `entry_kind`, `primary_goal` + `categories`, `NEW` vs `evolve <id>`, and recommended mode (**Deep Distill** / **Quick Capture** / **Skip**). Wait for user selection before building full 5-block entries.
 
 ## 3. Dual-Axis Controlled Taxonomy
 

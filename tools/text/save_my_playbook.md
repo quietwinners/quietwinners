@@ -8,7 +8,7 @@ Save, evolve, fork, or archive a private playbook
 
 Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.
 
-Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Every write runs deterministic validation gates (inline [R#] source closure, controlled AARRR and category vocabularies, active completeness, secret detection, and duplicate source or title checks) and returns `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths.
+Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic validation gates (inline [R#] source closure, controlled AARRR and category vocabularies, active completeness, secret detection, and duplicate source or title checks) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.
 
 Use `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.
 
@@ -80,7 +80,7 @@ Structured 5-block playbook body (up to 32 KB serialized JSON) with AARRR classi
 
 ### content.entry_kind
 
-Entry type: `tactic` (default), `case_study`, or `claim_check`.
+Required entry type: `tactic`, `case_study`, or `claim_check`.
 
 ### content.knowledge_status
 
@@ -92,7 +92,7 @@ Strength of the core conclusion: `L1` (official policy or spec), `L2` (controlle
 
 ### content.primary_goal
 
-Primary AARRR funnel goal (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) determining main shelf placement.
+Primary AARRR funnel goal (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) used for primary grouping.
 
 ### content.secondary_goals
 
@@ -260,7 +260,7 @@ Optional replacement `notes` string, or null to clear notes.
 
 ### allow_duplicate
 
-Set true during `create` to intentionally save a distinct tactic that shares a source URL or similar title with an existing playbook. Defaults to false.
+Set true during `create` or `fork` to intentionally save a distinct tactic that shares a source URL or similar title with an existing playbook. Defaults to false.
 
 ### archived
 

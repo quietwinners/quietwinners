@@ -44,7 +44,7 @@ import {
 const DAY_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const PARTIAL_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/;
 const REF_ID_RE = /^R[1-9]\d*$/;
-const INLINE_REF_RE = /\[(R[1-9]\d*)(?:\s+[^\]]+)?\]/g;
+const INLINE_REF_RE = /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]/g;
 
 // English attribution tags plus CJK bracketed equivalents written via Unicode escapes to keep source ASCII-only.
 const INFERENCE_MARKERS = [
@@ -59,12 +59,13 @@ const UNVERIFIED_MARKERS = [
 ];
 
 const SECRET_PATTERNS: ReadonlyArray<{ name: string; regex: RegExp }> = [
-  { name: "API secret key", regex: /\bsk[-_](?:live|test|proj|ant|or)[-_][A-Za-z0-9_-]{16,}\b/ },
-  { name: "API secret key", regex: /\bsk-[A-Za-z0-9_-]{20,}\b/ },
+  { name: "API secret key", regex: /\bsk[-_](?:live|test|proj|svcacct|admin|ant|or)[-_][A-Za-z0-9_-]{16,}\b/ },
+  { name: "API secret key", regex: /\bsk-[A-Za-z0-9]{32,}\b/ },
   { name: "Stripe restricted key", regex: /\brk_(?:live|test)_[A-Za-z0-9]{16,}\b/ },
+  { name: "Stripe webhook secret", regex: /\bwhsec_[A-Za-z0-9]{20,}\b/ },
   { name: "GitHub token", regex: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/ },
   { name: "GitHub token", regex: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/ },
-  { name: "AWS access key", regex: /\bAKIA[0-9A-Z]{16}\b/ },
+  { name: "AWS access key", regex: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
   { name: "Slack token", regex: /\bxox[baprs]-[A-Za-z0-9-]{16,}\b/ },
   { name: "Private key block", regex: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
 ];
@@ -74,7 +75,14 @@ export function extractInlineRefs(text: string): string[] {
   const re = new RegExp(INLINE_REF_RE.source, "g");
   let match: RegExpExecArray | null;
   while ((match = re.exec(text)) !== null) {
-    if (match[1]) out.push(match[1]);
+    if (match[1]) {
+      for (const part of match[1].split(",")) {
+        const ref = part.trim();
+        if (ref) out.push(ref);
+      }
+    } else if (match[2]) {
+      out.push(match[2]);
+    }
   }
   return out;
 }
@@ -134,6 +142,16 @@ function cleanStringArray(
   return out;
 }
 
+function truncateSafe(raw: string, maxLen: number): string {
+  if (raw.length <= maxLen) return raw;
+  let end = maxLen;
+  const lastCode = raw.charCodeAt(end - 1);
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    end -= 1;
+  }
+  return raw.slice(0, end);
+}
+
 function scanSecretsInUnknown(
   value: unknown,
   path: string,
@@ -157,8 +175,10 @@ function scanSecretsInUnknown(
     return;
   }
   if (isPlainObject(value)) {
-    for (const [key, child] of Object.entries(value)) {
-      scanSecretsInUnknown(child, path ? `${path}.${key}` : key, issues);
+    for (const key of Object.getOwnPropertyNames(value)) {
+      const childPath = path ? `${path}.${key}` : key;
+      scanSecretsInUnknown(key, childPath, issues);
+      scanSecretsInUnknown(value[key], childPath, issues);
     }
   }
 }
@@ -344,6 +364,8 @@ export interface ValidatePlaybookOptions {
   applies_to?: unknown;
   /** Optional title included in secret scanning. */
   title?: string;
+  /** Optional tags included in secret scanning. */
+  tags?: unknown;
 }
 
 /**
@@ -358,6 +380,8 @@ export function validatePlaybookContent(
 
   if (options.title) scanSecretsInUnknown(options.title, "title", issues);
   if (options.summary) scanSecretsInUnknown(options.summary, "summary", issues);
+  if (options.tags !== undefined) scanSecretsInUnknown(options.tags, "tags", issues);
+  if (options.applies_to !== undefined) scanSecretsInUnknown(options.applies_to, "applies_to", issues);
   scanSecretsInUnknown(rawContent, "content", issues);
 
   const applies_to = validatePlaybookAppliesTo(options.applies_to, issues, normalizations);
@@ -774,7 +798,7 @@ export function validatePlaybookContent(
 
       const excerpt =
         typeof rawSrc.excerpt === "string" && rawSrc.excerpt.trim()
-          ? rawSrc.excerpt.trim().slice(0, 400)
+          ? truncateSafe(rawSrc.excerpt.trim(), 400)
           : undefined;
 
       sources.push({
@@ -1219,16 +1243,16 @@ export function validatePlaybookContent(
     }
   }
 
-  for (const src of sources) {
+  sources.forEach((src, idx) => {
     if (!usedRefs.has(src.ref)) {
       issues.push({
         severity: "error",
         code: "ORPHAN_SOURCE",
-        path: "content.sources",
+        path: `content.sources[${idx}]`,
         message: `Source "${src.ref}" is declared in content.sources but never cited inline as [${src.ref}].`,
       });
     }
-  }
+  });
 
   const inferenceRatio = totalStatements > 0 ? Math.round((inferenceOnlyStatements / totalStatements) * 1000) / 1000 : 0;
   if (totalStatements >= 3 && inferenceRatio > 0.5) {
