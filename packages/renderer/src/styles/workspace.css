@@ -173,6 +173,7 @@
 .qw-ui .qw-pb-item:focus-visible,
 .qw-ui .qw-evidence-chip:focus-visible,
 .qw-ui .qw-timeline-promo-toggle:focus-visible,
+.qw-ui .qw-timeline-obs-row--interactive:focus-visible,
 .qw-ui .qw-timeline-subtle-action:focus-visible,
 .qw-ui .qw-timeline-overflow-trigger:focus-visible,
 .qw-ui .qw-timeline-overflow-item:focus-visible {
@@ -3424,6 +3425,8 @@
   .qw-ui .qw-timeline-obs-body {
     grid-column: 1 / -1;
     grid-row: 2;
+    flex-wrap: wrap;
+    align-items: flex-start;
   }
 
   .qw-ui .qw-timeline-obs-summary {

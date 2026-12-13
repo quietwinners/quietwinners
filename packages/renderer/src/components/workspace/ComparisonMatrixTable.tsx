@@ -97,7 +97,11 @@ export function computeThreeMonthTrafficDelta(
   const latest = windowPoints[windowPoints.length - 1]!;
   const absolute = latest - baseline;
   const percent =
-    baseline > 0 ? ((latest - baseline) / baseline) * 100 : latest === 0 ? 0 : null;
+    baseline > 0
+      ? ((latest - baseline) / baseline) * 100
+      : baseline === 0 && latest === 0
+        ? 0
+        : null;
   const tone: "positive" | "negative" | "neutral" =
     absolute > 0 ? "positive" : absolute < 0 ? "negative" : "neutral";
   return {
@@ -115,10 +119,17 @@ export function computeThreeMonthTrafficDelta(
  */
 export function formatMatrixTrafficDelta(
   delta: MatrixTrafficDelta,
-  formatters: Pick<WorkspaceFormatters, "formatPercent">,
+  formatters: Pick<WorkspaceFormatters, "formatPercent"> &
+    Partial<Pick<WorkspaceFormatters, "formatNumber">>,
   locale = "en",
 ): string {
-  const absCompact = formatCompact(Math.abs(delta.absolute), locale);
+  const absValue = Math.abs(delta.absolute);
+  const absCompact = formatters.formatNumber
+    ? formatters.formatNumber(absValue, {
+        notation: "compact",
+        maximumFractionDigits: 1,
+      })
+    : formatCompact(absValue, locale);
   const signedAbs =
     delta.absolute > 0 ? `+${absCompact}` : delta.absolute < 0 ? `-${absCompact}` : "0";
   if (delta.percent === null) {
@@ -307,7 +318,9 @@ export function ComparisonMatrixTable({
     const periodLabel = cell?.period ? formatters.formatMonth(cell.period) : null;
     const evidence = cell?.evidence ?? [];
     const customAction = cellActionSlot?.({ row, column: col, cell });
-    const isTrafficColumn = col.key === "traffic.visits" || col.columnType === "traffic";
+    const isVisitsColumn =
+      col.key === "traffic.visits" ||
+      (col.columnType === "traffic" && !col.key.startsWith("traffic."));
     const recentChangeLabel = cell?.hasRecentChange
       ? cell.recentChangeLabel?.trim() || t("workspace.matrix.recentChange")
       : null;
@@ -325,7 +338,7 @@ export function ComparisonMatrixTable({
             {explicitChange}
           </span>
         );
-      } else if (isTrafficColumn || (cell.sparkline && cell.sparkline.length >= 2)) {
+      } else if (isVisitsColumn || (cell.sparkline && cell.sparkline.length >= 2)) {
         const computedDelta = computeThreeMonthTrafficDelta(cell.sparkline);
         if (computedDelta) {
           changeNode = (
@@ -340,7 +353,7 @@ export function ComparisonMatrixTable({
               {formatMatrixTrafficDelta(computedDelta, formatters, locale)}
             </span>
           );
-        } else if (isTrafficColumn && displayValue) {
+        } else if (isVisitsColumn && displayValue) {
           changeNode = (
             <span
               className="qw-matrix-cell-delta qw-matrix-cell-delta--neutral"
@@ -599,11 +612,20 @@ export function ComparisonMatrixTable({
                   columnGroupInfo.hasGroups && "qw-matrix-table--grouped",
                 )}
               >
+                {columnGroupInfo.hasGroups ? (
+                  <>
+                    <colgroup>
+                      <col />
+                    </colgroup>
+                    {columnGroupInfo.groups.map((grp) => (
+                      <colgroup key={`cg-${grp.id}`} span={grp.span} />
+                    ))}
+                  </>
+                ) : null}
                 <thead>
                   {columnGroupInfo.hasGroups ? (
                     <tr className="qw-matrix-group-row">
                       <th
-                        scope="col"
                         className="qw-matrix-group-th qw-matrix-group-th--site"
                         aria-hidden="true"
                       />

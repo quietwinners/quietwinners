@@ -21,6 +21,7 @@ import {
   hasKeyboardModifier,
   InlineSparkline,
   isEditableKeyboardTarget,
+  isInteractiveTarget,
   joinClasses,
   normalizeEvidenceKey,
   normalizeSourceTone,
@@ -286,8 +287,50 @@ function inferDeltaTone(text: string): "positive" | "negative" | "neutral" {
   return "neutral";
 }
 
-function safeDomToken(raw: string): string {
-  return raw.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 48) || "item";
+/**
+ * Returns true when an Enter or Space keydown on an interactive observatory row should activate it
+ * (no modifier chords and focus is not inside an interactive or editable child).
+ */
+export function shouldTriggerTimelineRowKeyActivation(event: {
+  key: string;
+  code?: string;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+  target: EventTarget | null;
+}): boolean {
+  if (hasKeyboardModifier(event)) return false;
+  if (isInteractiveTarget(event.target)) return false;
+  return event.key === "Enter" || event.key === " " || event.code === "Space";
+}
+
+/**
+ * Pure ARIA menu keyboard index helper for ArrowDown/ArrowUp/Home/End navigation.
+ */
+export function resolveOverflowMenuKeyIndex(
+  count: number,
+  currentIndex: number,
+  key: string,
+): number | null {
+  if (count <= 0) return null;
+  if (key === "ArrowDown") return currentIndex < 0 ? 0 : (currentIndex + 1) % count;
+  if (key === "ArrowUp") return currentIndex <= 0 ? count - 1 : currentIndex - 1;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  return null;
+}
+
+function getEnabledMenuItems(container: ParentNode | null | undefined): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll<HTMLElement>('[role="menuitem"]')).filter(
+    (el) => !el.hasAttribute("disabled") && el.getAttribute("aria-disabled") !== "true",
+  );
+}
+
+function escapeAttrSelector(value: string): string {
+  return typeof CSS !== "undefined" && typeof CSS.escape === "function"
+    ? CSS.escape(value)
+    : value.replace(/["\\]/g, "\\$&");
 }
 
 export function SiteTimelineFeed({
@@ -319,15 +362,36 @@ export function SiteTimelineFeed({
   const [showPromos, setShowPromos] = useState(false);
   const [openOverflowId, setOpenOverflowId] = useState<string | null>(null);
   const feedRootRef = useRef<HTMLDivElement | null>(null);
+  const pendingOverflowFocusRef = useRef<{ itemId: string; target: "first" | "last" } | null>(
+    null,
+  );
   const overflowIdPrefix = useId();
   const resolvedLayout = layout === "default" ? "split" : layout;
 
   useEffect(() => {
     if (!openOverflowId || typeof document === "undefined") return;
-    const handlePointerDown = (event: MouseEvent) => {
+    const pending = pendingOverflowFocusRef.current;
+    if (pending && pending.itemId === openOverflowId) {
+      pendingOverflowFocusRef.current = null;
+      const rootEl = feedRootRef.current?.querySelector<HTMLElement>(
+        `[data-timeline-overflow-root="${escapeAttrSelector(openOverflowId)}"]`,
+      );
+      const menuEl = rootEl?.querySelector<HTMLElement>('[role="menu"]');
+      const menuItems = getEnabledMenuItems(menuEl);
+      if (menuItems.length > 0) {
+        const targetEl =
+          pending.target === "last" ? menuItems[menuItems.length - 1] : menuItems[0];
+        targetEl?.focus();
+      }
+    }
+    const handlePointerDown = (event: Event) => {
       const target = event.target as HTMLElement | null;
       const root = target?.closest?.("[data-timeline-overflow-root]");
-      if (root && root.getAttribute("data-timeline-overflow-root") === openOverflowId) {
+      if (
+        root &&
+        feedRootRef.current?.contains(root) &&
+        root.getAttribute("data-timeline-overflow-root") === openOverflowId
+      ) {
         return;
       }
       setOpenOverflowId(null);
@@ -336,19 +400,15 @@ export function SiteTimelineFeed({
       if (event.key !== "Escape") return;
       const closingId = openOverflowId;
       setOpenOverflowId(null);
-      const escapedId =
-        typeof CSS !== "undefined" && typeof CSS.escape === "function"
-          ? CSS.escape(closingId)
-          : closingId.replace(/["\\]/g, "\\$&");
       const trigger = feedRootRef.current?.querySelector<HTMLButtonElement>(
-        `[data-timeline-overflow-trigger="${escapedId}"]`,
+        `[data-timeline-overflow-trigger="${escapeAttrSelector(closingId)}"]`,
       );
       trigger?.focus();
     };
-    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [openOverflowId]);
@@ -421,16 +481,24 @@ export function SiteTimelineFeed({
     item: SiteTimelineItem,
     secondaryList: readonly TimelineOverflowAction[],
     overflowNode: ReturnType<NonNullable<SiteTimelineFeedProps["overflowActionsSlot"]>>,
+    itemIndex: number,
   ) => {
     if (secondaryList.length === 0 && !overflowNode) return null;
     const isOpen = openOverflowId === item.id;
-    const menuId = `${overflowIdPrefix}-overflow-${safeDomToken(item.id)}`;
+    const menuId = `${overflowIdPrefix}-overflow-${itemIndex}`;
     const moreLabel = t("workspace.timeline.moreActions");
     return (
       <div
         className="qw-timeline-overflow"
         data-timeline-overflow-root={item.id}
         onClick={(event) => event.stopPropagation()}
+        onBlur={(event) => {
+          if (!isOpen) return;
+          const nextFocus = event.relatedTarget as Node | null;
+          if (!nextFocus || !event.currentTarget.contains(nextFocus)) {
+            setOpenOverflowId(null);
+          }
+        }}
       >
         <button
           type="button"
@@ -443,7 +511,38 @@ export function SiteTimelineFeed({
           data-timeline-overflow-trigger={item.id}
           onClick={(event) => {
             event.stopPropagation();
+            pendingOverflowFocusRef.current = null;
             setOpenOverflowId((prev) => (prev === item.id ? null : item.id));
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+              if (!isOpen) {
+                event.preventDefault();
+                event.stopPropagation();
+                pendingOverflowFocusRef.current = { itemId: item.id, target: "first" };
+                setOpenOverflowId(item.id);
+              } else if (event.key === "ArrowDown") {
+                event.preventDefault();
+                event.stopPropagation();
+                const menuEl = event.currentTarget.parentElement?.querySelector<HTMLElement>(
+                  '[role="menu"]',
+                );
+                getEnabledMenuItems(menuEl)[0]?.focus();
+              }
+            } else if (event.key === "ArrowUp") {
+              event.preventDefault();
+              event.stopPropagation();
+              if (!isOpen) {
+                pendingOverflowFocusRef.current = { itemId: item.id, target: "last" };
+                setOpenOverflowId(item.id);
+              } else {
+                const menuEl = event.currentTarget.parentElement?.querySelector<HTMLElement>(
+                  '[role="menu"]',
+                );
+                const menuItems = getEnabledMenuItems(menuEl);
+                menuItems[menuItems.length - 1]?.focus();
+              }
+            }
           }}
         >
           <MoreHorizontal size={14} aria-hidden="true" />
@@ -453,6 +552,22 @@ export function SiteTimelineFeed({
           role="menu"
           className="qw-timeline-overflow-menu"
           hidden={!isOpen}
+          onKeyDown={(event) => {
+            if (event.key === "Tab") {
+              setOpenOverflowId(null);
+              return;
+            }
+            const menuItems = getEnabledMenuItems(event.currentTarget);
+            const activeEl =
+              typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+            const currentIdx = activeEl ? menuItems.indexOf(activeEl) : -1;
+            const nextIdx = resolveOverflowMenuKeyIndex(menuItems.length, currentIdx, event.key);
+            if (nextIdx !== null) {
+              event.preventDefault();
+              event.stopPropagation();
+              menuItems[nextIdx]?.focus();
+            }
+          }}
         >
           {secondaryList.map((action) => (
             <button
@@ -482,14 +597,18 @@ export function SiteTimelineFeed({
     );
   };
 
-  const renderItemActionsFooter = (item: SiteTimelineItem, compact: boolean) => {
+  const renderItemActionsFooter = (
+    item: SiteTimelineItem,
+    compact: boolean,
+    itemIndex: number,
+  ) => {
     const primaryNode = primaryActionSlot?.(item);
     const actionsNode = itemActionSlot?.(item);
     const bridgeNode =
       typeof actionBridgeSlot === "function" ? actionBridgeSlot(item) : actionBridgeSlot;
     const secondaryList = secondaryActions ? secondaryActions(item) : [];
     const overflowNode = overflowActionsSlot?.(item);
-    const overflowControl = renderOverflowControl(item, secondaryList, overflowNode);
+    const overflowControl = renderOverflowControl(item, secondaryList, overflowNode, itemIndex);
     const hasLeft = Boolean(primaryNode || actionsNode || onMarkIrrelevant);
     const hasRight = Boolean(bridgeNode || overflowControl);
     if (!hasLeft && !hasRight) return null;
@@ -535,20 +654,21 @@ export function SiteTimelineFeed({
     );
   };
 
-  const renderObservatoryRow = (item: SiteTimelineItem) => {
+  const renderObservatoryRow = (item: SiteTimelineItem, itemIndex: number) => {
     const meta = classifyTimelineDiffType(item.diffType);
     const badgeText = badgeLabelForItem(item);
     const evidence = item.evidence ?? [];
     const evKeys = new Set(evidence.map((ev, idx) => normalizeEvidenceKey(ev, idx).toLowerCase()));
+    const trimmedOccurredAt = item.occurredAt?.trim() || null;
     const timestampText =
       item.timestampLabel?.trim() ||
-      (item.occurredAt
-        ? formatters.formatDate(item.occurredAt)
+      (trimmedOccurredAt
+        ? formatters.formatDate(trimmedOccurredAt)
         : formatters.formatMonth(item.period));
     const deltaText = item.delta?.trim() || null;
     const deltaTone = deltaText ? (item.deltaTone ?? inferDeltaTone(deltaText)) : "neutral";
     const hasSparkline = Boolean(item.sparkline && item.sparkline.length >= 2);
-    const footNode = renderItemActionsFooter(item, true);
+    const footNode = renderItemActionsFooter(item, true, itemIndex);
     const isRowClickable = Boolean(onSelect || onInspect);
 
     return (
@@ -562,10 +682,21 @@ export function SiteTimelineFeed({
         data-diff-type={safeDiffTypeAttr(item.diffType)}
         data-diff-known={meta.known ? "true" : "false"}
         data-diff-tone={meta.tone}
+        tabIndex={isRowClickable ? 0 : undefined}
         onClick={
           isRowClickable
             ? (event) => {
                 if (!shouldTriggerInspectClick(event)) return;
+                if (onSelect) selectItem(item);
+                if (onInspect) onInspect({ kind: "timeline_item", item });
+              }
+            : undefined
+        }
+        onKeyDown={
+          isRowClickable
+            ? (event) => {
+                if (!shouldTriggerTimelineRowKeyActivation(event)) return;
+                event.preventDefault();
                 if (onSelect) selectItem(item);
                 if (onInspect) onInspect({ kind: "timeline_item", item });
               }
@@ -624,7 +755,7 @@ export function SiteTimelineFeed({
 
           <time
             className="qw-timeline-obs-time qw-meta-period"
-            dateTime={item.occurredAt ?? undefined}
+            dateTime={trimmedOccurredAt ?? undefined}
           >
             {timestampText}
           </time>
@@ -635,14 +766,14 @@ export function SiteTimelineFeed({
     );
   };
 
-  const renderDetailCard = (item: SiteTimelineItem) => {
+  const renderDetailCard = (item: SiteTimelineItem, itemIndex: number) => {
     const meta = classifyTimelineDiffType(item.diffType);
     const badgeText = badgeLabelForItem(item);
     const periodLabel = formatters.formatMonth(item.period);
     const sourceTone = normalizeSourceTone(item.source ?? "official");
     const evidence = item.evidence ?? [];
     const evKeys = new Set(evidence.map((ev, idx) => normalizeEvidenceKey(ev, idx).toLowerCase()));
-    const detailFooter = renderItemActionsFooter(item, false);
+    const detailFooter = renderItemActionsFooter(item, false, itemIndex);
 
     return (
       <article
@@ -875,7 +1006,7 @@ export function SiteTimelineFeed({
         <div className="qw-timeline-obs-list">
           {visibleItems.map((item, idx) => (
             <Fragment key={item.id}>
-              {renderObservatoryRow(item)}
+              {renderObservatoryRow(item, idx)}
               {dividerIndex > 0 &&
               dividerIndex < visibleItems.length &&
               dividerIndex === idx + 1 ? (
@@ -913,7 +1044,7 @@ export function SiteTimelineFeed({
         <div className="qw-timeline-list-stack">
           {visibleItems.map((item, idx) => (
             <Fragment key={item.id}>
-              {renderDetailCard(item)}
+              {renderDetailCard(item, idx)}
               {dividerIndex > 0 &&
               dividerIndex < visibleItems.length &&
               dividerIndex === idx + 1 ? (
@@ -1001,7 +1132,7 @@ export function SiteTimelineFeed({
           <div className="qw-timeline-detail-pane">
             <ScrollContainer axis="y" className="qw-timeline-detail-scroll">
               {selectedItem ? (
-                renderDetailCard(selectedItem)
+                renderDetailCard(selectedItem, Math.max(0, items.indexOf(selectedItem)))
               ) : (
                 <div className="qw-empty-state" role="status">
                   <p className="qw-empty-body">{t("workspace.timeline.selectPrompt")}</p>

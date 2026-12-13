@@ -27,12 +27,14 @@ import {
   RendererLink,
   RendererProvider,
   resolveNextTimelineSelection,
+  resolveOverflowMenuKeyIndex,
   resolveTimelineQueueKeySelection,
   safeCssColor,
   safeFaviconSrc,
   sanitizeRendererHref,
   shouldTriggerInspectClick,
   shouldTriggerSpacePeek,
+  shouldTriggerTimelineRowKeyActivation,
   SiteLiveCardGrid,
   SiteTimelineFeed,
   useRendererContext,
@@ -1553,6 +1555,30 @@ test("ComparisonMatrixTable supports now/change toggle, 3-month traffic delta, h
     "0%",
   );
 
+  // Negative baseline to zero must not yield misleading 0%
+  const negativeToZero = computeThreeMonthTrafficDelta([-100, -50, 0]);
+  assert.ok(negativeToZero);
+  assert.equal(negativeToZero.percent, null);
+  assert.equal(negativeToZero.absolute, 100);
+  assert.equal(negativeToZero.tone, "positive");
+  assert.equal(
+    formatMatrixTrafficDelta(negativeToZero, { formatPercent: (v) => `${v}%` }, "en"),
+    "+100",
+  );
+
+  // Injected formatters.formatNumber is preferred for compact volume formatting
+  assert.equal(
+    formatMatrixTrafficDelta(
+      sixPtDelta,
+      {
+        formatPercent: (v) => `${v}%`,
+        formatNumber: (v, opts) => `FMT(${v},${opts?.notation ?? "std"})`,
+      },
+      "en",
+    ),
+    "+35% (+FMT(11000,compact))",
+  );
+
   assert.equal(computeThreeMonthTrafficDelta([10000]), null);
   assert.equal(computeThreeMonthTrafficDelta([null, 10000]), null);
   assert.equal(computeThreeMonthTrafficDelta([]), null);
@@ -1597,6 +1623,10 @@ test("ComparisonMatrixTable supports now/change toggle, 3-month traffic delta, h
           sparkline: [18000, 22000, 27000, 31000, 38000, 42000],
           hasRecentChange: true,
         },
+        "traffic.channels": {
+          layer: "official",
+          display: "Organic 78%",
+        },
         "pricing.plans": {
           layer: "official",
           display: "$15/mo",
@@ -1637,6 +1667,9 @@ test("ComparisonMatrixTable supports now/change toggle, 3-month traffic delta, h
   assert.match(nowHtml, /aria-pressed="true"[^>]*data-view-mode-option="now"/);
   assert.match(nowHtml, /aria-pressed="false"[^>]*data-view-mode-option="change"/);
   assert.match(nowHtml, /class="qw-matrix-group-row"/);
+  assert.match(nowHtml, /<colgroup><col\/><\/colgroup><colgroup span="2"><\/colgroup>/);
+  assert.match(nowHtml, /<th class="qw-matrix-group-th qw-matrix-group-th--site" aria-hidden="true"><\/th>/);
+  assert.equal(nowHtml.includes('scope="col" class="qw-matrix-group-th qw-matrix-group-th--site"'), false);
   assert.match(nowHtml, /scope="colgroup" colspan="2"[^>]*>Traffic<\/th>/i);
   assert.match(nowHtml, /scope="colgroup" colspan="1"[^>]*>Pricing<\/th>/i);
   assert.match(nowHtml, /scope="colgroup" colspan="1"[^>]*>Backlinks<\/th>/i);
@@ -1661,6 +1694,32 @@ test("ComparisonMatrixTable supports now/change toggle, 3-month traffic delta, h
   assert.match(changeHtml, /data-delta-tone="positive" data-delta-points="3">\+35% \(\+11K\)<\/span>/);
   assert.match(changeHtml, /\$9 -&gt; \$15/);
   assert.match(changeHtml, /data-delta-fallback="true">No 3m history<\/span>/);
+
+  // Non-visits traffic columns (traffic.channels) must NOT show data-delta-fallback="true"
+  const fallbackCount = (changeHtml.match(/data-delta-fallback="true"/g) ?? []).length;
+  // Appears once in desktop table + once in mobile active column (traffic.visits for sparse.example), never on traffic.channels
+  assert.equal(fallbackCount, 2);
+  const channelsTdMatch = /Organic 78%[\s\S]*?<\/td>/.exec(changeHtml);
+  assert.ok(channelsTdMatch, "expected traffic.channels cell");
+  assert.equal(channelsTdMatch[0].includes("data-delta-fallback"), false);
+
+  // Custom injected formatters.formatNumber flows through ComparisonMatrixTable in change mode
+  const customFmtHtml = renderToString(
+    createElement(
+      RendererProvider,
+      {
+        formatters: {
+          formatNumber: (v, opts) => (opts?.notation === "compact" ? `${v / 1000}w` : String(v)),
+        },
+      },
+      createElement(ComparisonMatrixTable, {
+        columns: [{ key: "traffic.visits", label: "Monthly Visits", columnType: "traffic" }],
+        rows: [rows[0]],
+        viewMode: "change",
+      }),
+    ),
+  );
+  assert.match(customFmtHtml, /\+35% \(\+11w\)/);
 
   // 5. Omitting group metadata keeps default single-row thead intact
   const ungroupedHtml = renderToString(
@@ -1772,6 +1831,78 @@ test("SiteTimelineFeed supports layout=observatory, layout=default, and simplifi
   );
   assert.match(defaultLayoutHtml, /qw-timeline-split/);
   assert.match(defaultLayoutHtml, /data-timeline-layout="split"/);
+
+  // Unique menuId for >48-char IDs sharing a prefix, whitespace occurredAt fallback, and interactive row tabindex
+  const longPrefix = "project_radar_items:01941234-5678-7abc-def0-1234567890";
+  const longItems = [
+    {
+      id: `${longPrefix}aa`,
+      host: "alpha.example",
+      diffType: "traffic_surge",
+      period: "2026-11",
+      occurredAt: "   ",
+      summary: "Alpha traffic grew.",
+    },
+    {
+      id: `${longPrefix}bb`,
+      host: "beta.example",
+      diffType: "pricing_changed",
+      period: "2026-11",
+      occurredAt: "2026-11-18T00:00:00Z",
+      summary: "Beta raised prices.",
+    },
+  ];
+  const interactiveObsHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteTimelineFeed, {
+        items: longItems,
+        layout: "observatory",
+        onInspect: () => {},
+        secondaryActions: () => [{ id: "mute", label: "Mute", onSelect: () => {} }],
+      }),
+    ),
+  );
+  const ariaControls = Array.from(
+    interactiveObsHtml.matchAll(/aria-controls="([^"]+)"/g),
+    (m) => m[1],
+  );
+  const menuIds = Array.from(
+    interactiveObsHtml.matchAll(/id="([^"]+)" role="menu"/g),
+    (m) => m[1],
+  );
+  assert.equal(ariaControls.length, 2);
+  assert.deepEqual(ariaControls, menuIds);
+  assert.notEqual(ariaControls[0], ariaControls[1], "overflow menu IDs must be unique for >48-char IDs");
+
+  // Whitespace-only occurredAt omits datetime attr and falls back to formatted period
+  assert.match(interactiveObsHtml, /<time class="qw-timeline-obs-time qw-meta-period">Nov 2026<\/time>/);
+  assert.match(interactiveObsHtml, /<time class="qw-timeline-obs-time qw-meta-period" dateTime="2026-11-18T00:00:00Z">/i);
+
+  // Interactive observatory rows are keyboard focusable; non-interactive rows omit tabindex
+  assert.match(interactiveObsHtml, /qw-timeline-obs-row--interactive[^>]*tabindex="0"/);
+  assert.equal(obsHtml.includes('tabindex="0"'), false);
+
+  // Keyboard helpers for observatory rows & ARIA menu navigation
+  const plainTarget = { tagName: "ARTICLE", closest: () => null };
+  const nestedBtn = { tagName: "BUTTON", closest: (sel) => (sel.includes("button") ? {} : null) };
+  assert.equal(shouldTriggerTimelineRowKeyActivation({ key: "Enter", target: plainTarget }), true);
+  assert.equal(shouldTriggerTimelineRowKeyActivation({ key: " ", target: plainTarget }), true);
+  assert.equal(shouldTriggerTimelineRowKeyActivation({ key: "Enter", metaKey: true, target: plainTarget }), false);
+  assert.equal(shouldTriggerTimelineRowKeyActivation({ key: "Enter", target: nestedBtn }), false);
+  assert.equal(shouldTriggerTimelineRowKeyActivation({ key: "a", target: plainTarget }), false);
+
+  assert.equal(resolveOverflowMenuKeyIndex(3, -1, "ArrowDown"), 0);
+  assert.equal(resolveOverflowMenuKeyIndex(3, 2, "ArrowDown"), 0);
+  assert.equal(resolveOverflowMenuKeyIndex(3, 0, "ArrowUp"), 2);
+  assert.equal(resolveOverflowMenuKeyIndex(3, 1, "Home"), 0);
+  assert.equal(resolveOverflowMenuKeyIndex(3, 0, "End"), 2);
+  assert.equal(resolveOverflowMenuKeyIndex(0, 0, "ArrowDown"), null);
+  assert.equal(resolveOverflowMenuKeyIndex(3, 0, "Escape"), null);
+
+  // Mobile observatory body wraps cleanly below 768px
+  assert.match(getWorkspaceCss(), /\.qw-timeline-obs-body\s*\{[^}]*flex-wrap:\s*wrap/);
 });
 
 test("PlaybookCardView renders right-aligned itemActionsSlot as a sibling outside links alongside itemBadgeSlot", () => {
