@@ -11,6 +11,7 @@ export interface AuditablePlaybookRecord {
   id: string;
   title: string;
   summary: string;
+  tags?: readonly string[];
   archived: boolean;
   updatedAt: string;
   appliesTo?: PlaybookAppliesTo;
@@ -78,6 +79,7 @@ export function auditPlaybooks(
     const check = validatePlaybookContent(record.content, {
       title: record.title,
       summary: record.summary,
+      tags: record.tags,
       applies_to: record.appliesTo,
     });
     for (const issue of check.issues) {

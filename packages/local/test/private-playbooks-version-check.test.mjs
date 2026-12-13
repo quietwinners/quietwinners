@@ -2653,4 +2653,145 @@ content:
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("handles column-0 comments inside known blocks, blank lines in wrapped scalars, leading blank lines, and extra coercion issues safely", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-edge-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    const trickyYamlPath = join(playbooksDir, "tricky-comments.yaml");
+    writeFileSync(
+      trickyYamlPath,
+      [
+        "# Top file comment",
+        "title: Tricky Comment Card",
+        "author: Alice",
+        "summary: Para one",
+        "",
+        "  para two",
+        "tags:",
+        "# column-0 comment inside tags",
+        "  - seo",
+        "base_version: 1",
+        "archived: false",
+        "content:",
+        "  entry_kind: tactic",
+        "# column-0 comment inside content",
+        "  knowledge_status: draft",
+        "  evidence_level: L4",
+        "  primary_goal: acquisition",
+        "  categories:",
+        "    - programmatic_seo",
+        "  mechanism:",
+        "    - Works cleanly [R1]",
+        "  sources:",
+        "    - ref: R1",
+        "      title: Valid source",
+        "      author: Alice",
+        "      url: https://example.com/tricky",
+        "      publisher: Blog",
+        "      evidence_level: L4",
+        "      published_at: 2026-12-01",
+        "      verified_at: 2026-12-12",
+        "      data_support:",
+        "        type: qualitative_only",
+        "        origin: author_claim",
+        "        summary: Valid note",
+        "  history:",
+        "    - at: 2026-12-12",
+        "      action: NEW",
+        "      summary: Initial",
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    const leadingBlankMdPath = join(playbooksDir, "leading-blank.md");
+    writeFileSync(
+      leadingBlankMdPath,
+      "\n\n---\ntitle: Leading Blank MD\nbase_version: 1\narchived: false\n---\n\nBody text.\n",
+      "utf8",
+    );
+
+    const extraCoercionPath = join(playbooksDir, "extra-coercion.yaml");
+    writeFileSync(
+      extraCoercionPath,
+      [
+        "title: Extra Coercion Check",
+        "applies_to:",
+        "  stages: [made_up_stage]",
+        "content:",
+        "  entry_kind: tactic",
+        "  knowledge_status: draft",
+        "  evidence_level: L4",
+        "  categories: [programmatic_seo, content_social, paid_acquisition]",
+        "  related: [pb_plain_string]",
+        "  notes: 12345",
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date("2026-12-13T04:00:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      // Evolving tricky-comments.yaml must not splice indented content lines above content:.
+      const evolved = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_tricky-comments",
+          base_version: 1,
+          evolution_action: "REINFORCE",
+          change_reason: "Add extra point",
+          patch: { append_mechanism: ["Second bullet [R1]"] },
+        },
+        seq,
+      );
+      assert.equal(evolved.base_version, 2);
+      const reloaded = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_tricky-comments" },
+        seq,
+      );
+      assert.equal(reloaded.playbook.title, "Tricky Comment Card");
+      const diskText = readFileSync(trickyYamlPath, "utf8");
+      assert.ok(diskText.includes("# Top file comment"));
+      assert.ok(diskText.includes("author: Alice"));
+
+      // Archiving leading-blank.md must not create duplicate --- frontmatter blocks.
+      const archivedMd = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "archive",
+          private_playbook_id: "local_pb_leading-blank",
+          base_version: 1,
+          archived: true,
+        },
+        seq,
+      );
+      assert.equal(archivedMd.archived, true);
+      const mdDisk = readFileSync(leadingBlankMdPath, "utf8");
+      assert.equal((mdDisk.match(/^---$/gm) ?? []).length, 2, "Must have exactly one frontmatter delimiter pair");
+
+      // Audit catches omitted primary_goal, >2 categories, string related[], numeric notes, and unknown applies_to.stages.
+      const audited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      const extraIssues = audited.audit.issues.filter((i) => i.playbook_id === "local_pb_extra-coercion");
+      assert.ok(extraIssues.some((i) => i.path === "content.primary_goal"));
+      assert.ok(extraIssues.some((i) => i.path.startsWith("content.categories")));
+      assert.ok(extraIssues.some((i) => i.path.startsWith("content.related")));
+      assert.ok(extraIssues.some((i) => i.path === "content.notes"));
+      assert.ok(extraIssues.some((i) => i.path.startsWith("applies_to.stages")));
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

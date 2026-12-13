@@ -450,6 +450,11 @@ function stripInlineComment(raw: string): { text: string; hadComment: boolean } 
   let inSingle = false;
   let inDouble = false;
   let escaped = false;
+  const isQuoteStartContext = (idx: number): boolean => {
+    if (idx === 0) return true;
+    const prev = raw[idx - 1]!;
+    return /[\s\[{,:]/.test(prev);
+  };
   for (let i = 0; i < raw.length; i += 1) {
     const ch = raw[i]!;
     if (inSingle) {
@@ -472,9 +477,9 @@ function stripInlineComment(raw: string): { text: string; hadComment: boolean } 
       }
       continue;
     }
-    if (ch === "'") {
+    if (ch === "'" && isQuoteStartContext(i)) {
       inSingle = true;
-    } else if (ch === '"') {
+    } else if (ch === '"' && isQuoteStartContext(i)) {
       inDouble = true;
     } else if (ch === "#" && (i === 0 || /\s/.test(raw[i - 1]!))) {
       return { text: raw.slice(0, i).trimEnd(), hadComment: true };
@@ -719,6 +724,9 @@ function parseYamlScalarStrict(raw: string): { ok: true; value: unknown } | { ok
   if (trimmed.startsWith("'")) {
     return parseSingleQuotedScalar(trimmed);
   }
+  if (trimmed.startsWith("|") || trimmed.startsWith(">")) {
+    return { ok: false };
+  }
   return { ok: true, value: parsePlainAtom(trimmed) };
 }
 
@@ -824,6 +832,7 @@ function parseYamlBlock(
   startIdx: number,
   minIndent: number,
   state: YamlParseState,
+  scalarParentIndent?: number,
 ): { value: unknown; nextIdx: number } {
   const idx = skipIgnorableYamlLines(lines, startIdx);
   if (idx >= lines.length || lines[idx]!.indent < minIndent) {
@@ -840,27 +849,35 @@ function parseYamlBlock(
   if (splitKeyValue(first.text)) {
     return parseYamlMapping(lines, idx, first.indent, state);
   }
-  return collectPlainScalarValue(lines, idx + 1, first.indent, first.text, state);
+  const parentIndent = scalarParentIndent !== undefined ? scalarParentIndent : Math.max(-1, first.indent - 1);
+  return collectPlainScalarValue(lines, idx + 1, parentIndent, first.text, state);
 }
 
 function parseBlockScalarHeader(
   raw: string,
-): { style: "|" | ">"; chomp: "clip" | "strip" | "keep" } | null {
-  const m = /^([|>])([+-])?(?:\s+#.*)?$/.exec(raw.trim());
+): { style: "|" | ">"; chomp: "clip" | "strip" | "keep"; explicitIndent?: number } | null {
+  const m = /^([|>])(?:([1-9])([+-])?|([+-])([1-9])?)?(?:\s+#.*)?$/.exec(raw.trim());
   if (!m) return null;
   const style = m[1] as "|" | ">";
-  const chomp = m[2] === "-" ? "strip" : m[2] === "+" ? "keep" : "clip";
-  return { style, chomp };
+  const chompChar = m[3] ?? m[4] ?? "";
+  const indentDigit = m[2] ?? m[5];
+  const chomp = chompChar === "-" ? "strip" : chompChar === "+" ? "keep" : "clip";
+  return {
+    style,
+    chomp,
+    ...(indentDigit ? { explicitIndent: Number.parseInt(indentDigit, 10) } : {}),
+  };
 }
 
 function collectYamlBlockScalar(
   lines: readonly YamlLine[],
   startIdx: number,
   parentIndent: number,
-  header: { style: "|" | ">"; chomp: "clip" | "strip" | "keep" },
+  header: { style: "|" | ">"; chomp: "clip" | "strip" | "keep"; explicitIndent?: number },
 ): { value: string; nextIdx: number } {
   let idx = startIdx;
-  let blockIndent: number | null = null;
+  let blockIndent: number | null =
+    header.explicitIndent !== undefined ? parentIndent + header.explicitIndent : null;
   const collected: Array<{ blank: boolean; content: string }> = [];
   while (idx < lines.length) {
     const cur = lines[idx]!;
@@ -935,11 +952,14 @@ function parseYamlSequence(
     }
     if (!(cur.text === "-" || cur.text.startsWith("- "))) break;
 
-    const afterDash = cur.text === "-" ? "" : cur.text.slice(2).trim();
+    const dashRest = cur.text.slice(1);
+    const wsAfterDash = /^ +/.exec(dashRest)?.[0].length ?? 0;
+    const afterDash = cur.text === "-" ? "" : dashRest.slice(wsAfterDash).trim();
+    const itemIndent = seqIndent + 1 + Math.max(1, wsAfterDash);
     idx += 1;
 
     if (!afterDash || afterDash.startsWith("#")) {
-      const child = parseYamlBlock(lines, idx, seqIndent + 1, state);
+      const child = parseYamlBlock(lines, idx, seqIndent + 1, state, seqIndent);
       arr.push(child.value);
       idx = child.nextIdx;
       continue;
@@ -956,7 +976,6 @@ function parseYamlSequence(
     const kv = splitKeyValue(afterDash);
     if (kv) {
       const obj: Record<string, unknown> = {};
-      const itemIndent = seqIndent + 2;
       const restStripped = stripInlineComment(kv.rest).text.trim();
       const kvBlockHeader = kv.rest ? parseBlockScalarHeader(kv.rest) : null;
       if (kvBlockHeader) {
@@ -964,9 +983,22 @@ function parseYamlSequence(
         obj[kv.key] = collected.value;
         idx = collected.nextIdx;
       } else if (restStripped === "") {
-        const child = parseYamlBlock(lines, idx, itemIndent + 1, state);
-        obj[kv.key] = child.value;
-        idx = child.nextIdx;
+        const nextIdx = skipIgnorableYamlLines(lines, idx);
+        if (nextIdx < lines.length && lines[nextIdx]!.indent > itemIndent) {
+          const child = parseYamlBlock(lines, nextIdx, lines[nextIdx]!.indent, state, itemIndent);
+          obj[kv.key] = child.value;
+          idx = child.nextIdx;
+        } else if (
+          nextIdx < lines.length &&
+          lines[nextIdx]!.indent === itemIndent &&
+          (lines[nextIdx]!.text === "-" || lines[nextIdx]!.text.startsWith("- "))
+        ) {
+          const child = parseYamlSequence(lines, nextIdx, itemIndent, state);
+          obj[kv.key] = child.value;
+          idx = child.nextIdx;
+        } else {
+          obj[kv.key] = null;
+        }
       } else {
         const val = collectPlainScalarValue(lines, idx, itemIndent, kv.rest, state);
         obj[kv.key] = val.value;
@@ -974,8 +1006,12 @@ function parseYamlSequence(
       }
       if (state.error) break;
       const nextMeaningful = skipIgnorableYamlLines(lines, idx);
-      if (nextMeaningful < lines.length && lines[nextMeaningful]!.indent >= itemIndent) {
-        const restMap = parseYamlMapping(lines, nextMeaningful, lines[nextMeaningful]!.indent, state);
+      if (nextMeaningful < lines.length && lines[nextMeaningful]!.indent > itemIndent) {
+        state.error = `Unexpected indentation on line ${lines[nextMeaningful]!.lineNumber}.`;
+        break;
+      }
+      if (nextMeaningful < lines.length && lines[nextMeaningful]!.indent === itemIndent) {
+        const restMap = parseYamlMapping(lines, nextMeaningful, itemIndent, state);
         Object.assign(obj, restMap.value);
         idx = restMap.nextIdx;
       }
@@ -1027,7 +1063,7 @@ function parseYamlMapping(
     } else if (restStripped === "") {
       const nextIdx = skipIgnorableYamlLines(lines, idx);
       if (nextIdx < lines.length && lines[nextIdx]!.indent > mapIndent) {
-        const child = parseYamlBlock(lines, nextIdx, lines[nextIdx]!.indent, state);
+        const child = parseYamlBlock(lines, nextIdx, lines[nextIdx]!.indent, state, mapIndent);
         obj[kv.key] = child.value;
         idx = child.nextIdx;
       } else if (
@@ -1064,7 +1100,12 @@ export function parsePlaybookYamlWithError(
       }
       return { ok: false, error: "JSON root value must be an object." };
     } catch {
-      return { ok: false, error: "Invalid JSON syntax in playbook document." };
+      const strippedFlow = stripInlineComment(trimmed).text.trim();
+      const flow = parseFlowCollection(strippedFlow);
+      if (flow.ok && flow.value && typeof flow.value === "object" && !Array.isArray(flow.value)) {
+        return { ok: true, value: flow.value as Record<string, unknown> };
+      }
+      return { ok: false, error: "Invalid JSON or flow YAML mapping in playbook document." };
     }
   }
 

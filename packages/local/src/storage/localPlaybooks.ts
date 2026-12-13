@@ -192,8 +192,19 @@ function trimTrailingBlankLines(lines: readonly string[]): string[] {
 function hasIndentedOrSequenceAhead(lines: readonly string[], startIdx: number): boolean {
   for (let i = startIdx; i < lines.length; i += 1) {
     const line = lines[i]!;
-    if (line.trim() === "") continue;
+    const trimmed = line.trim();
+    if (trimmed === "" || trimmed.startsWith("#")) continue;
     return /^[ \t]+/.test(line) || /^-(?:\s+.*)?$/.test(line);
+  }
+  return false;
+}
+
+function hasIndentedContinuationAhead(lines: readonly string[], startIdx: number): boolean {
+  for (let i = startIdx; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (line.trim() === "") continue;
+    if (line.trim().startsWith("#")) return false;
+    return /^[ \t]+\S/.test(line);
   }
   return false;
 }
@@ -226,15 +237,18 @@ function extractExtraTopLevelLines(rawYaml: string): string[] {
       i += 1;
       continue;
     }
-    if (trimmed.startsWith("#")) {
+    if (line.startsWith("#")) {
       extraLines.push(line);
+      i += 1;
+      continue;
+    }
+    if (/^[ \t]+/.test(line)) {
       i += 1;
       continue;
     }
 
     const kv = /^([A-Za-z0-9_.-]+):(?:\s+(.*)|\s*)$/.exec(line);
     if (!kv) {
-      extraLines.push(line);
       i += 1;
       continue;
     }
@@ -244,7 +258,7 @@ function extractExtraTopLevelLines(rawYaml: string): string[] {
     const startIdx = i;
     i += 1;
 
-    if (/^[|>][+-]?(?:\s+#.*)?$/.test(rest)) {
+    if (/^[|>](?:[1-9][+-]?|[+-][1-9]?)?(?:\s+#.*)?$/.test(rest)) {
       while (i < lines.length) {
         const cur = lines[i]!;
         if (cur.trim() === "" || /^[ \t]+/.test(cur)) {
@@ -262,7 +276,8 @@ function extractExtraTopLevelLines(rawYaml: string): string[] {
     if (rest === "" || rest.startsWith("#")) {
       while (i < lines.length) {
         const nextLine = lines[i]!;
-        if (nextLine.trim() === "") {
+        const nextTrimmed = nextLine.trim();
+        if (nextTrimmed === "" || nextTrimmed.startsWith("#")) {
           if (hasIndentedOrSequenceAhead(lines, i + 1)) {
             i += 1;
             continue;
@@ -281,8 +296,20 @@ function extractExtraTopLevelLines(rawYaml: string): string[] {
       continue;
     }
 
-    while (i < lines.length && /^[ \t]+\S/.test(lines[i]!)) {
-      i += 1;
+    while (i < lines.length) {
+      const nextLine = lines[i]!;
+      if (nextLine.trim() === "") {
+        if (hasIndentedContinuationAhead(lines, i + 1)) {
+          i += 1;
+          continue;
+        }
+        break;
+      }
+      if (/^[ \t]+\S/.test(nextLine)) {
+        i += 1;
+        continue;
+      }
+      break;
     }
     if (!KNOWN_TOP_LEVEL_KEYS.has(key)) {
       extraLines.push(...trimTrailingBlankLines(lines.slice(startIdx, i)));
@@ -331,27 +358,23 @@ function patchYamlStatusLines(
   let sawVersion = false;
   let sawArchived = false;
   let sawUpdated = false;
-  for (const line of yamlLines) {
+  for (let i = 0; i < yamlLines.length; i += 1) {
+    const line = yamlLines[i]!;
     const kv = /^([A-Za-z0-9_.-]+):/.exec(line);
     const key = kv?.[1]?.toLowerCase();
-    if (key === "base_version") {
-      if (!sawVersion) {
+    if (key === "base_version" || key === "archived" || key === "updated_at") {
+      if (key === "base_version" && !sawVersion) {
         out.push(`base_version: ${updates.baseVersion}`);
         sawVersion = true;
-      }
-      continue;
-    }
-    if (key === "archived") {
-      if (!sawArchived) {
+      } else if (key === "archived" && !sawArchived) {
         out.push(`archived: ${updates.archived ? "true" : "false"}`);
         sawArchived = true;
-      }
-      continue;
-    }
-    if (key === "updated_at") {
-      if (!sawUpdated) {
+      } else if (key === "updated_at" && !sawUpdated) {
         out.push(`updated_at: ${JSON.stringify(updates.updatedAt)}`);
         sawUpdated = true;
+      }
+      while (i + 1 < yamlLines.length && /^[ \t]+\S/.test(yamlLines[i + 1]!)) {
+        i += 1;
       }
       continue;
     }
@@ -383,17 +406,17 @@ function patchRawStatusFields(
 ): string {
   const normalized = rawText.replace(/\r\n/g, "\n");
   if (ext === ".md") {
-    const fmMatch = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
+    const fmMatch = /^([ \t]*\n)*---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
     if (fmMatch) {
-      const patched = patchYamlStatusLines(fmMatch[1]!.split("\n"), updates);
-      const body = fmMatch[2]!;
+      const patched = patchYamlStatusLines(fmMatch[2]!.split("\n"), updates);
+      const body = fmMatch[3]!;
       const suffix = body.endsWith("\n") ? body : `${body}\n`;
       return `---\n${patched.join("\n")}\n---\n${suffix}`;
     }
-    const emptyFm = /^---[ \t]*\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
+    const emptyFm = /^([ \t]*\n)*---[ \t]*\n---[ \t]*(?:\n|$)([\s\S]*)$/.exec(normalized);
     if (emptyFm) {
       const patched = patchYamlStatusLines([], updates);
-      const body = emptyFm[1]!;
+      const body = emptyFm[2]!;
       const suffix = body.endsWith("\n") ? body : `${body}\n`;
       return `---\n${patched.join("\n")}\n---\n${suffix}`;
     }
@@ -424,28 +447,66 @@ function patchRawStatusFields(
   return `${patched.join("\n")}\n`;
 }
 
-function coerceAppliesTo(raw: Record<string, unknown>): PlaybookAppliesTo {
+function coerceAppliesTo(
+  raw: Record<string, unknown>,
+  strictNested: boolean,
+): { appliesTo: PlaybookAppliesTo; coercionIssues: PlaybookValidationIssue[] } {
+  const coercionIssues: PlaybookValidationIssue[] = [];
+  if (strictNested && raw.applies_to !== undefined && raw.applies_to !== null && !asRecord(raw.applies_to)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "applies_to",
+      message: "applies_to must be an object.",
+    });
+    return { appliesTo: {}, coercionIssues };
+  }
   const nested = asRecord(raw.applies_to);
   const src = nested ?? raw;
+  const checkIssues = strictNested && Boolean(nested);
   const out: PlaybookAppliesTo = {};
 
-  const siteTypes = strList(src, "site_types").flatMap((s) => {
-    const r = resolvePlaybookSiteType(s);
-    return r.ok ? [r.value] : [];
-  });
-  if (siteTypes.length) out.site_types = Array.from(new Set(siteTypes));
+  const collectVocab = <T extends string>(
+    field: string,
+    resolver: (s: string) => { ok: true; value: T } | { ok: false; raw: string; allowed: readonly string[] },
+    allowedFilter?: (v: T) => boolean,
+  ): T[] => {
+    const rawVal = src[field];
+    if (rawVal === undefined || rawVal === null) return [];
+    if (checkIssues && !Array.isArray(rawVal)) {
+      coercionIssues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: `applies_to.${field}`,
+        message: `applies_to.${field} must be an array of strings.`,
+      });
+    }
+    const items = strList(src, field);
+    const result: T[] = [];
+    items.forEach((s, idx) => {
+      const r = resolver(s);
+      if (r.ok && (!allowedFilter || allowedFilter(r.value))) {
+        if (!result.includes(r.value)) result.push(r.value);
+      } else if (checkIssues) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_VOCABULARY_TERM",
+          path: `applies_to.${field}[${idx}]`,
+          message: `Unknown term "${s}" in applies_to.${field}.`,
+        });
+      }
+    });
+    return result;
+  };
 
-  const stages = strList(src, "stages").flatMap((s) => {
-    const r = resolvePlaybookStage(s);
-    return r.ok && VALID_STAGES.has(r.value) ? [r.value] : [];
-  });
-  if (stages.length) out.stages = Array.from(new Set(stages));
+  const siteTypes = collectVocab("site_types", resolvePlaybookSiteType);
+  if (siteTypes.length) out.site_types = siteTypes;
 
-  const budgetTiers = strList(src, "budget_tiers").flatMap((b) => {
-    const r = resolvePlaybookBudgetTier(b);
-    return r.ok && VALID_BUDGETS.has(r.value) ? [r.value] : [];
-  });
-  if (budgetTiers.length) out.budget_tiers = Array.from(new Set(budgetTiers));
+  const stages = collectVocab("stages", resolvePlaybookStage, (v) => VALID_STAGES.has(v));
+  if (stages.length) out.stages = stages;
+
+  const budgetTiers = collectVocab("budget_tiers", resolvePlaybookBudgetTier, (v) => VALID_BUDGETS.has(v));
+  if (budgetTiers.length) out.budget_tiers = budgetTiers;
 
   const markets = strList(src, "markets");
   if (markets.length) out.markets = markets;
@@ -453,13 +514,10 @@ function coerceAppliesTo(raw: Record<string, unknown>): PlaybookAppliesTo {
   const languages = strList(src, "languages");
   if (languages.length) out.languages = languages;
 
-  const channels = strList(src, "channels").flatMap((c) => {
-    const r = resolvePlaybookChannel(c);
-    return r.ok ? [r.value] : [];
-  });
-  if (channels.length) out.channels = Array.from(new Set(channels));
+  const channels = collectVocab("channels", resolvePlaybookChannel);
+  if (channels.length) out.channels = channels;
 
-  return out;
+  return { appliesTo: out, coercionIssues };
 }
 
 function coerceStructuredContent(
@@ -523,7 +581,14 @@ function coerceStructuredContent(
 
   const rawPrimary = typeof rawContent.primary_goal === "string" ? rawContent.primary_goal : "";
   const resolvedPrimary = rawPrimary ? normalizeAarrrGoal(rawPrimary) : null;
-  if (rawContent.primary_goal !== undefined && !resolvedPrimary) {
+  if (rawContent.primary_goal === undefined || rawContent.primary_goal === null) {
+    coercionIssues.push({
+      severity: "error",
+      code: "REQUIRED_FIELD",
+      path: "content.primary_goal",
+      message: "content.primary_goal is required.",
+    });
+  } else if (!resolvedPrimary) {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_VOCABULARY_TERM",
@@ -562,7 +627,25 @@ function coerceStructuredContent(
         });
         return;
       }
-      if (norm !== primaryGoal && !secondaryGoals.includes(norm) && secondaryGoals.length < 1) {
+      if (norm === primaryGoal) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_VALUE",
+          path: `content.secondary_goals[${idx}]`,
+          message: `secondary_goals must not repeat primary_goal "${primaryGoal}".`,
+        });
+        return;
+      }
+      if (!secondaryGoals.includes(norm)) {
+        if (secondaryGoals.length >= 1) {
+          coercionIssues.push({
+            severity: "error",
+            code: "INVALID_VALUE",
+            path: `content.secondary_goals[${idx}]`,
+            message: "At most 1 secondary_goal is allowed.",
+          });
+          return;
+        }
         secondaryGoals.push(norm);
       }
     });
@@ -597,7 +680,16 @@ function coerceStructuredContent(
         });
         return;
       }
-      if (!categories.includes(norm) && categories.length < 2) {
+      if (!categories.includes(norm)) {
+        if (categories.length >= 2) {
+          coercionIssues.push({
+            severity: "error",
+            code: "INVALID_VALUE",
+            path: `content.categories[${idx}]`,
+            message: "At most 2 categories are allowed.",
+          });
+          return;
+        }
         categories.push(norm);
       }
     });
@@ -612,6 +704,14 @@ function coerceStructuredContent(
     categories.push("content_social");
   }
 
+  if (rawContent.execution !== undefined && rawContent.execution !== null && !asRecord(rawContent.execution)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.execution",
+      message: "content.execution must be an object.",
+    });
+  }
   const execObj = asRecord(rawContent.execution) ?? {};
   const steps: PlaybookContent["execution"]["steps"] = [];
   if (execObj.steps !== undefined && !Array.isArray(execObj.steps)) {
@@ -688,6 +788,30 @@ function coerceStructuredContent(
     });
   }
 
+  if (
+    rawContent.reality_check !== undefined &&
+    rawContent.reality_check !== null &&
+    !asRecord(rawContent.reality_check)
+  ) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.reality_check",
+      message: "content.reality_check must be an object.",
+    });
+  }
+  if (
+    rawContent.first_test !== undefined &&
+    rawContent.first_test !== null &&
+    !asRecord(rawContent.first_test)
+  ) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.first_test",
+      message: "content.first_test must be an object.",
+    });
+  }
   const rcObj = asRecord(rawContent.reality_check) ?? {};
   const ftObj = asRecord(rawContent.first_test) ?? {};
 
@@ -759,20 +883,74 @@ function coerceStructuredContent(
     });
   }
 
-  const claimsChecked = Array.isArray(rawContent.claims_checked)
-    ? (rawContent.claims_checked.filter((c) =>
-        Boolean(asRecord(c)),
-      ) as PlaybookContent["claims_checked"])
-    : [];
-  const conflicts = Array.isArray(rawContent.conflicts)
-    ? (rawContent.conflicts.filter((c) => Boolean(asRecord(c))) as PlaybookContent["conflicts"])
-    : [];
-  const related = Array.isArray(rawContent.related)
-    ? (rawContent.related.filter((r) => Boolean(asRecord(r))) as PlaybookContent["related"])
-    : [];
-  const history = Array.isArray(rawContent.history)
-    ? (rawContent.history.filter((h) => Boolean(asRecord(h))) as PlaybookContent["history"])
-    : [];
+  const collectObjectArray = <T>(rawField: unknown, fieldPath: string): T[] => {
+    if (rawField === undefined || rawField === null) return [];
+    if (!Array.isArray(rawField)) {
+      coercionIssues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: fieldPath,
+        message: `${fieldPath} must be an array of objects.`,
+      });
+      return [];
+    }
+    const items: T[] = [];
+    rawField.forEach((entry, idx) => {
+      if (!asRecord(entry)) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `${fieldPath}[${idx}]`,
+          message: "Each entry must be an object.",
+        });
+        return;
+      }
+      items.push(entry as T);
+    });
+    return items;
+  };
+
+  const claimsChecked = collectObjectArray<PlaybookContent["claims_checked"][number]>(
+    rawContent.claims_checked,
+    "content.claims_checked",
+  );
+  const conflicts = collectObjectArray<PlaybookContent["conflicts"][number]>(
+    rawContent.conflicts,
+    "content.conflicts",
+  );
+  const related = collectObjectArray<PlaybookContent["related"][number]>(
+    rawContent.related,
+    "content.related",
+  );
+  const history = collectObjectArray<PlaybookContent["history"][number]>(
+    rawContent.history,
+    "content.history",
+  );
+
+  if (rawContent.detection !== undefined && rawContent.detection !== null && !asRecord(rawContent.detection)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.detection",
+      message: "content.detection must be an object.",
+    });
+  }
+  if (rawContent.superseded !== undefined && rawContent.superseded !== null && !asRecord(rawContent.superseded)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.superseded",
+      message: "content.superseded must be an object.",
+    });
+  }
+  if (rawContent.notes !== undefined && rawContent.notes !== null && typeof rawContent.notes !== "string") {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.notes",
+      message: "content.notes must be a string.",
+    });
+  }
 
   const detection = asRecord(rawContent.detection) as PlaybookContent["detection"] | null;
   const superseded = asRecord(rawContent.superseded) as PlaybookContent["superseded"] | null;
@@ -986,11 +1164,11 @@ function parseLocalRecord(
     if (fm) {
       const fmRaw = fm[1]!;
       markdownBody = fm[2]!.trim();
-      extraFrontmatterLines = extractExtraTopLevelLines(fmRaw);
       if (fmRaw.trim().length > 0) {
         const parsed = parsePlaybookYamlWithError(fmRaw);
         if (parsed.ok) {
           meta = parsed.value;
+          extraFrontmatterLines = extractExtraTopLevelLines(fmRaw);
         } else {
           parseError = `Failed to parse YAML frontmatter: ${parsed.error}`;
         }
@@ -1000,11 +1178,11 @@ function parseLocalRecord(
       markdownBody = emptyFm ? emptyFm[1]!.trim() : normalized;
     }
   } else {
-    extraFrontmatterLines = extractExtraTopLevelLines(normalized);
     if (normalized.length > 0) {
       const parsed = parsePlaybookYamlWithError(normalized);
       if (parsed.ok) {
         meta = parsed.value;
+        extraFrontmatterLines = extractExtraTopLevelLines(normalized);
       } else {
         parseError = `Failed to parse YAML playbook: ${parsed.error}`;
       }
@@ -1029,15 +1207,17 @@ function parseLocalRecord(
   const baseVersion = posIntVal(meta, "base_version", 1);
   const archived = boolVal(meta, "archived", false);
   const importKey = strVal(meta, "import_key");
-  const appliesTo = coerceAppliesTo(meta);
 
   const structuredRaw = parseError ? null : asRecord(meta.content);
+  const appliesToResult = coerceAppliesTo(meta, Boolean(structuredRaw));
+  const appliesTo = appliesToResult.appliesTo;
+
   let content: PlaybookContent;
-  let coercionIssues: PlaybookValidationIssue[] = [];
+  let coercionIssues: PlaybookValidationIssue[] = [...appliesToResult.coercionIssues];
   if (structuredRaw) {
     const coerced = coerceStructuredContent(structuredRaw, updatedAt);
     content = coerced.content;
-    coercionIssues = coerced.coercionIssues;
+    coercionIssues = [...coercionIssues, ...coerced.coercionIssues];
   } else {
     content = buildDraftContentFromLooseFile(meta, markdownBody || normalized, updatedAt, fileName, title);
   }
@@ -2441,6 +2621,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           id: r.privatePlaybookId,
           title: r.title,
           summary: r.summary,
+          tags: r.tags,
           archived: r.archived,
           updatedAt: r.updatedAt,
           appliesTo: r.appliesTo,

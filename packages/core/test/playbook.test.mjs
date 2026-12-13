@@ -737,5 +737,44 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(parsePlaybookYaml('title: "unclosed string\ncontent:\n  entry_kind: tactic'), null);
     assert.equal(parsePlaybookYaml("title: Good\n\tbad_tab: true"), null);
     assert.equal(parsePlaybookYaml("title: Good\nnot a valid mapping line"), null);
+    assert.equal(parsePlaybookYaml("notes: |++\n  bad header"), null);
+
+    // Next-line wrapped plain scalars, apostrophes before inline comments, same-indent sequences
+    // inside sequence-of-mappings items, extra spaces after dash, and top-level flow mappings.
+    const extendedYaml = [
+      "title: Don't break this # inline comment",
+      "summary:",
+      "  First line on next line",
+      "  second line folded cleanly",
+      "meta: { note: Don't fail } # comment after flow mapping",
+      "checks:",
+      "  - how_to_check:",
+      "    - Open homepage",
+      "    - Submit input",
+      "    what: First run",
+      "steps:",
+      "  -  title: Step 1",
+      "     detail: Do thing",
+    ].join("\n");
+    const parsedExt = parsePlaybookYamlWithError(extendedYaml);
+    assert.equal(parsedExt.ok, true, `Expected extended YAML to parse, got: ${parsedExt.ok ? "" : parsedExt.error}`);
+    if (parsedExt.ok) {
+      assert.equal(parsedExt.value.title, "Don't break this");
+      assert.equal(parsedExt.value.summary, "First line on next line second line folded cleanly");
+      assert.deepEqual(parsedExt.value.meta, { note: "Don't fail" });
+      assert.deepEqual(parsedExt.value.checks, [
+        { how_to_check: ["Open homepage", "Submit input"], what: "First run" },
+      ]);
+      assert.deepEqual(parsedExt.value.steps, [{ title: "Step 1", detail: "Do thing" }]);
+    }
+
+    const topFlow = parsePlaybookYamlWithError("{ title: Flow Root, tags: [seo, growth] } # trailing comment");
+    assert.equal(topFlow.ok, true);
+    if (topFlow.ok) {
+      assert.deepEqual(topFlow.value, { title: "Flow Root", tags: ["seo", "growth"] });
+    }
+
+    // Over-indented sibling key inside a sequence mapping item must be rejected.
+    assert.equal(parsePlaybookYaml('items:\n  - a: "1"\n      b: 2'), null);
   });
 });
