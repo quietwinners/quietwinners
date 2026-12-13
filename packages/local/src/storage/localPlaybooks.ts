@@ -327,23 +327,27 @@ function isFlowRootYaml(normalizedNoBom: string): boolean {
   return false;
 }
 
+const DOC_START_COL0_RE = /^---(?:\s+(?:#[^\n]*)?|\s*)$/;
+const DOC_END_COL0_RE = /^\.\.\.(?:\s+(?:#[^\n]*)?|\s*)$/;
+
 function detectRootIndent(lines: readonly string[]): number {
   let idx = 0;
   while (idx < lines.length) {
-    const trimmed = lines[idx]!.trim();
+    const line = lines[idx]!;
+    const trimmed = line.trim();
     if (trimmed === "" || trimmed.startsWith("#")) {
       idx += 1;
       continue;
     }
-    if (/^---(?:\s+(?:#.*)?|\s*)$/.test(trimmed)) {
+    if (DOC_START_COL0_RE.test(line)) {
       idx += 1;
       continue;
     }
-    if (/^\.\.\.(?:\s+(?:#.*)?|\s*)$/.test(trimmed)) {
+    if (DOC_END_COL0_RE.test(line)) {
       return 0;
     }
-    const indent = countLeadingSpaces(lines[idx]!);
-    const rest = lines[idx]!.slice(indent);
+    const indent = countLeadingSpaces(line);
+    const rest = line.slice(indent);
     if (!rest.startsWith("\t") && splitYamlKeyValue(rest)) {
       return indent;
     }
@@ -422,12 +426,12 @@ function extractExtraTopLevelLines(
   const allLines = normalized.split("\n");
   let start = 0;
   while (start < allLines.length && allLines[start]!.trim() === "") start += 1;
-  if (start < allLines.length && /^---(?:\s+(?:#.*)?|\s*)$/.test(allLines[start]!.trim())) {
+  if (start < allLines.length && DOC_START_COL0_RE.test(allLines[start]!)) {
     start += 1;
   }
   let end = allLines.length;
   for (let idx = start; idx < allLines.length; idx += 1) {
-    if (/^\.\.\.(?:\s+(?:#.*)?|\s*)$/.test(allLines[idx]!.trim())) {
+    if (DOC_END_COL0_RE.test(allLines[idx]!)) {
       end = idx;
       break;
     }
@@ -442,7 +446,7 @@ function extractExtraTopLevelLines(
     const candidate = lines[lineIdx]!;
     if (isDeeperIndent(candidate, rootIndent)) return true;
     const spaces = countLeadingSpaces(candidate);
-    if (spaces === rootIndent && /^-(?:\s+.*)?$/.test(candidate.slice(rootIndent))) {
+    if (spaces === rootIndent && /^-(?:\s+[^\n]*)?$/.test(candidate.slice(rootIndent))) {
       return true;
     }
     return false;
@@ -479,7 +483,7 @@ function extractExtraTopLevelLines(
     const startIdx = i;
     i += 1;
 
-    if (/^[|>](?:[1-9][+-]?|[+-][1-9]?)?(?:\s+#.*)?$/.test(rest)) {
+    if (/^[|>](?:[1-9][+-]?|[+-][1-9]?)?(?:\s+#[^\n]*)?$/.test(rest)) {
       while (i < lines.length) {
         const cur = lines[i]!;
         if (cur.trim() === "" || isDeeperIndent(cur, rootIndent)) {
@@ -586,12 +590,14 @@ function patchYamlStatusLines(
   let sawUpdated = false;
   let minInsertIdx = 0;
   let afterDocEnd = false;
+  let sawNonHeader = false;
 
   for (let i = 0; i < yamlLines.length; i += 1) {
     const line = yamlLines[i]!;
     const trimmed = line.trim();
-    if (!afterDocEnd && /^\.\.\.(?:\s+(?:#.*)?|\s*)$/.test(trimmed)) {
+    if (!afterDocEnd && DOC_END_COL0_RE.test(line)) {
       afterDocEnd = true;
+      sawNonHeader = true;
       out.push(line);
       continue;
     }
@@ -599,10 +605,14 @@ function patchYamlStatusLines(
       out.push(line);
       continue;
     }
-    if (out.every((prev) => prev.trim() === "" || prev.trim().startsWith("#")) && /^---(?:\s+(?:#.*)?|\s*)$/.test(trimmed)) {
+    if (!sawNonHeader && DOC_START_COL0_RE.test(line)) {
       out.push(line);
       minInsertIdx = out.length;
+      sawNonHeader = true;
       continue;
+    }
+    if (trimmed !== "" && !trimmed.startsWith("#")) {
+      sawNonHeader = true;
     }
 
     const indent = countLeadingSpaces(line);
@@ -657,7 +667,7 @@ function patchYamlStatusLines(
       return kv?.key === "content";
     });
     const docEndIdx = out.findIndex(
-      (line, idx) => idx >= minInsertIdx && /^\.\.\.(?:\s+(?:#.*)?|\s*)$/.test(line.trim()),
+      (line, idx) => idx >= minInsertIdx && DOC_END_COL0_RE.test(line),
     );
     const insertAt =
       contentIdx >= 0 ? contentIdx : docEndIdx >= 0 ? docEndIdx : Math.max(minInsertIdx, out.length);
@@ -1289,6 +1299,22 @@ function coerceStructuredContent(
           }
         }
       }
+      if (obj.locator !== undefined && obj.locator !== null && typeof obj.locator !== "string") {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `${srcPath}.locator`,
+          message: "Source locator must be a string.",
+        });
+      }
+      if (obj.date_note !== undefined && obj.date_note !== null && typeof obj.date_note !== "string") {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `${srcPath}.date_note`,
+          message: "Source date_note must be a string.",
+        });
+      }
       if (obj.excerpt !== undefined && obj.excerpt !== null) {
         if (typeof obj.excerpt !== "string") {
           coercionIssues.push({
@@ -1346,6 +1372,14 @@ function coerceStructuredContent(
       }
       const svPath = `content.site_verifications[${idx}]`;
       checkUnknownKeys(obj, KNOWN_SITE_VERIFICATION_KEYS, svPath, coercionIssues);
+      if (obj.note !== undefined && obj.note !== null && typeof obj.note !== "string") {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `${svPath}.note`,
+          message: "Site verification note must be a string.",
+        });
+      }
       const dataSources = strictStrList(obj, "data_sources", `${svPath}.data_sources`, coercionIssues);
       const sanitized: Record<string, unknown> = { ...obj };
       if (obj.data_sources !== undefined && !Array.isArray(obj.data_sources)) {
@@ -1440,6 +1474,14 @@ function coerceStructuredContent(
     });
   } else if (supersededRaw) {
     checkUnknownKeys(supersededRaw, KNOWN_SUPERSEDED_KEYS, "content.superseded", coercionIssues);
+    if (supersededRaw.by !== undefined && supersededRaw.by !== null && typeof supersededRaw.by !== "string") {
+      coercionIssues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "content.superseded.by",
+        message: "content.superseded.by must be a string.",
+      });
+    }
   }
   if (rawContent.notes !== undefined && rawContent.notes !== null && typeof rawContent.notes !== "string") {
     coercionIssues.push({
@@ -1652,7 +1694,7 @@ function normalizeMarkdownBody(md: string): string {
 function extractCanonicalBodyAfterHeader(md: string): string | null {
   const norm = normalizeMarkdownBody(md);
   const match =
-    /^# [^\n]+\n\n(?:[^\n#>-][^\n]*\n\n)?> \*\*Goal \(AARRR\):\*\* [^\n]+(?:\n\n([\s\S]*))?$/.exec(
+    /^# [^\n]+\n\n(?:(?!> \*\*Goal \(AARRR\):\*\*)(?!## )[^\n]+\n\n)?> \*\*Goal \(AARRR\):\*\* [^\n]+(?:\n\n([\s\S]*))?$/.exec(
       norm,
     );
   if (!match) return null;
@@ -1733,7 +1775,7 @@ function parseLocalRecord(
     ? new Date(parsedUpdatedMs).toISOString()
     : mtimeIso;
 
-  const h1Match = /^#\s+(.+)$/m.exec(markdownBody);
+  const h1Match = /^#\s+([^\n]+)$/m.exec(markdownBody);
   const title = strVal(meta, "title") ?? h1Match?.[1]?.trim() ?? basenameId;
   const tags = normalizePrivatePlaybookTags(strList(meta, "tags"));
   const baseVersion = posIntVal(meta, "base_version", 1);
@@ -2345,6 +2387,15 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           return false;
         }
       }
+      return true;
+    }
+    if (
+      revisions.some(
+        (rev) =>
+          rev.preserved_hand_edited_body === true &&
+          normalizeMarkdownBody(rev.bodyMarkdown) === normDisk,
+      )
+    ) {
       return true;
     }
 

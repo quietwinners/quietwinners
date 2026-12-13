@@ -3539,4 +3539,352 @@ content:
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("handles indented ellipsis inside block scalars, 60k blank-line archive latency, dash-prefixed summaries, body-header archive cycles, literal U+2028 lists/H1, and numeric optional string fields", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-adversarial-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    // 1a. Loose YAML with indented "..." inside a block scalar must not corrupt on archive.
+    const looseEllipsisPath = join(playbooksDir, "loose-ellipsis.yaml");
+    writeFileSync(
+      looseEllipsisPath,
+      "title: Loose Ellipsis\nnotes: |\n  Line 1\n  ...\n  Line 2\n",
+      "utf8",
+    );
+
+    // 1b. Structured YAML with status keys & custom key placed AFTER indented "..." inside content.notes.
+    const structEllipsisPath = join(playbooksDir, "struct-ellipsis.yaml");
+    writeFileSync(
+      structEllipsisPath,
+      [
+        "private_playbook_id: local_pb_struct-ellipsis",
+        "title: Structured Ellipsis",
+        "summary: Keeps ellipsis inside notes intact",
+        "content:",
+        "  entry_kind: tactic",
+        "  knowledge_status: draft",
+        "  evidence_level: L4",
+        "  primary_goal: acquisition",
+        "  categories:",
+        "    - programmatic_seo",
+        "  mechanism:",
+        "    - Works with ellipsis in notes [R1]",
+        "  sources:",
+        "    - ref: R1",
+        "      title: Ellipsis Source",
+        "      author: Alice",
+        "      url: https://example.com/ellipsis",
+        "      publisher: Blog",
+        "      evidence_level: L4",
+        "      published_at: 2026-12-01",
+        "      verified_at: 2026-12-13",
+        "      data_support:",
+        "        type: qualitative_only",
+        "        origin: author_claim",
+        "        summary: Basis",
+        "  history:",
+        "    - at: 2026-12-13",
+        "      action: NEW",
+        "      summary: Init",
+        "  notes: |",
+        "    First line",
+        "    ...",
+        "    Second line",
+        "trailing_custom_key: preserved-after-ellipsis",
+        "my_u2028_list:",
+        `- item\u2028one`,
+        "base_version: 1",
+        "archived: false",
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    // 2. 60,000 leading blank lines archived in linear time.
+    writeFileSync(
+      join(playbooksDir, "leading-blanks-archive.yaml"),
+      `${"\n".repeat(60000)}title: Leading Blank Archive\nbase_version: 1\narchived: false\n`,
+      "utf8",
+    );
+
+    // 3a. Exported .md without .revisions/ whose frontmatter summary starts with "-30%" must not false-positive.
+    const dashSummaryFrontmatter = [
+      "private_playbook_id: local_pb_dash-summary",
+      "title: Dash Summary Card",
+      'summary: "-30% CAC with referral loop"',
+      "tags:",
+      "  - referral",
+      "base_version: 1",
+      "archived: false",
+      "content:",
+      "  entry_kind: tactic",
+      "  knowledge_status: draft",
+      "  evidence_level: L4",
+      "  primary_goal: referral",
+      "  categories:",
+      "    - product_led_virality",
+      "  mechanism:",
+      "    - Lowers CAC through referral loop [R1]",
+      "  sources:",
+      "    - ref: R1",
+      "      title: Referral Study",
+      "      author: Bob",
+      "      url: https://example.com/referral",
+      "      publisher: Blog",
+      "      evidence_level: L4",
+      "      published_at: 2026-12-01",
+      "      verified_at: 2026-12-13",
+      "      data_support:",
+      "        type: qualitative_only",
+      "        origin: author_claim",
+      "        summary: Basis",
+      "  history:",
+      "    - at: 2026-12-13",
+      "      action: NEW",
+      "      summary: Init",
+    ].join("\n");
+    const dashParsed = parsePlaybookYaml(dashSummaryFrontmatter);
+    assert.ok(dashParsed);
+    const dashBody = renderPlaybookMarkdown(
+      "Dash Summary Card",
+      "-25% CAC before Obsidian frontmatter edit",
+      dashParsed.content,
+    );
+    writeFileSync(
+      join(playbooksDir, "dash-summary.md"),
+      `---\n${dashSummaryFrontmatter}\n---\n\n${dashBody}`,
+      "utf8",
+    );
+
+    // 4. Loose .md with literal U+2028 inside H1 heading must keep the full title.
+    writeFileSync(
+      join(playbooksDir, "u2028-h1.md"),
+      `# Heading\u2028Part2\n\nLoose note body.\n`,
+      "utf8",
+    );
+
+    // 5. Optional string fields given unquoted numeric values must surface INVALID_TYPE and block evolve.
+    writeFileSync(
+      join(playbooksDir, "numeric-optionals.yaml"),
+      [
+        "private_playbook_id: local_pb_numeric-optionals",
+        "title: Numeric Optionals",
+        "summary: Tests optional string type checks",
+        "base_version: 1",
+        "archived: false",
+        "content:",
+        "  entry_kind: tactic",
+        "  knowledge_status: superseded",
+        "  evidence_level: L4",
+        "  primary_goal: acquisition",
+        "  categories:",
+        "    - programmatic_seo",
+        "  mechanism:",
+        "    - Works [R1]",
+        "  sources:",
+        "    - ref: R1",
+        "      title: Numeric Source",
+        "      author: Eve",
+        "      url: https://example.com/numeric",
+        "      locator: 42",
+        "      publisher: Blog",
+        "      evidence_level: L4",
+        "      published_at: 2026-12-01",
+        "      date_note: 2026",
+        "      verified_at: 2026-12-13",
+        "      data_support:",
+        "        type: qualitative_only",
+        "        origin: author_claim",
+        "        summary: Basis",
+        "  site_verifications:",
+        "    - host: example.com",
+        "      verified_at: 2026-12-13",
+        "      data_sources:",
+        "        - graph_traffic",
+        "      observed_summary: Confirmed",
+        "      alignment: supports",
+        "      note: 999",
+        "  superseded:",
+        "    at: 2026-12-13",
+        "    by: 12345",
+        "    reason: Retired",
+        "  history:",
+        "    - at: 2026-12-13",
+        "      action: NEW",
+        "      summary: Init",
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date("2026-12-13T06:00:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      // 1a. Loose ellipsis archive stays parseable.
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: "local_pb_loose-ellipsis", base_version: 1, archived: true },
+        seq,
+      );
+      const looseReloaded = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_loose-ellipsis" },
+        seq,
+      );
+      assert.equal(looseReloaded.playbook.archived, true);
+      assert.equal(looseReloaded.playbook.title, "Loose Ellipsis");
+
+      // 1b. Structured ellipsis archive updates status in-place (no duplicate base_version) and evolve keeps trailing custom keys + U+2028 list.
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: "local_pb_struct-ellipsis", base_version: 1, archived: true },
+        seq,
+      );
+      const structDiskArchived = readFileSync(structEllipsisPath, "utf8");
+      assert.equal((structDiskArchived.match(/^base_version:/gm) ?? []).length, 1);
+      const structArchivedRead = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_struct-ellipsis" },
+        seq,
+      );
+      assert.equal(structArchivedRead.playbook.archived, true);
+      assert.equal(structArchivedRead.playbook.base_version, 2);
+
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: "local_pb_struct-ellipsis", base_version: 2, archived: false },
+        seq,
+      );
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_struct-ellipsis",
+          base_version: 3,
+          evolution_action: "REINFORCE",
+          change_reason: "Verify trailing custom key and U+2028 custom list survive",
+          patch: { append_mechanism: ["Confirmed [R1]"] },
+        },
+        seq,
+      );
+      const structDiskEvolved = readFileSync(structEllipsisPath, "utf8");
+      assert.ok(structDiskEvolved.includes("trailing_custom_key: preserved-after-ellipsis"));
+      assert.ok(structDiskEvolved.includes(`- item\u2028one`));
+
+      // 2. Archiving 60,000 leading blank lines stays linear time (< 1s).
+      const archiveStart = Date.now();
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: "local_pb_leading-blanks-archive", base_version: 1, archived: true },
+        seq,
+      );
+      const archiveElapsed = Date.now() - archiveStart;
+      assert.ok(archiveElapsed < 1000, `Expected linear-time archive on 60k blanks, took ${archiveElapsed}ms`);
+
+      // 3a. Dash-prefixed summary without .revisions/ has zero conflict and evolves cleanly.
+      const auditDash = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.deepEqual(
+        auditDash.audit.issues.filter((i) => i.playbook_id === "local_pb_dash-summary"),
+        [],
+      );
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_dash-summary",
+          base_version: 1,
+          evolution_action: "REINFORCE",
+          change_reason: "Evolve dash-summary card cleanly",
+          patch: { append_mechanism: ["Confirmed referral lift [R1]"] },
+        },
+        seq,
+      );
+
+      // 3b. Hand-editing ONLY the Markdown body summary line on a store-written .md must NOT be silenced by archive -> unarchive.
+      const dashMdPath = join(playbooksDir, "dash-summary.md");
+      const currentDashMd = readFileSync(dashMdPath, "utf8");
+      const splitIdx = currentDashMd.indexOf("\n---\n", 4);
+      const mutatedDashBody = currentDashMd
+        .slice(splitIdx + 5)
+        .replace("-30% CAC with referral loop", "Hand-edited summary directly in Markdown body");
+      writeFileSync(dashMdPath, `${currentDashMd.slice(0, splitIdx + 5)}${mutatedDashBody}`, "utf8");
+
+      const beforeCycleAudit = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.ok(
+        beforeCycleAudit.audit.issues.some(
+          (i) => i.playbook_id === "local_pb_dash-summary" && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
+        ),
+      );
+      const arch1 = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: "local_pb_dash-summary", base_version: 2, archived: true },
+        seq,
+      );
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: "local_pb_dash-summary", base_version: arch1.base_version, archived: false },
+        seq,
+      );
+      const afterCycleAudit = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.ok(
+        afterCycleAudit.audit.issues.some(
+          (i) => i.playbook_id === "local_pb_dash-summary" && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
+        ),
+        "Archive + unarchive must not silence Markdown body header/summary hand edits",
+      );
+
+      // 4. Loose .md H1 keeps full text across literal U+2028.
+      const h1Detail = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_u2028-h1" },
+        seq,
+      );
+      assert.equal(h1Detail.playbook.title, "Heading\u2028Part2");
+
+      // 5. Numeric optional string fields surface INVALID_TYPE in audit and block evolve.
+      const numericIssues = afterCycleAudit.audit.issues.filter(
+        (i) => i.playbook_id === "local_pb_numeric-optionals",
+      );
+      assert.ok(numericIssues.some((i) => i.path === "content.sources[0].locator" && i.code === "INVALID_TYPE"));
+      assert.ok(numericIssues.some((i) => i.path === "content.sources[0].date_note" && i.code === "INVALID_TYPE"));
+      assert.ok(
+        numericIssues.some((i) => i.path === "content.site_verifications[0].note" && i.code === "INVALID_TYPE"),
+      );
+      assert.ok(numericIssues.some((i) => i.path === "content.superseded.by" && i.code === "INVALID_TYPE"));
+
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_numeric-optionals",
+          base_version: 1,
+          evolution_action: "REFINE",
+          change_reason: "Must block silent deletion of numeric optional fields",
+          patch: { append_mechanism: ["More [R1]"] },
+        },
+        "PLAYBOOK_VALIDATION_FAILED",
+        seq,
+      );
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

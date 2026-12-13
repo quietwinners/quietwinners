@@ -814,8 +814,8 @@ describe("@quietwinners/core/playbook engine", () => {
       );
     }
 
-    // Raw YAML containing literal unescaped U+2028/U+2029 must also parse cleanly.
-    const rawWithSep = `title: "Raw${ls}Title"\nnotes: Raw${ps}Value\n`;
+    // Raw YAML containing literal unescaped U+2028/U+2029 (including in block scalar comments) must parse cleanly.
+    const rawWithSep = `title: "Raw${ls}Title"\nnotes: | # comment${ls}sep\n  Raw${ps}Value\n`;
     const parsedRawSep = parsePlaybookYamlWithError(rawWithSep);
     assert.equal(parsedRawSep.ok, true);
     if (parsedRawSep.ok) {

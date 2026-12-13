@@ -960,7 +960,7 @@ function parseYamlBlock(
 function parseBlockScalarHeader(
   raw: string,
 ): { style: "|" | ">"; chomp: "clip" | "strip" | "keep"; explicitIndent?: number } | null {
-  const m = /^([|>])(?:([1-9])([+-])?|([+-])([1-9])?)?(?:\s+#.*)?$/.exec(raw.trim());
+  const m = /^([|>])(?:([1-9])([+-])?|([+-])([1-9])?)?(?:\s+#[^\n]*)?$/.exec(raw.trim());
   if (!m) return null;
   const style = m[1] as "|" | ">";
   const chompChar = m[3] ?? m[4] ?? "";
