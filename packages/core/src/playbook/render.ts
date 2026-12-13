@@ -826,15 +826,7 @@ export function splitYamlKeyValue(text: string): { key: string; rest: string } |
     if (ch === "#" && i > 0 && /[ \t]/.test(text[i - 1]!)) {
       return null;
     }
-    if (
-      ch === "[" ||
-      ch === "]" ||
-      ch === "{" ||
-      ch === "}" ||
-      ch === "," ||
-      ch === "\n" ||
-      ch === "\r"
-    ) {
+    if (ch === "\n" || ch === "\r") {
       return null;
     }
     if (ch === ":") {

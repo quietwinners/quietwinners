@@ -693,7 +693,8 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.append_related` | array of object | no |  | New related playbook links (id and why) to append. |
 | `patch.set_detection` | object or null | no |  | Optional replacement `detection` object, or null to clear it. |
 | `patch.set_superseded` | object or null | no |  | Optional tombstone object (at, by, reason); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`. |
-| `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear notes. Setting this field on `evolve` also resolves hand-edited Markdown body conflicts on local files after preserving or migrating custom edits. |
+| `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear notes. Does not bypass hand-edited Markdown body conflict checks on local files. |
+| `reconcile_markdown_sha256` | string | no | pattern `^[0-9a-fA-F]{64}$` | Optional 64-character SHA-256 hex digest of the current local Markdown body, passed on `evolve` only after reading `body_markdown` and confirming with the user to resolve a hand-edited Markdown body conflict. |
 | `allow_duplicate` | boolean | no | default false | Set true during `create` or `fork` to intentionally save a distinct tactic that shares a source URL or similar title with an existing playbook. Defaults to false. |
 | `archived` | boolean | no |  | Set true to soft-archive or false to restore a private playbook when `action` is `archive` or `evolve`. Soft-archived playbooks never hard-delete and remain restorable. |
 | `rollback_to_version` | integer | no | min 1 | Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`. |

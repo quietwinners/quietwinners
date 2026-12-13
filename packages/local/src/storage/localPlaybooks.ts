@@ -77,7 +77,8 @@ const VALID_SOURCES = new Set<PrivatePlaybookSource>([
   "local_file",
 ]);
 const MAX_FILE_BYTES = 256 * 1024;
-const MAX_REVISION_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_REVISION_FILE_BYTES = 8 * 1024 * 1024;
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
 const EXT_PRIORITY = [".yaml", ".yml", ".md"] as const;
 const REVISIONS_DIR_NAME = ".revisions";
@@ -213,7 +214,16 @@ function strList(obj: Record<string, unknown>, key: string): string[] {
       .filter(Boolean);
   }
   if (typeof v === "string" && v.trim()) return [v.trim()];
+  if (typeof v === "number" && Number.isInteger(v)) return [String(v)];
   return [];
+}
+
+function codePointLength(text: string): number {
+  return Array.from(text).length;
+}
+
+function sha256Hex(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
 }
 
 function boolVal(obj: Record<string, unknown>, key: string, fallback = false): boolean {
@@ -786,6 +796,19 @@ function strictStrList(
 ): string[] {
   const v = obj[key];
   if (v === undefined || v === null) return [];
+  if (typeof v === "string") {
+    const trimmed = v.trim();
+    if (!trimmed) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_VALUE",
+        path,
+        message: `${path} must not be empty.`,
+      });
+      return [];
+    }
+    return [trimmed];
+  }
   if (!Array.isArray(v)) {
     issues.push({
       severity: "error",
@@ -793,7 +816,7 @@ function strictStrList(
       path,
       message: `${path} must be an array of strings.`,
     });
-    return typeof v === "string" && v.trim() ? [v.trim()] : [];
+    return [];
   }
   const out: string[] = [];
   v.forEach((item, idx) => {
@@ -1323,7 +1346,7 @@ function coerceStructuredContent(
             path: `${srcPath}.excerpt`,
             message: "Source excerpt must be a string.",
           });
-        } else if (obj.excerpt.trim().length > 400) {
+        } else if (codePointLength(obj.excerpt.trim()) > 400) {
           coercionIssues.push({
             severity: "error",
             code: "INVALID_VALUE",
@@ -1333,10 +1356,21 @@ function coerceStructuredContent(
           });
         }
       }
-      strictStrList(obj, "caveats", `${srcPath}.caveats`, coercionIssues);
-      strictStrList(obj, "source_skepticism", `${srcPath}.source_skepticism`, coercionIssues);
+      const caveats = strictStrList(obj, "caveats", `${srcPath}.caveats`, coercionIssues);
+      const skepticism = strictStrList(
+        obj,
+        "source_skepticism",
+        `${srcPath}.source_skepticism`,
+        coercionIssues,
+      );
 
       const sanitized: Record<string, unknown> = { ...obj };
+      if (obj.caveats !== undefined && !Array.isArray(obj.caveats)) {
+        sanitized.caveats = caveats;
+      }
+      if (obj.source_skepticism !== undefined && !Array.isArray(obj.source_skepticism)) {
+        sanitized.source_skepticism = skepticism;
+      }
       if (obj.url !== undefined && obj.url !== null && typeof obj.url !== "string") {
         coercionIssues.push({
           severity: "error",
@@ -1430,8 +1464,14 @@ function coerceStructuredContent(
     "content.claims_checked",
     KNOWN_CLAIM_CHECK_KEYS,
     (obj, itemPath) => {
-      strictStrList(obj, "evidence_summary", `${itemPath}.evidence_summary`, coercionIssues);
-      strictStrList(obj, "counter_evidence", `${itemPath}.counter_evidence`, coercionIssues);
+      const ev = strictStrList(obj, "evidence_summary", `${itemPath}.evidence_summary`, coercionIssues);
+      const counter = strictStrList(obj, "counter_evidence", `${itemPath}.counter_evidence`, coercionIssues);
+      if (obj.evidence_summary !== undefined && !Array.isArray(obj.evidence_summary)) {
+        obj.evidence_summary = ev;
+      }
+      if (obj.counter_evidence !== undefined && !Array.isArray(obj.counter_evidence)) {
+        obj.counter_evidence = counter;
+      }
     },
   );
   const conflicts = collectObjectArray<PlaybookContent["conflicts"][number]>(
@@ -1451,6 +1491,7 @@ function coerceStructuredContent(
   );
 
   const detectionRaw = asRecord(rawContent.detection);
+  let detectionNormalized: Record<string, unknown> | null = null;
   if (rawContent.detection !== undefined && rawContent.detection !== null && !detectionRaw) {
     coercionIssues.push({
       severity: "error",
@@ -1460,9 +1501,19 @@ function coerceStructuredContent(
     });
   } else if (detectionRaw) {
     checkUnknownKeys(detectionRaw, KNOWN_DETECTION_KEYS, "content.detection", coercionIssues);
-    strictStrList(detectionRaw, "signals", "content.detection.signals", coercionIssues);
-    strictStrList(detectionRaw, "false_positives", "content.detection.false_positives", coercionIssues);
-    strictStrList(detectionRaw, "false_negatives", "content.detection.false_negatives", coercionIssues);
+    const signals = strictStrList(detectionRaw, "signals", "content.detection.signals", coercionIssues);
+    const fp = strictStrList(detectionRaw, "false_positives", "content.detection.false_positives", coercionIssues);
+    const fn = strictStrList(detectionRaw, "false_negatives", "content.detection.false_negatives", coercionIssues);
+    detectionNormalized = {
+      ...detectionRaw,
+      ...(detectionRaw.signals !== undefined && !Array.isArray(detectionRaw.signals) ? { signals } : {}),
+      ...(detectionRaw.false_positives !== undefined && !Array.isArray(detectionRaw.false_positives)
+        ? { false_positives: fp }
+        : {}),
+      ...(detectionRaw.false_negatives !== undefined && !Array.isArray(detectionRaw.false_negatives)
+        ? { false_negatives: fn }
+        : {}),
+    };
   }
   const supersededRaw = asRecord(rawContent.superseded);
   if (rawContent.superseded !== undefined && rawContent.superseded !== null && !supersededRaw) {
@@ -1492,7 +1543,7 @@ function coerceStructuredContent(
     });
   }
 
-  const detection = detectionRaw as PlaybookContent["detection"] | null;
+  const detection = detectionNormalized as PlaybookContent["detection"] | null;
   const superseded = supersededRaw as PlaybookContent["superseded"] | null;
   const notes = typeof rawContent.notes === "string" && rawContent.notes.trim() ? rawContent.notes.trim() : undefined;
 
@@ -1701,6 +1752,11 @@ function extractCanonicalBodyAfterHeader(md: string): string | null {
   return (match[1] ?? "").trim();
 }
 
+function buildHandEditedMarkdownConflictMessage(diskMarkdownBody: string): string {
+  const diskSha = sha256Hex(normalizeMarkdownBody(diskMarkdownBody));
+  return `The Markdown body on disk was hand-edited (sha256: ${diskSha}) and differs from the structured YAML frontmatter. Read body_markdown via get_my_playbooks, fold or migrate your edits, confirm with the user, and retry evolve with reconcile_markdown_sha256 set to ${diskSha}.`;
+}
+
 function deriveLocalPrivateId(meta: Record<string, unknown>, basenameId: string): string | null {
   const fromMeta = strVal(meta, "private_playbook_id");
   if (fromMeta && isSafeLocalPrivatePlaybookId(fromMeta)) {
@@ -1807,7 +1863,7 @@ function parseLocalRecord(
         });
       } else {
         const foldedTitle = meta.title.replace(/[\r\n]+/g, " ").trim();
-        if (!foldedTitle || foldedTitle.length > 160) {
+        if (!foldedTitle || codePointLength(foldedTitle) > 160) {
           coercionIssues.push({
             severity: "error",
             code: "INVALID_VALUE",
@@ -1827,7 +1883,7 @@ function parseLocalRecord(
         });
       } else {
         const foldedSummary = meta.summary.replace(/[\r\n]+/g, " ").trim();
-        if (foldedSummary.length > 400) {
+        if (codePointLength(foldedSummary) > 400) {
           coercionIssues.push({
             severity: "error",
             code: "INVALID_VALUE",
@@ -1839,35 +1895,46 @@ function parseLocalRecord(
       }
     }
     if (meta.tags !== undefined && meta.tags !== null) {
-      if (!Array.isArray(meta.tags)) {
+      const rawTagItems = Array.isArray(meta.tags)
+        ? meta.tags
+        : typeof meta.tags === "string" || (typeof meta.tags === "number" && Number.isInteger(meta.tags))
+          ? [meta.tags]
+          : null;
+      if (!rawTagItems) {
         coercionIssues.push({
           severity: "error",
           code: "INVALID_TYPE",
           path: "tags",
-          message: "tags must be an array of strings.",
+          message: "tags must be a string or an array of strings.",
         });
       } else {
-        if (meta.tags.length > MAX_PRIVATE_PLAYBOOK_TAGS) {
+        if (rawTagItems.length > MAX_PRIVATE_PLAYBOOK_TAGS) {
           coercionIssues.push({
             severity: "error",
             code: "INVALID_VALUE",
             path: "tags",
-            message: `At most ${MAX_PRIVATE_PLAYBOOK_TAGS} tags are allowed (found ${meta.tags.length}); remove excess tags manually before evolving so tags are not silently dropped.`,
+            message: `At most ${MAX_PRIVATE_PLAYBOOK_TAGS} tags are allowed (found ${rawTagItems.length}); remove excess tags manually before evolving so tags are not silently dropped.`,
           });
         }
         const seenTagKeys = new Set<string>();
-        meta.tags.forEach((rawTag, idx) => {
-          if (typeof rawTag !== "string") {
+        rawTagItems.forEach((rawTag, idx) => {
+          const coercedTag =
+            typeof rawTag === "string"
+              ? rawTag
+              : typeof rawTag === "number" && Number.isInteger(rawTag)
+                ? String(rawTag)
+                : null;
+          if (coercedTag === null) {
             coercionIssues.push({
               severity: "error",
               code: "INVALID_TYPE",
               path: `tags[${idx}]`,
-              message: "Each tag must be a string.",
+              message: "Each tag must be a string or integer.",
             });
             return;
           }
-          const cleaned = rawTag.replace(/[\r\n]+/g, " ").trim();
-          if (!cleaned || cleaned.length > 64) {
+          const cleaned = coercedTag.replace(/[\r\n]+/g, " ").trim();
+          if (!cleaned || codePointLength(cleaned) > 64) {
             coercionIssues.push({
               severity: "error",
               code: "INVALID_VALUE",
@@ -2224,21 +2291,36 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     return revPath;
   }
 
-  private readRevisions(rootReal: string, privatePlaybookId: string): LocalStoredRevision[] {
-    if (!isSafeLocalPrivatePlaybookId(privatePlaybookId)) return [];
+  private readRevisionStore(
+    rootReal: string,
+    privatePlaybookId: string,
+  ): { lastStoreBodySha256: string | null; revisions: LocalStoredRevision[] } {
+    if (!isSafeLocalPrivatePlaybookId(privatePlaybookId)) {
+      return { lastStoreBodySha256: null, revisions: [] };
+    }
     const revDir = this.resolveRevisionsDir(rootReal, false);
-    if (!revDir) return [];
+    if (!revDir) return { lastStoreBodySha256: null, revisions: [] };
     const revPath = join(revDir, `${privatePlaybookId}.json`);
     try {
       const lstat = lstatSync(revPath);
       if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > MAX_REVISION_FILE_BYTES) {
-        return [];
+        return { lastStoreBodySha256: null, revisions: [] };
       }
       const real = realpathSync(revPath);
-      if (!isInsideRoot(revDir, real)) return [];
-      const parsed = JSON.parse(readFileSync(real, "utf8")) as { revisions?: unknown };
-      if (!Array.isArray(parsed.revisions)) return [];
-      return parsed.revisions
+      if (!isInsideRoot(revDir, real)) return { lastStoreBodySha256: null, revisions: [] };
+      const parsed = JSON.parse(readFileSync(real, "utf8")) as {
+        last_store_body_sha256?: unknown;
+        revisions?: unknown;
+      };
+      const lastStoreBodySha256 =
+        typeof parsed.last_store_body_sha256 === "string" &&
+        SHA256_HEX_RE.test(parsed.last_store_body_sha256)
+          ? parsed.last_store_body_sha256.toLowerCase()
+          : null;
+      if (!Array.isArray(parsed.revisions)) {
+        return { lastStoreBodySha256, revisions: [] };
+      }
+      const revisions = parsed.revisions
         .filter(isValidRevision)
         .map((rev) => ({
           ...rev,
@@ -2246,21 +2328,31 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         }))
         .sort((a, b) => a.version - b.version)
         .slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
+      return { lastStoreBodySha256, revisions };
     } catch {
-      return [];
+      return { lastStoreBodySha256: null, revisions: [] };
     }
+  }
+
+  private readRevisions(rootReal: string, privatePlaybookId: string): LocalStoredRevision[] {
+    return this.readRevisionStore(rootReal, privatePlaybookId).revisions;
   }
 
   private writeRevisions(
     rootReal: string,
     privatePlaybookId: string,
     revisions: readonly LocalStoredRevision[],
+    lastStoreBodySha256: string | null,
   ): void {
     const revPath = this.prepareRevisionsWritePath(rootReal, privatePlaybookId);
     const trimmed = [...revisions]
       .sort((a, b) => a.version - b.version)
       .slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
-    atomicWriteFile(revPath, `${JSON.stringify({ revisions: trimmed }, null, 2)}\n`);
+    const payload = {
+      ...(lastStoreBodySha256 ? { last_store_body_sha256: lastStoreBodySha256 } : {}),
+      revisions: trimmed,
+    };
+    atomicWriteFile(revPath, `${JSON.stringify(payload, null, 2)}\n`);
   }
 
   private loadAllRecords(): ParsedLocalRecord[] {
@@ -2374,7 +2466,14 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       return false;
     }
 
-    const revisions = this.readRevisions(rootReal, record.privatePlaybookId);
+    const { lastStoreBodySha256, revisions } = this.readRevisionStore(
+      rootReal,
+      record.privatePlaybookId,
+    );
+    if (lastStoreBodySha256 !== null) {
+      return sha256Hex(normDisk) !== lastStoreBodySha256;
+    }
+
     const storeWrittenRevs = revisions.filter(
       (rev) =>
         rev.source !== "local_file" &&
@@ -2389,13 +2488,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       }
       return true;
     }
-    if (
-      revisions.some(
-        (rev) =>
-          rev.preserved_hand_edited_body === true &&
-          normalizeMarkdownBody(rev.bodyMarkdown) === normDisk,
-      )
-    ) {
+    if (revisions.some((rev) => rev.preserved_hand_edited_body === true)) {
       return true;
     }
 
@@ -2764,7 +2857,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       createdAt: input.nowIso,
       raw_text: serialized,
     };
-    this.writeRevisions(rootReal, privatePlaybookId, [rev1]);
+    this.writeRevisions(
+      rootReal,
+      privatePlaybookId,
+      [rev1],
+      sha256Hex(normalizeMarkdownBody(finalBodyMarkdown)),
+    );
 
     const meta = extractPlaybookContentMeta(normalizedContent);
     const detail: StoredPrivatePlaybookDetail = {
@@ -2851,20 +2949,23 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         issues: record.coercionIssues,
       };
     }
-    if (this.hasHandEditedMarkdownBody(rootReal, record) && input.patch.set_notes === undefined) {
-      return {
-        ok: false,
-        code: "PLAYBOOK_VALIDATION_FAILED",
-        issues: [
-          {
-            severity: "error",
-            code: "HAND_EDITED_MARKDOWN_CONFLICT",
-            path: record.fileName,
-            message:
-              "The Markdown body on disk was hand-edited and differs from the structured YAML frontmatter. Read body_markdown via get_my_playbooks, preserve your edits in patch.set_notes (or migrate them into structured patch fields and set patch.set_notes to null), and retry evolve.",
-          },
-        ],
-      };
+    if (this.hasHandEditedMarkdownBody(rootReal, record)) {
+      const diskSha = sha256Hex(normalizeMarkdownBody(record.diskMarkdownBody));
+      const ackSha = input.reconcileMarkdownSha256?.trim().toLowerCase();
+      if (ackSha !== diskSha) {
+        return {
+          ok: false,
+          code: "PLAYBOOK_VALIDATION_FAILED",
+          issues: [
+            {
+              severity: "error",
+              code: "HAND_EDITED_MARKDOWN_CONFLICT",
+              path: record.fileName,
+              message: buildHandEditedMarkdownConflictMessage(record.diskMarkdownBody),
+            },
+          ],
+        };
+      }
     }
     const nextArchived = input.archived !== undefined ? input.archived : record.archived;
 
@@ -2949,7 +3050,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       createdAt: input.nowIso,
       raw_text: serialized,
     };
-    this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev]);
+    this.writeRevisions(
+      rootReal,
+      record.privatePlaybookId,
+      [...revisions, newRev],
+      sha256Hex(normalizeMarkdownBody(nextBodyMarkdown)),
+    );
 
     const meta = extractPlaybookContentMeta(normalizedContent);
     return {
@@ -3009,6 +3115,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       };
     }
 
+    const existingRevStore = this.readRevisionStore(rootReal, record.privatePlaybookId);
     const revisions = this.snapshotCurrentDiskRevision(rootReal, record);
 
     if (input.rollbackToVersion !== undefined) {
@@ -3119,7 +3226,14 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         ...(restoredLoose ? { is_loose_markdown: true } : {}),
         ...(restoredHandEdited ? { preserved_hand_edited_body: true } : {}),
       };
-      this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev]);
+      const rollbackStoreSha =
+        !restoredHandEdited &&
+        !restoredLoose &&
+        (!hasRawSnapshot ||
+          (targetRev.source !== "local_file" && !targetRev.preserved_hand_edited_body))
+          ? sha256Hex(normalizeMarkdownBody(bodyMd))
+          : existingRevStore.lastStoreBodySha256;
+      this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev], rollbackStoreSha);
 
       const check = validatePlaybookContent(restoredContent, {
         title: restoredTitle,
@@ -3219,8 +3333,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
               severity: "error",
               code: "HAND_EDITED_MARKDOWN_CONFLICT",
               path: record.fileName,
-              message:
-                "The Markdown body on disk was hand-edited and differs from the structured YAML frontmatter. Read body_markdown via get_my_playbooks, preserve your edits in patch.set_notes (or migrate them into structured patch fields and set patch.set_notes to null), and retry evolve.",
+              message: buildHandEditedMarkdownConflictMessage(record.diskMarkdownBody),
             },
           ],
         };
@@ -3322,7 +3435,10 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       ...(isArchiveOnly && record.isLooseMarkdown ? { is_loose_markdown: true } : {}),
       ...(isArchiveOnly && wasHandEdited ? { preserved_hand_edited_body: true } : {}),
     };
-    this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev]);
+    const nextStoreSha = isArchiveOnly
+      ? existingRevStore.lastStoreBodySha256
+      : sha256Hex(normalizeMarkdownBody(nextBodyMarkdown));
+    this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev], nextStoreSha);
 
     const meta = extractPlaybookContentMeta(finalContent);
     return {
@@ -3390,8 +3506,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
             playbook_id: r.privatePlaybookId,
             code: "HAND_EDITED_MARKDOWN_CONFLICT",
             path: r.fileName,
-            message:
-              "The Markdown body on disk was hand-edited and differs from the structured YAML frontmatter. Read body_markdown via get_my_playbooks, preserve your edits in patch.set_notes (or migrate them into structured patch fields and set patch.set_notes to null), and retry evolve.",
+            message: buildHandEditedMarkdownConflictMessage(r.diskMarkdownBody),
           });
         }
       }

@@ -3572,6 +3572,23 @@ async function handleSaveMyPlaybook(
   const action = resolveSavePlaybookAction(args);
   const nowIso = ports.clock.now().toISOString();
 
+  if (args.reconcile_markdown_sha256 !== undefined) {
+    if (action !== "evolve") {
+      problems.push({
+        path: "reconcile_markdown_sha256",
+        problem: "only supported when action is evolve",
+      });
+    } else if (
+      typeof args.reconcile_markdown_sha256 !== "string" ||
+      !/^[0-9a-fA-F]{64}$/.test(args.reconcile_markdown_sha256.trim())
+    ) {
+      problems.push({
+        path: "reconcile_markdown_sha256",
+        problem: "must be a 64-character SHA-256 hex digest",
+      });
+    }
+  }
+
   // ---- Action: fork ----
   if (action === "fork") {
     const sourceId = typeof args.source_playbook_id === "string" ? args.source_playbook_id.trim() : "";
@@ -3942,6 +3959,10 @@ async function handleSaveMyPlaybook(
           ...(typeof args.summary === "string" ? { summary: args.summary.trim() } : {}),
           ...(args.applies_to !== undefined ? { appliesTo: asPlaybookAppliesTo(args.applies_to) } : {}),
           ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
+          ...(typeof args.reconcile_markdown_sha256 === "string" &&
+          args.reconcile_markdown_sha256.trim()
+            ? { reconcileMarkdownSha256: args.reconcile_markdown_sha256.trim().toLowerCase() }
+            : {}),
           source: "ai_via_mcp",
           nowIso,
         });
@@ -3984,6 +4005,10 @@ async function handleSaveMyPlaybook(
       ...(typeof args.summary === "string" ? { summary: args.summary.trim() } : {}),
       ...(args.applies_to !== undefined ? { appliesTo: asPlaybookAppliesTo(args.applies_to) } : {}),
       ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
+      ...(typeof args.reconcile_markdown_sha256 === "string" &&
+      args.reconcile_markdown_sha256.trim()
+        ? { reconcileMarkdownSha256: args.reconcile_markdown_sha256.trim().toLowerCase() }
+        : {}),
       source: "ai_via_mcp",
       nowIso,
     });

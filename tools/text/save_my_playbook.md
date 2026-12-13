@@ -256,7 +256,11 @@ Optional tombstone object (at, by, reason); auto-filled from `change_reason` whe
 
 ### patch.set_notes
 
-Optional replacement `notes` string, or null to clear notes. Setting this field on `evolve` also resolves hand-edited Markdown body conflicts on local files after preserving or migrating custom edits.
+Optional replacement `notes` string, or null to clear notes. Does not bypass hand-edited Markdown body conflict checks on local files.
+
+### reconcile_markdown_sha256
+
+Optional 64-character SHA-256 hex digest of the current local Markdown body, passed on `evolve` only after reading `body_markdown` and confirming with the user to resolve a hand-edited Markdown body conflict.
 
 ### allow_duplicate
 

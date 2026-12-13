@@ -107,13 +107,18 @@ export function utf8ByteLength(text: string): number {
   return UTF8_ENCODER.encode(text).byteLength;
 }
 
+function sliceByCodePoints(text: string, maxCodePoints: number): string {
+  const cps = Array.from(text);
+  return cps.length <= maxCodePoints ? text : cps.slice(0, maxCodePoints).join("");
+}
+
 /** Normalizes, trims, and deduplicates private playbook tags (case-insensitive deduplication). */
 export function normalizePrivatePlaybookTags(tags?: readonly string[] | null): string[] {
   if (!Array.isArray(tags)) return [];
   const seen = new Set<string>();
   const out: string[] = [];
   for (const raw of tags) {
-    const cleaned = String(raw).replace(/[\r\n]+/g, " ").trim().slice(0, 64);
+    const cleaned = sliceByCodePoints(String(raw).replace(/[\r\n]+/g, " ").trim(), 64);
     if (!cleaned) continue;
     const key = cleaned.toLowerCase();
     if (seen.has(key)) continue;
@@ -146,16 +151,18 @@ export function derivePrivatePlaybookSummary(
   explicitSummary?: string | null,
 ): string {
   const cleanExplicit = typeof explicitSummary === "string" ? explicitSummary.replace(/[\r\n]+/g, " ").trim() : "";
-  if (cleanExplicit) return cleanExplicit.slice(0, 400);
+  if (cleanExplicit) return sliceByCodePoints(cleanExplicit, 400);
   const firstParagraph =
     bodyMarkdown
       .replace(/\r\n/g, "\n")
       .split(/\n{2,}/)
       .map((p) => p.trim())
       .find((p) => p && !p.startsWith("#") && !p.startsWith("---") && !p.startsWith(">"))
-      ?.replace(/\s+/g, " ")
-      .slice(0, 240) ?? "";
-  return firstParagraph || title.replace(/[\r\n]+/g, " ").trim().slice(0, 240);
+      ?.replace(/\s+/g, " ") ?? "";
+  return (
+    sliceByCodePoints(firstParagraph, 240) ||
+    sliceByCodePoints(title.replace(/[\r\n]+/g, " ").trim(), 240)
+  );
 }
 
 /**

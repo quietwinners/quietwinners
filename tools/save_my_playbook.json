@@ -26,6 +26,7 @@
       "evolution_action": { "$ref": "#/$defs/playbook_evolution_action" },
       "change_reason": { "type": "string", "minLength": 3, "maxLength": 500 },
       "patch": { "$ref": "#/$defs/playbook_evolution_patch" },
+      "reconcile_markdown_sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
       "allow_duplicate": { "type": "boolean", "default": false },
       "archived": { "type": "boolean" },
       "rollback_to_version": { "type": "integer", "minimum": 1 },

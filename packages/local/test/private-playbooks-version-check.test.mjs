@@ -3401,10 +3401,11 @@ content:
       assert.equal(evolve1.base_version, 2);
 
       // 2. Simulate an older store-written .md whose body formatting differs from the current renderer,
-      // while matching the stored revision's bodyMarkdown (user never touched the body).
+      // while matching a legacy stored revision's bodyMarkdown (without last_store_body_sha256).
       const oldStyleBody = "# Obsidian Renamed In Frontmatter\n\nLegacy renderer body format\n";
       const revPath = join(playbooksDir, ".revisions", `${id}.json`);
       const revJson = JSON.parse(readFileSync(revPath, "utf8"));
+      delete revJson.last_store_body_sha256;
       const latestRev = revJson.revisions[revJson.revisions.length - 1];
       latestRev.bodyMarkdown = oldStyleBody;
       writeFileSync(revPath, JSON.stringify(revJson, null, 2), "utf8");
@@ -3434,19 +3435,23 @@ content:
       assert.equal(evolve2.base_version, 3);
 
       // 3. Genuine hand-edit to Markdown body -> audit reports HAND_EDITED_MARKDOWN_CONFLICT,
-      // evolve without patch.set_notes rejects with clear top-level message + next step,
-      // and archive/unarchive cycle preserves conflict detection!
+      // blind evolve WITH or WITHOUT patch.set_notes (including set_notes: null) MUST reject,
+      // stale reconcile_markdown_sha256 MUST reject, and archive/unarchive preserves conflict detection!
       const handEditedMd = `${readFileSync(mdPath, "utf8").trimEnd()}\n\n## My Personal Field Notes\n\nWorked well on our Q4 launch.\n`;
       writeFileSync(mdPath, handEditedMd, "utf8");
 
       const auditHandEdited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.equal(auditHandEdited.audit.ok, false);
+      const conflictAuditIssue = auditHandEdited.audit.issues.find(
+        (i) => i.playbook_id === id && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
+      );
       assert.ok(
-        auditHandEdited.audit.issues.some(
-          (i) => i.playbook_id === id && i.code === "HAND_EDITED_MARKDOWN_CONFLICT",
-        ),
+        conflictAuditIssue,
         `Expected audit to report HAND_EDITED_MARKDOWN_CONFLICT, got: ${JSON.stringify(auditHandEdited.audit.issues)}`,
       );
+      const shaMatch = /sha256:\s*([0-9a-f]{64})/i.exec(conflictAuditIssue.message);
+      assert.ok(shaMatch, `Expected 64-hex sha256 in audit conflict message: ${conflictAuditIssue.message}`);
+      const diskBodySha = shaMatch[1];
 
       const blockedErr = await callExpectError(
         rt.dispatch,
@@ -3464,8 +3469,63 @@ content:
       );
       assert.equal(blockedErr.data.issues[0].code, "HAND_EDITED_MARKDOWN_CONFLICT");
       assert.match(blockedErr.message, /HAND_EDITED_MARKDOWN_CONFLICT/);
-      assert.match(blockedErr.message, /patch\.set_notes/);
+      assert.match(blockedErr.message, /reconcile_markdown_sha256/);
       assert.equal(blockedErr.next?.[0]?.tool, "get_my_playbooks");
+
+      // Blind evolve passing patch.set_notes (string or null) WITHOUT reconcile_markdown_sha256 must ALSO block!
+      for (const blindNotes of ["Blind reminder note", null]) {
+        const blindErr = await callExpectError(
+          rt.dispatch,
+          "save_my_playbook",
+          {
+            action: "evolve",
+            private_playbook_id: id,
+            base_version: 3,
+            evolution_action: "REFINE",
+            change_reason: "Blind set_notes must not overwrite hand-edited body",
+            patch: { set_notes: blindNotes },
+          },
+          "PLAYBOOK_VALIDATION_FAILED",
+          seq,
+        );
+        assert.equal(blindErr.data.issues[0].code, "HAND_EDITED_MARKDOWN_CONFLICT");
+        assert.ok(
+          readFileSync(mdPath, "utf8").includes("## My Personal Field Notes"),
+          "Hand-edited Markdown body must remain untouched on disk after blocked blind set_notes",
+        );
+      }
+
+      // Wrong/stale reconcile_markdown_sha256 must also block!
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: id,
+          base_version: 3,
+          evolution_action: "REFINE",
+          change_reason: "Stale hash must not unlock conflict",
+          reconcile_markdown_sha256: "0".repeat(64),
+          patch: { set_notes: "Should still fail" },
+        },
+        "PLAYBOOK_VALIDATION_FAILED",
+        seq,
+      );
+
+      // reconcile_markdown_sha256 must be rejected on non-evolve actions such as archive.
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "archive",
+          private_playbook_id: id,
+          base_version: 3,
+          archived: true,
+          reconcile_markdown_sha256: diskBodySha,
+        },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
 
       // Archiving and restoring the hand-edited .md must NOT erase conflict detection.
       const archivedHand = await callChecked(
@@ -3488,7 +3548,7 @@ content:
         "Archive + restore must not silence hand-edited Markdown conflict",
       );
 
-      // 4. Resolve HAND_EDITED_MARKDOWN_CONFLICT natively via MCP by passing patch.set_notes!
+      // 4. Resolve HAND_EDITED_MARKDOWN_CONFLICT explicitly via MCP using reconcile_markdown_sha256!
       const resolvedEvolve = await callChecked(
         rt.dispatch,
         "save_my_playbook",
@@ -3498,6 +3558,7 @@ content:
           base_version: restoredHand.base_version,
           evolution_action: "REFINE",
           change_reason: "Fold personal field notes into structured content.notes",
+          reconcile_markdown_sha256: diskBodySha,
           patch: {
             append_mechanism: ["Confirmed post-reconciliation [R1]."],
             set_notes: "My Personal Field Notes: Worked well on our Q4 launch.",
@@ -3881,6 +3942,295 @@ content:
         },
         "PLAYBOOK_VALIDATION_FAILED",
         seq,
+      );
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("persists last_store_body_sha256 across archive cycles and second body edits, allows Obsidian keys/scalar tags/lists and emoji code-point lengths, and retains >2MB revision files", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-reconcile-polish-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    // 1. Hand-written Obsidian YAML with comma/bracket/brace keys, scalar tag, numeric tags, scalar mechanism/caveats.
+    const obsidianScalarPath = join(playbooksDir, "obsidian-benign.yaml");
+    writeFileSync(
+      obsidianScalarPath,
+      [
+        "private_playbook_id: local_pb_obsidian-benign",
+        "title: Obsidian Benign Card",
+        "summary: Tests comma/bracket keys and benign scalar coercion",
+        "tags: seo",
+        "Pros, cons: Great distribution, slow start",
+        "links [external]: https://example.com/benign-link",
+        "status (draft, final): draft",
+        "score{1-5}: 5",
+        "base_version: 1",
+        "archived: false",
+        "content:",
+        "  entry_kind: tactic",
+        "  knowledge_status: draft",
+        "  evidence_level: L4",
+        "  primary_goal: acquisition",
+        "  categories:",
+        "    - programmatic_seo",
+        "  mechanism: Single concise mechanism statement [R1]",
+        "  sources:",
+        "    - ref: R1",
+        "      title: Benign Source",
+        "      author: Alice",
+        "      url: https://example.com/benign-source",
+        "      publisher: Blog",
+        "      evidence_level: L4",
+        "      published_at: 2026-12-01",
+        "      verified_at: 2026-12-13",
+        "      data_support:",
+        "        type: qualitative_only",
+        "        origin: author_claim",
+        "        summary: Qualitative basis",
+        "      caveats: Single caveat string",
+        "  history:",
+        "    - at: 2026-12-13",
+        "      action: NEW",
+        "      summary: Init",
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    // 2. Numeric tags in array ([2024, seo]) also pass audit and evolve cleanly.
+    writeFileSync(
+      join(playbooksDir, "numeric-tags.yaml"),
+      [
+        "private_playbook_id: local_pb_numeric-tags",
+        "title: Numeric Tag Card",
+        "summary: Year tag in array",
+        "tags: [2024, seo]",
+        "base_version: 1",
+        "archived: false",
+        "content:",
+        "  entry_kind: tactic",
+        "  knowledge_status: draft",
+        "  evidence_level: L4",
+        "  primary_goal: acquisition",
+        "  categories:",
+        "    - programmatic_seo",
+        "  mechanism:",
+        "    - Works in 2024 [R1]",
+        "  sources:",
+        "    - ref: R1",
+        "      title: Year Source",
+        "      author: Bob",
+        "      url: https://example.com/year-source",
+        "      publisher: Blog",
+        "      evidence_level: L4",
+        "      published_at: 2024-06-01",
+        "      verified_at: 2026-12-13",
+        "      data_support:",
+        "        type: qualitative_only",
+        "        origin: author_claim",
+        "        summary: Basis",
+        "  history:",
+        "    - at: 2026-12-13",
+        "      action: NEW",
+        "      summary: Init",
+      ].join("\n") + "\n",
+      "utf8",
+    );
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date("2026-12-13T07:00:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      // 1 & 2: Audit is completely clean and both evolve smoothly while preserving comma/bracket/brace keys!
+      const auditBenign = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.equal(
+        auditBenign.audit.ok,
+        true,
+        `Expected benign Obsidian YAML to pass audit, got: ${JSON.stringify(auditBenign.audit.issues)}`,
+      );
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_obsidian-benign",
+          base_version: 1,
+          evolution_action: "REINFORCE",
+          change_reason: "Evolve benign scalar YAML",
+          patch: { append_mechanism: ["Second bullet [R1]"] },
+        },
+        seq,
+      );
+      const benignDisk = readFileSync(obsidianScalarPath, "utf8");
+      assert.ok(benignDisk.includes("Pros, cons: Great distribution, slow start"));
+      assert.ok(benignDisk.includes("links [external]: https://example.com/benign-link"));
+      assert.ok(benignDisk.includes("status (draft, final): draft"));
+      assert.ok(benignDisk.includes("score{1-5}: 5"));
+
+      const evolvedNumTags = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_numeric-tags",
+          base_version: 1,
+          evolution_action: "REINFORCE",
+          change_reason: "Keep numeric tag cleanly",
+          patch: { append_mechanism: ["Still works [R1]"] },
+        },
+        seq,
+      );
+      assert.deepEqual(evolvedNumTags.tags, ["2024", "seo"]);
+
+      // 3. Emoji title with 150 code points (300 UTF-16 code units, <= 160 code points) must create, audit, and evolve cleanly.
+      const emojiTitle = "\u{1F680}".repeat(150);
+      const emojiCreated = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: emojiTitle,
+          summary: "\u{1F680}".repeat(390),
+          tags: ["\u{1F680}".repeat(60)],
+          content: makeDraftContent("Emoji length test [R1]."),
+        },
+        seq,
+      );
+      const auditEmoji = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.deepEqual(
+        auditEmoji.audit.issues.filter((i) => i.playbook_id === emojiCreated.private_playbook_id),
+        [],
+      );
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: emojiCreated.private_playbook_id,
+          base_version: 1,
+          evolution_action: "REINFORCE",
+          change_reason: "Evolve emoji-titled card cleanly",
+          patch: { append_mechanism: ["Confirmed emoji code points [R1]."] },
+        },
+        seq,
+      );
+
+      // 4. Store-written .md -> hand-edit body -> archive -> unarchive -> hand-edit summary line AGAIN
+      // MUST STILL detect HAND_EDITED_MARKDOWN_CONFLICT (never silently silenced by fallback)!
+      const cycleCreated = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Persistent Hash Guard",
+          summary: "Initial canonical summary.",
+          tags: ["hash"],
+          content: makeDraftContent("Core point [R1]."),
+        },
+        seq,
+      );
+      const cycleId = cycleCreated.private_playbook_id;
+      const exportedCycle = await rt.ports.playbooks.exportLocalPlaybook(cycleId, "md");
+      assert.ok(exportedCycle);
+      rmSync(join(playbooksDir, cycleCreated.location));
+      const cycleMdPath = join(playbooksDir, exportedCycle.fileName);
+      writeFileSync(cycleMdPath, exportedCycle.content, "utf8");
+
+      // Hand-edit body, then run 3 full archive/unarchive cycles (6 versions, exceeding the 5-revision cap!),
+      // then mutate the summary line inside the body a second time!
+      writeFileSync(
+        cycleMdPath,
+        `${exportedCycle.content.trimEnd()}\n\n## Custom Section\n\nDo not erase this.\n`,
+        "utf8",
+      );
+      let curVer = 1;
+      for (let round = 0; round < 3; round += 1) {
+        const a = await callChecked(
+          rt.dispatch,
+          "save_my_playbook",
+          { action: "archive", private_playbook_id: cycleId, base_version: curVer, archived: true },
+          seq,
+        );
+        const u = await callChecked(
+          rt.dispatch,
+          "save_my_playbook",
+          { action: "archive", private_playbook_id: cycleId, base_version: a.base_version, archived: false },
+          seq,
+        );
+        curVer = u.base_version;
+      }
+      const afterCyclesMd = readFileSync(cycleMdPath, "utf8").replace(
+        "Initial canonical summary.",
+        "Second hand edit to body summary line.",
+      );
+      // Note: only replace the second occurrence (in body, leaving frontmatter untouched)
+      const fmEnd = readFileSync(cycleMdPath, "utf8").indexOf("\n---\n", 4) + 5;
+      const fmPart = readFileSync(cycleMdPath, "utf8").slice(0, fmEnd);
+      const bodyPart = readFileSync(cycleMdPath, "utf8")
+        .slice(fmEnd)
+        .replace("Initial canonical summary.", "Second hand edit to body summary line.");
+      assert.ok(afterCyclesMd.length > 0);
+      writeFileSync(cycleMdPath, `${fmPart}${bodyPart}`, "utf8");
+
+      // Blind set_notes must STILL be blocked by HAND_EDITED_MARKDOWN_CONFLICT!
+      const stillBlocked = await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: cycleId,
+          base_version: curVer,
+          evolution_action: "REFINE",
+          change_reason: "Must stay blocked even after 6 versions and second body edit",
+          patch: { set_notes: "Attempt overwrite" },
+        },
+        "PLAYBOOK_VALIDATION_FAILED",
+        seq,
+      );
+      assert.equal(stillBlocked.data.issues[0].code, "HAND_EDITED_MARKDOWN_CONFLICT");
+      assert.ok(readFileSync(cycleMdPath, "utf8").includes("## Custom Section"));
+
+      // 5. Large (> 2 MB) revision file must still be read cleanly so rollback succeeds.
+      const largeRevPath = join(playbooksDir, ".revisions", `${cycleId}.json`);
+      const revStore = JSON.parse(readFileSync(largeRevPath, "utf8"));
+      const bigPadding = "x".repeat(220 * 1024);
+      revStore.revisions = revStore.revisions.map((r) => ({ ...r, raw_text: `${r.raw_text}\n# ${bigPadding}\n` }));
+      // Ensure the JSON file exceeds 2 MB (e.g. > 2.2 MB) by duplicating 5 big revisions
+      while (Buffer.byteLength(JSON.stringify(revStore), "utf8") < 2_300_000) {
+        const last = revStore.revisions[revStore.revisions.length - 1];
+        revStore.revisions.unshift({
+          ...last,
+          version: Math.max(1, revStore.revisions[0].version - 1),
+          raw_text: `${last.raw_text}\n# ${bigPadding}\n`,
+        });
+        if (revStore.revisions.length >= 5) {
+          revStore.revisions = revStore.revisions.map((r) => ({
+            ...r,
+            raw_text: `${r.raw_text}\n# ${bigPadding}\n`,
+          }));
+          break;
+        }
+      }
+      const bigJson = JSON.stringify(revStore, null, 2);
+      assert.ok(Buffer.byteLength(bigJson, "utf8") > 2 * 1024 * 1024, "Test revision file must exceed 2 MB");
+      writeFileSync(largeRevPath, bigJson, "utf8");
+
+      const detailWithBigRevs = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: cycleId, include_revisions: true },
+        seq,
+      );
+      assert.ok(
+        detailWithBigRevs.playbook.revisions.length >= 2,
+        "Revision files > 2 MB (up to 8 MB) must remain readable for rollback",
       );
     } finally {
       rt.close();

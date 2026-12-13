@@ -561,6 +561,7 @@ export interface EvolvePrivatePlaybookInput {
   summary?: string;
   appliesTo?: PlaybookAppliesTo;
   archived?: boolean;
+  reconcileMarkdownSha256?: string;
   source: PrivatePlaybookSource;
   nowIso: string;
 }

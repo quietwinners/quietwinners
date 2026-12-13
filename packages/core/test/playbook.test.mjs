@@ -823,7 +823,7 @@ describe("@quietwinners/core/playbook engine", () => {
       assert.equal(parsedRawSep.value.notes, `Raw${ps}Value`);
     }
 
-    // Obsidian property names: spaces, non-ASCII Unicode, parentheses, quoted keys, uppercase variants, and leading BOM.
+    // Obsidian property names: spaces, non-ASCII Unicode, parentheses, commas, non-leading brackets/braces, quoted keys, uppercase variants, and leading BOM.
     const obsidianYaml = [
       "\uFEFF---",
       "title: Obsidian Card",
@@ -831,6 +831,10 @@ describe("@quietwinners/core/playbook engine", () => {
       "date created: 2026-12-13",
       `${unicodeKey}: Alice`,
       "rating (1-5): 5",
+      "Pros, cons: Fast setup, limited depth",
+      "links [external]: https://example.com/obsidian",
+      "status (draft, final): draft",
+      "score{1-5}: 4",
       '"custom:key": "value:with:colons"',
       "tags: [seo, obsidian]",
     ].join("\n");
@@ -842,7 +846,17 @@ describe("@quietwinners/core/playbook engine", () => {
       assert.equal(parsedObsidian.value["date created"], "2026-12-13");
       assert.equal(parsedObsidian.value[unicodeKey], "Alice");
       assert.equal(parsedObsidian.value["rating (1-5)"], 5);
+      assert.equal(parsedObsidian.value["Pros, cons"], "Fast setup, limited depth");
+      assert.equal(parsedObsidian.value["links [external]"], "https://example.com/obsidian");
+      assert.equal(parsedObsidian.value["status (draft, final)"], "draft");
+      assert.equal(parsedObsidian.value["score{1-5}"], 4);
       assert.equal(parsedObsidian.value["custom:key"], "value:with:colons");
+      const reserialized = serializeYamlObject(parsedObsidian.value);
+      const reparsedObsidian = parsePlaybookYamlWithError(reserialized);
+      assert.equal(reparsedObsidian.ok, true);
+      if (reparsedObsidian.ok) {
+        assert.deepEqual(reparsedObsidian.value, parsedObsidian.value);
+      }
     }
 
     // Own __proto__ property must round-trip as an own property without mutating prototypes.
