@@ -1,8 +1,19 @@
-// Pure, browser-safe unified playbook data model (AARRR x tactical category dual-axis + 5-block structure).
+// Pure, browser-safe unified playbook data model (6 lifecycle phases x 18 categories dual-axis + 5-block structure).
 
-export type AarrrGoal = "acquisition" | "activation" | "retention" | "revenue" | "referral";
+export type PlaybookPhase =
+  | "idea_validation"
+  | "product_design"
+  | "build_ship"
+  | "acquisition"
+  | "activation_revenue"
+  | "retention_growth";
 
 export type PlaybookCategory =
+  | "idea_discovery"
+  | "demand_validation"
+  | "positioning_mvp"
+  | "ux_copywriting"
+  | "engineering_launch"
   | "programmatic_seo"
   | "content_social"
   | "creators_affiliates"
@@ -13,7 +24,9 @@ export type PlaybookCategory =
   | "landing_onboarding"
   | "pricing_paywalls"
   | "lifecycle_retention"
-  | "product_led_virality";
+  | "product_led_virality"
+  | "analytics_experiments"
+  | "ops_compliance";
 
 export type PlaybookEntryKind = "tactic" | "case_study" | "claim_check";
 export type PlaybookKnowledgeStatus = "draft" | "active" | "contested" | "superseded";
@@ -150,12 +163,14 @@ export interface PlaybookAppliesTo {
   channels?: string[];
 }
 
+export type PlaybookValidationScope = "public" | "private";
+
 export interface PlaybookContent {
   entry_kind: PlaybookEntryKind;
   knowledge_status: PlaybookKnowledgeStatus;
   evidence_level: PlaybookEvidenceLevel;
-  primary_goal: AarrrGoal;
-  secondary_goals: AarrrGoal[];
+  primary_phase: PlaybookPhase | null;
+  secondary_phases: PlaybookPhase[];
   categories: PlaybookCategory[];
   /** Block 1: Core mechanism explaining why the tactic works. */
   mechanism: string[];
@@ -192,8 +207,8 @@ export interface PlaybookContent {
 export interface PlaybookEvolutionPatch {
   knowledge_status?: PlaybookKnowledgeStatus;
   evidence_level?: PlaybookEvidenceLevel;
-  primary_goal?: AarrrGoal;
-  secondary_goals?: AarrrGoal[];
+  primary_phase?: PlaybookPhase | null;
+  secondary_phases?: PlaybookPhase[];
   categories?: PlaybookCategory[];
   append_mechanism?: string[];
   append_inputs?: string[];
@@ -279,7 +294,7 @@ export interface PlaybookRelatedSummary {
   storage: "hosted" | "local";
   title: string;
   summary: string;
-  primary_goal: AarrrGoal | null;
+  primary_phase: PlaybookPhase | null;
   knowledge_status: PlaybookKnowledgeStatus | null;
   evidence_level: PlaybookEvidenceLevel | null;
   why: string;

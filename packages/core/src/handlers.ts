@@ -48,12 +48,11 @@ import {
 } from "./planner.js";
 import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
 import {
-  type AarrrGoal,
   applyPlaybookEvolutionPatch,
   buildForkedPlaybookContent,
   type EvolveAction,
-  normalizeAarrrGoal,
   normalizePlaybookCategory,
+  normalizePlaybookPhase,
   type PlaybookAppliesTo,
   type PlaybookAuditReport,
   type PlaybookCategory,
@@ -62,6 +61,7 @@ import {
   type PlaybookEvidenceLevel,
   type PlaybookEvolutionPatch,
   type PlaybookKnowledgeStatus,
+  type PlaybookPhase,
   projectPlaybookContentFields,
   renderPlaybookMarkdown,
   resolvePlaybookSiteType,
@@ -1935,8 +1935,8 @@ function formatPrivatePlaybookSummary(item: StoredPrivatePlaybookSummary): Recor
     entry_kind: item.entryKind,
     knowledge_status: item.knowledgeStatus,
     evidence_level: item.evidenceLevel,
-    primary_goal: item.primaryGoal,
-    secondary_goals: [...item.secondaryGoals],
+    primary_phase: item.primaryPhase,
+    secondary_phases: [...item.secondaryPhases],
     categories: [...item.categories],
     applies_to: item.appliesTo,
     source_urls: [...item.sourceUrls],
@@ -1996,20 +1996,20 @@ function safeEvidenceLevel(raw: unknown): PlaybookEvidenceLevel {
   return raw === "L1" || raw === "L2" || raw === "L3" || raw === "L4" || raw === "L5" ? raw : "L4";
 }
 
-function safeGoal(raw: unknown): AarrrGoal {
+function safePhase(raw: unknown): PlaybookPhase | null {
   if (typeof raw === "string") {
-    const norm = normalizeAarrrGoal(raw);
+    const norm = normalizePlaybookPhase(raw);
     if (norm) return norm;
   }
-  return "acquisition";
+  return null;
 }
 
-function safeSecondaryGoals(raw: unknown, primary: AarrrGoal): AarrrGoal[] {
+function safeSecondaryPhases(raw: unknown, primary: PlaybookPhase | null): PlaybookPhase[] {
   if (!Array.isArray(raw)) return [];
-  const out: AarrrGoal[] = [];
+  const out: PlaybookPhase[] = [];
   for (const item of raw) {
     if (typeof item !== "string") continue;
-    const norm = normalizeAarrrGoal(item);
+    const norm = normalizePlaybookPhase(item);
     if (norm && norm !== primary && !out.includes(norm)) {
       out.push(norm);
     }
@@ -2019,7 +2019,7 @@ function safeSecondaryGoals(raw: unknown, primary: AarrrGoal): AarrrGoal[] {
 }
 
 function safeCategories(raw: unknown): PlaybookCategory[] {
-  if (!Array.isArray(raw)) return ["content_social"];
+  if (!Array.isArray(raw)) return [];
   const out: PlaybookCategory[] = [];
   for (const item of raw) {
     if (typeof item !== "string") continue;
@@ -2027,7 +2027,7 @@ function safeCategories(raw: unknown): PlaybookCategory[] {
     if (norm && !out.includes(norm)) out.push(norm);
     if (out.length >= 2) break;
   }
-  return out.length > 0 ? out : ["content_social"];
+  return out;
 }
 
 function safeStringArray(raw: unknown): string[] {
@@ -2044,7 +2044,7 @@ function sanitizeRemotePrivateHit(raw: unknown): PrivatePlaybookSearchHit | null
   if (!id || !title || !updatedAt) return null;
   const storage = obj.storage === "local" ? "local" : "hosted";
   const tags = safeStringArray(obj.tags);
-  const primaryGoal = safeGoal(obj.primary_goal);
+  const primaryPhase = safePhase(obj.primary_phase);
   return {
     private_playbook_id: id,
     storage,
@@ -2054,8 +2054,8 @@ function sanitizeRemotePrivateHit(raw: unknown): PrivatePlaybookSearchHit | null
     entry_kind: safeEntryKind(obj.entry_kind),
     knowledge_status: safeKnowledgeStatus(obj.knowledge_status),
     evidence_level: safeEvidenceLevel(obj.evidence_level),
-    primary_goal: primaryGoal,
-    secondary_goals: safeSecondaryGoals(obj.secondary_goals, primaryGoal),
+    primary_phase: primaryPhase,
+    secondary_phases: safeSecondaryPhases(obj.secondary_phases, primaryPhase),
     categories: safeCategories(obj.categories),
     source_urls: safeStringArray(obj.source_urls),
     related_ids: safeStringArray(obj.related_ids),
@@ -2077,7 +2077,7 @@ function sanitizeRemotePrivateSummary(raw: unknown): Record<string, unknown> | n
   if (!id || !title || !updatedAt) return null;
   const storage = obj.storage === "local" ? "local" : "hosted";
   const tags = safeStringArray(obj.tags);
-  const primaryGoal = safeGoal(obj.primary_goal);
+  const primaryPhase = safePhase(obj.primary_phase);
   return {
     private_playbook_id: id,
     storage,
@@ -2087,8 +2087,8 @@ function sanitizeRemotePrivateSummary(raw: unknown): Record<string, unknown> | n
     entry_kind: safeEntryKind(obj.entry_kind),
     knowledge_status: safeKnowledgeStatus(obj.knowledge_status),
     evidence_level: safeEvidenceLevel(obj.evidence_level),
-    primary_goal: primaryGoal,
-    secondary_goals: safeSecondaryGoals(obj.secondary_goals, primaryGoal),
+    primary_phase: primaryPhase,
+    secondary_phases: safeSecondaryPhases(obj.secondary_phases, primaryPhase),
     categories: safeCategories(obj.categories),
     ...(obj.applies_to && typeof obj.applies_to === "object" && !Array.isArray(obj.applies_to)
       ? { applies_to: obj.applies_to }
@@ -2177,7 +2177,7 @@ async function resolveLocalRelatedPlaybooks(
         storage: priv.storage,
         title: priv.title,
         summary: priv.summary,
-        primary_goal: priv.primaryGoal,
+        primary_phase: priv.primaryPhase,
         knowledge_status: priv.knowledgeStatus,
         evidence_level: priv.evidenceLevel,
         why: rel.why,
@@ -2192,7 +2192,7 @@ async function resolveLocalRelatedPlaybooks(
           storage: "local",
           title: local.title,
           summary: local.summary,
-          primary_goal: local.primaryGoal,
+          primary_phase: local.primaryPhase,
           knowledge_status: local.knowledgeStatus,
           evidence_level: local.evidenceLevel,
           why: rel.why,
@@ -2399,11 +2399,11 @@ async function handleSearchPlaybooks(
   const queryParts = [explicitQuery, overridePitch, fallbackPitch].filter(Boolean);
   const effectiveQuery = queryParts.length ? queryParts.join(" ") : undefined;
 
-  const rawGoal = typeof args.goal === "string" ? args.goal.trim() : undefined;
-  const goal = rawGoal ? (normalizeAarrrGoal(rawGoal) ?? undefined) : undefined;
-  if (rawGoal && !goal) {
+  const rawPhase = typeof args.phase === "string" ? args.phase.trim() : undefined;
+  const phase = rawPhase ? (normalizePlaybookPhase(rawPhase) ?? undefined) : undefined;
+  if (rawPhase && !phase) {
     throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "goal", problem: `unknown AARRR goal "${rawGoal}"` }],
+      fields: [{ path: "phase", problem: `unknown lifecycle phase "${rawPhase}"` }],
     });
   }
 
@@ -2434,7 +2434,7 @@ async function handleSearchPlaybooks(
 
   if (ports.remote?.isConnected()) {
     const hostedArgs = hostedPlaybookArgs(args);
-    if (goal) hostedArgs.goal = goal;
+    if (phase) hostedArgs.phase = phase;
     if (typeof args.category === "string" && category) {
       hostedArgs.category = category;
     }
@@ -2512,7 +2512,7 @@ async function handleSearchPlaybooks(
       if (ports.privatePlaybooks) {
         const localPrivate = await ports.privatePlaybooks.listPrivatePlaybooks({
           query: effectiveQuery,
-          goal,
+          phase,
           category,
           includeArchived: false,
           includeSuperseded,
@@ -2624,7 +2624,7 @@ async function handleSearchPlaybooks(
     localPrivateRaw = ports.privatePlaybooks
       ? await ports.privatePlaybooks.listPrivatePlaybooks({
           query: effectiveQuery,
-          goal,
+          phase,
           category,
           includeArchived: false,
           includeSuperseded,
@@ -2648,7 +2648,7 @@ async function handleSearchPlaybooks(
     ports.playbooks && !sameLocalStore
       ? await ports.playbooks.searchLocalPlaybooks({
           query: effectiveQuery,
-          goal,
+          phase,
           category,
           stage,
           budgetTier,
@@ -2701,8 +2701,8 @@ async function handleSearchPlaybooks(
         entry_kind: item.entryKind,
         knowledge_status: item.knowledgeStatus,
         evidence_level: item.evidenceLevel,
-        primary_goal: item.primaryGoal,
-        secondary_goals: [...item.secondaryGoals],
+        primary_phase: item.primaryPhase,
+        secondary_phases: [...item.secondaryPhases],
         categories: [...item.categories],
         is_sample: false,
         growth_engine: item.categories[0] ?? null,
@@ -2992,11 +2992,11 @@ async function handleGetMyPlaybooks(
   // List mode: compact metadata only (never returns full bodies in bulk).
   const query = typeof args.query === "string" && args.query.trim() ? args.query.trim() : undefined;
   const tags = Array.isArray(args.tags) ? normalizePrivatePlaybookTags(args.tags.map(String)) : [];
-  const rawGoal = typeof args.goal === "string" ? args.goal.trim() : undefined;
-  const goal = rawGoal ? (normalizeAarrrGoal(rawGoal) ?? undefined) : undefined;
-  if (rawGoal && !goal) {
+  const rawPhase = typeof args.phase === "string" ? args.phase.trim() : undefined;
+  const phase = rawPhase ? (normalizePlaybookPhase(rawPhase) ?? undefined) : undefined;
+  if (rawPhase && !phase) {
     throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "goal", problem: `unknown AARRR goal "${rawGoal}"` }],
+      fields: [{ path: "phase", problem: `unknown lifecycle phase "${rawPhase}"` }],
     });
   }
   const rawCategory = typeof args.category === "string" ? args.category.trim() : undefined;
@@ -3075,7 +3075,7 @@ async function handleGetMyPlaybooks(
           include_archived: includeArchived,
           ...(includeSuperseded ? { include_superseded: true } : {}),
           ...(query ? { query } : {}),
-          ...(goal ? { goal } : {}),
+          ...(phase ? { phase } : {}),
           ...(category ? { category } : {}),
           ...(tags.length ? { tags } : {}),
           ...(curCloudCursor ? { cursor: curCloudCursor } : {}),
@@ -3139,7 +3139,7 @@ async function handleGetMyPlaybooks(
       await ports.privatePlaybooks.listPrivatePlaybooks({
         query,
         tags: tags.length ? tags : undefined,
-        goal,
+        phase,
         category,
         includeArchived,
         includeSuperseded,
@@ -3350,7 +3350,7 @@ async function handleGetMyPlaybooks(
         await ports.privatePlaybooks.listPrivatePlaybooks({
           query,
           tags: tags.length ? tags : undefined,
-          goal,
+          phase,
           category,
           includeArchived,
           includeSuperseded,
@@ -3493,8 +3493,8 @@ function mapSavePrivatePlaybookResult(
     entry_kind: pb.entryKind,
     knowledge_status: pb.knowledgeStatus,
     evidence_level: pb.evidenceLevel,
-    primary_goal: pb.primaryGoal,
-    secondary_goals: [...pb.secondaryGoals],
+    primary_phase: pb.primaryPhase,
+    secondary_phases: [...pb.secondaryPhases],
     categories: [...pb.categories],
     base_version: pb.baseVersion,
     archived: pb.archived,

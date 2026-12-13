@@ -8,7 +8,7 @@ Follow `quietwinners-playbook` for `$ARGUMENTS`.
 - If `$ARGUMENTS` is empty, ask what the user wants to do: distill a URL or pasted text, quick-capture a draft, extract tactics from a completed site teardown, fork an official playbook, evolve an existing playbook with experiment results, or audit their playbook library.
 - Route by intent:
   - `audit`: call `get_my_playbooks` with `mode` `audit` and summarize validation issues, contested entries, stale entries (over 180 days), and high-inference entries.
-  - `quick <note-or-url>`: run Quick Capture (`knowledge_status` `draft`) in one turn and confirm once before calling `save_my_playbook`.
+  - `quick <note-or-url>`: run Quick Capture (`knowledge_status` `draft`, zero-friction inbox allowing empty sources and optional phase/categories) in one turn and confirm once before calling `save_my_playbook`.
   - `site <domain>`: load verified findings via `get_site_research` or `get_teardown_report` and distill grounded `L3` tactics or case studies.
   - `fork <playbook_id>`: read the official playbook with `get_playbook` (or search first with `search_playbooks`) and fork it via `save_my_playbook` (`action` `fork`).
   - `evolve <private_playbook_id>`: read the existing playbook with `get_my_playbooks` and apply a partial `patch` (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`) via `save_my_playbook` (`action` `evolve`).

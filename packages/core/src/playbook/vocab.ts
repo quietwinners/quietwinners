@@ -1,6 +1,6 @@
 // Controlled vocabularies, alias normalization, and deterministic URL/title helpers for playbooks.
 import type {
-  AarrrGoal,
+  PlaybookPhase,
   PlaybookCategory,
   PlaybookDataOrigin,
   PlaybookDataSupportType,
@@ -14,15 +14,21 @@ import type {
   PlaybookClaimVerdict,
 } from "./types.js";
 
-export const AARRR_GOALS: readonly AarrrGoal[] = [
+export const PLAYBOOK_PHASES: readonly PlaybookPhase[] = [
+  "idea_validation",
+  "product_design",
+  "build_ship",
   "acquisition",
-  "activation",
-  "retention",
-  "revenue",
-  "referral",
+  "activation_revenue",
+  "retention_growth",
 ];
 
 export const PLAYBOOK_CATEGORIES: readonly PlaybookCategory[] = [
+  "idea_discovery",
+  "demand_validation",
+  "positioning_mvp",
+  "ux_copywriting",
+  "engineering_launch",
   "programmatic_seo",
   "content_social",
   "creators_affiliates",
@@ -34,6 +40,8 @@ export const PLAYBOOK_CATEGORIES: readonly PlaybookCategory[] = [
   "pricing_paywalls",
   "lifecycle_retention",
   "product_led_virality",
+  "analytics_experiments",
+  "ops_compliance",
 ];
 
 export const PLAYBOOK_ENTRY_KINDS: readonly PlaybookEntryKind[] = [
@@ -184,22 +192,60 @@ export const PLAYBOOK_CHANNELS = [
   "viral_sharing",
 ] as const;
 
-const GOAL_ALIASES: Record<string, AarrrGoal> = {
-  monetization: "revenue",
-  paid_conversion: "revenue",
-  conversion: "activation",
-  signup: "activation",
-  onboarding: "activation",
-  virality: "referral",
-  word_of_mouth: "referral",
+const PHASE_ALIASES: Record<string, PlaybookPhase> = {
+  idea: "idea_validation",
+  validation: "idea_validation",
+  discovery: "idea_validation",
+  opportunity: "idea_validation",
+  design: "product_design",
+  positioning: "product_design",
+  mvp: "product_design",
+  ux: "product_design",
+  build: "build_ship",
+  launch: "build_ship",
+  shipping: "build_ship",
+  engineering: "build_ship",
   traffic: "acquisition",
   distribution: "acquisition",
   growth: "acquisition",
-  churn: "retention",
-  renewal: "retention",
+  activation: "activation_revenue",
+  revenue: "activation_revenue",
+  monetization: "activation_revenue",
+  paid_conversion: "activation_revenue",
+  conversion: "activation_revenue",
+  signup: "activation_revenue",
+  onboarding: "activation_revenue",
+  pricing: "activation_revenue",
+  retention: "retention_growth",
+  referral: "retention_growth",
+  virality: "retention_growth",
+  word_of_mouth: "retention_growth",
+  churn: "retention_growth",
+  renewal: "retention_growth",
+  compounding: "retention_growth",
 };
 
 const CATEGORY_ALIASES: Record<string, PlaybookCategory> = {
+  idea: "idea_discovery",
+  ideas: "idea_discovery",
+  opportunity: "idea_discovery",
+  niche_discovery: "idea_discovery",
+  validation: "demand_validation",
+  demand: "demand_validation",
+  fake_door: "demand_validation",
+  presale: "demand_validation",
+  positioning: "positioning_mvp",
+  mvp: "positioning_mvp",
+  offer: "positioning_mvp",
+  scoping: "positioning_mvp",
+  ux: "ux_copywriting",
+  copywriting: "ux_copywriting",
+  conversion_copy: "ux_copywriting",
+  localization: "ux_copywriting",
+  launch: "engineering_launch",
+  engineering: "engineering_launch",
+  ai_coding: "engineering_launch",
+  launch_infra: "engineering_launch",
   pseo: "programmatic_seo",
   free_tools: "programmatic_seo",
   seo_tools: "programmatic_seo",
@@ -234,6 +280,16 @@ const CATEGORY_ALIASES: Record<string, PlaybookCategory> = {
   email_lifecycle: "lifecycle_retention",
   plg: "product_led_virality",
   viral_loops: "product_led_virality",
+  analytics: "analytics_experiments",
+  experiments: "analytics_experiments",
+  ab_testing: "analytics_experiments",
+  metrics: "analytics_experiments",
+  attribution: "analytics_experiments",
+  ops: "ops_compliance",
+  compliance: "ops_compliance",
+  moderation: "ops_compliance",
+  risk: "ops_compliance",
+  guardrails: "ops_compliance",
 };
 
 const STAGE_ALIASES: Record<string, PlaybookStage> = {
@@ -337,12 +393,12 @@ function resolveWithAliases<T extends string>(
   return { ok: false, raw: trimmed, allowed };
 }
 
-export function resolveAarrrGoal(raw: string): VocabResolveResult<AarrrGoal> | VocabResolveError {
-  return resolveWithAliases(raw, AARRR_GOALS, GOAL_ALIASES);
+export function resolvePlaybookPhase(raw: string): VocabResolveResult<PlaybookPhase> | VocabResolveError {
+  return resolveWithAliases(raw, PLAYBOOK_PHASES, PHASE_ALIASES);
 }
 
-export function normalizeAarrrGoal(raw: string): AarrrGoal | null {
-  const res = resolveAarrrGoal(raw);
+export function normalizePlaybookPhase(raw: string): PlaybookPhase | null {
+  const res = resolvePlaybookPhase(raw);
   return res.ok ? res.value : null;
 }
 

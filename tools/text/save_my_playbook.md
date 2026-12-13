@@ -8,7 +8,7 @@ Save, evolve, fork, or archive a private playbook
 
 Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.
 
-Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic validation gates (inline [R#] source closure, controlled AARRR and category vocabularies, active completeness, secret detection, and duplicate source or title checks) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.
+Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic tiered validation gates (secret detection, dangling [R#] citation checks, controlled lifecycle phase and category vocabularies, active completeness, and duplicate source or title checks, with relaxed inbox defaults for private drafts and first-party notes) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.
 
 Use `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.
 
@@ -76,7 +76,7 @@ Optional list of acquisition or lifecycle channel identifiers (such as `programm
 
 ### content
 
-Structured 5-block playbook body (up to 32 KB serialized JSON) with AARRR classification, execution steps, reality check, first test, and cited sources. Required for `create`; optional customization override for `fork`.
+Structured 5-block playbook body (up to 32 KB serialized JSON) with lifecycle phase and category classification, execution steps, reality check, first test, and cited sources. Required for `create`; optional customization override for `fork`.
 
 ### content.entry_kind
 
@@ -90,17 +90,17 @@ Maturity status: `draft` (quick capture, relaxed deep fields), `active` (full va
 
 Strength of the core conclusion: `L1` (official policy or spec), `L2` (controlled study), `L3` (first-party or observed external data), `L4` (author claim or post), or `L5` (synthesis or inference).
 
-### content.primary_goal
+### content.primary_phase
 
-Primary AARRR funnel goal (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) used for primary grouping.
+Primary product lifecycle phase (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) used for primary grouping. Required for `active` and `contested` playbooks; optional (`null` or omitted) for private `draft` captures.
 
-### content.secondary_goals
+### content.secondary_phases
 
-Optional secondary AARRR goal (at most 1, distinct from `primary_goal`) for cross-goal filtering.
+Optional secondary lifecycle phase (at most 1, distinct from `primary_phase`) for cross-phase filtering.
 
 ### content.categories
 
-One or two controlled tactical categories (such as `programmatic_seo`, `creators_affiliates`, or `pricing_paywalls`).
+Controlled categories (1 to 2 items for `active` and `contested` playbooks; 0 to 2 items for private `draft` captures), such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`.
 
 ### content.mechanism
 
@@ -120,7 +120,7 @@ Smallest practical validation block holding experiment, pass_signal, and explici
 
 ### content.sources
 
-Grounded source records (ref like R1, title, author, url or null with locator, publisher, evidence_level, published_at with date_note when null or month-only, verified_at, data_support, caveats, source_skepticism, and original-language excerpt). Every [R#] cited must exist and every source must be cited.
+Grounded source records (ref like R1, title, author, url or null with locator, publisher, evidence_level, published_at with date_note when null or month-only, verified_at, data_support, caveats, source_skepticism, and original-language excerpt). Every [R#] cited must exist; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.
 
 ### content.site_verifications
 
@@ -148,7 +148,7 @@ Optional links to related official or private playbooks (id and why).
 
 ### content.history
 
-Chronological evolution log (at, action, summary; at least 1 record).
+Chronological evolution log (at, action, summary). Required for public publication; auto-filled with a NEW entry when omitted on private saves.
 
 ### content.notes
 
@@ -174,17 +174,17 @@ Optional updated lifecycle status (`draft`, `active`, `contested`, or `supersede
 
 Optional updated evidence level (`L1` through `L5`) when stronger evidence reinforces the playbook.
 
-### patch.primary_goal
+### patch.primary_phase
 
-Optional updated primary AARRR goal.
+Optional updated primary lifecycle phase (or null on private drafts).
 
-### patch.secondary_goals
+### patch.secondary_phases
 
-Optional replacement secondary AARRR goal list (at most 1 item).
+Optional replacement secondary lifecycle phase list (at most 1 item).
 
 ### patch.categories
 
-Optional replacement tactical category list (1 to 2 items).
+Optional replacement category list (1 to 2 items for active playbooks; 0 to 2 for private drafts).
 
 ### patch.append_mechanism
 

@@ -109,7 +109,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 25 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "1.6.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "1.7.0");
     assert.equal(MCP_CONTRACT.tools.length, 25);
     assert.equal(MCP_TOOL_NAMES.length, 25);
     assert.equal(MCP_ERROR_CODES.length, 56);
@@ -1014,8 +1014,8 @@ function makeSampleActiveContent() {
     entry_kind: "tactic",
     knowledge_status: "active",
     evidence_level: "L3",
-    primary_goal: "acquisition",
-    secondary_goals: ["revenue"],
+    primary_phase: "acquisition",
+    secondary_phases: ["activation_revenue"],
     categories: ["programmatic_seo"],
     mechanism: [
       "Comparison pages capture switching intent directly from branded search queries [R1].",
@@ -1080,13 +1080,13 @@ function makeSampleActiveContent() {
   };
 }
 
-describe("contract 1.6.0 structured private playbooks and update_watchlist notices", () => {
-  test("validates 1.6.0 tool arguments, results, and browser-safe private playbook helpers", () => {
+describe("contract 1.7.0 structured private playbooks and update_watchlist notices", () => {
+  test("validates 1.7.0 tool arguments, results, and browser-safe private playbook helpers", () => {
     assert.equal(
       validateToolArguments("get_my_playbooks", {
         mode: "list",
         query: "seo",
-        goal: "acquisition",
+        phase: "acquisition",
         category: "programmatic_seo",
         tags: ["b2b", "seo"],
         include_archived: false,
@@ -1141,9 +1141,25 @@ describe("contract 1.6.0 structured private playbooks and update_watchlist notic
       null,
     );
     assert.equal(
+      validateToolArguments("save_my_playbook", {
+        action: "create",
+        title: "Zero-Friction Private Draft",
+        content: {
+          entry_kind: "tactic",
+          knowledge_status: "draft",
+          evidence_level: "L4",
+          primary_phase: null,
+          categories: [],
+          notes: "Quick inbox idea without sources or phase yet.",
+        },
+        storage: "local",
+      }),
+      null,
+    );
+    assert.equal(
       validateToolArguments("search_playbooks", {
         query: "calculators",
-        goal: "acquisition",
+        phase: "acquisition",
         category: "programmatic_seo",
         include_private: true,
         limit: 5,
@@ -1168,7 +1184,7 @@ describe("contract 1.6.0 structured private playbooks and update_watchlist notic
             message: "Only the unlinked monitoring items were stopped.",
           },
         ],
-        versions: { registry: "1.6.0", interface: "1.6.0" },
+        versions: { registry: "1.7.0", interface: "1.7.0" },
       }),
       null,
     );
@@ -1187,15 +1203,15 @@ describe("contract 1.6.0 structured private playbooks and update_watchlist notic
             entry_kind: "tactic",
             knowledge_status: "active",
             evidence_level: "L3",
-            primary_goal: "acquisition",
-            secondary_goals: [],
+            primary_phase: "acquisition",
+            secondary_phases: [],
             categories: ["programmatic_seo"],
             source_urls: ["https://example.com/blog/comparison-pages"],
             related_ids: [],
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "1.6.0", interface: "1.6.0" },
+        versions: { registry: "1.7.0", interface: "1.7.0" },
       }),
       null,
     );
@@ -1213,8 +1229,8 @@ describe("contract 1.6.0 structured private playbooks and update_watchlist notic
             entry_kind: "tactic",
             knowledge_status: "active",
             evidence_level: "L3",
-            primary_goal: "acquisition",
-            secondary_goals: [],
+            primary_phase: "acquisition",
+            secondary_phases: [],
             categories: ["programmatic_seo"],
             source_urls: [],
             related_ids: [],
@@ -1222,7 +1238,7 @@ describe("contract 1.6.0 structured private playbooks and update_watchlist notic
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "1.6.0", interface: "1.6.0" },
+        versions: { registry: "1.7.0", interface: "1.7.0" },
       }),
       "search_playbooks private_playbooks output schema must reject body_markdown",
     );
@@ -1241,12 +1257,12 @@ describe("contract 1.6.0 structured private playbooks and update_watchlist notic
           title: "SEO Checklist",
           tags: ["Organic"],
           summary: "Technical audit guide.",
-          primaryGoal: "acquisition",
-          secondaryGoals: ["activation"],
+          primaryPhase: "acquisition",
+          secondaryPhases: ["activation_revenue"],
           categories: ["programmatic_seo"],
           knowledgeStatus: "active",
         },
-        { query: "audit", tags: ["organic"], goal: "activation", category: "programmatic_seo" },
+        { query: "audit", tags: ["organic"], phase: "activation_revenue", category: "programmatic_seo" },
       ),
       true,
     );
@@ -1256,8 +1272,8 @@ describe("contract 1.6.0 structured private playbooks and update_watchlist notic
           title: "Retired Tactic",
           tags: ["seo"],
           summary: "Old tactic.",
-          primaryGoal: "acquisition",
-          secondaryGoals: [],
+          primaryPhase: "acquisition",
+          secondaryPhases: [],
           categories: ["programmatic_seo"],
           knowledgeStatus: "superseded",
         },
@@ -1315,8 +1331,8 @@ describe("contract 1.6.0 structured private playbooks and update_watchlist notic
           entryKind: meta.entry_kind,
           knowledgeStatus: meta.knowledge_status,
           evidenceLevel: meta.evidence_level,
-          primaryGoal: meta.primary_goal,
-          secondaryGoals: meta.secondary_goals,
+          primaryPhase: meta.primary_phase,
+          secondaryPhases: meta.secondary_phases,
           categories: meta.categories,
           appliesTo: input.appliesTo ?? {},
           sourceUrls: meta.source_urls,
@@ -1468,7 +1484,7 @@ describe("contract 1.6.0 structured private playbooks and update_watchlist notic
     assert.equal(created.type, "ok");
     assert.equal(created.value.storage, "hosted");
     assert.equal(created.value.created, true);
-    assert.equal(created.value.primary_goal, "acquisition");
+    assert.equal(created.value.primary_phase, "acquisition");
 
     // Evolve works cleanly and appends history.
     const evolved = await dispatch("save_my_playbook", {

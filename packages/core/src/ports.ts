@@ -20,7 +20,7 @@ import type {
   StoredProjectLog,
 } from "./projects.js";
 import type {
-  AarrrGoal,
+  PlaybookPhase,
   EvolveAction,
   PlaybookAppliesTo,
   PlaybookAuditReport,
@@ -494,8 +494,8 @@ export interface LocalPlaybookSummary {
   entryKind: PlaybookEntryKind;
   knowledgeStatus: PlaybookKnowledgeStatus;
   evidenceLevel: PlaybookEvidenceLevel;
-  primaryGoal: AarrrGoal;
-  secondaryGoals: AarrrGoal[];
+  primaryPhase: PlaybookPhase | null;
+  secondaryPhases: PlaybookPhase[];
   categories: PlaybookCategory[];
   appliesTo: PlaybookAppliesTo;
   sourceUrls: string[];
@@ -514,7 +514,7 @@ export interface LocalPlaybookStorePort {
   readonly playbooksDir: string;
   searchLocalPlaybooks(query: {
     query?: string;
-    goal?: AarrrGoal;
+    phase?: PlaybookPhase;
     category?: PlaybookCategory;
     stage?: ProjectStage;
     budgetTier?: BudgetTier;
@@ -617,7 +617,7 @@ export interface PrivatePlaybookStorePort {
   listPrivatePlaybooks(options?: {
     query?: string;
     tags?: readonly string[];
-    goal?: AarrrGoal;
+    phase?: PlaybookPhase;
     category?: PlaybookCategory;
     includeArchived?: boolean;
     includeSuperseded?: boolean;

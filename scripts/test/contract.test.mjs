@@ -272,10 +272,10 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
   assert.equal(reg.questions['search.clusters'].watch_pricing_basis, 'free');
 });
 
-test('contract 1.6.0 defines 25 tools, structured playbooks, AARRR dual-axis, evolution, audit, and validation error codes', () => {
+test('contract 1.7.0 defines 25 tools, structured playbooks, 6x18 lifecycle dual-axis, tiered drafts, evolution, audit, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '1.6.0');
-  assert.equal(contract.registry_version, '1.6.0');
+  assert.equal(contract.interface_version, '1.7.0');
+  assert.equal(contract.registry_version, '1.7.0');
   assert.equal(contract.tools.length, 25);
 
   const tools = builtTools();
@@ -288,7 +288,7 @@ test('contract 1.6.0 defines 25 tools, structured playbooks, AARRR dual-axis, ev
     'mode',
     'private_playbook_id',
     'query',
-    'goal',
+    'phase',
     'category',
     'tags',
     'include_archived',
@@ -301,6 +301,17 @@ test('contract 1.6.0 defines 25 tools, structured playbooks, AARRR dual-axis, ev
   ]) {
     assert.ok(param in tools.get_my_playbooks.inputSchema.properties, `get_my_playbooks missing input ${param}`);
   }
+  assert.deepEqual(tools.get_my_playbooks.inputSchema.properties.phase.enum, [
+    'idea_validation',
+    'product_design',
+    'build_ship',
+    'acquisition',
+    'activation_revenue',
+    'retention_growth',
+  ]);
+  assert.equal(tools.get_my_playbooks.inputSchema.properties.category.enum.length, 18);
+  assert.ok(tools.get_my_playbooks.inputSchema.properties.category.enum.includes('ops_compliance'));
+  assert.ok(tools.get_my_playbooks.inputSchema.properties.category.enum.includes('analytics_experiments'));
   assert.ok('playbook' in tools.get_my_playbooks.outputSchema.properties);
   assert.ok('playbooks' in tools.get_my_playbooks.outputSchema.properties);
   assert.ok('audit' in tools.get_my_playbooks.outputSchema.properties);
@@ -337,12 +348,22 @@ test('contract 1.6.0 defines 25 tools, structured playbooks, AARRR dual-axis, ev
     assert.ok(param in tools.save_my_playbook.inputSchema.properties, `save_my_playbook missing input ${param}`);
   }
   assert.ok(!('body_markdown' in tools.save_my_playbook.inputSchema.properties), 'save_my_playbook uses structured content, not raw body_markdown');
+  assert.deepEqual(tools.save_my_playbook.inputSchema.properties.content.required, [
+    'entry_kind',
+    'knowledge_status',
+    'evidence_level',
+  ]);
+  assert.deepEqual(
+    tools.save_my_playbook.inputSchema.properties.content.properties.primary_phase.type,
+    ['string', 'null'],
+  );
   assert.match(tools.save_my_playbook.description, /ask the user to confirm/i);
 
-  // 3. search_playbooks & get_playbook 1.6.0 extensions
+  // 3. search_playbooks & get_playbook 1.7.0 extensions
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.type, 'boolean');
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.default, false);
-  assert.ok('goal' in tools.search_playbooks.inputSchema.properties);
+  assert.ok('phase' in tools.search_playbooks.inputSchema.properties);
+  assert.ok(!('goal' in tools.search_playbooks.inputSchema.properties));
   assert.ok('category' in tools.search_playbooks.inputSchema.properties);
   assert.ok('include_superseded' in tools.search_playbooks.inputSchema.properties);
   assert.match(tools.search_playbooks.description, /metadata only/i);

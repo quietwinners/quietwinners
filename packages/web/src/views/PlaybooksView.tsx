@@ -1,9 +1,9 @@
 import {
-  AARRR_GOALS,
   PLAYBOOK_CATEGORIES,
-  type AarrrGoal,
+  PLAYBOOK_PHASES,
   type PlaybookAuditReport,
   type PlaybookCategory,
+  type PlaybookPhase,
 } from "@quietwinners/core/browser";
 import {
   AlertTriangle,
@@ -27,15 +27,21 @@ import {
 import { apiGet } from "../api.js";
 import type { LocalPlaybookDetailPayload, LocalPlaybooksListPayload } from "../types.js";
 
-export const GOAL_LABELS: Readonly<Record<AarrrGoal, string>> = {
+export const PHASE_LABELS: Readonly<Record<PlaybookPhase, string>> = {
+  idea_validation: "Idea & Validation",
+  product_design: "Product & Design",
+  build_ship: "Build & Launch",
   acquisition: "Acquisition",
-  activation: "Activation",
-  retention: "Retention",
-  revenue: "Revenue",
-  referral: "Referral",
+  activation_revenue: "Activation & Revenue",
+  retention_growth: "Retention & Compounding",
 };
 
 export const CATEGORY_LABELS: Readonly<Record<PlaybookCategory, string>> = {
+  idea_discovery: "Idea Discovery",
+  demand_validation: "Demand & Competitor Validation",
+  positioning_mvp: "Positioning & MVP Scoping",
+  ux_copywriting: "UX & Conversion Copy",
+  engineering_launch: "AI Build & Launch Infra",
   programmatic_seo: "Programmatic SEO & Free Tools",
   content_social: "Content & Social",
   creators_affiliates: "Creators, KOLs & Affiliates",
@@ -47,36 +53,38 @@ export const CATEGORY_LABELS: Readonly<Record<PlaybookCategory, string>> = {
   pricing_paywalls: "Pricing & Paywalls",
   lifecycle_retention: "Lifecycle & Retention Loops",
   product_led_virality: "Product-Led Virality",
+  analytics_experiments: "Analytics & Experiments",
+  ops_compliance: "Survival Ops & Guardrails",
 };
 
-export function matchesPlaybookGoal(item: PlaybookSummaryData, goal: AarrrGoal): boolean {
+export function matchesPlaybookPhase(item: PlaybookSummaryData, phase: PlaybookPhase): boolean {
   return (
-    item.primaryGoal === goal ||
-    Boolean(item.secondaryGoals && item.secondaryGoals.includes(goal))
+    item.primaryPhase === phase ||
+    Boolean(item.secondaryPhases && item.secondaryPhases.includes(phase))
   );
 }
 
 export function computePlaybookAxisCounts(
   items: readonly PlaybookSummaryData[],
-  activeGoal: AarrrGoal | "all",
+  activePhase: PlaybookPhase | "all",
 ): {
-  effectiveGoal: AarrrGoal | "all";
-  goals: Array<{ id: AarrrGoal; label: string; count: number }>;
+  effectivePhase: PlaybookPhase | "all";
+  phases: Array<{ id: PlaybookPhase; label: string; count: number }>;
   categories: Array<{ id: PlaybookCategory; label: string; count: number }>;
 } {
-  const goals = AARRR_GOALS.map((goal) => ({
-    id: goal,
-    label: GOAL_LABELS[goal],
-    count: items.filter((item) => matchesPlaybookGoal(item, goal)).length,
+  const phases = PLAYBOOK_PHASES.map((phase) => ({
+    id: phase,
+    label: PHASE_LABELS[phase],
+    count: items.filter((item) => matchesPlaybookPhase(item, phase)).length,
   })).filter((entry) => entry.count > 0);
 
-  const effectiveGoal: AarrrGoal | "all" =
-    activeGoal === "all" || goals.some((g) => g.id === activeGoal) ? activeGoal : "all";
+  const effectivePhase: PlaybookPhase | "all" =
+    activePhase === "all" || phases.some((p) => p.id === activePhase) ? activePhase : "all";
 
   const scoped =
-    effectiveGoal === "all"
+    effectivePhase === "all"
       ? items
-      : items.filter((item) => matchesPlaybookGoal(item, effectiveGoal));
+      : items.filter((item) => matchesPlaybookPhase(item, effectivePhase));
 
   const categories = PLAYBOOK_CATEGORIES.map((category) => ({
     id: category,
@@ -84,20 +92,20 @@ export function computePlaybookAxisCounts(
     count: scoped.filter((item) => Boolean(item.categories?.includes(category))).length,
   })).filter((entry) => entry.count > 0);
 
-  return { effectiveGoal, goals, categories };
+  return { effectivePhase, phases, categories };
 }
 
 export function filterLocalPlaybooks(
   items: readonly PlaybookSummaryData[],
   options: {
-    goal: AarrrGoal | "all";
+    phase: PlaybookPhase | "all";
     category: PlaybookCategory | "all";
     query: string;
   },
 ): PlaybookSummaryData[] {
   const needle = options.query.trim().toLowerCase();
   return items.filter((item) => {
-    if (options.goal !== "all" && !matchesPlaybookGoal(item, options.goal)) {
+    if (options.phase !== "all" && !matchesPlaybookPhase(item, options.phase)) {
       return false;
     }
     if (options.category !== "all" && !item.categories?.includes(options.category)) {
@@ -109,8 +117,8 @@ export function filterLocalPlaybooks(
         item.slug,
         item.title,
         item.summary,
-        item.primaryGoal ?? "",
-        ...(item.secondaryGoals ?? []),
+        item.primaryPhase ?? "",
+        ...(item.secondaryPhases ?? []),
         ...(item.categories ?? []),
         ...(item.tags ?? []).map((t) => t.label),
       ]
@@ -361,7 +369,7 @@ export function PlaybooksView({
   const [detailData, setDetailData] = useState<LocalPlaybookDetailPayload | null>(
     initialDetailData ?? null,
   );
-  const [activeGoal, setActiveGoal] = useState<AarrrGoal | "all">("all");
+  const [activePhase, setActivePhase] = useState<PlaybookPhase | "all">("all");
   const [activeCategory, setActiveCategory] = useState<PlaybookCategory | "all">("all");
   const [auditOpen, setAuditOpen] = useState<boolean>(defaultAuditOpen);
   const [query, setQuery] = useState("");
@@ -417,11 +425,11 @@ export function PlaybooksView({
   const allItems = listData?.items ?? [];
 
   const axisCounts = useMemo(
-    () => computePlaybookAxisCounts(allItems, activeGoal),
-    [allItems, activeGoal],
+    () => computePlaybookAxisCounts(allItems, activePhase),
+    [allItems, activePhase],
   );
 
-  const effectiveGoal = axisCounts.effectiveGoal;
+  const effectivePhase = axisCounts.effectivePhase;
 
   const effectiveCategory: PlaybookCategory | "all" =
     activeCategory === "all" || axisCounts.categories.some((c) => c.id === activeCategory)
@@ -431,11 +439,11 @@ export function PlaybooksView({
   const visibleItems = useMemo(
     () =>
       filterLocalPlaybooks(allItems, {
-        goal: effectiveGoal,
+        phase: effectivePhase,
         category: effectiveCategory,
         query,
       }),
-    [allItems, effectiveGoal, effectiveCategory, query],
+    [allItems, effectivePhase, effectiveCategory, query],
   );
 
   if (playbookId) {
@@ -507,7 +515,7 @@ export function PlaybooksView({
   }
 
   const hasActiveFilters =
-    effectiveGoal !== "all" || effectiveCategory !== "all" || query.trim().length > 0;
+    effectivePhase !== "all" || effectiveCategory !== "all" || query.trim().length > 0;
 
   return (
     <div className="qw-stack">
@@ -544,36 +552,36 @@ export function PlaybooksView({
         filterBarSlot={
           <div className="qw-pb-dual-filter">
             <div className="qw-pb-filter-top">
-              <div className="qw-segmented" role="tablist" aria-label="Filter by AARRR goal">
+              <div className="qw-segmented" role="tablist" aria-label="Filter by lifecycle phase">
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={effectiveGoal === "all"}
-                  data-goal-tab="all"
-                  className={`qw-segmented-btn ${effectiveGoal === "all" ? "is-active" : ""}`}
+                  aria-selected={effectivePhase === "all"}
+                  data-phase-tab="all"
+                  className={`qw-segmented-btn ${effectivePhase === "all" ? "is-active" : ""}`}
                   onClick={() => {
-                    setActiveGoal("all");
+                    setActivePhase("all");
                     setActiveCategory("all");
                   }}
                 >
                   <span>All</span>
                   <span className="qw-segmented-count">{allItems.length}</span>
                 </button>
-                {axisCounts.goals.map((goal) => (
+                {axisCounts.phases.map((phase) => (
                   <button
-                    key={goal.id}
+                    key={phase.id}
                     type="button"
                     role="tab"
-                    aria-selected={effectiveGoal === goal.id}
-                    data-goal-tab={goal.id}
-                    className={`qw-segmented-btn ${effectiveGoal === goal.id ? "is-active" : ""}`}
+                    aria-selected={effectivePhase === phase.id}
+                    data-phase-tab={phase.id}
+                    className={`qw-segmented-btn ${effectivePhase === phase.id ? "is-active" : ""}`}
                     onClick={() => {
-                      setActiveGoal(goal.id);
+                      setActivePhase(phase.id);
                       setActiveCategory("all");
                     }}
                   >
-                    <span>{goal.label}</span>
-                    <span className="qw-segmented-count">{goal.count}</span>
+                    <span>{phase.label}</span>
+                    <span className="qw-segmented-count">{phase.count}</span>
                   </button>
                 ))}
               </div>
@@ -591,7 +599,7 @@ export function PlaybooksView({
             </div>
 
             {axisCounts.categories.length > 0 ? (
-              <div className="qw-preset-bar" role="group" aria-label="Filter by tactical category">
+              <div className="qw-preset-bar" role="group" aria-label="Filter by category">
                 <button
                   type="button"
                   data-category-chip="all"
@@ -622,14 +630,14 @@ export function PlaybooksView({
             <div className="qw-empty-state">
               <h2 className="qw-empty-title">No matching playbooks</h2>
               <p className="qw-empty-body">
-                No local playbooks match the current goal, category, and search filters.
+                No local playbooks match the current phase, category, and search filters.
               </p>
               <div style={{ marginTop: 12 }}>
                 <button
                   type="button"
                   className="qw-btn-subtle"
                   onClick={() => {
-                    setActiveGoal("all");
+                    setActivePhase("all");
                     setActiveCategory("all");
                     setQuery("");
                   }}

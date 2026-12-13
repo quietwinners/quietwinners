@@ -1,6 +1,6 @@
 {
-  "interface_version": "1.6.0",
-  "registry_version": "1.6.0",
+  "interface_version": "1.7.0",
+  "registry_version": "1.7.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -7383,7 +7383,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search growth playbooks",
-        "description": "Search Quiet Winners growth playbooks matching a product pitch, stage, budget tier, growth engine, or saved project context. Read-only and spends no credits.\n\nUse this tool when the user asks which growth tactics fit their product, wants alternatives to a channel they ruled out, or needs compact candidate playbooks before reading one in full with `get_playbook`. Pass `project_id` to match against a saved project, or pass `context_override` when live workspace context or what the user said in this turn is fresher than the saved snapshot.\n\nReturns compact summaries (`playbook_id`, `title`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `secondary_goals`, `categories`, `is_sample`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). When `include_private` is true, also returns `private_playbooks` containing private playbook metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `secondary_goals`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.",
+        "description": "Search Quiet Winners growth playbooks matching a product pitch, stage, budget tier, growth engine, or saved project context. Read-only and spends no credits.\n\nUse this tool when the user asks which growth tactics fit their product, wants alternatives to a channel they ruled out, or needs compact candidate playbooks before reading one in full with `get_playbook`. Pass `project_id` to match against a saved project, or pass `context_override` when live workspace context or what the user said in this turn is fresher than the saved snapshot.\n\nReturns compact summaries (`playbook_id`, `title`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `is_sample`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). When `include_private` is true, also returns `private_playbooks` containing private playbook metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -7507,19 +7507,20 @@
               },
               "additionalProperties": false
             },
-            "goal": {
-              "description": "Optional AARRR funnel goal filter (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) matching each playbook's primary or secondary goal.",
+            "phase": {
+              "description": "Optional product lifecycle phase filter (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) matching each playbook's primary or secondary phase.",
               "type": "string",
               "enum": [
+                "idea_validation",
+                "product_design",
+                "build_ship",
                 "acquisition",
-                "activation",
-                "retention",
-                "revenue",
-                "referral"
+                "activation_revenue",
+                "retention_growth"
               ]
             },
             "category": {
-              "description": "Optional tactical category filter (such as `programmatic_seo`, `creators_affiliates`, or `pricing_paywalls`) or site category filter to narrow matching playbooks.",
+              "description": "Optional category filter (such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`) or site category filter to narrow matching playbooks.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
@@ -7551,7 +7552,7 @@
               ]
             },
             "include_private": {
-              "description": "When true, includes matching user private playbooks in `private_playbooks` using metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `secondary_goals`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` with `private_playbook_id` to read the full body. Defaults to false.",
+              "description": "When true, includes matching user private playbooks in `private_playbooks` using metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` with `private_playbook_id` to read the full body. Defaults to false.",
               "type": "boolean",
               "default": false
             },
@@ -7634,26 +7635,32 @@
                       "L5"
                     ]
                   },
-                  "primary_goal": {
-                    "type": "string",
+                  "primary_phase": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "enum": [
+                      "idea_validation",
+                      "product_design",
+                      "build_ship",
                       "acquisition",
-                      "activation",
-                      "retention",
-                      "revenue",
-                      "referral"
+                      "activation_revenue",
+                      "retention_growth",
+                      null
                     ]
                   },
-                  "secondary_goals": {
+                  "secondary_phases": {
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
+                        "idea_validation",
+                        "product_design",
+                        "build_ship",
                         "acquisition",
-                        "activation",
-                        "retention",
-                        "revenue",
-                        "referral"
+                        "activation_revenue",
+                        "retention_growth"
                       ]
                     }
                   },
@@ -7662,6 +7669,11 @@
                     "items": {
                       "type": "string",
                       "enum": [
+                        "idea_discovery",
+                        "demand_validation",
+                        "positioning_mvp",
+                        "ux_copywriting",
+                        "engineering_launch",
                         "programmatic_seo",
                         "content_social",
                         "creators_affiliates",
@@ -7672,7 +7684,9 @@
                         "landing_onboarding",
                         "pricing_paywalls",
                         "lifecycle_retention",
-                        "product_led_virality"
+                        "product_led_virality",
+                        "analytics_experiments",
+                        "ops_compliance"
                       ]
                     }
                   },
@@ -7768,8 +7782,8 @@
                   "entry_kind",
                   "knowledge_status",
                   "evidence_level",
-                  "primary_goal",
-                  "secondary_goals",
+                  "primary_phase",
+                  "secondary_phases",
                   "categories",
                   "is_sample",
                   "requires_membership"
@@ -7832,26 +7846,32 @@
                       "L5"
                     ]
                   },
-                  "primary_goal": {
-                    "type": "string",
+                  "primary_phase": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "enum": [
+                      "idea_validation",
+                      "product_design",
+                      "build_ship",
                       "acquisition",
-                      "activation",
-                      "retention",
-                      "revenue",
-                      "referral"
+                      "activation_revenue",
+                      "retention_growth",
+                      null
                     ]
                   },
-                  "secondary_goals": {
+                  "secondary_phases": {
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
+                        "idea_validation",
+                        "product_design",
+                        "build_ship",
                         "acquisition",
-                        "activation",
-                        "retention",
-                        "revenue",
-                        "referral"
+                        "activation_revenue",
+                        "retention_growth"
                       ]
                     }
                   },
@@ -7860,6 +7880,11 @@
                     "items": {
                       "type": "string",
                       "enum": [
+                        "idea_discovery",
+                        "demand_validation",
+                        "positioning_mvp",
+                        "ux_copywriting",
+                        "engineering_launch",
                         "programmatic_seo",
                         "content_social",
                         "creators_affiliates",
@@ -7870,7 +7895,9 @@
                         "landing_onboarding",
                         "pricing_paywalls",
                         "lifecycle_retention",
-                        "product_led_virality"
+                        "product_led_virality",
+                        "analytics_experiments",
+                        "ops_compliance"
                       ]
                     }
                   },
@@ -7900,8 +7927,8 @@
                   "entry_kind",
                   "knowledge_status",
                   "evidence_level",
-                  "primary_goal",
-                  "secondary_goals",
+                  "primary_phase",
+                  "secondary_phases",
                   "categories",
                   "source_urls",
                   "related_ids",
@@ -8394,37 +8421,47 @@
                         "L5"
                       ]
                     },
-                    "primary_goal": {
-                      "type": "string",
+                    "primary_phase": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "enum": [
+                        "idea_validation",
+                        "product_design",
+                        "build_ship",
                         "acquisition",
-                        "activation",
-                        "retention",
-                        "revenue",
-                        "referral"
+                        "activation_revenue",
+                        "retention_growth",
+                        null
                       ]
                     },
-                    "secondary_goals": {
+                    "secondary_phases": {
                       "type": "array",
                       "maxItems": 1,
                       "items": {
                         "type": "string",
                         "enum": [
+                          "idea_validation",
+                          "product_design",
+                          "build_ship",
                           "acquisition",
-                          "activation",
-                          "retention",
-                          "revenue",
-                          "referral"
+                          "activation_revenue",
+                          "retention_growth"
                         ]
                       }
                     },
                     "categories": {
                       "type": "array",
-                      "minItems": 1,
                       "maxItems": 2,
                       "items": {
                         "type": "string",
                         "enum": [
+                          "idea_discovery",
+                          "demand_validation",
+                          "positioning_mvp",
+                          "ux_copywriting",
+                          "engineering_launch",
                           "programmatic_seo",
                           "content_social",
                           "creators_affiliates",
@@ -8435,7 +8472,9 @@
                           "landing_onboarding",
                           "pricing_paywalls",
                           "lifecycle_retention",
-                          "product_led_virality"
+                          "product_led_virality",
+                          "analytics_experiments",
+                          "ops_compliance"
                         ]
                       }
                     },
@@ -8514,11 +8553,7 @@
                   "required": [
                     "entry_kind",
                     "knowledge_status",
-                    "evidence_level",
-                    "primary_goal",
-                    "categories",
-                    "sources",
-                    "history"
+                    "evidence_level"
                   ],
                   "additionalProperties": false
                 },
@@ -8665,7 +8700,7 @@
                   "summary": {
                     "type": "string"
                   },
-                  "primary_goal": {
+                  "primary_phase": {
                     "type": [
                       "string",
                       "null"
@@ -8893,7 +8928,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private growth playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `goal`, `category`, `tags`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or site verifications — or `updated_at` when none — is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.",
+        "description": "List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `phase`, `category`, `tags`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or site verifications — or `updated_at` when none — is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8914,26 +8949,32 @@
               "maxLength": 80
             },
             "query": {
-              "description": "Optional plain-language search phrase used in `list` mode to filter private playbooks by metadata (`title`, `tags`, `summary`, goal, and categories) without scanning full bodies.",
+              "description": "Optional plain-language search phrase used in `list` mode to filter private playbooks by metadata (`title`, `tags`, `summary`, lifecycle phase, and categories) without scanning full bodies.",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
             },
-            "goal": {
-              "description": "Optional AARRR funnel goal filter (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) matching a playbook's primary or secondary goal.",
+            "phase": {
+              "description": "Optional product lifecycle phase filter (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) matching a playbook's primary or secondary phase.",
               "type": "string",
               "enum": [
+                "idea_validation",
+                "product_design",
+                "build_ship",
                 "acquisition",
-                "activation",
-                "retention",
-                "revenue",
-                "referral"
+                "activation_revenue",
+                "retention_growth"
               ]
             },
             "category": {
-              "description": "Optional tactical category filter (such as `programmatic_seo`, `creators_affiliates`, or `pricing_paywalls`) used in `list` mode.",
+              "description": "Optional category filter (such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`) used in `list` mode.",
               "type": "string",
               "enum": [
+                "idea_discovery",
+                "demand_validation",
+                "positioning_mvp",
+                "ux_copywriting",
+                "engineering_launch",
                 "programmatic_seo",
                 "content_social",
                 "creators_affiliates",
@@ -8944,7 +8985,9 @@
                 "landing_onboarding",
                 "pricing_paywalls",
                 "lifecycle_retention",
-                "product_led_virality"
+                "product_led_virality",
+                "analytics_experiments",
+                "ops_compliance"
               ]
             },
             "tags": {
@@ -9072,26 +9115,32 @@
                       "L5"
                     ]
                   },
-                  "primary_goal": {
-                    "type": "string",
+                  "primary_phase": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "enum": [
+                      "idea_validation",
+                      "product_design",
+                      "build_ship",
                       "acquisition",
-                      "activation",
-                      "retention",
-                      "revenue",
-                      "referral"
+                      "activation_revenue",
+                      "retention_growth",
+                      null
                     ]
                   },
-                  "secondary_goals": {
+                  "secondary_phases": {
                     "type": "array",
                     "items": {
                       "type": "string",
                       "enum": [
+                        "idea_validation",
+                        "product_design",
+                        "build_ship",
                         "acquisition",
-                        "activation",
-                        "retention",
-                        "revenue",
-                        "referral"
+                        "activation_revenue",
+                        "retention_growth"
                       ]
                     }
                   },
@@ -9100,6 +9149,11 @@
                     "items": {
                       "type": "string",
                       "enum": [
+                        "idea_discovery",
+                        "demand_validation",
+                        "positioning_mvp",
+                        "ux_copywriting",
+                        "engineering_launch",
                         "programmatic_seo",
                         "content_social",
                         "creators_affiliates",
@@ -9110,7 +9164,9 @@
                         "landing_onboarding",
                         "pricing_paywalls",
                         "lifecycle_retention",
-                        "product_led_virality"
+                        "product_led_virality",
+                        "analytics_experiments",
+                        "ops_compliance"
                       ]
                     }
                   },
@@ -9225,8 +9281,8 @@
                   "entry_kind",
                   "knowledge_status",
                   "evidence_level",
-                  "primary_goal",
-                  "secondary_goals",
+                  "primary_phase",
+                  "secondary_phases",
                   "categories",
                   "source_urls",
                   "related_ids",
@@ -9292,26 +9348,32 @@
                         "L5"
                       ]
                     },
-                    "primary_goal": {
-                      "type": "string",
+                    "primary_phase": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
                       "enum": [
+                        "idea_validation",
+                        "product_design",
+                        "build_ship",
                         "acquisition",
-                        "activation",
-                        "retention",
-                        "revenue",
-                        "referral"
+                        "activation_revenue",
+                        "retention_growth",
+                        null
                       ]
                     },
-                    "secondary_goals": {
+                    "secondary_phases": {
                       "type": "array",
                       "items": {
                         "type": "string",
                         "enum": [
+                          "idea_validation",
+                          "product_design",
+                          "build_ship",
                           "acquisition",
-                          "activation",
-                          "retention",
-                          "revenue",
-                          "referral"
+                          "activation_revenue",
+                          "retention_growth"
                         ]
                       }
                     },
@@ -9320,6 +9382,11 @@
                       "items": {
                         "type": "string",
                         "enum": [
+                          "idea_discovery",
+                          "demand_validation",
+                          "positioning_mvp",
+                          "ux_copywriting",
+                          "engineering_launch",
                           "programmatic_seo",
                           "content_social",
                           "creators_affiliates",
@@ -9330,7 +9397,9 @@
                           "landing_onboarding",
                           "pricing_paywalls",
                           "lifecycle_retention",
-                          "product_led_virality"
+                          "product_led_virality",
+                          "analytics_experiments",
+                          "ops_compliance"
                         ]
                       }
                     },
@@ -9442,37 +9511,47 @@
                             "L5"
                           ]
                         },
-                        "primary_goal": {
-                          "type": "string",
+                        "primary_phase": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "enum": [
+                            "idea_validation",
+                            "product_design",
+                            "build_ship",
                             "acquisition",
-                            "activation",
-                            "retention",
-                            "revenue",
-                            "referral"
+                            "activation_revenue",
+                            "retention_growth",
+                            null
                           ]
                         },
-                        "secondary_goals": {
+                        "secondary_phases": {
                           "type": "array",
                           "maxItems": 1,
                           "items": {
                             "type": "string",
                             "enum": [
+                              "idea_validation",
+                              "product_design",
+                              "build_ship",
                               "acquisition",
-                              "activation",
-                              "retention",
-                              "revenue",
-                              "referral"
+                              "activation_revenue",
+                              "retention_growth"
                             ]
                           }
                         },
                         "categories": {
                           "type": "array",
-                          "minItems": 1,
                           "maxItems": 2,
                           "items": {
                             "type": "string",
                             "enum": [
+                              "idea_discovery",
+                              "demand_validation",
+                              "positioning_mvp",
+                              "ux_copywriting",
+                              "engineering_launch",
                               "programmatic_seo",
                               "content_social",
                               "creators_affiliates",
@@ -9483,7 +9562,9 @@
                               "landing_onboarding",
                               "pricing_paywalls",
                               "lifecycle_retention",
-                              "product_led_virality"
+                              "product_led_virality",
+                              "analytics_experiments",
+                              "ops_compliance"
                             ]
                           }
                         },
@@ -9562,11 +9643,7 @@
                       "required": [
                         "entry_kind",
                         "knowledge_status",
-                        "evidence_level",
-                        "primary_goal",
-                        "categories",
-                        "sources",
-                        "history"
+                        "evidence_level"
                       ],
                       "additionalProperties": false
                     },
@@ -9707,37 +9784,47 @@
                                   "L5"
                                 ]
                               },
-                              "primary_goal": {
-                                "type": "string",
+                              "primary_phase": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
                                 "enum": [
+                                  "idea_validation",
+                                  "product_design",
+                                  "build_ship",
                                   "acquisition",
-                                  "activation",
-                                  "retention",
-                                  "revenue",
-                                  "referral"
+                                  "activation_revenue",
+                                  "retention_growth",
+                                  null
                                 ]
                               },
-                              "secondary_goals": {
+                              "secondary_phases": {
                                 "type": "array",
                                 "maxItems": 1,
                                 "items": {
                                   "type": "string",
                                   "enum": [
+                                    "idea_validation",
+                                    "product_design",
+                                    "build_ship",
                                     "acquisition",
-                                    "activation",
-                                    "retention",
-                                    "revenue",
-                                    "referral"
+                                    "activation_revenue",
+                                    "retention_growth"
                                   ]
                                 }
                               },
                               "categories": {
                                 "type": "array",
-                                "minItems": 1,
                                 "maxItems": 2,
                                 "items": {
                                   "type": "string",
                                   "enum": [
+                                    "idea_discovery",
+                                    "demand_validation",
+                                    "positioning_mvp",
+                                    "ux_copywriting",
+                                    "engineering_launch",
                                     "programmatic_seo",
                                     "content_social",
                                     "creators_affiliates",
@@ -9748,7 +9835,9 @@
                                     "landing_onboarding",
                                     "pricing_paywalls",
                                     "lifecycle_retention",
-                                    "product_led_virality"
+                                    "product_led_virality",
+                                    "analytics_experiments",
+                                    "ops_compliance"
                                   ]
                                 }
                               },
@@ -9827,11 +9916,7 @@
                             "required": [
                               "entry_kind",
                               "knowledge_status",
-                              "evidence_level",
-                              "primary_goal",
-                              "categories",
-                              "sources",
-                              "history"
+                              "evidence_level"
                             ],
                             "additionalProperties": false
                           },
@@ -9874,8 +9959,8 @@
                     "entry_kind",
                     "knowledge_status",
                     "evidence_level",
-                    "primary_goal",
-                    "secondary_goals",
+                    "primary_phase",
+                    "secondary_phases",
                     "categories",
                     "source_urls",
                     "related_ids",
@@ -9912,7 +9997,7 @@
                   "summary": {
                     "type": "string"
                   },
-                  "primary_goal": {
+                  "primary_phase": {
                     "type": [
                       "string",
                       "null"
@@ -10286,7 +10371,7 @@
       "definition": {
         "name": "save_my_playbook",
         "title": "Save, evolve, fork, or archive a private playbook",
-        "description": "Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.\n\nAlways ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic validation gates (inline [R#] source closure, controlled AARRR and category vocabularies, active completeness, secret detection, and duplicate source or title checks) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.\n\nUse `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.",
+        "description": "Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.\n\nAlways ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic tiered validation gates (secret detection, dangling [R#] citation checks, controlled lifecycle phase and category vocabularies, active completeness, and duplicate source or title checks, with relaxed inbox defaults for private drafts and first-party notes) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.\n\nUse `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10417,7 +10502,7 @@
               "additionalProperties": false
             },
             "content": {
-              "description": "Structured 5-block playbook body (up to 32 KB serialized JSON) with AARRR classification, execution steps, reality check, first test, and cited sources. Required for `create`; optional customization override for `fork`.",
+              "description": "Structured 5-block playbook body (up to 32 KB serialized JSON) with lifecycle phase and category classification, execution steps, reality check, first test, and cited sources. Required for `create`; optional customization override for `fork`.",
               "type": "object",
               "properties": {
                 "entry_kind": {
@@ -10450,40 +10535,50 @@
                     "L5"
                   ]
                 },
-                "primary_goal": {
-                  "description": "Primary AARRR funnel goal (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) used for primary grouping.",
-                  "type": "string",
+                "primary_phase": {
+                  "description": "Primary product lifecycle phase (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) used for primary grouping. Required for `active` and `contested` playbooks; optional (`null` or omitted) for private `draft` captures.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "enum": [
+                    "idea_validation",
+                    "product_design",
+                    "build_ship",
                     "acquisition",
-                    "activation",
-                    "retention",
-                    "revenue",
-                    "referral"
+                    "activation_revenue",
+                    "retention_growth",
+                    null
                   ]
                 },
-                "secondary_goals": {
-                  "description": "Optional secondary AARRR goal (at most 1, distinct from `primary_goal`) for cross-goal filtering.",
+                "secondary_phases": {
+                  "description": "Optional secondary lifecycle phase (at most 1, distinct from `primary_phase`) for cross-phase filtering.",
                   "type": "array",
                   "maxItems": 1,
                   "items": {
                     "type": "string",
                     "enum": [
+                      "idea_validation",
+                      "product_design",
+                      "build_ship",
                       "acquisition",
-                      "activation",
-                      "retention",
-                      "revenue",
-                      "referral"
+                      "activation_revenue",
+                      "retention_growth"
                     ]
                   }
                 },
                 "categories": {
-                  "description": "One or two controlled tactical categories (such as `programmatic_seo`, `creators_affiliates`, or `pricing_paywalls`).",
+                  "description": "Controlled categories (1 to 2 items for `active` and `contested` playbooks; 0 to 2 items for private `draft` captures), such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`.",
                   "type": "array",
-                  "minItems": 1,
                   "maxItems": 2,
                   "items": {
                     "type": "string",
                     "enum": [
+                      "idea_discovery",
+                      "demand_validation",
+                      "positioning_mvp",
+                      "ux_copywriting",
+                      "engineering_launch",
                       "programmatic_seo",
                       "content_social",
                       "creators_affiliates",
@@ -10494,7 +10589,9 @@
                       "landing_onboarding",
                       "pricing_paywalls",
                       "lifecycle_retention",
-                      "product_led_virality"
+                      "product_led_virality",
+                      "analytics_experiments",
+                      "ops_compliance"
                     ]
                   }
                 },
@@ -10521,7 +10618,7 @@
                   "additionalProperties": true
                 },
                 "sources": {
-                  "description": "Grounded source records (ref like R1, title, author, url or null with locator, publisher, evidence_level, published_at with date_note when null or month-only, verified_at, data_support, caveats, source_skepticism, and original-language excerpt). Every [R#] cited must exist and every source must be cited.",
+                  "description": "Grounded source records (ref like R1, title, author, url or null with locator, publisher, evidence_level, published_at with date_note when null or month-only, verified_at, data_support, caveats, source_skepticism, and original-language excerpt). Every [R#] cited must exist; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -10571,7 +10668,7 @@
                   }
                 },
                 "history": {
-                  "description": "Chronological evolution log (at, action, summary; at least 1 record).",
+                  "description": "Chronological evolution log (at, action, summary). Required for public publication; auto-filled with a NEW entry when omitted on private saves.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -10586,11 +10683,7 @@
               "required": [
                 "entry_kind",
                 "knowledge_status",
-                "evidence_level",
-                "primary_goal",
-                "categories",
-                "sources",
-                "history"
+                "evidence_level"
               ],
               "additionalProperties": false
             },
@@ -10635,40 +10728,50 @@
                     "L5"
                   ]
                 },
-                "primary_goal": {
-                  "description": "Optional updated primary AARRR goal.",
-                  "type": "string",
+                "primary_phase": {
+                  "description": "Optional updated primary lifecycle phase (or null on private drafts).",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "enum": [
+                    "idea_validation",
+                    "product_design",
+                    "build_ship",
                     "acquisition",
-                    "activation",
-                    "retention",
-                    "revenue",
-                    "referral"
+                    "activation_revenue",
+                    "retention_growth",
+                    null
                   ]
                 },
-                "secondary_goals": {
-                  "description": "Optional replacement secondary AARRR goal list (at most 1 item).",
+                "secondary_phases": {
+                  "description": "Optional replacement secondary lifecycle phase list (at most 1 item).",
                   "type": "array",
                   "maxItems": 1,
                   "items": {
                     "type": "string",
                     "enum": [
+                      "idea_validation",
+                      "product_design",
+                      "build_ship",
                       "acquisition",
-                      "activation",
-                      "retention",
-                      "revenue",
-                      "referral"
+                      "activation_revenue",
+                      "retention_growth"
                     ]
                   }
                 },
                 "categories": {
-                  "description": "Optional replacement tactical category list (1 to 2 items).",
+                  "description": "Optional replacement category list (1 to 2 items for active playbooks; 0 to 2 for private drafts).",
                   "type": "array",
-                  "minItems": 1,
                   "maxItems": 2,
                   "items": {
                     "type": "string",
                     "enum": [
+                      "idea_discovery",
+                      "demand_validation",
+                      "positioning_mvp",
+                      "ux_copywriting",
+                      "engineering_launch",
                       "programmatic_seo",
                       "content_social",
                       "creators_affiliates",
@@ -10679,7 +10782,9 @@
                       "landing_onboarding",
                       "pricing_paywalls",
                       "lifecycle_retention",
-                      "product_led_virality"
+                      "product_led_virality",
+                      "analytics_experiments",
+                      "ops_compliance"
                     ]
                   }
                 },
@@ -10906,26 +11011,32 @@
                 "L5"
               ]
             },
-            "primary_goal": {
-              "type": "string",
+            "primary_phase": {
+              "type": [
+                "string",
+                "null"
+              ],
               "enum": [
+                "idea_validation",
+                "product_design",
+                "build_ship",
                 "acquisition",
-                "activation",
-                "retention",
-                "revenue",
-                "referral"
+                "activation_revenue",
+                "retention_growth",
+                null
               ]
             },
-            "secondary_goals": {
+            "secondary_phases": {
               "type": "array",
               "items": {
                 "type": "string",
                 "enum": [
+                  "idea_validation",
+                  "product_design",
+                  "build_ship",
                   "acquisition",
-                  "activation",
-                  "retention",
-                  "revenue",
-                  "referral"
+                  "activation_revenue",
+                  "retention_growth"
                 ]
               }
             },
@@ -10934,6 +11045,11 @@
               "items": {
                 "type": "string",
                 "enum": [
+                  "idea_discovery",
+                  "demand_validation",
+                  "positioning_mvp",
+                  "ux_copywriting",
+                  "engineering_launch",
                   "programmatic_seo",
                   "content_social",
                   "creators_affiliates",
@@ -10944,7 +11060,9 @@
                   "landing_onboarding",
                   "pricing_paywalls",
                   "lifecycle_retention",
-                  "product_led_virality"
+                  "product_led_virality",
+                  "analytics_experiments",
+                  "ops_compliance"
                 ]
               }
             },
@@ -11234,8 +11352,8 @@
             "entry_kind",
             "knowledge_status",
             "evidence_level",
-            "primary_goal",
-            "secondary_goals",
+            "primary_phase",
+            "secondary_phases",
             "categories",
             "base_version",
             "archived",

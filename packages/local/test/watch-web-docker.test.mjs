@@ -680,14 +680,14 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       const pbList = await (await fetch(`${srv.url}/api/playbooks`)).json();
       assert.equal(pbList.items.length, 1);
       assert.equal(pbList.items[0].slug, "seo-tools");
-      assert.equal(pbList.items[0].primaryGoal, "acquisition");
-      assert.ok(Array.isArray(pbList.items[0].categories));
+      assert.equal(pbList.items[0].primaryPhase, null);
+      assert.deepEqual(pbList.items[0].categories, ["programmatic_seo"]);
       assert.ok(pbList.audit && pbList.audit.total_playbooks === 1);
       assert.equal(pbList.audit.draft_count, 1);
 
       const pbDetail = await (await fetch(`${srv.url}/api/playbooks/seo-tools`)).json();
       assert.equal(pbDetail.playbook.title, "Free SEO Tools");
-      assert.ok(pbDetail.content && pbDetail.content.primary_goal === "acquisition");
+      assert.ok(pbDetail.content && pbDetail.content.primary_phase === null);
       assert.ok(pbDetail.detail && pbDetail.detail.content);
       assert.equal(pbDetail.baseVersion, 1);
       assert.equal(pbDetail.location, "seo-tools.md");
@@ -1163,8 +1163,8 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
           entry_kind: "tactic",
           knowledge_status: "active",
           evidence_level: "L3",
-          primary_goal: "revenue",
-          secondary_goals: ["retention"],
+          primary_phase: "activation_revenue",
+          secondary_phases: ["retention_growth"],
           categories: ["pricing_paywalls"],
           mechanism: ["Defaulting to annual billing increases prepaid cash flow [R1]."],
           execution: {
@@ -1262,8 +1262,8 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         assert.equal(authedList.status, 200);
         const listJson = JSON.parse(authedList.text);
         assert.equal(listJson.items.length, 1);
-        assert.equal(listJson.items[0].primaryGoal, "revenue");
-        assert.deepEqual(listJson.items[0].secondaryGoals, ["retention"]);
+        assert.equal(listJson.items[0].primaryPhase, "activation_revenue");
+        assert.deepEqual(listJson.items[0].secondaryPhases, ["retention_growth"]);
         assert.deepEqual(listJson.items[0].categories, ["pricing_paywalls"]);
         assert.equal(listJson.items[0].evidenceLevel, "L3");
         assert.equal(listJson.items[0].stepsCount, 1);

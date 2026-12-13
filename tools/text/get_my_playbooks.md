@@ -8,7 +8,7 @@ Read, list, or audit private growth playbooks
 
 List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.
 
-In `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_goal`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `goal`, `category`, `tags`, `include_archived`, or `include_superseded`.
+In `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `phase`, `category`, `tags`, `include_archived`, or `include_superseded`.
 
 Pass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or site verifications — or `updated_at` when none — is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.
 
@@ -24,15 +24,15 @@ Optional private playbook identifier (`local_pb_<slug>` for local files or a hos
 
 ### query
 
-Optional plain-language search phrase used in `list` mode to filter private playbooks by metadata (`title`, `tags`, `summary`, goal, and categories) without scanning full bodies.
+Optional plain-language search phrase used in `list` mode to filter private playbooks by metadata (`title`, `tags`, `summary`, lifecycle phase, and categories) without scanning full bodies.
 
-### goal
+### phase
 
-Optional AARRR funnel goal filter (`acquisition`, `activation`, `retention`, `revenue`, or `referral`) matching a playbook's primary or secondary goal.
+Optional product lifecycle phase filter (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) matching a playbook's primary or secondary phase.
 
 ### category
 
-Optional tactical category filter (such as `programmatic_seo`, `creators_affiliates`, or `pricing_paywalls`) used in `list` mode.
+Optional category filter (such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`) used in `list` mode.
 
 ### tags
 

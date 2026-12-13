@@ -1,7 +1,7 @@
-// Deterministic hard-gate validator for PlaybookContent: attribution closure, controlled vocabularies,
-// secret scanning, active vs draft completeness, and duplicate detection.
+// Deterministic three-tier validator for PlaybookContent: attribution closure, controlled vocabularies,
+// secret scanning, tiered private/public admission gates, and duplicate detection.
 import type {
-  AarrrGoal,
+  PlaybookPhase,
   PlaybookAppliesTo,
   PlaybookCategory,
   PlaybookCheckItem,
@@ -18,6 +18,7 @@ import type {
   PlaybookStep,
   PlaybookValidationIssue,
   PlaybookValidationResult,
+  PlaybookValidationScope,
   TermNormalization,
 } from "./types.js";
 import {
@@ -32,7 +33,7 @@ import {
   PLAYBOOK_VERIFICATION_ALIGNMENTS,
   PLAYBOOK_VERIFICATION_SOURCES,
   normalizePlaybookSourceUrl,
-  resolveAarrrGoal,
+  resolvePlaybookPhase,
   resolvePlaybookBudgetTier,
   resolvePlaybookCategory,
   resolvePlaybookChannel,
@@ -361,10 +362,14 @@ export interface ValidatePlaybookOptions {
   title?: string;
   /** Optional tags included in secret scanning. */
   tags?: unknown;
+  /** Admission tier scope: "public" (strict default, fail-closed) or "private". */
+  scope?: PlaybookValidationScope;
+  /** Reference ISO timestamp or YYYY-MM-DD date used for private-scope auto-filled defaults. */
+  todayIso?: string;
 }
 
 /**
- * Validates and normalizes structured PlaybookContent with deterministic hard gates and self-healing errors.
+ * Validates and normalizes structured PlaybookContent with deterministic tiered gates and self-healing errors.
  */
 export function validatePlaybookContent(
   rawContent: unknown,
@@ -372,6 +377,12 @@ export function validatePlaybookContent(
 ): PlaybookValidationResult {
   const issues: PlaybookValidationIssue[] = [];
   const normalizations: TermNormalization[] = [];
+  const scope: PlaybookValidationScope = options.scope === "private" ? "private" : "public";
+  const isPrivateScope = scope === "private";
+  const todayDay =
+    typeof options.todayIso === "string" && DAY_DATE_RE.test(options.todayIso.slice(0, 10))
+      ? options.todayIso.slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
 
   if (options.title) scanSecretsInUnknown(options.title, "title", issues);
   if (options.summary) scanSecretsInUnknown(options.summary, "summary", issues);
@@ -441,31 +452,49 @@ export function validatePlaybookContent(
     });
   }
 
-  // 2. Dual-axis classification (AARRR primary/secondary + tactical categories)
-  let primaryGoalValid = false;
-  let primary_goal: AarrrGoal = "acquisition";
-  if (typeof rawContent.primary_goal !== "string" || !rawContent.primary_goal.trim()) {
+  const isPrivateDraft = isPrivateScope && knowledge_status === "draft";
+  const requireClassification =
+    !isPrivateScope || knowledge_status === "active" || knowledge_status === "contested";
+
+  // 2. Dual-axis classification (6 lifecycle phases + 18 controlled categories)
+  let primaryPhaseValid = false;
+  let primary_phase: PlaybookPhase | null = null;
+  if (
+    rawContent.primary_phase === undefined ||
+    rawContent.primary_phase === null ||
+    (typeof rawContent.primary_phase === "string" && !rawContent.primary_phase.trim())
+  ) {
+    if (requireClassification) {
+      issues.push({
+        severity: "error",
+        code: "REQUIRED_FIELD",
+        path: "content.primary_phase",
+        message:
+          "primary_phase is required (idea_validation, product_design, build_ship, acquisition, activation_revenue, or retention_growth).",
+      });
+    }
+  } else if (typeof rawContent.primary_phase !== "string") {
     issues.push({
       severity: "error",
-      code: "REQUIRED_FIELD",
-      path: "content.primary_goal",
-      message: "primary_goal is required (acquisition, activation, retention, revenue, or referral).",
+      code: "INVALID_TYPE",
+      path: "content.primary_phase",
+      message: "primary_phase must be a lifecycle phase string or null.",
     });
   } else {
-    const resolved = resolveAarrrGoal(rawContent.primary_goal);
+    const resolved = resolvePlaybookPhase(rawContent.primary_phase);
     if (!resolved.ok) {
       issues.push({
         severity: "error",
         code: "INVALID_VOCABULARY_TERM",
-        path: "content.primary_goal",
-        message: `Unknown AARRR goal "${resolved.raw}". Allowed values: ${resolved.allowed.join(", ")}.`,
+        path: "content.primary_phase",
+        message: `Unknown lifecycle phase "${resolved.raw}". Allowed values: ${resolved.allowed.join(", ")}.`,
       });
     } else {
-      primaryGoalValid = true;
-      primary_goal = resolved.value;
+      primaryPhaseValid = true;
+      primary_phase = resolved.value;
       if (resolved.normalizedFrom) {
         normalizations.push({
-          field: "content.primary_goal",
+          field: "content.primary_phase",
           from: resolved.normalizedFrom,
           to: resolved.value,
         });
@@ -474,52 +503,55 @@ export function validatePlaybookContent(
   }
 
   const rawSecondary = normalizeStringListField(
-    rawContent.secondary_goals ?? [],
-    "content.secondary_goals",
-    resolveAarrrGoal,
+    rawContent.secondary_phases ?? [],
+    "content.secondary_phases",
+    resolvePlaybookPhase,
     issues,
     normalizations,
   );
-  const secondary_goals = primaryGoalValid
-    ? rawSecondary.filter((g) => g !== primary_goal)
-    : rawSecondary;
-  if (primaryGoalValid && rawSecondary.includes(primary_goal)) {
+  const secondary_phases =
+    primaryPhaseValid && primary_phase !== null
+      ? rawSecondary.filter((p) => p !== primary_phase)
+      : rawSecondary;
+  if (primaryPhaseValid && primary_phase !== null && rawSecondary.includes(primary_phase)) {
     issues.push({
       severity: "error",
-      code: "DUPLICATE_GOAL",
-      path: "content.secondary_goals",
-      message: `secondary_goals must not repeat primary_goal ("${primary_goal}").`,
+      code: "DUPLICATE_PHASE",
+      path: "content.secondary_phases",
+      message: `secondary_phases must not repeat primary_phase ("${primary_phase}").`,
     });
   }
-  if (secondary_goals.length > 1) {
+  if (secondary_phases.length > 1) {
     issues.push({
       severity: "error",
       code: "TOO_MANY_ITEMS",
-      path: "content.secondary_goals",
-      message: "secondary_goals may contain at most 1 secondary AARRR goal.",
+      path: "content.secondary_phases",
+      message: "secondary_phases may contain at most 1 secondary lifecycle phase.",
     });
   }
 
   const categories: PlaybookCategory[] = normalizeStringListField(
-    rawContent.categories,
+    rawContent.categories === null ? [] : rawContent.categories,
     "content.categories",
     resolvePlaybookCategory,
     issues,
     normalizations,
   );
   if (categories.length === 0) {
-    issues.push({
-      severity: "error",
-      code: "REQUIRED_FIELD",
-      path: "content.categories",
-      message: "At least 1 tactical category is required in content.categories.",
-    });
+    if (requireClassification) {
+      issues.push({
+        severity: "error",
+        code: "REQUIRED_FIELD",
+        path: "content.categories",
+        message: "At least 1 category is required in content.categories.",
+      });
+    }
   } else if (categories.length > 2) {
     issues.push({
       severity: "error",
       code: "TOO_MANY_ITEMS",
       path: "content.categories",
-      message: "content.categories may contain at most 2 tactical categories.",
+      message: "content.categories may contain at most 2 categories.",
     });
   }
 
@@ -603,18 +635,41 @@ export function validatePlaybookContent(
   const pass_signal = cleanStringArray(rawTest.pass_signal, "content.first_test.pass_signal", issues);
   const kill_criteria = cleanStringArray(rawTest.kill_criteria, "content.first_test.kill_criteria", issues);
 
-  // 4. Sources validation
+  // 4. Sources validation (tiered by scope and status)
   const sources: PlaybookSource[] = [];
   const seenRefs = new Set<string>();
-  if (!Array.isArray(rawContent.sources) || rawContent.sources.length === 0) {
+  if (
+    rawContent.sources !== undefined &&
+    rawContent.sources !== null &&
+    !Array.isArray(rawContent.sources)
+  ) {
     issues.push({
       severity: "error",
-      code: "REQUIRED_FIELD",
+      code: "INVALID_TYPE",
       path: "content.sources",
-      message: "At least 1 grounded source is required in content.sources.",
+      message: "content.sources must be an array of source objects.",
     });
+  }
+  const rawSources = Array.isArray(rawContent.sources) ? rawContent.sources : [];
+  if (rawSources.length === 0) {
+    if (!isPrivateScope) {
+      issues.push({
+        severity: "error",
+        code: "REQUIRED_FIELD",
+        path: "content.sources",
+        message: "At least 1 grounded source is required in content.sources.",
+      });
+    } else if (knowledge_status === "active" || knowledge_status === "contested") {
+      issues.push({
+        severity: "warning",
+        code: "NO_SOURCES",
+        path: "content.sources",
+        message:
+          "No sources attached; add at least 1 first-party or external source to strengthen traceability and prepare for public promotion.",
+      });
+    }
   } else {
-    rawContent.sources.forEach((rawSrc, idx) => {
+    rawSources.forEach((rawSrc, idx) => {
       const p = `content.sources[${idx}]`;
       if (!isPlainObject(rawSrc)) {
         issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Source must be an object." });
@@ -639,12 +694,49 @@ export function validatePlaybookContent(
         seenRefs.add(ref);
       }
 
+      const rawDs = isPlainObject(rawSrc.data_support) ? rawSrc.data_support : {};
+      const dsType = typeof rawDs.type === "string" ? rawDs.type.trim() : "";
+      const dsOrigin = typeof rawDs.origin === "string" ? rawDs.origin.trim() : "";
+      let dsSummary = typeof rawDs.summary === "string" ? rawDs.summary.trim() : "";
+      const isPrivateFirstPartyOrSynthesis =
+        isPrivateScope && (dsOrigin === "first_party_internal" || dsOrigin === "synthesis");
+      const isMissingOrBlank = (v: unknown): boolean =>
+        v === undefined || v === null || (typeof v === "string" && !v.trim());
+
       const title = typeof rawSrc.title === "string" ? rawSrc.title.trim() : "";
-      const author = typeof rawSrc.author === "string" ? rawSrc.author.trim() : "";
-      const publisher = typeof rawSrc.publisher === "string" ? rawSrc.publisher.trim() : "";
-      if (!title) issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.title`, message: "Source title is required." });
-      if (!author) issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.author`, message: "Source author is required." });
-      if (!publisher) issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.publisher`, message: "Source publisher is required." });
+      let author = typeof rawSrc.author === "string" ? rawSrc.author.trim() : "";
+      let publisher = typeof rawSrc.publisher === "string" ? rawSrc.publisher.trim() : "";
+      if (!title) {
+        issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.title`, message: "Source title is required." });
+      }
+      if (!author) {
+        if (isPrivateFirstPartyOrSynthesis && isMissingOrBlank(rawSrc.author)) {
+          author = "Owner";
+        } else {
+          issues.push({
+            severity: "error",
+            code: isMissingOrBlank(rawSrc.author) ? "REQUIRED_FIELD" : "INVALID_TYPE",
+            path: `${p}.author`,
+            message: isMissingOrBlank(rawSrc.author)
+              ? "Source author is required."
+              : "Source author must be a string.",
+          });
+        }
+      }
+      if (!publisher) {
+        if (isPrivateFirstPartyOrSynthesis && isMissingOrBlank(rawSrc.publisher)) {
+          publisher = dsOrigin === "first_party_internal" ? "First-party notes" : "Personal synthesis";
+        } else {
+          issues.push({
+            severity: "error",
+            code: isMissingOrBlank(rawSrc.publisher) ? "REQUIRED_FIELD" : "INVALID_TYPE",
+            path: `${p}.publisher`,
+            message: isMissingOrBlank(rawSrc.publisher)
+              ? "Source publisher is required."
+              : "Source publisher must be a string.",
+          });
+        }
+      }
 
       let url: string | null = null;
       if (rawSrc.url === null || rawSrc.url === undefined || rawSrc.url === "") {
@@ -659,14 +751,25 @@ export function validatePlaybookContent(
           message: "Source url must be a valid http(s) URL or null (with locator).",
         });
       }
-      const locator = typeof rawSrc.locator === "string" && rawSrc.locator.trim() ? rawSrc.locator.trim() : undefined;
-      if (url === null && !locator) {
+      let locator = typeof rawSrc.locator === "string" && rawSrc.locator.trim() ? rawSrc.locator.trim() : undefined;
+      if (!isMissingOrBlank(rawSrc.locator) && typeof rawSrc.locator !== "string") {
         issues.push({
           severity: "error",
-          code: "MISSING_LOCATOR",
+          code: "INVALID_TYPE",
           path: `${p}.locator`,
-          message: "locator is required when url is null (do not fabricate URLs).",
+          message: "Source locator must be a string.",
         });
+      } else if (url === null && !locator) {
+        if (isPrivateFirstPartyOrSynthesis) {
+          locator = dsOrigin === "first_party_internal" ? "First-party note" : "Personal synthesis note";
+        } else {
+          issues.push({
+            severity: "error",
+            code: "MISSING_LOCATOR",
+            path: `${p}.locator`,
+            message: "locator is required when url is null (do not fabricate URLs).",
+          });
+        }
       }
 
       const srcLevelRaw = typeof rawSrc.evidence_level === "string" ? rawSrc.evidence_level.trim() : "";
@@ -703,19 +806,32 @@ export function validatePlaybookContent(
           message: "published_at must be a YYYY-MM-DD or YYYY-MM string, or null.",
         });
       }
-      const date_note =
+      let date_note =
         typeof rawSrc.date_note === "string" && rawSrc.date_note.trim() ? rawSrc.date_note.trim() : undefined;
-      if ((published_at === null || published_at.length === 7) && !date_note) {
+      if (!isMissingOrBlank(rawSrc.date_note) && typeof rawSrc.date_note !== "string") {
         issues.push({
           severity: "error",
-          code: "MISSING_DATE_NOTE",
+          code: "INVALID_TYPE",
           path: `${p}.date_note`,
-          message: "date_note is required when published_at is null or month-only (YYYY-MM).",
+          message: "Source date_note must be a string.",
         });
+      } else if ((published_at === null || published_at.length === 7) && !date_note) {
+        if (isPrivateFirstPartyOrSynthesis) {
+          date_note = "Internal note without external publication date";
+        } else {
+          issues.push({
+            severity: "error",
+            code: "MISSING_DATE_NOTE",
+            path: `${p}.date_note`,
+            message: "date_note is required when published_at is null or month-only (YYYY-MM).",
+          });
+        }
       }
 
-      const verified_at = typeof rawSrc.verified_at === "string" ? rawSrc.verified_at.trim() : "";
-      if (!DAY_DATE_RE.test(verified_at)) {
+      let verified_at = typeof rawSrc.verified_at === "string" ? rawSrc.verified_at.trim() : "";
+      if (isMissingOrBlank(rawSrc.verified_at) && isPrivateFirstPartyOrSynthesis) {
+        verified_at = todayDay;
+      } else if (!DAY_DATE_RE.test(verified_at)) {
         issues.push({
           severity: "error",
           code: "INVALID_DATE",
@@ -724,10 +840,6 @@ export function validatePlaybookContent(
         });
       }
 
-      const rawDs = isPlainObject(rawSrc.data_support) ? rawSrc.data_support : {};
-      const dsType = typeof rawDs.type === "string" ? rawDs.type.trim() : "";
-      const dsOrigin = typeof rawDs.origin === "string" ? rawDs.origin.trim() : "";
-      const dsSummary = typeof rawDs.summary === "string" ? rawDs.summary.trim() : "";
       if (!(PLAYBOOK_DATA_SUPPORT_TYPES as readonly string[]).includes(dsType)) {
         issues.push({
           severity: "error",
@@ -744,13 +856,29 @@ export function validatePlaybookContent(
           message: `data_support.origin must be one of: ${PLAYBOOK_DATA_ORIGINS.join(", ")}.`,
         });
       }
-      if (dsSummary.length < 4) {
+      if (!isMissingOrBlank(rawDs.summary) && typeof rawDs.summary !== "string") {
         issues.push({
           severity: "error",
-          code: "REQUIRED_FIELD",
+          code: "INVALID_TYPE",
           path: `${p}.data_support.summary`,
-          message: "data_support.summary must describe the supporting data or qualitative basis (at least 4 chars).",
+          message: "data_support.summary must be a string.",
         });
+      } else if (dsSummary.length < 4) {
+        if (isPrivateFirstPartyOrSynthesis) {
+          dsSummary =
+            title.length >= 4
+              ? title
+              : dsOrigin === "first_party_internal"
+                ? "First-party observation"
+                : "Personal synthesis note";
+        } else {
+          issues.push({
+            severity: "error",
+            code: "REQUIRED_FIELD",
+            path: `${p}.data_support.summary`,
+            message: "data_support.summary must describe the supporting data or qualitative basis (at least 4 chars).",
+          });
+        }
       }
       if (srcLevel === "L1" && dsOrigin !== "official_doc") {
         issues.push({
@@ -1017,7 +1145,18 @@ export function validatePlaybookContent(
   }
 
   const history: PlaybookHistoryItem[] = [];
-  if (Array.isArray(rawContent.history)) {
+  if (
+    rawContent.history !== undefined &&
+    rawContent.history !== null &&
+    !Array.isArray(rawContent.history)
+  ) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.history",
+      message: "content.history must be an array of history records.",
+    });
+  } else if (Array.isArray(rawContent.history)) {
     rawContent.history.forEach((h, idx) => {
       const p = `content.history[${idx}]`;
       if (!isPlainObject(h)) {
@@ -1051,12 +1190,26 @@ export function validatePlaybookContent(
     });
   }
   if (history.length === 0) {
-    issues.push({
-      severity: "error",
-      code: "REQUIRED_FIELD",
-      path: "content.history",
-      message: "At least 1 history record is required in content.history.",
-    });
+    if (isPrivateScope) {
+      if (
+        rawContent.history === undefined ||
+        rawContent.history === null ||
+        (Array.isArray(rawContent.history) && rawContent.history.length === 0)
+      ) {
+        history.push({
+          at: todayDay,
+          action: "NEW",
+          summary: "Created private playbook.",
+        });
+      }
+    } else {
+      issues.push({
+        severity: "error",
+        code: "REQUIRED_FIELD",
+        path: "content.history",
+        message: "At least 1 history record is required in content.history.",
+      });
+    }
   }
 
   const notes =
@@ -1066,8 +1219,8 @@ export function validatePlaybookContent(
     entry_kind,
     knowledge_status,
     evidence_level,
-    primary_goal,
-    secondary_goals,
+    primary_phase,
+    secondary_phases,
     categories,
     mechanism,
     execution: { inputs, steps, checks },
@@ -1102,7 +1255,25 @@ export function validatePlaybookContent(
     });
   }
 
-  // 7. Active / contested completeness gates (draft relaxes deep blocks)
+  // 7. Tier 1 body substance gate (private draft) & Active / contested completeness gates
+  if (isPrivateDraft) {
+    const hasSubstance =
+      mechanism.length > 0 ||
+      Boolean(notes) ||
+      steps.length > 0 ||
+      claims_checked.length > 0 ||
+      experiment.length > 0;
+    if (!hasSubstance) {
+      issues.push({
+        severity: "error",
+        code: "REQUIRED_FIELD",
+        path: "content",
+        message:
+          "Private draft playbooks require at least one body note or bullet (mechanism, notes, execution.steps, claims_checked, or first_test.experiment).",
+      });
+    }
+  }
+
   if (knowledge_status === "active" || knowledge_status === "contested") {
     if (entry_kind === "tactic") {
       if (mechanism.length === 0) {
@@ -1238,16 +1409,18 @@ export function validatePlaybookContent(
     }
   }
 
-  sources.forEach((src, idx) => {
-    if (!usedRefs.has(src.ref)) {
-      issues.push({
-        severity: "error",
-        code: "ORPHAN_SOURCE",
-        path: `content.sources[${idx}]`,
-        message: `Source "${src.ref}" is declared in content.sources but never cited inline as [${src.ref}].`,
-      });
-    }
-  });
+  if (!isPrivateDraft) {
+    sources.forEach((src, idx) => {
+      if (!usedRefs.has(src.ref)) {
+        issues.push({
+          severity: isPrivateScope ? "warning" : "error",
+          code: "ORPHAN_SOURCE",
+          path: `content.sources[${idx}]`,
+          message: `Source "${src.ref}" is declared in content.sources but never cited inline as [${src.ref}].`,
+        });
+      }
+    });
+  }
 
   const inferenceRatio = totalStatements > 0 ? Math.round((inferenceOnlyStatements / totalStatements) * 1000) / 1000 : 0;
   if (totalStatements >= 3 && inferenceRatio > 0.5) {
@@ -1327,8 +1500,8 @@ function makeEmptyFallbackContent(): PlaybookContent {
     entry_kind: "tactic",
     knowledge_status: "draft",
     evidence_level: "L4",
-    primary_goal: "acquisition",
-    secondary_goals: [],
+    primary_phase: null,
+    secondary_phases: [],
     categories: [],
     mechanism: [],
     execution: { inputs: [], steps: [], checks: [] },

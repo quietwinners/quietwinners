@@ -1,10 +1,9 @@
 // Pure presentational PlaybookCardView scoped under .qw-ui.
-// Supports list/grid overview and unified 5-block detail layout with AARRR x tactical category badges,
+// Supports list/grid overview and unified 5-block detail layout with lifecycle phase x category badges,
 // inline [R#] citation highlighting, [Inference]/[Unverified] pills, superseded tombstones, conflict panels,
 // grounded sources, site verifications, claim checks, optional detection signals, and dynamic host slots.
 
 import type {
-  AarrrGoal,
   PlaybookAppliesTo,
   PlaybookCategory,
   PlaybookClaimCheck,
@@ -14,6 +13,7 @@ import type {
   PlaybookEntryKind,
   PlaybookEvidenceLevel,
   PlaybookKnowledgeStatus,
+  PlaybookPhase,
   PlaybookSiteVerification,
   PlaybookSource,
 } from "@quietwinners/core/browser";
@@ -299,8 +299,8 @@ function PlaybookCitedText({
 }
 
 function PlaybookTaxonomyBadges({
-  primaryGoal,
-  secondaryGoals,
+  primaryPhase,
+  secondaryPhases,
   categories,
   evidenceLevel,
   knowledgeStatus,
@@ -309,8 +309,8 @@ function PlaybookTaxonomyBadges({
   showCategories = true,
   showEntryKind = false,
 }: {
-  primaryGoal?: AarrrGoal | null;
-  secondaryGoals?: readonly AarrrGoal[];
+  primaryPhase?: PlaybookPhase | null;
+  secondaryPhases?: readonly PlaybookPhase[];
   categories?: readonly PlaybookCategory[];
   evidenceLevel?: PlaybookEvidenceLevel | null;
   knowledgeStatus?: PlaybookKnowledgeStatus | null;
@@ -320,16 +320,16 @@ function PlaybookTaxonomyBadges({
   showEntryKind?: boolean;
 }) {
   const { t, messages } = useRendererContext();
-  const safePrimaryGoal = asTrimmedText(primaryGoal);
-  const safeSecondaryGoals = asTextList(secondaryGoals);
+  const safePrimaryPhase = asTrimmedText(primaryPhase);
+  const safeSecondaryPhases = asTextList(secondaryPhases);
   const safeCategories = asTextList(categories);
   const safeEvidenceLevel = asTrimmedText(evidenceLevel);
   const safeKnowledgeStatus = asTrimmedText(knowledgeStatus);
   const safeEntryKind = asTrimmedText(entryKind);
 
   const hasAny =
-    Boolean(safePrimaryGoal) ||
-    safeSecondaryGoals.length > 0 ||
+    Boolean(safePrimaryPhase) ||
+    safeSecondaryPhases.length > 0 ||
     Boolean(showCategories && safeCategories.length > 0) ||
     Boolean(safeEvidenceLevel) ||
     Boolean(safeKnowledgeStatus) ||
@@ -345,20 +345,20 @@ function PlaybookTaxonomyBadges({
         </span>
       ) : null}
 
-      {safePrimaryGoal ? (
-        <span className="qw-pb-goal-badge" data-goal={safePrimaryGoal}>
-          {resolveEnumLabel(messages, t, "workspace.playbooks.goal", safePrimaryGoal)}
+      {safePrimaryPhase ? (
+        <span className="qw-pb-goal-badge" data-phase={safePrimaryPhase}>
+          {resolveEnumLabel(messages, t, "workspace.playbooks.phase", safePrimaryPhase)}
         </span>
       ) : null}
 
-      {safeSecondaryGoals.length > 0
-        ? safeSecondaryGoals.map((goal) => (
+      {safeSecondaryPhases.length > 0
+        ? safeSecondaryPhases.map((phase) => (
             <span
-              key={goal}
+              key={phase}
               className="qw-pb-goal-badge qw-pb-goal-badge--secondary"
-              data-goal={goal}
+              data-phase={phase}
             >
-              {`${t("workspace.playbooks.secondaryGoalPrefix")}: ${resolveEnumLabel(messages, t, "workspace.playbooks.goal", goal)}`}
+              {`${t("workspace.playbooks.secondaryPhasePrefix")}: ${resolveEnumLabel(messages, t, "workspace.playbooks.phase", phase)}`}
             </span>
           ))
         : null}
@@ -1020,8 +1020,8 @@ export function PlaybookCardView({
                 >
                   <div className="qw-pb-item-main">
                     <PlaybookTaxonomyBadges
-                      primaryGoal={item.primaryGoal}
-                      secondaryGoals={item.secondaryGoals}
+                      primaryPhase={item.primaryPhase}
+                      secondaryPhases={item.secondaryPhases}
                       categories={item.categories}
                       evidenceLevel={item.evidenceLevel}
                       knowledgeStatus={item.knowledgeStatus}
@@ -1166,11 +1166,11 @@ export function PlaybookCardView({
       ? "workspace.playbooks.sourceLocal"
       : "workspace.playbooks.sourceOfficial";
 
-  const resolvedPrimaryGoal = playbook.primaryGoal ?? content?.primary_goal ?? null;
-  const resolvedSecondaryGoals =
-    playbook.secondaryGoals && playbook.secondaryGoals.length > 0
-      ? playbook.secondaryGoals
-      : content?.secondary_goals ?? [];
+  const resolvedPrimaryPhase = playbook.primaryPhase ?? content?.primary_phase ?? null;
+  const resolvedSecondaryPhases =
+    playbook.secondaryPhases && playbook.secondaryPhases.length > 0
+      ? playbook.secondaryPhases
+      : content?.secondary_phases ?? [];
   const resolvedCategories =
     playbook.categories && playbook.categories.length > 0
       ? playbook.categories
@@ -1381,8 +1381,8 @@ export function PlaybookCardView({
         <div className="qw-pb-detail-head-top">
           <div className="qw-pb-detail-ident">
             <PlaybookTaxonomyBadges
-              primaryGoal={resolvedPrimaryGoal}
-              secondaryGoals={resolvedSecondaryGoals}
+              primaryPhase={resolvedPrimaryPhase}
+              secondaryPhases={resolvedSecondaryPhases}
               categories={resolvedCategories}
               evidenceLevel={resolvedEvidenceLevel}
               knowledgeStatus={resolvedKnowledgeStatus}
