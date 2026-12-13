@@ -14,9 +14,12 @@ import {
   classifyTimelineDiffType,
   ComparisonMatrixTable,
   computeNewSinceDividerIndex,
+  computeThreeMonthTrafficDelta,
   DEFAULT_MESSAGES,
   EvidenceHighlightedText,
+  formatMatrixTrafficDelta,
   formatTimelineDiffLabel,
+  groupMatrixColumns,
   hasKeyboardModifier,
   isEditableKeyboardTarget,
   isInteractiveTarget,
@@ -800,7 +803,8 @@ test("All 4 workspace components escape untrusted XSS payloads and block unsafe 
       RendererProvider,
       null,
       createElement(ComparisonMatrixTable, {
-        columns: [{ key: "pricing", label: xss }],
+        viewMode: "change",
+        columns: [{ key: "pricing", label: xss, group: xss }],
         rows: [
           {
             host: `evil.example${xss}`,
@@ -809,6 +813,8 @@ test("All 4 workspace components escape untrusted XSS payloads and block unsafe 
               pricing: {
                 layer: "official",
                 display: xss,
+                hasRecentChange: true,
+                changeDisplay: xss,
                 evidence: [{ ref: "e1", label: xss, url: badDataUrl }],
               },
             },
@@ -878,6 +884,8 @@ test("All 4 workspace components escape untrusted XSS payloads and block unsafe 
             siteHref: badUrl,
             diffType: xss,
             period: "2026-11",
+            timestampLabel: xss,
+            delta: xss,
             summary: xss,
             objectiveInsight: xss,
             contextTakeaway: xss,
@@ -892,11 +900,37 @@ test("All 4 workspace components escape untrusted XSS payloads and block unsafe 
     ),
   );
 
+  const timelineObsHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteTimelineFeed, {
+        layout: "observatory",
+        items: [
+          {
+            id: "t-obs-1",
+            host: `evil.example${xss}`,
+            siteHref: badUrl,
+            diffType: xss,
+            period: "2026-11",
+            timestampLabel: xss,
+            delta: xss,
+            summary: "Safe summary",
+          },
+        ],
+        onMarkIrrelevant: () => {},
+        irrelevantLabel: xss,
+        secondaryActions: () => [{ id: "act", label: xss, onSelect: () => {} }],
+      }),
+    ),
+  );
+
   for (const [name, html] of [
     ["ComparisonMatrixTable", matrixHtml],
     ["SiteLiveCardGrid", liveHtml],
     ["PlaybookCardView", playbookHtml],
     ["SiteTimelineFeed", timelineHtml],
+    ["SiteTimelineFeed(observatory)", timelineObsHtml],
   ]) {
     assert.equal(html.includes("<script"), false, `${name} must escape <script>`);
     assert.equal(html.includes("<img"), false, `${name} must not render untrusted <img>`);
@@ -906,6 +940,33 @@ test("All 4 workspace components escape untrusted XSS payloads and block unsafe 
     assert.equal(html.includes('href="vbscript:'), false, `${name} must block vbscript: href`);
     assert.equal(html.includes("attacker.example"), false, `${name} must strip remote Markdown images`);
   }
+
+  // Verify attribute values (recentChangeLabel, observatory title) HTML-escape quotes and tags
+  const attrXssHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(ComparisonMatrixTable, {
+        columns: [{ key: "pricing", label: "Pricing" }],
+        rows: [
+          {
+            host: "safe.example",
+            cells: {
+              pricing: {
+                layer: "official",
+                display: "$19",
+                hasRecentChange: true,
+                recentChangeLabel: `" onmouseover="alert(1)" <script>x</script>`,
+              },
+            },
+          },
+        ],
+      }),
+    ),
+  );
+  assert.equal(attrXssHtml.includes("<script"), false);
+  const strippedQuotedAttrHtml = attrXssHtml.replace(/="[^"]*"/g, '=""');
+  assert.equal(/\bonmouseover\s*=/i.test(strippedQuotedAttrHtml), false);
   assert.match(playbookHtml, /href="https:\/\/safe\.example\/doc"/);
 });
 
@@ -1451,4 +1512,339 @@ test("PlaybookCardView handles malformed hand-edited fields, unknown enums, and 
   );
   assert.match(fallbackHtml, /Fallback body copy rendered cleanly/);
   assert.equal(fallbackHtml.includes("data-section-kind=\"examples\""), false);
+});
+
+test("ComparisonMatrixTable supports now/change toggle, 3-month traffic delta, hasRecentChange dot, and grouped headers", () => {
+  // 1. Pure 3-month traffic delta computation & fallback behavior
+  const sixPtDelta = computeThreeMonthTrafficDelta([18000, 22000, 27000, 31000, 38000, 42000]);
+  assert.ok(sixPtDelta);
+  assert.equal(sixPtDelta.baseline, 31000);
+  assert.equal(sixPtDelta.latest, 42000);
+  assert.equal(sixPtDelta.absolute, 11000);
+  assert.equal(sixPtDelta.tone, "positive");
+  assert.equal(sixPtDelta.pointsUsed, 3);
+  assert.equal(
+    formatMatrixTrafficDelta(sixPtDelta, { formatPercent: (v) => `${v}%` }, "en"),
+    "+35% (+11K)",
+  );
+
+  const twoPtFallback = computeThreeMonthTrafficDelta([10000, 8000]);
+  assert.ok(twoPtFallback);
+  assert.equal(twoPtFallback.tone, "negative");
+  assert.equal(twoPtFallback.pointsUsed, 2);
+  assert.equal(
+    formatMatrixTrafficDelta(twoPtFallback, { formatPercent: (v) => `${v}%` }, "en"),
+    "-20% (-2K)",
+  );
+
+  const zeroBaseDelta = computeThreeMonthTrafficDelta([0, 0, 12000]);
+  assert.ok(zeroBaseDelta);
+  assert.equal(zeroBaseDelta.percent, null);
+  assert.equal(
+    formatMatrixTrafficDelta(zeroBaseDelta, { formatPercent: (v) => `${v}%` }, "en"),
+    "+12K",
+  );
+
+  const flatDelta = computeThreeMonthTrafficDelta([5000, 5000, 5000]);
+  assert.ok(flatDelta);
+  assert.equal(flatDelta.tone, "neutral");
+  assert.equal(
+    formatMatrixTrafficDelta(flatDelta, { formatPercent: (v) => `${v}%` }, "en"),
+    "0%",
+  );
+
+  assert.equal(computeThreeMonthTrafficDelta([10000]), null);
+  assert.equal(computeThreeMonthTrafficDelta([null, 10000]), null);
+  assert.equal(computeThreeMonthTrafficDelta([]), null);
+  assert.equal(computeThreeMonthTrafficDelta(undefined), null);
+
+  // 2. Column grouping collapses adjacent groups and skips grouping when omitted
+  assert.equal(
+    groupMatrixColumns([{ key: "traffic.visits", label: "Visits" }]).hasGroups,
+    false,
+  );
+  const groupedCols = [
+    { key: "traffic.visits", label: "Monthly Visits", group: "Traffic", columnType: "traffic", watchActive: true },
+    { key: "traffic.channels", label: "Top Channel", group: "Traffic", columnType: "traffic" },
+    { key: "pricing.plans", label: "Entry Plan", group: "Pricing", columnType: "pricing" },
+    { key: "search.overview", label: "Keywords", group: "SEO", columnType: "seo" },
+    { key: "search.backlinks", label: "Ref Domains", group: "Backlinks", columnType: "seo" },
+    { key: "ads.libraries", label: "Active Ads", group: "Ads", columnType: "ads" },
+  ];
+  const groupInfo = groupMatrixColumns(groupedCols);
+  assert.equal(groupInfo.hasGroups, true);
+  assert.deepEqual(
+    groupInfo.groups.map((g) => [g.label, g.span]),
+    [
+      ["Traffic", 2],
+      ["Pricing", 1],
+      ["SEO", 1],
+      ["Backlinks", 1],
+      ["Ads", 1],
+    ],
+  );
+  assert.equal(groupInfo.groupStartKeys.has("pricing.plans"), true);
+  assert.equal(groupInfo.groupStartKeys.has("traffic.channels"), false);
+
+  const rows = [
+    {
+      host: "own.example",
+      isOwnSite: true,
+      cells: {
+        "traffic.visits": {
+          layer: "official",
+          display: "42k",
+          sparkline: [18000, 22000, 27000, 31000, 38000, 42000],
+          hasRecentChange: true,
+        },
+        "pricing.plans": {
+          layer: "official",
+          display: "$15/mo",
+          changeDisplay: "$9 -> $15",
+          changeTone: "neutral",
+          hasRecentChange: true,
+          recentChangeLabel: "Pricing updated on Nov 12",
+        },
+      },
+    },
+    {
+      host: "sparse.example",
+      cells: {
+        "traffic.visits": {
+          layer: "official",
+          display: "9k",
+          sparkline: [9000],
+        },
+        "pricing.plans": {
+          layer: "empty",
+        },
+      },
+    },
+  ];
+
+  // 3. Default "now" mode renders toggle, grouped header row, and accessible coral dots without change deltas
+  const nowHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(ComparisonMatrixTable, {
+        columns: groupedCols,
+        rows,
+      }),
+    ),
+  );
+  assert.match(nowHtml, /data-view-mode="now"/);
+  assert.match(nowHtml, /aria-pressed="true"[^>]*data-view-mode-option="now"/);
+  assert.match(nowHtml, /aria-pressed="false"[^>]*data-view-mode-option="change"/);
+  assert.match(nowHtml, /class="qw-matrix-group-row"/);
+  assert.match(nowHtml, /scope="colgroup" colspan="2"[^>]*>Traffic<\/th>/i);
+  assert.match(nowHtml, /scope="colgroup" colspan="1"[^>]*>Pricing<\/th>/i);
+  assert.match(nowHtml, /scope="colgroup" colspan="1"[^>]*>Backlinks<\/th>/i);
+  assert.match(nowHtml, /class="qw-matrix-change-dot"[^>]*title="Changed in the last 30 days"[^>]*aria-label="Changed in the last 30 days"/);
+  assert.match(nowHtml, /class="qw-matrix-change-dot"[^>]*title="Pricing updated on Nov 12"[^>]*aria-label="Pricing updated on Nov 12"/);
+  assert.equal(nowHtml.includes("qw-matrix-cell-delta"), false);
+
+  // 4. Controlled "change" mode displays computed 3-month traffic delta, explicit changeDisplay, and graceful fallback
+  const changeHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(ComparisonMatrixTable, {
+        columns: groupedCols,
+        rows,
+        viewMode: "change",
+      }),
+    ),
+  );
+  assert.match(changeHtml, /data-view-mode="change"/);
+  assert.match(changeHtml, /aria-pressed="true"[^>]*data-view-mode-option="change"/);
+  assert.match(changeHtml, /data-delta-tone="positive" data-delta-points="3">\+35% \(\+11K\)<\/span>/);
+  assert.match(changeHtml, /\$9 -&gt; \$15/);
+  assert.match(changeHtml, /data-delta-fallback="true">No 3m history<\/span>/);
+
+  // 5. Omitting group metadata keeps default single-row thead intact
+  const ungroupedHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(ComparisonMatrixTable, {
+        columns: [{ key: "traffic.visits", label: "Monthly Visits", columnType: "traffic" }],
+        rows,
+      }),
+    ),
+  );
+  assert.equal(ungroupedHtml.includes("qw-matrix-group-row"), false);
+
+  // 6. Workspace CSS uses Observatory tokens for own-site mint highlight and coral signal dot
+  const workspaceCss = getWorkspaceCss();
+  assert.match(workspaceCss, /\.qw-matrix-row--own[\s\S]*var\(--qw-mark,\s*#dff9e5\)/);
+  assert.match(workspaceCss, /\.qw-matrix-change-dot[\s\S]*var\(--qw-signal/);
+});
+
+test("SiteTimelineFeed supports layout=observatory, layout=default, and simplified bottom actions with accessible overflow menu", () => {
+  const items = [
+    {
+      id: "obs-1",
+      host: "pagemerge.io",
+      siteHref: "/sites/pagemerge",
+      diffType: "traffic_surge",
+      period: "2026-11",
+      occurredAt: "2026-11-20T12:00:00Z",
+      timestampLabel: "2d ago",
+      summary: "Added 18 split-format landing pages entering top 5 search results.",
+      delta: "+34%",
+      deltaTone: "positive",
+      sparkline: [8000, 12000, 20000, 39000, 61000, 82000],
+      source: "official",
+    },
+    {
+      id: "obs-2",
+      host: "docslice.co",
+      diffType: "pricing_changed",
+      period: "2026-11",
+      occurredAt: "2026-11-16T08:00:00Z",
+      summary: "Removed free export tier and raised Pro from $9 to $15.",
+      delta: "-12%",
+      source: "official",
+    },
+    {
+      id: "obs-promo",
+      host: "promo.example",
+      diffType: "pricing_promo_detected",
+      period: "2026-11",
+      occurredAt: "2026-11-10T08:00:00Z",
+      summary: "Weekend discount banner.",
+      source: "official",
+    },
+  ];
+
+  const obsHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteTimelineFeed, {
+        items,
+        layout: "observatory",
+        lastVisitAt: "2026-11-18T00:00:00Z",
+        primaryActionSlot: (item) =>
+          createElement("button", { type: "button", "data-primary-act": item.id }, "Send to AI"),
+        onMarkIrrelevant: () => {},
+        secondaryActions: (item) => [
+          { id: "wrong_fact", label: "Report wrong fact", onSelect: () => {} },
+          { id: "mute_similar", label: `Mute ${item.host}`, onSelect: () => {} },
+        ],
+      }),
+    ),
+  );
+
+  assert.match(obsHtml, /qw-timeline--observatory/);
+  assert.match(obsHtml, /data-timeline-layout="observatory"/);
+  assert.match(obsHtml, /qw-timeline-obs-row/);
+  assert.match(obsHtml, /pagemerge\.io/);
+  assert.match(obsHtml, /Traffic surge/);
+  assert.match(obsHtml, /qw-sparkline--up/);
+  assert.match(obsHtml, /qw-delta-tag--positive">\+34%<\/span>/);
+  assert.match(obsHtml, /qw-delta-tag--negative">-12%<\/span>/);
+  assert.match(obsHtml, /2d ago/);
+  assert.match(obsHtml, /New since your last visit/);
+  assert.match(obsHtml, /Show 1 temporary promo update/);
+  assert.equal(obsHtml.includes("qw-timeline-split"), false);
+
+  // Simplified bottom actions: primary + subtle "Not relevant" + accessible overflow menu
+  assert.match(obsHtml, /data-primary-act="obs-1"/);
+  assert.match(obsHtml, /data-timeline-action="not-relevant"[^>]*>Not relevant<\/button>/);
+  assert.match(obsHtml, /aria-haspopup="menu"[^>]*aria-expanded="false"[^>]*aria-label="More actions"/);
+  assert.match(obsHtml, /role="menu"[^>]*hidden=""/);
+  assert.match(obsHtml, /role="menuitem"[^>]*data-overflow-action="wrong_fact"[^>]*>Report wrong fact<\/button>/);
+  assert.match(obsHtml, /role="menuitem"[^>]*data-overflow-action="mute_similar"[^>]*>Mute pagemerge\.io<\/button>/);
+
+  // layout="default" preserves split triage view cleanly
+  const defaultLayoutHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(SiteTimelineFeed, {
+        items,
+        layout: "default",
+        selectedId: "obs-1",
+      }),
+    ),
+  );
+  assert.match(defaultLayoutHtml, /qw-timeline-split/);
+  assert.match(defaultLayoutHtml, /data-timeline-layout="split"/);
+});
+
+test("PlaybookCardView renders right-aligned itemActionsSlot as a sibling outside links alongside itemBadgeSlot", () => {
+  const sampleItem = {
+    id: "pb-obs-1",
+    slug: "format-split-pages",
+    title: "Format-Specific Converter Pages",
+    summary: "Split one utility into dedicated format-pair landing pages.",
+    primaryGoal: "acquisition",
+    evidenceLevel: "L2",
+    href: "/playbooks/format-split-pages",
+  };
+
+  const html = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "list",
+        items: [sampleItem],
+        itemBadgeSlot: () => createElement("span", { "data-fit-badge": "good_fit" }, "Good fit"),
+        itemActionsSlot: (item) =>
+          createElement("button", { type: "button", "data-check-fit": item.id }, "Check fit"),
+      }),
+    ),
+  );
+
+  assert.match(html, /qw-pb-item--with-actions/);
+  assert.match(html, /qw-pb-item-row/);
+  assert.match(html, /data-fit-badge="good_fit"/);
+  assert.match(html, /data-slot="item-actions"[^>]*><button type="button" data-check-fit="pb-obs-1">Check fit<\/button>/);
+
+  // Ensure action button sits outside the <a> link (no nested interactive elements)
+  const linkCloseIdx = html.indexOf("</a>");
+  const actionSlotIdx = html.indexOf('data-slot="item-actions"');
+  assert.ok(linkCloseIdx > 0 && actionSlotIdx > linkCloseIdx, "itemActionsSlot must render after closing </a>");
+});
+
+test("English reader copy uses Track/Tracked/Tracking while preserving MCP tool names", () => {
+  assert.equal(DEFAULT_MESSAGES["workspace.matrix.watchActive"], "Tracked");
+  assert.equal(DEFAULT_MESSAGES["workspace.timeline.diffType.crash_watch_entered"], "Decline tracking");
+
+  const matrixHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(ComparisonMatrixTable, {
+        columns: [
+          {
+            key: "pricing.plans",
+            label: "Pricing",
+            columnType: "pricing",
+            watchActive: true,
+            watchFrequencyLabel: "4x/mo",
+          },
+        ],
+        rows: [
+          {
+            host: "acme.example",
+            cells: { "pricing.plans": { layer: "official", display: "$29/mo" } },
+          },
+        ],
+      }),
+    ),
+  );
+  assert.match(matrixHtml, /class="qw-watch-dot-badge" title="Tracked"/);
+  assert.equal(matrixHtml.includes('title="Watched"'), false);
+
+  const hostsJson = readFileSync(join(REPO_ROOT, "install", "hosts.json"), "utf8");
+  assert.equal(/\bwatched-site\b/i.test(hostsJson), false);
+  assert.equal(/\bwatchlists\b/i.test(hostsJson), false);
+  assert.equal(hostsJson.includes("Scheduled watch checks"), false);
+  assert.match(hostsJson, /Scheduled tracking checks/);
+  assert.match(hostsJson, /tracked-site/);
+  assert.match(hostsJson, /get_watch_updates/);
 });

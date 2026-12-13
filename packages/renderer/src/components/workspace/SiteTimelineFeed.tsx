@@ -5,24 +5,27 @@
 // objective vs project-context insight split, "New since your last visit" divider,
 // [eN] hover evidence highlighting, and dual-pane split triage with keyboard navigation.
 
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { Fragment, useMemo, useState, type KeyboardEvent } from "react";
+import { ChevronDown, ChevronRight, MoreHorizontal } from "lucide-react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { RendererLink, useRendererContext } from "../../i18n.js";
 import type {
   SiteTimelineFeedProps,
   SiteTimelineItem,
   StructuredPricingDiff,
+  TimelineOverflowAction,
 } from "../../workspaceTypes.js";
 import {
   EvidenceChipList,
   EvidenceHighlightedText,
   hasKeyboardModifier,
+  InlineSparkline,
   isEditableKeyboardTarget,
   joinClasses,
   normalizeEvidenceKey,
   normalizeSourceTone,
   safeCssColor,
+  shouldTriggerInspectClick,
   sourceLayerLabel,
   useMergedWorkspaceFormatters,
   WorkspaceSiteBadge,
@@ -276,6 +279,17 @@ function StructuredPricingTable({ diff }: { diff: StructuredPricingDiff }) {
   );
 }
 
+function inferDeltaTone(text: string): "positive" | "negative" | "neutral" {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("+")) return "positive";
+  if (trimmed.startsWith("-") || trimmed.startsWith("\u2212")) return "negative";
+  return "neutral";
+}
+
+function safeDomToken(raw: string): string {
+  return raw.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 48) || "item";
+}
+
 export function SiteTimelineFeed({
   items,
   layout = "split",
@@ -287,6 +301,11 @@ export function SiteTimelineFeed({
   onInspect,
   topAlertSlot,
   filterBarSlot,
+  primaryActionSlot,
+  onMarkIrrelevant,
+  irrelevantLabel,
+  secondaryActions,
+  overflowActionsSlot,
   itemActionSlot,
   actionBridgeSlot,
   accessNoticeSlot,
@@ -298,6 +317,41 @@ export function SiteTimelineFeed({
   const formatters = useMergedWorkspaceFormatters(formatterOverrides);
   const [hoveredRef, setHoveredRef] = useState<string | null>(null);
   const [showPromos, setShowPromos] = useState(false);
+  const [openOverflowId, setOpenOverflowId] = useState<string | null>(null);
+  const feedRootRef = useRef<HTMLDivElement | null>(null);
+  const overflowIdPrefix = useId();
+  const resolvedLayout = layout === "default" ? "split" : layout;
+
+  useEffect(() => {
+    if (!openOverflowId || typeof document === "undefined") return;
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const root = target?.closest?.("[data-timeline-overflow-root]");
+      if (root && root.getAttribute("data-timeline-overflow-root") === openOverflowId) {
+        return;
+      }
+      setOpenOverflowId(null);
+    };
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const closingId = openOverflowId;
+      setOpenOverflowId(null);
+      const escapedId =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? CSS.escape(closingId)
+          : closingId.replace(/["\\]/g, "\\$&");
+      const trigger = feedRootRef.current?.querySelector<HTMLButtonElement>(
+        `[data-timeline-overflow-trigger="${escapedId}"]`,
+      );
+      trigger?.focus();
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openOverflowId]);
 
   const { primaryItems, promoItems } = useMemo(() => {
     if (!collapseLowPriorityPromos) {
@@ -363,6 +417,224 @@ export function SiteTimelineFeed({
 
   const badgeLabelForItem = (item: SiteTimelineItem): string => formatTimelineDiffLabel(item, t);
 
+  const renderOverflowControl = (
+    item: SiteTimelineItem,
+    secondaryList: readonly TimelineOverflowAction[],
+    overflowNode: ReturnType<NonNullable<SiteTimelineFeedProps["overflowActionsSlot"]>>,
+  ) => {
+    if (secondaryList.length === 0 && !overflowNode) return null;
+    const isOpen = openOverflowId === item.id;
+    const menuId = `${overflowIdPrefix}-overflow-${safeDomToken(item.id)}`;
+    const moreLabel = t("workspace.timeline.moreActions");
+    return (
+      <div
+        className="qw-timeline-overflow"
+        data-timeline-overflow-root={item.id}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="qw-timeline-overflow-trigger"
+          aria-haspopup="menu"
+          aria-expanded={isOpen}
+          aria-controls={menuId}
+          aria-label={moreLabel}
+          title={moreLabel}
+          data-timeline-overflow-trigger={item.id}
+          onClick={(event) => {
+            event.stopPropagation();
+            setOpenOverflowId((prev) => (prev === item.id ? null : item.id));
+          }}
+        >
+          <MoreHorizontal size={14} aria-hidden="true" />
+        </button>
+        <div
+          id={menuId}
+          role="menu"
+          className="qw-timeline-overflow-menu"
+          hidden={!isOpen}
+        >
+          {secondaryList.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              role="menuitem"
+              disabled={action.disabled}
+              data-overflow-action={action.id}
+              className={joinClasses(
+                "qw-timeline-overflow-item",
+                action.tone === "danger" && "qw-timeline-overflow-item--danger",
+              )}
+              onClick={(event) => {
+                event.stopPropagation();
+                setOpenOverflowId(null);
+                action.onSelect(item);
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
+          {overflowNode ? (
+            <div className="qw-timeline-overflow-slot">{overflowNode}</div>
+          ) : null}
+        </div>
+      </div>
+    );
+  };
+
+  const renderItemActionsFooter = (item: SiteTimelineItem, compact: boolean) => {
+    const primaryNode = primaryActionSlot?.(item);
+    const actionsNode = itemActionSlot?.(item);
+    const bridgeNode =
+      typeof actionBridgeSlot === "function" ? actionBridgeSlot(item) : actionBridgeSlot;
+    const secondaryList = secondaryActions ? secondaryActions(item) : [];
+    const overflowNode = overflowActionsSlot?.(item);
+    const overflowControl = renderOverflowControl(item, secondaryList, overflowNode);
+    const hasLeft = Boolean(primaryNode || actionsNode || onMarkIrrelevant);
+    const hasRight = Boolean(bridgeNode || overflowControl);
+    if (!hasLeft && !hasRight) return null;
+
+    return (
+      <footer
+        className={joinClasses(
+          compact ? "qw-timeline-obs-foot" : "qw-timeline-detail-foot",
+        )}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {hasLeft ? (
+          <div className="qw-timeline-item-actions">
+            {primaryNode ? (
+              <div className="qw-timeline-primary-action" data-timeline-action="primary">
+                {primaryNode}
+              </div>
+            ) : null}
+            {actionsNode}
+            {onMarkIrrelevant ? (
+              <button
+                type="button"
+                className="qw-timeline-subtle-action"
+                data-timeline-action="not-relevant"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onMarkIrrelevant(item);
+                }}
+              >
+                {irrelevantLabel || t("workspace.timeline.notRelevant")}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {hasRight ? (
+          <div className="qw-timeline-foot-right">
+            {bridgeNode ? <div className="qw-action-bridge-slot">{bridgeNode}</div> : null}
+            {overflowControl}
+          </div>
+        ) : null}
+      </footer>
+    );
+  };
+
+  const renderObservatoryRow = (item: SiteTimelineItem) => {
+    const meta = classifyTimelineDiffType(item.diffType);
+    const badgeText = badgeLabelForItem(item);
+    const evidence = item.evidence ?? [];
+    const evKeys = new Set(evidence.map((ev, idx) => normalizeEvidenceKey(ev, idx).toLowerCase()));
+    const timestampText =
+      item.timestampLabel?.trim() ||
+      (item.occurredAt
+        ? formatters.formatDate(item.occurredAt)
+        : formatters.formatMonth(item.period));
+    const deltaText = item.delta?.trim() || null;
+    const deltaTone = deltaText ? (item.deltaTone ?? inferDeltaTone(deltaText)) : "neutral";
+    const hasSparkline = Boolean(item.sparkline && item.sparkline.length >= 2);
+    const footNode = renderItemActionsFooter(item, true);
+    const isRowClickable = Boolean(onSelect || onInspect);
+
+    return (
+      <article
+        className={joinClasses(
+          "qw-timeline-obs-row",
+          isRowClickable && "qw-timeline-obs-row--interactive",
+          item.archived && "is-archived",
+        )}
+        data-timeline-item-id={item.id}
+        data-diff-type={safeDiffTypeAttr(item.diffType)}
+        data-diff-known={meta.known ? "true" : "false"}
+        data-diff-tone={meta.tone}
+        onClick={
+          isRowClickable
+            ? (event) => {
+                if (!shouldTriggerInspectClick(event)) return;
+                if (onSelect) selectItem(item);
+                if (onInspect) onInspect({ kind: "timeline_item", item });
+              }
+            : undefined
+        }
+      >
+        <div className="qw-timeline-obs-line">
+          <div className="qw-timeline-obs-site">
+            {item.projectTag ? (() => {
+              const tagColor = safeCssColor(item.projectTag.color);
+              return (
+                <span
+                  className="qw-project-dot"
+                  title={item.projectTag.name}
+                  style={tagColor ? { backgroundColor: tagColor } : undefined}
+                  aria-hidden="true"
+                />
+              );
+            })() : null}
+            <WorkspaceSiteBadge host={item.host} size="sm" />
+            {item.siteHref ? (
+              <RendererLink
+                href={item.siteHref}
+                className="qw-timeline-obs-host qw-spec-link"
+                onClick={(event) => event.stopPropagation()}
+              >
+                {item.host}
+              </RendererLink>
+            ) : (
+              <span className="qw-timeline-obs-host">{item.host}</span>
+            )}
+          </div>
+
+          <div className="qw-timeline-obs-body">
+            <span className={`qw-diff-badge qw-diff-badge--${meta.tone}`}>{badgeText}</span>
+            <span className="qw-timeline-obs-summary" title={item.summary}>
+              <EvidenceHighlightedText
+                text={item.summary}
+                highlightedRef={hoveredRef}
+                itemEvidenceKeys={evKeys}
+              />
+            </span>
+          </div>
+
+          <div className="qw-timeline-obs-signal">
+            {hasSparkline ? (
+              <InlineSparkline
+                values={item.sparkline}
+                label={t("workspace.matrix.sparklineAria", { host: item.host })}
+              />
+            ) : null}
+            {deltaText ? (
+              <span className={`qw-delta-tag qw-delta-tag--${deltaTone}`}>{deltaText}</span>
+            ) : null}
+          </div>
+
+          <time
+            className="qw-timeline-obs-time qw-meta-period"
+            dateTime={item.occurredAt ?? undefined}
+          >
+            {timestampText}
+          </time>
+        </div>
+
+        {footNode}
+      </article>
+    );
+  };
+
   const renderDetailCard = (item: SiteTimelineItem) => {
     const meta = classifyTimelineDiffType(item.diffType);
     const badgeText = badgeLabelForItem(item);
@@ -370,9 +642,7 @@ export function SiteTimelineFeed({
     const sourceTone = normalizeSourceTone(item.source ?? "official");
     const evidence = item.evidence ?? [];
     const evKeys = new Set(evidence.map((ev, idx) => normalizeEvidenceKey(ev, idx).toLowerCase()));
-    const actionsNode = itemActionSlot?.(item);
-    const bridgeNode =
-      typeof actionBridgeSlot === "function" ? actionBridgeSlot(item) : actionBridgeSlot;
+    const detailFooter = renderItemActionsFooter(item, false);
 
     return (
       <article
@@ -516,12 +786,7 @@ export function SiteTimelineFeed({
           </div>
         ) : null}
 
-        {actionsNode || bridgeNode ? (
-          <footer className="qw-timeline-detail-foot">
-            {actionsNode ? <div className="qw-timeline-item-actions">{actionsNode}</div> : null}
-            {bridgeNode ? <div className="qw-action-bridge-slot">{bridgeNode}</div> : null}
-          </footer>
-        ) : null}
+        {detailFooter}
       </article>
     );
   };
@@ -586,11 +851,14 @@ export function SiteTimelineFeed({
 
   return (
     <div
+      ref={feedRootRef}
       className={joinClasses(
         "qw-ui qw-timeline",
-        layout === "list" && "qw-timeline--list",
+        resolvedLayout === "list" && "qw-timeline--list",
+        resolvedLayout === "observatory" && "qw-timeline--observatory",
         className,
       )}
+      data-timeline-layout={resolvedLayout}
     >
       {topAlertSlot ? <div className="qw-timeline-alert">{topAlertSlot}</div> : null}
       {filterBarSlot ? <div className="qw-timeline-filters">{filterBarSlot}</div> : null}
@@ -603,7 +871,45 @@ export function SiteTimelineFeed({
             <p className="qw-empty-body">{t("workspace.timeline.emptyBody")}</p>
           </div>
         )
-      ) : layout === "list" ? (
+      ) : resolvedLayout === "observatory" ? (
+        <div className="qw-timeline-obs-list">
+          {visibleItems.map((item, idx) => (
+            <Fragment key={item.id}>
+              {renderObservatoryRow(item)}
+              {dividerIndex > 0 &&
+              dividerIndex < visibleItems.length &&
+              dividerIndex === idx + 1 ? (
+                <div className="qw-timeline-divider" role="separator">
+                  <span className="qw-timeline-divider-label">
+                    {t("workspace.timeline.newSinceLastVisit")}
+                  </span>
+                </div>
+              ) : null}
+            </Fragment>
+          ))}
+          {promoItems.length > 0 ? (
+            <div className="qw-timeline-promo-toggle-wrap">
+              <button
+                type="button"
+                className="qw-timeline-promo-toggle"
+                aria-expanded={showPromos}
+                onClick={() => setShowPromos((prev) => !prev)}
+              >
+                {showPromos ? (
+                  <ChevronDown size={14} aria-hidden="true" />
+                ) : (
+                  <ChevronRight size={14} aria-hidden="true" />
+                )}
+                <span>
+                  {showPromos
+                    ? t("workspace.timeline.promoToggleHide")
+                    : t("workspace.timeline.promoToggleShow", { count: promoItems.length })}
+                </span>
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : resolvedLayout === "list" ? (
         <div className="qw-timeline-list-stack">
           {visibleItems.map((item, idx) => (
             <Fragment key={item.id}>

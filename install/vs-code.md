@@ -6,7 +6,7 @@ Add the Quiet Winners MCP server to GitHub Copilot in VS Code and copy in the th
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, site tracking and teardown plans.
 - The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 
 ## Install

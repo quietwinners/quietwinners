@@ -6,7 +6,7 @@ Any agent that connects to remote MCP servers can use the tools, and any agent t
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, site tracking and teardown plans.
 - The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 
 ## Before you start
@@ -54,7 +54,7 @@ npx skills remove quietwinners/quietwinners
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
 
-## Scheduled watch checks
+## Scheduled tracking checks
 
 For headless or cron-driven agents, configure a read-only personal access token from Quiet Winners API Access settings and limit scheduled prompts to `get_watch_updates`:
 

@@ -17,14 +17,16 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useMemo, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
+import { formatCompact, type WorkspaceFormatters } from "../../format.js";
 import { RendererLink, useRendererContext } from "../../i18n.js";
 import type {
   ComparisonMatrixCell,
   ComparisonMatrixColumn,
   ComparisonMatrixRow,
   ComparisonMatrixTableProps,
+  ComparisonMatrixViewMode,
   MatrixColumnType,
 } from "../../workspaceTypes.js";
 import {
@@ -70,6 +72,113 @@ function clampRatio(ratio: number | null | undefined): number | null {
   return Math.max(0, Math.min(1, ratio));
 }
 
+export interface MatrixTrafficDelta {
+  baseline: number;
+  latest: number;
+  absolute: number;
+  percent: number | null;
+  tone: "positive" | "negative" | "neutral";
+  pointsUsed: number;
+}
+
+/**
+ * Computes the 3-month change across a numeric trend series (typically monthly traffic visits).
+ * Uses the trailing 3-point window when 3+ points exist, and gracefully falls back to 2 points.
+ * Returns null when fewer than 2 finite points are available.
+ */
+export function computeThreeMonthTrafficDelta(
+  series?: readonly (number | null)[] | null,
+): MatrixTrafficDelta | null {
+  if (!series || series.length < 2) return null;
+  const numeric = series.filter((v): v is number => typeof v === "number" && Number.isFinite(v));
+  if (numeric.length < 2) return null;
+  const windowPoints = numeric.slice(-3);
+  const baseline = windowPoints[0]!;
+  const latest = windowPoints[windowPoints.length - 1]!;
+  const absolute = latest - baseline;
+  const percent =
+    baseline > 0 ? ((latest - baseline) / baseline) * 100 : latest === 0 ? 0 : null;
+  const tone: "positive" | "negative" | "neutral" =
+    absolute > 0 ? "positive" : absolute < 0 ? "negative" : "neutral";
+  return {
+    baseline,
+    latest,
+    absolute,
+    percent,
+    tone,
+    pointsUsed: windowPoints.length,
+  };
+}
+
+/**
+ * Formats a computed 3-month traffic delta with explicit +/- sign and compact volume shift.
+ */
+export function formatMatrixTrafficDelta(
+  delta: MatrixTrafficDelta,
+  formatters: Pick<WorkspaceFormatters, "formatPercent">,
+  locale = "en",
+): string {
+  const absCompact = formatCompact(Math.abs(delta.absolute), locale);
+  const signedAbs =
+    delta.absolute > 0 ? `+${absCompact}` : delta.absolute < 0 ? `-${absCompact}` : "0";
+  if (delta.percent === null) {
+    return signedAbs;
+  }
+  const absPct = Math.abs(delta.percent);
+  const roundedPct =
+    absPct >= 10 ? Math.round(delta.percent) : Math.round(delta.percent * 10) / 10;
+  const pctBody = formatters.formatPercent(Math.abs(roundedPct));
+  const signedPct = roundedPct > 0 ? `+${pctBody}` : roundedPct < 0 ? `-${pctBody}` : pctBody;
+  return delta.absolute === 0 ? signedPct : `${signedPct} (${signedAbs})`;
+}
+
+function inferSignedDeltaTone(text: string): "positive" | "negative" | "neutral" {
+  const trimmed = text.trim();
+  if (trimmed.startsWith("+")) return "positive";
+  if (trimmed.startsWith("-") || trimmed.startsWith("\u2212")) return "negative";
+  return "neutral";
+}
+
+export interface MatrixColumnGroupSpan {
+  id: string;
+  label: string | null;
+  span: number;
+}
+
+/**
+ * Collapses adjacent columns that share the same non-empty `group` heading into colgroup spans.
+ */
+export function groupMatrixColumns(columns: readonly ComparisonMatrixColumn[]): {
+  hasGroups: boolean;
+  groups: MatrixColumnGroupSpan[];
+  groupStartKeys: ReadonlySet<string>;
+} {
+  const hasGroups = columns.some((col) => Boolean(col.group && col.group.trim().length > 0));
+  if (!hasGroups) {
+    return { hasGroups: false, groups: [], groupStartKeys: new Set<string>() };
+  }
+  const groups: MatrixColumnGroupSpan[] = [];
+  const groupStartKeys = new Set<string>();
+  for (let i = 0; i < columns.length; i += 1) {
+    const col = columns[i]!;
+    const rawLabel = col.group?.trim() || null;
+    const prev = groups[groups.length - 1];
+    if (prev && prev.label === rawLabel) {
+      prev.span += 1;
+    } else {
+      groups.push({
+        id: `${rawLabel ?? "ungrouped"}-${i}`,
+        label: rawLabel,
+        span: 1,
+      });
+      if (i > 0) {
+        groupStartKeys.add(col.key);
+      }
+    }
+  }
+  return { hasGroups: true, groups, groupStartKeys };
+}
+
 function formatCellDisplayValue(
   cell: ComparisonMatrixCell | undefined,
   formatters: ReturnType<typeof useMergedWorkspaceFormatters>,
@@ -93,6 +202,10 @@ function formatCellDisplayValue(
 export function ComparisonMatrixTable({
   columns,
   rows,
+  viewMode,
+  defaultViewMode = "now",
+  onViewModeChange,
+  showViewModeToggle = true,
   dispositionTabs,
   activeDisposition,
   onDispositionChange,
@@ -113,8 +226,20 @@ export function ComparisonMatrixTable({
   formatters: formatterOverrides,
   className,
 }: ComparisonMatrixTableProps) {
-  const { t, ScrollContainer } = useRendererContext();
+  const { locale, t, ScrollContainer } = useRendererContext();
   const formatters = useMergedWorkspaceFormatters(formatterOverrides);
+
+  const [internalViewMode, setInternalViewMode] = useState<ComparisonMatrixViewMode>(
+    defaultViewMode,
+  );
+  const resolvedViewMode: ComparisonMatrixViewMode = viewMode ?? internalViewMode;
+
+  const handleViewModeClick = (nextMode: ComparisonMatrixViewMode) => {
+    if (viewMode === undefined) {
+      setInternalViewMode(nextMode);
+    }
+    onViewModeChange?.(nextMode);
+  };
 
   const [internalPresetId, setInternalPresetId] = useState<string | undefined>(
     columnPresets && columnPresets.length > 0 ? columnPresets[0]!.id : undefined,
@@ -142,6 +267,11 @@ export function ComparisonMatrixTable({
     }
     return ordered.length > 0 ? ordered : columns;
   }, [columns, columnPresets, resolvedPresetId]);
+
+  const columnGroupInfo = useMemo(
+    () => groupMatrixColumns(visibleColumns),
+    [visibleColumns],
+  );
 
   const [mobileColumnKey, setMobileColumnKey] = useState<string>(() => visibleColumns[0]?.key ?? "");
   const activeMobileColumn = useMemo(() => {
@@ -177,6 +307,52 @@ export function ComparisonMatrixTable({
     const periodLabel = cell?.period ? formatters.formatMonth(cell.period) : null;
     const evidence = cell?.evidence ?? [];
     const customAction = cellActionSlot?.({ row, column: col, cell });
+    const isTrafficColumn = col.key === "traffic.visits" || col.columnType === "traffic";
+    const recentChangeLabel = cell?.hasRecentChange
+      ? cell.recentChangeLabel?.trim() || t("workspace.matrix.recentChange")
+      : null;
+
+    let changeNode: ReactNode = null;
+    if (resolvedViewMode === "change" && cell) {
+      const explicitChange = cell.changeDisplay?.trim() || null;
+      if (explicitChange) {
+        const deltaTone = cell.changeTone ?? inferSignedDeltaTone(explicitChange);
+        changeNode = (
+          <span
+            className={joinClasses("qw-matrix-cell-delta", `qw-matrix-cell-delta--${deltaTone}`)}
+            data-delta-tone={deltaTone}
+          >
+            {explicitChange}
+          </span>
+        );
+      } else if (isTrafficColumn || (cell.sparkline && cell.sparkline.length >= 2)) {
+        const computedDelta = computeThreeMonthTrafficDelta(cell.sparkline);
+        if (computedDelta) {
+          changeNode = (
+            <span
+              className={joinClasses(
+                "qw-matrix-cell-delta",
+                `qw-matrix-cell-delta--${computedDelta.tone}`,
+              )}
+              data-delta-tone={computedDelta.tone}
+              data-delta-points={computedDelta.pointsUsed}
+            >
+              {formatMatrixTrafficDelta(computedDelta, formatters, locale)}
+            </span>
+          );
+        } else if (isTrafficColumn && displayValue) {
+          changeNode = (
+            <span
+              className="qw-matrix-cell-delta qw-matrix-cell-delta--neutral"
+              data-delta-tone="neutral"
+              data-delta-fallback="true"
+            >
+              {t("workspace.matrix.noChangeData")}
+            </span>
+          );
+        }
+      }
+    }
 
     const inspectHandler = onInspect
       ? (event: MouseEvent<HTMLDivElement>) => {
@@ -199,6 +375,7 @@ export function ComparisonMatrixTable({
         )}
         data-layer={tone}
         data-cell-status={cellStatus}
+        data-recent-change={cell?.hasRecentChange ? "true" : undefined}
         onClick={inspectHandler}
       >
         {cellStatus === "running" ? (
@@ -216,11 +393,24 @@ export function ComparisonMatrixTable({
         ) : null}
 
         <div className="qw-matrix-cell-main">
-          {displayValue ? (
-            <span className="qw-matrix-cell-value">{displayValue}</span>
-          ) : (
-            <span className="qw-matrix-cell-empty">{t("workspace.matrix.cellMissing")}</span>
-          )}
+          <div className="qw-matrix-cell-primary">
+            <div className="qw-matrix-cell-value-row">
+              {displayValue ? (
+                <span className="qw-matrix-cell-value">{displayValue}</span>
+              ) : changeNode ? null : (
+                <span className="qw-matrix-cell-empty">{t("workspace.matrix.cellMissing")}</span>
+              )}
+              {recentChangeLabel ? (
+                <span
+                  className="qw-matrix-change-dot"
+                  role="img"
+                  title={recentChangeLabel}
+                  aria-label={recentChangeLabel}
+                />
+              ) : null}
+            </div>
+            {changeNode}
+          </div>
           {cell?.sparkline && cell.sparkline.length >= 2 ? (
             <InlineSparkline
               values={cell.sparkline}
@@ -277,17 +467,58 @@ export function ComparisonMatrixTable({
     );
   };
 
+  const renderViewModeToggle =
+    showViewModeToggle &&
+    (rows.length > 0 || viewMode !== undefined || onViewModeChange !== undefined);
+
   const hasControlsBar =
+    renderViewModeToggle ||
     Boolean(dispositionTabs && dispositionTabs.length > 0) ||
     Boolean(columnPresets && columnPresets.length > 0) ||
     Boolean(toolbarSlot) ||
     Boolean(actionBridgeSlot);
 
   return (
-    <div className={joinClasses("qw-ui qw-matrix", className)}>
+    <div
+      className={joinClasses("qw-ui qw-matrix", className)}
+      data-view-mode={resolvedViewMode}
+    >
       {hasControlsBar ? (
         <div className="qw-matrix-controls">
           <div className="qw-matrix-controls-left">
+            {renderViewModeToggle ? (
+              <div
+                className="qw-segmented qw-matrix-view-toggle"
+                role="group"
+                aria-label={t("workspace.matrix.viewModeLabel")}
+              >
+                <button
+                  type="button"
+                  aria-pressed={resolvedViewMode === "now"}
+                  data-view-mode-option="now"
+                  className={joinClasses(
+                    "qw-segmented-btn",
+                    resolvedViewMode === "now" && "is-active",
+                  )}
+                  onClick={() => handleViewModeClick("now")}
+                >
+                  {t("workspace.matrix.viewModeNow")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={resolvedViewMode === "change"}
+                  data-view-mode-option="change"
+                  className={joinClasses(
+                    "qw-segmented-btn",
+                    resolvedViewMode === "change" && "is-active",
+                  )}
+                  onClick={() => handleViewModeClick("change")}
+                >
+                  {t("workspace.matrix.viewModeChange")}
+                </button>
+              </div>
+            ) : null}
+
             {dispositionTabs && dispositionTabs.length > 0 ? (
               <div
                 className="qw-segmented"
@@ -362,8 +593,36 @@ export function ComparisonMatrixTable({
         <>
           <div className="qw-matrix-desktop">
             <ScrollContainer axis="x" className="qw-matrix-scroll">
-              <table className="qw-matrix-table">
+              <table
+                className={joinClasses(
+                  "qw-matrix-table",
+                  columnGroupInfo.hasGroups && "qw-matrix-table--grouped",
+                )}
+              >
                 <thead>
+                  {columnGroupInfo.hasGroups ? (
+                    <tr className="qw-matrix-group-row">
+                      <th
+                        scope="col"
+                        className="qw-matrix-group-th qw-matrix-group-th--site"
+                        aria-hidden="true"
+                      />
+                      {columnGroupInfo.groups.map((grp, grpIdx) => (
+                        <th
+                          key={grp.id}
+                          scope={grp.label ? "colgroup" : undefined}
+                          colSpan={grp.span}
+                          className={joinClasses(
+                            "qw-matrix-group-th",
+                            !grp.label && "qw-matrix-group-th--empty",
+                            grpIdx > 0 && "qw-matrix-group-start",
+                          )}
+                        >
+                          {grp.label ?? ""}
+                        </th>
+                      ))}
+                    </tr>
+                  ) : null}
                   <tr>
                     <th scope="col" className="qw-matrix-th qw-matrix-th--site">
                       <span>{t("workspace.matrix.siteColumn")}</span>
@@ -371,11 +630,15 @@ export function ComparisonMatrixTable({
                     {visibleColumns.map((col) => {
                       const colPeriod = col.period ? formatters.formatMonth(col.period) : null;
                       const headerAction = headerActionSlot?.(col);
+                      const isGroupStart = columnGroupInfo.groupStartKeys.has(col.key);
                       return (
                         <th
                           key={col.key}
                           scope="col"
-                          className="qw-matrix-th"
+                          className={joinClasses(
+                            "qw-matrix-th",
+                            isGroupStart && "qw-matrix-group-start",
+                          )}
                           title={col.description ?? undefined}
                         >
                           <div className="qw-matrix-th-inner">
@@ -466,7 +729,14 @@ export function ComparisonMatrixTable({
                         </th>
 
                         {visibleColumns.map((col) => (
-                          <td key={`${row.host}:${col.key}`} className="qw-matrix-td">
+                          <td
+                            key={`${row.host}:${col.key}`}
+                            className={joinClasses(
+                              "qw-matrix-td",
+                              columnGroupInfo.groupStartKeys.has(col.key) &&
+                                "qw-matrix-group-start",
+                            )}
+                          >
                             {renderCellBody(row, col)}
                           </td>
                         ))}

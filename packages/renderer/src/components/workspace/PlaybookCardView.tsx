@@ -928,6 +928,7 @@ export function PlaybookCardView({
   emptySlot,
   itemHref,
   itemBadgeSlot,
+  itemActionsSlot,
   relatedHref,
   siteHref,
   onSelectPlaybook,
@@ -989,6 +990,9 @@ export function PlaybookCardView({
               const rawItemHref = itemHref ? itemHref(item) : item.href ?? null;
               const safeItemHref = sanitizeRendererHref(rawItemHref, false);
               const badgeNode = itemBadgeSlot?.(item);
+              const actionsNode = itemActionsSlot?.(item);
+              const hasItemActions =
+                actionsNode !== null && actionsNode !== undefined && actionsNode !== false;
               const sourceKey =
                 item.source === "local"
                   ? "workspace.playbooks.sourceLocal"
@@ -1086,10 +1090,48 @@ export function PlaybookCardView({
                 </div>
               );
 
+              const interactiveBody = safeItemHref ? (
+                <RendererLink
+                  href={safeItemHref}
+                  className="qw-pb-item-link"
+                  onClick={
+                    onSelectPlaybook
+                      ? (event) => {
+                          if (
+                            event.metaKey ||
+                            event.ctrlKey ||
+                            event.shiftKey ||
+                            event.altKey ||
+                            event.button !== 0
+                          ) {
+                            return;
+                          }
+                          onSelectPlaybook(item);
+                        }
+                      : undefined
+                  }
+                >
+                  {cardInner}
+                </RendererLink>
+              ) : onSelectPlaybook ? (
+                <button
+                  type="button"
+                  className="qw-pb-item-link qw-pb-item-button"
+                  onClick={() => onSelectPlaybook(item)}
+                >
+                  {cardInner}
+                </button>
+              ) : (
+                <div className="qw-pb-item-link">{cardInner}</div>
+              );
+
               return (
                 <li
                   key={item.id}
-                  className="qw-pb-item"
+                  className={joinClasses(
+                    "qw-pb-item",
+                    hasItemActions && "qw-pb-item--with-actions",
+                  )}
                   tabIndex={onPeek ? 0 : undefined}
                   onKeyDown={(event) => {
                     if (!onPeek || !shouldTriggerSpacePeek(event)) return;
@@ -1103,39 +1145,19 @@ export function PlaybookCardView({
                     });
                   }}
                 >
-                  {safeItemHref ? (
-                    <RendererLink
-                      href={safeItemHref}
-                      className="qw-pb-item-link"
-                      onClick={
-                        onSelectPlaybook
-                          ? (event) => {
-                              if (
-                                event.metaKey ||
-                                event.ctrlKey ||
-                                event.shiftKey ||
-                                event.altKey ||
-                                event.button !== 0
-                              ) {
-                                return;
-                              }
-                              onSelectPlaybook(item);
-                            }
-                          : undefined
-                      }
-                    >
-                      {cardInner}
-                    </RendererLink>
-                  ) : onSelectPlaybook ? (
-                    <button
-                      type="button"
-                      className="qw-pb-item-link qw-pb-item-button"
-                      onClick={() => onSelectPlaybook(item)}
-                    >
-                      {cardInner}
-                    </button>
+                  {hasItemActions ? (
+                    <div className="qw-pb-item-row">
+                      {interactiveBody}
+                      <div
+                        className="qw-pb-item-actions"
+                        data-slot="item-actions"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        {actionsNode}
+                      </div>
+                    </div>
                   ) : (
-                    <div className="qw-pb-item-link">{cardInner}</div>
+                    interactiveBody
                   )}
                 </li>
               );

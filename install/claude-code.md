@@ -6,7 +6,7 @@ Install the Quiet Winners plugin. One install adds the MCP server, all three ski
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, watchlists and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, site tracking and teardown plans.
 - The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 - Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
 - The research and writing subagents the teardown skill hands work to.
@@ -90,7 +90,7 @@ claude mcp remove quietwinners
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
 
-## Scheduled watch checks
+## Scheduled tracking checks
 
 Create a read-only personal access token in Quiet Winners API Access settings so unattended runs cannot write project memory or spend credits. Point your scheduled job at a prompt that calls only `get_watch_updates`:
 

@@ -40,15 +40,19 @@ export type MatrixColumnType =
   | "analysis"
   | "custom";
 
+export type ComparisonMatrixViewMode = "now" | "change";
+
 export interface ComparisonMatrixColumn {
   key: string;
   label: string;
+  /** Optional column group heading (e.g. "Traffic", "Pricing", "SEO", "Backlinks", "Ads"). */
+  group?: string | null;
   columnType?: MatrixColumnType;
   /** Optional reference month (YYYY-MM) displayed in the column header. */
   period?: string | null;
-  /** True when the column has an active scheduled watch. */
+  /** True when the column has an active scheduled tracking check. */
   watchActive?: boolean;
-  /** Optional short watch cadence label next to the active dot (e.g. "4x/mo"). */
+  /** Optional short cadence label next to the active dot (e.g. "4x/mo"). */
   watchFrequencyLabel?: string | null;
   /** Optional helper tooltip shown on hover. */
   description?: string | null;
@@ -64,10 +68,18 @@ export interface ComparisonMatrixCell {
   currency?: string;
   /** Fact period (YYYY-MM). */
   period?: string | null;
-  /** Optional 6-month numeric series rendered as a 48px inline SVG sparkline. */
+  /** Optional numeric trend series rendered as a 48px inline SVG sparkline. */
   sparkline?: readonly (number | null)[];
   /** Relative 0..1 ratio within the column for the 3px subtle bottom data bar. */
   relativeRatio?: number | null;
+  /** Marks this cell as having a recent material change (renders a subtle coral indicator dot). */
+  hasRecentChange?: boolean;
+  /** Optional accessible label for the recent-change indicator dot. */
+  recentChangeLabel?: string | null;
+  /** Optional explicit delta text displayed in "change" view mode. */
+  changeDisplay?: string | null;
+  /** Optional semantic tone for changeDisplay. */
+  changeTone?: "positive" | "negative" | "neutral";
   /** 4-state async refresh status for cell-level feedback. */
   cellStatus?: MatrixCellAsyncStatus;
   /** Optional status label override for running/fresh/failed states. */
@@ -201,6 +213,8 @@ export interface PlaybookSummaryData {
   killCriteriaPreview?: readonly string[];
 }
 
+export type PlaybookSummaryItem = PlaybookSummaryData;
+
 export type PlaybookExampleRole = "benchmark" | "crash" | "recovery" | "hosted_teardown";
 
 export interface PlaybookExampleData {
@@ -274,6 +288,14 @@ export interface SiteTimelineItem {
   source?: Exclude<WorkspaceSourceLayer, "empty">;
   archived?: boolean;
   projectTag?: { name: string; color?: string | null } | null;
+  /** Optional compact delta text (e.g. "+34%", "-18%") shown in observatory layout. */
+  delta?: string | null;
+  /** Optional semantic tone for compact delta text. */
+  deltaTone?: "positive" | "negative" | "neutral";
+  /** Optional numeric series rendered as an inline sparkline in observatory layout. */
+  sparkline?: readonly (number | null)[];
+  /** Optional pre-formatted timestamp label (e.g. "2d ago") for compact rows. */
+  timestampLabel?: string | null;
   evidence?: readonly WorkspaceEvidenceRef[];
 }
 
@@ -333,6 +355,13 @@ export interface WorkspacePeekPayload {
 export interface ComparisonMatrixTableProps {
   columns: readonly ComparisonMatrixColumn[];
   rows: readonly ComparisonMatrixRow[];
+  /** Controlled comparison mode ("now" shows current values; "change" emphasizes 3-month deltas). */
+  viewMode?: ComparisonMatrixViewMode;
+  /** Initial uncontrolled comparison mode (defaults to "now"). */
+  defaultViewMode?: ComparisonMatrixViewMode;
+  onViewModeChange?: (mode: ComparisonMatrixViewMode) => void;
+  /** Set to false to hide the built-in Now / 3-month change toggle. */
+  showViewModeToggle?: boolean;
   dispositionTabs?: readonly ComparisonDispositionTab[];
   activeDisposition?: string;
   onDispositionChange?: (dispositionId: string) => void;
@@ -392,6 +421,8 @@ export interface PlaybookCardViewProps {
   emptySlot?: ReactNode;
   itemHref?: (item: PlaybookSummaryData) => string;
   itemBadgeSlot?: (item: PlaybookSummaryData) => ReactNode;
+  /** Right-aligned action slot for list rows (e.g. on-demand fit evaluation buttons). */
+  itemActionsSlot?: (item: PlaybookSummaryData) => ReactNode;
   relatedHref?: (playbookId: string) => string | null | undefined;
   siteHref?: (host: string) => string | null | undefined;
   onSelectPlaybook?: (item: PlaybookSummaryData) => void;
@@ -406,9 +437,19 @@ export interface PlaybookCardViewProps {
   className?: string;
 }
 
+export type SiteTimelineLayout = "split" | "list" | "default" | "observatory";
+
+export interface TimelineOverflowAction {
+  id: string;
+  label: string;
+  onSelect: (item: SiteTimelineItem) => void;
+  disabled?: boolean;
+  tone?: "default" | "danger";
+}
+
 export interface SiteTimelineFeedProps {
   items: readonly SiteTimelineItem[];
-  layout?: "split" | "list";
+  layout?: SiteTimelineLayout;
   selectedId?: string | null;
   defaultSelectedId?: string | null;
   onSelect?: (id: string, item: SiteTimelineItem) => void;
@@ -417,6 +458,16 @@ export interface SiteTimelineFeedProps {
   onInspect?: (payload: WorkspaceInspectPayload) => void;
   topAlertSlot?: ReactNode;
   filterBarSlot?: ReactNode;
+  /** Primary action slot rendered beside subtle feedback actions. */
+  primaryActionSlot?: (item: SiteTimelineItem) => ReactNode;
+  /** Subtle "Not relevant" action callback rendered alongside the primary action. */
+  onMarkIrrelevant?: (item: SiteTimelineItem) => void;
+  /** Optional custom label for the subtle "Not relevant" action. */
+  irrelevantLabel?: string;
+  /** Low-frequency secondary actions grouped behind an accessible overflow menu trigger. */
+  secondaryActions?: (item: SiteTimelineItem) => readonly TimelineOverflowAction[];
+  /** Optional custom content slot inside the accessible overflow menu. */
+  overflowActionsSlot?: (item: SiteTimelineItem) => ReactNode;
   itemActionSlot?: (item: SiteTimelineItem) => ReactNode;
   actionBridgeSlot?: ReactNode | ((item: SiteTimelineItem) => ReactNode);
   accessNoticeSlot?: ReactNode;

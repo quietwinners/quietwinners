@@ -80,10 +80,11 @@
 }
 
 .mt-pager {
-  padding: 1.35rem 1.45rem;
-  border-radius: var(--card-radius);
-  border: 1px solid var(--qw-border);
-  background: var(--qw-surface);
+  padding: 1.25rem 0;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--qw-border);
+  background: transparent;
   display: grid;
   gap: 1.1rem;
 }
@@ -109,10 +110,11 @@
 }
 
 .mt-pager-item {
-  padding: 0.8rem 0.95rem;
-  border-radius: 10px;
-  background: var(--qw-surface-alt);
-  border: 1px solid var(--qw-border);
+  padding: 0.55rem 0 0.55rem 0.85rem;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--qw-border);
   display: grid;
   gap: 0.25rem;
   align-content: start;
@@ -134,7 +136,7 @@
 }
 
 .mt-pager-item--main_risk {
-  border-left: 3px solid var(--qw-amber);
+  border-left: 2px solid var(--qw-amber);
 }
 
 .mt-section-title {
@@ -160,7 +162,7 @@
   align-items: baseline;
   gap: 0.8rem;
   padding-bottom: 0.65rem;
-  border-bottom: 2px solid var(--qw-border);
+  border-bottom: 1px solid var(--qw-border);
 }
 
 .mt-chapter-num {
@@ -322,9 +324,9 @@
 .mt-takeaway {
   display: grid;
   gap: 0.25rem;
-  padding: 0.85rem 1.05rem;
-  border-radius: 10px;
-  border-left: 3px solid var(--qw-accent);
+  padding: 0.75rem 1rem;
+  border-radius: 0;
+  border-left: 2px solid var(--qw-accent);
   background: var(--qw-surface-alt);
 }
 
@@ -343,9 +345,12 @@
 }
 
 .mt-gaps {
-  padding: 1rem 1.2rem;
-  border-radius: var(--card-radius);
-  border: 1px solid var(--qw-amber);
+  padding: 0.9rem 1.1rem;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid var(--qw-border);
+  border-bottom: 1px solid var(--qw-border);
+  border-left: 2px solid var(--qw-amber);
   background: var(--qw-amber-soft);
 }
 
@@ -382,18 +387,19 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.7rem;
+  gap: 0;
 }
 
 .mt-src {
   display: grid;
   grid-template-columns: 3.1rem 1fr;
   gap: 0.7rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: 10px;
-  border: 1px solid var(--qw-border);
-  background: var(--qw-surface);
-  transition: box-shadow 220ms ease, border-color 220ms ease;
+  padding: 0.75rem 0.4rem;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--qw-border);
+  background: transparent;
+  transition: background-color 220ms ease, border-color 220ms ease;
 }
 
 .mt-src-id {
@@ -447,6 +453,6 @@
 }
 
 .mt-flash {
-  border-color: var(--qw-accent) !important;
-  box-shadow: 0 0 0 3px var(--qw-accent-soft);
+  background: var(--qw-accent-soft);
+  border-bottom-color: var(--qw-accent) !important;
 }
