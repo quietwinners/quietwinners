@@ -4,6 +4,7 @@ import type {
   PlaybookAuditIssue,
   PlaybookAuditReport,
   PlaybookContent,
+  PlaybookValidationScope,
 } from "./types.js";
 import { validatePlaybookContent } from "./validate.js";
 
@@ -21,6 +22,7 @@ export interface AuditablePlaybookRecord {
 export interface AuditPlaybooksOptions {
   nowIso: string;
   staleDays?: number;
+  scope?: PlaybookValidationScope;
 }
 
 function latestVerifiedMs(record: AuditablePlaybookRecord): number {
@@ -81,6 +83,8 @@ export function auditPlaybooks(
       summary: record.summary,
       tags: record.tags,
       applies_to: record.appliesTo,
+      scope: options.scope ?? "private",
+      todayIso: options.nowIso,
     });
     for (const issue of check.issues) {
       if (issue.severity === "error") {
@@ -135,8 +139,8 @@ export function projectPlaybookContentFields(
     entry_kind: content.entry_kind,
     knowledge_status: content.knowledge_status,
     evidence_level: content.evidence_level,
-    primary_goal: content.primary_goal,
-    secondary_goals: content.secondary_goals,
+    primary_phase: content.primary_phase ?? null,
+    secondary_phases: content.secondary_phases,
     categories: content.categories,
     mechanism: allow.has("mechanism") ? content.mechanism : [],
     execution: allow.has("execution") ? content.execution : { inputs: [], steps: [], checks: [] },

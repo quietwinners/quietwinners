@@ -38,8 +38,8 @@ function makeActiveContent(overrides = {}) {
     entry_kind: "tactic",
     knowledge_status: "active",
     evidence_level: "L3",
-    primary_goal: "acquisition",
-    secondary_goals: ["activation"],
+    primary_phase: "acquisition",
+    secondary_phases: ["activation_revenue"],
     categories: ["programmatic_seo"],
     mechanism: [
       `SecretBodyTokenV${n}: ship one focused calculator per high-intent query [R1].`,
@@ -105,8 +105,8 @@ function makeDraftContent(note = "Quick draft note.", urlSuffix = null) {
     entry_kind: "tactic",
     knowledge_status: "draft",
     evidence_level: "L4",
-    primary_goal: "acquisition",
-    secondary_goals: [],
+    primary_phase: "acquisition",
+    secondary_phases: [],
     categories: ["content_social"],
     mechanism: [`${note} [R1]`],
     execution: { inputs: [], steps: [], checks: [] },
@@ -151,8 +151,8 @@ function makeCloudMeta(id, title, updatedAt, extra = {}) {
     entry_kind: "tactic",
     knowledge_status: "active",
     evidence_level: "L3",
-    primary_goal: "acquisition",
-    secondary_goals: [],
+    primary_phase: "acquisition",
+    secondary_phases: [],
     categories: ["programmatic_seo"],
     source_urls: [`https://cloud.example.com/${id}`],
     related_ids: [],
@@ -248,7 +248,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       assert.equal(created.base_version, 1);
       assert.equal(created.archived, false);
       assert.equal(created.location, "programmatic-seo-free-calculators-2026.yaml");
-      assert.equal(created.primary_goal, "acquisition");
+      assert.equal(created.primary_phase, "acquisition");
       assert.deepEqual(created.categories, ["programmatic_seo"]);
       assert.equal(created.rolled_back_from_version, null);
       assert.ok(created.quality_report);
@@ -287,7 +287,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       );
 
       // 2. List returns metadata only (no content or body_markdown) and filters strictly on metadata.
-      const listed = await callChecked(rt.dispatch, "get_my_playbooks", { goal: "acquisition", category: "programmatic_seo" }, seq);
+      const listed = await callChecked(rt.dispatch, "get_my_playbooks", { phase: "acquisition", category: "programmatic_seo" }, seq);
       assert.equal(listed.storage, "local");
       assert.equal(listed.playbook, null);
       assert.equal(listed.playbooks.length, 1);
@@ -317,7 +317,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       const searchPrivate = await callChecked(
         rt.dispatch,
         "search_playbooks",
-        { query: "calculators", goal: "acquisition", include_private: true },
+        { query: "calculators", phase: "acquisition", include_private: true },
         seq,
       );
       assert.equal(searchPrivate.private_playbooks.length, 1);
@@ -652,7 +652,7 @@ ${longLooseTail}
       const exportedMd = await rt.ports.privatePlaybooks.exportLocalPlaybook(pbId, "md");
       assert.ok(exportedMd && exportedMd.fileName.endsWith(".md") && exportedMd.content.includes("---\n"));
       const exportedYaml = await rt.ports.privatePlaybooks.exportLocalPlaybook(pbId, "yaml");
-      assert.ok(exportedYaml && exportedYaml.fileName.endsWith(".yaml") && exportedYaml.content.includes("primary_goal:"));
+      assert.ok(exportedYaml && exportedYaml.fileName.endsWith(".yaml") && exportedYaml.content.includes("primary_phase:"));
     } finally {
       rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
@@ -687,7 +687,7 @@ describe("Hybrid mode private playbooks merging, fork, audit, and strict ID-pref
         {
           ...makeCloudMeta("01950000-0000-7000-8000-000000000002", "Cloud Referral Playbook B", "2026-12-12T10:03:00.000Z", {
             tags: ["referral"],
-            primary_goal: "referral",
+            primary_phase: "retention_growth",
           }),
           content: makeActiveContent(),
           body_markdown: "CONFIDENTIAL_CLOUD_BODY_B",
@@ -774,7 +774,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
                 },
                 stats: null,
                 examples: [],
-                versions: { registry: "1.6.0", interface: "1.6.0" },
+                versions: { registry: "1.7.0", interface: "1.7.0" },
               },
             },
           }),
@@ -808,7 +808,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
                     issues: [],
                   },
                   next_cursor: null,
-                  versions: { registry: "1.6.0", interface: "1.6.0" },
+                  versions: { registry: "1.7.0", interface: "1.7.0" },
                 },
               },
             }),
@@ -853,7 +853,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
                   playbooks: [summary],
                   playbook: rec,
                   next_cursor: null,
-                  versions: { registry: "1.6.0", interface: "1.6.0" },
+                  versions: { registry: "1.7.0", interface: "1.7.0" },
                 },
               },
             }),
@@ -881,7 +881,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
                 playbook: null,
                 next_cursor: nextCursor,
                 limits: { max_playbooks: null, active_playbooks: allCloud.length, max_body_bytes: 32768 },
-                versions: { registry: "1.6.0", interface: "1.6.0" },
+                versions: { registry: "1.7.0", interface: "1.7.0" },
               },
             },
           }),
@@ -909,7 +909,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
                   rolled_back_from_version: null,
                   quality_report: mockQuality,
                   normalizations: [],
-                  versions: { registry: "1.6.0", interface: "1.6.0" },
+                  versions: { registry: "1.7.0", interface: "1.7.0" },
                 },
               },
             }),
@@ -941,7 +941,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
                 rolled_back_from_version: args.rollback_to_version ?? null,
                 quality_report: mockQuality,
                 normalizations: [],
-                versions: { registry: "1.6.0", interface: "1.6.0" },
+                versions: { registry: "1.7.0", interface: "1.7.0" },
               },
             },
           }),
@@ -976,15 +976,15 @@ CONFIDENTIAL_LOCAL_BODY_TWO
                     entry_kind: "tactic",
                     knowledge_status: "active",
                     evidence_level: "L3",
-                    primary_goal: "acquisition",
-                    secondary_goals: [],
+                    primary_phase: "acquisition",
+                    secondary_phases: [],
                     categories: ["programmatic_seo"],
                     is_sample: false,
                     requires_membership: false,
                   },
                 ],
                 ...(remotePrivate ? { private_playbooks: remotePrivate } : {}),
-                versions: { registry: "1.6.0", interface: "1.6.0" },
+                versions: { registry: "1.7.0", interface: "1.7.0" },
               },
             },
           }),
@@ -1299,7 +1299,7 @@ describe("Non-blocking contract version update notice", () => {
               structuredContent: {
                 balance_credits: 100,
                 tier: "pro",
-                versions: { interface: "1.7.0", registry: "1.7.0" },
+                versions: { interface: "1.8.0", registry: "1.8.0" },
               },
             },
           }),
@@ -1307,7 +1307,7 @@ describe("Non-blocking contract version update notice", () => {
             status: 200,
             headers: {
               "content-type": "application/json",
-              "x-quietwinners-contract-version": "1.7.0",
+              "x-quietwinners-contract-version": "1.8.0",
             },
           },
         );
@@ -1319,8 +1319,8 @@ describe("Non-blocking contract version update notice", () => {
       assert.equal(callCount, 2);
       assert.equal(noticesNewer.length, 1);
       assert.equal(noticesNewer[0].localVersion, MCP_CONTRACT.interfaceVersion);
-      assert.equal(noticesNewer[0].latestVersion, "1.7.0");
-      assert.match(noticesNewer[0].message, /1\.7\.0/);
+      assert.equal(noticesNewer[0].latestVersion, "1.8.0");
+      assert.match(noticesNewer[0].message, /1\.8\.0/);
     } finally {
       rtNewer.close();
     }
@@ -1433,7 +1433,7 @@ Older UTC body.
                 playbooks: isPage2 ? batch1 : batch0,
                 playbook: null,
                 next_cursor: isPage2 ? null : "batch_1",
-                versions: { registry: "1.6.0", interface: "1.6.0" },
+                versions: { registry: "1.7.0", interface: "1.7.0" },
               },
             },
           }),
@@ -1603,8 +1603,8 @@ Local body.
                     entry_kind: "tactic",
                     knowledge_status: "active",
                     evidence_level: "L3",
-                    primary_goal: "acquisition",
-                    secondary_goals: [],
+                    primary_phase: "acquisition",
+                    secondary_phases: [],
                     categories: ["programmatic_seo"],
                     is_sample: false,
                     requires_membership: false,
@@ -1620,7 +1620,7 @@ Local body.
                     args: { playbook_id: "pb_public_seo" },
                   },
                 ],
-                versions: { registry: "1.6.0", interface: "1.6.0" },
+                versions: { registry: "1.7.0", interface: "1.7.0" },
               },
             },
           }),
@@ -1815,7 +1815,7 @@ Body for ${item.title}.
                 playbooks: slice,
                 playbook: null,
                 next_cursor: nextCursor,
-                versions: { registry: "1.6.0", interface: "1.6.0" },
+                versions: { registry: "1.7.0", interface: "1.7.0" },
               },
             },
           }),
@@ -1929,8 +1929,8 @@ Local SEO body.
                       entry_kind: "tactic",
                       knowledge_status: "active",
                       evidence_level: "L3",
-                      primary_goal: "acquisition",
-                      secondary_goals: [],
+                      primary_phase: "acquisition",
+                      secondary_phases: [],
                       categories: ["programmatic_seo"],
                       is_sample: false,
                       requires_membership: false,
@@ -2146,7 +2146,7 @@ Long filename body.
                 ],
                 playbook: null,
                 next_cursor: oversizedCloudCursor,
-                versions: { registry: "1.6.0", interface: "1.6.0" },
+                versions: { registry: "1.7.0", interface: "1.7.0" },
               },
             },
           }),
@@ -2451,7 +2451,7 @@ content:
   entry_kind: tactic
   knowledge_status: testing
   evidence_level: L4
-  primary_goal: acquisition
+  primary_phase: acquisition
   categories:
     - unknown_custom_category
   mechanism:
@@ -2687,7 +2687,7 @@ content:
         "# column-0 comment inside content",
         "  knowledge_status: draft",
         "  evidence_level: L4",
-        "  primary_goal: acquisition",
+        "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
         "  mechanism:",
@@ -2729,7 +2729,7 @@ content:
         "  stages: [made_up_stage]",
         "content:",
         "  entry_kind: tactic",
-        "  knowledge_status: draft",
+        "  knowledge_status: active",
         "  evidence_level: L4",
         "  categories: [programmatic_seo, content_social, paid_acquisition]",
         "  related: [pb_plain_string]",
@@ -2789,10 +2789,10 @@ content:
       const mdDisk = readFileSync(leadingBlankMdPath, "utf8");
       assert.equal((mdDisk.match(/^---$/gm) ?? []).length, 2, "Must have exactly one frontmatter delimiter pair");
 
-      // Audit catches omitted primary_goal, >2 categories, string related[], numeric notes, and unknown applies_to.stages.
+      // Audit catches omitted primary_phase on active, >2 categories, string related[], numeric notes, and unknown applies_to.stages.
       const audited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       const extraIssues = audited.audit.issues.filter((i) => i.playbook_id === "local_pb_extra-coercion");
-      assert.ok(extraIssues.some((i) => i.path === "content.primary_goal"));
+      assert.ok(extraIssues.some((i) => i.path === "content.primary_phase"));
       assert.ok(extraIssues.some((i) => i.path.startsWith("content.categories")));
       assert.ok(extraIssues.some((i) => i.path.startsWith("content.related")));
       assert.ok(extraIssues.some((i) => i.path === "content.notes"));
@@ -2822,8 +2822,8 @@ content:
       "  entry_kind: tactic",
       "  knowledge_status: draft",
       "  evidence_level: L4",
-      "  primary_goal: acquisition",
-      "  secondary_goals: []",
+      "  primary_phase: acquisition",
+      "  secondary_phases: []",
       "  categories:",
       "    - programmatic_seo",
       "  mechanism:",
@@ -2866,21 +2866,21 @@ content:
     ].join("\n");
     writeFileSync(
       bomMdPath,
-      `\uFEFF---\n${bomFrontmatter}\n---\n\n# BOM Structured Card\n\nClean BOM summary.\n\n> **Goal (AARRR):** acquisition | **Categories:** programmatic_seo | **Status:** draft | **Evidence:** L4\n\n## How it works\n\n- Works cleanly with BOM prefix [R1].\n`,
+      `\uFEFF---\n${bomFrontmatter}\n---\n\n# BOM Structured Card\n\nClean BOM summary.\n\n> **Phase:** acquisition | **Categories:** programmatic_seo | **Status:** draft | **Evidence:** L4\n\n## How it works\n\n- Works cleanly with BOM prefix [R1].\n`,
       "utf8",
     );
 
     const flowYamlPath = join(playbooksDir, "flow-root.yaml");
     writeFileSync(
       flowYamlPath,
-      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", primary_goal: "acquisition", categories: ["programmatic_seo"], mechanism: ["Flow works [R1]"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", url: "https://example.com/flow", publisher: "Blog", evidence_level: "L4", published_at: "2026-12-01", verified_at: "2026-12-13", data_support: { type: "qualitative_only", origin: "author_claim", summary: "Basis" }, caveats: [], source_skepticism: [] }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
+      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", primary_phase: "acquisition", categories: ["programmatic_seo"], mechanism: ["Flow works [R1]"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", url: "https://example.com/flow", publisher: "Blog", evidence_level: "L4", published_at: "2026-12-01", verified_at: "2026-12-13", data_support: { type: "qualitative_only", origin: "author_claim", summary: "Basis" }, caveats: [], source_skepticism: [] }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
       "utf8",
     );
 
     const trailingJsonPath = join(playbooksDir, "trailing-json.yaml");
     writeFileSync(
       trailingJsonPath,
-      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "draft",\n    "evidence_level": "L4",\n    "primary_goal": "acquisition",\n    "categories": ["programmatic_seo",],\n    "mechanism": ["Trailing comma works [R1]",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "url": "https://example.com/json",\n      "publisher": "Blog",\n      "evidence_level": "L4",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n      "data_support": { "type": "qualitative_only", "origin": "author_claim", "summary": "Basis", },\n      "caveats": [],\n      "source_skepticism": [],\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
+      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "draft",\n    "evidence_level": "L4",\n    "primary_phase": "acquisition",\n    "categories": ["programmatic_seo",],\n    "mechanism": ["Trailing comma works [R1]",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "url": "https://example.com/json",\n      "publisher": "Blog",\n      "evidence_level": "L4",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n      "data_support": { "type": "qualitative_only", "origin": "author_claim", "summary": "Basis", },\n      "caveats": [],\n      "source_skepticism": [],\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
       "utf8",
     );
 
@@ -2898,7 +2898,7 @@ content:
         "    entry_kind: tactic",
         "    knowledge_status: draft",
         "    evidence_level: L4",
-        "    primary_goal: acquisition",
+        "    primary_phase: acquisition",
         "    categories:",
         "      - programmatic_seo",
         "    mechanism:",
@@ -3136,7 +3136,7 @@ content:
         "  entry_kind: tactic",
         "  knowledge_status: draft",
         "  evidence_level: L4",
-        "  primary_goal: acquisition",
+        "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
         ...(overrides.mechanism ?? ["  mechanism:", "    - Valid point [R1]"]),
@@ -3653,7 +3653,7 @@ content:
         "  entry_kind: tactic",
         "  knowledge_status: draft",
         "  evidence_level: L4",
-        "  primary_goal: acquisition",
+        "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
         "  mechanism:",
@@ -3708,7 +3708,7 @@ content:
       "  entry_kind: tactic",
       "  knowledge_status: draft",
       "  evidence_level: L4",
-      "  primary_goal: referral",
+      "  primary_phase: retention_growth",
       "  categories:",
       "    - product_led_virality",
       "  mechanism:",
@@ -3764,7 +3764,7 @@ content:
         "  entry_kind: tactic",
         "  knowledge_status: superseded",
         "  evidence_level: L4",
-        "  primary_goal: acquisition",
+        "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
         "  mechanism:",
@@ -4000,7 +4000,7 @@ content:
         "  entry_kind: tactic",
         "  knowledge_status: draft",
         "  evidence_level: L4",
-        "  primary_goal: acquisition",
+        "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
         "  mechanism: Single concise mechanism statement [R1]",
@@ -4040,7 +4040,7 @@ content:
         "  entry_kind: tactic",
         "  knowledge_status: draft",
         "  evidence_level: L4",
-        "  primary_goal: acquisition",
+        "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
         "  mechanism:",
@@ -4300,6 +4300,170 @@ content:
       assert.ok(
         detailWithBigRevs.playbook.revisions.length >= 2,
         "Revision files > 2 MB (up to 8 MB) must remain readable for rollback",
+      );
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("supports Tier 1 minimal private draft inbox capture, Tier 2 private active evolution with first-party defaults, and blocks unclassified active writes", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-tiers-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      token: null,
+      now: () => new Date("2026-12-13T10:00:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      // 1. Tier 1: minimal private draft without primary_phase, categories, sources, or history succeeds.
+      const createdDraft = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Input and Output Moderation Before Launch",
+          content: {
+            entry_kind: "tactic",
+            knowledge_status: "draft",
+            evidence_level: "L4",
+            notes: "Run moderation checks on both user prompts and generated media before opening public checkout.",
+          },
+        },
+        seq,
+      );
+      assert.equal(createdDraft.created, true);
+      assert.equal(createdDraft.primary_phase, null);
+      assert.deepEqual(createdDraft.categories, []);
+      assert.equal(createdDraft.knowledge_status, "draft");
+
+      const loadedDraft = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: createdDraft.private_playbook_id },
+        seq,
+      );
+      assert.equal(loadedDraft.playbook.content.primary_phase, null);
+      assert.deepEqual(loadedDraft.playbook.content.categories, []);
+      assert.deepEqual(loadedDraft.playbook.content.sources, []);
+      assert.equal(loadedDraft.playbook.content.history.length, 1);
+      assert.equal(loadedDraft.playbook.content.history[0].action, "NEW");
+
+      const draftAudit = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
+      assert.equal(draftAudit.audit.ok, true);
+      assert.equal(draftAudit.audit.draft_count, 1);
+
+      // 2. Tier 2: evolve private draft to active in new build_ship / ops_compliance taxonomy with minimal first-party source.
+      const promotedActive = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: createdDraft.private_playbook_id,
+          base_version: 1,
+          evolution_action: "REFINE",
+          change_reason: "Graduate launch moderation guardrail to active",
+          patch: {
+            knowledge_status: "active",
+            primary_phase: "build_ship",
+            categories: ["ops_compliance"],
+            append_mechanism: [
+              "Moderate both inputs and outputs so abusive generations cannot trigger card-network fines [R1].",
+            ],
+            append_steps: [
+              {
+                title: "Add input and output classifier middleware",
+                detail: "Block disallowed prompts before generation and scan rendered outputs before delivery [R1].",
+              },
+            ],
+            append_cost_and_effort: ["Half-day middleware integration plus minimal per-request moderation API cost [R1]."],
+            append_prerequisites_and_tailwinds: ["Requires a synchronous pre-check hook on every public generation endpoint [R1]."],
+            append_pitfalls_and_bias: ["Checking only inputs misses adversarial rephrasing that produces disallowed output [R1]."],
+            append_experiment: ["Run 50 red-team test prompts against staging before enabling live billing [R1]."],
+            append_kill_criteria: ["Pause public signups if any red-team prompt bypasses output screening [R1]."],
+            append_sources: [
+              {
+                ref: "R1",
+                title: "Launch Moderation Postmortem",
+                url: null,
+                evidence_level: "L4",
+                published_at: null,
+                data_support: {
+                  type: "qualitative_only",
+                  origin: "first_party_internal",
+                  summary: "",
+                },
+                caveats: [],
+                source_skepticism: [],
+              },
+            ],
+          },
+        },
+        seq,
+      );
+      assert.equal(promotedActive.base_version, 2);
+      assert.equal(promotedActive.knowledge_status, "active");
+      assert.equal(promotedActive.primary_phase, "build_ship");
+      assert.deepEqual(promotedActive.categories, ["ops_compliance"]);
+
+      const loadedActive = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: createdDraft.private_playbook_id },
+        seq,
+      );
+      const src = loadedActive.playbook.content.sources[0];
+      assert.equal(src.author, "Owner");
+      assert.equal(src.publisher, "First-party notes");
+      assert.equal(src.locator, "First-party note");
+      assert.equal(src.verified_at, "2026-12-13");
+      assert.equal(src.data_support.summary, "Launch Moderation Postmortem");
+
+      // Phase + new category filter finds the promoted card.
+      const filtered = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { phase: "build_ship", category: "ops_compliance" },
+        seq,
+      );
+      assert.equal(filtered.playbooks.length, 1);
+      assert.equal(filtered.playbooks[0].private_playbook_id, createdDraft.private_playbook_id);
+
+      // 3. Tier 2 still rejects creating an active private playbook without primary_phase or categories.
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Unclassified Active Playbook",
+          content: {
+            entry_kind: "tactic",
+            knowledge_status: "active",
+            evidence_level: "L4",
+            mechanism: ["Some tactic without phase or categories."],
+            execution: {
+              inputs: [],
+              steps: [{ title: "Step", detail: "Do step." }],
+              checks: [],
+            },
+            reality_check: {
+              cost_and_effort: ["1 day"],
+              prerequisites_and_tailwinds: ["None"],
+              pitfalls_and_bias: ["Unverified"],
+            },
+            first_test: {
+              experiment: ["Run test"],
+              pass_signal: ["Pass"],
+              kill_criteria: ["Stop"],
+            },
+          },
+        },
+        "PLAYBOOK_VALIDATION_FAILED",
+        seq,
       );
     } finally {
       rt.close();

@@ -78,8 +78,8 @@ export function applyPlaybookEvolutionPatch(
 
   if (patch.knowledge_status !== undefined) next.knowledge_status = patch.knowledge_status;
   if (patch.evidence_level !== undefined) next.evidence_level = patch.evidence_level;
-  if (patch.primary_goal !== undefined) next.primary_goal = patch.primary_goal;
-  if (patch.secondary_goals !== undefined) next.secondary_goals = [...patch.secondary_goals];
+  if (patch.primary_phase !== undefined) next.primary_phase = patch.primary_phase;
+  if (patch.secondary_phases !== undefined) next.secondary_phases = [...patch.secondary_phases];
   if (patch.categories !== undefined) next.categories = [...patch.categories];
 
   next.mechanism = appendUniqueStrings(next.mechanism, patch.append_mechanism);
@@ -221,8 +221,8 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
   entry_kind: PlaybookContent["entry_kind"];
   knowledge_status: PlaybookContent["knowledge_status"];
   evidence_level: PlaybookContent["evidence_level"];
-  primary_goal: PlaybookContent["primary_goal"];
-  secondary_goals: PlaybookContent["secondary_goals"];
+  primary_phase: PlaybookContent["primary_phase"];
+  secondary_phases: PlaybookContent["secondary_phases"];
   categories: PlaybookContent["categories"];
   source_urls: string[];
   related_ids: string[];
@@ -262,8 +262,8 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
     entry_kind: content.entry_kind,
     knowledge_status: content.knowledge_status,
     evidence_level: content.evidence_level,
-    primary_goal: content.primary_goal,
-    secondary_goals: Array.isArray(content.secondary_goals) ? [...content.secondary_goals] : [],
+    primary_phase: content.primary_phase ?? null,
+    secondary_phases: Array.isArray(content.secondary_phases) ? [...content.secondary_phases] : [],
     categories: Array.isArray(content.categories) ? [...content.categories] : [],
     source_urls: sourceUrls,
     related_ids: relatedIds,

@@ -30,11 +30,14 @@ export function renderPlaybookMarkdown(
     lines.push("");
   }
 
-  const secondaryGoals = safeStringList(content?.secondary_goals);
+  const secondaryPhases = safeStringList(content?.secondary_phases);
   const categories = safeStringList(content?.categories);
-  const goalBadge = [safeInlineText(content?.primary_goal), ...secondaryGoals].filter(Boolean).join(" / ");
+  const phaseBadge =
+    [safeInlineText(content?.primary_phase), ...secondaryPhases].filter(Boolean).join(" / ") ||
+    "Unclassified";
+  const categoriesBadge = categories.length > 0 ? categories.join(", ") : "None";
   lines.push(
-    `> **Goal (AARRR):** ${goalBadge} | **Categories:** ${categories.join(", ")} | **Status:** ${safeInlineText(content?.knowledge_status)} | **Evidence:** ${safeInlineText(content?.evidence_level)}`,
+    `> **Phase:** ${phaseBadge} | **Categories:** ${categoriesBadge} | **Status:** ${safeInlineText(content?.knowledge_status)} | **Evidence:** ${safeInlineText(content?.evidence_level)}`,
   );
   lines.push("");
 

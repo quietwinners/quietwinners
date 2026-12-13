@@ -11,7 +11,7 @@
       "mode": { "type": "string", "enum": ["list", "detail", "audit"], "default": "list" },
       "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
       "query": { "type": "string", "minLength": 1, "maxLength": 200 },
-      "goal": { "$ref": "#/$defs/aarrr_goal" },
+      "phase": { "$ref": "#/$defs/playbook_phase" },
       "category": { "$ref": "#/$defs/playbook_category" },
       "tags": {
         "type": "array",

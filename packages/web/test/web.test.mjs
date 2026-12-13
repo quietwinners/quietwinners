@@ -306,8 +306,8 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           entryKind: "tactic",
           knowledgeStatus: "active",
           evidenceLevel: "L3",
-          primaryGoal: "acquisition",
-          secondaryGoals: ["referral"],
+          primaryPhase: "acquisition",
+          secondaryPhases: ["retention_growth"],
           categories: ["programmatic_seo"],
           stepsCount: 2,
           checksCount: 1,
@@ -323,48 +323,65 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           entryKind: "tactic",
           knowledgeStatus: "contested",
           evidenceLevel: "L4",
-          primaryGoal: "revenue",
-          secondaryGoals: [],
+          primaryPhase: "activation_revenue",
+          secondaryPhases: [],
           categories: ["pricing_paywalls"],
           stepsCount: 1,
           checksCount: 1,
         },
+        {
+          id: "local_pb_draft-note",
+          slug: "draft-note",
+          title: "Unclassified Rough Draft",
+          summary: "Inbox note without phase or category yet.",
+          version: 1,
+          source: "local",
+          href: "/playbooks/draft-note",
+          entryKind: "tactic",
+          knowledgeStatus: "draft",
+          evidenceLevel: "L5",
+          primaryPhase: null,
+          secondaryPhases: [],
+          categories: [],
+          stepsCount: 0,
+          checksCount: 0,
+        },
       ];
 
-      // Auto-hide goals and categories with 0 local playbooks
+      // Auto-hide phases and categories with 0 local playbooks
       const allCounts = computePlaybookAxisCounts(samplePlaybooks, "all");
       assert.deepEqual(
-        allCounts.goals.map((g) => g.id),
-        ["acquisition", "revenue", "referral"],
+        allCounts.phases.map((p) => p.id),
+        ["acquisition", "activation_revenue", "retention_growth"],
       );
       assert.deepEqual(
         allCounts.categories.map((c) => c.id),
         ["programmatic_seo", "pricing_paywalls"],
       );
 
-      const revenueCounts = computePlaybookAxisCounts(samplePlaybooks, "revenue");
-      assert.equal(revenueCounts.effectiveGoal, "revenue");
+      const revenueCounts = computePlaybookAxisCounts(samplePlaybooks, "activation_revenue");
+      assert.equal(revenueCounts.effectivePhase, "activation_revenue");
       assert.deepEqual(
         revenueCounts.categories.map((c) => c.id),
         ["pricing_paywalls"],
       );
 
-      // Zero-count activeGoal falls back to "all" BEFORE scoping categories
-      const staleGoalCounts = computePlaybookAxisCounts(samplePlaybooks, "activation");
-      assert.equal(staleGoalCounts.effectiveGoal, "all");
+      // Zero-count activePhase falls back to "all" BEFORE scoping categories
+      const stalePhaseCounts = computePlaybookAxisCounts(samplePlaybooks, "build_ship");
+      assert.equal(stalePhaseCounts.effectivePhase, "all");
       assert.deepEqual(
-        staleGoalCounts.categories.map((c) => c.id),
+        stalePhaseCounts.categories.map((c) => c.id),
         ["programmatic_seo", "pricing_paywalls"],
       );
 
-      // Secondary goal cross-filtering
-      const referralFiltered = filterLocalPlaybooks(samplePlaybooks, {
-        goal: "referral",
+      // Secondary phase cross-filtering
+      const retentionFiltered = filterLocalPlaybooks(samplePlaybooks, {
+        phase: "retention_growth",
         category: "all",
         query: "",
       });
       assert.deepEqual(
-        referralFiltered.map((p) => p.slug),
+        retentionFiltered.map((p) => p.slug),
         ["free-tools"],
       );
 
@@ -398,16 +415,19 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         }),
       );
 
-      // Dual-axis tabs: present goals rendered, zero-count goals hidden
-      assert.ok(playbooksListHtml.includes('data-goal-tab="all"'));
-      assert.ok(playbooksListHtml.includes('data-goal-tab="acquisition"'));
-      assert.ok(playbooksListHtml.includes('data-goal-tab="revenue"'));
-      assert.ok(playbooksListHtml.includes('data-goal-tab="referral"'));
-      assert.equal(playbooksListHtml.includes('data-goal-tab="activation"'), false);
-      assert.equal(playbooksListHtml.includes('data-goal-tab="retention"'), false);
+      // Dual-axis tabs: present phases rendered, zero-count phases hidden
+      assert.ok(playbooksListHtml.includes('data-phase-tab="all"'));
+      assert.ok(playbooksListHtml.includes('data-phase-tab="acquisition"'));
+      assert.ok(playbooksListHtml.includes('data-phase-tab="activation_revenue"'));
+      assert.ok(playbooksListHtml.includes('data-phase-tab="retention_growth"'));
+      assert.equal(playbooksListHtml.includes('data-phase-tab="idea_validation"'), false);
+      assert.equal(playbooksListHtml.includes('data-phase-tab="product_design"'), false);
+      assert.equal(playbooksListHtml.includes('data-phase-tab="build_ship"'), false);
       assert.ok(playbooksListHtml.includes('data-category-chip="programmatic_seo"'));
       assert.ok(playbooksListHtml.includes('data-category-chip="pricing_paywalls"'));
       assert.equal(playbooksListHtml.includes('data-category-chip="paid_acquisition"'), false);
+      assert.equal(playbooksListHtml.includes('data-category-chip="ops_compliance"'), false);
+      assert.ok(playbooksListHtml.includes("Unclassified Rough Draft"));
 
       // Audit banner + open drawer with clickable IDs
       assert.ok(playbooksListHtml.includes("Library Health Audit"));
@@ -420,8 +440,8 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         entry_kind: "tactic",
         knowledge_status: "active",
         evidence_level: "L3",
-        primary_goal: "acquisition",
-        secondary_goals: ["referral"],
+        primary_phase: "acquisition",
+        secondary_phases: ["retention_growth"],
         categories: ["programmatic_seo"],
         mechanism: ["Focused tool pages capture non-branded search intent [R1]."],
         execution: {

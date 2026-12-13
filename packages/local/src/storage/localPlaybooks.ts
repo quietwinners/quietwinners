@@ -27,8 +27,8 @@ import {
   MAX_PRIVATE_PLAYBOOK_BODY_BYTES,
   MAX_PRIVATE_PLAYBOOK_REVISIONS,
   MAX_PRIVATE_PLAYBOOK_TAGS,
-  normalizeAarrrGoal,
   normalizePlaybookCategory,
+  normalizePlaybookPhase,
   normalizePrivatePlaybookTags,
   parsePlaybookYamlWithError,
   renderPlaybookMarkdown,
@@ -42,7 +42,6 @@ import {
   splitYamlKeyValue,
   utf8ByteLength,
   validatePlaybookContent,
-  type AarrrGoal,
   type BudgetTier,
   type CreatePrivatePlaybookInput,
   type EvolvePrivatePlaybookInput,
@@ -54,6 +53,7 @@ import {
   type PlaybookAuditReport,
   type PlaybookCategory,
   type PlaybookContent,
+  type PlaybookPhase,
   type PlaybookQualityReport,
   type PlaybookValidationIssue,
   type PrivatePlaybookSource,
@@ -101,8 +101,8 @@ const KNOWN_CONTENT_KEYS = new Set([
   "entry_kind",
   "knowledge_status",
   "evidence_level",
-  "primary_goal",
-  "secondary_goals",
+  "primary_phase",
+  "secondary_phases",
   "categories",
   "mechanism",
   "execution",
@@ -989,80 +989,106 @@ function coerceStructuredContent(
     });
   }
 
-  const rawPrimary = typeof rawContent.primary_goal === "string" ? rawContent.primary_goal : "";
-  const resolvedPrimary = rawPrimary ? normalizeAarrrGoal(rawPrimary) : null;
-  if (rawContent.primary_goal === undefined || rawContent.primary_goal === null) {
-    coercionIssues.push({
-      severity: "error",
-      code: "REQUIRED_FIELD",
-      path: "content.primary_goal",
-      message: "content.primary_goal is required.",
-    });
-  } else if (!resolvedPrimary) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_VOCABULARY_TERM",
-      path: "content.primary_goal",
-      message: `Invalid primary_goal "${String(rawContent.primary_goal)}".`,
-    });
-  }
-  const primaryGoal: AarrrGoal = resolvedPrimary ?? "acquisition";
+  const requiresClassification = knowledgeStatus === "active" || knowledgeStatus === "contested";
 
-  const secondaryGoals: AarrrGoal[] = [];
-  if (rawContent.secondary_goals !== undefined && !Array.isArray(rawContent.secondary_goals)) {
+  let primaryPhase: PlaybookPhase | null = null;
+  if (
+    rawContent.primary_phase === undefined ||
+    rawContent.primary_phase === null ||
+    (typeof rawContent.primary_phase === "string" && !rawContent.primary_phase.trim())
+  ) {
+    if (requiresClassification) {
+      coercionIssues.push({
+        severity: "error",
+        code: "REQUIRED_FIELD",
+        path: "content.primary_phase",
+        message: "content.primary_phase is required for active and contested playbooks.",
+      });
+    }
+  } else if (typeof rawContent.primary_phase !== "string") {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_TYPE",
-      path: "content.secondary_goals",
-      message: "content.secondary_goals must be an array of AARRR goals.",
+      path: "content.primary_phase",
+      message: "content.primary_phase must be a lifecycle phase string or null.",
     });
-  } else if (Array.isArray(rawContent.secondary_goals)) {
-    rawContent.secondary_goals.forEach((item, idx) => {
+  } else {
+    const resolvedPrimary = normalizePlaybookPhase(rawContent.primary_phase);
+    if (!resolvedPrimary) {
+      coercionIssues.push({
+        severity: "error",
+        code: "INVALID_VOCABULARY_TERM",
+        path: "content.primary_phase",
+        message: `Invalid primary_phase "${String(rawContent.primary_phase)}".`,
+      });
+    } else {
+      primaryPhase = resolvedPrimary;
+    }
+  }
+
+  const secondaryPhases: PlaybookPhase[] = [];
+  if (
+    rawContent.secondary_phases !== undefined &&
+    rawContent.secondary_phases !== null &&
+    !Array.isArray(rawContent.secondary_phases)
+  ) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.secondary_phases",
+      message: "content.secondary_phases must be an array of lifecycle phases.",
+    });
+  } else if (Array.isArray(rawContent.secondary_phases)) {
+    rawContent.secondary_phases.forEach((item, idx) => {
       if (typeof item !== "string") {
         coercionIssues.push({
           severity: "error",
           code: "INVALID_TYPE",
-          path: `content.secondary_goals[${idx}]`,
-          message: "Secondary goal must be a string.",
+          path: `content.secondary_phases[${idx}]`,
+          message: "Secondary phase must be a string.",
         });
         return;
       }
-      const norm = normalizeAarrrGoal(item);
+      const norm = normalizePlaybookPhase(item);
       if (!norm) {
         coercionIssues.push({
           severity: "error",
           code: "INVALID_VOCABULARY_TERM",
-          path: `content.secondary_goals[${idx}]`,
-          message: `Unknown secondary_goal "${item}".`,
+          path: `content.secondary_phases[${idx}]`,
+          message: `Unknown secondary_phase "${item}".`,
         });
         return;
       }
-      if (norm === primaryGoal) {
+      if (primaryPhase !== null && norm === primaryPhase) {
         coercionIssues.push({
           severity: "error",
           code: "INVALID_VALUE",
-          path: `content.secondary_goals[${idx}]`,
-          message: `secondary_goals must not repeat primary_goal "${primaryGoal}".`,
+          path: `content.secondary_phases[${idx}]`,
+          message: `secondary_phases must not repeat primary_phase "${primaryPhase}".`,
         });
         return;
       }
-      if (!secondaryGoals.includes(norm)) {
-        if (secondaryGoals.length >= 1) {
+      if (!secondaryPhases.includes(norm)) {
+        if (secondaryPhases.length >= 1) {
           coercionIssues.push({
             severity: "error",
             code: "INVALID_VALUE",
-            path: `content.secondary_goals[${idx}]`,
-            message: "At most 1 secondary_goal is allowed.",
+            path: `content.secondary_phases[${idx}]`,
+            message: "At most 1 secondary_phase is allowed.",
           });
           return;
         }
-        secondaryGoals.push(norm);
+        secondaryPhases.push(norm);
       }
     });
   }
 
   const categories: PlaybookCategory[] = [];
-  if (rawContent.categories !== undefined && !Array.isArray(rawContent.categories)) {
+  if (
+    rawContent.categories !== undefined &&
+    rawContent.categories !== null &&
+    !Array.isArray(rawContent.categories)
+  ) {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_TYPE",
@@ -1104,14 +1130,13 @@ function coerceStructuredContent(
       }
     });
   }
-  if (categories.length === 0) {
+  if (categories.length === 0 && requiresClassification) {
     coercionIssues.push({
       severity: "error",
       code: "REQUIRED_FIELD",
       path: "content.categories",
-      message: "content.categories requires at least 1 valid tactical category.",
+      message: "content.categories requires at least 1 valid category for active and contested playbooks.",
     });
-    categories.push("content_social");
   }
 
   const execRaw = asRecord(rawContent.execution);
@@ -1128,7 +1153,7 @@ function coerceStructuredContent(
     checkUnknownKeys(execRaw, KNOWN_EXECUTION_KEYS, "content.execution", coercionIssues);
   }
   const steps: PlaybookContent["execution"]["steps"] = [];
-  if (execObj.steps !== undefined && !Array.isArray(execObj.steps)) {
+  if (execObj.steps !== undefined && execObj.steps !== null && !Array.isArray(execObj.steps)) {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_TYPE",
@@ -1180,7 +1205,7 @@ function coerceStructuredContent(
   }
 
   const checks: PlaybookContent["execution"]["checks"] = [];
-  if (execObj.checks !== undefined && !Array.isArray(execObj.checks)) {
+  if (execObj.checks !== undefined && execObj.checks !== null && !Array.isArray(execObj.checks)) {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_TYPE",
@@ -1273,7 +1298,7 @@ function coerceStructuredContent(
   }
 
   const sources: PlaybookContent["sources"] = [];
-  if (rawContent.sources !== undefined && !Array.isArray(rawContent.sources)) {
+  if (rawContent.sources !== undefined && rawContent.sources !== null && !Array.isArray(rawContent.sources)) {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_TYPE",
@@ -1397,7 +1422,7 @@ function coerceStructuredContent(
   }
 
   const siteVerifications: PlaybookContent["site_verifications"] = [];
-  if (rawContent.site_verifications !== undefined && !Array.isArray(rawContent.site_verifications)) {
+  if (rawContent.site_verifications !== undefined && rawContent.site_verifications !== null && !Array.isArray(rawContent.site_verifications)) {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_TYPE",
@@ -1588,8 +1613,8 @@ function coerceStructuredContent(
       entry_kind: entryKind,
       knowledge_status: knowledgeStatus,
       evidence_level: evidenceLevel,
-      primary_goal: primaryGoal,
-      secondary_goals: secondaryGoals,
+      primary_phase: primaryPhase,
+      secondary_phases: secondaryPhases,
       categories,
       mechanism,
       execution: {
@@ -1637,11 +1662,18 @@ function buildDraftContentFromLooseFile(
   fileName: string,
   title: string,
 ): PlaybookContent {
-  const rawGoal = strVal(meta, "primary_goal") ?? strVal(meta, "goal") ?? "";
-  const primaryGoal: AarrrGoal = normalizeAarrrGoal(rawGoal) ?? "acquisition";
-  const rawCat =
-    strList(meta, "categories")[0] ?? strVal(meta, "category") ?? strVal(meta, "growth_engine") ?? "";
-  const category: PlaybookCategory = normalizePlaybookCategory(rawCat) ?? "content_social";
+  const rawPhase = strVal(meta, "primary_phase") ?? strVal(meta, "phase") ?? "";
+  const primaryPhase: PlaybookPhase | null = rawPhase ? normalizePlaybookPhase(rawPhase) : null;
+  const rawCats = strList(meta, "categories");
+  const fallbackCat = strVal(meta, "category") ?? strVal(meta, "growth_engine");
+  const categories: PlaybookCategory[] = [];
+  for (const candidate of rawCats.length ? rawCats : fallbackCat ? [fallbackCat] : []) {
+    const norm = normalizePlaybookCategory(candidate);
+    if (norm && !categories.includes(norm)) {
+      categories.push(norm);
+      if (categories.length >= 2) break;
+    }
+  }
 
   const inputs = strList(meta, "prerequisites");
   const steps = strList(meta, "steps").map((detail, idx) => ({
@@ -1664,9 +1696,9 @@ function buildDraftContentFromLooseFile(
     entry_kind: "tactic",
     knowledge_status: "draft",
     evidence_level: "L4",
-    primary_goal: primaryGoal,
-    secondary_goals: [],
-    categories: [category],
+    primary_phase: primaryPhase,
+    secondary_phases: [],
+    categories,
     mechanism: firstParagraph ? [`${firstParagraph} [R1]`] : ["Captured from local note [R1]."],
     execution: {
       inputs,
@@ -1757,7 +1789,7 @@ function normalizeMarkdownBody(md: string): string {
 function extractCanonicalBodyAfterHeader(md: string): string | null {
   const norm = normalizeMarkdownBody(md);
   const match =
-    /^# [^\n]+\n\n(?:(?!> \*\*Goal \(AARRR\):\*\*)(?!## )[^\n]+\n\n)?> \*\*Goal \(AARRR\):\*\* [^\n]+(?:\n\n([\s\S]*))?$/.exec(
+    /^# [^\n]+\n\n(?:(?!> \*\*Phase:\*\*)(?!## )[^\n]+\n\n)?> \*\*Phase:\*\* [^\n]+(?:\n\n([\s\S]*))?$/.exec(
       norm,
     );
   if (!match) return null;
@@ -2076,8 +2108,8 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
     entryKind: meta.entry_kind,
     knowledgeStatus: meta.knowledge_status,
     evidenceLevel: meta.evidence_level,
-    primaryGoal: meta.primary_goal,
-    secondaryGoals: meta.secondary_goals,
+    primaryPhase: meta.primary_phase,
+    secondaryPhases: meta.secondary_phases,
     categories: meta.categories,
     appliesTo: record.appliesTo,
     sourceUrls: meta.source_urls,
@@ -2106,8 +2138,8 @@ function toPrivateSummary(record: ParsedLocalRecord): StoredPrivatePlaybookSumma
     entryKind: meta.entry_kind,
     knowledgeStatus: meta.knowledge_status,
     evidenceLevel: meta.evidence_level,
-    primaryGoal: meta.primary_goal,
-    secondaryGoals: meta.secondary_goals,
+    primaryPhase: meta.primary_phase,
+    secondaryPhases: meta.secondary_phases,
     categories: meta.categories,
     appliesTo: record.appliesTo,
     sourceUrls: meta.source_urls,
@@ -2551,7 +2583,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
   async searchLocalPlaybooks(query: {
     query?: string;
-    goal?: AarrrGoal;
+    phase?: PlaybookPhase;
     category?: PlaybookCategory;
     stage?: ProjectStage;
     budgetTier?: BudgetTier;
@@ -2563,11 +2595,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       if (!query.includeSuperseded && item.content.knowledge_status === "superseded") {
         return false;
       }
-      if (query.goal) {
-        const matchesGoal =
-          item.content.primary_goal === query.goal ||
-          item.content.secondary_goals.includes(query.goal);
-        if (!matchesGoal) return false;
+      if (query.phase) {
+        const matchesPhase =
+          item.content.primary_phase === query.phase ||
+          item.content.secondary_phases.includes(query.phase);
+        if (!matchesPhase) return false;
       }
       if (query.category && !item.content.categories.includes(query.category)) {
         return false;
@@ -2595,7 +2627,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           .map((t) => t.trim())
           .filter((t) => t.length >= 2);
         const haystack =
-          `${item.basenameId} ${item.title} ${item.summary} ${item.tags.join(" ")} ${item.content.primary_goal} ${item.content.categories.join(" ")} ${item.bodyMarkdown}`.toLowerCase();
+          `${item.basenameId} ${item.title} ${item.summary} ${item.tags.join(" ")} ${item.content.primary_phase ?? ""} ${item.content.secondary_phases.join(" ")} ${item.content.categories.join(" ")} ${item.bodyMarkdown}`.toLowerCase();
         if (terms.length > 0) {
           if (!terms.some((term) => haystack.includes(term))) return false;
         } else if (!haystack.includes(query.query.trim().toLowerCase())) {
@@ -2675,7 +2707,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     options: {
       query?: string;
       tags?: readonly string[];
-      goal?: AarrrGoal;
+      phase?: PlaybookPhase;
       category?: PlaybookCategory;
       includeArchived?: boolean;
       includeSuperseded?: boolean;
@@ -2689,7 +2721,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       return matchesPrivatePlaybookMetadata(summary, {
         query: options.query,
         tags: options.tags,
-        goal: options.goal,
+        phase: options.phase,
         category: options.category,
         includeSuperseded: options.includeSuperseded,
       });
@@ -2731,6 +2763,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       summary: input.summary,
       tags: cleanTags,
       applies_to: input.appliesTo,
+      scope: "private",
+      todayIso: input.nowIso,
     });
     if (!validation.ok) {
       return {
@@ -2831,12 +2865,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     const renderedBody = renderPlaybookMarkdown(
       cleanTitle,
-      input.summary ?? normalizedContent.mechanism[0] ?? cleanTitle,
+      input.summary ?? normalizedContent.mechanism[0] ?? normalizedContent.notes ?? cleanTitle,
       normalizedContent,
     );
     const cleanSummary = derivePrivatePlaybookSummary(
       cleanTitle,
-      normalizedContent.mechanism[0] ?? renderedBody,
+      normalizedContent.mechanism[0] ?? normalizedContent.notes ?? renderedBody,
       input.summary,
     );
     const finalBodyMarkdown = renderPlaybookMarkdown(cleanTitle, cleanSummary, normalizedContent);
@@ -2885,8 +2919,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       entryKind: meta.entry_kind,
       knowledgeStatus: meta.knowledge_status,
       evidenceLevel: meta.evidence_level,
-      primaryGoal: meta.primary_goal,
-      secondaryGoals: meta.secondary_goals,
+      primaryPhase: meta.primary_phase,
+      secondaryPhases: meta.secondary_phases,
       categories: meta.categories,
       appliesTo: normalizedAppliesTo,
       sourceUrls: meta.source_urls,
@@ -3000,7 +3034,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const nextAppliesTo = input.appliesTo ?? record.appliesTo;
     const nextSummary =
       input.summary !== undefined
-        ? derivePrivatePlaybookSummary(nextTitle, patched.content.mechanism[0] ?? nextTitle, input.summary)
+        ? derivePrivatePlaybookSummary(
+            nextTitle,
+            patched.content.mechanism[0] ?? patched.content.notes ?? nextTitle,
+            input.summary,
+          )
         : record.summary;
 
     const validation = validatePlaybookContent(patched.content, {
@@ -3008,6 +3046,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       summary: nextSummary,
       tags: nextTags,
       applies_to: nextAppliesTo,
+      scope: "private",
+      todayIso: input.nowIso,
     });
     if (!validation.ok) {
       return {
@@ -3084,8 +3124,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         entryKind: meta.entry_kind,
         knowledgeStatus: meta.knowledge_status,
         evidenceLevel: meta.evidence_level,
-        primaryGoal: meta.primary_goal,
-        secondaryGoals: meta.secondary_goals,
+        primaryPhase: meta.primary_phase,
+        secondaryPhases: meta.secondary_phases,
         categories: meta.categories,
         appliesTo: normalizedAppliesTo,
         sourceUrls: meta.source_urls,
@@ -3251,6 +3291,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         summary: restoredSummary,
         tags: restoredTags,
         applies_to: restoredAppliesTo,
+        scope: "private",
+        todayIso: input.nowIso,
       });
       const meta = extractPlaybookContentMeta(restoredContent);
       return {
@@ -3268,8 +3310,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           entryKind: meta.entry_kind,
           knowledgeStatus: meta.knowledge_status,
           evidenceLevel: meta.evidence_level,
-          primaryGoal: meta.primary_goal,
-          secondaryGoals: meta.secondary_goals,
+          primaryPhase: meta.primary_phase,
+          secondaryPhases: meta.secondary_phases,
           categories: meta.categories,
           appliesTo: restoredAppliesTo,
           sourceUrls: meta.source_urls,
@@ -3299,7 +3341,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const nextContentRaw = input.content ?? record.content;
     const nextSummary =
       input.summary !== undefined
-        ? derivePrivatePlaybookSummary(nextTitle, nextContentRaw.mechanism[0] ?? nextTitle, input.summary)
+        ? derivePrivatePlaybookSummary(
+            nextTitle,
+            nextContentRaw.mechanism[0] ?? nextContentRaw.notes ?? nextTitle,
+            input.summary,
+          )
         : record.summary;
 
     const isArchiveOnly =
@@ -3361,6 +3407,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       summary: nextSummary,
       tags: nextTags,
       applies_to: nextAppliesTo,
+      scope: "private",
+      todayIso: input.nowIso,
     });
     if (!isArchiveOnly && !check.ok) {
       return {
@@ -3467,8 +3515,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         entryKind: meta.entry_kind,
         knowledgeStatus: meta.knowledge_status,
         evidenceLevel: meta.evidence_level,
-        primaryGoal: meta.primary_goal,
-        secondaryGoals: meta.secondary_goals,
+        primaryPhase: meta.primary_phase,
+        secondaryPhases: meta.secondary_phases,
         categories: meta.categories,
         appliesTo: finalAppliesTo,
         sourceUrls: meta.source_urls,
@@ -3536,7 +3584,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           appliesTo: r.appliesTo,
           content: r.content,
         })),
-      { nowIso },
+      { nowIso, scope: "private" },
     );
 
     const seenKeys = new Set(

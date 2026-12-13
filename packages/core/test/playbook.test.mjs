@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import {
+  PLAYBOOK_CATEGORIES,
+  PLAYBOOK_PHASES,
   applyPlaybookEvolutionPatch,
   auditPlaybooks,
   buildForkedPlaybookContent,
@@ -13,9 +15,9 @@ import {
   parsePlaybookYamlWithError,
   projectPlaybookContentFields,
   renderPlaybookMarkdown,
-  resolveAarrrGoal,
   resolvePlaybookBudgetTier,
   resolvePlaybookCategory,
+  resolvePlaybookPhase,
   resolvePlaybookStage,
   serializePlaybookDocumentMarkdown,
   serializePlaybookYaml,
@@ -28,8 +30,8 @@ function validActiveContent(overrides = {}) {
     entry_kind: "tactic",
     knowledge_status: "active",
     evidence_level: "L3",
-    primary_goal: "acquisition",
-    secondary_goals: ["activation"],
+    primary_phase: "acquisition",
+    secondary_phases: ["activation_revenue"],
     categories: ["programmatic_seo", "content_social"],
     mechanism: [
       "Free single-purpose calculators rank for bottom-of-funnel queries and convert visitors directly [R1].",
@@ -112,10 +114,21 @@ function validActiveContent(overrides = {}) {
 }
 
 describe("@quietwinners/core/playbook engine", () => {
-  test("validates complete active tactic and normalizes aliases across AARRR, categories, stages, and budget", () => {
+  test("validates complete active tactic and normalizes aliases across 6 lifecycle phases, 18 categories, stages, and budget", () => {
+    assert.equal(PLAYBOOK_PHASES.length, 6);
+    assert.equal(PLAYBOOK_CATEGORIES.length, 18);
+    assert.equal(resolvePlaybookPhase("validation").ok && resolvePlaybookPhase("validation").value, "idea_validation");
+    assert.equal(resolvePlaybookPhase("mvp").ok && resolvePlaybookPhase("mvp").value, "product_design");
+    assert.equal(resolvePlaybookPhase("launch").ok && resolvePlaybookPhase("launch").value, "build_ship");
+    assert.equal(resolvePlaybookPhase("virality").ok && resolvePlaybookPhase("virality").value, "retention_growth");
+    assert.equal(resolvePlaybookCategory("moderation").ok && resolvePlaybookCategory("moderation").value, "ops_compliance");
+    assert.equal(resolvePlaybookCategory("analytics").ok && resolvePlaybookCategory("analytics").value, "analytics_experiments");
+    assert.equal(resolvePlaybookCategory("copywriting").ok && resolvePlaybookCategory("copywriting").value, "ux_copywriting");
+    assert.equal(resolvePlaybookCategory("validation").ok && resolvePlaybookCategory("validation").value, "demand_validation");
+
     const raw = validActiveContent({
-      primary_goal: "traffic",
-      secondary_goals: ["monetization"],
+      primary_phase: "traffic",
+      secondary_phases: ["monetization"],
       categories: ["pSEO", "kol"],
     });
     const res = validatePlaybookContent(raw, {
@@ -131,8 +144,8 @@ describe("@quietwinners/core/playbook engine", () => {
       },
     });
     assert.equal(res.ok, true, JSON.stringify(res.issues));
-    assert.equal(res.content.primary_goal, "acquisition");
-    assert.deepEqual(res.content.secondary_goals, ["revenue"]);
+    assert.equal(res.content.primary_phase, "acquisition");
+    assert.deepEqual(res.content.secondary_phases, ["activation_revenue"]);
     assert.deepEqual(res.content.categories, ["programmatic_seo", "creators_affiliates"]);
     assert.deepEqual(res.applies_to?.site_types, ["saas"]);
     assert.deepEqual(res.applies_to?.stages, ["launched"]);
@@ -213,8 +226,8 @@ describe("@quietwinners/core/playbook engine", () => {
       entry_kind: "tactic",
       knowledge_status: "draft",
       evidence_level: "L4",
-      primary_goal: "acquisition",
-      secondary_goals: [],
+      primary_phase: "acquisition",
+      secondary_phases: [],
       categories: ["content_social"],
       mechanism: ["Short rough capture idea [R1]."],
       execution: { inputs: [], steps: [], checks: [] },
@@ -415,7 +428,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.match(renderedOnly, /# Free Calculators: BOFU SEO/);
 
     const meta = extractPlaybookContentMeta(content);
-    assert.equal(meta.primary_goal, "acquisition");
+    assert.equal(meta.primary_phase, "acquisition");
     assert.deepEqual(meta.source_urls, ["https://example.com/posts/free-calculators"]);
     assert.equal(meta.first_test_kill_criteria.length, 1);
   });
@@ -594,7 +607,7 @@ describe("@quietwinners/core/playbook engine", () => {
     for (const protoKey of ["constructor", "__proto__", "toString", "valueOf", "hasOwnProperty"]) {
       assert.equal(resolvePlaybookStage(protoKey).ok, false, `stage "${protoKey}" must not resolve`);
       assert.equal(resolvePlaybookBudgetTier(protoKey).ok, false, `budget "${protoKey}" must not resolve`);
-      assert.equal(resolveAarrrGoal(protoKey).ok, false, `goal "${protoKey}" must not resolve`);
+      assert.equal(resolvePlaybookPhase(protoKey).ok, false, `phase "${protoKey}" must not resolve`);
       assert.equal(resolvePlaybookCategory(protoKey).ok, false, `category "${protoKey}" must not resolve`);
     }
   });
@@ -711,7 +724,7 @@ describe("@quietwinners/core/playbook engine", () => {
       "tags: [seo, growth] # tag comment",
       "content:",
       "  entry_kind: tactic # comment after enum",
-      "  primary_goal: acquisition",
+      "  primary_phase: acquisition",
       "  sources:",
       "    - ref: R1",
       "      url: https://example.com/guide#anchor # keep fragment strip comment",
@@ -999,5 +1012,259 @@ describe("@quietwinners/core/playbook engine", () => {
         );
       }
     }
+  });
+
+  test("enforces three-tier admission gates across Tier 1 private draft, Tier 2 private active, and Tier 3 public strict", () => {
+    // ---- Tier 1: private + draft (zero-friction inbox) ----
+    const minimalDraft = {
+      entry_kind: "tactic",
+      knowledge_status: "draft",
+      evidence_level: "L4",
+      notes: "Saw a founder enforce input and output moderation before accepting card payments.",
+    };
+    const tier1Ok = validatePlaybookContent(minimalDraft, {
+      title: "Dual Moderation Guardrail Idea",
+      scope: "private",
+      todayIso: "2026-12-13T10:00:00.000Z",
+    });
+    assert.equal(tier1Ok.ok, true, `Tier 1 minimal draft should pass: ${JSON.stringify(tier1Ok.issues)}`);
+    assert.equal(tier1Ok.content.primary_phase, null);
+    assert.deepEqual(tier1Ok.content.categories, []);
+    assert.deepEqual(tier1Ok.content.sources, []);
+    assert.equal(tier1Ok.content.history.length, 1);
+    assert.equal(tier1Ok.content.history[0]?.at, "2026-12-13");
+    assert.equal(tier1Ok.content.history[0]?.action, "NEW");
+
+    // Tier 1 requires at least some body substance
+    const emptyDraft = validatePlaybookContent(
+      {
+        entry_kind: "tactic",
+        knowledge_status: "draft",
+        evidence_level: "L4",
+      },
+      { title: "Empty Draft", scope: "private", todayIso: "2026-12-13" },
+    );
+    assert.equal(emptyDraft.ok, false);
+    assert.ok(emptyDraft.issues.some((i) => i.code === "REQUIRED_FIELD" && i.path === "content"));
+
+    // Tier 1 skips ORPHAN_SOURCE even when a source is attached without inline [R1],
+    // but still hard-blocks DANGLING_REFERENCE and SECRET_DETECTED.
+    const draftWithUncitedSrc = validatePlaybookContent(
+      {
+        entry_kind: "tactic",
+        knowledge_status: "draft",
+        evidence_level: "L3",
+        notes: "Internal benchmark note without inline citation.",
+        sources: [
+          {
+            ref: "R1",
+            title: "My Billing Test",
+            url: null,
+            evidence_level: "L3",
+            published_at: null,
+            data_support: { type: "quantitative", origin: "first_party_internal", summary: "" },
+          },
+        ],
+      },
+      { title: "Uncited Draft", scope: "private", todayIso: "2026-12-13" },
+    );
+    assert.equal(draftWithUncitedSrc.ok, true, JSON.stringify(draftWithUncitedSrc.issues));
+    assert.equal(draftWithUncitedSrc.issues.some((i) => i.code === "ORPHAN_SOURCE"), false);
+    assert.equal(draftWithUncitedSrc.content.sources[0]?.author, "Owner");
+    assert.equal(draftWithUncitedSrc.content.sources[0]?.publisher, "First-party notes");
+    assert.equal(draftWithUncitedSrc.content.sources[0]?.locator, "First-party note");
+    assert.equal(draftWithUncitedSrc.content.sources[0]?.verified_at, "2026-12-13");
+    assert.equal(draftWithUncitedSrc.content.sources[0]?.data_support.summary, "My Billing Test");
+
+    const draftDanglingAndSecret = validatePlaybookContent(
+      {
+        entry_kind: "tactic",
+        knowledge_status: "draft",
+        evidence_level: "L4",
+        notes: `Cites missing [R9] and leaks ${["sk", "live", "1234567890abcdef1234"].join("_")}`,
+      },
+      { title: "Unsafe Draft", scope: "private", todayIso: "2026-12-13" },
+    );
+    assert.equal(draftDanglingAndSecret.ok, false);
+    assert.ok(draftDanglingAndSecret.issues.some((i) => i.code === "DANGLING_REFERENCE"));
+    assert.ok(draftDanglingAndSecret.issues.some((i) => i.code === "SECRET_DETECTED"));
+
+    // ---- Tier 2: private + active (personal execution card) ----
+    // No-case pure methodology (empty site_verifications) with auto-filled first-party source and warning-level ORPHAN_SOURCE.
+    const privateActiveFirstParty = {
+      entry_kind: "tactic",
+      knowledge_status: "active",
+      evidence_level: "L3",
+      primary_phase: "build_ship",
+      secondary_phases: [],
+      categories: ["ops_compliance"],
+      mechanism: ["Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [R1]."],
+      execution: {
+        inputs: ["Moderation endpoint and webhook policy thresholds."],
+        steps: [
+          {
+            title: "Screen user prompt and generated output",
+            detail: "Reject disallowed prompts before generation and scan outputs before storage or delivery [R1].",
+          },
+        ],
+        checks: [],
+      },
+      reality_check: {
+        cost_and_effort: ["Half a day to wire synchronous moderation middleware."],
+        prerequisites_and_tailwinds: ["Applies to any generative or UGC product accepting card payments."],
+        pitfalls_and_bias: ["Output-only checks miss prompt injection; input-only checks miss benign prompts generating unsafe outputs."],
+      },
+      first_test: {
+        experiment: ["Run red-team prompt suite against staging endpoint before enabling checkout."],
+        pass_signal: ["100% of disallowed test prompts blocked with under 200ms added latency."],
+        kill_criteria: ["Pause payment rollout until false-negative rate on disallowed test suite hits 0%."],
+      },
+      sources: [
+        {
+          ref: "R1",
+          title: "Launch Guardrail Log",
+          url: null,
+          evidence_level: "L3",
+          published_at: null,
+          data_support: { type: "qualitative_only", origin: "first_party_internal", summary: "" },
+        },
+        {
+          ref: "R2",
+          title: "Synthesis Note",
+          url: null,
+          evidence_level: "L5",
+          published_at: null,
+          data_support: { type: "qualitative_only", origin: "synthesis", summary: "ok" },
+        },
+      ],
+      site_verifications: [],
+      claims_checked: [],
+      conflicts: [],
+      related: [],
+    };
+    const tier2Res = validatePlaybookContent(privateActiveFirstParty, {
+      title: "Input+Output Moderation Before Card Payments",
+      scope: "private",
+      todayIso: "2026-12-13T12:00:00.000Z",
+    });
+    assert.equal(tier2Res.ok, true, `Tier 2 private active should pass: ${JSON.stringify(tier2Res.issues)}`);
+    assert.equal(tier2Res.content.sources[0]?.author, "Owner");
+    assert.equal(tier2Res.content.sources[0]?.publisher, "First-party notes");
+    assert.equal(tier2Res.content.sources[0]?.locator, "First-party note");
+    assert.equal(tier2Res.content.sources[1]?.publisher, "Personal synthesis");
+    assert.equal(tier2Res.content.sources[1]?.locator, "Personal synthesis note");
+    assert.equal(tier2Res.content.sources[1]?.data_support.summary, "Synthesis Note");
+    assert.equal(tier2Res.content.history.length, 1);
+
+    // Non-string source scalars must still be rejected rather than silently auto-filled.
+    const tier2BadScalar = validatePlaybookContent(
+      {
+        ...privateActiveFirstParty,
+        sources: [
+          {
+            ref: "R1",
+            title: "Bad Scalar Log",
+            author: 123,
+            url: null,
+            evidence_level: "L3",
+            published_at: null,
+            verified_at: 20261213,
+            data_support: { type: "qualitative_only", origin: "first_party_internal", summary: 42 },
+          },
+        ],
+      },
+      { title: "Bad Scalar Check", scope: "private", todayIso: "2026-12-13" },
+    );
+    assert.equal(tier2BadScalar.ok, false);
+    assert.ok(tier2BadScalar.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.sources[0].author"));
+    assert.ok(tier2BadScalar.issues.some((i) => i.code === "INVALID_DATE" && i.path === "content.sources[0].verified_at"));
+    assert.ok(
+      tier2BadScalar.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.sources[0].data_support.summary"),
+    );
+    assert.ok(
+      tier2Res.quality_report.warnings.some((w) => w.code === "ORPHAN_SOURCE" && w.path === "content.sources[1]"),
+      "Tier 2 must downgrade ORPHAN_SOURCE to warning",
+    );
+
+    // Tier 2 with empty sources emits NO_SOURCES warning rather than blocking
+    const tier2NoSources = validatePlaybookContent(
+      {
+        ...privateActiveFirstParty,
+        mechanism: ["Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [Inference]."],
+        execution: {
+          ...privateActiveFirstParty.execution,
+          steps: [
+            {
+              title: "Screen user prompt and generated output",
+              detail: "Reject disallowed prompts before generation and scan outputs before delivery [Inference].",
+            },
+          ],
+        },
+        sources: [],
+      },
+      { title: "No-Source Private Active", scope: "private", todayIso: "2026-12-13" },
+    );
+    assert.equal(tier2NoSources.ok, true, JSON.stringify(tier2NoSources.issues));
+    assert.ok(tier2NoSources.quality_report.warnings.some((w) => w.code === "NO_SOURCES"));
+
+    // Tier 2 still requires primary_phase and categories
+    const tier2MissingClass = validatePlaybookContent(
+      { ...privateActiveFirstParty, primary_phase: null, categories: [] },
+      { title: "Unclassified Private Active", scope: "private", todayIso: "2026-12-13" },
+    );
+    assert.equal(tier2MissingClass.ok, false);
+    assert.ok(tier2MissingClass.issues.some((i) => i.code === "REQUIRED_FIELD" && i.path === "content.primary_phase"));
+    assert.ok(tier2MissingClass.issues.some((i) => i.code === "REQUIRED_FIELD" && i.path === "content.categories"));
+
+    // ---- Tier 3: public (default fail-closed) ----
+    // The exact same Tier 2 payload MUST FAIL under default/public scope!
+    const tier3Rejected = validatePlaybookContent(privateActiveFirstParty, {
+      title: "Must Fail Public Strict",
+      todayIso: "2026-12-13",
+    });
+    assert.equal(tier3Rejected.ok, false);
+    const tier3ErrorCodes = new Set(tier3Rejected.issues.filter((i) => i.severity === "error").map((i) => i.code));
+    assert.ok(tier3ErrorCodes.has("REQUIRED_FIELD"), "Public must require author/publisher/summary/history");
+    assert.ok(tier3ErrorCodes.has("MISSING_LOCATOR"), "Public must require locator on url: null");
+    assert.ok(tier3ErrorCodes.has("MISSING_DATE_NOTE"), "Public must require date_note on published_at: null");
+    assert.ok(tier3ErrorCodes.has("ORPHAN_SOURCE"), "Public must enforce ORPHAN_SOURCE as error");
+
+    // Public also rejects minimal draft without primary_phase/categories/sources/history
+    const tier3DraftRejected = validatePlaybookContent(minimalDraft, { title: "Draft Rejected Public" });
+    assert.equal(tier3DraftRejected.ok, false);
+    assert.ok(tier3DraftRejected.issues.some((i) => i.path === "content.primary_phase"));
+    assert.ok(tier3DraftRejected.issues.some((i) => i.path === "content.categories"));
+    assert.ok(tier3DraftRejected.issues.some((i) => i.path === "content.sources"));
+    assert.ok(tier3DraftRejected.issues.some((i) => i.path === "content.history"));
+
+    // Audit defaults to private scope so private drafts audit cleanly, while explicit public scope flags them.
+    const privateAudit = auditPlaybooks(
+      [
+        {
+          id: "local_pb_inbox",
+          title: "Inbox Draft",
+          summary: "Quick note",
+          archived: false,
+          updatedAt: "2026-12-13T00:00:00Z",
+          content: tier1Ok.content,
+        },
+      ],
+      { nowIso: "2026-12-13T00:00:00Z" },
+    );
+    assert.equal(privateAudit.ok, true, JSON.stringify(privateAudit.issues));
+    const publicAudit = auditPlaybooks(
+      [
+        {
+          id: "pb_draft",
+          title: "Inbox Draft",
+          summary: "Quick note",
+          archived: false,
+          updatedAt: "2026-12-13T00:00:00Z",
+          content: tier1Ok.content,
+        },
+      ],
+      { nowIso: "2026-12-13T00:00:00Z", scope: "public" },
+    );
+    assert.equal(publicAudit.ok, false);
   });
 });

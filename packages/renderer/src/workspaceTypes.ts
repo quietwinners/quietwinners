@@ -2,13 +2,13 @@
 // Components are framework-agnostic and accept optional slots for host-specific actions and notices.
 
 import type {
-  AarrrGoal,
   PlaybookAppliesTo,
   PlaybookCategory,
   PlaybookContent,
   PlaybookEntryKind,
   PlaybookEvidenceLevel,
   PlaybookKnowledgeStatus,
+  PlaybookPhase,
 } from "@quietwinners/core/browser";
 import type { ReactNode } from "react";
 
@@ -203,8 +203,8 @@ export interface PlaybookSummaryData {
   entryKind?: PlaybookEntryKind | null;
   knowledgeStatus?: PlaybookKnowledgeStatus | null;
   evidenceLevel?: PlaybookEvidenceLevel | null;
-  primaryGoal?: AarrrGoal | null;
-  secondaryGoals?: readonly AarrrGoal[];
+  primaryPhase?: PlaybookPhase | null;
+  secondaryPhases?: readonly PlaybookPhase[];
   categories?: readonly PlaybookCategory[];
   isSample?: boolean;
   stepsCount?: number | null;

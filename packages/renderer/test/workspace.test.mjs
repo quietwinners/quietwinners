@@ -1427,8 +1427,8 @@ test("PlaybookCardView handles malformed hand-edited fields, unknown enums, and 
     entry_kind: "future_kind",
     knowledge_status: "superseded",
     evidence_level: "L9",
-    primary_goal: "future_goal",
-    secondary_goals: ["retention", { bad: true }],
+    primary_phase: "future_phase",
+    secondary_phases: ["retention_growth", { bad: true }],
     categories: ["future_category"],
     mechanism: ["Valid line [R1]", 12345, { invalid: true }],
     execution: {
@@ -1487,8 +1487,8 @@ test("PlaybookCardView handles malformed hand-edited fields, unknown enums, and 
     ),
   );
   assert.match(malformedHtml, /Malformed Hand-Edited Card/);
-  assert.match(malformedHtml, /Future Goal/);
-  assert.equal(malformedHtml.includes("workspace.playbooks.goal.future_goal"), false);
+  assert.match(malformedHtml, /Future Phase/);
+  assert.equal(malformedHtml.includes("workspace.playbooks.phase.future_phase"), false);
   assert.equal(malformedHtml.includes("workspace.playbooks.category.future_category"), false);
 
   const fallbackHtml = renderToString(

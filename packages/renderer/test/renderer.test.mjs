@@ -1114,8 +1114,8 @@ function buildStructuredPlaybookContent(overrides = {}) {
     entry_kind: "tactic",
     knowledge_status: "active",
     evidence_level: "L3",
-    primary_goal: "acquisition",
-    secondary_goals: ["referral"],
+    primary_phase: "acquisition",
+    secondary_phases: ["retention_growth"],
     categories: ["programmatic_seo", "product_led_virality"],
     mechanism: [
       "Single-purpose browser tools capture high-intent non-branded queries [R1].",
@@ -1216,7 +1216,7 @@ function buildStructuredPlaybookContent(overrides = {}) {
   };
 }
 
-test("PlaybookCardView renders 5-block structured detail, AARRR badges, citations, verifications, slots, and graceful stats omission", () => {
+test("PlaybookCardView renders 5-block structured detail, lifecycle phase badges, citations, verifications, slots, and graceful stats omission", () => {
   const structuredContent = buildStructuredPlaybookContent();
   const sampleSummary = {
     id: "pb_sample_tools",
@@ -1229,8 +1229,8 @@ test("PlaybookCardView renders 5-block structured detail, AARRR badges, citation
     entryKind: "tactic",
     knowledgeStatus: "active",
     evidenceLevel: "L3",
-    primaryGoal: "acquisition",
-    secondaryGoals: ["referral"],
+    primaryPhase: "acquisition",
+    secondaryPhases: ["retention_growth"],
     categories: ["programmatic_seo", "product_led_virality"],
     isSample: true,
     stepsCount: 2,
@@ -1255,8 +1255,8 @@ test("PlaybookCardView renders 5-block structured detail, AARRR badges, citation
   assert.equal(listHtml.includes("qw-pb-item-stats"), false, "null stats must omit stats column");
   assert.equal(listHtml.includes("Cohort stats pending"), false, "must not show empty stats placeholder");
   assert.match(listHtml, /data-sample="true"[^>]*>Free Sample/);
-  assert.match(listHtml, /data-goal="acquisition"[^>]*>Acquisition/);
-  assert.match(listHtml, /Also: Referral/);
+  assert.match(listHtml, /data-phase="acquisition"[^>]*>Acquisition/);
+  assert.match(listHtml, /Also: Retention &amp; Compounding/);
   assert.match(listHtml, /Programmatic SEO &amp; Free Tools/);
   assert.match(listHtml, /Product-Led Virality/);
   assert.match(listHtml, /L3 Observed/);
@@ -1355,14 +1355,14 @@ test("PlaybookCardView renders contested conflicts panel and superseded tombston
           summary: "Conflicting field results across self-serve developer tools.",
           source: "local",
           knowledgeStatus: "contested",
-          primaryGoal: "activation",
+          primaryPhase: "activation_revenue",
           categories: ["landing_onboarding"],
         },
         detail: {
           content: buildStructuredPlaybookContent({
             knowledge_status: "contested",
-            primary_goal: "activation",
-            secondary_goals: [],
+            primary_phase: "activation_revenue",
+            secondary_phases: [],
             categories: ["landing_onboarding"],
             conflicts: [
               {
@@ -1397,7 +1397,7 @@ test("PlaybookCardView renders contested conflicts panel and superseded tombston
           summary: "Retired broad directory submission checklist.",
           source: "local",
           knowledgeStatus: "superseded",
-          primaryGoal: "acquisition",
+          primaryPhase: "acquisition",
           categories: ["directories_ecosystems"],
         },
         relatedHref: (id) => `/playbooks/${id}`,
@@ -1437,7 +1437,7 @@ test("PlaybookCardView 5-block layout enforces XSS safety, .qw-ui CSS isolation,
           summary: `Summary ${xss}`,
           source: "local",
           knowledgeStatus: "superseded",
-          primaryGoal: "revenue",
+          primaryPhase: "activation_revenue",
           categories: ["pricing_paywalls"],
         },
         relatedHref: () => "javascript:alert(9)",
@@ -1538,7 +1538,7 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
           title: "Multi-Source Citation Check",
           summary: "Verifies grouped citation rendering.",
           source: "local",
-          primaryGoal: "acquisition",
+          primaryPhase: "acquisition",
           categories: ["programmatic_seo"],
         },
         detail: {
@@ -1603,9 +1603,9 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
             entry_kind: "tactic",
             knowledge_status: "draft",
             evidence_level: "L4",
-            primary_goal: "acquisition",
-            secondary_goals: [],
-            categories: ["content_social"],
+            primary_phase: null,
+            secondary_phases: [],
+            categories: [],
             mechanism: ["Partial note without full nested arrays."],
             execution: {
               inputs: undefined,
@@ -1655,6 +1655,7 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
   );
 
   assert.match(partialHtml, /Hand-Edited Partial Playbook/);
+  assert.equal(partialHtml.includes("data-phase="), false, "unclassified draft with null primary_phase omits phase badge");
   assert.match(partialHtml, /Incomplete YAML Source/);
   assert.match(partialHtml, /partial\.example/);
   assert.match(partialHtml, /Partial claim entry/);
