@@ -1340,6 +1340,14 @@ test("PlaybookCardView renders 5-block structured detail, lifecycle phase badges
   assert.match(detailHtml, /<details class="qw-pb-history" data-subsection="history">/);
   assert.match(detailHtml, /data-action="REINFORCE"/);
 
+  // Editorial layout primitives: main + right sticky TOC/properties rail, check table, experiment card, evidence tabs
+  assert.match(detailHtml, /class="qw-pb-detail-layout"/);
+  assert.match(detailHtml, /class="qw-pb-detail-aside"/);
+  assert.match(detailHtml, /class="qw-pb-toc-list"[\s\S]*href="#pb-sec-mechanism"/);
+  assert.match(detailHtml, /class="qw-pb-check-table"/);
+  assert.match(detailHtml, /class="qw-pb-experiment-card"/);
+  assert.match(detailHtml, /class="qw-pb-evidence-tabs"/);
+
   const cjkTagHtml = renderToString(
     createElement(
       RendererProvider,

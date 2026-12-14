@@ -433,6 +433,8 @@ export interface PlaybookCardViewProps {
   statusSelectorSlot?: ReactNode;
   actionBridgeSlot?: ReactNode;
   accessNoticeSlot?: ReactNode;
+  /** Optional extra card/metadata rendered in the detail page right-hand properties rail. */
+  sidebarExtraSlot?: ReactNode;
   formatters?: Partial<WorkspaceFormatters>;
   className?: string;
 }
