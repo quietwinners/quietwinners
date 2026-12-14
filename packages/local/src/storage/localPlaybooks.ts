@@ -104,14 +104,16 @@ const KNOWN_CONTENT_KEYS = new Set([
   "primary_phase",
   "secondary_phases",
   "categories",
-  "mechanism",
-  "execution",
-  "reality_check",
+  "thesis",
+  "at_a_glance",
+  "why_it_works",
+  "proof",
+  "watch_outs",
   "first_test",
+  "how_to",
   "sources",
-  "site_verifications",
-  "claims_checked",
-  "detection",
+  "my_runs",
+  "claim_verdict",
   "conflicts",
   "superseded",
   "related",
@@ -127,61 +129,46 @@ const KNOWN_APPLIES_TO_KEYS = new Set([
   "languages",
   "channels",
 ]);
-const KNOWN_EXECUTION_KEYS = new Set(["inputs", "steps", "checks"]);
-const KNOWN_STEP_KEYS = new Set(["title", "detail"]);
-const KNOWN_CHECK_KEYS = new Set(["what", "how_to_check", "pass_criteria", "on_fail"]);
-const KNOWN_REALITY_CHECK_KEYS = new Set([
-  "cost_and_effort",
-  "prerequisites_and_tailwinds",
-  "pitfalls_and_bias",
+const KNOWN_AT_A_GLANCE_KEYS = new Set(["cost", "time_to_signal", "best_for", "skip_if"]);
+const KNOWN_PROOF_KEYS = new Set([
+  "subject",
+  "outcome",
+  "metric",
+  "takeaway",
+  "host",
+  "verified_at",
+  "data_sources",
 ]);
+const KNOWN_WATCH_OUT_KEYS = new Set(["title", "detail"]);
 const KNOWN_FIRST_TEST_KEYS = new Set(["experiment", "pass_signal", "kill_criteria"]);
+const KNOWN_HOW_TO_KEYS = new Set(["prerequisites", "steps", "examples", "checks"]);
+const KNOWN_STEP_KEYS = new Set(["title", "detail"]);
+const KNOWN_EXAMPLE_KEYS = new Set(["kind", "label", "bad", "good", "why", "text", "style"]);
+const KNOWN_CHECK_KEYS = new Set(["what", "verify"]);
 const KNOWN_SOURCE_KEYS = new Set([
   "ref",
   "title",
   "author",
+  "publisher",
   "url",
   "locator",
-  "publisher",
   "evidence_level",
+  "origin",
   "published_at",
   "date_note",
   "verified_at",
-  "data_support",
-  "observed",
-  "caveats",
-  "source_skepticism",
   "excerpt",
-]);
-const KNOWN_DATA_SUPPORT_KEYS = new Set(["type", "origin", "summary"]);
-const KNOWN_SITE_VERIFICATION_KEYS = new Set([
-  "host",
-  "verified_at",
-  "data_sources",
-  "observed_summary",
-  "alignment",
   "note",
 ]);
-const KNOWN_CLAIM_CHECK_KEYS = new Set([
-  "statement",
-  "verdict",
-  "evidence_summary",
-  "counter_evidence",
-]);
-const KNOWN_DETECTION_KEYS = new Set([
-  "observability",
-  "observability_reason",
-  "signals",
-  "false_positives",
-  "false_negatives",
-]);
+const KNOWN_RUN_LOG_KEYS = new Set(["date", "project", "outcome", "summary"]);
+const KNOWN_CLAIM_VERDICT_KEYS = new Set(["statement", "verdict", "reasoning"]);
 const KNOWN_CONFLICT_KEYS = new Set(["side_a", "side_b", "open_question"]);
 const KNOWN_SUPERSEDED_KEYS = new Set(["at", "by", "reason"]);
 const KNOWN_RELATED_KEYS = new Set(["id", "why"]);
 const KNOWN_HISTORY_KEYS = new Set(["at", "action", "summary"]);
 const UTF8_BOM = "\uFEFF";
 
-const VALID_ENTRY_KINDS = new Set(["tactic", "case_study", "claim_check"]);
+const VALID_ENTRY_KINDS = new Set(["tactic", "claim_check"]);
 const VALID_KNOWLEDGE_STATUSES = new Set(["draft", "active", "contested", "superseded"]);
 const VALID_EVIDENCE_LEVELS = new Set(["L1", "L2", "L3", "L4", "L5"]);
 
@@ -957,7 +944,7 @@ function coerceStructuredContent(
       severity: "error",
       code: "INVALID_ENUM",
       path: "content.entry_kind",
-      message: `Invalid entry_kind "${String(rawEntryKind)}"; allowed values: tactic, case_study, claim_check.`,
+      message: `Invalid entry_kind "${String(rawEntryKind)}"; allowed values: tactic, claim_check.`,
     });
   }
 
@@ -1139,326 +1126,43 @@ function coerceStructuredContent(
     });
   }
 
-  const execRaw = asRecord(rawContent.execution);
-  if (rawContent.execution !== undefined && rawContent.execution !== null && !execRaw) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.execution",
-      message: "content.execution must be an object.",
-    });
-  }
-  const execObj = execRaw ?? {};
-  if (execRaw) {
-    checkUnknownKeys(execRaw, KNOWN_EXECUTION_KEYS, "content.execution", coercionIssues);
-  }
-  const steps: PlaybookContent["execution"]["steps"] = [];
-  if (execObj.steps !== undefined && execObj.steps !== null && !Array.isArray(execObj.steps)) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.execution.steps",
-      message: "content.execution.steps must be an array of { title, detail } objects.",
-    });
-  } else if (Array.isArray(execObj.steps)) {
-    execObj.steps.forEach((s, idx) => {
-      const obj = asRecord(s);
-      if (!obj) {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `content.execution.steps[${idx}]`,
-          message: "Each step must be an object with title and detail strings.",
-        });
-        return;
-      }
-      checkUnknownKeys(obj, KNOWN_STEP_KEYS, `content.execution.steps[${idx}]`, coercionIssues);
-      if (obj.title !== undefined && typeof obj.title !== "string") {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `content.execution.steps[${idx}].title`,
-          message: "Step title must be a string.",
-        });
-      }
-      if (obj.detail !== undefined && typeof obj.detail !== "string") {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `content.execution.steps[${idx}].detail`,
-          message: "Step detail must be a string.",
-        });
-      }
-      const title = strVal(obj, "title");
-      const detail = strVal(obj, "detail");
-      if (!title || !detail) {
-        coercionIssues.push({
-          severity: "error",
-          code: "REQUIRED_FIELD",
-          path: `content.execution.steps[${idx}]`,
-          message: "Each step requires both title and detail strings.",
-        });
-        return;
-      }
-      steps.push({ title, detail });
-    });
-  }
-
-  const checks: PlaybookContent["execution"]["checks"] = [];
-  if (execObj.checks !== undefined && execObj.checks !== null && !Array.isArray(execObj.checks)) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.execution.checks",
-      message: "content.execution.checks must be an array of check objects.",
-    });
-  } else if (Array.isArray(execObj.checks)) {
-    execObj.checks.forEach((c, idx) => {
-      const obj = asRecord(c);
-      if (!obj) {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `content.execution.checks[${idx}]`,
-          message: "Each check item must be an object.",
-        });
-        return;
-      }
-      checkUnknownKeys(obj, KNOWN_CHECK_KEYS, `content.execution.checks[${idx}]`, coercionIssues);
-      if (obj.what !== undefined && typeof obj.what !== "string") {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `content.execution.checks[${idx}].what`,
-          message: "Check what must be a string.",
-        });
-      }
-      const what = strVal(obj, "what");
-      const howToCheck = strictStrList(
-        obj,
-        "how_to_check",
-        `content.execution.checks[${idx}].how_to_check`,
-        coercionIssues,
-      );
-      const passCriteria = strictStrList(
-        obj,
-        "pass_criteria",
-        `content.execution.checks[${idx}].pass_criteria`,
-        coercionIssues,
-      );
-      const onFail = strictStrList(
-        obj,
-        "on_fail",
-        `content.execution.checks[${idx}].on_fail`,
-        coercionIssues,
-      );
-      if (!what) {
-        coercionIssues.push({
-          severity: "error",
-          code: "REQUIRED_FIELD",
-          path: `content.execution.checks[${idx}].what`,
-          message: "Check item requires a non-empty what string.",
-        });
-        return;
-      }
-      checks.push({
-        what,
-        how_to_check: howToCheck,
-        pass_criteria: passCriteria,
-        ...(onFail.length ? { on_fail: onFail } : {}),
+  const checkOptionalStr = (val: unknown, path: string): string | undefined => {
+    if (val === undefined || val === null) return undefined;
+    if (typeof val !== "string") {
+      coercionIssues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path,
+        message: `${path} must be a string.`,
       });
-    });
-  }
+      return undefined;
+    }
+    const trimmed = val.trim();
+    return trimmed ? trimmed : undefined;
+  };
 
-  const rcRaw = asRecord(rawContent.reality_check);
-  if (rawContent.reality_check !== undefined && rawContent.reality_check !== null && !rcRaw) {
+  const thesis = checkOptionalStr(rawContent.thesis, "content.thesis");
+
+  const atAGlanceRaw = asRecord(rawContent.at_a_glance);
+  let atAGlance: PlaybookContent["at_a_glance"];
+  if (rawContent.at_a_glance !== undefined && rawContent.at_a_glance !== null && !atAGlanceRaw) {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_TYPE",
-      path: "content.reality_check",
-      message: "content.reality_check must be an object.",
+      path: "content.at_a_glance",
+      message: "content.at_a_glance must be an object.",
     });
-  }
-  const ftRaw = asRecord(rawContent.first_test);
-  if (rawContent.first_test !== undefined && rawContent.first_test !== null && !ftRaw) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.first_test",
-      message: "content.first_test must be an object.",
-    });
-  }
-  const rcObj = rcRaw ?? {};
-  const ftObj = ftRaw ?? {};
-  if (rcRaw) {
-    checkUnknownKeys(rcRaw, KNOWN_REALITY_CHECK_KEYS, "content.reality_check", coercionIssues);
-  }
-  if (ftRaw) {
-    checkUnknownKeys(ftRaw, KNOWN_FIRST_TEST_KEYS, "content.first_test", coercionIssues);
+  } else if (atAGlanceRaw) {
+    checkUnknownKeys(atAGlanceRaw, KNOWN_AT_A_GLANCE_KEYS, "content.at_a_glance", coercionIssues);
+    const cost = checkOptionalStr(atAGlanceRaw.cost, "content.at_a_glance.cost") ?? "";
+    const timeToSignal =
+      checkOptionalStr(atAGlanceRaw.time_to_signal, "content.at_a_glance.time_to_signal") ?? "";
+    const bestFor = checkOptionalStr(atAGlanceRaw.best_for, "content.at_a_glance.best_for") ?? "";
+    const skipIf = checkOptionalStr(atAGlanceRaw.skip_if, "content.at_a_glance.skip_if") ?? "";
+    atAGlance = { cost, time_to_signal: timeToSignal, best_for: bestFor, skip_if: skipIf };
   }
 
-  const sources: PlaybookContent["sources"] = [];
-  if (rawContent.sources !== undefined && rawContent.sources !== null && !Array.isArray(rawContent.sources)) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.sources",
-      message: "content.sources must be an array of source objects.",
-    });
-  } else if (Array.isArray(rawContent.sources)) {
-    rawContent.sources.forEach((rawSrc, idx) => {
-      const obj = asRecord(rawSrc);
-      if (!obj) {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `content.sources[${idx}]`,
-          message: "Each source entry must be an object.",
-        });
-        return;
-      }
-      const srcPath = `content.sources[${idx}]`;
-      checkUnknownKeys(obj, KNOWN_SOURCE_KEYS, srcPath, coercionIssues);
-      if (obj.data_support !== undefined && obj.data_support !== null) {
-        const dsRec = asRecord(obj.data_support);
-        if (!dsRec) {
-          coercionIssues.push({
-            severity: "error",
-            code: "INVALID_TYPE",
-            path: `${srcPath}.data_support`,
-            message: "data_support must be an object.",
-          });
-        } else {
-          checkUnknownKeys(dsRec, KNOWN_DATA_SUPPORT_KEYS, `${srcPath}.data_support`, coercionIssues);
-        }
-      }
-      if (obj.observed !== undefined && obj.observed !== null) {
-        const obsRec = asRecord(obj.observed);
-        if (!obsRec) {
-          coercionIssues.push({
-            severity: "error",
-            code: "INVALID_TYPE",
-            path: `${srcPath}.observed`,
-            message: "observed must be an object.",
-          });
-        } else {
-          for (const [k, v] of Object.entries(obsRec)) {
-            if (
-              v !== null &&
-              typeof v !== "string" &&
-              typeof v !== "number" &&
-              typeof v !== "boolean"
-            ) {
-              coercionIssues.push({
-                severity: "error",
-                code: "INVALID_TYPE",
-                path: `${srcPath}.observed.${k}`,
-                message: `observed.${k} must be a scalar value (string, number, boolean, or null).`,
-              });
-            }
-          }
-        }
-      }
-      if (obj.locator !== undefined && obj.locator !== null && typeof obj.locator !== "string") {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `${srcPath}.locator`,
-          message: "Source locator must be a string.",
-        });
-      }
-      if (obj.date_note !== undefined && obj.date_note !== null && typeof obj.date_note !== "string") {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `${srcPath}.date_note`,
-          message: "Source date_note must be a string.",
-        });
-      }
-      if (obj.excerpt !== undefined && obj.excerpt !== null) {
-        if (typeof obj.excerpt !== "string") {
-          coercionIssues.push({
-            severity: "error",
-            code: "INVALID_TYPE",
-            path: `${srcPath}.excerpt`,
-            message: "Source excerpt must be a string.",
-          });
-        } else if (codePointLength(obj.excerpt.trim()) > 400) {
-          coercionIssues.push({
-            severity: "error",
-            code: "INVALID_VALUE",
-            path: `${srcPath}.excerpt`,
-            message:
-              "Source excerpt exceeds 400 characters; shorten it manually before evolving so text is not silently truncated.",
-          });
-        }
-      }
-      const caveats = strictStrList(obj, "caveats", `${srcPath}.caveats`, coercionIssues);
-      const skepticism = strictStrList(
-        obj,
-        "source_skepticism",
-        `${srcPath}.source_skepticism`,
-        coercionIssues,
-      );
-
-      const sanitized: Record<string, unknown> = { ...obj };
-      if (obj.caveats !== undefined && !Array.isArray(obj.caveats)) {
-        sanitized.caveats = caveats;
-      }
-      if (obj.source_skepticism !== undefined && !Array.isArray(obj.source_skepticism)) {
-        sanitized.source_skepticism = skepticism;
-      }
-      if (obj.url !== undefined && obj.url !== null && typeof obj.url !== "string") {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `${srcPath}.url`,
-          message: "Source url must be an http(s) URL string or null.",
-        });
-        sanitized.url = null;
-      }
-      sources.push(sanitized as unknown as PlaybookContent["sources"][number]);
-    });
-  }
-
-  const siteVerifications: PlaybookContent["site_verifications"] = [];
-  if (rawContent.site_verifications !== undefined && rawContent.site_verifications !== null && !Array.isArray(rawContent.site_verifications)) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.site_verifications",
-      message: "content.site_verifications must be an array.",
-    });
-  } else if (Array.isArray(rawContent.site_verifications)) {
-    rawContent.site_verifications.forEach((rawSv, idx) => {
-      const obj = asRecord(rawSv);
-      if (!obj) {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `content.site_verifications[${idx}]`,
-          message: "Each site verification entry must be an object.",
-        });
-        return;
-      }
-      const svPath = `content.site_verifications[${idx}]`;
-      checkUnknownKeys(obj, KNOWN_SITE_VERIFICATION_KEYS, svPath, coercionIssues);
-      if (obj.note !== undefined && obj.note !== null && typeof obj.note !== "string") {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: `${svPath}.note`,
-          message: "Site verification note must be a string.",
-        });
-      }
-      const dataSources = strictStrList(obj, "data_sources", `${svPath}.data_sources`, coercionIssues);
-      const sanitized: Record<string, unknown> = { ...obj };
-      if (obj.data_sources !== undefined && !Array.isArray(obj.data_sources)) {
-        sanitized.data_sources = dataSources;
-      }
-      siteVerifications.push(sanitized as unknown as PlaybookContent["site_verifications"][number]);
-    });
-  }
+  const whyItWorks = strictStrList(rawContent, "why_it_works", "content.why_it_works", coercionIssues);
 
   const collectObjectArray = <T>(
     rawField: unknown,
@@ -1496,21 +1200,262 @@ function coerceStructuredContent(
     return items;
   };
 
-  const claimsChecked = collectObjectArray<PlaybookContent["claims_checked"][number]>(
-    rawContent.claims_checked,
-    "content.claims_checked",
-    KNOWN_CLAIM_CHECK_KEYS,
+  const proof = collectObjectArray<PlaybookContent["proof"][number]>(
+    rawContent.proof,
+    "content.proof",
+    KNOWN_PROOF_KEYS,
     (obj, itemPath) => {
-      const ev = strictStrList(obj, "evidence_summary", `${itemPath}.evidence_summary`, coercionIssues);
-      const counter = strictStrList(obj, "counter_evidence", `${itemPath}.counter_evidence`, coercionIssues);
-      if (obj.evidence_summary !== undefined && !Array.isArray(obj.evidence_summary)) {
-        obj.evidence_summary = ev;
-      }
-      if (obj.counter_evidence !== undefined && !Array.isArray(obj.counter_evidence)) {
-        obj.counter_evidence = counter;
+      checkOptionalStr(obj.subject, `${itemPath}.subject`);
+      checkOptionalStr(obj.metric, `${itemPath}.metric`);
+      checkOptionalStr(obj.takeaway, `${itemPath}.takeaway`);
+      checkOptionalStr(obj.host, `${itemPath}.host`);
+      checkOptionalStr(obj.verified_at, `${itemPath}.verified_at`);
+      const ds = strictStrList(obj, "data_sources", `${itemPath}.data_sources`, coercionIssues);
+      if (obj.data_sources !== undefined && !Array.isArray(obj.data_sources)) {
+        obj.data_sources = ds;
       }
     },
   );
+
+  const watchOuts: PlaybookContent["watch_outs"] = [];
+  if (rawContent.watch_outs !== undefined && rawContent.watch_outs !== null && !Array.isArray(rawContent.watch_outs)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.watch_outs",
+      message: "content.watch_outs must be an array of { title, detail } objects.",
+    });
+  } else if (Array.isArray(rawContent.watch_outs)) {
+    rawContent.watch_outs.forEach((w, idx) => {
+      const obj = asRecord(w);
+      const itemPath = `content.watch_outs[${idx}]`;
+      if (!obj) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: itemPath,
+          message: "Each watch_out must be an object with title and detail strings.",
+        });
+        return;
+      }
+      checkUnknownKeys(obj, KNOWN_WATCH_OUT_KEYS, itemPath, coercionIssues);
+      const title = checkOptionalStr(obj.title, `${itemPath}.title`);
+      const detail = checkOptionalStr(obj.detail, `${itemPath}.detail`);
+      if (!title || !detail) {
+        coercionIssues.push({
+          severity: "error",
+          code: "REQUIRED_FIELD",
+          path: itemPath,
+          message: "Each watch_out requires both title and detail strings.",
+        });
+        return;
+      }
+      watchOuts.push({ title, detail });
+    });
+  }
+
+  const ftRaw = asRecord(rawContent.first_test);
+  if (rawContent.first_test !== undefined && rawContent.first_test !== null && !ftRaw) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.first_test",
+      message: "content.first_test must be an object.",
+    });
+  }
+  const ftObj = ftRaw ?? {};
+  if (ftRaw) {
+    checkUnknownKeys(ftRaw, KNOWN_FIRST_TEST_KEYS, "content.first_test", coercionIssues);
+  }
+  const experiment = checkOptionalStr(ftObj.experiment, "content.first_test.experiment") ?? "";
+  const passSignal = checkOptionalStr(ftObj.pass_signal, "content.first_test.pass_signal") ?? "";
+  const killCriteria = checkOptionalStr(ftObj.kill_criteria, "content.first_test.kill_criteria") ?? "";
+
+  const howToRaw = asRecord(rawContent.how_to);
+  if (rawContent.how_to !== undefined && rawContent.how_to !== null && !howToRaw) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.how_to",
+      message: "content.how_to must be an object.",
+    });
+  }
+  const howToObj = howToRaw ?? {};
+  if (howToRaw) {
+    checkUnknownKeys(howToRaw, KNOWN_HOW_TO_KEYS, "content.how_to", coercionIssues);
+  }
+  const prerequisites = checkOptionalStr(howToObj.prerequisites, "content.how_to.prerequisites");
+
+  const steps: PlaybookContent["how_to"]["steps"] = [];
+  if (howToObj.steps !== undefined && howToObj.steps !== null && !Array.isArray(howToObj.steps)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.how_to.steps",
+      message: "content.how_to.steps must be an array of { title, detail } objects.",
+    });
+  } else if (Array.isArray(howToObj.steps)) {
+    howToObj.steps.forEach((s, idx) => {
+      const obj = asRecord(s);
+      const itemPath = `content.how_to.steps[${idx}]`;
+      if (!obj) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: itemPath,
+          message: "Each step must be an object with title and detail strings.",
+        });
+        return;
+      }
+      checkUnknownKeys(obj, KNOWN_STEP_KEYS, itemPath, coercionIssues);
+      const title = checkOptionalStr(obj.title, `${itemPath}.title`);
+      const detail = checkOptionalStr(obj.detail, `${itemPath}.detail`);
+      if (!title || !detail) {
+        coercionIssues.push({
+          severity: "error",
+          code: "REQUIRED_FIELD",
+          path: itemPath,
+          message: "Each step requires both title and detail strings.",
+        });
+        return;
+      }
+      steps.push({ title, detail });
+    });
+  }
+
+  const examples = collectObjectArray<NonNullable<PlaybookContent["how_to"]["examples"]>[number]>(
+    howToObj.examples,
+    "content.how_to.examples",
+    KNOWN_EXAMPLE_KEYS,
+    (obj, itemPath) => {
+      checkOptionalStr(obj.kind, `${itemPath}.kind`);
+      checkOptionalStr(obj.label, `${itemPath}.label`);
+      checkOptionalStr(obj.bad, `${itemPath}.bad`);
+      checkOptionalStr(obj.good, `${itemPath}.good`);
+      checkOptionalStr(obj.why, `${itemPath}.why`);
+      checkOptionalStr(obj.text, `${itemPath}.text`);
+      checkOptionalStr(obj.style, `${itemPath}.style`);
+    },
+  );
+
+  const checks: NonNullable<PlaybookContent["how_to"]["checks"]> = [];
+  if (howToObj.checks !== undefined && howToObj.checks !== null && !Array.isArray(howToObj.checks)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.how_to.checks",
+      message: "content.how_to.checks must be an array of { what, verify } objects.",
+    });
+  } else if (Array.isArray(howToObj.checks)) {
+    howToObj.checks.forEach((c, idx) => {
+      const obj = asRecord(c);
+      const itemPath = `content.how_to.checks[${idx}]`;
+      if (!obj) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: itemPath,
+          message: "Each check item must be an object.",
+        });
+        return;
+      }
+      checkUnknownKeys(obj, KNOWN_CHECK_KEYS, itemPath, coercionIssues);
+      const what = checkOptionalStr(obj.what, `${itemPath}.what`);
+      const verify = checkOptionalStr(obj.verify, `${itemPath}.verify`);
+      if (!what || !verify) {
+        coercionIssues.push({
+          severity: "error",
+          code: "REQUIRED_FIELD",
+          path: itemPath,
+          message: "Each check item requires non-empty what and verify strings.",
+        });
+        return;
+      }
+      checks.push({ what, verify });
+    });
+  }
+
+  const sources: PlaybookContent["sources"] = [];
+  if (rawContent.sources !== undefined && rawContent.sources !== null && !Array.isArray(rawContent.sources)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.sources",
+      message: "content.sources must be an array of source objects.",
+    });
+  } else if (Array.isArray(rawContent.sources)) {
+    rawContent.sources.forEach((rawSrc, idx) => {
+      const obj = asRecord(rawSrc);
+      if (!obj) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `content.sources[${idx}]`,
+          message: "Each source entry must be an object.",
+        });
+        return;
+      }
+      const srcPath = `content.sources[${idx}]`;
+      checkUnknownKeys(obj, KNOWN_SOURCE_KEYS, srcPath, coercionIssues);
+      checkOptionalStr(obj.locator, `${srcPath}.locator`);
+      checkOptionalStr(obj.date_note, `${srcPath}.date_note`);
+      checkOptionalStr(obj.note, `${srcPath}.note`);
+      if (obj.excerpt !== undefined && obj.excerpt !== null) {
+        if (typeof obj.excerpt !== "string") {
+          coercionIssues.push({
+            severity: "error",
+            code: "INVALID_TYPE",
+            path: `${srcPath}.excerpt`,
+            message: "Source excerpt must be a string.",
+          });
+        } else if (codePointLength(obj.excerpt.trim()) > 400) {
+          coercionIssues.push({
+            severity: "error",
+            code: "INVALID_VALUE",
+            path: `${srcPath}.excerpt`,
+            message:
+              "Source excerpt exceeds 400 characters; shorten it manually before evolving so text is not silently truncated.",
+          });
+        }
+      }
+      const sanitized: Record<string, unknown> = { ...obj };
+      if (obj.url !== undefined && obj.url !== null && typeof obj.url !== "string") {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `${srcPath}.url`,
+          message: "Source url must be an http(s) URL string or null.",
+        });
+        sanitized.url = null;
+      }
+      sources.push(sanitized as unknown as PlaybookContent["sources"][number]);
+    });
+  }
+
+  const myRuns = collectObjectArray<NonNullable<PlaybookContent["my_runs"]>[number]>(
+    rawContent.my_runs,
+    "content.my_runs",
+    KNOWN_RUN_LOG_KEYS,
+    (obj, itemPath) => {
+      checkOptionalStr(obj.date, `${itemPath}.date`);
+      checkOptionalStr(obj.project, `${itemPath}.project`);
+      checkOptionalStr(obj.outcome, `${itemPath}.outcome`);
+      checkOptionalStr(obj.summary, `${itemPath}.summary`);
+    },
+  );
+
+  const claimVerdictRaw = asRecord(rawContent.claim_verdict);
+  if (rawContent.claim_verdict !== undefined && rawContent.claim_verdict !== null && !claimVerdictRaw) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.claim_verdict",
+      message: "content.claim_verdict must be an object.",
+    });
+  } else if (claimVerdictRaw) {
+    checkUnknownKeys(claimVerdictRaw, KNOWN_CLAIM_VERDICT_KEYS, "content.claim_verdict", coercionIssues);
+  }
+
   const conflicts = collectObjectArray<PlaybookContent["conflicts"][number]>(
     rawContent.conflicts,
     "content.conflicts",
@@ -1527,31 +1472,6 @@ function coerceStructuredContent(
     KNOWN_HISTORY_KEYS,
   );
 
-  const detectionRaw = asRecord(rawContent.detection);
-  let detectionNormalized: Record<string, unknown> | null = null;
-  if (rawContent.detection !== undefined && rawContent.detection !== null && !detectionRaw) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.detection",
-      message: "content.detection must be an object.",
-    });
-  } else if (detectionRaw) {
-    checkUnknownKeys(detectionRaw, KNOWN_DETECTION_KEYS, "content.detection", coercionIssues);
-    const signals = strictStrList(detectionRaw, "signals", "content.detection.signals", coercionIssues);
-    const fp = strictStrList(detectionRaw, "false_positives", "content.detection.false_positives", coercionIssues);
-    const fn = strictStrList(detectionRaw, "false_negatives", "content.detection.false_negatives", coercionIssues);
-    detectionNormalized = {
-      ...detectionRaw,
-      ...(detectionRaw.signals !== undefined && !Array.isArray(detectionRaw.signals) ? { signals } : {}),
-      ...(detectionRaw.false_positives !== undefined && !Array.isArray(detectionRaw.false_positives)
-        ? { false_positives: fp }
-        : {}),
-      ...(detectionRaw.false_negatives !== undefined && !Array.isArray(detectionRaw.false_negatives)
-        ? { false_negatives: fn }
-        : {}),
-    };
-  }
   const supersededRaw = asRecord(rawContent.superseded);
   if (rawContent.superseded !== undefined && rawContent.superseded !== null && !supersededRaw) {
     coercionIssues.push({
@@ -1571,42 +1491,10 @@ function coerceStructuredContent(
       });
     }
   }
-  if (rawContent.notes !== undefined && rawContent.notes !== null && typeof rawContent.notes !== "string") {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.notes",
-      message: "content.notes must be a string.",
-    });
-  }
+  const notes = checkOptionalStr(rawContent.notes, "content.notes");
 
-  const detection = detectionNormalized as PlaybookContent["detection"] | null;
+  const claimVerdict = claimVerdictRaw as PlaybookContent["claim_verdict"] | null;
   const superseded = supersededRaw as PlaybookContent["superseded"] | null;
-  const notes = typeof rawContent.notes === "string" && rawContent.notes.trim() ? rawContent.notes.trim() : undefined;
-
-  const mechanism = strictStrList(rawContent, "mechanism", "content.mechanism", coercionIssues);
-  const execInputs = strictStrList(execObj, "inputs", "content.execution.inputs", coercionIssues);
-  const costAndEffort = strictStrList(
-    rcObj,
-    "cost_and_effort",
-    "content.reality_check.cost_and_effort",
-    coercionIssues,
-  );
-  const prerequisitesAndTailwinds = strictStrList(
-    rcObj,
-    "prerequisites_and_tailwinds",
-    "content.reality_check.prerequisites_and_tailwinds",
-    coercionIssues,
-  );
-  const pitfallsAndBias = strictStrList(
-    rcObj,
-    "pitfalls_and_bias",
-    "content.reality_check.pitfalls_and_bias",
-    coercionIssues,
-  );
-  const experiment = strictStrList(ftObj, "experiment", "content.first_test.experiment", coercionIssues);
-  const passSignal = strictStrList(ftObj, "pass_signal", "content.first_test.pass_signal", coercionIssues);
-  const killCriteria = strictStrList(ftObj, "kill_criteria", "content.first_test.kill_criteria", coercionIssues);
 
   return {
     content: {
@@ -1616,26 +1504,25 @@ function coerceStructuredContent(
       primary_phase: primaryPhase,
       secondary_phases: secondaryPhases,
       categories,
-      mechanism,
-      execution: {
-        inputs: execInputs,
-        steps,
-        checks,
-      },
-      reality_check: {
-        cost_and_effort: costAndEffort,
-        prerequisites_and_tailwinds: prerequisitesAndTailwinds,
-        pitfalls_and_bias: pitfallsAndBias,
-      },
+      ...(thesis ? { thesis } : {}),
+      ...(atAGlance ? { at_a_glance: atAGlance } : {}),
+      why_it_works: whyItWorks,
+      proof,
+      watch_outs: watchOuts,
       first_test: {
         experiment,
         pass_signal: passSignal,
         kill_criteria: killCriteria,
       },
+      how_to: {
+        ...(prerequisites ? { prerequisites } : {}),
+        steps,
+        ...(examples.length > 0 ? { examples } : {}),
+        ...(checks.length > 0 ? { checks } : {}),
+      },
       sources,
-      site_verifications: siteVerifications,
-      claims_checked: claimsChecked,
-      ...(detection ? { detection } : {}),
+      ...(myRuns.length > 0 ? { my_runs: myRuns } : {}),
+      ...(claimVerdict ? { claim_verdict: claimVerdict } : {}),
       conflicts,
       ...(superseded ? { superseded } : {}),
       related,
@@ -1675,12 +1562,15 @@ function buildDraftContentFromLooseFile(
     }
   }
 
-  const inputs = strList(meta, "prerequisites");
+  const prereqs = strList(meta, "prerequisites");
   const steps = strList(meta, "steps").map((detail, idx) => ({
     title: `Step ${idx + 1}`,
     detail,
   }));
-  const pitfalls = strList(meta, "risks");
+  const watchOuts = strList(meta, "risks").map((detail, idx) => ({
+    title: `Risk ${idx + 1}`,
+    detail,
+  }));
 
   const rawParagraph =
     body
@@ -1699,46 +1589,36 @@ function buildDraftContentFromLooseFile(
     primary_phase: primaryPhase,
     secondary_phases: [],
     categories,
-    mechanism: firstParagraph ? [`${firstParagraph} [R1]`] : ["Captured from local note [R1]."],
-    execution: {
-      inputs,
-      steps,
-      checks: [],
-    },
-    reality_check: {
-      cost_and_effort: [],
-      prerequisites_and_tailwinds: [],
-      pitfalls_and_bias: pitfalls,
-    },
+    ...(firstParagraph ? { thesis: `${firstParagraph} [R1]` } : {}),
+    why_it_works: firstParagraph ? [`${firstParagraph} [R1]`] : ["Captured from local note [R1]."],
+    proof: [],
+    watch_outs: watchOuts,
     first_test: {
-      experiment: [],
-      pass_signal: [],
-      kill_criteria: [],
+      experiment: "",
+      pass_signal: "",
+      kill_criteria: "",
+    },
+    how_to: {
+      ...(prereqs.length > 0 ? { prerequisites: prereqs.join("; ") } : {}),
+      steps,
     },
     sources: [
       {
         ref: "R1",
         title,
         author: "Local author",
+        publisher: "Local playbooks directory",
         url: null,
         locator: `Local file: ${fileName}`,
-        publisher: "Local playbooks directory",
         evidence_level: "L4",
+        origin: "author_claim",
         published_at: null,
         date_note: "Imported from local file without explicit publication date.",
         verified_at: dayIso,
-        data_support: {
-          type: "qualitative_only",
-          origin: "author_claim",
-          summary: "Imported directly from local playbook note.",
-        },
-        caveats: ["Unstructured local note imported as draft."],
-        source_skepticism: ["Needs full distillation and external cross-check before marking active."],
         excerpt: firstParagraph || title,
+        note: "Unstructured local note imported as draft; distill and cross-check before marking active.",
       },
     ],
-    site_verifications: [],
-    claims_checked: [],
     conflicts: [],
     related: [],
     history: [
@@ -2010,7 +1890,7 @@ function parseLocalRecord(
 
   const explicitSummary = strVal(meta, "summary");
   const fallbackBodyForSummary =
-    markdownBody || content.mechanism[0] || content.notes || title;
+    markdownBody || content.thesis || content.why_it_works[0] || content.notes || title;
   const summary = derivePrivatePlaybookSummary(title, fallbackBodyForSummary, explicitSummary);
   const renderedCanonical = renderPlaybookMarkdown(title, summary, content);
   const hasDiskMarkdownBody = ext === ".md" && markdownBody.length > 0;
@@ -2114,8 +1994,8 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
     appliesTo: record.appliesTo,
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
-    stepsCount: record.content.execution.steps.length,
-    checksCount: record.content.execution.checks.length,
+    stepsCount: record.content.how_to.steps.length,
+    checksCount: record.content.how_to.checks?.length ?? 0,
   };
 }
 
@@ -2871,12 +2751,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     const renderedBody = renderPlaybookMarkdown(
       cleanTitle,
-      input.summary ?? normalizedContent.mechanism[0] ?? normalizedContent.notes ?? cleanTitle,
+      input.summary ?? normalizedContent.thesis ?? normalizedContent.why_it_works[0] ?? normalizedContent.notes ?? cleanTitle,
       normalizedContent,
     );
     const cleanSummary = derivePrivatePlaybookSummary(
       cleanTitle,
-      normalizedContent.mechanism[0] ?? normalizedContent.notes ?? renderedBody,
+      normalizedContent.thesis ?? normalizedContent.why_it_works[0] ?? normalizedContent.notes ?? renderedBody,
       input.summary,
     );
     const finalBodyMarkdown = renderPlaybookMarkdown(cleanTitle, cleanSummary, normalizedContent);
@@ -3042,7 +2922,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       input.summary !== undefined
         ? derivePrivatePlaybookSummary(
             nextTitle,
-            patched.content.mechanism[0] ?? patched.content.notes ?? nextTitle,
+            patched.content.thesis ?? patched.content.why_it_works[0] ?? patched.content.notes ?? nextTitle,
             input.summary,
           )
         : record.summary;
@@ -3349,7 +3229,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       input.summary !== undefined
         ? derivePrivatePlaybookSummary(
             nextTitle,
-            nextContentRaw.mechanism[0] ?? nextContentRaw.notes ?? nextTitle,
+            nextContentRaw.thesis ?? nextContentRaw.why_it_works[0] ?? nextContentRaw.notes ?? nextTitle,
             input.summary,
           )
         : record.summary;

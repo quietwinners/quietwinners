@@ -6,7 +6,7 @@ Read a growth playbook
 
 ## Description
 
-Read the full Quiet Winners growth playbook for a given `playbook_id`, including its structured 5-block content (mechanism, execution and checks, reality check, first test and kill criteria, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.
+Read the full Quiet Winners growth playbook for a given `playbook_id`, including its structured editorial content (thesis, at-a-glance facts, why it works, proof, watch-outs, first test, how-to guide, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.
 
 Use this tool after shortlisting one or two candidates with `search_playbooks`. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.
 
@@ -76,4 +76,4 @@ When true, also returns compact summaries (`related_playbooks`) for one-hop link
 
 ### fields
 
-Optional list of top-level `content` section names (such as `mechanism`, `execution`, `reality_check`, `first_test`, or `sources`) to keep while trimming unselected sections to save tokens.
+Optional list of top-level `content` section names (such as `thesis`, `why_it_works`, `proof`, `watch_outs`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.

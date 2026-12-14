@@ -3,13 +3,12 @@ import type {
   PlaybookPhase,
   PlaybookCategory,
   PlaybookDataOrigin,
-  PlaybookDataSupportType,
   PlaybookEntryKind,
   PlaybookEvidenceLevel,
   PlaybookEvolutionAction,
   PlaybookKnowledgeStatus,
-  PlaybookObservability,
-  PlaybookVerificationAlignment,
+  PlaybookProofOutcome,
+  PlaybookRunOutcome,
   PlaybookVerificationSource,
   PlaybookClaimVerdict,
 } from "./types.js";
@@ -46,7 +45,6 @@ export const PLAYBOOK_CATEGORIES: readonly PlaybookCategory[] = [
 
 export const PLAYBOOK_ENTRY_KINDS: readonly PlaybookEntryKind[] = [
   "tactic",
-  "case_study",
   "claim_check",
 ];
 
@@ -73,12 +71,6 @@ export const PLAYBOOK_EVOLUTION_ACTIONS: readonly PlaybookEvolutionAction[] = [
   "SUPERSEDE",
 ];
 
-export const PLAYBOOK_DATA_SUPPORT_TYPES: readonly PlaybookDataSupportType[] = [
-  "quantitative",
-  "qualitative_only",
-  "official_policy",
-];
-
 export const PLAYBOOK_DATA_ORIGINS: readonly PlaybookDataOrigin[] = [
   "official_doc",
   "controlled_test",
@@ -98,11 +90,16 @@ export const PLAYBOOK_VERIFICATION_SOURCES: readonly PlaybookVerificationSource[
   "public_playbook_stats",
 ];
 
-export const PLAYBOOK_VERIFICATION_ALIGNMENTS: readonly PlaybookVerificationAlignment[] = [
-  "supports",
+export const PLAYBOOK_PROOF_OUTCOMES: readonly PlaybookProofOutcome[] = [
+  "positive",
   "mixed",
-  "contradicts",
-  "insufficient_data",
+  "cautionary",
+];
+
+export const PLAYBOOK_RUN_OUTCOMES: readonly PlaybookRunOutcome[] = [
+  "positive",
+  "mixed",
+  "negative",
 ];
 
 export const PLAYBOOK_CLAIM_VERDICTS: readonly PlaybookClaimVerdict[] = [
@@ -110,12 +107,6 @@ export const PLAYBOOK_CLAIM_VERDICTS: readonly PlaybookClaimVerdict[] = [
   "partially_supported",
   "contradicted",
   "insufficient_evidence",
-];
-
-export const PLAYBOOK_OBSERVABILITIES: readonly PlaybookObservability[] = [
-  "high",
-  "medium",
-  "low",
 ];
 
 export const PLAYBOOK_STAGES = ["exploring", "pre_launch", "launched", "scaling"] as const;

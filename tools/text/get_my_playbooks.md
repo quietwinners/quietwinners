@@ -10,7 +10,7 @@ List, read, or audit the user's private Quiet Winners growth playbooks across ho
 
 In `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `phase`, `category`, `tags`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or site verifications — or `updated_at` when none — is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.
+Pass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof — or `updated_at` when none — is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.
 
 ## Parameters
 
@@ -52,4 +52,4 @@ When true together with `private_playbook_id`, returns compact summaries (`relat
 
 ### fields
 
-Optional list of `content` section names (such as `mechanism`, `execution`, `reality_check`, `first_test`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.
+Optional list of `content` section names (such as `thesis`, `why_it_works`, `proof`, `watch_outs`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.

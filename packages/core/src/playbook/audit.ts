@@ -31,8 +31,9 @@ function latestVerifiedMs(record: AuditablePlaybookRecord): number {
     const ms = Date.parse(`${src.verified_at}T00:00:00Z`);
     if (Number.isFinite(ms) && ms > latest) latest = ms;
   }
-  for (const sv of record.content.site_verifications) {
-    const ms = Date.parse(`${sv.verified_at}T00:00:00Z`);
+  for (const proof of record.content.proof) {
+    if (!proof.verified_at) continue;
+    const ms = Date.parse(`${proof.verified_at}T00:00:00Z`);
     if (Number.isFinite(ms) && ms > latest) latest = ms;
   }
   if (latest > 0) return latest;
@@ -142,18 +143,18 @@ export function projectPlaybookContentFields(
     primary_phase: content.primary_phase ?? null,
     secondary_phases: content.secondary_phases,
     categories: content.categories,
-    mechanism: allow.has("mechanism") ? content.mechanism : [],
-    execution: allow.has("execution") ? content.execution : { inputs: [], steps: [], checks: [] },
-    reality_check: allow.has("reality_check")
-      ? content.reality_check
-      : { cost_and_effort: [], prerequisites_and_tailwinds: [], pitfalls_and_bias: [] },
+    ...(allow.has("thesis") && content.thesis ? { thesis: content.thesis } : {}),
+    ...(allow.has("at_a_glance") && content.at_a_glance ? { at_a_glance: content.at_a_glance } : {}),
+    why_it_works: allow.has("why_it_works") ? content.why_it_works : [],
+    proof: allow.has("proof") ? content.proof : [],
+    watch_outs: allow.has("watch_outs") ? content.watch_outs : [],
     first_test: allow.has("first_test")
       ? content.first_test
-      : { experiment: [], pass_signal: [], kill_criteria: [] },
+      : { experiment: "", pass_signal: "", kill_criteria: "" },
+    how_to: allow.has("how_to") ? content.how_to : { steps: [] },
     sources: allow.has("sources") ? content.sources : [],
-    site_verifications: allow.has("site_verifications") ? content.site_verifications : [],
-    claims_checked: allow.has("claims_checked") ? content.claims_checked : [],
-    ...(allow.has("detection") && content.detection ? { detection: content.detection } : {}),
+    ...(allow.has("my_runs") && content.my_runs?.length ? { my_runs: content.my_runs } : {}),
+    ...(allow.has("claim_verdict") && content.claim_verdict ? { claim_verdict: content.claim_verdict } : {}),
     conflicts: allow.has("conflicts") ? content.conflicts : [],
     ...(allow.has("superseded") && content.superseded ? { superseded: content.superseded } : {}),
     related: allow.has("related") ? content.related : [],

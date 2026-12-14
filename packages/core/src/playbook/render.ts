@@ -133,7 +133,7 @@ function safeInlineMarkdown(value: unknown): string {
   return escapeRawHtmlOutsideInlineCode(safeInlineText(value));
 }
 
-/** Renders structured PlaybookContent into clean, deterministic Markdown for reading, export, and Coding Agents. */
+/** Renders structured PlaybookContent v2 into clean, deterministic Markdown for reading, export, and Coding Agents. */
 export function renderPlaybookMarkdown(
   title: string,
   summary: string,
@@ -172,141 +172,150 @@ export function renderPlaybookMarkdown(
     lines.push("");
   }
 
-  const mechanism = safeStringList(content?.mechanism);
-  if (mechanism.length > 0) {
-    lines.push("## How it works");
+  const thesisText = safeText(content?.thesis);
+  if (thesisText) {
+    lines.push(escapeRawHtmlInMultilineMarkdown(thesisText));
     lines.push("");
-    for (const item of mechanism) {
-      lines.push(`- ${safeInlineMarkdown(item)}`);
+  }
+
+  if (content?.at_a_glance && typeof content.at_a_glance === "object") {
+    const g = content.at_a_glance;
+    const cost = safeInlineMarkdown(g.cost);
+    const timeToSignal = safeInlineMarkdown(g.time_to_signal);
+    const bestFor = safeInlineMarkdown(g.best_for);
+    const skipIf = safeInlineMarkdown(g.skip_if);
+    if (cost || timeToSignal || bestFor || skipIf) {
+      if (cost) lines.push(`- **Cost:** ${cost}`);
+      if (timeToSignal) lines.push(`- **Time to signal:** ${timeToSignal}`);
+      if (bestFor) lines.push(`- **Best for:** ${bestFor}`);
+      if (skipIf) lines.push(`- **Skip if:** ${skipIf}`);
+      lines.push("");
+    }
+  }
+
+  const myRuns = Array.isArray(content?.my_runs) ? content.my_runs : [];
+  if (myRuns.length > 0) {
+    lines.push("## My runs");
+    lines.push("");
+    for (const run of myRuns) {
+      const proj = safeInlineMarkdown(run?.project);
+      lines.push(
+        `- **${safeInlineMarkdown(run?.date)}** (${safeInlineMarkdown(run?.outcome)}${proj ? ` · ${proj}` : ""}): ${safeInlineMarkdown(run?.summary)}`,
+      );
     }
     lines.push("");
   }
 
-  const execInputs = safeStringList(content?.execution?.inputs);
-  const execSteps = Array.isArray(content?.execution?.steps) ? content.execution.steps : [];
-  const execChecks = Array.isArray(content?.execution?.checks) ? content.execution.checks : [];
-
-  if (execInputs.length > 0 || execSteps.length > 0 || execChecks.length > 0) {
-    lines.push("## Execution & checks");
+  if (content?.claim_verdict && typeof content.claim_verdict === "object") {
+    lines.push("## Claim verdict");
     lines.push("");
-    if (execInputs.length > 0) {
-      lines.push("### Required inputs");
-      for (const inp of execInputs) {
-        lines.push(`- ${safeInlineMarkdown(inp)}`);
+    lines.push(
+      `- **Claim:** ${safeInlineMarkdown(content.claim_verdict.statement)} (${safeInlineMarkdown(content.claim_verdict.verdict)})`,
+    );
+    lines.push(`- **Reasoning:** ${safeInlineMarkdown(content.claim_verdict.reasoning)}`);
+    lines.push("");
+  }
+
+  const whyItWorks = safeStringList(content?.why_it_works);
+  const proofList = Array.isArray(content?.proof) ? content.proof : [];
+  if (whyItWorks.length > 0 || proofList.length > 0) {
+    lines.push("## Why it works");
+    lines.push("");
+    for (const para of whyItWorks) {
+      lines.push(escapeRawHtmlInMultilineMarkdown(para));
+      lines.push("");
+    }
+    if (proofList.length > 0) {
+      lines.push("### Real-world proof");
+      lines.push("");
+      for (const item of proofList) {
+        const metric = safeInlineMarkdown(item?.metric);
+        const verified = safeInlineMarkdown(item?.verified_at);
+        const metaParts = [safeInlineMarkdown(item?.outcome)];
+        if (metric) metaParts.push(metric);
+        if (verified) metaParts.push(`verified ${verified}`);
+        lines.push(
+          `- **${safeInlineMarkdown(item?.subject)}** (${metaParts.join(", ")}): ${safeInlineMarkdown(item?.takeaway)}`,
+        );
       }
       lines.push("");
     }
-    if (execSteps.length > 0) {
+  }
+
+  const watchOuts = Array.isArray(content?.watch_outs) ? content.watch_outs : [];
+  if (watchOuts.length > 0) {
+    lines.push("## Before you try");
+    lines.push("");
+    for (const item of watchOuts) {
+      lines.push(`- **${safeInlineMarkdown(item?.title)}:** ${safeInlineMarkdown(item?.detail)}`);
+    }
+    lines.push("");
+  }
+
+  const ftExp = safeInlineMarkdown(content?.first_test?.experiment);
+  const ftPass = safeInlineMarkdown(content?.first_test?.pass_signal);
+  const ftKill = safeInlineMarkdown(content?.first_test?.kill_criteria);
+  const prereqs = safeInlineMarkdown(content?.how_to?.prerequisites);
+  const steps = Array.isArray(content?.how_to?.steps) ? content.how_to.steps : [];
+  const examples = Array.isArray(content?.how_to?.examples) ? content.how_to.examples : [];
+  const checks = Array.isArray(content?.how_to?.checks) ? content.how_to.checks : [];
+
+  if (ftExp || ftPass || ftKill || prereqs || steps.length > 0 || examples.length > 0 || checks.length > 0) {
+    lines.push("## How to run it");
+    lines.push("");
+    if (ftExp || ftPass || ftKill) {
+      lines.push("### Smallest first test");
+      lines.push("");
+      if (ftExp) lines.push(`- **Experiment:** ${ftExp}`);
+      if (ftPass) lines.push(`- **Pass signal:** ${ftPass}`);
+      if (ftKill) lines.push(`- **Kill criteria:** ${ftKill}`);
+      lines.push("");
+    }
+    if (prereqs) {
+      lines.push(`**Before you start:** ${prereqs}`);
+      lines.push("");
+    }
+    if (steps.length > 0) {
       lines.push("### Steps");
-      execSteps.forEach((step, idx) => {
+      lines.push("");
+      steps.forEach((step, idx) => {
         lines.push(`${idx + 1}. **${safeInlineMarkdown(step?.title)}**: ${safeInlineMarkdown(step?.detail)}`);
       });
       lines.push("");
     }
-    if (execChecks.length > 0) {
-      lines.push("### Verification checks");
-      for (const chk of execChecks) {
-        lines.push(`- **${safeInlineMarkdown(chk?.what)}**`);
-        for (const how of safeStringList(chk?.how_to_check)) {
-          lines.push(`  - Check: ${safeInlineMarkdown(how)}`);
+    if (examples.length > 0) {
+      lines.push("### Examples");
+      lines.push("");
+      for (const ex of examples) {
+        if (ex?.kind === "compare") {
+          lines.push(`- **${safeInlineMarkdown(ex.label)}**`);
+          lines.push(`  - Avoid: ${safeInlineMarkdown(ex.bad)}`);
+          lines.push(`  - Better: ${safeInlineMarkdown(ex.good)}`);
+          const why = safeInlineMarkdown(ex.why);
+          if (why) lines.push(`  - Why: ${why}`);
+        } else if (ex?.kind === "snippet") {
+          lines.push(`- **${safeInlineMarkdown(ex.label)}**`);
+          if (ex.style === "code") {
+            lines.push("");
+            lines.push("```");
+            lines.push(safeText(ex.text));
+            lines.push("```");
+            lines.push("");
+          } else {
+            lines.push(`  - ${escapeRawHtmlInMultilineMarkdown(safeText(ex.text)).replace(/\n+/g, " ")}`);
+          }
         }
-        for (const pass of safeStringList(chk?.pass_criteria)) {
-          lines.push(`  - Pass criteria: ${safeInlineMarkdown(pass)}`);
-        }
-        for (const failAction of safeStringList(chk?.on_fail)) {
-          lines.push(`  - On fail: ${safeInlineMarkdown(failAction)}`);
-        }
       }
       lines.push("");
     }
-  }
-
-  const rcCost = safeStringList(content?.reality_check?.cost_and_effort);
-  const rcPrereqs = safeStringList(content?.reality_check?.prerequisites_and_tailwinds);
-  const rcPitfalls = safeStringList(content?.reality_check?.pitfalls_and_bias);
-  if (rcCost.length > 0 || rcPrereqs.length > 0 || rcPitfalls.length > 0) {
-    lines.push("## Reality check");
-    lines.push("");
-    if (rcCost.length > 0) {
-      lines.push("### Cost & effort");
-      for (const item of rcCost) {
-        lines.push(`- ${safeInlineMarkdown(item)}`);
+    if (checks.length > 0) {
+      lines.push("### Pre-launch checks");
+      lines.push("");
+      for (const chk of checks) {
+        lines.push(`- **${safeInlineMarkdown(chk?.what)}:** ${safeInlineMarkdown(chk?.verify)}`);
       }
       lines.push("");
     }
-    if (rcPrereqs.length > 0) {
-      lines.push("### Prerequisites & hidden tailwinds");
-      for (const item of rcPrereqs) {
-        lines.push(`- ${safeInlineMarkdown(item)}`);
-      }
-      lines.push("");
-    }
-    if (rcPitfalls.length > 0) {
-      lines.push("### Pitfalls & source bias");
-      for (const item of rcPitfalls) {
-        lines.push(`- ${safeInlineMarkdown(item)}`);
-      }
-      lines.push("");
-    }
-  }
-
-  const ftExp = safeStringList(content?.first_test?.experiment);
-  const ftPass = safeStringList(content?.first_test?.pass_signal);
-  const ftKill = safeStringList(content?.first_test?.kill_criteria);
-  if (ftExp.length > 0 || ftPass.length > 0 || ftKill.length > 0) {
-    lines.push("## First test & kill criteria");
-    lines.push("");
-    if (ftExp.length > 0) {
-      lines.push("### Cheapest experiment");
-      for (const item of ftExp) {
-        lines.push(`- ${safeInlineMarkdown(item)}`);
-      }
-      lines.push("");
-    }
-    if (ftPass.length > 0) {
-      lines.push("### Pass signals");
-      for (const item of ftPass) {
-        lines.push(`- ${safeInlineMarkdown(item)}`);
-      }
-      lines.push("");
-    }
-    if (ftKill.length > 0) {
-      lines.push("### Kill criteria");
-      for (const item of ftKill) {
-        lines.push(`- ${safeInlineMarkdown(item)}`);
-      }
-      lines.push("");
-    }
-  }
-
-  const claimsChecked = Array.isArray(content?.claims_checked) ? content.claims_checked : [];
-  if (claimsChecked.length > 0) {
-    lines.push("## Claims checked");
-    lines.push("");
-    for (const claim of claimsChecked) {
-      lines.push(`- **${safeInlineMarkdown(claim?.statement)}** (${safeInlineMarkdown(claim?.verdict)})`);
-      for (const ev of safeStringList(claim?.evidence_summary)) {
-        lines.push(`  - Evidence: ${safeInlineMarkdown(ev)}`);
-      }
-      for (const ce of safeStringList(claim?.counter_evidence)) {
-        lines.push(`  - Counter-evidence: ${safeInlineMarkdown(ce)}`);
-      }
-    }
-    lines.push("");
-  }
-
-  const siteVerifications = Array.isArray(content?.site_verifications) ? content.site_verifications : [];
-  if (siteVerifications.length > 0) {
-    lines.push("## Site verifications");
-    lines.push("");
-    for (const sv of siteVerifications) {
-      const dsList = safeStringList(sv?.data_sources).map(safeInlineMarkdown);
-      const note = safeInlineMarkdown(sv?.note);
-      lines.push(
-        `- **${safeInlineMarkdown(sv?.host)}** (${safeInlineMarkdown(sv?.alignment)}, verified ${safeInlineMarkdown(sv?.verified_at)}, via ${dsList.join(", ")}): ${safeInlineMarkdown(sv?.observed_summary)}${note ? ` - ${note}` : ""}`,
-      );
-    }
-    lines.push("");
   }
 
   const conflicts = Array.isArray(content?.conflicts) ? content.conflicts : [];
@@ -318,18 +327,6 @@ export function renderPlaybookMarkdown(
       lines.push(`  - **Side B:** ${safeInlineMarkdown(c?.side_b)}`);
       lines.push(`  - **Open question:** ${safeInlineMarkdown(c?.open_question)}`);
     }
-    lines.push("");
-  }
-
-  if (content?.detection && typeof content.detection === "object") {
-    lines.push("## Detection signals");
-    lines.push("");
-    lines.push(
-      `- **Observability:** ${safeInlineMarkdown(content.detection.observability)} - ${safeInlineMarkdown(content.detection.observability_reason)}`,
-    );
-    for (const sig of safeStringList(content.detection.signals)) lines.push(`- Signal: ${safeInlineMarkdown(sig)}`);
-    for (const fp of safeStringList(content.detection.false_positives)) lines.push(`- False positive: ${safeInlineMarkdown(fp)}`);
-    for (const fn of safeStringList(content.detection.false_negatives)) lines.push(`- False negative: ${safeInlineMarkdown(fn)}`);
     lines.push("");
   }
 
@@ -345,12 +342,11 @@ export function renderPlaybookMarkdown(
       const locatorText = safeInlineMarkdown(src?.locator);
       const linkPart = urlText ? urlText : `locator: ${locatorText || "n/a"}`;
       lines.push(
-        `- **[${safeInlineMarkdown(src?.ref)}]** ${safeInlineMarkdown(src?.title)} - ${safeInlineMarkdown(src?.author)} (${safeInlineMarkdown(src?.publisher)}, ${safeInlineMarkdown(src?.evidence_level)}, published ${dateStr}, verified ${safeInlineMarkdown(src?.verified_at)}) | ${linkPart}`,
+        `- **[${safeInlineMarkdown(src?.ref)}]** ${safeInlineMarkdown(src?.title)} - ${safeInlineMarkdown(src?.author)} (${safeInlineMarkdown(src?.publisher)}, ${safeInlineMarkdown(src?.evidence_level)}/${safeInlineMarkdown(src?.origin)}, published ${dateStr}, verified ${safeInlineMarkdown(src?.verified_at)}) | ${linkPart}`,
       );
-      if (src?.data_support && typeof src.data_support === "object") {
-        lines.push(
-          `  - Data support (${safeInlineMarkdown(src.data_support.type)} / ${safeInlineMarkdown(src.data_support.origin)}): ${safeInlineMarkdown(src.data_support.summary)}`,
-        );
+      const noteText = safeInlineMarkdown(src?.note);
+      if (noteText) {
+        lines.push(`  - Note: ${noteText}`);
       }
       const excerptText = safeInlineMarkdown(src?.excerpt);
       if (excerptText) {

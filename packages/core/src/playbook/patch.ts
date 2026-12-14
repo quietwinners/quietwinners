@@ -1,9 +1,15 @@
-// Deterministic evolution patch engine, official-to-private fork helper, and lightweight metadata extractor.
+// Deterministic evolution patch engine, official-to-private fork helper, and lightweight metadata extractor (v2).
 import type {
+  PlaybookCheckItem,
   PlaybookContent,
   PlaybookEvolutionAction,
   PlaybookEvolutionPatch,
+  PlaybookExampleArtifact,
+  PlaybookProofItem,
+  PlaybookRunLog,
+  PlaybookStep,
   PlaybookValidationIssue,
+  PlaybookWatchOut,
 } from "./types.js";
 import { normalizePlaybookSourceUrl } from "./vocab.js";
 
@@ -145,55 +151,44 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "primary_phase",
   "secondary_phases",
   "categories",
-  "append_mechanism",
-  "set_mechanism",
-  "append_inputs",
-  "set_inputs",
+  "set_thesis",
+  "set_at_a_glance",
+  "append_why_it_works",
+  "set_why_it_works",
+  "append_proof",
+  "set_proof",
+  "append_watch_outs",
+  "set_watch_outs",
+  "set_first_test",
+  "set_prerequisites",
   "append_steps",
   "set_steps",
+  "append_examples",
+  "set_examples",
   "append_checks",
   "set_checks",
-  "append_cost_and_effort",
-  "set_cost_and_effort",
-  "append_prerequisites_and_tailwinds",
-  "set_prerequisites_and_tailwinds",
-  "append_pitfalls_and_bias",
-  "set_pitfalls_and_bias",
-  "append_experiment",
-  "set_experiment",
-  "append_pass_signal",
-  "set_pass_signal",
-  "append_kill_criteria",
-  "set_kill_criteria",
   "append_sources",
-  "append_site_verifications",
-  "set_site_verifications",
-  "append_claims_checked",
-  "set_claims_checked",
+  "append_my_runs",
+  "set_my_runs",
+  "set_claim_verdict",
   "add_conflicts",
   "append_related",
-  "set_detection",
   "set_superseded",
   "set_notes",
 ]);
 
 const PAIRED_BLOCK_KEYS: ReadonlyArray<readonly [keyof PlaybookEvolutionPatch, keyof PlaybookEvolutionPatch]> = [
-  ["set_mechanism", "append_mechanism"],
-  ["set_inputs", "append_inputs"],
+  ["set_why_it_works", "append_why_it_works"],
+  ["set_proof", "append_proof"],
+  ["set_watch_outs", "append_watch_outs"],
   ["set_steps", "append_steps"],
+  ["set_examples", "append_examples"],
   ["set_checks", "append_checks"],
-  ["set_cost_and_effort", "append_cost_and_effort"],
-  ["set_prerequisites_and_tailwinds", "append_prerequisites_and_tailwinds"],
-  ["set_pitfalls_and_bias", "append_pitfalls_and_bias"],
-  ["set_experiment", "append_experiment"],
-  ["set_pass_signal", "append_pass_signal"],
-  ["set_kill_criteria", "append_kill_criteria"],
-  ["set_site_verifications", "append_site_verifications"],
-  ["set_claims_checked", "append_claims_checked"],
+  ["set_my_runs", "append_my_runs"],
 ];
 
 /**
- * Applies a partial field patch to an existing PlaybookContent deterministically without wiping sources or history.
+ * Applies a partial field patch to an existing PlaybookContent v2 deterministically without wiping sources or history.
  */
 export function applyPlaybookEvolutionPatch(
   existing: PlaybookContent,
@@ -310,185 +305,171 @@ export function applyPlaybookEvolutionPatch(
     ) as PlaybookContent["categories"];
   }
 
-  if (!conflictedSets.has("set_mechanism")) {
-    next.mechanism =
-      patch.set_mechanism !== undefined
-        ? replaceUniqueStrings(patch.set_mechanism, "patch.set_mechanism", issues, next.mechanism)
-        : appendUniqueStrings(next.mechanism, patch.append_mechanism, "patch.append_mechanism", issues);
+  if (patch.set_thesis === null) {
+    delete next.thesis;
+  } else if (patch.set_thesis !== undefined) {
+    if (typeof patch.set_thesis !== "string") {
+      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_thesis", message: "patch.set_thesis must be a string or null." });
+    } else {
+      const trimmed = patch.set_thesis.trim();
+      if (trimmed) next.thesis = trimmed;
+      else delete next.thesis;
+    }
   }
-  if (!conflictedSets.has("set_inputs")) {
-    next.execution.inputs =
-      patch.set_inputs !== undefined
-        ? replaceUniqueStrings(patch.set_inputs, "patch.set_inputs", issues, next.execution.inputs)
-        : appendUniqueStrings(next.execution.inputs, patch.append_inputs, "patch.append_inputs", issues);
+
+  if (patch.set_at_a_glance === null) {
+    delete next.at_a_glance;
+  } else if (patch.set_at_a_glance !== undefined) {
+    if (!isPlainObject(patch.set_at_a_glance)) {
+      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_at_a_glance", message: "patch.set_at_a_glance must be an object or null." });
+    } else {
+      next.at_a_glance = cloneValue(patch.set_at_a_glance);
+    }
   }
+
+  if (!conflictedSets.has("set_why_it_works")) {
+    next.why_it_works =
+      patch.set_why_it_works !== undefined
+        ? replaceUniqueStrings(patch.set_why_it_works, "patch.set_why_it_works", issues, next.why_it_works)
+        : appendUniqueStrings(next.why_it_works, patch.append_why_it_works, "patch.append_why_it_works", issues);
+  }
+
+  if (!conflictedSets.has("set_proof")) {
+    if (patch.set_proof !== undefined) {
+      const items = checkObjectArrayField<PlaybookProofItem>(patch.set_proof, "patch.set_proof", issues);
+      if (items) next.proof = items;
+    } else {
+      const items = checkObjectArrayField<PlaybookProofItem>(patch.append_proof, "patch.append_proof", issues);
+      if (items?.length) next.proof.push(...items);
+    }
+  }
+
+  if (!conflictedSets.has("set_watch_outs")) {
+    if (patch.set_watch_outs !== undefined) {
+      const items = checkObjectArrayField<PlaybookWatchOut>(patch.set_watch_outs, "patch.set_watch_outs", issues);
+      if (items) next.watch_outs = items;
+    } else {
+      const items = checkObjectArrayField<PlaybookWatchOut>(patch.append_watch_outs, "patch.append_watch_outs", issues);
+      if (items?.length) next.watch_outs.push(...items);
+    }
+  }
+
+  if (patch.set_first_test !== undefined) {
+    if (!isPlainObject(patch.set_first_test)) {
+      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test", message: "patch.set_first_test must be an object." });
+    } else {
+      const ftPatch = patch.set_first_test as Record<string, unknown>;
+      for (const k of Object.keys(ftPatch)) {
+        if (k !== "experiment" && k !== "pass_signal" && k !== "kill_criteria") {
+          issues.push({
+            severity: "error",
+            code: "UNKNOWN_FIELD",
+            path: `patch.set_first_test.${k}`,
+            message: `Unknown first_test patch field "${k}".`,
+          });
+        }
+      }
+      if (ftPatch.experiment !== undefined) {
+        if (typeof ftPatch.experiment !== "string") {
+          issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test.experiment", message: "experiment must be a string." });
+        } else {
+          next.first_test.experiment = ftPatch.experiment.trim();
+        }
+      }
+      if (ftPatch.pass_signal !== undefined) {
+        if (typeof ftPatch.pass_signal !== "string") {
+          issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test.pass_signal", message: "pass_signal must be a string." });
+        } else {
+          next.first_test.pass_signal = ftPatch.pass_signal.trim();
+        }
+      }
+      if (ftPatch.kill_criteria !== undefined) {
+        if (typeof ftPatch.kill_criteria !== "string") {
+          issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test.kill_criteria", message: "kill_criteria must be a string." });
+        } else {
+          next.first_test.kill_criteria = ftPatch.kill_criteria.trim();
+        }
+      }
+    }
+  }
+
+  if (patch.set_prerequisites === null) {
+    delete next.how_to.prerequisites;
+  } else if (patch.set_prerequisites !== undefined) {
+    if (typeof patch.set_prerequisites !== "string") {
+      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_prerequisites", message: "patch.set_prerequisites must be a string or null." });
+    } else {
+      const trimmed = patch.set_prerequisites.trim();
+      if (trimmed) next.how_to.prerequisites = trimmed;
+      else delete next.how_to.prerequisites;
+    }
+  }
+
   if (!conflictedSets.has("set_steps")) {
     if (patch.set_steps !== undefined) {
-      const steps = checkObjectArrayField<PlaybookContent["execution"]["steps"][number]>(
-        patch.set_steps,
-        "patch.set_steps",
-        issues,
-      );
-      if (steps) next.execution.steps = steps;
+      const steps = checkObjectArrayField<PlaybookStep>(patch.set_steps, "patch.set_steps", issues);
+      if (steps) next.how_to.steps = steps;
     } else {
-      const steps = checkObjectArrayField<PlaybookContent["execution"]["steps"][number]>(
-        patch.append_steps,
-        "patch.append_steps",
-        issues,
-      );
-      if (steps?.length) next.execution.steps.push(...steps);
+      const steps = checkObjectArrayField<PlaybookStep>(patch.append_steps, "patch.append_steps", issues);
+      if (steps?.length) next.how_to.steps.push(...steps);
     }
   }
+
+  if (!conflictedSets.has("set_examples")) {
+    if (patch.set_examples !== undefined) {
+      const examples = checkObjectArrayField<PlaybookExampleArtifact>(patch.set_examples, "patch.set_examples", issues);
+      if (examples) {
+        if (examples.length > 0) next.how_to.examples = examples;
+        else delete next.how_to.examples;
+      }
+    } else {
+      const examples = checkObjectArrayField<PlaybookExampleArtifact>(patch.append_examples, "patch.append_examples", issues);
+      if (examples?.length) {
+        next.how_to.examples = [...(next.how_to.examples ?? []), ...examples];
+      }
+    }
+  }
+
   if (!conflictedSets.has("set_checks")) {
     if (patch.set_checks !== undefined) {
-      const checks = checkObjectArrayField<PlaybookContent["execution"]["checks"][number]>(
-        patch.set_checks,
-        "patch.set_checks",
-        issues,
-      );
-      if (checks) next.execution.checks = checks;
+      const checks = checkObjectArrayField<PlaybookCheckItem>(patch.set_checks, "patch.set_checks", issues);
+      if (checks) {
+        if (checks.length > 0) next.how_to.checks = checks;
+        else delete next.how_to.checks;
+      }
     } else {
-      const checks = checkObjectArrayField<PlaybookContent["execution"]["checks"][number]>(
-        patch.append_checks,
-        "patch.append_checks",
-        issues,
-      );
-      if (checks?.length) next.execution.checks.push(...checks);
+      const checks = checkObjectArrayField<PlaybookCheckItem>(patch.append_checks, "patch.append_checks", issues);
+      if (checks?.length) {
+        next.how_to.checks = [...(next.how_to.checks ?? []), ...checks];
+      }
     }
   }
 
-  if (!conflictedSets.has("set_cost_and_effort")) {
-    next.reality_check.cost_and_effort =
-      patch.set_cost_and_effort !== undefined
-        ? replaceUniqueStrings(
-            patch.set_cost_and_effort,
-            "patch.set_cost_and_effort",
-            issues,
-            next.reality_check.cost_and_effort,
-          )
-        : appendUniqueStrings(
-            next.reality_check.cost_and_effort,
-            patch.append_cost_and_effort,
-            "patch.append_cost_and_effort",
-            issues,
-          );
-  }
-  if (!conflictedSets.has("set_prerequisites_and_tailwinds")) {
-    next.reality_check.prerequisites_and_tailwinds =
-      patch.set_prerequisites_and_tailwinds !== undefined
-        ? replaceUniqueStrings(
-            patch.set_prerequisites_and_tailwinds,
-            "patch.set_prerequisites_and_tailwinds",
-            issues,
-            next.reality_check.prerequisites_and_tailwinds,
-          )
-        : appendUniqueStrings(
-            next.reality_check.prerequisites_and_tailwinds,
-            patch.append_prerequisites_and_tailwinds,
-            "patch.append_prerequisites_and_tailwinds",
-            issues,
-          );
-  }
-  if (!conflictedSets.has("set_pitfalls_and_bias")) {
-    next.reality_check.pitfalls_and_bias =
-      patch.set_pitfalls_and_bias !== undefined
-        ? replaceUniqueStrings(
-            patch.set_pitfalls_and_bias,
-            "patch.set_pitfalls_and_bias",
-            issues,
-            next.reality_check.pitfalls_and_bias,
-          )
-        : appendUniqueStrings(
-            next.reality_check.pitfalls_and_bias,
-            patch.append_pitfalls_and_bias,
-            "patch.append_pitfalls_and_bias",
-            issues,
-          );
-  }
-
-  if (!conflictedSets.has("set_experiment")) {
-    next.first_test.experiment =
-      patch.set_experiment !== undefined
-        ? replaceUniqueStrings(
-            patch.set_experiment,
-            "patch.set_experiment",
-            issues,
-            next.first_test.experiment,
-          )
-        : appendUniqueStrings(
-            next.first_test.experiment,
-            patch.append_experiment,
-            "patch.append_experiment",
-            issues,
-          );
-  }
-  if (!conflictedSets.has("set_pass_signal")) {
-    next.first_test.pass_signal =
-      patch.set_pass_signal !== undefined
-        ? replaceUniqueStrings(
-            patch.set_pass_signal,
-            "patch.set_pass_signal",
-            issues,
-            next.first_test.pass_signal,
-          )
-        : appendUniqueStrings(
-            next.first_test.pass_signal,
-            patch.append_pass_signal,
-            "patch.append_pass_signal",
-            issues,
-          );
-  }
-  if (!conflictedSets.has("set_kill_criteria")) {
-    next.first_test.kill_criteria =
-      patch.set_kill_criteria !== undefined
-        ? replaceUniqueStrings(
-            patch.set_kill_criteria,
-            "patch.set_kill_criteria",
-            issues,
-            next.first_test.kill_criteria,
-          )
-        : appendUniqueStrings(
-            next.first_test.kill_criteria,
-            patch.append_kill_criteria,
-            "patch.append_kill_criteria",
-            issues,
-          );
-  }
-
-  if (!conflictedSets.has("set_site_verifications")) {
-    if (patch.set_site_verifications !== undefined) {
-      const verifs = checkObjectArrayField<PlaybookContent["site_verifications"][number]>(
-        patch.set_site_verifications,
-        "patch.set_site_verifications",
-        issues,
-      );
-      if (verifs) next.site_verifications = verifs;
+  if (!conflictedSets.has("set_my_runs")) {
+    if (patch.set_my_runs !== undefined) {
+      const runs = checkObjectArrayField<PlaybookRunLog>(patch.set_my_runs, "patch.set_my_runs", issues);
+      if (runs) {
+        if (runs.length > 0) next.my_runs = runs;
+        else delete next.my_runs;
+      }
     } else {
-      const verifs = checkObjectArrayField<PlaybookContent["site_verifications"][number]>(
-        patch.append_site_verifications,
-        "patch.append_site_verifications",
-        issues,
-      );
-      if (verifs?.length) next.site_verifications.push(...verifs);
+      const runs = checkObjectArrayField<PlaybookRunLog>(patch.append_my_runs, "patch.append_my_runs", issues);
+      if (runs?.length) {
+        next.my_runs = [...(next.my_runs ?? []), ...runs];
+      }
     }
   }
-  if (!conflictedSets.has("set_claims_checked")) {
-    if (patch.set_claims_checked !== undefined) {
-      const claims = checkObjectArrayField<PlaybookContent["claims_checked"][number]>(
-        patch.set_claims_checked,
-        "patch.set_claims_checked",
-        issues,
-      );
-      if (claims) next.claims_checked = claims;
+
+  if (patch.set_claim_verdict === null) {
+    delete next.claim_verdict;
+  } else if (patch.set_claim_verdict !== undefined) {
+    if (!isPlainObject(patch.set_claim_verdict)) {
+      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_claim_verdict", message: "patch.set_claim_verdict must be an object or null." });
     } else {
-      const claims = checkObjectArrayField<PlaybookContent["claims_checked"][number]>(
-        patch.append_claims_checked,
-        "patch.append_claims_checked",
-        issues,
-      );
-      if (claims?.length) next.claims_checked.push(...claims);
+      next.claim_verdict = cloneValue(patch.set_claim_verdict);
     }
   }
+
   const addConflicts = checkObjectArrayField<PlaybookContent["conflicts"][number]>(
     patch.add_conflicts,
     "patch.add_conflicts",
@@ -497,6 +478,7 @@ export function applyPlaybookEvolutionPatch(
   if (addConflicts?.length) {
     next.conflicts.push(...addConflicts);
   }
+
   const appendRelated = checkObjectArrayField<PlaybookContent["related"][number]>(
     patch.append_related,
     "patch.append_related",
@@ -522,15 +504,11 @@ export function applyPlaybookEvolutionPatch(
       }
     }
   }
-  if (patch.set_detection === null) {
-    delete next.detection;
-  } else if (patch.set_detection !== undefined) {
-    next.detection = patch.set_detection;
-  }
+
   if (patch.set_superseded === null) {
     delete next.superseded;
   } else if (patch.set_superseded !== undefined) {
-    next.superseded = patch.set_superseded;
+    next.superseded = cloneValue(patch.set_superseded);
   }
   if (patch.set_notes === null) {
     delete next.notes;
@@ -609,7 +587,7 @@ export function buildForkedPlaybookContent(
   return cloned;
 }
 
-/** Extracts lightweight, index-safe metadata fields from structured PlaybookContent. */
+/** Extracts lightweight, index-safe metadata fields from structured PlaybookContent v2. */
 export function extractPlaybookContentMeta(content: PlaybookContent): {
   entry_kind: PlaybookContent["entry_kind"];
   knowledge_status: PlaybookContent["knowledge_status"];
@@ -645,11 +623,11 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
     }
   }
 
-  const rawKillCriteria = Array.isArray(content?.first_test?.kill_criteria)
-    ? content.first_test.kill_criteria.filter(
-        (item): item is string => typeof item === "string" && item.trim().length > 0,
-      )
-    : [];
+  const killText =
+    typeof content?.first_test?.kill_criteria === "string"
+      ? content.first_test.kill_criteria.trim()
+      : "";
+  const firstTestKillCriteria = killText ? [killText] : [];
 
   return {
     entry_kind: content.entry_kind,
@@ -660,6 +638,6 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
     categories: Array.isArray(content.categories) ? [...content.categories] : [],
     source_urls: sourceUrls,
     related_ids: relatedIds,
-    first_test_kill_criteria: rawKillCriteria.slice(0, 5),
+    first_test_kill_criteria: firstTestKillCriteria,
   };
 }

@@ -76,11 +76,11 @@ Optional list of acquisition or lifecycle channel identifiers (such as `programm
 
 ### content
 
-Structured 5-block playbook body (up to 32 KB serialized JSON) with lifecycle phase and category classification, execution steps, reality check, first test, and cited sources. Required for `create`; optional customization override for `fork`.
+Structured editorial playbook body (up to 32 KB serialized JSON) with lifecycle phase and category classification, thesis, at-a-glance facts, why it works, proof, watch-outs, first test, execution guide, and cited sources. Required for `create`; optional customization override for `fork`.
 
 ### content.entry_kind
 
-Required entry type: `tactic` (default for atomic, product-agnostic levers), `claim_check` (strictly for reusable market- or platform-wide myths, never single-product audits), or `case_study` (legacy; prefer folding site findings into a `tactic` via `site_verifications` and `claims_checked`).
+Required entry type: `tactic` (default for atomic, product-agnostic levers) or `claim_check` (strictly for reusable market- or platform-wide myths, never single-product audits).
 
 ### content.knowledge_status
 
@@ -102,69 +102,81 @@ Optional secondary lifecycle phase (at most 1, distinct from `primary_phase`) fo
 
 Controlled categories (1 to 2 items for `active` and `contested` playbooks; 0 to 2 items for private `draft` captures), such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`.
 
-### content.mechanism
+### content.thesis
 
-Core statements explaining why the tactic works, with inline [R#] source citations or [Inference] tags.
+Candid 1 to 2 sentence editorial thesis explaining the real lever and who should skip it; required for `active` and `contested` playbooks.
 
-### content.execution
+### content.at_a_glance
 
-Execution block holding required inputs (string list), ordered steps (title and detail), and objective verification checks (what, how_to_check, pass_criteria, on_fail).
+Four ultra-short scan phrases (`cost`, `time_to_signal`, `best_for`, `skip_if`) rendered directly under the thesis; required for active tactics.
 
-### content.execution.inputs
+### content.at_a_glance.cost
 
-Concrete assets, data, tools, or permissions needed before step 1.
+Short cash and time cost phrase (for example 0 USD + 1 afternoon).
 
-### content.execution.steps
+### content.at_a_glance.time_to_signal
 
-Ordered execution steps specific enough for a builder or coding agent to run.
+Short calendar horizon to first meaningful signal (for example 2 to 4 weeks).
 
-### content.execution.steps[].title
+### content.at_a_glance.best_for
 
-Short imperative title for this execution step.
+Short phrase naming the product or founder profile this tactic fits best.
 
-### content.execution.steps[].detail
+### content.at_a_glance.skip_if
 
-Concrete instruction for this step, with inline [R#] or [Inference] attribution and HTML or code tokens wrapped in backticks.
+Short phrase naming the main condition where a founder should skip this tactic.
 
-### content.execution.checks
+### content.why_it_works
 
-Objective verification checks confirming the tactic was implemented as intended.
+1 to 3 concise editorial paragraphs explaining why the tactic works, with inline [R#] citations or [Inference] tags.
 
-### content.execution.checks[].what
+### content.proof
 
-Behavior, output, or invariant being verified.
+Optional real-world site or empirical evidence entries surfaced directly beneath `why_it_works`.
 
-### content.execution.checks[].how_to_check
+### content.proof[].subject
 
-Ordered steps or commands to run the verification check.
+Site hostname, product name, or study label observed.
 
-### content.execution.checks[].pass_criteria
+### content.proof[].outcome
 
-Observable pass conditions proving the check succeeded.
+Result polarity: `positive`, `mixed`, or `cautionary`.
 
-### content.execution.checks[].on_fail
+### content.proof[].metric
 
-Optional remediation steps to take when the check fails.
+Optional compact metric callout (for example +38% activation or 120k/mo organic).
 
-### content.reality_check
+### content.proof[].takeaway
 
-Reality check block holding cost_and_effort, prerequisites_and_tailwinds, and pitfalls_and_bias (all three required for active tactics).
+One-sentence factual takeaway explaining what happened and why it matters.
 
-### content.reality_check.cost_and_effort
+### content.proof[].host
 
-Expected cash spend, calendar time to signal, and ongoing maintenance effort.
+Optional normalized website hostname to link to its site intelligence view.
 
-### content.reality_check.prerequisites_and_tailwinds
+### content.proof[].verified_at
 
-Hard prerequisites plus unstated starting assets or tailwinds from the source.
+Optional YYYY-MM-DD date when this observation was verified.
 
-### content.reality_check.pitfalls_and_bias
+### content.proof[].data_sources
 
-Failure modes, policy risks, attribution pollution, source bias, and product-specific evidence boundaries.
+Optional Quiet Winners data sources used for verification (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).
+
+### content.watch_outs
+
+Honest caveats, hidden prerequisites, source bias, and real-world risks read before execution; at least 1 required for active tactics.
+
+### content.watch_outs[].title
+
+Short scannable lead-in naming the caveat or failure mode.
+
+### content.watch_outs[].detail
+
+Concise explanation of the caveat, bias, or real-world risk, with inline [R#] or [Inference] attribution.
 
 ### content.first_test
 
-Smallest practical validation block holding experiment, pass_signal, and explicit kill_criteria.
+Smallest practical validation test block holding crisp single strings for `experiment`, `pass_signal`, and `kill_criteria`.
 
 ### content.first_test.experiment
 
@@ -176,11 +188,75 @@ Observable metric threshold justifying scaling up the tactic.
 
 ### content.first_test.kill_criteria
 
-Explicit stop-loss conditions (time cap, spend cap, or metric floor) to drop the tactic early.
+Explicit stop-loss condition (time cap, spend cap, or metric floor) to drop the tactic early.
+
+### content.how_to
+
+Execution block holding optional `prerequisites`, ordered `steps`, optional concrete tear-out `examples`, and optional collapsible `checks`.
+
+### content.how_to.prerequisites
+
+Optional single-line summary of assets, tools, or permissions needed before step 1.
+
+### content.how_to.steps
+
+Ordered execution steps specific enough for a builder or coding agent to run.
+
+### content.how_to.steps[].title
+
+Short imperative title for this execution step.
+
+### content.how_to.steps[].detail
+
+Concrete instruction for this step, with inline [R#] or [Inference] attribution and HTML or code tokens wrapped in backticks.
+
+### content.how_to.examples
+
+Optional tear-out examples (`compare` bad-vs-good contrasts or copyable `snippet` templates) that make execution concrete.
+
+### content.how_to.examples[].kind
+
+Example format: `compare` (requires `bad` and `good`) or `snippet` (requires `text`).
+
+### content.how_to.examples[].label
+
+Short heading describing what the example shows.
+
+### content.how_to.examples[].bad
+
+Weak or common-mistake version to contrast against (for `compare` examples).
+
+### content.how_to.examples[].good
+
+Strong version showing the tactic done well (for `compare` examples).
+
+### content.how_to.examples[].why
+
+Optional one-line note explaining why the strong version outperforms the weak one (for `compare` examples).
+
+### content.how_to.examples[].text
+
+Copyable template, prompt, script, or copy snippet (for `snippet` examples).
+
+### content.how_to.examples[].style
+
+Optional rendering style for `snippet` examples: `prose` or `code`.
+
+### content.how_to.checks
+
+Optional compact pre-launch verification checks (collapsed by default on page, exported cleanly to coding agents).
+
+### content.how_to.checks[].what
+
+Behavior, output, or invariant to verify before shipping.
+
+### content.how_to.checks[].verify
+
+Concrete command, observation, or pass criterion confirming the check passed.
 
 ### content.sources
 
-Grounded source records (ref like R1, title, author, url or null with locator, publisher, evidence_level, published_at with date_note when null or month-only, verified_at, data_support, caveats, source_skepticism, and original-language excerpt). Every [R#] cited must exist; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.
+Grounded source records (`ref`, `title`, `author`, `publisher`, `url` or null with `locator`, `evidence_level`, `origin`, `published_at` with `date_note` when null or month-only, `verified_at`, optional `excerpt`, optional `note`). Every [R#] cited must exist; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.
 
 ### content.sources[].ref
 
@@ -194,6 +270,10 @@ Title of the source article, document, post, or internal note.
 
 Author or handle of the source (auto-filled for private first-party or synthesis notes when omitted).
 
+### content.sources[].publisher
+
+Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).
+
 ### content.sources[].url
 
 Public http(s) URL of the source, or null when offline or internal (requires `locator`).
@@ -202,13 +282,13 @@ Public http(s) URL of the source, or null when offline or internal (requires `lo
 
 Human-readable location for a non-URL source (such as project name and test window or transcript section); required when `url` is null on external or public sources.
 
-### content.sources[].publisher
-
-Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).
-
 ### content.sources[].evidence_level
 
 Evidence grade (`L1` through `L5`) of this specific source.
+
+### content.sources[].origin
+
+Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`. Must match `evidence_level` for `L1` and `L3`.
 
 ### content.sources[].published_at
 
@@ -222,117 +302,53 @@ Explanation of publication timing when `published_at` is null or month-only (YYY
 
 Exact YYYY-MM-DD date when this source was read and verified (auto-filled for private first-party or synthesis notes).
 
-### content.sources[].data_support
-
-Structured classification of what evidence backs this source (`type`, `origin`, and `summary`).
-
-### content.sources[].data_support.type
-
-Kind of evidence provided: `quantitative`, `qualitative_only`, or `official_policy`.
-
-### content.sources[].data_support.origin
-
-Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`. Must match `evidence_level` for `L1` and `L3`.
-
-### content.sources[].data_support.summary
-
-Concise description (at least 4 characters) of the supporting data or qualitative basis.
-
-### content.sources[].observed
-
-Optional snapshot of observed metrics captured from this source (`captured_at` plus scalar metric key-value pairs).
-
-### content.sources[].observed.captured_at
-
-Exact YYYY-MM-DD date when the observed metrics were recorded.
-
-### content.sources[].caveats
-
-Optional list of methodological limits, missing denominators, or temporal drift notes for this source.
-
-### content.sources[].source_skepticism
-
-Optional list of bias checks (survivorship bias, hidden tailwinds, attribution conflicts, or commercial interest).
-
 ### content.sources[].excerpt
 
 Optional verbatim excerpt (up to 400 characters) preserved in the source's exact original language without translation.
 
-### content.site_verifications
+### content.sources[].note
 
-Optional list of cross-checks against real website traffic, leaderboard, site research, or diff observations (host, verified_at, data_sources, observed_summary, alignment, note).
+Optional short caveat or bias note specific to this source.
 
-### content.site_verifications[].host
+### content.my_runs
 
-Normalized website hostname checked (for example example.com).
+Optional chronological log of your own real-world runs on this private playbook.
 
-### content.site_verifications[].verified_at
+### content.my_runs[].date
 
-Exact YYYY-MM-DD date when the site observation was verified.
+Exact YYYY-MM-DD date when the run outcome was logged.
 
-### content.site_verifications[].data_sources
+### content.my_runs[].project
 
-One or more Quiet Winners data sources used: `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`.
+Optional project name or domain where the tactic was tested.
 
-### content.site_verifications[].observed_summary
+### content.my_runs[].outcome
 
-Factual summary of what was observed for this site.
+Run result polarity: `positive`, `mixed`, or `negative`.
 
-### content.site_verifications[].alignment
+### content.my_runs[].summary
 
-How the site observation aligns with the claimed tactic outcome: `supports`, `mixed`, `contradicts`, or `insufficient_data`.
+Concise factual note of what was tried and what happened.
 
-### content.site_verifications[].note
+### content.claim_verdict
 
-Optional nuance, estimation caveat, or additional context for this site check.
+Verdict record required for active `claim_check` playbooks holding `statement`, `verdict`, and `reasoning`.
 
-### content.claims_checked
+### content.claim_verdict.statement
 
-Optional list of author claims evaluated inline (statement, verdict, evidence_summary, counter_evidence).
+Specific reusable market or platform claim being evaluated.
 
-### content.claims_checked[].statement
-
-Specific claim being evaluated against evidence.
-
-### content.claims_checked[].verdict
+### content.claim_verdict.verdict
 
 Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.
 
-### content.claims_checked[].evidence_summary
+### content.claim_verdict.reasoning
 
-List of strings summarizing supporting evidence, with inline [R#] citations.
-
-### content.claims_checked[].counter_evidence
-
-List of strings summarizing contradicting evidence, caveats, or missing proof, with inline [R#] citations.
-
-### content.detection
-
-Optional external detectability specification (observability, observability_reason, signals, false_positives, false_negatives).
-
-### content.detection.observability
-
-External detectability rating: `high`, `medium`, or `low`.
-
-### content.detection.observability_reason
-
-Short explanation of why external signals are or are not observable.
-
-### content.detection.signals
-
-Observable external signals indicating a site uses this tactic.
-
-### content.detection.false_positives
-
-Conditions that mimic the signal without the tactic being present.
-
-### content.detection.false_negatives
-
-Cases where a site uses the tactic without emitting the signal.
+Concise explanation of why the evidence supports or contradicts the claim, with inline [R#] citations.
 
 ### content.conflicts
 
-Required when `knowledge_status` is `contested`; list of entries juxtaposing side_a, side_b, and open_question.
+Required when `knowledge_status` is `contested`; list of entries juxtaposing `side_a`, `side_b`, and `open_question`.
 
 ### content.conflicts[].side_a
 
@@ -348,7 +364,7 @@ Specific question or test needed to resolve the conflict.
 
 ### content.superseded
 
-Required when `knowledge_status` is `superseded`; retirement record holding at, by, and reason explaining why the tactic was retired.
+Required when `knowledge_status` is `superseded`; retirement record holding `at`, `by`, and `reason` explaining why the tactic was retired.
 
 ### content.superseded.at
 
@@ -364,7 +380,7 @@ Concise explanation of why the tactic was retired or replaced.
 
 ### content.related
 
-Optional links to related official or private playbooks (id and why).
+Optional links to related official or private playbooks (`id` and `why`).
 
 ### content.related[].id
 
@@ -376,7 +392,7 @@ Brief explanation of how the linked playbook relates to this one.
 
 ### content.history
 
-Chronological evolution log (at, action, summary). Required for public publication; auto-filled with a NEW entry when omitted on private saves.
+Chronological evolution log (`at`, `action`, `summary`). Required for public publication; auto-filled with a NEW entry when omitted on private saves.
 
 ### content.history[].at
 
@@ -404,7 +420,7 @@ Concise explanation (3 to 500 characters) of why the playbook is evolving; appen
 
 ### patch
 
-Partial structured patch applied deterministically when `action` is `evolve`, either appending (for example `append_steps` or `append_mechanism`) or replacing individual blocks in place (for example `set_steps` or `set_mechanism`) without overwriting `sources` or `history` (never pass both a replacement key and an append key for the same field).
+Partial structured patch applied deterministically when `action` is `evolve`, either appending (for example `append_steps` or `append_why_it_works`) or replacing individual blocks in place (for example `set_steps` or `set_why_it_works`) without overwriting `sources` or `history` (never pass both a replacement key and an append key for the same field).
 
 ### patch.knowledge_status
 
@@ -426,25 +442,149 @@ Optional replacement secondary lifecycle phase list (at most 1 item).
 
 Optional replacement category list (1 to 2 items for active playbooks; 0 to 2 for private drafts).
 
-### patch.append_mechanism
+### patch.set_thesis
 
-Additional mechanism statements to append without removing existing ones.
+Optional replacement editorial thesis string, or null to clear it.
 
-### patch.set_mechanism
+### patch.set_at_a_glance
 
-Replacement list of mechanism statements (replaces `content.mechanism` in place; cannot combine with `append_mechanism`).
+Optional replacement `at_a_glance` object (`cost`, `time_to_signal`, `best_for`, `skip_if`), or null to clear it.
 
-### patch.append_inputs
+### patch.set_at_a_glance.cost
 
-Additional required inputs to append to the execution inputs list.
+Replacement short cash and time cost phrase.
 
-### patch.set_inputs
+### patch.set_at_a_glance.time_to_signal
 
-Replacement list of required execution inputs (replaces `content.execution.inputs` in place; cannot combine with `append_inputs`).
+Replacement short calendar horizon to first signal.
+
+### patch.set_at_a_glance.best_for
+
+Replacement short phrase naming who fits best.
+
+### patch.set_at_a_glance.skip_if
+
+Replacement short phrase naming who should skip.
+
+### patch.append_why_it_works
+
+Additional editorial paragraphs to append to `why_it_works`.
+
+### patch.set_why_it_works
+
+Replacement list of `why_it_works` paragraphs (cannot combine with `append_why_it_works`).
+
+### patch.append_proof
+
+Additional real-world proof entries to append to `proof`.
+
+### patch.append_proof[].subject
+
+Site hostname, product name, or study label observed.
+
+### patch.append_proof[].outcome
+
+Result polarity: `positive`, `mixed`, or `cautionary`.
+
+### patch.append_proof[].metric
+
+Optional compact metric callout.
+
+### patch.append_proof[].takeaway
+
+One-sentence factual takeaway explaining what happened.
+
+### patch.append_proof[].host
+
+Optional normalized website hostname to link to its site view.
+
+### patch.append_proof[].verified_at
+
+Optional YYYY-MM-DD date when this observation was verified.
+
+### patch.append_proof[].data_sources
+
+Optional Quiet Winners data sources used for verification.
+
+### patch.set_proof
+
+Replacement list of proof entries (cannot combine with `append_proof`).
+
+### patch.set_proof[].subject
+
+Site hostname, product name, or study label observed.
+
+### patch.set_proof[].outcome
+
+Result polarity: `positive`, `mixed`, or `cautionary`.
+
+### patch.set_proof[].metric
+
+Optional compact metric callout.
+
+### patch.set_proof[].takeaway
+
+One-sentence factual takeaway explaining what happened.
+
+### patch.set_proof[].host
+
+Optional normalized website hostname to link to its site view.
+
+### patch.set_proof[].verified_at
+
+Optional YYYY-MM-DD date when this observation was verified.
+
+### patch.set_proof[].data_sources
+
+Optional Quiet Winners data sources used for verification.
+
+### patch.append_watch_outs
+
+Additional watch-out items (`title` and `detail`) to append.
+
+### patch.append_watch_outs[].title
+
+Short scannable lead-in naming the caveat or failure mode.
+
+### patch.append_watch_outs[].detail
+
+Concise explanation of the caveat, bias, or real-world risk.
+
+### patch.set_watch_outs
+
+Replacement list of watch-out items (cannot combine with `append_watch_outs`).
+
+### patch.set_watch_outs[].title
+
+Short scannable lead-in naming the caveat or failure mode.
+
+### patch.set_watch_outs[].detail
+
+Concise explanation of the caveat, bias, or real-world risk.
+
+### patch.set_first_test
+
+Partial or full replacement fields for `first_test` (`experiment`, `pass_signal`, `kill_criteria`).
+
+### patch.set_first_test.experiment
+
+Updated cheapest first experiment string.
+
+### patch.set_first_test.pass_signal
+
+Updated pass signal string.
+
+### patch.set_first_test.kill_criteria
+
+Updated stop-loss kill criteria string.
+
+### patch.set_prerequisites
+
+Optional replacement one-line `prerequisites` string for `how_to`, or null to clear it.
 
 ### patch.append_steps
 
-Additional execution steps (title and detail) to append.
+Additional execution steps (`title` and `detail`) to append to `content.how_to.steps`.
 
 ### patch.append_steps[].title
 
@@ -456,7 +596,7 @@ Concrete instruction for the appended step, with inline [R#] or [Inference] attr
 
 ### patch.set_steps
 
-Replacement ordered list of execution steps (replaces `content.execution.steps` in place; cannot combine with `append_steps`).
+Replacement ordered list of execution steps (cannot combine with `append_steps`).
 
 ### patch.set_steps[].title
 
@@ -466,93 +606,93 @@ Short imperative title for the replacement execution step.
 
 Concrete instruction for the replacement step, with inline [R#] or [Inference] attribution.
 
+### patch.append_examples
+
+Additional tear-out `compare` or `snippet` examples to append to `content.how_to.examples`.
+
+### patch.append_examples[].kind
+
+Example format: `compare` or `snippet`.
+
+### patch.append_examples[].label
+
+Short heading describing what the example shows.
+
+### patch.append_examples[].bad
+
+Weak version for `compare` examples.
+
+### patch.append_examples[].good
+
+Strong version for `compare` examples.
+
+### patch.append_examples[].why
+
+Optional one-line rationale for `compare` examples.
+
+### patch.append_examples[].text
+
+Copyable template or snippet text for `snippet` examples.
+
+### patch.append_examples[].style
+
+Optional style for `snippet` examples: `prose` or `code`.
+
+### patch.set_examples
+
+Replacement list of tear-out examples (cannot combine with `append_examples`).
+
+### patch.set_examples[].kind
+
+Example format: `compare` or `snippet`.
+
+### patch.set_examples[].label
+
+Short heading describing what the example shows.
+
+### patch.set_examples[].bad
+
+Weak version for `compare` examples.
+
+### patch.set_examples[].good
+
+Strong version for `compare` examples.
+
+### patch.set_examples[].why
+
+Optional one-line rationale for `compare` examples.
+
+### patch.set_examples[].text
+
+Copyable template or snippet text for `snippet` examples.
+
+### patch.set_examples[].style
+
+Optional style for `snippet` examples: `prose` or `code`.
+
 ### patch.append_checks
 
-Additional objective verification checks to append to the execution checks list.
+Additional compact pre-launch checks (`what` and `verify`) to append to `content.how_to.checks`.
 
 ### patch.append_checks[].what
 
-Behavior, output, or invariant being verified.
+Behavior, output, or invariant to verify.
 
-### patch.append_checks[].how_to_check
+### patch.append_checks[].verify
 
-Ordered steps or commands to run the verification check.
-
-### patch.append_checks[].pass_criteria
-
-Observable pass conditions proving the check succeeded.
-
-### patch.append_checks[].on_fail
-
-Optional remediation steps to take when the check fails.
+Concrete command, observation, or pass criterion confirming the check passed.
 
 ### patch.set_checks
 
-Replacement list of objective verification checks (replaces `content.execution.checks` in place; cannot combine with `append_checks`).
+Replacement list of compact pre-launch checks (cannot combine with `append_checks`).
 
 ### patch.set_checks[].what
 
-Behavior, output, or invariant being verified.
+Behavior, output, or invariant to verify.
 
-### patch.set_checks[].how_to_check
+### patch.set_checks[].verify
 
-Ordered steps or commands to run the verification check.
-
-### patch.set_checks[].pass_criteria
-
-Observable pass conditions proving the check succeeded.
-
-### patch.set_checks[].on_fail
-
-Optional remediation steps to take when the check fails.
-
-### patch.append_cost_and_effort
-
-Additional cost, timing, or maintenance findings to append to the reality check cost_and_effort list.
-
-### patch.set_cost_and_effort
-
-Replacement list of cost, timing, and maintenance notes (replaces `content.reality_check.cost_and_effort` in place; cannot combine with `append_cost_and_effort`).
-
-### patch.append_prerequisites_and_tailwinds
-
-Additional prerequisites or hidden tailwinds to append to the reality check prerequisites_and_tailwinds list.
-
-### patch.set_prerequisites_and_tailwinds
-
-Replacement list of prerequisites and hidden tailwinds (replaces `content.reality_check.prerequisites_and_tailwinds` in place; cannot combine with `append_prerequisites_and_tailwinds`).
-
-### patch.append_pitfalls_and_bias
-
-Additional failure modes, policy risks, or source bias notes to append to the reality check pitfalls_and_bias list.
-
-### patch.set_pitfalls_and_bias
-
-Replacement list of failure modes, policy risks, and bias notes (replaces `content.reality_check.pitfalls_and_bias` in place; cannot combine with `append_pitfalls_and_bias`).
-
-### patch.append_experiment
-
-Additional experiment steps to append to the first test experiment list.
-
-### patch.set_experiment
-
-Replacement list of first-test experiment steps (replaces `content.first_test.experiment` in place; cannot combine with `append_experiment`).
-
-### patch.append_pass_signal
-
-Additional pass signals to append to the first test pass_signal list.
-
-### patch.set_pass_signal
-
-Replacement list of first-test pass signals (replaces `content.first_test.pass_signal` in place; cannot combine with `append_pass_signal`).
-
-### patch.append_kill_criteria
-
-Additional stop-loss signals to append to the first test kill_criteria list.
-
-### patch.set_kill_criteria
-
-Replacement list of first-test stop-loss signals (replaces `content.first_test.kill_criteria` in place; cannot combine with `append_kill_criteria`).
+Concrete command, observation, or pass criterion confirming the check passed.
 
 ### patch.append_sources
 
@@ -570,6 +710,10 @@ Title of the appended source article, document, post, or internal note.
 
 Author or handle of the source (auto-filled for private first-party or synthesis notes when omitted).
 
+### patch.append_sources[].publisher
+
+Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).
+
 ### patch.append_sources[].url
 
 Public http(s) URL of the source, or null when offline or internal (requires `locator`).
@@ -578,13 +722,13 @@ Public http(s) URL of the source, or null when offline or internal (requires `lo
 
 Human-readable location for a non-URL source (required when `url` is null on external or public sources).
 
-### patch.append_sources[].publisher
-
-Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).
-
 ### patch.append_sources[].evidence_level
 
 Evidence grade (`L1` through `L5`) of the appended source.
+
+### patch.append_sources[].origin
+
+Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.
 
 ### patch.append_sources[].published_at
 
@@ -598,141 +742,73 @@ Explanation of publication timing when `published_at` is null or month-only.
 
 Exact YYYY-MM-DD date when this source was read and verified.
 
-### patch.append_sources[].data_support
-
-Structured classification of what evidence backs this source (`type`, `origin`, and `summary`).
-
-### patch.append_sources[].data_support.type
-
-Kind of evidence provided: `quantitative`, `qualitative_only`, or `official_policy`.
-
-### patch.append_sources[].data_support.origin
-
-Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.
-
-### patch.append_sources[].data_support.summary
-
-Concise description (at least 4 characters) of the supporting data or qualitative basis.
-
-### patch.append_sources[].observed
-
-Optional snapshot of observed metrics captured from this source (`captured_at` plus scalar metric key-value pairs).
-
-### patch.append_sources[].observed.captured_at
-
-Exact YYYY-MM-DD date when the observed metrics were recorded.
-
-### patch.append_sources[].caveats
-
-Optional list of methodological limits, missing denominators, or temporal drift notes.
-
-### patch.append_sources[].source_skepticism
-
-Optional list of bias checks for the appended source.
-
 ### patch.append_sources[].excerpt
 
 Optional verbatim excerpt (up to 400 characters) in the source's exact original language.
 
-### patch.append_site_verifications
+### patch.append_sources[].note
 
-New website cross-verification records to append to `content.site_verifications`.
+Optional short caveat or bias note specific to this source.
 
-### patch.append_site_verifications[].host
+### patch.append_my_runs
 
-Normalized website hostname checked.
+Additional first-party run log entries to append to `my_runs`.
 
-### patch.append_site_verifications[].verified_at
+### patch.append_my_runs[].date
 
-Exact YYYY-MM-DD date when the site observation was verified.
+Exact YYYY-MM-DD date of the run.
 
-### patch.append_site_verifications[].data_sources
+### patch.append_my_runs[].project
 
-One or more Quiet Winners data sources used for the verification.
+Optional project name or domain where the tactic was tested.
 
-### patch.append_site_verifications[].observed_summary
+### patch.append_my_runs[].outcome
 
-Factual summary of what was observed for this site.
+Run outcome polarity: `positive`, `mixed`, or `negative`.
 
-### patch.append_site_verifications[].alignment
+### patch.append_my_runs[].summary
 
-How the site observation aligns with the tactic: `supports`, `mixed`, `contradicts`, or `insufficient_data`.
+Concise factual note of what happened.
 
-### patch.append_site_verifications[].note
+### patch.set_my_runs
 
-Optional nuance, estimation caveat, or additional context for this site check.
+Replacement list of first-party run log entries (cannot combine with `append_my_runs`).
 
-### patch.set_site_verifications
+### patch.set_my_runs[].date
 
-Replacement list of website cross-verification records (replaces `content.site_verifications` in place; cannot combine with `append_site_verifications`).
+Exact YYYY-MM-DD date of the run.
 
-### patch.set_site_verifications[].host
+### patch.set_my_runs[].project
 
-Normalized website hostname checked.
+Optional project name or domain where the tactic was tested.
 
-### patch.set_site_verifications[].verified_at
+### patch.set_my_runs[].outcome
 
-Exact YYYY-MM-DD date when the site observation was verified.
+Run outcome polarity: `positive`, `mixed`, or `negative`.
 
-### patch.set_site_verifications[].data_sources
+### patch.set_my_runs[].summary
 
-One or more Quiet Winners data sources used for the verification.
+Concise factual note of what happened.
 
-### patch.set_site_verifications[].observed_summary
+### patch.set_claim_verdict
 
-Factual summary of what was observed for this site.
+Optional replacement `claim_verdict` object (`statement`, `verdict`, `reasoning`), or null to clear it.
 
-### patch.set_site_verifications[].alignment
+### patch.set_claim_verdict.statement
 
-How the site observation aligns with the tactic: `supports`, `mixed`, `contradicts`, or `insufficient_data`.
+Specific reusable market or platform claim being evaluated.
 
-### patch.set_site_verifications[].note
-
-Optional nuance, estimation caveat, or additional context for this site check.
-
-### patch.append_claims_checked
-
-New evaluated claim entries to append to `content.claims_checked`.
-
-### patch.append_claims_checked[].statement
-
-Specific claim being evaluated against evidence.
-
-### patch.append_claims_checked[].verdict
+### patch.set_claim_verdict.verdict
 
 Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.
 
-### patch.append_claims_checked[].evidence_summary
+### patch.set_claim_verdict.reasoning
 
-List of strings summarizing supporting evidence, with inline [R#] citations.
-
-### patch.append_claims_checked[].counter_evidence
-
-List of strings summarizing contradicting evidence or caveats, with inline [R#] citations.
-
-### patch.set_claims_checked
-
-Replacement list of evaluated claim entries (replaces `content.claims_checked` in place; cannot combine with `append_claims_checked`).
-
-### patch.set_claims_checked[].statement
-
-Specific claim being evaluated against evidence.
-
-### patch.set_claims_checked[].verdict
-
-Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.
-
-### patch.set_claims_checked[].evidence_summary
-
-List of strings summarizing supporting evidence, with inline [R#] citations.
-
-### patch.set_claims_checked[].counter_evidence
-
-List of strings summarizing contradicting evidence or caveats, with inline [R#] citations.
+Concise explanation of why the evidence supports or contradicts the claim.
 
 ### patch.add_conflicts
 
-New conflict entries (side_a, side_b, open_question) to append; required when `evolution_action` is `CONFLICT`.
+New conflict entries (`side_a`, `side_b`, `open_question`) to append; required when `evolution_action` is `CONFLICT`.
 
 ### patch.add_conflicts[].side_a
 
@@ -748,7 +824,7 @@ Specific question or test needed to resolve the conflict.
 
 ### patch.append_related
 
-New related playbook links (id and why) to append.
+New related playbook links (`id` and `why`) to append.
 
 ### patch.append_related[].id
 
@@ -758,33 +834,9 @@ Related official playbook ID or private playbook ID.
 
 Brief explanation of how the linked playbook relates to this one.
 
-### patch.set_detection
-
-Optional replacement `detection` object, or null to clear it.
-
-### patch.set_detection.observability
-
-External detectability rating: `high`, `medium`, or `low`.
-
-### patch.set_detection.observability_reason
-
-Short explanation of why external signals are or are not observable.
-
-### patch.set_detection.signals
-
-Observable external signals indicating a site uses this tactic.
-
-### patch.set_detection.false_positives
-
-Conditions that mimic the signal without the tactic being present.
-
-### patch.set_detection.false_negatives
-
-Cases where a site uses the tactic without emitting the signal.
-
 ### patch.set_superseded
 
-Optional tombstone object (at, by, reason); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`.
+Optional tombstone object (`at`, `by`, `reason`); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`.
 
 ### patch.set_superseded.at
 

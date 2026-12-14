@@ -33,11 +33,45 @@ function validActiveContent(overrides = {}) {
     primary_phase: "acquisition",
     secondary_phases: ["activation_revenue"],
     categories: ["programmatic_seo", "content_social"],
-    mechanism: [
-      "Free single-purpose calculators rank for bottom-of-funnel queries and convert visitors directly [R1].",
+    thesis:
+      "Free single-purpose calculators capture bottom-of-funnel searchers far better than generic blog posts, as long as your domain has enough authority to rank [R1].",
+    at_a_glance: {
+      cost: "0 USD + 1-2 days",
+      time_to_signal: "4-8 weeks",
+      best_for: "SaaS & utilities with clear math intent",
+      skip_if: "Brand-new domain with zero backlinks",
+    },
+    why_it_works: [
+      "Free single-purpose calculators rank for bottom-of-funnel queries and convert visitors directly because users finish the calculation and immediately want the fuller workflow [R1].",
     ],
-    execution: {
-      inputs: ["Keyword list with >= 500 monthly searches and clear calculation intent [R1]."],
+    proof: [
+      {
+        subject: "calcexample.com",
+        outcome: "positive",
+        metric: "95k/mo organic",
+        takeaway: "Observed 95k monthly visits with 78% organic search share across standalone calculators.",
+        host: "calcexample.com",
+        verified_at: "2026-12-12",
+        data_sources: ["live_traffic_lookup"],
+      },
+    ],
+    watch_outs: [
+      {
+        title: "Needs baseline domain authority",
+        detail: "Works best when the domain already has DR 25+ or strong referral backlinks [R1].",
+      },
+      {
+        title: "Thin clones get de-indexed",
+        detail: "Cloned calculators with zero unique UX get wiped in core updates [R1].",
+      },
+    ],
+    first_test: {
+      experiment: "Ship 1 standalone calculator targeting a medium-KD tool query [Inference].",
+      pass_signal: "100 organic clicks and >= 3% CTA click-through within 60 days [Inference].",
+      kill_criteria: "Fewer than 20 impressions after 45 days despite proper indexing [Inference].",
+    },
+    how_to: {
+      prerequisites: "Keyword list with >= 500 monthly searches and clear calculation intent [R1].",
       steps: [
         {
           title: "Build interactive calculator page",
@@ -48,62 +82,36 @@ function validActiveContent(overrides = {}) {
           detail: "Place an inline CTA beneath the calculated result rather than gating the tool [Inference].",
         },
       ],
-      checks: [
+      examples: [
         {
-          what: "Page renders server-side HTML with schema markup and fast LCP",
-          how_to_check: ["Inspect raw HTML via curl and run Lighthouse"],
-          pass_criteria: ["H1 and description present in raw HTML", "LCP under 2.5s"],
-          on_fail: ["Move calculator copy out of client-only suspense boundaries"],
+          kind: "compare",
+          label: "Result CTA placement",
+          bad: "Sign up to see your calculation result.",
+          good: "Your break-even point is 14 months. Export this breakdown to your workspace ->",
+          why: "Giving the answer upfront earns trust before asking for an email.",
         },
       ],
-    },
-    reality_check: {
-      cost_and_effort: ["First calculator takes 1-2 days; templating drops each follow-up to 3 hours [Inference]."],
-      prerequisites_and_tailwinds: ["Works best when domain already has DR 25+ or strong referral backlinks [R1]."],
-      pitfalls_and_bias: ["Thin cloned calculators with zero unique UX get de-indexed in core updates [R1]."],
-    },
-    first_test: {
-      experiment: ["Ship 1 standalone calculator targeting a medium-KD tool query [Inference]."],
-      pass_signal: ["100 organic clicks and >= 3% CTA click-through within 60 days [Inference]."],
-      kill_criteria: ["Fewer than 20 impressions after 45 days despite proper indexing [Inference]."],
+      checks: [
+        {
+          what: "Page renders server-side HTML with fast LCP",
+          verify: "Inspect raw HTML via curl for H1/copy and verify Lighthouse LCP under 2.5s.",
+        },
+      ],
     },
     sources: [
       {
         ref: "R1",
         title: "How Free Calculators Drove 120k Monthly Visits",
         author: "Jamie Founder",
-        url: "https://example.com/posts/free-calculators?utm_source=twitter&ref=hn",
         publisher: "Indie Growth Notes",
+        url: "https://example.com/posts/free-calculators?utm_source=twitter&ref=hn",
         evidence_level: "L3",
+        origin: "first_party_internal",
         published_at: "2026-09",
         date_note: "Blog post shows month and year only.",
         verified_at: "2026-12-12",
-        data_support: {
-          type: "quantitative",
-          origin: "first_party_internal",
-          summary: "First-party analytics screenshots showing 120k visits/month and 3.4% signup rate.",
-        },
-        caveats: ["Author already had an existing SaaS domain with 400 referring domains."],
-        source_skepticism: ["Self-reported screenshots from founder newsletter; verify traffic independently."],
         excerpt: "Our mortgage calculator brought in 120,000 visits/month with a 3.4% signup rate.",
-      },
-    ],
-    site_verifications: [
-      {
-        host: "calcexample.com",
-        verified_at: "2026-12-12",
-        data_sources: ["live_traffic_lookup"],
-        observed_summary: "Observed 95k monthly visits with 78% organic search share.",
-        alignment: "supports",
-        note: "Public traffic magnitude aligns with author claim.",
-      },
-    ],
-    claims_checked: [
-      {
-        statement: "Calculator drove over 100k monthly visits.",
-        verdict: "supported",
-        evidence_summary: ["Independent traffic check shows ~95k monthly visits, predominantly organic."],
-        counter_evidence: [],
+        note: "Author already had an existing SaaS domain with 400 referring domains.",
       },
     ],
     conflicts: [],
@@ -158,34 +166,23 @@ describe("@quietwinners/core/playbook engine", () => {
   test("rejects dangling [R#] refs, orphan sources, missing date_note/locator, and secrets", () => {
     const fakeSecret = ["sk", "live", "1234567890abcdefghij"].join("-");
     const bad = validActiveContent({
-      mechanism: [`Cites nonexistent source [R9] and leaks ${fakeSecret}.`],
-      execution: {
-        inputs: ["No citation here [Inference]."],
+      thesis: `Cites nonexistent source [R9] and leaks ${fakeSecret}.`,
+      why_it_works: ["No citation here [Inference]."],
+      watch_outs: [{ title: "None", detail: "None [Inference]." }],
+      how_to: {
         steps: [{ title: "Step", detail: "Do work [Inference]." }],
-        checks: [],
-      },
-      reality_check: {
-        cost_and_effort: ["2h [Inference]."],
-        prerequisites_and_tailwinds: ["None [Inference]."],
-        pitfalls_and_bias: ["None [Inference]."],
       },
       sources: [
         {
           ref: "R1",
           title: "Unreferenced Source",
           author: "Someone",
-          url: null,
           publisher: "Internal",
+          url: null,
           evidence_level: "L4",
+          origin: "author_claim",
           published_at: null,
           verified_at: "2026-12-12",
-          data_support: {
-            type: "qualitative_only",
-            origin: "author_claim",
-            summary: "Author claim only.",
-          },
-          caveats: [],
-          source_skepticism: ["Anecdotal."],
           excerpt: "Some quote.",
         },
       ],
@@ -202,17 +199,17 @@ describe("@quietwinners/core/playbook engine", () => {
 
   test("recognizes English and CJK inference tags and warns without failing when inference ratio > 50%", () => {
     const content = validActiveContent({
-      mechanism: [
+      thesis: "Derived thesis statement [Inference].",
+      why_it_works: [
         "Cited anchor fact [R1].",
         "Derived step one [Inference].",
         "Derived step two \u3014\u63a8\u6f14\u3015.",
         "Pending check \u3014\u672a\u6838\u3015.",
       ],
-      reality_check: {
-        cost_and_effort: ["Estimated 2 hours [Inference]."],
-        prerequisites_and_tailwinds: ["Needs domain [Inference]."],
-        pitfalls_and_bias: ["May take months [Inference]."],
-      },
+      watch_outs: [
+        { title: "Domain needed", detail: "Needs domain [Inference]." },
+        { title: "Slow ramp", detail: "May take months [Inference]." },
+      ],
     });
     const res = validatePlaybookContent(content, { title: "High Inference Warning" });
     assert.equal(res.ok, true, JSON.stringify(res.issues));
@@ -229,32 +226,25 @@ describe("@quietwinners/core/playbook engine", () => {
       primary_phase: "acquisition",
       secondary_phases: [],
       categories: ["content_social"],
-      mechanism: ["Short rough capture idea [R1]."],
-      execution: { inputs: [], steps: [], checks: [] },
-      reality_check: { cost_and_effort: [], prerequisites_and_tailwinds: [], pitfalls_and_bias: [] },
-      first_test: { experiment: [], pass_signal: [], kill_criteria: [] },
+      why_it_works: ["Short rough capture idea [R1]."],
+      proof: [],
+      watch_outs: [],
+      first_test: { experiment: "", pass_signal: "", kill_criteria: "" },
+      how_to: { steps: [] },
       sources: [
         {
           ref: "R1",
           title: "Quick Bookmark Post",
           author: "Founder",
-          url: "https://example.com/quick-post",
           publisher: "Blog",
+          url: "https://example.com/quick-post",
           evidence_level: "L4",
+          origin: "author_claim",
           published_at: "2026-12-01",
           verified_at: "2026-12-12",
-          data_support: {
-            type: "qualitative_only",
-            origin: "author_claim",
-            summary: "Author claim captured for later review.",
-          },
-          caveats: [],
-          source_skepticism: ["Unverified draft note."],
           excerpt: "We launched on three directories and got 400 signups.",
         },
       ],
-      site_verifications: [],
-      claims_checked: [],
       conflicts: [],
       related: [],
       history: [{ at: "2026-12-12", action: "NEW", summary: "Quick capture." }],
@@ -266,7 +256,10 @@ describe("@quietwinners/core/playbook engine", () => {
     const activeMissing = { ...draft, knowledge_status: "active" };
     const activeRes = validatePlaybookContent(activeMissing, { title: "Incomplete Active" });
     assert.equal(activeRes.ok, false);
-    assert.ok(activeRes.issues.some((i) => i.path === "content.execution.steps"));
+    assert.ok(activeRes.issues.some((i) => i.path === "content.thesis"));
+    assert.ok(activeRes.issues.some((i) => i.path === "content.at_a_glance"));
+    assert.ok(activeRes.issues.some((i) => i.path === "content.watch_outs"));
+    assert.ok(activeRes.issues.some((i) => i.path === "content.how_to.steps"));
     assert.ok(activeRes.issues.some((i) => i.path === "content.first_test"));
 
     const contestedMissing = validActiveContent({ knowledge_status: "contested", conflicts: [] });
@@ -321,22 +314,16 @@ describe("@quietwinners/core/playbook engine", () => {
             ref: "R2",
             title: "Second Case Study",
             author: "Taylor",
-            url: "https://second.example.com/calc",
             publisher: "Second Blog",
+            url: "https://second.example.com/calc",
             evidence_level: "L3",
+            origin: "first_party_internal",
             published_at: "2026-11-15",
             verified_at: "2026-12-12",
-            data_support: {
-              type: "quantitative",
-              origin: "first_party_internal",
-              summary: "First-party conversion rate measured over 60 days.",
-            },
-            caveats: [],
-            source_skepticism: ["Self-reported."],
             excerpt: "Replicated 2.9% conversion from calculator pages.",
           },
         ],
-        append_mechanism: ["Confirmed across a second SaaS niche [R2]."],
+        append_why_it_works: ["Confirmed across a second SaaS niche [R2]."],
       },
       { action: "REINFORCE", changeReason: "Added second corroborating case study", todayIso: "2026-12-13T00:00:00Z" },
     );
@@ -420,8 +407,9 @@ describe("@quietwinners/core/playbook engine", () => {
 
     const mdDoc = serializePlaybookDocumentMarkdown(doc);
     assert.match(mdDoc, /^---\n/);
-    assert.match(mdDoc, /## How it works/);
-    assert.match(mdDoc, /## First test & kill criteria/);
+    assert.match(mdDoc, /## Why it works/);
+    assert.match(mdDoc, /## Before you try/);
+    assert.match(mdDoc, /## How to run it/);
     assert.match(mdDoc, /## Sources/);
 
     const renderedOnly = renderPlaybookMarkdown(doc.title, doc.summary, content);
@@ -442,7 +430,7 @@ describe("@quietwinners/core/playbook engine", () => {
           verified_at: "2025-01-01",
         },
       ],
-      site_verifications: [],
+      proof: [],
     });
     const report = auditPlaybooks(
       [
@@ -470,10 +458,10 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(report.active_count, 2);
     assert.deepEqual(report.stale_ids, ["local_pb_stale"]);
 
-    const projected = projectPlaybookContentFields(active, ["mechanism", "first_test"]);
-    assert.equal(projected.mechanism.length, 1);
-    assert.equal(projected.first_test.kill_criteria.length, 1);
-    assert.equal(projected.execution.steps.length, 0);
+    const projected = projectPlaybookContentFields(active, ["why_it_works", "first_test"]);
+    assert.equal(projected.why_it_works.length, 1);
+    assert.ok(projected.first_test.kill_criteria.length > 0);
+    assert.equal(projected.how_to.steps.length, 0);
     assert.equal(projected.sources.length, 0);
   });
 
@@ -520,14 +508,13 @@ describe("@quietwinners/core/playbook engine", () => {
     );
     assert.ok(cjkDup && cjkDup.existing_playbook_id === "local_pb_cjk-2");
 
-    // 3. YAML edge cases: @handle quoting, spaces in observed keys, [R1]...[R1] strings, block scalar # headings and blank lines.
+    // 3. YAML edge cases: @handle quoting, [R1]...[R1] strings, block scalar # headings and blank lines.
     const edgeContent = validActiveContent({
-      mechanism: ["[R1] Leading citation with trailing citation [R1]"],
+      why_it_works: ["[R1] Leading citation with trailing citation [R1]"],
       sources: [
         {
           ...validActiveContent().sources[0],
           author: "@indiebuilder",
-          observed: { captured_at: "2026-12-12", "monthly visits": 50000 },
         },
       ],
     });
@@ -540,8 +527,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(edgeYaml.includes('"@indiebuilder"'), "Leading @ must be quoted for YAML 1.2 safety");
     const parsedEdge = parsePlaybookYaml(edgeYaml);
     assert.equal(parsedEdge.content.sources[0].author, "@indiebuilder");
-    assert.equal(parsedEdge.content.sources[0].observed["monthly visits"], 50000);
-    assert.equal(parsedEdge.content.mechanism[0], "[R1] Leading citation with trailing citation [R1]");
+    assert.equal(parsedEdge.content.why_it_works[0], "[R1] Leading citation with trailing citation [R1]");
 
     const handYaml = [
       "title: Hand Block",
@@ -566,25 +552,20 @@ describe("@quietwinners/core/playbook engine", () => {
 
     // 5. Strict validator catches string-instead-of-array, bad data_sources, and dangling [R9] in secondary fields.
     const strictBad = validActiveContent({
-      sources: [
+      why_it_works: "not an array",
+      proof: [
         {
-          ...validActiveContent().sources[0],
-          source_skepticism: "not an array",
-        },
-      ],
-      site_verifications: [
-        {
-          ...validActiveContent().site_verifications[0],
+          ...validActiveContent().proof[0],
           data_sources: ["live_traffic_lookup", "made_up_source"],
-          note: "Mentions [R9] which does not exist.",
+          takeaway: "Mentions [R9] which does not exist.",
         },
       ],
     });
     const strictRes = validatePlaybookContent(strictBad, { title: "Strict Check" });
     assert.equal(strictRes.ok, false);
-    assert.ok(strictRes.issues.some((i) => i.code === "INVALID_TYPE" && i.path.includes("source_skepticism")));
+    assert.ok(strictRes.issues.some((i) => i.code === "INVALID_TYPE" && i.path.includes("why_it_works")));
     assert.ok(strictRes.issues.some((i) => i.code === "INVALID_ENUM" && i.path.includes("data_sources")));
-    assert.ok(strictRes.issues.some((i) => i.code === "DANGLING_REFERENCE" && i.path.includes("site_verifications")));
+    assert.ok(strictRes.issues.some((i) => i.code === "DANGLING_REFERENCE" && i.path.includes("proof")));
 
     // 6. set_superseded: null clears superseded tombstone and preserves non-default port in URL normalization.
     const sup = applyPlaybookEvolutionPatch(
@@ -657,13 +638,16 @@ describe("@quietwinners/core/playbook engine", () => {
       }).ok,
       false,
     );
-    const keySecretContent = validActiveContent();
-    keySecretContent.sources[0].observed = {
-      captured_at: "2026-12-12",
-      [fakeGhToken]: 100,
-    };
+    const keySecretContent = validActiveContent({
+      sources: [
+        {
+          ...validActiveContent().sources[0],
+          note: `Leaked key ${fakeGhToken}`,
+        },
+      ],
+    });
     assert.equal(
-      validatePlaybookContent(keySecretContent, { title: "Observed Key Secret" }).ok,
+      validatePlaybookContent(keySecretContent, { title: "Source Note Secret" }).ok,
       false,
     );
   });
@@ -671,21 +655,18 @@ describe("@quietwinners/core/playbook engine", () => {
   test("supports grouped inline citations [R1, R2] and safe surrogate-pair excerpt truncation", () => {
     const base = validActiveContent();
     const twoSources = validActiveContent({
-      mechanism: ["Combined insight from both sources [R1, R2]."],
-      execution: {
-        inputs: ["Input from first source [R1]."],
+      thesis: "Combined thesis from both sources [R1, R2].",
+      why_it_works: ["Combined insight from both sources [R1, R2]."],
+      watch_outs: [{ title: "Watch drift", detail: "Watch drift [R1, R2]." }],
+      how_to: {
+        prerequisites: "Input from first source [R1].",
         steps: [{ title: "Step 1", detail: "Action backed by both [R1, R2]." }],
-        checks: base.execution.checks,
-      },
-      reality_check: {
-        cost_and_effort: ["Low cost [R1]."],
-        prerequisites_and_tailwinds: ["Clean domain [R2]."],
-        pitfalls_and_bias: ["Watch drift [R1, R2]."],
+        checks: base.how_to.checks,
       },
       first_test: {
-        experiment: ["Run small test [R1]."],
-        pass_signal: ["3% conversion [R2]."],
-        kill_criteria: ["Stop after 30 days [R1]."],
+        experiment: "Run small test [R1].",
+        pass_signal: "3% conversion [R2].",
+        kill_criteria: "Stop after 30 days [R1].",
       },
       sources: [
         base.sources[0],
@@ -705,7 +686,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(truncated, `${"a".repeat(399)}\u{1F680}`);
 
     const danglingGrouped = validActiveContent({
-      mechanism: ["Cites missing ref [R1, R9]."],
+      why_it_works: ["Cites missing ref [R1, R9]."],
     });
     const badRes = validatePlaybookContent(danglingGrouped, { title: "Dangling Grouped Ref" });
     assert.equal(badRes.ok, false);
@@ -803,11 +784,10 @@ describe("@quietwinners/core/playbook engine", () => {
       summary: `Summary with${ps}paragraph sep`,
       tags: [`tag${ls}a`],
       content: validActiveContent({
-        mechanism: [`Mechanism with ${ls} and ${ps} [R1].`],
-        execution: {
-          inputs: ["Input one"],
+        why_it_works: [`Mechanism with ${ls} and ${ps} [R1].`],
+        how_to: {
+          prerequisites: "Input one",
           steps: [{ title: "Step 1", detail: `Detail line${ls}part two [R1].` }],
-          checks: [],
         },
         notes: `Copied from PDF${ls}next line${ps}next para`,
       }),
@@ -823,8 +803,8 @@ describe("@quietwinners/core/playbook engine", () => {
       assert.equal(reparsed.value.summary, docWithSeparators.summary);
       assert.equal(reparsed.value.content.notes, docWithSeparators.content.notes);
       assert.equal(
-        reparsed.value.content.execution.steps[0].detail,
-        docWithSeparators.content.execution.steps[0].detail,
+        reparsed.value.content.how_to.steps[0].detail,
+        docWithSeparators.content.how_to.steps[0].detail,
       );
     }
 
@@ -1061,8 +1041,8 @@ describe("@quietwinners/core/playbook engine", () => {
             title: "My Billing Test",
             url: null,
             evidence_level: "L3",
+            origin: "first_party_internal",
             published_at: null,
-            data_support: { type: "quantitative", origin: "first_party_internal", summary: "" },
           },
         ],
       },
@@ -1074,7 +1054,6 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(draftWithUncitedSrc.content.sources[0]?.publisher, "First-party notes");
     assert.equal(draftWithUncitedSrc.content.sources[0]?.locator, "First-party note");
     assert.equal(draftWithUncitedSrc.content.sources[0]?.verified_at, "2026-12-13");
-    assert.equal(draftWithUncitedSrc.content.sources[0]?.data_support.summary, "My Billing Test");
 
     const draftDanglingAndSecret = validatePlaybookContent(
       {
@@ -1090,7 +1069,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(draftDanglingAndSecret.issues.some((i) => i.code === "SECRET_DETECTED"));
 
     // ---- Tier 2: private + active (personal execution card) ----
-    // No-case pure methodology (empty site_verifications) with auto-filled first-party source and warning-level ORPHAN_SOURCE.
+    // No-case pure methodology (empty proof) with auto-filled first-party source and warning-level ORPHAN_SOURCE.
     const privateActiveFirstParty = {
       entry_kind: "tactic",
       knowledge_status: "active",
@@ -1098,26 +1077,37 @@ describe("@quietwinners/core/playbook engine", () => {
       primary_phase: "build_ship",
       secondary_phases: [],
       categories: ["ops_compliance"],
-      mechanism: ["Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [R1]."],
-      execution: {
-        inputs: ["Moderation endpoint and webhook policy thresholds."],
+      thesis:
+        "Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [R1].",
+      at_a_glance: {
+        cost: "Half a day",
+        time_to_signal: "Immediate",
+        best_for: "Generative or UGC apps accepting cards",
+        skip_if: "Static content sites with zero UGC",
+      },
+      why_it_works: [
+        "Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [R1].",
+      ],
+      proof: [],
+      watch_outs: [
+        {
+          title: "Single-side checks leave gaps",
+          detail: "Output-only checks miss prompt injection; input-only checks miss benign prompts generating unsafe outputs.",
+        },
+      ],
+      first_test: {
+        experiment: "Run red-team prompt suite against staging endpoint before enabling checkout.",
+        pass_signal: "100% of disallowed test prompts blocked with under 200ms added latency.",
+        kill_criteria: "Pause payment rollout until false-negative rate on disallowed test suite hits 0%.",
+      },
+      how_to: {
+        prerequisites: "Moderation endpoint and webhook policy thresholds.",
         steps: [
           {
             title: "Screen user prompt and generated output",
             detail: "Reject disallowed prompts before generation and scan outputs before storage or delivery [R1].",
           },
         ],
-        checks: [],
-      },
-      reality_check: {
-        cost_and_effort: ["Half a day to wire synchronous moderation middleware."],
-        prerequisites_and_tailwinds: ["Applies to any generative or UGC product accepting card payments."],
-        pitfalls_and_bias: ["Output-only checks miss prompt injection; input-only checks miss benign prompts generating unsafe outputs."],
-      },
-      first_test: {
-        experiment: ["Run red-team prompt suite against staging endpoint before enabling checkout."],
-        pass_signal: ["100% of disallowed test prompts blocked with under 200ms added latency."],
-        kill_criteria: ["Pause payment rollout until false-negative rate on disallowed test suite hits 0%."],
       },
       sources: [
         {
@@ -1125,20 +1115,18 @@ describe("@quietwinners/core/playbook engine", () => {
           title: "Launch Guardrail Log",
           url: null,
           evidence_level: "L3",
+          origin: "first_party_internal",
           published_at: null,
-          data_support: { type: "qualitative_only", origin: "first_party_internal", summary: "" },
         },
         {
           ref: "R2",
           title: "Synthesis Note",
           url: null,
           evidence_level: "L5",
+          origin: "synthesis",
           published_at: null,
-          data_support: { type: "qualitative_only", origin: "synthesis", summary: "ok" },
         },
       ],
-      site_verifications: [],
-      claims_checked: [],
       conflicts: [],
       related: [],
     };
@@ -1153,7 +1141,6 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(tier2Res.content.sources[0]?.locator, "First-party note");
     assert.equal(tier2Res.content.sources[1]?.publisher, "Personal synthesis");
     assert.equal(tier2Res.content.sources[1]?.locator, "Personal synthesis note");
-    assert.equal(tier2Res.content.sources[1]?.data_support.summary, "Synthesis Note");
     assert.equal(tier2Res.content.history.length, 1);
 
     // Non-string source scalars must still be rejected rather than silently auto-filled.
@@ -1167,9 +1154,10 @@ describe("@quietwinners/core/playbook engine", () => {
             author: 123,
             url: null,
             evidence_level: "L3",
+            origin: "first_party_internal",
             published_at: null,
             verified_at: 20261213,
-            data_support: { type: "qualitative_only", origin: "first_party_internal", summary: 42 },
+            note: 42,
           },
         ],
       },
@@ -1178,9 +1166,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(tier2BadScalar.ok, false);
     assert.ok(tier2BadScalar.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.sources[0].author"));
     assert.ok(tier2BadScalar.issues.some((i) => i.code === "INVALID_DATE" && i.path === "content.sources[0].verified_at"));
-    assert.ok(
-      tier2BadScalar.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.sources[0].data_support.summary"),
-    );
+    assert.ok(tier2BadScalar.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.sources[0].note"));
     assert.ok(
       tier2Res.quality_report.warnings.some((w) => w.code === "ORPHAN_SOURCE" && w.path === "content.sources[1]"),
       "Tier 2 must downgrade ORPHAN_SOURCE to warning",
@@ -1190,9 +1176,12 @@ describe("@quietwinners/core/playbook engine", () => {
     const tier2NoSources = validatePlaybookContent(
       {
         ...privateActiveFirstParty,
-        mechanism: ["Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [Inference]."],
-        execution: {
-          ...privateActiveFirstParty.execution,
+        thesis: "Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [Inference].",
+        why_it_works: [
+          "Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [Inference].",
+        ],
+        how_to: {
+          ...privateActiveFirstParty.how_to,
           steps: [
             {
               title: "Screen user prompt and generated output",
@@ -1278,13 +1267,26 @@ describe("@quietwinners/core/playbook engine", () => {
     const cjkUiLabel = "\u3010\u52a0\u5165\u6536\u85cf\u3011";
 
     const content = validActiveContent({
-      mechanism: [
+      thesis: `Thesis claim ${cjkInfBracket}`,
+      why_it_works: [
         `Mechanism one ${cjkInfBracket}`,
         `Mechanism two ${cjkInfBook}`,
         `Mechanism three ${cjkInfTortoise}`,
       ],
-      execution: {
-        inputs: [`Button labeled ${cjkUiLabel} [R1]`],
+      watch_outs: [
+        { title: "Traffic baseline", detail: `Requires baseline traffic ${cjkUnvBracket} ${cjkInfBracket}` },
+        {
+          title: "Unverified lift",
+          detail: `Unverified lift claim ${cjkUnvBook} ${cjkInfBracket} ${cjkUnknownTag} and [Inferred] and [r1]`,
+        },
+      ],
+      first_test: {
+        experiment: `Run 14-day test ${cjkInfBracket}`,
+        pass_signal: `CTR >= 2% ${cjkInfBracket}`,
+        kill_criteria: `Stop if CTR < 0.5% ${cjkInfBracket}`,
+      },
+      how_to: {
+        prerequisites: `Button labeled ${cjkUiLabel} [R1]`,
         steps: [
           {
             title: "Embed snippet safely",
@@ -1295,23 +1297,9 @@ describe("@quietwinners/core/playbook engine", () => {
         checks: [
           {
             what: "Widget renders quickly",
-            how_to_check: ["Load page in incognito"],
-            pass_criteria: ["Renders in < 15s"],
+            verify: "Load page in incognito and verify it renders in < 15s",
           },
         ],
-      },
-      reality_check: {
-        cost_and_effort: [`Takes 2 days ${cjkInfBracket}`],
-        prerequisites_and_tailwinds: [`Requires baseline traffic ${cjkUnvBracket} ${cjkInfBracket}`],
-        pitfalls_and_bias: [
-          `Unverified lift claim ${cjkUnvBook} ${cjkInfBracket}`,
-          `Suspicious tag ${cjkUnknownTag} and [Inferred] and [r1]`,
-        ],
-      },
-      first_test: {
-        experiment: [`Run 14-day test ${cjkInfBracket}`],
-        pass_signal: [`CTR >= 2% ${cjkInfBracket}`],
-        kill_criteria: [`Stop if CTR < 0.5% ${cjkInfBracket}`],
       },
       notes: 'Outside <img src=x onerror=alert(1)>\n```html\n<div data-raw>keep inside fence</div>\n```',
     });
@@ -1329,7 +1317,7 @@ describe("@quietwinners/core/playbook engine", () => {
 
     const unknownWarnings = res.quality_report.warnings.filter((w) => w.code === "UNKNOWN_ATTRIBUTION_TAG");
     assert.equal(unknownWarnings.length, 3, JSON.stringify(unknownWarnings));
-    assert.ok(unknownWarnings.every((w) => w.path === "content.reality_check.pitfalls_and_bias[1]"));
+    assert.ok(unknownWarnings.every((w) => w.path === "content.watch_outs[1].detail"));
 
     // Markdown rendering escapes bare HTML openings while preserving backtick spans, fences, comparisons, and autolinks.
     const md = renderPlaybookMarkdown("HTML <script>alert(1)</script> Tactic", "Summary <b>bold</b>", res.content);
@@ -1380,15 +1368,20 @@ describe("@quietwinners/core/playbook engine", () => {
         validActiveContent().sources[0],
         { ...validActiveContent().sources[0], ref: "R2", title: "Second Source", url: "https://example.com/guide-2" },
       ],
-      reality_check: {
-        cost_and_effort: ["Valid group [R1, R2] with arr[r1], `[inferred]`, and [assumption](https://example.com)."],
-        prerequisites_and_tailwinds: [
-          "\u8fd9\u662f\u63a8\u6d4b[inferred]\u3002 \u53c2\u89c1[r1]\u3002 \uff08[assumption]\uff09 [R1][assumed]",
-        ],
-        pitfalls_and_bias: [
-          "Mixed [R1, r2] and timed [r1 04:15] plus unmatched \u3014prefix \u3014\u63a8\u65ad\u3015",
-        ],
-      },
+      watch_outs: [
+        {
+          title: "Clean citations",
+          detail: "Valid group [R1, R2] with arr[r1], `[inferred]`, and [assumption](https://example.com).",
+        },
+        {
+          title: "Adjacent tags",
+          detail: "\u8fd9\u662f\u63a8\u6d4b[inferred]\u3002 \u53c2\u89c1[r1]\u3002 \uff08[assumption]\uff09 [R1][assumed]",
+        },
+        {
+          title: "Mixed case refs",
+          detail: "Mixed [R1, r2] and timed [r1 04:15] plus unmatched \u3014prefix \u3014\u63a8\u65ad\u3015",
+        },
+      ],
     });
     const edgeRes = validatePlaybookContent(edgeContent, {
       title: "Attribution Edge Check",
@@ -1398,7 +1391,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(edgeRes.ok, true, JSON.stringify(edgeRes.issues));
     const unknownWarnings = edgeRes.quality_report.warnings.filter((w) => w.code === "UNKNOWN_ATTRIBUTION_TAG");
     assert.equal(
-      unknownWarnings.some((w) => w.path === "content.reality_check.cost_and_effort[0]"),
+      unknownWarnings.some((w) => w.path === "content.watch_outs[0].detail"),
       false,
       JSON.stringify(unknownWarnings),
     );
@@ -1418,43 +1411,46 @@ describe("@quietwinners/core/playbook engine", () => {
     const replaced = applyPlaybookEvolutionPatch(
       base,
       {
-        set_mechanism: ["Updated causal lever grounded in official docs [R1]."],
-        set_inputs: ["Verified domain ownership [R1]"],
+        set_thesis: "Updated thesis grounded in official docs [R1].",
+        set_at_a_glance: {
+          cost: "Half-day build",
+          time_to_signal: "2 weeks",
+          best_for: "Sites with returning traffic",
+          skip_if: "Zero baseline traffic",
+        },
+        set_why_it_works: ["Updated causal lever grounded in official docs [R1]."],
+        set_proof: [],
+        set_watch_outs: [
+          { title: "Eligibility required", detail: "Site must already appear in the target index [R1]." },
+        ],
+        set_first_test: {
+          experiment: "Deploy on top 5 posts for 14 days [R1]",
+          pass_signal: "Measurable repeat-reader clicks [R1]",
+          kill_criteria: "Zero clicks after 14 days [R1]",
+        },
+        set_prerequisites: "Verified domain ownership [R1]",
         set_steps: [
           { title: "Step 1 fixed", detail: "Wrap `<div data-btn></div>` in backticks [R1]." },
           { title: "Step 2 verified", detail: "Confirm rendering in incognito [R1]." },
         ],
-        set_checks: [
-          {
-            what: "Snippet renders cleanly",
-            how_to_check: ["Inspect rendered output"],
-            pass_criteria: ["Code snippet stays visible"],
-          },
+        set_examples: [
+          { kind: "snippet", label: "Embed snippet", text: "<div data-btn></div>", style: "code" },
         ],
-        set_cost_and_effort: ["Half-day engineering task [R1]"],
-        set_prerequisites_and_tailwinds: ["Existing returning audience [R1]"],
-        set_pitfalls_and_bias: ["Unverified lift numbers [R1]"],
-        set_experiment: ["Deploy on top 5 posts for 14 days [R1]"],
-        set_pass_signal: ["Measurable repeat-reader clicks [R1]"],
-        set_kill_criteria: ["Zero clicks after 14 days [R1]"],
-        set_site_verifications: [],
-        set_claims_checked: [
-          {
-            statement: "Built-in snippet requires zero prerequisites",
-            verdict: "contradicted",
-            evidence_summary: ["Site must first appear in the directory [R1]"],
-            counter_evidence: ["Author post omitted eligibility prerequisite [R1]"],
-          },
+        set_checks: [
+          { what: "Snippet renders cleanly", verify: "Inspect rendered output and confirm code snippet stays visible" },
+        ],
+        append_my_runs: [
+          { date: "2026-12-14", project: "example.com", outcome: "positive", summary: "Saw 4% repeat CTR in week 1." },
         ],
       },
-      { action: "REFINE", changeReason: "Rewrite steps and claims in place", todayIso: "2026-12-14T00:00:00Z" },
+      { action: "REFINE", changeReason: "Rewrite steps and examples in place", todayIso: "2026-12-14T00:00:00Z" },
     );
     assert.equal(replaced.ok, true, JSON.stringify(replaced));
-    assert.deepEqual(replaced.content.mechanism, ["Updated causal lever grounded in official docs [R1]."]);
-    assert.equal(replaced.content.execution.steps.length, 2);
-    assert.equal(replaced.content.execution.steps[0].title, "Step 1 fixed");
-    assert.equal(replaced.content.site_verifications.length, 0);
-    assert.equal(replaced.content.claims_checked.length, 1);
+    assert.deepEqual(replaced.content.why_it_works, ["Updated causal lever grounded in official docs [R1]."]);
+    assert.equal(replaced.content.how_to.steps.length, 2);
+    assert.equal(replaced.content.how_to.steps[0].title, "Step 1 fixed");
+    assert.equal(replaced.content.proof.length, 0);
+    assert.equal(replaced.content.my_runs?.length, 1);
     // Sources and prior history entries are strictly preserved and the new REFINE entry is appended.
     assert.equal(replaced.content.sources.length, base.sources.length);
     assert.equal(replaced.content.history.length, base.history.length + 1);
@@ -1493,8 +1489,7 @@ describe("@quietwinners/core/playbook engine", () => {
     const badTypes = applyPlaybookEvolutionPatch(
       base,
       {
-        set_mechanism: "bare string",
-        set_inputs: ["ok", 42],
+        set_why_it_works: "bare string",
         set_steps: [null],
         append_sources: [null, {}],
         append_related: [null, {}],
@@ -1505,8 +1500,7 @@ describe("@quietwinners/core/playbook engine", () => {
       { action: "REFINE", changeReason: "Bad runtime types", todayIso: "2026-12-14T00:00:00Z" },
     );
     assert.equal(badTypes.ok, false);
-    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_mechanism"));
-    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_inputs[1]"));
+    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_why_it_works"));
     assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_steps[0]"));
     assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.append_sources[0]"));
     assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.append_related[0]"));

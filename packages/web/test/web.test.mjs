@@ -435,7 +435,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       assert.ok(playbooksListHtml.includes("local_pb_annual-toggle"));
       assert.ok(playbooksListHtml.includes("local_pb_free-tools"));
 
-      // Detail mode with 5-block PlaybookCardView and one-click YAML/MD export buttons
+      // Detail mode with editorial v2 PlaybookCardView and one-click YAML/MD export buttons
       const structuredContent = {
         entry_kind: "tactic",
         knowledge_status: "active",
@@ -443,27 +443,43 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         primary_phase: "acquisition",
         secondary_phases: ["retention_growth"],
         categories: ["programmatic_seo"],
-        mechanism: ["Focused tool pages capture non-branded search intent [R1]."],
-        execution: {
-          inputs: ["Top 20 format conversion pairs [R1]."],
+        thesis: "Focused single-purpose browser tool pages capture non-branded search intent without paid spend [R1].",
+        at_a_glance: {
+          cost: "1-2 weeks build",
+          time_to_signal: "14-28 days",
+          best_for: "Zero-upload client-side utilities",
+          skip_if: "Each page needs manual writing",
+        },
+        why_it_works: ["Focused tool pages capture non-branded search intent [R1]."],
+        proof: [
+          {
+            subject: "fasttool.example",
+            host: "fasttool.example",
+            outcome: "positive",
+            metric: "78% organic visits",
+            takeaway: "Utility routes drove 78% of organic visits [R1].",
+          },
+        ],
+        watch_outs: [
+          {
+            title: "Thin copies fail to rank",
+            detail: "Duplicate routes without distinct utility lose rankings quickly [R1].",
+          },
+        ],
+        first_test: {
+          experiment: "Ship 5 converters and measure completions over 14 days [R1].",
+          pass_signal: "200 impressions and 10% completion rate.",
+          kill_criteria: "Under 20 impressions after 28 days.",
+        },
+        how_to: {
+          prerequisites: "Top 20 format conversion pairs [R1].",
           steps: [{ title: "Ship MVP routes", detail: "Publish 5 client-side converters [R1]." }],
           checks: [
             {
               what: "Indexation check",
-              how_to_check: ["Inspect coverage in Search Console."],
-              pass_criteria: ["4 of 5 routes indexed within 14 days."],
+              verify: "Inspect coverage in Search Console; 4 of 5 routes indexed within 14 days.",
             },
           ],
-        },
-        reality_check: {
-          cost_and_effort: ["1 to 2 weeks build time [R1]."],
-          prerequisites_and_tailwinds: ["Zero-upload client processing keeps hosting low [R1]."],
-          pitfalls_and_bias: ["Thin copies without unique utility fail to rank [R1]."],
-        },
-        first_test: {
-          experiment: ["Ship 5 converters and measure completions over 14 days [R1]."],
-          pass_signal: ["200 impressions and 10% completion rate."],
-          kill_criteria: ["Under 20 impressions after 28 days."],
         },
         sources: [
           {
@@ -473,20 +489,13 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
             url: "https://notes.example/tools",
             publisher: "Field Archive",
             evidence_level: "L3",
+            origin: "observed_external",
             published_at: "2026-11-01",
             verified_at: "2026-12-01",
-            data_support: {
-              type: "quantitative",
-              origin: "observed_external",
-              summary: "Observed tool conversion traffic.",
-            },
-            caveats: ["Sample of one domain."],
-            source_skepticism: ["Established domain authority."],
             excerpt: "Utility routes drove 78% of organic visits.",
+            note: "Established domain authority.",
           },
         ],
-        site_verifications: [],
-        claims_checked: [],
         conflicts: [],
         related: [],
         history: [{ at: "2026-12-01", action: "NEW", summary: "Initial distillation." }],
@@ -509,8 +518,10 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         }),
       );
 
-      assert.ok(playbookDetailHtml.includes('data-block="1"'));
-      assert.ok(playbookDetailHtml.includes('data-block="5"'));
+      assert.ok(playbookDetailHtml.includes('data-section-kind="why"'));
+      assert.ok(playbookDetailHtml.includes('data-section-kind="watch-outs"'));
+      assert.ok(playbookDetailHtml.includes('data-section-kind="how-to"'));
+      assert.ok(playbookDetailHtml.includes('data-section-kind="sources"'));
       assert.ok(playbookDetailHtml.includes('href="/api/playbooks/free-tools/export?format=yaml"'));
       assert.ok(playbookDetailHtml.includes('href="/api/playbooks/free-tools/export?format=md"'));
       assert.ok(playbookDetailHtml.includes("Export .yaml"));

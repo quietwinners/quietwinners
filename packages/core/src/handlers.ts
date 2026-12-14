@@ -1983,7 +1983,7 @@ function formatPrivatePlaybookDetail(
 }
 
 function safeEntryKind(raw: unknown): PlaybookEntryKind {
-  return raw === "case_study" || raw === "claim_check" || raw === "tactic" ? raw : "tactic";
+  return raw === "claim_check" || raw === "tactic" ? raw : "tactic";
 }
 
 function safeKnowledgeStatus(raw: unknown): PlaybookKnowledgeStatus {

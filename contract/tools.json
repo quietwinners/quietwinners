@@ -1,6 +1,6 @@
 {
-  "interface_version": "1.9.0",
-  "registry_version": "1.9.0",
+  "interface_version": "2.0.0",
+  "registry_version": "2.0.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -7661,7 +7661,6 @@
                     "type": "string",
                     "enum": [
                       "tactic",
-                      "case_study",
                       "claim_check"
                     ]
                   },
@@ -7872,7 +7871,6 @@
                     "type": "string",
                     "enum": [
                       "tactic",
-                      "case_study",
                       "claim_check"
                     ]
                   },
@@ -8190,7 +8188,7 @@
       "definition": {
         "name": "get_playbook",
         "title": "Read a growth playbook",
-        "description": "Read the full Quiet Winners growth playbook for a given `playbook_id`, including its structured 5-block content (mechanism, execution and checks, reality check, first test and kill criteria, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.\n\nUse this tool after shortlisting one or two candidates with `search_playbooks`. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.\n\nHosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads a matching Markdown or YAML file from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.",
+        "description": "Read the full Quiet Winners growth playbook for a given `playbook_id`, including its structured editorial content (thesis, at-a-glance facts, why it works, proof, watch-outs, first test, how-to guide, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.\n\nUse this tool after shortlisting one or two candidates with `search_playbooks`. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.\n\nHosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads a matching Markdown or YAML file from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8325,7 +8323,7 @@
               "default": false
             },
             "fields": {
-              "description": "Optional list of top-level `content` section names (such as `mechanism`, `execution`, `reality_check`, `first_test`, or `sources`) to keep while trimming unselected sections to save tokens.",
+              "description": "Optional list of top-level `content` section names (such as `thesis`, `why_it_works`, `proof`, `watch_outs`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.",
               "type": "array",
               "maxItems": 20,
               "items": {
@@ -8449,7 +8447,6 @@
                       "type": "string",
                       "enum": [
                         "tactic",
-                        "case_study",
                         "claim_check"
                       ]
                     },
@@ -8529,21 +8526,38 @@
                         ]
                       }
                     },
-                    "mechanism": {
+                    "thesis": {
+                      "type": "string"
+                    },
+                    "at_a_glance": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "why_it_works": {
                       "type": "array",
                       "items": {
                         "type": "string"
                       }
                     },
-                    "execution": {
-                      "type": "object",
-                      "additionalProperties": true
+                    "proof": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
                     },
-                    "reality_check": {
-                      "type": "object",
-                      "additionalProperties": true
+                    "watch_outs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
                     },
                     "first_test": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "how_to": {
                       "type": "object",
                       "additionalProperties": true
                     },
@@ -8554,21 +8568,14 @@
                         "additionalProperties": true
                       }
                     },
-                    "site_verifications": {
+                    "my_runs": {
                       "type": "array",
                       "items": {
                         "type": "object",
                         "additionalProperties": true
                       }
                     },
-                    "claims_checked": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
-                      }
-                    },
-                    "detection": {
+                    "claim_verdict": {
                       "type": "object",
                       "additionalProperties": true
                     },
@@ -8981,7 +8988,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private growth playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `phase`, `category`, `tags`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or site verifications — or `updated_at` when none — is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.",
+        "description": "List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `phase`, `category`, `tags`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof — or `updated_at` when none — is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -9076,7 +9083,7 @@
               "default": false
             },
             "fields": {
-              "description": "Optional list of `content` section names (such as `mechanism`, `execution`, `reality_check`, `first_test`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.",
+              "description": "Optional list of `content` section names (such as `thesis`, `why_it_works`, `proof`, `watch_outs`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.",
               "type": "array",
               "maxItems": 20,
               "items": {
@@ -9145,7 +9152,6 @@
                     "type": "string",
                     "enum": [
                       "tactic",
-                      "case_study",
                       "claim_check"
                     ]
                   },
@@ -9378,7 +9384,6 @@
                       "type": "string",
                       "enum": [
                         "tactic",
-                        "case_study",
                         "claim_check"
                       ]
                     },
@@ -9541,7 +9546,6 @@
                           "type": "string",
                           "enum": [
                             "tactic",
-                            "case_study",
                             "claim_check"
                           ]
                         },
@@ -9621,21 +9625,38 @@
                             ]
                           }
                         },
-                        "mechanism": {
+                        "thesis": {
+                          "type": "string"
+                        },
+                        "at_a_glance": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "why_it_works": {
                           "type": "array",
                           "items": {
                             "type": "string"
                           }
                         },
-                        "execution": {
-                          "type": "object",
-                          "additionalProperties": true
+                        "proof": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
                         },
-                        "reality_check": {
-                          "type": "object",
-                          "additionalProperties": true
+                        "watch_outs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
                         },
                         "first_test": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "how_to": {
                           "type": "object",
                           "additionalProperties": true
                         },
@@ -9646,21 +9667,14 @@
                             "additionalProperties": true
                           }
                         },
-                        "site_verifications": {
+                        "my_runs": {
                           "type": "array",
                           "items": {
                             "type": "object",
                             "additionalProperties": true
                           }
                         },
-                        "claims_checked": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
-                        },
-                        "detection": {
+                        "claim_verdict": {
                           "type": "object",
                           "additionalProperties": true
                         },
@@ -9814,7 +9828,6 @@
                                 "type": "string",
                                 "enum": [
                                   "tactic",
-                                  "case_study",
                                   "claim_check"
                                 ]
                               },
@@ -9894,21 +9907,38 @@
                                   ]
                                 }
                               },
-                              "mechanism": {
+                              "thesis": {
+                                "type": "string"
+                              },
+                              "at_a_glance": {
+                                "type": "object",
+                                "additionalProperties": true
+                              },
+                              "why_it_works": {
                                 "type": "array",
                                 "items": {
                                   "type": "string"
                                 }
                               },
-                              "execution": {
-                                "type": "object",
-                                "additionalProperties": true
+                              "proof": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
                               },
-                              "reality_check": {
-                                "type": "object",
-                                "additionalProperties": true
+                              "watch_outs": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
                               },
                               "first_test": {
+                                "type": "object",
+                                "additionalProperties": true
+                              },
+                              "how_to": {
                                 "type": "object",
                                 "additionalProperties": true
                               },
@@ -9919,21 +9949,14 @@
                                   "additionalProperties": true
                                 }
                               },
-                              "site_verifications": {
+                              "my_runs": {
                                 "type": "array",
                                 "items": {
                                   "type": "object",
                                   "additionalProperties": true
                                 }
                               },
-                              "claims_checked": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": true
-                                }
-                              },
-                              "detection": {
+                              "claim_verdict": {
                                 "type": "object",
                                 "additionalProperties": true
                               },
@@ -10557,15 +10580,14 @@
               "additionalProperties": false
             },
             "content": {
-              "description": "Structured 5-block playbook body (up to 32 KB serialized JSON) with lifecycle phase and category classification, execution steps, reality check, first test, and cited sources. Required for `create`; optional customization override for `fork`.",
+              "description": "Structured editorial playbook body (up to 32 KB serialized JSON) with lifecycle phase and category classification, thesis, at-a-glance facts, why it works, proof, watch-outs, first test, execution guide, and cited sources. Required for `create`; optional customization override for `fork`.",
               "type": "object",
               "properties": {
                 "entry_kind": {
-                  "description": "Required entry type: `tactic` (default for atomic, product-agnostic levers), `claim_check` (strictly for reusable market- or platform-wide myths, never single-product audits), or `case_study` (legacy; prefer folding site findings into a `tactic` via `site_verifications` and `claims_checked`).",
+                  "description": "Required entry type: `tactic` (default for atomic, product-agnostic levers) or `claim_check` (strictly for reusable market- or platform-wide myths, never single-product audits).",
                   "type": "string",
                   "enum": [
                     "tactic",
-                    "case_study",
                     "claim_check"
                   ]
                 },
@@ -10650,23 +10672,166 @@
                     ]
                   }
                 },
-                "mechanism": {
-                  "description": "Core statements explaining why the tactic works, with inline [R#] source citations or [Inference] tags.",
+                "thesis": {
+                  "description": "Candid 1 to 2 sentence editorial thesis explaining the real lever and who should skip it; required for `active` and `contested` playbooks.",
+                  "type": "string"
+                },
+                "at_a_glance": {
+                  "description": "Four ultra-short scan phrases (`cost`, `time_to_signal`, `best_for`, `skip_if`) rendered directly under the thesis; required for active tactics.",
+                  "type": "object",
+                  "properties": {
+                    "cost": {
+                      "description": "Short cash and time cost phrase (for example 0 USD + 1 afternoon).",
+                      "type": "string"
+                    },
+                    "time_to_signal": {
+                      "description": "Short calendar horizon to first meaningful signal (for example 2 to 4 weeks).",
+                      "type": "string"
+                    },
+                    "best_for": {
+                      "description": "Short phrase naming the product or founder profile this tactic fits best.",
+                      "type": "string"
+                    },
+                    "skip_if": {
+                      "description": "Short phrase naming the main condition where a founder should skip this tactic.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "cost",
+                    "time_to_signal",
+                    "best_for",
+                    "skip_if"
+                  ],
+                  "additionalProperties": false
+                },
+                "why_it_works": {
+                  "description": "1 to 3 concise editorial paragraphs explaining why the tactic works, with inline [R#] citations or [Inference] tags.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
-                "execution": {
-                  "description": "Execution block holding required inputs (string list), ordered steps (title and detail), and objective verification checks (what, how_to_check, pass_criteria, on_fail).",
-                  "type": "object",
-                  "properties": {
-                    "inputs": {
-                      "description": "Concrete assets, data, tools, or permissions needed before step 1.",
-                      "type": "array",
-                      "items": {
+                "proof": {
+                  "description": "Optional real-world site or empirical evidence entries surfaced directly beneath `why_it_works`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "subject": {
+                        "description": "Site hostname, product name, or study label observed.",
+                        "type": "string"
+                      },
+                      "outcome": {
+                        "description": "Result polarity: `positive`, `mixed`, or `cautionary`.",
+                        "type": "string",
+                        "enum": [
+                          "positive",
+                          "mixed",
+                          "cautionary"
+                        ]
+                      },
+                      "metric": {
+                        "description": "Optional compact metric callout (for example +38% activation or 120k/mo organic).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "takeaway": {
+                        "description": "One-sentence factual takeaway explaining what happened and why it matters.",
+                        "type": "string"
+                      },
+                      "host": {
+                        "description": "Optional normalized website hostname to link to its site intelligence view.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "verified_at": {
+                        "description": "Optional YYYY-MM-DD date when this observation was verified.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "data_sources": {
+                        "description": "Optional Quiet Winners data sources used for verification (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).",
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "live_traffic_lookup",
+                            "graph_traffic",
+                            "leaderboard",
+                            "site_research",
+                            "official_report",
+                            "site_diffs",
+                            "public_playbook_stats"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "subject",
+                      "outcome",
+                      "takeaway"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "watch_outs": {
+                  "description": "Honest caveats, hidden prerequisites, source bias, and real-world risks read before execution; at least 1 required for active tactics.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "description": "Short scannable lead-in naming the caveat or failure mode.",
+                        "type": "string"
+                      },
+                      "detail": {
+                        "description": "Concise explanation of the caveat, bias, or real-world risk, with inline [R#] or [Inference] attribution.",
                         "type": "string"
                       }
+                    },
+                    "required": [
+                      "title",
+                      "detail"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "first_test": {
+                  "description": "Smallest practical validation test block holding crisp single strings for `experiment`, `pass_signal`, and `kill_criteria`.",
+                  "type": "object",
+                  "properties": {
+                    "experiment": {
+                      "description": "Smallest concrete test runnable in days or weeks to validate the lever.",
+                      "type": "string"
+                    },
+                    "pass_signal": {
+                      "description": "Observable metric threshold justifying scaling up the tactic.",
+                      "type": "string"
+                    },
+                    "kill_criteria": {
+                      "description": "Explicit stop-loss condition (time cap, spend cap, or metric floor) to drop the tactic early.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "how_to": {
+                  "description": "Execution block holding optional `prerequisites`, ordered `steps`, optional concrete tear-out `examples`, and optional collapsible `checks`.",
+                  "type": "object",
+                  "properties": {
+                    "prerequisites": {
+                      "description": "Optional single-line summary of assets, tools, or permissions needed before step 1.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "steps": {
                       "description": "Ordered execution steps specific enough for a builder or coding agent to run.",
@@ -10690,42 +10855,90 @@
                         "additionalProperties": false
                       }
                     },
+                    "examples": {
+                      "description": "Optional tear-out examples (`compare` bad-vs-good contrasts or copyable `snippet` templates) that make execution concrete.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "description": "Example format: `compare` (requires `bad` and `good`) or `snippet` (requires `text`).",
+                            "type": "string",
+                            "enum": [
+                              "compare",
+                              "snippet"
+                            ]
+                          },
+                          "label": {
+                            "description": "Short heading describing what the example shows.",
+                            "type": "string"
+                          },
+                          "bad": {
+                            "description": "Weak or common-mistake version to contrast against (for `compare` examples).",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "good": {
+                            "description": "Strong version showing the tactic done well (for `compare` examples).",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "why": {
+                            "description": "Optional one-line note explaining why the strong version outperforms the weak one (for `compare` examples).",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "text": {
+                            "description": "Copyable template, prompt, script, or copy snippet (for `snippet` examples).",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "style": {
+                            "description": "Optional rendering style for `snippet` examples: `prose` or `code`.",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "prose",
+                              "code",
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
                     "checks": {
-                      "description": "Objective verification checks confirming the tactic was implemented as intended.",
+                      "description": "Optional compact pre-launch verification checks (collapsed by default on page, exported cleanly to coding agents).",
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
                           "what": {
-                            "description": "Behavior, output, or invariant being verified.",
+                            "description": "Behavior, output, or invariant to verify before shipping.",
                             "type": "string"
                           },
-                          "how_to_check": {
-                            "description": "Ordered steps or commands to run the verification check.",
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "pass_criteria": {
-                            "description": "Observable pass conditions proving the check succeeded.",
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          "on_fail": {
-                            "description": "Optional remediation steps to take when the check fails.",
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
+                          "verify": {
+                            "description": "Concrete command, observation, or pass criterion confirming the check passed.",
+                            "type": "string"
                           }
                         },
                         "required": [
                           "what",
-                          "how_to_check",
-                          "pass_criteria"
+                          "verify"
                         ],
                         "additionalProperties": false
                       }
@@ -10733,64 +10946,8 @@
                   },
                   "additionalProperties": false
                 },
-                "reality_check": {
-                  "description": "Reality check block holding cost_and_effort, prerequisites_and_tailwinds, and pitfalls_and_bias (all three required for active tactics).",
-                  "type": "object",
-                  "properties": {
-                    "cost_and_effort": {
-                      "description": "Expected cash spend, calendar time to signal, and ongoing maintenance effort.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "prerequisites_and_tailwinds": {
-                      "description": "Hard prerequisites plus unstated starting assets or tailwinds from the source.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "pitfalls_and_bias": {
-                      "description": "Failure modes, policy risks, attribution pollution, source bias, and product-specific evidence boundaries.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "first_test": {
-                  "description": "Smallest practical validation block holding experiment, pass_signal, and explicit kill_criteria.",
-                  "type": "object",
-                  "properties": {
-                    "experiment": {
-                      "description": "Smallest concrete test runnable in days or weeks to validate the lever.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "pass_signal": {
-                      "description": "Observable metric threshold justifying scaling up the tactic.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "kill_criteria": {
-                      "description": "Explicit stop-loss conditions (time cap, spend cap, or metric floor) to drop the tactic early.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "additionalProperties": false
-                },
                 "sources": {
-                  "description": "Grounded source records (ref like R1, title, author, url or null with locator, publisher, evidence_level, published_at with date_note when null or month-only, verified_at, data_support, caveats, source_skepticism, and original-language excerpt). Every [R#] cited must exist; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.",
+                  "description": "Grounded source records (`ref`, `title`, `author`, `publisher`, `url` or null with `locator`, `evidence_level`, `origin`, `published_at` with `date_note` when null or month-only, `verified_at`, optional `excerpt`, optional `note`). Every [R#] cited must exist; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -10810,6 +10967,13 @@
                           "null"
                         ]
                       },
+                      "publisher": {
+                        "description": "Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "url": {
                         "description": "Public http(s) URL of the source, or null when offline or internal (requires `locator`).",
                         "type": [
@@ -10824,13 +10988,6 @@
                           "null"
                         ]
                       },
-                      "publisher": {
-                        "description": "Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
                       "evidence_level": {
                         "description": "Evidence grade (`L1` through `L5`) of this specific source.",
                         "type": "string",
@@ -10840,6 +10997,18 @@
                           "L3",
                           "L4",
                           "L5"
+                        ]
+                      },
+                      "origin": {
+                        "description": "Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`. Must match `evidence_level` for `L1` and `L3`.",
+                        "type": "string",
+                        "enum": [
+                          "official_doc",
+                          "controlled_test",
+                          "first_party_internal",
+                          "observed_external",
+                          "author_claim",
+                          "synthesis"
                         ]
                       },
                       "published_at": {
@@ -10863,82 +11032,15 @@
                           "null"
                         ]
                       },
-                      "data_support": {
-                        "description": "Structured classification of what evidence backs this source (`type`, `origin`, and `summary`).",
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "description": "Kind of evidence provided: `quantitative`, `qualitative_only`, or `official_policy`.",
-                            "type": "string",
-                            "enum": [
-                              "quantitative",
-                              "qualitative_only",
-                              "official_policy"
-                            ]
-                          },
-                          "origin": {
-                            "description": "Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`. Must match `evidence_level` for `L1` and `L3`.",
-                            "type": "string",
-                            "enum": [
-                              "official_doc",
-                              "controlled_test",
-                              "first_party_internal",
-                              "observed_external",
-                              "author_claim",
-                              "synthesis"
-                            ]
-                          },
-                          "summary": {
-                            "description": "Concise description (at least 4 characters) of the supporting data or qualitative basis.",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "type",
-                          "origin"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "observed": {
-                        "description": "Optional snapshot of observed metrics captured from this source (`captured_at` plus scalar metric key-value pairs).",
-                        "type": "object",
-                        "properties": {
-                          "captured_at": {
-                            "description": "Exact YYYY-MM-DD date when the observed metrics were recorded.",
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "captured_at"
-                        ],
-                        "additionalProperties": {
-                          "type": [
-                            "string",
-                            "number",
-                            "boolean",
-                            "null"
-                          ]
-                        }
-                      },
-                      "caveats": {
-                        "description": "Optional list of methodological limits, missing denominators, or temporal drift notes for this source.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "source_skepticism": {
-                        "description": "Optional list of bias checks (survivorship bias, hidden tailwinds, attribution conflicts, or commercial interest).",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
                       "excerpt": {
                         "description": "Optional verbatim excerpt (up to 400 characters) preserved in the source's exact original language without translation.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "description": "Optional short caveat or bias note specific to this source.",
                         "type": [
                           "string",
                           "null"
@@ -10949,162 +11051,82 @@
                       "ref",
                       "title",
                       "evidence_level",
-                      "data_support"
+                      "origin"
                     ],
                     "additionalProperties": false
                   }
                 },
-                "site_verifications": {
-                  "description": "Optional list of cross-checks against real website traffic, leaderboard, site research, or diff observations (host, verified_at, data_sources, observed_summary, alignment, note).",
+                "my_runs": {
+                  "description": "Optional chronological log of your own real-world runs on this private playbook.",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "host": {
-                        "description": "Normalized website hostname checked (for example example.com).",
+                      "date": {
+                        "description": "Exact YYYY-MM-DD date when the run outcome was logged.",
                         "type": "string"
                       },
-                      "verified_at": {
-                        "description": "Exact YYYY-MM-DD date when the site observation was verified.",
-                        "type": "string"
-                      },
-                      "data_sources": {
-                        "description": "One or more Quiet Winners data sources used: `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`.",
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "enum": [
-                            "live_traffic_lookup",
-                            "graph_traffic",
-                            "leaderboard",
-                            "site_research",
-                            "official_report",
-                            "site_diffs",
-                            "public_playbook_stats"
-                          ]
-                        }
-                      },
-                      "observed_summary": {
-                        "description": "Factual summary of what was observed for this site.",
-                        "type": "string"
-                      },
-                      "alignment": {
-                        "description": "How the site observation aligns with the claimed tactic outcome: `supports`, `mixed`, `contradicts`, or `insufficient_data`.",
-                        "type": "string",
-                        "enum": [
-                          "supports",
-                          "mixed",
-                          "contradicts",
-                          "insufficient_data"
-                        ]
-                      },
-                      "note": {
-                        "description": "Optional nuance, estimation caveat, or additional context for this site check.",
+                      "project": {
+                        "description": "Optional project name or domain where the tactic was tested.",
                         "type": [
                           "string",
                           "null"
                         ]
-                      }
-                    },
-                    "required": [
-                      "host",
-                      "verified_at",
-                      "data_sources",
-                      "observed_summary",
-                      "alignment"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "claims_checked": {
-                  "description": "Optional list of author claims evaluated inline (statement, verdict, evidence_summary, counter_evidence).",
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "statement": {
-                        "description": "Specific claim being evaluated against evidence.",
-                        "type": "string"
                       },
-                      "verdict": {
-                        "description": "Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
+                      "outcome": {
+                        "description": "Run result polarity: `positive`, `mixed`, or `negative`.",
                         "type": "string",
                         "enum": [
-                          "supported",
-                          "partially_supported",
-                          "contradicted",
-                          "insufficient_evidence"
+                          "positive",
+                          "mixed",
+                          "negative"
                         ]
                       },
-                      "evidence_summary": {
-                        "description": "List of strings summarizing supporting evidence, with inline [R#] citations.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "counter_evidence": {
-                        "description": "List of strings summarizing contradicting evidence, caveats, or missing proof, with inline [R#] citations.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
+                      "summary": {
+                        "description": "Concise factual note of what was tried and what happened.",
+                        "type": "string"
                       }
                     },
                     "required": [
-                      "statement",
-                      "verdict"
+                      "date",
+                      "outcome",
+                      "summary"
                     ],
                     "additionalProperties": false
                   }
                 },
-                "detection": {
-                  "description": "Optional external detectability specification (observability, observability_reason, signals, false_positives, false_negatives).",
+                "claim_verdict": {
+                  "description": "Verdict record required for active `claim_check` playbooks holding `statement`, `verdict`, and `reasoning`.",
                   "type": "object",
                   "properties": {
-                    "observability": {
-                      "description": "External detectability rating: `high`, `medium`, or `low`.",
-                      "type": "string",
-                      "enum": [
-                        "high",
-                        "medium",
-                        "low"
-                      ]
-                    },
-                    "observability_reason": {
-                      "description": "Short explanation of why external signals are or are not observable.",
+                    "statement": {
+                      "description": "Specific reusable market or platform claim being evaluated.",
                       "type": "string"
                     },
-                    "signals": {
-                      "description": "Observable external signals indicating a site uses this tactic.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
+                    "verdict": {
+                      "description": "Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
+                      "type": "string",
+                      "enum": [
+                        "supported",
+                        "partially_supported",
+                        "contradicted",
+                        "insufficient_evidence"
+                      ]
                     },
-                    "false_positives": {
-                      "description": "Conditions that mimic the signal without the tactic being present.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "false_negatives": {
-                      "description": "Cases where a site uses the tactic without emitting the signal.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
+                    "reasoning": {
+                      "description": "Concise explanation of why the evidence supports or contradicts the claim, with inline [R#] citations.",
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "observability",
-                    "observability_reason"
+                    "statement",
+                    "verdict",
+                    "reasoning"
                   ],
                   "additionalProperties": false
                 },
                 "conflicts": {
-                  "description": "Required when `knowledge_status` is `contested`; list of entries juxtaposing side_a, side_b, and open_question.",
+                  "description": "Required when `knowledge_status` is `contested`; list of entries juxtaposing `side_a`, `side_b`, and `open_question`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11131,7 +11153,7 @@
                   }
                 },
                 "superseded": {
-                  "description": "Required when `knowledge_status` is `superseded`; retirement record holding at, by, and reason explaining why the tactic was retired.",
+                  "description": "Required when `knowledge_status` is `superseded`; retirement record holding `at`, `by`, and `reason` explaining why the tactic was retired.",
                   "type": "object",
                   "properties": {
                     "at": {
@@ -11157,7 +11179,7 @@
                   "additionalProperties": false
                 },
                 "related": {
-                  "description": "Optional links to related official or private playbooks (id and why).",
+                  "description": "Optional links to related official or private playbooks (`id` and `why`).",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11179,7 +11201,7 @@
                   }
                 },
                 "history": {
-                  "description": "Chronological evolution log (at, action, summary). Required for public publication; auto-filled with a NEW entry when omitted on private saves.",
+                  "description": "Chronological evolution log (`at`, `action`, `summary`). Required for public publication; auto-filled with a NEW entry when omitted on private saves.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11241,7 +11263,7 @@
               "maxLength": 500
             },
             "patch": {
-              "description": "Partial structured patch applied deterministically when `action` is `evolve`, either appending (for example `append_steps` or `append_mechanism`) or replacing individual blocks in place (for example `set_steps` or `set_mechanism`) without overwriting `sources` or `history` (never pass both a replacement key and an append key for the same field).",
+              "description": "Partial structured patch applied deterministically when `action` is `evolve`, either appending (for example `append_steps` or `append_why_it_works`) or replacing individual blocks in place (for example `set_steps` or `set_why_it_works`) without overwriting `sources` or `history` (never pass both a replacement key and an append key for the same field).",
               "type": "object",
               "properties": {
                 "knowledge_status": {
@@ -11325,36 +11347,269 @@
                     ]
                   }
                 },
-                "append_mechanism": {
-                  "description": "Additional mechanism statements to append without removing existing ones.",
+                "set_thesis": {
+                  "description": "Optional replacement editorial thesis string, or null to clear it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "set_at_a_glance": {
+                  "description": "Optional replacement `at_a_glance` object (`cost`, `time_to_signal`, `best_for`, `skip_if`), or null to clear it.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "cost": {
+                      "description": "Replacement short cash and time cost phrase.",
+                      "type": "string"
+                    },
+                    "time_to_signal": {
+                      "description": "Replacement short calendar horizon to first signal.",
+                      "type": "string"
+                    },
+                    "best_for": {
+                      "description": "Replacement short phrase naming who fits best.",
+                      "type": "string"
+                    },
+                    "skip_if": {
+                      "description": "Replacement short phrase naming who should skip.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "cost",
+                    "time_to_signal",
+                    "best_for",
+                    "skip_if"
+                  ],
+                  "additionalProperties": false
+                },
+                "append_why_it_works": {
+                  "description": "Additional editorial paragraphs to append to `why_it_works`.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
-                "set_mechanism": {
-                  "description": "Replacement list of mechanism statements (replaces `content.mechanism` in place; cannot combine with `append_mechanism`).",
+                "set_why_it_works": {
+                  "description": "Replacement list of `why_it_works` paragraphs (cannot combine with `append_why_it_works`).",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
-                "append_inputs": {
-                  "description": "Additional required inputs to append to the execution inputs list.",
+                "append_proof": {
+                  "description": "Additional real-world proof entries to append to `proof`.",
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "type": "object",
+                    "properties": {
+                      "subject": {
+                        "description": "Site hostname, product name, or study label observed.",
+                        "type": "string"
+                      },
+                      "outcome": {
+                        "description": "Result polarity: `positive`, `mixed`, or `cautionary`.",
+                        "type": "string",
+                        "enum": [
+                          "positive",
+                          "mixed",
+                          "cautionary"
+                        ]
+                      },
+                      "metric": {
+                        "description": "Optional compact metric callout.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "takeaway": {
+                        "description": "One-sentence factual takeaway explaining what happened.",
+                        "type": "string"
+                      },
+                      "host": {
+                        "description": "Optional normalized website hostname to link to its site view.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "verified_at": {
+                        "description": "Optional YYYY-MM-DD date when this observation was verified.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "data_sources": {
+                        "description": "Optional Quiet Winners data sources used for verification.",
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "live_traffic_lookup",
+                            "graph_traffic",
+                            "leaderboard",
+                            "site_research",
+                            "official_report",
+                            "site_diffs",
+                            "public_playbook_stats"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "subject",
+                      "outcome",
+                      "takeaway"
+                    ],
+                    "additionalProperties": false
                   }
                 },
-                "set_inputs": {
-                  "description": "Replacement list of required execution inputs (replaces `content.execution.inputs` in place; cannot combine with `append_inputs`).",
+                "set_proof": {
+                  "description": "Replacement list of proof entries (cannot combine with `append_proof`).",
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "type": "object",
+                    "properties": {
+                      "subject": {
+                        "description": "Site hostname, product name, or study label observed.",
+                        "type": "string"
+                      },
+                      "outcome": {
+                        "description": "Result polarity: `positive`, `mixed`, or `cautionary`.",
+                        "type": "string",
+                        "enum": [
+                          "positive",
+                          "mixed",
+                          "cautionary"
+                        ]
+                      },
+                      "metric": {
+                        "description": "Optional compact metric callout.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "takeaway": {
+                        "description": "One-sentence factual takeaway explaining what happened.",
+                        "type": "string"
+                      },
+                      "host": {
+                        "description": "Optional normalized website hostname to link to its site view.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "verified_at": {
+                        "description": "Optional YYYY-MM-DD date when this observation was verified.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "data_sources": {
+                        "description": "Optional Quiet Winners data sources used for verification.",
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "live_traffic_lookup",
+                            "graph_traffic",
+                            "leaderboard",
+                            "site_research",
+                            "official_report",
+                            "site_diffs",
+                            "public_playbook_stats"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "subject",
+                      "outcome",
+                      "takeaway"
+                    ],
+                    "additionalProperties": false
                   }
+                },
+                "append_watch_outs": {
+                  "description": "Additional watch-out items (`title` and `detail`) to append.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "description": "Short scannable lead-in naming the caveat or failure mode.",
+                        "type": "string"
+                      },
+                      "detail": {
+                        "description": "Concise explanation of the caveat, bias, or real-world risk.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "detail"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "set_watch_outs": {
+                  "description": "Replacement list of watch-out items (cannot combine with `append_watch_outs`).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "description": "Short scannable lead-in naming the caveat or failure mode.",
+                        "type": "string"
+                      },
+                      "detail": {
+                        "description": "Concise explanation of the caveat, bias, or real-world risk.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "detail"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "set_first_test": {
+                  "description": "Partial or full replacement fields for `first_test` (`experiment`, `pass_signal`, `kill_criteria`).",
+                  "type": "object",
+                  "properties": {
+                    "experiment": {
+                      "description": "Updated cheapest first experiment string.",
+                      "type": "string"
+                    },
+                    "pass_signal": {
+                      "description": "Updated pass signal string.",
+                      "type": "string"
+                    },
+                    "kill_criteria": {
+                      "description": "Updated stop-loss kill criteria string.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "set_prerequisites": {
+                  "description": "Optional replacement one-line `prerequisites` string for `how_to`, or null to clear it.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "append_steps": {
-                  "description": "Additional execution steps (title and detail) to append.",
+                  "description": "Additional execution steps (`title` and `detail`) to append to `content.how_to.steps`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11376,7 +11631,7 @@
                   }
                 },
                 "set_steps": {
-                  "description": "Replacement ordered list of execution steps (replaces `content.execution.steps` in place; cannot combine with `append_steps`).",
+                  "description": "Replacement ordered list of execution steps (cannot combine with `append_steps`).",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11397,168 +11652,180 @@
                     "additionalProperties": false
                   }
                 },
+                "append_examples": {
+                  "description": "Additional tear-out `compare` or `snippet` examples to append to `content.how_to.examples`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "description": "Example format: `compare` or `snippet`.",
+                        "type": "string",
+                        "enum": [
+                          "compare",
+                          "snippet"
+                        ]
+                      },
+                      "label": {
+                        "description": "Short heading describing what the example shows.",
+                        "type": "string"
+                      },
+                      "bad": {
+                        "description": "Weak version for `compare` examples.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "good": {
+                        "description": "Strong version for `compare` examples.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "description": "Optional one-line rationale for `compare` examples.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "text": {
+                        "description": "Copyable template or snippet text for `snippet` examples.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "style": {
+                        "description": "Optional style for `snippet` examples: `prose` or `code`.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "prose",
+                          "code",
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "set_examples": {
+                  "description": "Replacement list of tear-out examples (cannot combine with `append_examples`).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "description": "Example format: `compare` or `snippet`.",
+                        "type": "string",
+                        "enum": [
+                          "compare",
+                          "snippet"
+                        ]
+                      },
+                      "label": {
+                        "description": "Short heading describing what the example shows.",
+                        "type": "string"
+                      },
+                      "bad": {
+                        "description": "Weak version for `compare` examples.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "good": {
+                        "description": "Strong version for `compare` examples.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "why": {
+                        "description": "Optional one-line rationale for `compare` examples.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "text": {
+                        "description": "Copyable template or snippet text for `snippet` examples.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "style": {
+                        "description": "Optional style for `snippet` examples: `prose` or `code`.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "prose",
+                          "code",
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "append_checks": {
-                  "description": "Additional objective verification checks to append to the execution checks list.",
+                  "description": "Additional compact pre-launch checks (`what` and `verify`) to append to `content.how_to.checks`.",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
                       "what": {
-                        "description": "Behavior, output, or invariant being verified.",
+                        "description": "Behavior, output, or invariant to verify.",
                         "type": "string"
                       },
-                      "how_to_check": {
-                        "description": "Ordered steps or commands to run the verification check.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "pass_criteria": {
-                        "description": "Observable pass conditions proving the check succeeded.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "on_fail": {
-                        "description": "Optional remediation steps to take when the check fails.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
+                      "verify": {
+                        "description": "Concrete command, observation, or pass criterion confirming the check passed.",
+                        "type": "string"
                       }
                     },
                     "required": [
                       "what",
-                      "how_to_check",
-                      "pass_criteria"
+                      "verify"
                     ],
                     "additionalProperties": false
                   }
                 },
                 "set_checks": {
-                  "description": "Replacement list of objective verification checks (replaces `content.execution.checks` in place; cannot combine with `append_checks`).",
+                  "description": "Replacement list of compact pre-launch checks (cannot combine with `append_checks`).",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
                       "what": {
-                        "description": "Behavior, output, or invariant being verified.",
+                        "description": "Behavior, output, or invariant to verify.",
                         "type": "string"
                       },
-                      "how_to_check": {
-                        "description": "Ordered steps or commands to run the verification check.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "pass_criteria": {
-                        "description": "Observable pass conditions proving the check succeeded.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "on_fail": {
-                        "description": "Optional remediation steps to take when the check fails.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
+                      "verify": {
+                        "description": "Concrete command, observation, or pass criterion confirming the check passed.",
+                        "type": "string"
                       }
                     },
                     "required": [
                       "what",
-                      "how_to_check",
-                      "pass_criteria"
+                      "verify"
                     ],
                     "additionalProperties": false
-                  }
-                },
-                "append_cost_and_effort": {
-                  "description": "Additional cost, timing, or maintenance findings to append to the reality check cost_and_effort list.",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "set_cost_and_effort": {
-                  "description": "Replacement list of cost, timing, and maintenance notes (replaces `content.reality_check.cost_and_effort` in place; cannot combine with `append_cost_and_effort`).",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "append_prerequisites_and_tailwinds": {
-                  "description": "Additional prerequisites or hidden tailwinds to append to the reality check prerequisites_and_tailwinds list.",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "set_prerequisites_and_tailwinds": {
-                  "description": "Replacement list of prerequisites and hidden tailwinds (replaces `content.reality_check.prerequisites_and_tailwinds` in place; cannot combine with `append_prerequisites_and_tailwinds`).",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "append_pitfalls_and_bias": {
-                  "description": "Additional failure modes, policy risks, or source bias notes to append to the reality check pitfalls_and_bias list.",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "set_pitfalls_and_bias": {
-                  "description": "Replacement list of failure modes, policy risks, and bias notes (replaces `content.reality_check.pitfalls_and_bias` in place; cannot combine with `append_pitfalls_and_bias`).",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "append_experiment": {
-                  "description": "Additional experiment steps to append to the first test experiment list.",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "set_experiment": {
-                  "description": "Replacement list of first-test experiment steps (replaces `content.first_test.experiment` in place; cannot combine with `append_experiment`).",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "append_pass_signal": {
-                  "description": "Additional pass signals to append to the first test pass_signal list.",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "set_pass_signal": {
-                  "description": "Replacement list of first-test pass signals (replaces `content.first_test.pass_signal` in place; cannot combine with `append_pass_signal`).",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "append_kill_criteria": {
-                  "description": "Additional stop-loss signals to append to the first test kill_criteria list.",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "set_kill_criteria": {
-                  "description": "Replacement list of first-test stop-loss signals (replaces `content.first_test.kill_criteria` in place; cannot combine with `append_kill_criteria`).",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
                   }
                 },
                 "append_sources": {
@@ -11582,6 +11849,13 @@
                           "null"
                         ]
                       },
+                      "publisher": {
+                        "description": "Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "url": {
                         "description": "Public http(s) URL of the source, or null when offline or internal (requires `locator`).",
                         "type": [
@@ -11596,13 +11870,6 @@
                           "null"
                         ]
                       },
-                      "publisher": {
-                        "description": "Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
                       "evidence_level": {
                         "description": "Evidence grade (`L1` through `L5`) of the appended source.",
                         "type": "string",
@@ -11612,6 +11879,18 @@
                           "L3",
                           "L4",
                           "L5"
+                        ]
+                      },
+                      "origin": {
+                        "description": "Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.",
+                        "type": "string",
+                        "enum": [
+                          "official_doc",
+                          "controlled_test",
+                          "first_party_internal",
+                          "observed_external",
+                          "author_claim",
+                          "synthesis"
                         ]
                       },
                       "published_at": {
@@ -11635,82 +11914,15 @@
                           "null"
                         ]
                       },
-                      "data_support": {
-                        "description": "Structured classification of what evidence backs this source (`type`, `origin`, and `summary`).",
-                        "type": "object",
-                        "properties": {
-                          "type": {
-                            "description": "Kind of evidence provided: `quantitative`, `qualitative_only`, or `official_policy`.",
-                            "type": "string",
-                            "enum": [
-                              "quantitative",
-                              "qualitative_only",
-                              "official_policy"
-                            ]
-                          },
-                          "origin": {
-                            "description": "Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.",
-                            "type": "string",
-                            "enum": [
-                              "official_doc",
-                              "controlled_test",
-                              "first_party_internal",
-                              "observed_external",
-                              "author_claim",
-                              "synthesis"
-                            ]
-                          },
-                          "summary": {
-                            "description": "Concise description (at least 4 characters) of the supporting data or qualitative basis.",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "type",
-                          "origin"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "observed": {
-                        "description": "Optional snapshot of observed metrics captured from this source (`captured_at` plus scalar metric key-value pairs).",
-                        "type": "object",
-                        "properties": {
-                          "captured_at": {
-                            "description": "Exact YYYY-MM-DD date when the observed metrics were recorded.",
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "captured_at"
-                        ],
-                        "additionalProperties": {
-                          "type": [
-                            "string",
-                            "number",
-                            "boolean",
-                            "null"
-                          ]
-                        }
-                      },
-                      "caveats": {
-                        "description": "Optional list of methodological limits, missing denominators, or temporal drift notes.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "source_skepticism": {
-                        "description": "Optional list of bias checks for the appended source.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
                       "excerpt": {
                         "description": "Optional verbatim excerpt (up to 400 characters) in the source's exact original language.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "description": "Optional short caveat or bias note specific to this source.",
                         "type": [
                           "string",
                           "null"
@@ -11721,221 +11933,124 @@
                       "ref",
                       "title",
                       "evidence_level",
-                      "data_support"
+                      "origin"
                     ],
                     "additionalProperties": false
                   }
                 },
-                "append_site_verifications": {
-                  "description": "New website cross-verification records to append to `content.site_verifications`.",
+                "append_my_runs": {
+                  "description": "Additional first-party run log entries to append to `my_runs`.",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "host": {
-                        "description": "Normalized website hostname checked.",
+                      "date": {
+                        "description": "Exact YYYY-MM-DD date of the run.",
                         "type": "string"
                       },
-                      "verified_at": {
-                        "description": "Exact YYYY-MM-DD date when the site observation was verified.",
-                        "type": "string"
-                      },
-                      "data_sources": {
-                        "description": "One or more Quiet Winners data sources used for the verification.",
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "enum": [
-                            "live_traffic_lookup",
-                            "graph_traffic",
-                            "leaderboard",
-                            "site_research",
-                            "official_report",
-                            "site_diffs",
-                            "public_playbook_stats"
-                          ]
-                        }
-                      },
-                      "observed_summary": {
-                        "description": "Factual summary of what was observed for this site.",
-                        "type": "string"
-                      },
-                      "alignment": {
-                        "description": "How the site observation aligns with the tactic: `supports`, `mixed`, `contradicts`, or `insufficient_data`.",
-                        "type": "string",
-                        "enum": [
-                          "supports",
-                          "mixed",
-                          "contradicts",
-                          "insufficient_data"
-                        ]
-                      },
-                      "note": {
-                        "description": "Optional nuance, estimation caveat, or additional context for this site check.",
+                      "project": {
+                        "description": "Optional project name or domain where the tactic was tested.",
                         "type": [
                           "string",
                           "null"
                         ]
+                      },
+                      "outcome": {
+                        "description": "Run outcome polarity: `positive`, `mixed`, or `negative`.",
+                        "type": "string",
+                        "enum": [
+                          "positive",
+                          "mixed",
+                          "negative"
+                        ]
+                      },
+                      "summary": {
+                        "description": "Concise factual note of what happened.",
+                        "type": "string"
                       }
                     },
                     "required": [
-                      "host",
-                      "verified_at",
-                      "data_sources",
-                      "observed_summary",
-                      "alignment"
+                      "date",
+                      "outcome",
+                      "summary"
                     ],
                     "additionalProperties": false
                   }
                 },
-                "set_site_verifications": {
-                  "description": "Replacement list of website cross-verification records (replaces `content.site_verifications` in place; cannot combine with `append_site_verifications`).",
+                "set_my_runs": {
+                  "description": "Replacement list of first-party run log entries (cannot combine with `append_my_runs`).",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
-                      "host": {
-                        "description": "Normalized website hostname checked.",
+                      "date": {
+                        "description": "Exact YYYY-MM-DD date of the run.",
                         "type": "string"
                       },
-                      "verified_at": {
-                        "description": "Exact YYYY-MM-DD date when the site observation was verified.",
-                        "type": "string"
-                      },
-                      "data_sources": {
-                        "description": "One or more Quiet Winners data sources used for the verification.",
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "enum": [
-                            "live_traffic_lookup",
-                            "graph_traffic",
-                            "leaderboard",
-                            "site_research",
-                            "official_report",
-                            "site_diffs",
-                            "public_playbook_stats"
-                          ]
-                        }
-                      },
-                      "observed_summary": {
-                        "description": "Factual summary of what was observed for this site.",
-                        "type": "string"
-                      },
-                      "alignment": {
-                        "description": "How the site observation aligns with the tactic: `supports`, `mixed`, `contradicts`, or `insufficient_data`.",
-                        "type": "string",
-                        "enum": [
-                          "supports",
-                          "mixed",
-                          "contradicts",
-                          "insufficient_data"
-                        ]
-                      },
-                      "note": {
-                        "description": "Optional nuance, estimation caveat, or additional context for this site check.",
+                      "project": {
+                        "description": "Optional project name or domain where the tactic was tested.",
                         "type": [
                           "string",
                           "null"
                         ]
+                      },
+                      "outcome": {
+                        "description": "Run outcome polarity: `positive`, `mixed`, or `negative`.",
+                        "type": "string",
+                        "enum": [
+                          "positive",
+                          "mixed",
+                          "negative"
+                        ]
+                      },
+                      "summary": {
+                        "description": "Concise factual note of what happened.",
+                        "type": "string"
                       }
                     },
                     "required": [
-                      "host",
-                      "verified_at",
-                      "data_sources",
-                      "observed_summary",
-                      "alignment"
+                      "date",
+                      "outcome",
+                      "summary"
                     ],
                     "additionalProperties": false
                   }
                 },
-                "append_claims_checked": {
-                  "description": "New evaluated claim entries to append to `content.claims_checked`.",
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "statement": {
-                        "description": "Specific claim being evaluated against evidence.",
-                        "type": "string"
-                      },
-                      "verdict": {
-                        "description": "Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
-                        "type": "string",
-                        "enum": [
-                          "supported",
-                          "partially_supported",
-                          "contradicted",
-                          "insufficient_evidence"
-                        ]
-                      },
-                      "evidence_summary": {
-                        "description": "List of strings summarizing supporting evidence, with inline [R#] citations.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "counter_evidence": {
-                        "description": "List of strings summarizing contradicting evidence or caveats, with inline [R#] citations.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      }
+                "set_claim_verdict": {
+                  "description": "Optional replacement `claim_verdict` object (`statement`, `verdict`, `reasoning`), or null to clear it.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "statement": {
+                      "description": "Specific reusable market or platform claim being evaluated.",
+                      "type": "string"
                     },
-                    "required": [
-                      "statement",
-                      "verdict"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "set_claims_checked": {
-                  "description": "Replacement list of evaluated claim entries (replaces `content.claims_checked` in place; cannot combine with `append_claims_checked`).",
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "statement": {
-                        "description": "Specific claim being evaluated against evidence.",
-                        "type": "string"
-                      },
-                      "verdict": {
-                        "description": "Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
-                        "type": "string",
-                        "enum": [
-                          "supported",
-                          "partially_supported",
-                          "contradicted",
-                          "insufficient_evidence"
-                        ]
-                      },
-                      "evidence_summary": {
-                        "description": "List of strings summarizing supporting evidence, with inline [R#] citations.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      },
-                      "counter_evidence": {
-                        "description": "List of strings summarizing contradicting evidence or caveats, with inline [R#] citations.",
-                        "type": "array",
-                        "items": {
-                          "type": "string"
-                        }
-                      }
+                    "verdict": {
+                      "description": "Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
+                      "type": "string",
+                      "enum": [
+                        "supported",
+                        "partially_supported",
+                        "contradicted",
+                        "insufficient_evidence"
+                      ]
                     },
-                    "required": [
-                      "statement",
-                      "verdict"
-                    ],
-                    "additionalProperties": false
-                  }
+                    "reasoning": {
+                      "description": "Concise explanation of why the evidence supports or contradicts the claim.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "statement",
+                    "verdict",
+                    "reasoning"
+                  ],
+                  "additionalProperties": false
                 },
                 "add_conflicts": {
-                  "description": "New conflict entries (side_a, side_b, open_question) to append; required when `evolution_action` is `CONFLICT`.",
+                  "description": "New conflict entries (`side_a`, `side_b`, `open_question`) to append; required when `evolution_action` is `CONFLICT`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11962,7 +12077,7 @@
                   }
                 },
                 "append_related": {
-                  "description": "New related playbook links (id and why) to append.",
+                  "description": "New related playbook links (`id` and `why`) to append.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11983,56 +12098,8 @@
                     "additionalProperties": false
                   }
                 },
-                "set_detection": {
-                  "description": "Optional replacement `detection` object, or null to clear it.",
-                  "type": [
-                    "object",
-                    "null"
-                  ],
-                  "properties": {
-                    "observability": {
-                      "description": "External detectability rating: `high`, `medium`, or `low`.",
-                      "type": "string",
-                      "enum": [
-                        "high",
-                        "medium",
-                        "low"
-                      ]
-                    },
-                    "observability_reason": {
-                      "description": "Short explanation of why external signals are or are not observable.",
-                      "type": "string"
-                    },
-                    "signals": {
-                      "description": "Observable external signals indicating a site uses this tactic.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "false_positives": {
-                      "description": "Conditions that mimic the signal without the tactic being present.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "false_negatives": {
-                      "description": "Cases where a site uses the tactic without emitting the signal.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  },
-                  "required": [
-                    "observability",
-                    "observability_reason"
-                  ],
-                  "additionalProperties": false
-                },
                 "set_superseded": {
-                  "description": "Optional tombstone object (at, by, reason); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`.",
+                  "description": "Optional tombstone object (`at`, `by`, `reason`); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`.",
                   "type": [
                     "object",
                     "null"
@@ -12132,7 +12199,6 @@
               "type": "string",
               "enum": [
                 "tactic",
-                "case_study",
                 "claim_check"
               ]
             },

@@ -529,8 +529,8 @@ export async function buildPlaybookDetailPayload(
       primaryPhase: privateLoaded.primaryPhase,
       secondaryPhases: privateLoaded.secondaryPhases,
       categories: privateLoaded.categories,
-      stepsCount: privateLoaded.content.execution.steps.length,
-      checksCount: privateLoaded.content.execution.checks.length,
+      stepsCount: privateLoaded.content.how_to.steps.length,
+      checksCount: privateLoaded.content.how_to.checks?.length ?? 0,
       killCriteriaPreview: privateLoaded.firstTestKillCriteria,
     };
     const detail: PlaybookDetailData = {
@@ -587,7 +587,8 @@ export async function buildPlaybookDetailPayload(
     stepsCount: loaded.stepsCount,
     checksCount: loaded.checksCount,
     killCriteriaPreview:
-      privMeta?.firstTestKillCriteria ?? loaded.content.first_test.kill_criteria.slice(0, 3),
+      privMeta?.firstTestKillCriteria ??
+      (loaded.content.first_test.kill_criteria ? [loaded.content.first_test.kill_criteria] : []),
   };
   const detail: PlaybookDetailData = {
     content: loaded.content,

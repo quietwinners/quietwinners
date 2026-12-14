@@ -274,8 +274,8 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
 
 test('contract 1.9.0 defines 25 tools, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '1.9.0');
-  assert.equal(contract.registry_version, '1.9.0');
+  assert.equal(contract.interface_version, '2.0.0');
+  assert.equal(contract.registry_version, '2.0.0');
   assert.equal(contract.tools.length, 25);
 
   const tools = builtTools();
@@ -357,34 +357,33 @@ test('contract 1.9.0 defines 25 tools, structured playbooks, block-level evolve 
     tools.save_my_playbook.inputSchema.properties.content.properties.primary_phase.type,
     ['string', 'null'],
   );
-  // 1.8.0 typed nested sub-schemas on content and patch
+  // 2.0.0 typed editorial sub-schemas on content and patch
   const contentProps = tools.save_my_playbook.inputSchema.properties.content.properties;
-  assert.equal(contentProps.execution.additionalProperties, false);
-  assert.equal(contentProps.execution.properties.steps.items.properties.title.type, 'string');
-  assert.equal(contentProps.execution.properties.checks.items.properties.how_to_check.type, 'array');
-  assert.equal(contentProps.reality_check.properties.pitfalls_and_bias.type, 'array');
-  assert.equal(contentProps.first_test.properties.kill_criteria.type, 'array');
-  assert.equal(contentProps.claims_checked.items.properties.evidence_summary.type, 'array');
-  assert.equal(contentProps.claims_checked.items.properties.counter_evidence.type, 'array');
-  assert.ok(contentProps.sources.items.properties.data_support.properties.origin.enum.includes('official_doc'));
-  assert.ok(contentProps.site_verifications.items.properties.alignment.enum.includes('contradicts'));
+  assert.equal(contentProps.how_to.additionalProperties, false);
+  assert.equal(contentProps.how_to.properties.steps.items.properties.title.type, 'string');
+  assert.equal(contentProps.how_to.properties.checks.items.properties.verify.type, 'string');
+  assert.equal(contentProps.watch_outs.items.properties.title.type, 'string');
+  assert.equal(contentProps.first_test.properties.kill_criteria.type, 'string');
+  assert.equal(contentProps.at_a_glance.properties.skip_if.type, 'string');
+  assert.ok(contentProps.sources.items.properties.origin.enum.includes('official_doc'));
+  assert.ok(contentProps.proof.items.properties.outcome.enum.includes('cautionary'));
   const patchProps = tools.save_my_playbook.inputSchema.properties.patch.properties;
-  assert.equal(patchProps.append_claims_checked.items.properties.evidence_summary.type, 'array');
-  assert.deepEqual(patchProps.set_detection.type, ['object', 'null']);
-  // 1.9.0 block-level set_* replacement keys (never allowing sources/history replacement)
+  assert.equal(patchProps.append_proof.items.properties.outcome.type, 'string');
+  assert.deepEqual(patchProps.set_claim_verdict.type, ['object', 'null']);
+  // 2.0.0 block-level set_* replacement keys (never allowing sources/history replacement)
   for (const key of [
-    'set_mechanism',
-    'set_inputs',
+    'set_thesis',
+    'set_at_a_glance',
+    'set_why_it_works',
+    'set_proof',
+    'set_watch_outs',
+    'set_first_test',
+    'set_prerequisites',
     'set_steps',
+    'set_examples',
     'set_checks',
-    'set_cost_and_effort',
-    'set_prerequisites_and_tailwinds',
-    'set_pitfalls_and_bias',
-    'set_experiment',
-    'set_pass_signal',
-    'set_kill_criteria',
-    'set_site_verifications',
-    'set_claims_checked',
+    'set_my_runs',
+    'set_claim_verdict',
   ]) {
     assert.ok(key in patchProps, `patch missing ${key}`);
   }

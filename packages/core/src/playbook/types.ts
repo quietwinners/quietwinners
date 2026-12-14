@@ -1,4 +1,4 @@
-// Pure, browser-safe unified playbook data model (6 lifecycle phases x 18 categories dual-axis + 5-block structure).
+// Pure, browser-safe unified playbook data model (v2 editorial structure + 6 phases x 18 categories).
 
 export type PlaybookPhase =
   | "idea_validation"
@@ -28,12 +28,11 @@ export type PlaybookCategory =
   | "analytics_experiments"
   | "ops_compliance";
 
-export type PlaybookEntryKind = "tactic" | "case_study" | "claim_check";
+export type PlaybookEntryKind = "tactic" | "claim_check";
 export type PlaybookKnowledgeStatus = "draft" | "active" | "contested" | "superseded";
 export type PlaybookEvidenceLevel = "L1" | "L2" | "L3" | "L4" | "L5";
 export type PlaybookEvolutionAction = "NEW" | "REINFORCE" | "REFINE" | "CONFLICT" | "SUPERSEDE";
 
-export type PlaybookDataSupportType = "quantitative" | "qualitative_only" | "official_policy";
 export type PlaybookDataOrigin =
   | "official_doc"
   | "controlled_test"
@@ -51,11 +50,8 @@ export type PlaybookVerificationSource =
   | "site_diffs"
   | "public_playbook_stats";
 
-export type PlaybookVerificationAlignment =
-  | "supports"
-  | "mixed"
-  | "contradicts"
-  | "insufficient_data";
+export type PlaybookProofOutcome = "positive" | "mixed" | "cautionary";
+export type PlaybookRunOutcome = "positive" | "mixed" | "negative";
 
 export type PlaybookClaimVerdict =
   | "supported"
@@ -63,45 +59,32 @@ export type PlaybookClaimVerdict =
   | "contradicted"
   | "insufficient_evidence";
 
-export type PlaybookObservability = "high" | "medium" | "low";
-
-export interface PlaybookDataSupport {
-  type: PlaybookDataSupportType;
-  origin: PlaybookDataOrigin;
-  summary: string;
+export interface PlaybookAtAGlance {
+  cost: string;
+  time_to_signal: string;
+  best_for: string;
+  skip_if: string;
 }
 
-export interface PlaybookObservedMetrics {
-  captured_at: string;
-  [metric: string]: string | number | boolean | null;
+export interface PlaybookProofItem {
+  subject: string;
+  outcome: PlaybookProofOutcome;
+  metric?: string;
+  takeaway: string;
+  host?: string;
+  verified_at?: string;
+  data_sources?: PlaybookVerificationSource[];
 }
 
-export interface PlaybookSource {
-  ref: string;
+export interface PlaybookWatchOut {
   title: string;
-  author: string;
-  url: string | null;
-  locator?: string;
-  publisher: string;
-  evidence_level: PlaybookEvidenceLevel;
-  published_at: string | null;
-  date_note?: string;
-  verified_at: string;
-  data_support: PlaybookDataSupport;
-  observed?: PlaybookObservedMetrics;
-  caveats: string[];
-  source_skepticism: string[];
-  /** Short original-language excerpt preserved without translation to guard against link rot. */
-  excerpt?: string;
+  detail: string;
 }
 
-export interface PlaybookSiteVerification {
-  host: string;
-  verified_at: string;
-  data_sources: PlaybookVerificationSource[];
-  observed_summary: string;
-  alignment: PlaybookVerificationAlignment;
-  note?: string;
+export interface PlaybookFirstTest {
+  experiment: string;
+  pass_signal: string;
+  kill_criteria: string;
 }
 
 export interface PlaybookStep {
@@ -109,26 +92,63 @@ export interface PlaybookStep {
   detail: string;
 }
 
+export interface PlaybookCompareExample {
+  kind: "compare";
+  label: string;
+  bad: string;
+  good: string;
+  why?: string;
+}
+
+export interface PlaybookSnippetExample {
+  kind: "snippet";
+  label: string;
+  text: string;
+  style?: "prose" | "code";
+}
+
+export type PlaybookExampleArtifact = PlaybookCompareExample | PlaybookSnippetExample;
+
 export interface PlaybookCheckItem {
   what: string;
-  how_to_check: string[];
-  pass_criteria: string[];
-  on_fail?: string[];
+  verify: string;
 }
 
-export interface PlaybookClaimCheck {
+export interface PlaybookHowTo {
+  prerequisites?: string;
+  steps: PlaybookStep[];
+  examples?: PlaybookExampleArtifact[];
+  checks?: PlaybookCheckItem[];
+}
+
+export interface PlaybookSource {
+  ref: string;
+  title: string;
+  author: string;
+  publisher: string;
+  url: string | null;
+  locator?: string;
+  evidence_level: PlaybookEvidenceLevel;
+  origin: PlaybookDataOrigin;
+  published_at: string | null;
+  date_note?: string;
+  verified_at: string;
+  /** Short original-language excerpt preserved without translation to guard against link rot. */
+  excerpt?: string;
+  note?: string;
+}
+
+export interface PlaybookRunLog {
+  date: string;
+  project?: string;
+  outcome: PlaybookRunOutcome;
+  summary: string;
+}
+
+export interface PlaybookClaimVerdictRecord {
   statement: string;
   verdict: PlaybookClaimVerdict;
-  evidence_summary: string[];
-  counter_evidence: string[];
-}
-
-export interface PlaybookDetection {
-  observability: PlaybookObservability;
-  observability_reason: string;
-  signals: string[];
-  false_positives: string[];
-  false_negatives: string[];
+  reasoning: string;
 }
 
 export interface PlaybookConflict {
@@ -172,36 +192,42 @@ export interface PlaybookContent {
   primary_phase: PlaybookPhase | null;
   secondary_phases: PlaybookPhase[];
   categories: PlaybookCategory[];
-  /** Block 1: Core mechanism explaining why the tactic works. */
-  mechanism: string[];
-  /** Block 2: Execution steps and objective verification checks. */
-  execution: {
-    inputs: string[];
-    steps: PlaybookStep[];
-    checks: PlaybookCheckItem[];
-  };
-  /** Block 3: Concrete costs, hidden prerequisites/tailwinds, and failure modes or source bias. */
-  reality_check: {
-    cost_and_effort: string[];
-    prerequisites_and_tailwinds: string[];
-    pitfalls_and_bias: string[];
-  };
-  /** Block 4: Cheapest first test, pass signal, and explicit kill criteria. */
-  first_test: {
-    experiment: string[];
-    pass_signal: string[];
-    kill_criteria: string[];
-  };
-  /** Block 5: Sources, site verifications, claim checks, conflicts, relations, and evolution history. */
+  /** Candid 1-2 sentence thesis explaining the real lever and who should skip it. */
+  thesis?: string;
+  /** Four ultra-short scan phrases rendered beneath the thesis. */
+  at_a_glance?: PlaybookAtAGlance;
+  /** 1-3 concise editorial paragraphs explaining why the tactic works. */
+  why_it_works: string[];
+  /** Real-world site or empirical evidence surfaced directly under why_it_works. */
+  proof: PlaybookProofItem[];
+  /** Honest watch-outs, hidden prerequisites, source bias, and real-world risks read before execution. */
+  watch_outs: PlaybookWatchOut[];
+  /** Smallest practical validation test, pass signal, and explicit stop-loss criteria. */
+  first_test: PlaybookFirstTest;
+  /** Execution guide: optional prerequisites, ordered steps, concrete tear-out examples, and optional checks. */
+  how_to: PlaybookHowTo;
+  /** Grounded citations referenced inline via [R#]. */
   sources: PlaybookSource[];
-  site_verifications: PlaybookSiteVerification[];
-  claims_checked: PlaybookClaimCheck[];
-  detection?: PlaybookDetection;
+  /** Optional first-party run history recorded on private playbooks. */
+  my_runs?: PlaybookRunLog[];
+  /** Required verdict record for active claim_check entries. */
+  claim_verdict?: PlaybookClaimVerdictRecord;
+  /** Required conflicting evidence entries when knowledge_status is contested. */
   conflicts: PlaybookConflict[];
+  /** Required retirement record when knowledge_status is superseded. */
   superseded?: PlaybookSuperseded;
+  /** Linked official or private playbooks. */
   related: PlaybookRelatedLink[];
+  /** Append-only evolution history. */
   history: PlaybookHistoryItem[];
+  /** Optional brief free-form notes for quick draft captures or supplementary context. */
   notes?: string;
+}
+
+export interface PlaybookFirstTestPatch {
+  experiment?: string;
+  pass_signal?: string;
+  kill_criteria?: string;
 }
 
 export interface PlaybookEvolutionPatch {
@@ -210,34 +236,28 @@ export interface PlaybookEvolutionPatch {
   primary_phase?: PlaybookPhase | null;
   secondary_phases?: PlaybookPhase[];
   categories?: PlaybookCategory[];
-  append_mechanism?: string[];
-  set_mechanism?: string[];
-  append_inputs?: string[];
-  set_inputs?: string[];
+  set_thesis?: string | null;
+  set_at_a_glance?: PlaybookAtAGlance | null;
+  append_why_it_works?: string[];
+  set_why_it_works?: string[];
+  append_proof?: PlaybookProofItem[];
+  set_proof?: PlaybookProofItem[];
+  append_watch_outs?: PlaybookWatchOut[];
+  set_watch_outs?: PlaybookWatchOut[];
+  set_first_test?: PlaybookFirstTestPatch;
+  set_prerequisites?: string | null;
   append_steps?: PlaybookStep[];
   set_steps?: PlaybookStep[];
+  append_examples?: PlaybookExampleArtifact[];
+  set_examples?: PlaybookExampleArtifact[];
   append_checks?: PlaybookCheckItem[];
   set_checks?: PlaybookCheckItem[];
-  append_cost_and_effort?: string[];
-  set_cost_and_effort?: string[];
-  append_prerequisites_and_tailwinds?: string[];
-  set_prerequisites_and_tailwinds?: string[];
-  append_pitfalls_and_bias?: string[];
-  set_pitfalls_and_bias?: string[];
-  append_experiment?: string[];
-  set_experiment?: string[];
-  append_pass_signal?: string[];
-  set_pass_signal?: string[];
-  append_kill_criteria?: string[];
-  set_kill_criteria?: string[];
   append_sources?: PlaybookSource[];
-  append_site_verifications?: PlaybookSiteVerification[];
-  set_site_verifications?: PlaybookSiteVerification[];
-  append_claims_checked?: PlaybookClaimCheck[];
-  set_claims_checked?: PlaybookClaimCheck[];
+  append_my_runs?: PlaybookRunLog[];
+  set_my_runs?: PlaybookRunLog[];
+  set_claim_verdict?: PlaybookClaimVerdictRecord | null;
   add_conflicts?: PlaybookConflict[];
   append_related?: PlaybookRelatedLink[];
-  set_detection?: PlaybookDetection | null;
   set_superseded?: PlaybookSuperseded | null;
   set_notes?: string | null;
 }

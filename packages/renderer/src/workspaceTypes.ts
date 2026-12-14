@@ -3,6 +3,7 @@
 
 import type {
   PlaybookAppliesTo,
+  PlaybookAtAGlance,
   PlaybookCategory,
   PlaybookContent,
   PlaybookEntryKind,
@@ -211,6 +212,17 @@ export interface PlaybookSummaryData {
   checksCount?: number | null;
   examplesCount?: number | null;
   killCriteriaPreview?: readonly string[];
+  /** Optional scannable triage metadata shown in editorial header even before unlock. */
+  atAGlance?: PlaybookAtAGlance | null;
+  /** Optional ISO date/timestamp of latest update for quiet header trigger. */
+  updatedAt?: string | null;
+}
+
+export interface PlaybookTailoredFirstTest {
+  projectName: string;
+  experiment: string;
+  pass_signal?: string | null;
+  kill_criteria?: string | null;
 }
 
 export type PlaybookSummaryItem = PlaybookSummaryData;
@@ -228,7 +240,7 @@ export interface PlaybookExampleData {
 }
 
 export interface PlaybookDetailData {
-  /** Unified 5-block structured playbook content. */
+  /** Unified structured playbook content (v2). */
   content?: PlaybookContent | null;
   /** Optional applicability metadata (site types, stages, budget tiers, channels). */
   appliesTo?: PlaybookAppliesTo | null;
@@ -433,8 +445,21 @@ export interface PlaybookCardViewProps {
   statusSelectorSlot?: ReactNode;
   actionBridgeSlot?: ReactNode;
   accessNoticeSlot?: ReactNode;
-  /** Optional extra card/metadata rendered in the detail page right-hand properties rail. */
+  /** Optional extra card/metadata rendered in the detail page right-hand quiet rail. */
   sidebarExtraSlot?: ReactNode;
+  /** Optional ISO date/timestamp for the quiet version/updated header line. */
+  updatedAt?: string | null;
+  /** Optional tailored first-test experiment bridged from project fit analysis. */
+  tailoredFirstTest?: PlaybookTailoredFirstTest | null;
+  /** Controlled mode for the Generic vs Tailored first-test segmented toggle. */
+  firstTestMode?: "generic" | "tailored";
+  onFirstTestModeChange?: (mode: "generic" | "tailored") => void;
+  /** Optional callback when clicking the quiet version/updated trigger to open a host revision drawer. */
+  onOpenRevisions?: (() => void) | null;
+  /** Optional inline action button rendered in the private My Runs header (e.g. Log run). */
+  myRunsActionSlot?: ReactNode;
+  /** Indicates private playbook detail mode (e.g. shows My Runs strip when slot/runs exist). */
+  isPrivate?: boolean;
   formatters?: Partial<WorkspaceFormatters>;
   className?: string;
 }

@@ -109,7 +109,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 25 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "1.9.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.0.0");
     assert.equal(MCP_CONTRACT.tools.length, 25);
     assert.equal(MCP_TOOL_NAMES.length, 25);
     assert.equal(MCP_ERROR_CODES.length, 56);
@@ -1017,11 +1017,31 @@ function makeSampleActiveContent() {
     primary_phase: "acquisition",
     secondary_phases: ["activation_revenue"],
     categories: ["programmatic_seo"],
-    mechanism: [
+    thesis:
+      "Comparison pages capture switching intent directly from branded search queries and convert far higher than educational posts [R1].",
+    at_a_glance: {
+      cost: "4-6 hours for 3 pages",
+      time_to_signal: "30 days",
+      best_for: "B2B SaaS with known incumbent competitors",
+      skip_if: "Zero competitor search demand",
+    },
+    why_it_works: [
       "Comparison pages capture switching intent directly from branded search queries [R1].",
     ],
-    execution: {
-      inputs: ["List of top 5 competitors with pricing differences [R1]."],
+    proof: [],
+    watch_outs: [
+      {
+        title: "Keep comparisons factual",
+        detail: "Aggressive competitor bashing triggers legal takedowns and erodes buyer trust [R1].",
+      },
+    ],
+    first_test: {
+      experiment: "Ship 3 high-intent vs pages targeting top alternatives [Inference].",
+      pass_signal: "At least 50 impressions and 2 trial signups within 30 days [Inference].",
+      kill_criteria: "Zero impressions after 45 days means keyword difficulty is too high [Inference].",
+    },
+    how_to: {
+      prerequisites: "List of top 5 competitors with verified pricing differences [R1].",
       steps: [
         {
           title: "Build side-by-side matrix",
@@ -1031,43 +1051,25 @@ function makeSampleActiveContent() {
       checks: [
         {
           what: "Comparison pages are indexable and cite current pricing",
-          how_to_check: ["Inspect page source and robots meta tag"],
-          pass_criteria: ["HTTP 200 and noindex absent"],
+          verify: "Inspect page source and confirm HTTP 200 with no noindex tag.",
         },
       ],
-    },
-    reality_check: {
-      cost_and_effort: ["Takes 4-6 hours to publish the first 3 pages [Inference]."],
-      prerequisites_and_tailwinds: ["Requires existing competitor search demand [R1]."],
-      pitfalls_and_bias: ["Aggressive competitor bashing triggers legal takedowns [R1]."],
-    },
-    first_test: {
-      experiment: ["Ship 3 high-intent vs pages targeting top alternatives [Inference]."],
-      pass_signal: ["At least 50 impressions and 2 trial signups within 30 days [Inference]."],
-      kill_criteria: ["Zero impressions after 45 days means keyword difficulty is too high [Inference]."],
     },
     sources: [
       {
         ref: "R1",
         title: "BOFU Comparison Page Case Study",
         author: "Alex Builder",
-        url: "https://example.com/blog/comparison-pages",
         publisher: "Example Growth",
+        url: "https://example.com/blog/comparison-pages",
         evidence_level: "L3",
+        origin: "first_party_internal",
         published_at: "2026-10-01",
         verified_at: "2026-12-12",
-        data_support: {
-          type: "quantitative",
-          origin: "first_party_internal",
-          summary: "Author shared first-party conversion rate across 14 comparison pages.",
-        },
-        caveats: ["B2B SaaS dataset with existing DR 45 domain."],
-        source_skepticism: ["Author runs an SEO agency; treat traffic multiples conservatively."],
         excerpt: "Comparison pages converted at 4.2% compared to 0.8% for top-of-funnel blog posts.",
+        note: "B2B SaaS dataset with existing DR 45 domain.",
       },
     ],
-    site_verifications: [],
-    claims_checked: [],
     conflicts: [],
     related: [],
     history: [
@@ -1106,7 +1108,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
         private_playbook_id: "local_pb_free-tools",
         include_revisions: true,
         include_related: true,
-        fields: ["mechanism", "first_test"],
+        fields: ["why_it_works", "first_test"],
       }),
       null,
     );
@@ -1184,7 +1186,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             message: "Only the unlinked monitoring items were stopped.",
           },
         ],
-        versions: { registry: "1.9.0", interface: "1.9.0" },
+        versions: { registry: "2.0.0", interface: "2.0.0" },
       }),
       null,
     );
@@ -1212,7 +1214,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "1.9.0", interface: "1.9.0" },
+        versions: { registry: "2.0.0", interface: "2.0.0" },
       }),
       null,
     );
@@ -1239,30 +1241,31 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "1.9.0", interface: "1.9.0" },
+        versions: { registry: "2.0.0", interface: "2.0.0" },
       }),
       "search_playbooks private_playbooks output schema must reject body_markdown",
     );
 
-    // Typed sub-schemas reject string where claims_checked[].evidence_summary requires string[]
+    // Typed sub-schemas reject invalid proof[].data_sources type
     assert.ok(
       validateToolArguments("save_my_playbook", {
         action: "create",
-        title: "Bad claim evidence type",
+        title: "Bad proof data_sources type",
         content: {
           entry_kind: "tactic",
           knowledge_status: "draft",
           evidence_level: "L4",
-          claims_checked: [
+          proof: [
             {
-              statement: "Claim",
-              verdict: "supported",
-              evidence_summary: "bare string instead of array",
+              subject: "example.com",
+              outcome: "positive",
+              takeaway: "Strong growth",
+              data_sources: "live_traffic_lookup",
             },
           ],
         },
       }),
-      "save_my_playbook input schema must reject bare string for claims_checked[].evidence_summary",
+      "save_my_playbook input schema must reject bare string for proof[].data_sources",
     );
 
     // Browser-safe private playbook helpers
@@ -1515,7 +1518,9 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       base_version: 1,
       evolution_action: "REINFORCE",
       change_reason: "Validated in own B2B launch test",
-      patch: { append_experiment: ["Tested 2 pages with 3.8% trial conversion [Inference]."] },
+      patch: {
+        set_first_test: { experiment: "Tested 2 pages with 3.8% trial conversion [Inference]." },
+      },
     });
     assert.equal(evolved.type, "ok");
     assert.equal(evolved.value.base_version, 2);
@@ -1533,9 +1538,9 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     });
     assert.equal(replaced.type, "ok");
     assert.equal(replaced.value.base_version, 3);
-    assert.equal(records.get(created.value.private_playbook_id).content.execution.steps.length, 1);
+    assert.equal(records.get(created.value.private_playbook_id).content.how_to.steps.length, 1);
     assert.equal(
-      records.get(created.value.private_playbook_id).content.execution.steps[0].title,
+      records.get(created.value.private_playbook_id).content.how_to.steps[0].title,
       "Wrap code in backticks",
     );
 
@@ -1587,7 +1592,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             args: { site: "new.example" },
           },
         ],
-        versions: { registry: "1.9.0", interface: "1.9.0" },
+        versions: { registry: "2.0.0", interface: "2.0.0" },
       }),
       null,
     );

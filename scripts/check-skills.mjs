@@ -22,7 +22,12 @@ const LIST_MISSING = process.argv.includes('--missing');
 const LIMITS = { skillTokens: 5000, skillTokensWarn: 4500, description: 400 };
 // Reference files have soft targets: going over only warns. Every research subagent reads the files
 // it is given in full, so growth costs the user's quota on every teardown.
-const REFERENCE_TARGETS = { default: 5000, 'judgment.md': 7000, 'writing.md': 7000 };
+const REFERENCE_TARGETS = {
+  default: 5000,
+  'judgment.md': 7000,
+  'writing.md': 7000,
+  'playbook-rubric.md': 7000,
+};
 const PLUGIN = 'quietwinners';
 const SKILLS_DIR = 'skills';
 const TEARDOWN = 'skills/quietwinners-teardown';

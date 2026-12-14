@@ -627,10 +627,11 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   assert.match(detailHtml, /do not imply causation/);
   // Zero win-rate or causal claims
   assert.equal(/win[\s-]?rate/i.test(detailHtml), false);
-  // Two-column example comparison
-  assert.match(detailHtml, /data-examples-column="benchmarks"[\s\S]*fastpdf\.example/);
-  assert.match(detailHtml, /data-examples-column="crashes"[\s\S]*thinconv\.example[\s\S]*reboundtool\.example/);
-  // Slots
+  // Unified editorial proof rows with semantic outcome tones (benchmarks, crashes, rebounds)
+  assert.match(detailHtml, /data-proof-outcome="positive"[^>]*data-example-role="benchmark"[\s\S]*fastpdf\.example/);
+  assert.match(detailHtml, /data-proof-outcome="cautionary"[^>]*data-example-role="crash"[\s\S]*thinconv\.example/);
+  assert.match(detailHtml, /data-proof-outcome="mixed"[^>]*data-example-role="recovery"[\s\S]*reboundtool\.example/);
+  // Slots rendered inside right rail and reading column
   assert.match(detailHtml, /data-status-selector="working"/);
   assert.match(detailHtml, /data-pb-bridge="1"/);
   assert.match(detailHtml, /data-pb-notice="1"/);
@@ -1422,7 +1423,7 @@ test("Minor polish regressions: safeFaviconSrc SVG rejection, SiteLiveCardGrid d
   assert.match(between, /<\/div>\s*<div class="$/, "promo toggle must appear after listbox closing tag");
 });
 
-test("PlaybookCardView handles malformed hand-edited fields, unknown enums, and bodyMarkdown fallback without crashing", () => {
+test("PlaybookCardView handles malformed hand-edited v2 fields, unknown enums, and bodyMarkdown fallback without crashing", () => {
   const malformedContent = {
     entry_kind: "future_kind",
     knowledge_status: "superseded",
@@ -1430,32 +1431,30 @@ test("PlaybookCardView handles malformed hand-edited fields, unknown enums, and 
     primary_phase: "future_phase",
     secondary_phases: ["retention_growth", { bad: true }],
     categories: ["future_category"],
-    mechanism: ["Valid line [R1]", 12345, { invalid: true }],
-    execution: {
-      inputs: ["Valid input [R1]", { nested: 1 }],
-      steps: [{ title: { bad: 1 }, detail: 99 }, "not-an-object"],
-      checks: [{ what: { bad: 1 }, how_to_check: "not-array", pass_criteria: [42] }],
+    thesis: "Valid thesis [R1]",
+    at_a_glance: {
+      cost: "$0",
+      time_to_signal: 14,
+      best_for: { bad: 1 },
+      skip_if: null,
     },
-    reality_check: {
-      cost_and_effort: ["$0"],
-      prerequisites_and_tailwinds: [null],
-      pitfalls_and_bias: [{ bad: 1 }],
-    },
+    why_it_works: ["Valid line [R1]", 12345, { invalid: true }],
+    proof: [{ subject: "example.com", host: "example.com", outcome: "unknown", takeaway: { bad: 1 } }],
+    watch_outs: [{ title: { bad: 1 }, detail: 99 }, "not-an-object"],
     first_test: {
-      experiment: ["Test"],
-      pass_signal: [100],
-      kill_criteria: ["Stop"],
+      experiment: "Test",
+      pass_signal: 100,
+      kill_criteria: "Stop",
     },
-    sources: [{ ref: "R1", title: { bad: 1 }, url: 999, data_support: { type: "unknown_type" } }],
-    site_verifications: [{ host: "example.com", alignment: "unknown_align", data_sources: ["unknown_src"] }],
-    claims_checked: [{ statement: "Claim", verdict: "unknown_verdict", evidence_summary: [42] }],
-    detection: {
-      observability: "unknown_obs",
-      observability_reason: 42,
-      signals: ["Signal A", { nested: true }],
-      false_positives: [123],
-      false_negatives: [{ bad: 1 }],
+    how_to: {
+      prerequisites: ["Valid prep [R1]", { nested: 1 }],
+      steps: [{ title: { bad: 1 }, detail: 99 }, "not-an-object"],
+      examples: [{ kind: "compare", bad: 123, good: { bad: 1 } }, { kind: "snippet", text: 99 }],
+      checks: [{ what: { bad: 1 }, verify: [42] }],
     },
+    sources: [{ ref: "R1", title: { bad: 1 }, url: 999, origin: "unknown_origin" }],
+    my_runs: [{ date: 20261213, outcome: "unknown", summary: { bad: 1 } }],
+    claim_verdict: { statement: "Claim", verdict: "unknown_verdict", reasoning: 42 },
     superseded: {
       at: 20261213,
       by: { bad: 1 },
@@ -1513,7 +1512,7 @@ test("PlaybookCardView handles malformed hand-edited fields, unknown enums, and 
     ),
   );
   assert.match(fallbackHtml, /Fallback body copy rendered cleanly/);
-  assert.equal(fallbackHtml.includes("data-section-kind=\"examples\""), false);
+  assert.equal(fallbackHtml.includes('data-section-kind="proof"'), false);
 });
 
 test("ComparisonMatrixTable supports now/change toggle, 3-month traffic delta, hasRecentChange dot, and grouped headers", () => {

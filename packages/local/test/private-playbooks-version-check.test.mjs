@@ -41,11 +41,30 @@ function makeActiveContent(overrides = {}) {
     primary_phase: "acquisition",
     secondary_phases: ["activation_revenue"],
     categories: ["programmatic_seo"],
-    mechanism: [
+    thesis: `SecretBodyTokenV${n}: ship one focused calculator per high-intent query [R1].`,
+    at_a_glance: {
+      cost: "1-2 days first tool, 3h each next",
+      time_to_signal: "4-8 weeks",
+      best_for: "Domains with existing topical authority",
+      skip_if: "Thin cloned calculators without unique UX",
+    },
+    why_it_works: [
       `SecretBodyTokenV${n}: ship one focused calculator per high-intent query [R1].`,
     ],
-    execution: {
-      inputs: ["Verified keyword list with calculation intent [R1]."],
+    proof: [],
+    watch_outs: [
+      {
+        title: "Thin clones fail to rank",
+        detail: "Thin cloned tools without unique UX fail to rank [R1].",
+      },
+    ],
+    first_test: {
+      experiment: "Launch 1 standalone calculator page [Inference].",
+      pass_signal: "100 organic clicks within 60 days [Inference].",
+      kill_criteria: "Under 20 impressions after 45 days despite indexing [Inference].",
+    },
+    how_to: {
+      prerequisites: "Verified keyword list with calculation intent [R1].",
       steps: [
         {
           title: "Build interactive tool page",
@@ -55,43 +74,25 @@ function makeActiveContent(overrides = {}) {
       checks: [
         {
           what: "Calculator renders server-side HTML and is indexable",
-          how_to_check: ["Inspect raw HTML response"],
-          pass_criteria: ["HTTP 200 with H1 present"],
+          verify: "Inspect raw HTML response and confirm HTTP 200 with H1 present.",
         },
       ],
-    },
-    reality_check: {
-      cost_and_effort: ["1-2 days for first template, 3 hours per additional calculator [Inference]."],
-      prerequisites_and_tailwinds: ["Works fastest on domains with existing topical authority [R1]."],
-      pitfalls_and_bias: ["Thin cloned tools without unique UX fail to rank [R1]."],
-    },
-    first_test: {
-      experiment: ["Launch 1 standalone calculator page [Inference]."],
-      pass_signal: ["100 organic clicks within 60 days [Inference]."],
-      kill_criteria: ["Under 20 impressions after 45 days despite indexing [Inference]."],
     },
     sources: [
       {
         ref: "R1",
         title: `Calculator Case Study ${n}`,
         author: "Alex Builder",
-        url: `https://example.com/case-${n}`,
         publisher: "Indie Growth Notes",
+        url: `https://example.com/case-${n}`,
         evidence_level: "L3",
+        origin: "first_party_internal",
         published_at: "2026-10-01",
         verified_at: "2026-12-12",
-        data_support: {
-          type: "quantitative",
-          origin: "first_party_internal",
-          summary: "First-party analytics metrics over 90 days.",
-        },
-        caveats: ["Measured on an established SaaS domain."],
-        source_skepticism: ["Self-reported founder numbers."],
         excerpt: `Calculator ${n} drove steady organic signups.`,
+        note: "Measured on an established SaaS domain.",
       },
     ],
-    site_verifications: [],
-    claims_checked: [],
     conflicts: [],
     related: [],
     history: [{ at: "2026-12-12", action: "NEW", summary: "Initial structured distillation." }],
@@ -108,32 +109,25 @@ function makeDraftContent(note = "Quick draft note.", urlSuffix = null) {
     primary_phase: "acquisition",
     secondary_phases: [],
     categories: ["content_social"],
-    mechanism: [`${note} [R1]`],
-    execution: { inputs: [], steps: [], checks: [] },
-    reality_check: { cost_and_effort: [], prerequisites_and_tailwinds: [], pitfalls_and_bias: [] },
-    first_test: { experiment: [], pass_signal: [], kill_criteria: [] },
+    why_it_works: [`${note} [R1]`],
+    proof: [],
+    watch_outs: [],
+    first_test: { experiment: "", pass_signal: "", kill_criteria: "" },
+    how_to: { steps: [] },
     sources: [
       {
         ref: "R1",
         title: `Draft Source ${n}`,
         author: "Founder",
-        url: `https://example.com/draft-${n}`,
         publisher: "Notes",
+        url: `https://example.com/draft-${n}`,
         evidence_level: "L4",
+        origin: "author_claim",
         published_at: "2026-12-01",
         verified_at: "2026-12-12",
-        data_support: {
-          type: "qualitative_only",
-          origin: "author_claim",
-          summary: "Quick bookmark capture.",
-        },
-        caveats: [],
-        source_skepticism: ["Needs verification."],
         excerpt: note,
       },
     ],
-    site_verifications: [],
-    claims_checked: [],
     conflicts: [],
     related: [],
     history: [{ at: "2026-12-12", action: "NEW", summary: "Quick capture." }],
@@ -225,7 +219,8 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
 
     try {
       const content1 = makeActiveContent({
-        mechanism: ["SecretBodyTokenV1: ship one focused formula per page [R1]."],
+        thesis: "SecretBodyTokenV1: ship one focused formula per page [R1].",
+        why_it_works: ["SecretBodyTokenV1: ship one focused formula per page [R1]."],
       });
 
       // 1. Create a structured local YAML playbook with YAML-sensitive characters.
@@ -279,7 +274,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
           action: "create",
           title: "Broken Ref Playbook",
           content: makeActiveContent({
-            mechanism: ["Dangling ref [R9] should fail hard gate."],
+            why_it_works: ["Dangling ref [R9] should fail hard gate."],
           }),
         },
         "PLAYBOOK_VALIDATION_FAILED",
@@ -351,11 +346,11 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
         { private_playbook_id: pbId, fields: ["first_test"] },
         seq,
       );
-      assert.equal(projected.playbook.content.first_test.kill_criteria.length, 1);
-      assert.equal(projected.playbook.content.mechanism.length, 0);
+      assert.ok(projected.playbook.content.first_test.kill_criteria.length > 0);
+      assert.equal(projected.playbook.content.why_it_works.length, 0);
       assert.equal(projected.playbook.body_markdown.includes("## Sources"), false);
-      assert.equal(projected.playbook.body_markdown.includes("## How it works"), false);
-      assert.ok(projected.playbook.body_markdown.includes("## First test & kill criteria"));
+      assert.equal(projected.playbook.body_markdown.includes("## Why it works"), false);
+      assert.ok(projected.playbook.body_markdown.includes("### Smallest first test"));
 
       // 4. Evolve with REINFORCE + stale base_version triggers PRIVATE_PLAYBOOK_VERSION_CONFLICT.
       const v2 = await callChecked(
@@ -367,7 +362,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
           base_version: 1,
           evolution_action: "REINFORCE",
           change_reason: "Version 2 corroborated in production launch",
-          patch: { append_experiment: ["Version 2 experiment note [Inference]."] },
+          patch: { set_first_test: { experiment: "Version 2 experiment note [Inference]." } },
         },
         seq,
       );
@@ -668,7 +663,8 @@ describe("Hybrid mode private playbooks merging, fork, audit, and strict ID-pref
 
     const remoteCalls = [];
     const cloudContentA = makeActiveContent({
-      mechanism: ["CONFIDENTIAL_CLOUD_BODY_A [R1]."],
+      thesis: "CONFIDENTIAL_CLOUD_BODY_A [R1].",
+      why_it_works: ["CONFIDENTIAL_CLOUD_BODY_A [R1]."],
     });
     const cloudRecords = new Map([
       [
@@ -1299,7 +1295,7 @@ describe("Non-blocking contract version update notice", () => {
               structuredContent: {
                 balance_credits: 100,
                 tier: "pro",
-                versions: { interface: "1.9.0", registry: "1.9.0" },
+                versions: { interface: "2.0.0", registry: "2.0.0" },
               },
             },
           }),
@@ -1307,7 +1303,7 @@ describe("Non-blocking contract version update notice", () => {
             status: 200,
             headers: {
               "content-type": "application/json",
-              "x-quietwinners-contract-version": "1.10.0",
+              "x-quietwinners-contract-version": "2.1.0",
             },
           },
         );
@@ -1319,8 +1315,8 @@ describe("Non-blocking contract version update notice", () => {
       assert.equal(callCount, 2);
       assert.equal(noticesNewer.length, 1);
       assert.equal(noticesNewer[0].localVersion, MCP_CONTRACT.interfaceVersion);
-      assert.equal(noticesNewer[0].latestVersion, "1.10.0");
-      assert.match(noticesNewer[0].message, /1\.10\.0/);
+      assert.equal(noticesNewer[0].latestVersion, "2.1.0");
+      assert.match(noticesNewer[0].message, /2\.1\.0/);
     } finally {
       rtNewer.close();
     }
@@ -2253,7 +2249,7 @@ Folded body text.
           evolution_action: "REINFORCE",
           change_reason: "Add refined takeaway while keeping custom frontmatter",
           patch: {
-            append_mechanism: ["AI refined mechanism takeaway [R1]."],
+            append_why_it_works: ["AI refined mechanism takeaway [R1]."],
           },
         },
         seq,
@@ -2358,7 +2354,7 @@ Folded body text.
           base_version: 1,
           evolution_action: "REINFORCE",
           change_reason: "Add extra point before hand edit",
-          patch: { append_mechanism: ["Second mechanism bullet [R1]."] },
+          patch: { append_why_it_works: ["Second mechanism bullet [R1]."] },
         },
         seq,
       );
@@ -2418,7 +2414,7 @@ Folded body text.
             base_version: 4,
             evolution_action: "REFINE",
             change_reason: "Should refuse overwriting hand-edited body",
-            patch: { append_mechanism: ["Should not wipe Obsidian note [R1]."] },
+            patch: { append_why_it_works: ["Should not wipe Obsidian note [R1]."] },
           }),
         (err) =>
           err?.code === "PLAYBOOK_VALIDATION_FAILED" &&
@@ -2454,9 +2450,9 @@ content:
   primary_phase: acquisition
   categories:
     - unknown_custom_category
-  mechanism:
+  why_it_works:
     - Works well [R1]
-  execution:
+  how_to:
     steps:
       - Plain string step one
       - Plain string step two
@@ -2464,21 +2460,19 @@ content:
     - ref: R1
       title: Source with numeric url
       author: Bob
-      url: 12345
       publisher: Notes
+      url: 12345
       evidence_level: L4
+      origin: author_claim
       published_at: 2026-12-01
       verified_at: 2026-12-10
-      data_support:
-        type: qualitative_only
-        origin: author_claim
-        summary: Hand note
-  site_verifications:
-    - host: example.com
+  proof:
+    - subject: example.com
+      outcome: positive
+      takeaway: Scalar data_sources should not crash list
+      host: example.com
       verified_at: 2026-12-10
       data_sources: live_traffic_lookup
-      observed_summary: Scalar data_sources should not crash list
-      alignment: supports
   history:
     - at: 2026-12-10
       action: NEW
@@ -2531,7 +2525,7 @@ content:
       );
       assert.ok(
         audited.audit.issues.some(
-          (i) => i.playbook_id === "local_pb_hand-yaml" && i.path.startsWith("content.execution.steps"),
+          (i) => i.playbook_id === "local_pb_hand-yaml" && i.path.startsWith("content.how_to.steps"),
         ),
       );
 
@@ -2544,7 +2538,7 @@ content:
             base_version: 1,
             evolution_action: "REINFORCE",
             change_reason: "Must not silently mutate testing or drop string steps",
-            patch: { append_mechanism: ["Extra [R1]"] },
+            patch: { append_why_it_works: ["Extra [R1]"] },
           }),
         (err) => err?.code === "PLAYBOOK_VALIDATION_FAILED",
       );
@@ -2556,7 +2550,7 @@ content:
             base_version: 1,
             evolution_action: "REINFORCE",
             change_reason: "Must not overwrite unparseable YAML",
-            patch: { append_mechanism: ["Extra [R1]"] },
+            patch: { append_why_it_works: ["Extra [R1]"] },
           }),
         (err) => err?.code === "PLAYBOOK_VALIDATION_FAILED",
       );
@@ -2690,21 +2684,18 @@ content:
         "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
-        "  mechanism:",
+        "  why_it_works:",
         "    - Works cleanly [R1]",
         "  sources:",
         "    - ref: R1",
         "      title: Valid source",
         "      author: Alice",
-        "      url: https://example.com/tricky",
         "      publisher: Blog",
+        "      url: https://example.com/tricky",
         "      evidence_level: L4",
+        "      origin: author_claim",
         "      published_at: 2026-12-01",
         "      verified_at: 2026-12-12",
-        "      data_support:",
-        "        type: qualitative_only",
-        "        origin: author_claim",
-        "        summary: Valid note",
         "  history:",
         "    - at: 2026-12-12",
         "      action: NEW",
@@ -2757,7 +2748,7 @@ content:
           base_version: 1,
           evolution_action: "REINFORCE",
           change_reason: "Add extra point",
-          patch: { append_mechanism: ["Second bullet [R1]"] },
+          patch: { append_why_it_works: ["Second bullet [R1]"] },
         },
         seq,
       );
@@ -2826,37 +2817,26 @@ content:
       "  secondary_phases: []",
       "  categories:",
       "    - programmatic_seo",
-      "  mechanism:",
+      "  why_it_works:",
       "    - Works cleanly with BOM prefix [R1].",
-      "  execution:",
-      "    inputs: []",
-      "    steps: []",
-      "    checks: []",
-      "  reality_check:",
-      "    cost_and_effort: []",
-      "    prerequisites_and_tailwinds: []",
-      "    pitfalls_and_bias: []",
+      "  proof: []",
+      "  watch_outs: []",
       "  first_test:",
-      "    experiment: []",
-      "    pass_signal: []",
-      "    kill_criteria: []",
+      '    experiment: ""',
+      '    pass_signal: ""',
+      '    kill_criteria: ""',
+      "  how_to:",
+      "    steps: []",
       "  sources:",
       "    - ref: R1",
       "      title: BOM Source",
       "      author: Alice",
-      "      url: https://example.com/bom-source",
       "      publisher: Blog",
+      "      url: https://example.com/bom-source",
       "      evidence_level: L4",
+      "      origin: author_claim",
       "      published_at: 2026-12-01",
       "      verified_at: 2026-12-13",
-      "      data_support:",
-      "        type: qualitative_only",
-      "        origin: author_claim",
-      "        summary: Valid qualitative basis",
-      "      caveats: []",
-      "      source_skepticism: []",
-      "  site_verifications: []",
-      "  claims_checked: []",
       "  conflicts: []",
       "  related: []",
       "  history:",
@@ -2866,21 +2846,21 @@ content:
     ].join("\n");
     writeFileSync(
       bomMdPath,
-      `\uFEFF---\n${bomFrontmatter}\n---\n\n# BOM Structured Card\n\nClean BOM summary.\n\n> **Phase:** acquisition | **Categories:** programmatic_seo | **Status:** draft | **Evidence:** L4\n\n## How it works\n\n- Works cleanly with BOM prefix [R1].\n`,
+      `\uFEFF---\n${bomFrontmatter}\n---\n\n# BOM Structured Card\n\nClean BOM summary.\n\n> **Phase:** acquisition | **Categories:** programmatic_seo | **Status:** draft | **Evidence:** L4\n\n## Why it works\n\nWorks cleanly with BOM prefix [R1].\n`,
       "utf8",
     );
 
     const flowYamlPath = join(playbooksDir, "flow-root.yaml");
     writeFileSync(
       flowYamlPath,
-      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", primary_phase: "acquisition", categories: ["programmatic_seo"], mechanism: ["Flow works [R1]"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", url: "https://example.com/flow", publisher: "Blog", evidence_level: "L4", published_at: "2026-12-01", verified_at: "2026-12-13", data_support: { type: "qualitative_only", origin: "author_claim", summary: "Basis" }, caveats: [], source_skepticism: [] }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
+      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", primary_phase: "acquisition", categories: ["programmatic_seo"], why_it_works: ["Flow works [R1]"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", publisher: "Blog", url: "https://example.com/flow", evidence_level: "L4", origin: "author_claim", published_at: "2026-12-01", verified_at: "2026-12-13" }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
       "utf8",
     );
 
     const trailingJsonPath = join(playbooksDir, "trailing-json.yaml");
     writeFileSync(
       trailingJsonPath,
-      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "draft",\n    "evidence_level": "L4",\n    "primary_phase": "acquisition",\n    "categories": ["programmatic_seo",],\n    "mechanism": ["Trailing comma works [R1]",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "url": "https://example.com/json",\n      "publisher": "Blog",\n      "evidence_level": "L4",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n      "data_support": { "type": "qualitative_only", "origin": "author_claim", "summary": "Basis", },\n      "caveats": [],\n      "source_skepticism": [],\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
+      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "draft",\n    "evidence_level": "L4",\n    "primary_phase": "acquisition",\n    "categories": ["programmatic_seo",],\n    "why_it_works": ["Trailing comma works [R1]",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "publisher": "Blog",\n      "url": "https://example.com/json",\n      "evidence_level": "L4",\n      "origin": "author_claim",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
       "utf8",
     );
 
@@ -2901,21 +2881,18 @@ content:
         "    primary_phase: acquisition",
         "    categories:",
         "      - programmatic_seo",
-        "    mechanism:",
+        "    why_it_works:",
         "      - Indented root works [R1]",
         "    sources:",
         "      - ref: R1",
         "        title: Indented Ref",
         "        author: Dana",
-        "        url: https://example.com/indented",
         "        publisher: Blog",
+        "        url: https://example.com/indented",
         "        evidence_level: L4",
+        "        origin: author_claim",
         "        published_at: 2026-12-01",
         "        verified_at: 2026-12-13",
-        "        data_support:",
-        "          type: qualitative_only",
-        "          origin: author_claim",
-        "          summary: Basis",
         "    history:",
         "      - at: 2026-12-13",
         "        action: NEW",
@@ -2983,7 +2960,7 @@ content:
           seq,
         );
         assert.equal(afterRollback.playbook.title, expectedTitle);
-        assert.ok(afterRollback.playbook.content.mechanism[0].includes("[R1]"));
+        assert.ok(afterRollback.playbook.content.why_it_works[0].includes("[R1]"));
 
         if (id === "local_pb_bom-card") {
           const disk = readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
@@ -3001,7 +2978,7 @@ content:
           base_version: 4,
           evolution_action: "REINFORCE",
           change_reason: "Confirm custom key survives flow evolve",
-          patch: { append_mechanism: ["Confirmed flow [R1]"] },
+          patch: { append_why_it_works: ["Confirmed flow [R1]"] },
         },
         seq,
       );
@@ -3016,7 +2993,7 @@ content:
           base_version: 4,
           evolution_action: "REINFORCE",
           change_reason: "Confirm custom key survives indented evolve",
-          patch: { append_mechanism: ["Confirmed indented [R1]"] },
+          patch: { append_why_it_works: ["Confirmed indented [R1]"] },
         },
         seq,
       );
@@ -3066,15 +3043,14 @@ content:
           tags: ["pdf"],
           content: {
             ...makeDraftContent("Mechanism line\u2028with line separator [R1]."),
-            execution: {
-              inputs: ["Source PDF"],
+            how_to: {
+              prerequisites: "Source PDF",
               steps: [
                 {
                   title: "Step 1",
                   detail: "Paste excerpt\u2028and paragraph\u2029separator cleanly [R1].",
                 },
               ],
-              checks: [],
             },
             notes: "Note line one\u2028line two\u2029paragraph two",
           },
@@ -3092,7 +3068,7 @@ content:
       const detail = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: id }, seq);
       assert.equal(detail.playbook.content.notes, "Note line one\u2028line two\u2029paragraph two");
       assert.equal(
-        detail.playbook.content.execution.steps[0].detail,
+        detail.playbook.content.how_to.steps[0].detail,
         "Paste excerpt\u2028and paragraph\u2029separator cleanly [R1].",
       );
 
@@ -3105,7 +3081,7 @@ content:
           base_version: 1,
           evolution_action: "REINFORCE",
           change_reason: "Add second bullet with separator",
-          patch: { append_mechanism: ["Second\u2029bullet [R1]."] },
+          patch: { append_why_it_works: ["Second\u2029bullet [R1]."] },
         },
         seq,
       );
@@ -3139,23 +3115,20 @@ content:
         "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
-        ...(overrides.mechanism ?? ["  mechanism:", "    - Valid point [R1]"]),
-        ...(overrides.execution ?? []),
-        ...(overrides.realityCheck ?? []),
+        ...(overrides.whyItWorks ?? ["  why_it_works:", "    - Valid point [R1]"]),
+        ...(overrides.howTo ?? []),
+        ...(overrides.atAGlance ?? []),
         "  sources:",
         "    - ref: R1",
         "      title: Valid Ref",
         "      author: Alice",
-        "      url: https://example.com/" + overrides.id,
         "      publisher: Blog",
+        "      url: https://example.com/" + overrides.id,
         "      evidence_level: L4",
+        "      origin: author_claim",
         "      published_at: 2026-12-01",
         "      verified_at: 2026-12-13",
         ...(overrides.sourceExtra ?? []),
-        "      data_support:",
-        "        type: qualitative_only",
-        "        origin: author_claim",
-        "        summary: Valid note",
         "  history:",
         "    - at: 2026-12-13",
         "      action: NEW",
@@ -3193,23 +3166,24 @@ content:
       makeBaseStructuredYaml({
         id: "local_pb_nested-custom",
         appliesTo: ["applies_to:", "  custom_scope: enterprise"],
-        mechanism: ["  mechanism:", "    - Valid point [R1]", "    - { nested_map: value }"],
-        execution: [
-          "  execution:",
+        whyItWorks: ["  why_it_works:", "    - Valid point [R1]", "    - { nested_map: value }"],
+        howTo: [
+          "  how_to:",
           "    steps:",
           "      - title: Step 1",
           "        detail: Execute cleanly [R1]",
           "        owner: Alice",
           "    checks:",
           "      - what: Verify launch",
-          "        how_to_check:",
-          "          - Open page",
-          "        pass_criteria:",
-          "          - Returns 200",
+          "        verify: Open page and confirm HTTP 200",
           "        reviewer: Bob",
         ],
-        realityCheck: [
-          "  reality_check:",
+        atAGlance: [
+          "  at_a_glance:",
+          "    cost: 1 day",
+          "    time_to_signal: 2 weeks",
+          "    best_for: SaaS",
+          "    skip_if: None",
           "    extra_caveat: keep me",
         ],
         sourceExtra: [
@@ -3273,12 +3247,12 @@ content:
 
       const nestedIssues = issuesFor("local_pb_nested-custom");
       assert.ok(nestedIssues.some((i) => i.path === "applies_to.custom_scope" && i.code === "UNKNOWN_FIELD"));
-      assert.ok(nestedIssues.some((i) => i.path === "content.execution.steps[0].owner" && i.code === "UNKNOWN_FIELD"));
-      assert.ok(nestedIssues.some((i) => i.path === "content.execution.checks[0].reviewer" && i.code === "UNKNOWN_FIELD"));
-      assert.ok(nestedIssues.some((i) => i.path === "content.reality_check.extra_caveat" && i.code === "UNKNOWN_FIELD"));
+      assert.ok(nestedIssues.some((i) => i.path === "content.how_to.steps[0].owner" && i.code === "UNKNOWN_FIELD"));
+      assert.ok(nestedIssues.some((i) => i.path === "content.how_to.checks[0].reviewer" && i.code === "UNKNOWN_FIELD"));
+      assert.ok(nestedIssues.some((i) => i.path === "content.at_a_glance.extra_caveat" && i.code === "UNKNOWN_FIELD"));
       assert.ok(nestedIssues.some((i) => i.path === "content.sources[0].custom_citation_id" && i.code === "UNKNOWN_FIELD"));
       assert.ok(nestedIssues.some((i) => i.path === "content.sources[0].excerpt" && i.code === "INVALID_VALUE"));
-      assert.ok(nestedIssues.some((i) => i.path === "content.mechanism[1]" && i.code === "INVALID_TYPE"));
+      assert.ok(nestedIssues.some((i) => i.path === "content.why_it_works[1]" && i.code === "INVALID_TYPE"));
 
       const nestedDetail = await callChecked(
         rt.dispatch,
@@ -3287,7 +3261,7 @@ content:
         seq,
       );
       assert.ok(
-        !nestedDetail.playbook.content.mechanism.some((m) => m.includes("[object Object]")),
+        !nestedDetail.playbook.content.why_it_works.some((m) => m.includes("[object Object]")),
         "Non-string list items must never stringify to [object Object]",
       );
 
@@ -3302,7 +3276,7 @@ content:
             base_version: 1,
             evolution_action: "REINFORCE",
             change_reason: "Should block silent loss",
-            patch: { append_mechanism: ["More [R1]"] },
+            patch: { append_why_it_works: ["More [R1]"] },
           },
           "PLAYBOOK_VALIDATION_FAILED",
           seq,
@@ -3320,7 +3294,7 @@ content:
           base_version: 1,
           evolution_action: "REINFORCE",
           change_reason: "Add extra insight while keeping Obsidian properties",
-          patch: { append_mechanism: ["Obsidian-safe evolution [R1]"] },
+          patch: { append_why_it_works: ["Obsidian-safe evolution [R1]"] },
         },
         seq,
       );
@@ -3395,7 +3369,7 @@ content:
           base_version: 1,
           evolution_action: "REINFORCE",
           change_reason: "Evolve after Obsidian frontmatter edit",
-          patch: { append_mechanism: ["Confirmed mechanism [R1]."] },
+          patch: { append_why_it_works: ["Confirmed mechanism [R1]."] },
         },
         seq,
       );
@@ -3429,7 +3403,7 @@ content:
           base_version: 2,
           evolution_action: "REFINE",
           change_reason: "Evolve untouched older-renderer .md",
-          patch: { append_mechanism: ["Upgraded cleanly [R1]."] },
+          patch: { append_why_it_works: ["Upgraded cleanly [R1]."] },
         },
         seq,
       );
@@ -3479,7 +3453,7 @@ content:
           base_version: 3,
           evolution_action: "REINFORCE",
           change_reason: "Attempt evolve without reconciling hand edits",
-          patch: { append_mechanism: ["Should block [R1]."] },
+          patch: { append_why_it_works: ["Should block [R1]."] },
         },
         "PLAYBOOK_VALIDATION_FAILED",
         seq,
@@ -3587,7 +3561,7 @@ content:
           change_reason: "Fold personal field notes into structured content.notes",
           reconcile_markdown_sha256: diskBodySha,
           patch: {
-            append_mechanism: ["Confirmed post-reconciliation [R1]."],
+            append_why_it_works: ["Confirmed post-reconciliation [R1]."],
             set_notes: "My Personal Field Notes: Worked well on our Q4 launch.",
           },
         },
@@ -3656,21 +3630,18 @@ content:
         "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
-        "  mechanism:",
+        "  why_it_works:",
         "    - Works with ellipsis in notes [R1]",
         "  sources:",
         "    - ref: R1",
         "      title: Ellipsis Source",
         "      author: Alice",
-        "      url: https://example.com/ellipsis",
         "      publisher: Blog",
+        "      url: https://example.com/ellipsis",
         "      evidence_level: L4",
+        "      origin: author_claim",
         "      published_at: 2026-12-01",
         "      verified_at: 2026-12-13",
-        "      data_support:",
-        "        type: qualitative_only",
-        "        origin: author_claim",
-        "        summary: Basis",
         "  history:",
         "    - at: 2026-12-13",
         "      action: NEW",
@@ -3711,21 +3682,18 @@ content:
       "  primary_phase: retention_growth",
       "  categories:",
       "    - product_led_virality",
-      "  mechanism:",
+      "  why_it_works:",
       "    - Lowers CAC through referral loop [R1]",
       "  sources:",
       "    - ref: R1",
       "      title: Referral Study",
       "      author: Bob",
-      "      url: https://example.com/referral",
       "      publisher: Blog",
+      "      url: https://example.com/referral",
       "      evidence_level: L4",
+      "      origin: author_claim",
       "      published_at: 2026-12-01",
       "      verified_at: 2026-12-13",
-      "      data_support:",
-      "        type: qualitative_only",
-      "        origin: author_claim",
-      "        summary: Basis",
       "  history:",
       "    - at: 2026-12-13",
       "      action: NEW",
@@ -3767,31 +3735,29 @@ content:
         "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
-        "  mechanism:",
+        "  why_it_works:",
         "    - Works [R1]",
         "  sources:",
         "    - ref: R1",
         "      title: Numeric Source",
         "      author: Eve",
+        "      publisher: Blog",
         "      url: https://example.com/numeric",
         "      locator: 42",
-        "      publisher: Blog",
         "      evidence_level: L4",
+        "      origin: author_claim",
         "      published_at: 2026-12-01",
         "      date_note: 2026",
         "      verified_at: 2026-12-13",
-        "      data_support:",
-        "        type: qualitative_only",
-        "        origin: author_claim",
-        "        summary: Basis",
-        "  site_verifications:",
-        "    - host: example.com",
+        "  proof:",
+        "    - subject: example.com",
+        "      outcome: positive",
+        "      metric: 999",
+        "      takeaway: Confirmed",
+        "      host: example.com",
         "      verified_at: 2026-12-13",
         "      data_sources:",
         "        - graph_traffic",
-        "      observed_summary: Confirmed",
-        "      alignment: supports",
-        "      note: 999",
         "  superseded:",
         "    at: 2026-12-13",
         "    by: 12345",
@@ -3862,7 +3828,7 @@ content:
           base_version: 3,
           evolution_action: "REINFORCE",
           change_reason: "Verify trailing custom key and U+2028 custom list survive",
-          patch: { append_mechanism: ["Confirmed [R1]"] },
+          patch: { append_why_it_works: ["Confirmed [R1]"] },
         },
         seq,
       );
@@ -3896,7 +3862,7 @@ content:
           base_version: 1,
           evolution_action: "REINFORCE",
           change_reason: "Evolve dash-summary card cleanly",
-          patch: { append_mechanism: ["Confirmed referral lift [R1]"] },
+          patch: { append_why_it_works: ["Confirmed referral lift [R1]"] },
         },
         seq,
       );
@@ -3952,7 +3918,7 @@ content:
       assert.ok(numericIssues.some((i) => i.path === "content.sources[0].locator" && i.code === "INVALID_TYPE"));
       assert.ok(numericIssues.some((i) => i.path === "content.sources[0].date_note" && i.code === "INVALID_TYPE"));
       assert.ok(
-        numericIssues.some((i) => i.path === "content.site_verifications[0].note" && i.code === "INVALID_TYPE"),
+        numericIssues.some((i) => i.path === "content.proof[0].metric" && i.code === "INVALID_TYPE"),
       );
       assert.ok(numericIssues.some((i) => i.path === "content.superseded.by" && i.code === "INVALID_TYPE"));
 
@@ -3965,7 +3931,7 @@ content:
           base_version: 1,
           evolution_action: "REFINE",
           change_reason: "Must block silent deletion of numeric optional fields",
-          patch: { append_mechanism: ["More [R1]"] },
+          patch: { append_why_it_works: ["More [R1]"] },
         },
         "PLAYBOOK_VALIDATION_FAILED",
         seq,
@@ -4003,21 +3969,18 @@ content:
         "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
-        "  mechanism: Single concise mechanism statement [R1]",
+        "  why_it_works: Single concise mechanism statement [R1]",
         "  sources:",
         "    - ref: R1",
         "      title: Benign Source",
         "      author: Alice",
-        "      url: https://example.com/benign-source",
         "      publisher: Blog",
+        "      url: https://example.com/benign-source",
         "      evidence_level: L4",
+        "      origin: author_claim",
         "      published_at: 2026-12-01",
         "      verified_at: 2026-12-13",
-        "      data_support:",
-        "        type: qualitative_only",
-        "        origin: author_claim",
-        "        summary: Qualitative basis",
-        "      caveats: Single caveat string",
+        "      note: Single caveat string",
         "  history:",
         "    - at: 2026-12-13",
         "      action: NEW",
@@ -4043,21 +4006,18 @@ content:
         "  primary_phase: acquisition",
         "  categories:",
         "    - programmatic_seo",
-        "  mechanism:",
+        "  why_it_works:",
         "    - Works in 2024 [R1]",
         "  sources:",
         "    - ref: R1",
         "      title: Year Source",
         "      author: Bob",
-        "      url: https://example.com/year-source",
         "      publisher: Blog",
+        "      url: https://example.com/year-source",
         "      evidence_level: L4",
+        "      origin: author_claim",
         "      published_at: 2024-06-01",
         "      verified_at: 2026-12-13",
-        "      data_support:",
-        "        type: qualitative_only",
-        "        origin: author_claim",
-        "        summary: Basis",
         "  history:",
         "    - at: 2026-12-13",
         "      action: NEW",
@@ -4091,7 +4051,7 @@ content:
           base_version: 1,
           evolution_action: "REINFORCE",
           change_reason: "Evolve benign scalar YAML",
-          patch: { append_mechanism: ["Second bullet [R1]"] },
+          patch: { append_why_it_works: ["Second bullet [R1]"] },
         },
         seq,
       );
@@ -4110,7 +4070,7 @@ content:
           base_version: 1,
           evolution_action: "REINFORCE",
           change_reason: "Keep numeric tag cleanly",
-          patch: { append_mechanism: ["Still works [R1]"] },
+          patch: { append_why_it_works: ["Still works [R1]"] },
         },
         seq,
       );
@@ -4159,7 +4119,7 @@ content:
           base_version: 1,
           evolution_action: "REINFORCE",
           change_reason: "Evolve emoji-titled card cleanly",
-          patch: { append_mechanism: ["Confirmed emoji code points [R1]."] },
+          patch: { append_why_it_works: ["Confirmed emoji code points [R1]."] },
         },
         seq,
       );
@@ -4371,34 +4331,43 @@ content:
             knowledge_status: "active",
             primary_phase: "build_ship",
             categories: ["ops_compliance"],
-            append_mechanism: [
+            set_thesis:
+              "Moderate both inputs and outputs before turning on card billing so abusive generations cannot trigger processor termination [R1].",
+            set_at_a_glance: {
+              cost: "Half-day middleware + tiny API spend",
+              time_to_signal: "Immediate",
+              best_for: "Generative or UGC apps taking card payments",
+              skip_if: "Static content sites without user inputs",
+            },
+            append_why_it_works: [
               "Moderate both inputs and outputs so abusive generations cannot trigger card-network fines [R1].",
             ],
+            append_watch_outs: [
+              {
+                title: "Input-only checks miss adversarial phrasing",
+                detail: "Checking only inputs misses adversarial rephrasing that produces disallowed output [R1].",
+              },
+            ],
+            set_first_test: {
+              experiment: "Run 50 red-team test prompts against staging before enabling live billing [R1].",
+              pass_signal: "All disallowed test prompts blocked with under 200ms added latency [R1].",
+              kill_criteria: "Pause public signups if any red-team prompt bypasses output screening [R1].",
+            },
+            set_prerequisites: "Synchronous pre-check hook on every public generation endpoint [R1].",
             append_steps: [
               {
                 title: "Add input and output classifier middleware",
                 detail: "Block disallowed prompts before generation and scan rendered outputs before delivery [R1].",
               },
             ],
-            append_cost_and_effort: ["Half-day middleware integration plus minimal per-request moderation API cost [R1]."],
-            append_prerequisites_and_tailwinds: ["Requires a synchronous pre-check hook on every public generation endpoint [R1]."],
-            append_pitfalls_and_bias: ["Checking only inputs misses adversarial rephrasing that produces disallowed output [R1]."],
-            append_experiment: ["Run 50 red-team test prompts against staging before enabling live billing [R1]."],
-            append_kill_criteria: ["Pause public signups if any red-team prompt bypasses output screening [R1]."],
             append_sources: [
               {
                 ref: "R1",
                 title: "Launch Moderation Postmortem",
                 url: null,
                 evidence_level: "L4",
+                origin: "first_party_internal",
                 published_at: null,
-                data_support: {
-                  type: "qualitative_only",
-                  origin: "first_party_internal",
-                  summary: "",
-                },
-                caveats: [],
-                source_skepticism: [],
               },
             ],
           },
@@ -4421,7 +4390,7 @@ content:
       assert.equal(src.publisher, "First-party notes");
       assert.equal(src.locator, "First-party note");
       assert.equal(src.verified_at, "2026-12-13");
-      assert.equal(src.data_support.summary, "Launch Moderation Postmortem");
+      assert.equal(src.origin, "first_party_internal");
 
       // Phase + new category filter finds the promoted card.
       const filtered = await callChecked(
@@ -4444,21 +4413,22 @@ content:
             entry_kind: "tactic",
             knowledge_status: "active",
             evidence_level: "L4",
-            mechanism: ["Some tactic without phase or categories."],
-            execution: {
-              inputs: [],
-              steps: [{ title: "Step", detail: "Do step." }],
-              checks: [],
+            thesis: "Some tactic without phase or categories.",
+            at_a_glance: {
+              cost: "1 day",
+              time_to_signal: "1 week",
+              best_for: "SaaS",
+              skip_if: "None",
             },
-            reality_check: {
-              cost_and_effort: ["1 day"],
-              prerequisites_and_tailwinds: ["None"],
-              pitfalls_and_bias: ["Unverified"],
-            },
+            why_it_works: ["Some tactic without phase or categories."],
+            watch_outs: [{ title: "Unverified", detail: "Unverified caveat." }],
             first_test: {
-              experiment: ["Run test"],
-              pass_signal: ["Pass"],
-              kill_criteria: ["Stop"],
+              experiment: "Run test",
+              pass_signal: "Pass",
+              kill_criteria: "Stop",
+            },
+            how_to: {
+              steps: [{ title: "Step", detail: "Do step." }],
             },
           },
         },
