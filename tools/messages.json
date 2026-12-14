@@ -394,6 +394,7 @@
     "READ_METHOD_SECTION": { "tool": null },
     "RUN_JUDGMENT": { "tool": "run_site_judgment" },
     "RAISE_CAP_AFTER_USER_AGREES": { "tool": "confirm_teardown_plan" },
+    "COMPLETE_PLAN": { "tool": "confirm_teardown_plan" },
     "CHECK_SITE_RESEARCH": { "tool": "get_site_research" },
     "WRITE_FIGURES_FIRST": { "tool": "save_teardown_report" },
     "FIX_AND_RECHECK": { "tool": "save_teardown_report" },

@@ -25,8 +25,9 @@ Write `headline` as one sentence under 20 words (30 characters in Chinese) and e
 ### What each mode submits
 
 - `quick`: `one_pager` only; omit `chapters` and `figures`.
-- `find-a-direction` and `focus`-only plans: `one_pager` plus deeply researched chapters (for `find-a-direction`, typically `demand`, `growth`, `entry`, `playbook`, `build`, plus any chapter upgraded by `focus` or `units`), writing only sections backed by conclusions and omitting chapters without deep findings.
+- `find-a-direction`: `one_pager` plus deeply researched chapters (typically `demand`, `growth`, `entry`, `playbook`, `build`, plus any chapter upgraded by `focus`), writing only sections backed by conclusions and omitting chapters without deep findings.
 - `full`: `one_pager`, all six chapters in standard order, and `include_scorecard: true` (the server renders the five-dimension scorecard from `scores`; do not repeat scores in prose).
+- `focus`-only plans (no `mode`) do not save a teardown report; close them with `confirm_teardown_plan` (`action: "complete"`) and answer directly in chat.
 
 ### The six chapters
 

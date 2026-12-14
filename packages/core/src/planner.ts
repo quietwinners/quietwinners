@@ -13,19 +13,15 @@ import {
   presetRequirement,
   type Registry,
   type Requirement,
-  requirementOf,
   sortedIds,
-  viewRequirement,
 } from "./registry.js";
 
 export const DEFAULT_MODE = "find-a-direction";
-const FOCUS_BASE_VIEW = "one-pager";
 const HANDS_ON_UNIT = "hands_on";
 
 export interface ScopeInput {
   mode?: string;
   focus?: readonly string[];
-  units?: readonly string[];
   forceRefreshQuestions?: readonly string[];
 }
 
@@ -37,7 +33,6 @@ export interface HostCaps {
 export interface PlanScope {
   mode: string | null;
   focus: string[];
-  units: string[];
   forceRefreshQuestions?: string[];
 }
 
@@ -75,29 +70,19 @@ export function validateForceRefreshQuestions(
 export function normalizeScope(
   reg: Registry,
   input: ScopeInput,
-  host: Pick<HostCaps, "browser">,
 ): { ok: true; scope: PlanScope } | { ok: false; problems: FieldProblem[] } {
   const problems: FieldProblem[] = [];
   const focus = uniqueSorted(input.focus);
-  const units = uniqueSorted(input.units);
   const forceRefreshQuestions = uniqueSorted(input.forceRefreshQuestions);
   if (input.mode !== undefined && !isOfferedPreset(reg, input.mode)) {
     problems.push({ path: "mode", problem: `"${input.mode}" is not an available mode` });
   }
-  if (input.mode === "quick" && (focus.length || units.length)) {
-    problems.push({ path: "mode", problem: "`quick` cannot be combined with `focus` or `units`" });
+  if (input.mode === "quick" && focus.length) {
+    problems.push({ path: "mode", problem: "`quick` cannot be combined with `focus`" });
   }
   for (const [i, id] of (input.focus ?? []).entries()) {
     if (!reg.raw.capabilities[id]) {
       problems.push({ path: `focus[${i}]`, problem: `"${id}" is not a shortcut entry point` });
-    }
-  }
-  for (const [i, id] of (input.units ?? []).entries()) {
-    const unit = reg.raw.units[id];
-    if (!unit || (unit.kind !== "research" && unit.kind !== "hands-on")) {
-      problems.push({ path: `units[${i}]`, problem: `"${id}" is not a research unit` });
-    } else if (unit.kind === "hands-on" && !host.browser) {
-      problems.push({ path: `units[${i}]`, problem: "`hands_on` needs `host.browser` true" });
     }
   }
   problems.push(...validateForceRefreshQuestions(reg, input.forceRefreshQuestions));
@@ -108,7 +93,6 @@ export function normalizeScope(
     scope: {
       mode,
       focus,
-      units,
       ...(forceRefreshQuestions.length ? { forceRefreshQuestions } : {}),
     },
   };
@@ -131,11 +115,9 @@ export function scopeRequirement(
 ): ScopeRequirement {
   const parts: Requirement[] = [];
   if (scope.mode) parts.push(presetRequirement(reg, scope.mode));
-  else parts.push(viewRequirement(reg, FOCUS_BASE_VIEW));
   for (const id of scope.focus) {
     parts.push(capabilityRequirement(reg, id, { includeOptional: host.browser }));
   }
-  for (const id of scope.units) parts.push(requirementOf(reg, [`${id}.*@deep`]));
   const closure = closeRequirement(reg, mergeRequirements(...parts));
   const contextPolicy: ContextPolicy = scope.mode ? presetContextPolicy(reg, scope.mode) : "none";
   const context = contextFor(reg, closure, contextPolicy);

@@ -4,7 +4,7 @@ For the main agent: fill every `{placeholder}` once all research and judgments a
 
 - Set `{writing_method_path}` to the absolute path of [writing.md](writing.md) in the installed skill directory.
 - Generate a fresh `{idempotency_key}` (8-64 chars) per draft.
-- Set `{views}` by scope: `one-pager` for `quick`; `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus chapters expanded by `focus` or `units`) for `find-a-direction`; `one-pager` plus chapter views whose units were deeply researched for `focus`-only plans; and `one-pager`, all six `chapter-*` views, and `scorecard` for `full`.
+- Set `{views}` by `mode` (only `mode` plans save reports; `focus`-only plans close via `confirm_teardown_plan` `complete` instead): `one-pager` for `quick`; `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus chapters expanded by `focus`) for `find-a-direction`; and `one-pager`, all six `chapter-*` views, and `scorecard` for `full`.
 - If the writer stops in Step 1 for fillable missing research or host-judgment questions in `coverage.missing`, resolve them and re-dispatch with the same `{idempotency_key}` (`dry_run` does not consume it; only `dry_run: false` does). Unfillable gaps are noted briefly in reader terms only where they change a conclusion and saved normally.
 - Final save (`dry_run: false`) marks the plan completed and cannot be edited in place; a completed plan can still save a separate copy in **My Teardowns** with a fresh `{idempotency_key}`, while recording new findings requires a new plan.
 
@@ -40,7 +40,7 @@ Read the writing method in full before planning figures or drafting prose. It se
 Draft `one_pager` and in-scope chapters directly in `{language}` around the locked figures per `writing.md` (never draft in English and translate):
 
 - Write `one_pager` first: a headline under 20 words (30 characters in Chinese) and one sentence of about 30 words (65 characters in Chinese) per field. Precheck it alone with `save_teardown_report` (`dry_run` `true`, `one_pager` only) and fix any `DRAFT_HARD_LIMIT_EXCEEDED` before drafting chapters; a full draft that fails on the one-pager has to be sent again in full.
-- Submit `one_pager` plus deeply researched chapters for `find-a-direction` and `focus`-only plans (writing only sections backed by conclusions); pass `include_scorecard` `true` for `full`.
+- Submit `one_pager` plus deeply researched chapters for `find-a-direction` plans (writing only sections backed by conclusions); pass `include_scorecard` `true` for `full`.
 - Cite `[e12]` / `[e12, e15]` on every factual sentence in chapters and the five `one_pager` fields (no citations in `headline`, no `[fig:...]` in `one_pager`), and match prose numbers against site research yourself (not server-checked in this version).
 - Place each figure once on a standalone `[fig:id]` paragraph inside its `figures[].chapter`, explain what figures do not show, and never add facts outside site research.
 

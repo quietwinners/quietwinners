@@ -126,7 +126,6 @@ export interface StoredPlan {
   status: PlanStatus;
   mode: string | null;
   focus: string[];
-  units: string[];
   hostCaps: HostCaps;
   skillVersion: string | null;
   registryVersion: string;
@@ -161,7 +160,6 @@ export interface StoredTeardown {
   language: string;
   mode: string | null;
   focus: string[];
-  units: string[];
   onePager: OnePager;
   keyFacts: Record<string, unknown>;
   chapters: DraftChapter[];

@@ -298,16 +298,11 @@ async function handlePlanTeardown(
 ): Promise<McpToolOutcome> {
   const site = requireSite(args.site);
   const hostCaps = args.host as { browser: boolean; subagents: boolean };
-  const scoped = normalizeScope(
-    reg,
-    {
-      mode: args.mode as string | undefined,
-      focus: args.focus as string[] | undefined,
-      units: args.units as string[] | undefined,
-      forceRefreshQuestions: args.force_refresh_questions as string[] | undefined,
-    },
-    hostCaps,
-  );
+  const scoped = normalizeScope(reg, {
+    mode: args.mode as string | undefined,
+    focus: args.focus as string[] | undefined,
+    forceRefreshQuestions: args.force_refresh_questions as string[] | undefined,
+  });
   if (!scoped.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: scoped.problems });
   if (ports.siteResearch.isSiteRestricted && (await ports.siteResearch.isSiteRestricted(site.host))) {
     throw new McpToolError("SITE_RESTRICTED");
@@ -404,7 +399,6 @@ async function handlePlanTeardown(
       scope: {
         mode: scoped.scope.mode,
         focus: scoped.scope.focus,
-        units: scoped.scope.units,
         questions: scopeReq.required.size,
         to_research: delta.required.size,
         reused: delta.reused.length,
@@ -488,8 +482,84 @@ async function handleConfirmTeardownPlan(
   reg: Registry,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
-  const action = String(args.action ?? "confirm");
+  const rawAction = args.action === undefined ? "confirm" : args.action;
+  const action = typeof rawAction === "string" ? rawAction : "";
   const now = ports.clock.now();
+
+  const fieldRules = new Map<string, { required: string[]; forbidden: string[] }>([
+    ["confirm", { required: ["plan_token"], forbidden: ["plan_id", "confirm_code"] }],
+    ["complete", { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] }],
+    ["cancel", { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] }],
+    ["raise_cap", { required: ["plan_id", "confirm_code"], forbidden: ["plan_token"] }],
+  ]);
+  const rule = fieldRules.get(action);
+  if (!rule) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "action", problem: `unknown action \`${String(rawAction)}\`` }],
+    });
+  }
+  const argProblems = [
+    ...rule.required
+      .filter((f) => typeof args[f] !== "string" || !String(args[f]).trim())
+      .map((f) => ({ path: f, problem: `required when action is \`${action}\`` })),
+    ...rule.forbidden
+      .filter((f) => args[f] !== undefined)
+      .map((f) => ({ path: f, problem: `not used when action is \`${action}\`` })),
+  ];
+  if (argProblems.length) {
+    throw new McpToolError("INVALID_ARGUMENTS", { fields: argProblems });
+  }
+
+  if (action === "complete") {
+    const planId = String(args.plan_id);
+    const plan = await ports.siteResearch.findPlanById(planId);
+    if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+    if (plan.status === "completed") {
+      return okOutcome(
+        {
+          status: "completed",
+          plan_id: plan.id,
+          spent_credits: credits(plan.spentUnits),
+          released_credits: 0,
+        },
+        { notices: [notice("CACHED_RESULT")] },
+      );
+    }
+    if (!isOpenPlanStatus(plan.status)) {
+      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
+    }
+    if (
+      plan.status === "collecting" ||
+      (plan.status === "awaiting_budget" && plan.collectionFinishedAt === null)
+    ) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [
+          {
+            path: "plan_id",
+            problem:
+              "data collection for this plan is still running; wait for it to finish (get_task_result), then complete",
+          },
+        ],
+      });
+    }
+    const nextState = nextPlanStatus(plan.status, { type: "complete" });
+    if (!nextState.ok) {
+      throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
+    }
+    const released = Math.max(0, plan.reservedUnits - plan.spentUnits);
+    if (released > 0) await ports.billing.release(plan.id, released);
+    await ports.siteResearch.updatePlan(plan.id, {
+      status: nextState.status,
+      reservedUnits: 0,
+      closedAt: now.toISOString(),
+    });
+    return okOutcome({
+      status: "completed",
+      plan_id: plan.id,
+      spent_credits: credits(plan.spentUnits),
+      released_credits: credits(released),
+    });
+  }
 
   if (action === "cancel") {
     const planId = String(args.plan_id ?? "");
@@ -593,16 +663,11 @@ async function executeConfirmPlan(
     });
   }
 
-  const scoped = normalizeScope(
-    reg,
-    {
-      mode: payload.scope.mode ?? undefined,
-      focus: payload.scope.focus,
-      units: payload.scope.units,
-      forceRefreshQuestions: payload.scope.forceRefreshQuestions,
-    },
-    payload.hostCaps,
-  );
+  const scoped = normalizeScope(reg, {
+    mode: payload.scope.mode ?? undefined,
+    focus: payload.scope.focus,
+    forceRefreshQuestions: payload.scope.forceRefreshQuestions,
+  });
   if (!scoped.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: scoped.problems });
 
   const [findings, prices, balance] = await Promise.all([
@@ -702,7 +767,6 @@ async function executeConfirmPlan(
     status: "collecting",
     mode: scoped.scope.mode,
     focus: scoped.scope.focus,
-    units: scoped.scope.units,
     hostCaps: payload.hostCaps,
     skillVersion: payload.skillVersion,
     registryVersion: reg.version,
@@ -996,9 +1060,11 @@ async function handleGetSiteResearch(
         next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
       }
       const readyJ = judgmentsReadyToRun(reg, plan.scope.required, coverage, only);
+      const runnableReady: typeof readyJ = [];
       for (const item of readyJ) {
         const runs = await ports.siteResearch.countJudgmentRuns(plan.id, item.unit);
         if (runs.succeeded < JUDGMENT_RUNS_LIMIT && runs.failed < JUDGMENT_FAILURES_LIMIT) {
+          runnableReady.push(item);
           next.push(
             nextStep("RUN_JUDGMENT", {
               plan_id: plan.id,
@@ -1008,12 +1074,26 @@ async function handleGetSiteResearch(
           );
         }
       }
+      let hasPlanReadyJudgments = runnableReady.length > 0;
+      if (!hasPlanReadyJudgments && only) {
+        for (const item of judgmentsReadyToRun(reg, plan.scope.required, coverage)) {
+          const runs = await ports.siteResearch.countJudgmentRuns(plan.id, item.unit);
+          if (runs.succeeded < JUDGMENT_RUNS_LIMIT && runs.failed < JUDGMENT_FAILURES_LIMIT) {
+            hasPlanReadyJudgments = true;
+            break;
+          }
+        }
+      }
       const planOpen = [...planGaps.missing.keys(), ...planGaps.expired.keys()];
       const hasPending =
-        readyJ.length > 0 ||
+        hasPlanReadyJudgments ||
         planOpen.some((id) => isHostAnswerable(id) || isOnDemandData(id));
       if (plan.collectionFinishedAt !== null && !hasPending) {
-        next.push(nextStep("WRITE_FIGURES_FIRST", { plan_id: plan.id, dry_run: true }));
+        if (plan.mode === null) {
+          next.push(nextStep("COMPLETE_PLAN", { action: "complete", plan_id: plan.id }));
+        } else {
+          next.push(nextStep("WRITE_FIGURES_FIRST", { plan_id: plan.id, dry_run: true }));
+        }
       }
     } else if (missing.size || expired.size) {
       next.push(nextStep("REPLAN", { site: site.host }));
@@ -1688,6 +1768,17 @@ async function handleSaveTeardownReport(
     );
   }
 
+  if (plan.mode === null) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [
+        {
+          path: "plan_id",
+          problem:
+            "focused plans (without a mode) cannot be saved as a teardown report; complete the plan with confirm_teardown_plan (action `complete`) or plan a `quick`, `find-a-direction`, or `full` teardown to save a report (existing findings are reused)",
+        },
+      ],
+    });
+  }
   if (!dryRun && !draft.one_pager) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: [{ path: "one_pager", problem: "required when dry_run is false" }],
@@ -1817,7 +1908,6 @@ async function handleSaveTeardownReport(
     language,
     mode: plan.mode,
     focus: plan.focus,
-    units: plan.units,
     onePager: draft.one_pager!,
     keyFacts: buildKeyFacts(validFindings),
     chapters: draft.chapters ?? [],

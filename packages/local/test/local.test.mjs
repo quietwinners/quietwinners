@@ -937,6 +937,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       for (const [tool, args] of [
         ["confirm_teardown_plan", { action: "confirm", plan_token: cancelPlan.plan_token }],
         ["confirm_teardown_plan", { action: "cancel", plan_id: cancelConfirm.plan_id }],
+        ["confirm_teardown_plan", { action: "complete", plan_id: cancelConfirm.plan_id }],
         [
           "confirm_teardown_plan",
           { action: "raise_cap", plan_id: cancelConfirm.plan_id, confirm_code: "dummy-code" },
@@ -975,6 +976,97 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         assert.equal(err.data.plan_status, "cancelled");
         assert.equal("status" in err.data, false);
       }
+
+      // 10. Focus-only teardown: excludes one-pager, rejects removed units arg & save_teardown_report, closes via complete
+      const rejectUnitsReply = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++rpcSeq,
+          method: "tools/call",
+          params: {
+            name: "plan_teardown",
+            arguments: {
+              site: "focuscheck.example",
+              units: ["pricing"],
+              host: { browser: false, subagents: false },
+            },
+          },
+        }),
+        runtime.dispatch,
+      );
+      assert.equal(rejectUnitsReply.status, 200);
+      assert.equal(rejectUnitsReply.body.result.isError, true);
+      const rejectUnitsErr = JSON.parse(rejectUnitsReply.body.result.content[0].text).error;
+      assert.equal(rejectUnitsErr.code, "INVALID_ARGUMENTS");
+
+      const focusPlan = await callToolChecked("plan_teardown", {
+        site: "focuscheck.example",
+        focus: ["how-much-it-makes"],
+        host: { browser: false, subagents: false },
+      });
+      assert.equal(focusPlan.scope.mode, null);
+      assert.deepEqual(focusPlan.scope.focus, ["how-much-it-makes"]);
+      assert.equal("units" in focusPlan.scope, false);
+      assert.equal(focusPlan.scope.questions, 10);
+
+      const focusConfirm = await callToolChecked("confirm_teardown_plan", {
+        action: "confirm",
+        plan_token: focusPlan.plan_token,
+      });
+      assert.equal(focusConfirm.mode, null);
+
+      const rejectSaveReply = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++rpcSeq,
+          method: "tools/call",
+          params: {
+            name: "save_teardown_report",
+            arguments: {
+              plan_id: focusConfirm.plan_id,
+              idempotency_key: "focus-save-reject-v1",
+              dry_run: true,
+              figures: [],
+            },
+          },
+        }),
+        runtime.dispatch,
+      );
+      assert.equal(rejectSaveReply.status, 200);
+      assert.equal(rejectSaveReply.body.result.isError, true);
+      const rejectSaveErr = JSON.parse(rejectSaveReply.body.result.content[0].text).error;
+      assert.equal(rejectSaveErr.code, "INVALID_ARGUMENTS");
+
+      const completeOut = await callToolChecked("confirm_teardown_plan", {
+        action: "complete",
+        plan_id: focusConfirm.plan_id,
+      });
+      assert.equal(completeOut.status, "completed");
+      assert.equal(completeOut.plan_id, focusConfirm.plan_id);
+
+      const completeReplayReply = await handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: ++rpcSeq,
+          method: "tools/call",
+          params: {
+            name: "confirm_teardown_plan",
+            arguments: {
+              action: "complete",
+              plan_id: focusConfirm.plan_id,
+            },
+          },
+        }),
+        runtime.dispatch,
+      );
+      assert.equal(completeReplayReply.status, 200);
+      assert.equal(completeReplayReply.body.result.isError, undefined);
+      assert.equal(completeReplayReply.body.result.structuredContent.status, "completed");
+      assert.ok(
+        completeReplayReply.body.result.structuredContent.notices?.some(
+          (n) => n.code === "CACHED_RESULT",
+        ),
+      );
     } finally {
       runtime.close();
       await mockSite.close();

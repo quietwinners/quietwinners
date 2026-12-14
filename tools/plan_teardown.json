@@ -17,13 +17,6 @@
         "maxItems": 8,
         "uniqueItems": true
       },
-      "units": {
-        "type": "array",
-        "items": { "type": "string", "x-registry": "research-units" },
-        "minItems": 1,
-        "maxItems": 15,
-        "uniqueItems": true
-      },
       "force_refresh_questions": {
         "type": "array",
         "items": { "$ref": "#/$defs/question_id" },
@@ -48,14 +41,13 @@
         "properties": {
           "mode": { "type": ["string", "null"] },
           "focus": { "type": "array", "items": { "type": "string" } },
-          "units": { "type": "array", "items": { "type": "string" } },
           "questions": { "type": "integer", "minimum": 0 },
           "to_research": { "type": "integer", "minimum": 0 },
           "reused": { "type": "integer", "minimum": 0 },
           "background": { "type": "integer", "minimum": 0 },
           "hands_on": { "type": "string", "enum": ["included", "skipped_no_browser", "not_in_scope"] }
         },
-        "required": ["mode", "focus", "units", "questions", "to_research", "reused", "hands_on"]
+        "required": ["mode", "focus", "questions", "to_research", "reused", "hands_on"]
       },
       "assignments_preview": {
         "type": "array",

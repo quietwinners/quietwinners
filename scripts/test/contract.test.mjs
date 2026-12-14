@@ -272,14 +272,38 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
   assert.equal(reg.questions['search.clusters'].watch_pricing_basis, 'free');
 });
 
-test('contract 1.9.0 defines 25 tools, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
+test('contract 2.1.0 defines 25 tools, focus-only teardowns, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.0.0');
-  assert.equal(contract.registry_version, '2.0.0');
+  assert.equal(contract.interface_version, '2.1.0');
+  assert.equal(contract.registry_version, '2.1.0');
   assert.equal(contract.tools.length, 25);
 
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
+
+  // 2.1.0 focus-only teardown contract updates
+  assert.equal('units' in tools.plan_teardown.inputSchema.properties, false);
+  assert.equal('units' in tools.plan_teardown.outputSchema.properties.scope.properties, false);
+  assert.deepEqual(tools.confirm_teardown_plan.inputSchema.properties.action.enum, [
+    'confirm',
+    'cancel',
+    'raise_cap',
+    'complete',
+  ]);
+  assert.ok(
+    tools.confirm_teardown_plan.outputSchema.oneOf.some(
+      (variant) => variant.properties?.status?.const === 'completed',
+    ),
+    'confirm_teardown_plan outputSchema must include completed variant',
+  );
+  assert.ok(byName.get_site_research.contract.hints.includes('COMPLETE_PLAN'));
+  assert.ok(
+    tools.get_site_research.outputSchema.properties.next.items.properties.hint.enum.includes('COMPLETE_PLAN'),
+  );
+  assert.equal(
+    contract.hints.find((h) => h.code === 'COMPLETE_PLAN')?.tool,
+    'confirm_teardown_plan',
+  );
 
   // 1. get_my_playbooks
   assert.equal(byName.get_my_playbooks.definition.annotations.readOnlyHint, true);

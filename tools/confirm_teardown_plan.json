@@ -8,7 +8,7 @@
   "input": {
     "type": "object",
     "properties": {
-      "action": { "type": "string", "enum": ["confirm", "cancel", "raise_cap"], "default": "confirm" },
+      "action": { "type": "string", "enum": ["confirm", "cancel", "raise_cap", "complete"], "default": "confirm" },
       "plan_token": { "$ref": "#/$defs/plan_token" },
       "plan_id": { "$ref": "#/$defs/plan_id" },
       "confirm_code": { "$ref": "#/$defs/confirm_code" }
@@ -53,6 +53,15 @@
           "balance_credits": { "$ref": "#/$defs/credits" }
         },
         "required": ["plan_id", "spent_credits", "max_credits", "balance_credits"]
+      },
+      "completed": {
+        "type": "object",
+        "properties": {
+          "plan_id": { "$ref": "#/$defs/plan_id" },
+          "spent_credits": { "$ref": "#/$defs/credits" },
+          "released_credits": { "$ref": "#/$defs/credits" }
+        },
+        "required": ["plan_id", "spent_credits", "released_credits"]
       }
     }
   },

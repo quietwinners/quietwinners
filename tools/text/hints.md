@@ -76,6 +76,10 @@ Call `get_site_research` to check remaining coverage gaps and plan status before
 
 Define all report figures first and call `save_teardown_report` with `dry_run` true and only `figures` before drafting the prose.
 
+## COMPLETE_PLAN
+
+Call `confirm_teardown_plan` with `action` `complete` and `plan_id` to close this focused research plan cleanly, then share the verified findings directly with the user (all recorded findings remain saved in site research for reuse).
+
 ## FIX_AND_RECHECK
 
 Fix the issues reported in `errors` (and review `warnings`), then call `save_teardown_report` with `dry_run` true again.

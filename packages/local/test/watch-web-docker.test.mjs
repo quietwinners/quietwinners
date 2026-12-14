@@ -1401,7 +1401,6 @@ describe("Security and correctness regressions", () => {
         language: "en",
         mode: "quick",
         focus: [],
-        units: [],
         onePager: {
           headline: "Secret Rival Revenue Breakdown",
           takeaways: ["Private notes."],
@@ -1610,7 +1609,6 @@ describe("Security and correctness regressions", () => {
         language: "en",
         mode: "quick",
         focus: [],
-        units: [],
         onePager: { headline: "Export Header Check", takeaways: ["Body."] },
         keyFacts: {},
         chapters: [

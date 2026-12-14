@@ -25,6 +25,7 @@ import {
   createToolDispatcher,
   defaultRegistry,
   doesMuteRuleMatch,
+  draftSha256,
   encodeWatchCursor,
   estimateWatchMonthlyUnits,
   figureShapeProblems,
@@ -109,7 +110,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 25 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.0.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.1.0");
     assert.equal(MCP_CONTRACT.tools.length, 25);
     assert.equal(MCP_TOOL_NAMES.length, 25);
     assert.equal(MCP_ERROR_CODES.length, 56);
@@ -134,21 +135,36 @@ describe("host normalization", () => {
 });
 
 describe("planner invariants & properties", () => {
-  test("quick cannot combine with focus or units; hands_on requires browser", () => {
-    const badQuick = normalizeScope(reg, { mode: "quick", focus: ["who-built-it"] }, { browser: true });
+  test("quick cannot combine with focus; focus-only excludes one-pager questions", () => {
+    const badQuick = normalizeScope(reg, { mode: "quick", focus: ["who-built-it"] });
     assert.equal(badQuick.ok, false);
-    const badHandsOn = normalizeScope(reg, { units: ["hands_on"] }, { browser: false });
-    assert.equal(badHandsOn.ok, false);
-    const goodDefault = normalizeScope(reg, {}, { browser: false });
+    const goodDefault = normalizeScope(reg, {});
     assert.equal(goodDefault.ok, true);
     if (goodDefault.ok) assert.equal(goodDefault.scope.mode, "find-a-direction");
+    const focusOnly = normalizeScope(reg, { focus: ["how-much-it-makes"] });
+    assert.equal(focusOnly.ok, true);
+    if (focusOnly.ok) {
+      assert.equal(focusOnly.scope.mode, null);
+      const req = scopeRequirement(reg, focusOnly.scope, { browser: false, subagents: true });
+      assert.equal(req.required.size, 10);
+      assert.ok(req.required.has("revenue.estimate"));
+      assert.ok(req.required.has("revenue.fact"));
+      assert.ok(req.required.has("pricing.plans"));
+      assert.ok(req.required.has("revenue_claims.lines"));
+      assert.ok(req.required.has("revenue_claims.points"));
+      assert.ok(req.required.has("traffic.visits"));
+      assert.equal(req.required.has("engine.primary"), false);
+      assert.equal(req.required.has("build.scope"), false);
+      assert.equal(req.required.has("deps.upstream"), false);
+      assert.equal(req.required.has("product.core"), false);
+    }
   });
 
   test("delta reuses fresh findings and keeps root admission questions in delta", () => {
     const now = new Date("2026-12-09T00:00:00Z");
     const scoped = scopeRequirement(
       reg,
-      { mode: "quick", focus: [], units: [] },
+      { mode: "quick", focus: [] },
       { browser: false, subagents: true },
     );
     const nonRootQ = [...scoped.required.keys()].find((id) => !reg.root.has(id) && id !== "traffic.visits");
@@ -182,11 +198,11 @@ describe("planner invariants & properties", () => {
     assert.ok(caps.length >= 2);
     const [capA, capB] = caps;
     const host = { browser: false, subagents: true };
-    const a = scopeRequirement(reg, { mode: null, focus: [capA], units: [] }, host);
-    const b = scopeRequirement(reg, { mode: null, focus: [capB], units: [] }, host);
+    const a = scopeRequirement(reg, { mode: null, focus: [capA] }, host);
+    const b = scopeRequirement(reg, { mode: null, focus: [capB] }, host);
     const combined = scopeRequirement(
       reg,
-      { mode: null, focus: [capA, capB], units: [] },
+      { mode: null, focus: [capA, capB] },
       host,
     );
     const merged = mergeRequirements(a.required, b.required);
@@ -471,7 +487,7 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
     const now = new Date("2026-12-11T00:00:00Z");
     const scoped = scopeRequirement(
       reg,
-      { mode: "quick", focus: [], units: [] },
+      { mode: "quick", focus: [] },
       { browser: false, subagents: false },
     );
     const findings = [
@@ -1635,5 +1651,277 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
         }),
       (err) => err.code === "PRIVATE_PLAYBOOK_NOT_FOUND",
     );
+  });
+
+  test("focus-only plan emits COMPLETE_PLAN when ready, rejects save_teardown_report, and closes via complete", async () => {
+    const nowIso = "2026-12-15T01:00:00.000Z";
+    const asOf = "2026-12-15";
+    const makeFocusPlan = (overrides = {}) => ({
+      id: "plan-focus-1",
+      host: "focus-only.example",
+      tokenJti: "jti-focus-1",
+      status: "active",
+      mode: null,
+      focus: ["how-much-it-makes"],
+      hostCaps: { browser: false, subagents: false },
+      skillVersion: "0.1.0",
+      registryVersion: reg.version,
+      pricesVersion: "local-free",
+      quoteUnits: 100,
+      reservedUnits: 50,
+      maxUnits: 200,
+      spentUnits: 20,
+      scope: {
+        required: {
+          "admission.alive": "quick",
+          "admission.restricted": "quick",
+          "admission.identity": "quick",
+          "admission.cloak": "quick",
+          "traffic.visits": "quick",
+          "pricing.plans": "deep",
+          "revenue_claims.lines": "deep",
+          "revenue_claims.points": "deep",
+          "revenue.estimate": "deep",
+          "revenue.fact": "deep",
+        },
+        background: {},
+        not_tested: {},
+        assignments: [],
+      },
+      taskId: null,
+      confirmResponse: null,
+      collectionFinishedAt: nowIso,
+      createdAt: nowIso,
+      closedAt: null,
+      ...overrides,
+    });
+    let storedPlan = makeFocusPlan();
+    const makeFinding = (question, level, idx) => ({
+      id: `f-${idx}`,
+      layer: "private",
+      host: storedPlan.host,
+      findingId: `f-${question}`,
+      version: 1,
+      question,
+      param: null,
+      level,
+      status: "supported",
+      state: "valid",
+      claimType: "verified",
+      value: "ok",
+      statement: `Answered ${question}`,
+      subItems: null,
+      extra: null,
+      evidenceNos: ["e1"],
+      source: "host",
+      planId: storedPlan.id,
+      assignmentId: null,
+      asOf,
+      registryVersion: reg.version,
+    });
+    const allFindings = Object.entries(storedPlan.scope.required).map(([q, l], i) =>
+      makeFinding(q, l, i),
+    );
+    let currentFindings = allFindings;
+    let judgmentRunCounts = { succeeded: 1, failed: 0 };
+    let existingTeardown = null;
+    const releasedCalls = [];
+    const dummy = async () => {
+      throw new Error("unused port");
+    };
+    const dispatch = createToolDispatcher({
+      registry: reg,
+      siteResearch: {
+        getFindings: async () => currentFindings,
+        getEvidence: async () => [],
+        getPanels: async () => ({}),
+        findPlanById: async (id) => (id === storedPlan.id ? storedPlan : null),
+        findOpenPlan: async () =>
+          ["collecting", "active", "awaiting_budget"].includes(storedPlan.status)
+            ? storedPlan
+            : null,
+        updatePlan: async (_id, patch) => {
+          storedPlan = { ...storedPlan, ...patch };
+          return storedPlan;
+        },
+        getPlanSources: async () => [],
+        findTeardownByIdempotency: async (_planId, key) =>
+          existingTeardown && existingTeardown.idempotencyKey === key ? existingTeardown : null,
+        countJudgmentRuns: async () => judgmentRunCounts,
+      },
+      quoteVerifier: { verifyQuotes: dummy },
+      dataFetcher: { precheck: dummy, collectAuto: dummy, queryOnDemand: dummy },
+      judgmentRunner: { runJudgment: dummy },
+      billing: {
+        priceList: dummy,
+        balanceUnits: dummy,
+        reserve: dummy,
+        charge: dummy,
+        release: async (planId, units) => {
+          releasedCalls.push({ planId, units });
+        },
+        issuePlanToken: dummy,
+        verifyPlanToken: dummy,
+        issueCapCode: dummy,
+        verifyCapCode: dummy,
+      },
+      clock: { now: () => new Date(nowIso) },
+    });
+
+    // 1. Filtered get_site_research suppresses COMPLETE_PLAN while an unfiltered runnable judgment remains.
+    currentFindings = allFindings.filter(
+      (f) => f.question !== "revenue.estimate" && f.question !== "revenue.fact",
+    );
+    judgmentRunCounts = { succeeded: 0, failed: 0 };
+    const filteredPending = await dispatch("get_site_research", {
+      site: storedPlan.host,
+      plan_id: storedPlan.id,
+      units: ["pricing"],
+    });
+    assert.equal(filteredPending.type, "ok");
+    assert.equal(
+      Boolean(filteredPending.next?.some((n) => n.hint === "COMPLETE_PLAN")),
+      false,
+    );
+
+    // 2. When judgment retries are exhausted, get_site_research still emits COMPLETE_PLAN.
+    judgmentRunCounts = { succeeded: 0, failed: 3 };
+    const exhaustedResearch = await dispatch("get_site_research", {
+      site: storedPlan.host,
+      plan_id: storedPlan.id,
+    });
+    assert.equal(exhaustedResearch.type, "ok");
+    assert.ok(exhaustedResearch.next?.some((n) => n.hint === "COMPLETE_PLAN"));
+    assert.equal(
+      exhaustedResearch.next?.some((n) => n.hint === "WRITE_FIGURES_FIRST"),
+      false,
+    );
+
+    // 3. When all required questions + judgments are answered, emits COMPLETE_PLAN (never WRITE_FIGURES_FIRST).
+    currentFindings = allFindings;
+    judgmentRunCounts = { succeeded: 1, failed: 0 };
+    const research = await dispatch("get_site_research", {
+      site: storedPlan.host,
+      plan_id: storedPlan.id,
+    });
+    assert.equal(research.type, "ok");
+    assert.ok(research.next?.some((n) => n.hint === "COMPLETE_PLAN"));
+    assert.equal(
+      research.next?.some((n) => n.hint === "WRITE_FIGURES_FIRST"),
+      false,
+    );
+
+    // 4. save_teardown_report rejects both dry_run: true and dry_run: false on mode: null,
+    //    while preserving idempotent replay if a legacy teardown already exists.
+    await assert.rejects(
+      () =>
+        dispatch("save_teardown_report", {
+          plan_id: storedPlan.id,
+          idempotency_key: "focus-only-cannot-save",
+          dry_run: true,
+          figures: [],
+        }),
+      (err) => err.code === "INVALID_ARGUMENTS",
+    );
+    const fullDraft = {
+      plan_id: storedPlan.id,
+      idempotency_key: "focus-only-cannot-save-final",
+      dry_run: false,
+      one_pager: {
+        headline: "Focus only headline.",
+        why_it_grew: "Organic [e1].",
+        channels: "Search [e1].",
+        revenue: "Estimated [e1].",
+        time_to_build: "Weeks [e1].",
+        main_risk: "Platform [e1].",
+      },
+    };
+    await assert.rejects(
+      () => dispatch("save_teardown_report", fullDraft),
+      (err) => err.code === "INVALID_ARGUMENTS",
+    );
+    existingTeardown = {
+      id: "td-legacy-focus",
+      host: storedPlan.host,
+      planId: storedPlan.id,
+      idempotencyKey: fullDraft.idempotency_key,
+      draftSha256: draftSha256(fullDraft),
+      createdAt: nowIso,
+    };
+    const replayedSave = await dispatch("save_teardown_report", fullDraft);
+    assert.equal(replayedSave.type, "ok");
+    assert.equal(replayedSave.value.replayed, true);
+    existingTeardown = null;
+
+    // 5. confirm_teardown_plan strict action/field validation (including prototype keys and null).
+    for (const badArgs of [
+      { action: "complete", plan_id: storedPlan.id, plan_token: "pt_extra" },
+      { action: "complete", plan_id: storedPlan.id, confirm_code: "cc_extra" },
+      { action: "complete", plan_id: "   " },
+      { action: "confirm", plan_token: "pt_ok", plan_id: storedPlan.id },
+      { action: "constructor", plan_id: storedPlan.id },
+      { action: "toString", plan_id: storedPlan.id },
+      { action: null, plan_token: "pt_ok" },
+      { action: "unknown", plan_id: storedPlan.id },
+    ]) {
+      await assert.rejects(
+        () => dispatch("confirm_teardown_plan", badArgs),
+        (err) => err.code === "INVALID_ARGUMENTS",
+      );
+    }
+
+    // 6. Completing an active plan releases open reservation (50 - 20 = 30 units = 3 credits) and closes cleanly.
+    const completed = await dispatch("confirm_teardown_plan", {
+      action: "complete",
+      plan_id: storedPlan.id,
+    });
+    assert.equal(completed.type, "ok");
+    assert.equal(completed.value.status, "completed");
+    assert.equal(completed.value.spent_credits, 2);
+    assert.equal(completed.value.released_credits, 3);
+    assert.equal(storedPlan.status, "completed");
+    assert.equal(storedPlan.reservedUnits, 0);
+    assert.equal(storedPlan.closedAt, nowIso);
+    assert.deepEqual(releasedCalls, [{ planId: storedPlan.id, units: 30 }]);
+
+    // 7. Replaying complete on an already completed plan returns completed + CACHED_RESULT without releasing again.
+    const replayed = await dispatch("confirm_teardown_plan", {
+      action: "complete",
+      plan_id: storedPlan.id,
+    });
+    assert.equal(replayed.type, "ok");
+    assert.equal(replayed.value.status, "completed");
+    assert.equal(replayed.value.released_credits, 0);
+    assert.ok(replayed.notices?.some((n) => n.code === "CACHED_RESULT"));
+    assert.equal(releasedCalls.length, 1);
+
+    // 8. awaiting_budget before vs after collectionFinishedAt; collecting rejects; closed non-completed returns PLAN_CLOSED.
+    storedPlan = makeFocusPlan({ status: "collecting", collectionFinishedAt: null });
+    await assert.rejects(
+      () => dispatch("confirm_teardown_plan", { action: "complete", plan_id: storedPlan.id }),
+      (err) => err.code === "INVALID_ARGUMENTS",
+    );
+    storedPlan = makeFocusPlan({ status: "awaiting_budget", collectionFinishedAt: null });
+    await assert.rejects(
+      () => dispatch("confirm_teardown_plan", { action: "complete", plan_id: storedPlan.id }),
+      (err) => err.code === "INVALID_ARGUMENTS",
+    );
+    storedPlan = makeFocusPlan({ status: "awaiting_budget", collectionFinishedAt: nowIso });
+    const completedFromBudget = await dispatch("confirm_teardown_plan", {
+      action: "complete",
+      plan_id: storedPlan.id,
+    });
+    assert.equal(completedFromBudget.type, "ok");
+    assert.equal(completedFromBudget.value.status, "completed");
+    assert.equal(completedFromBudget.value.released_credits, 3);
+    assert.equal(releasedCalls.length, 2);
+
+    for (const closedStatus of ["cancelled", "interrupted", "not_accepted"]) {
+      storedPlan = makeFocusPlan({ status: closedStatus });
+      await assert.rejects(
+        () => dispatch("confirm_teardown_plan", { action: "complete", plan_id: storedPlan.id }),
+        (err) => err.code === "PLAN_CLOSED" && err.data.plan_status === closedStatus,
+      );
+    }
   });
 });

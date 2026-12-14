@@ -17,12 +17,12 @@ Workflows:
 4. Direct data and teardowns: fetch site questions (`query_site_data`), run a teardown (`plan_teardown`), or request a hosted order (`request_hosted_teardown`).
 
 Self-run teardown flow:
-1. Call `plan_teardown` with `site`, scope (`mode`, `focus`, or `units`), `host`, and `skill_version` when installed.
+1. Call `plan_teardown` with `site`, scope (`mode` and/or `focus`), `host`, and `skill_version` when installed.
 2. Share the credit quote and balance; ask before `confirm_teardown_plan` unless `quote.credits` is 0.
 3. Call `confirm_teardown_plan` for `plan_id` and finalized `assignments`. Inspect homepage and pricing while collecting, then read `get_task_result` or `get_site_research`.
 4. Work `assignments` (using research subagents when available), call `query_data_source` for on-demand sources, and save verbatim quotes with `record_findings`.
 5. Call `run_site_judgment` for `revenue` and `engine` once prerequisites exist; record host judgments with `record_findings`.
-6. Check `get_site_research` for gaps, then save via `save_teardown_report` (`dry_run` true for figures, then full draft, then false).
+6. Check `get_site_research` for gaps. On `mode` plans, save via `save_teardown_report` (`dry_run` true, then false); on `focus`-only plans, close via `confirm_teardown_plan` (`complete`) and answer in chat.
 
 Credit, memory, and approval rules:
 - Quote cost and balance verbatim and ask before `confirm_teardown_plan` (`confirm` on non-zero quotes or `raise_cap`), `buy_teardown_report`, paid `update_watchlist` (`confirm_token`), or `query_site_data`. Once confirmed, `query_data_source` and `run_site_judgment` spend within the plan cap without re-asking.
