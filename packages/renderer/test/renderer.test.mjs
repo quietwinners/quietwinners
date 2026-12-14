@@ -1347,6 +1347,9 @@ test("PlaybookCardView renders 5-block structured detail, lifecycle phase badges
   assert.match(detailHtml, /class="qw-pb-check-table"/);
   assert.match(detailHtml, /class="qw-pb-experiment-card"/);
   assert.match(detailHtml, /class="qw-pb-evidence-tabs"/);
+  assert.match(detailHtml, /id="pb-ev-tab-sources"[^>]*aria-controls="pb-ev-panel-sources"/);
+  assert.match(detailHtml, /id="pb-ev-panel-sources"[^>]*aria-labelledby="pb-ev-tab-sources"/);
+  assert.match(detailHtml, /<details class="qw-pb-source-more">/);
 
   const cjkTagHtml = renderToString(
     createElement(

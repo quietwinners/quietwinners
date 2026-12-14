@@ -2256,6 +2256,7 @@
 
 .qw-ui .qw-pb-check-table {
   width: 100%;
+  min-width: 560px;
   border-collapse: collapse;
   font-size: 13px;
   line-height: 1.55;
@@ -2296,9 +2297,6 @@
 
 .qw-ui .qw-pb-check-cell-criteria {
   width: 37%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .qw-ui .qw-pb-criteria-group {
@@ -2307,6 +2305,10 @@
   gap: 3px;
   padding-left: 8px;
   border-left: 2px solid var(--qw-border, #e4e4e7);
+}
+
+.qw-ui .qw-pb-criteria-group + .qw-pb-criteria-group {
+  margin-top: 8px;
 }
 
 .qw-ui .qw-pb-criteria-group--pass {
@@ -2494,6 +2496,7 @@
 
 .qw-ui .qw-pb-source-card {
   padding: 12px 8px;
+  scroll-margin-top: 72px;
   border-bottom: 1px solid var(--qw-border, #e4e4e7);
   border-left: 2px solid transparent;
   background: transparent;

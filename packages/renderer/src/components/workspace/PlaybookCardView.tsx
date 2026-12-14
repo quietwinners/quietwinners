@@ -18,7 +18,7 @@ import type {
   PlaybookSource,
 } from "@quietwinners/core/browser";
 import { AlertTriangle, ArrowLeft, ArrowRight, ExternalLink, ShieldAlert } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
 import type {
@@ -256,7 +256,10 @@ function PlaybookCitedText({
                     onMouseLeave={() => onHoverRef(null)}
                     onFocus={() => onHoverRef(refKey)}
                     onBlur={() => onHoverRef(null)}
-                    onClick={() => onSelectRef(refKey)}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      onSelectRef(refKey);
+                    }}
                   >
                     {label}
                   </a>
@@ -293,7 +296,10 @@ function PlaybookCitedText({
               onMouseLeave={() => onHoverRef(null)}
               onFocus={() => onHoverRef(refKey)}
               onBlur={() => onHoverRef(null)}
-              onClick={() => onSelectRef(refKey)}
+              onClick={(event) => {
+                      event.preventDefault();
+                      onSelectRef(refKey);
+                    }}
             >
               {part}
             </a>
@@ -560,15 +566,24 @@ function PlaybookStatsPanel({
 function PlaybookSourceCard({
   source,
   isActive,
+  openDetailsSeq,
   onHoverRef,
   formatters,
 }: {
   source: PlaybookSource;
   isActive: boolean;
+  openDetailsSeq?: number;
   onHoverRef: (ref: string | null) => void;
   formatters: ReturnType<typeof useMergedWorkspaceFormatters>;
 }) {
   const { t, messages } = useRendererContext();
+  const detailsRef = useRef<HTMLDetailsElement | null>(null);
+
+  useEffect(() => {
+    if (openDetailsSeq && detailsRef.current) {
+      detailsRef.current.open = true;
+    }
+  }, [openDetailsSeq]);
   const rawRef = asTrimmedText(source?.ref);
   const refKey = rawRef ? rawRef.toUpperCase() : "REF";
   const title = asText(source?.title);
@@ -693,7 +708,7 @@ function PlaybookSourceCard({
       ) : null}
 
       {excerpt || caveats.length > 0 || skepticism.length > 0 ? (
-        <details className="qw-pb-source-more" open={isActive || undefined}>
+        <details ref={detailsRef} className="qw-pb-source-more">
           <summary className="qw-pb-source-more-summary">
             {t("workspace.playbooks.sourceDetailsToggle")}
           </summary>
@@ -965,18 +980,20 @@ export function PlaybookCardView({
   const { t, messages } = useRendererContext();
   const formatters = useMergedWorkspaceFormatters(formatterOverrides);
   const [hoveredRef, setHoveredRef] = useState<string | null>(null);
-  const [selectedRef, setSelectedRef] = useState<string | null>(null);
+  const [citationJump, setCitationJump] = useState<{ ref: string; seq: number } | null>(null);
   const [evidenceTab, setEvidenceTab] = useState<"sources" | "verifications" | "claims" | "more">(
     "sources",
   );
+  const evidenceTabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const currentPlaybookId = playbook?.id ?? null;
 
   useEffect(() => {
     setHoveredRef(null);
-    setSelectedRef(null);
+    setCitationJump(null);
     setEvidenceTab("sources");
   }, [currentPlaybookId]);
 
+  const selectedRef = citationJump?.ref ?? null;
   const activeSourceRef = hoveredRef ?? selectedRef;
   const content: PlaybookContent | null = detail?.content ?? null;
 
@@ -993,16 +1010,17 @@ export function PlaybookCardView({
   }, [content]);
 
   const handleSelectCitation = (refKey: string) => {
-    setSelectedRef(refKey);
+    setCitationJump((prev) => ({ ref: refKey, seq: (prev?.seq ?? 0) + 1 }));
     setEvidenceTab("sources");
-    if (typeof window !== "undefined" && typeof document !== "undefined") {
-      window.requestAnimationFrame(() => {
-        document
-          .getElementById(sourceDomId(refKey))
-          ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      });
-    }
   };
+
+  useEffect(() => {
+    if (!citationJump || evidenceTab !== "sources") return;
+    if (typeof document === "undefined") return;
+    document
+      .getElementById(sourceDomId(citationJump.ref))
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [citationJump, evidenceTab]);
 
   const resolvedMode: "list" | "detail" = mode ?? (playbook ? "detail" : "list");
 
@@ -2140,15 +2158,45 @@ export function PlaybookCardView({
                     className="qw-pb-evidence-tabs"
                     role="tablist"
                     aria-label={t("workspace.playbooks.blocks.sources")}
+                    onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+                      const currentIdx = evidenceTabs.findIndex(
+                        (tab) => tab.id === effectiveEvidenceTab,
+                      );
+                      if (currentIdx < 0) return;
+                      let nextIdx = -1;
+                      if (event.key === "ArrowRight") {
+                        nextIdx = (currentIdx + 1) % evidenceTabs.length;
+                      } else if (event.key === "ArrowLeft") {
+                        nextIdx = (currentIdx - 1 + evidenceTabs.length) % evidenceTabs.length;
+                      } else if (event.key === "Home") {
+                        nextIdx = 0;
+                      } else if (event.key === "End") {
+                        nextIdx = evidenceTabs.length - 1;
+                      }
+                      if (nextIdx >= 0) {
+                        event.preventDefault();
+                        const nextTab = evidenceTabs[nextIdx];
+                        if (nextTab) {
+                          setEvidenceTab(nextTab.id);
+                          evidenceTabRefs.current[nextTab.id]?.focus();
+                        }
+                      }
+                    }}
                   >
                     {evidenceTabs.map((tab) => {
                       const isActive = effectiveEvidenceTab === tab.id;
                       return (
                         <button
                           key={tab.id}
+                          ref={(node) => {
+                            evidenceTabRefs.current[tab.id] = node;
+                          }}
+                          id={`pb-ev-tab-${tab.id}`}
                           type="button"
                           role="tab"
+                          tabIndex={isActive ? 0 : -1}
                           aria-selected={isActive}
+                          aria-controls={`pb-ev-panel-${tab.id}`}
                           data-active={isActive ? "true" : undefined}
                           className="qw-pb-evidence-tab"
                           onClick={() => setEvidenceTab(tab.id)}
@@ -2164,7 +2212,9 @@ export function PlaybookCardView({
                 <div className="qw-pb-doc-sec-body">
                   {/* Tab 1: Sources */}
                   <div
-                    role="tabpanel"
+                    id="pb-ev-panel-sources"
+                    role={evidenceTabs.length > 1 ? "tabpanel" : undefined}
+                    aria-labelledby={evidenceTabs.length > 1 ? "pb-ev-tab-sources" : undefined}
                     hidden={effectiveEvidenceTab !== "sources"}
                     className="qw-pb-evidence-panel"
                   >
@@ -2175,11 +2225,16 @@ export function PlaybookCardView({
                         {sourcesList.map((src, idx) => {
                           const normalizedRef =
                             typeof src?.ref === "string" ? src.ref.trim().toUpperCase() : "";
+                          const jumpSeq =
+                            normalizedRef && citationJump?.ref === normalizedRef
+                              ? citationJump.seq
+                              : undefined;
                           return (
                             <PlaybookSourceCard
                               key={`${normalizedRef || "src"}-${idx}`}
                               source={src}
                               isActive={Boolean(normalizedRef && activeSourceRef === normalizedRef)}
+                              openDetailsSeq={jumpSeq}
                               onHoverRef={setHoveredRef}
                               formatters={formatters}
                             />
@@ -2192,7 +2247,11 @@ export function PlaybookCardView({
                   {/* Tab 2: Site Verifications */}
                   {siteVerifications.length > 0 ? (
                     <div
-                      role="tabpanel"
+                      id="pb-ev-panel-verifications"
+                      role={evidenceTabs.length > 1 ? "tabpanel" : undefined}
+                      aria-labelledby={
+                        evidenceTabs.length > 1 ? "pb-ev-tab-verifications" : undefined
+                      }
                       hidden={effectiveEvidenceTab !== "verifications"}
                       className="qw-pb-evidence-panel"
                       data-subsection="site-verifications"
@@ -2213,7 +2272,9 @@ export function PlaybookCardView({
                   {/* Tab 3: Claims Checked */}
                   {claimsChecked.length > 0 ? (
                     <div
-                      role="tabpanel"
+                      id="pb-ev-panel-claims"
+                      role={evidenceTabs.length > 1 ? "tabpanel" : undefined}
+                      aria-labelledby={evidenceTabs.length > 1 ? "pb-ev-tab-claims" : undefined}
                       hidden={effectiveEvidenceTab !== "claims"}
                       className="qw-pb-evidence-panel"
                       data-subsection="claims-checked"
@@ -2305,7 +2366,9 @@ export function PlaybookCardView({
                   {/* Tab 4: Detection, Related, Notes & History */}
                   {hasMoreEvidence ? (
                     <div
-                      role="tabpanel"
+                      id="pb-ev-panel-more"
+                      role={evidenceTabs.length > 1 ? "tabpanel" : undefined}
+                      aria-labelledby={evidenceTabs.length > 1 ? "pb-ev-tab-more" : undefined}
                       hidden={effectiveEvidenceTab !== "more"}
                       className="qw-pb-evidence-panel qw-pb-block-stack"
                     >
