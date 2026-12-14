@@ -12,13 +12,18 @@ import * as browserEntry from "../dist/index.js";
 import {
   blockDrawable,
   citedEvidence,
+  citeLeadLength,
   compositeScore,
+  coverRestArea,
   DEFAULT_MESSAGES,
   drawnFigure,
+  excerptClip,
   figureHomes,
   figurePointers,
+  fitRows,
   isFigureOnly,
   layoutBody,
+  marginPiles,
   normalizeTeardownInput,
   PlaybookCardView,
   RendererProvider,
@@ -1330,11 +1335,17 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
   assert.match(detailHtml, /data-section-kind="at-a-glance"[\s\S]*\$0 infra, 1-2 weeks build/);
   assert.match(detailHtml, /data-section-kind="my-runs"[\s\S]*PDFKit/);
 
-  // Quiet numeric superscript citations & attribution cues
-  assert.match(detailHtml, /href="#pb-src-R1"[^>]*data-citation-ref="R1"[^>]*>1<\/a>/);
-  assert.match(detailHtml, /data-attribution="inference"[^>]*>Inference/);
+  // Shared sky-blue circular citation pills, block-aligned right-margin cards, stripped [Inference], kept [Unverified]
+  assert.match(detailHtml, /class="qw-cite-pill"[^>]*data-cite-no="1"[^>]*data-citation-ref="R1"[^>]*>1<\/span>/);
+  assert.match(detailHtml, /class="qw-margin"[^>]*role="list"[\s\S]*Converter Studio Growth Analysis/);
+  assert.match(detailHtml, /data-has-margin="true"/);
+  assert.equal(detailHtml.includes('data-attribution="inference"'), false, "[Inference] tokens must be stripped from reader view");
+  assert.equal(detailHtml.includes("Show [Inference] markers in text"), false, "reader footer must omit inference toggle");
   assert.match(detailHtml, /data-attribution="unverified"[^>]*>Unverified/);
-  assert.match(detailHtml, /Show \[Inference\] markers in text/);
+  assert.ok(
+    detailHtml.indexOf('class="qw-pb-rail"') < detailHtml.indexOf('class="qw-pb-main"'),
+    "left navigation rail must precede the main reading column in DOM order",
+  );
 
   // Proof hairline rows with domain links and outcome tones
   assert.match(detailHtml, /data-proof-outcome="positive"[\s\S]*href="\/sites\/fastpdf\.example"/);
@@ -1413,7 +1424,8 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
       }),
     ),
   );
-  assert.match(cjkTagHtml, /data-attribution="inference"[^>]*>Inference/);
+  assert.equal(cjkTagHtml.includes('data-attribution="inference"'), false, "localized inference tags must be stripped cleanly");
+  assert.equal(cjkTagHtml.includes("[\u63a8\u65ad]"), false);
   assert.match(cjkTagHtml, /data-attribution="unverified"[^>]*>Unverified/);
 });
 
@@ -1639,9 +1651,10 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
     ),
   );
 
-  assert.match(groupedHtml, /href="#pb-src-R1"[^>]*data-citation-ref="R1"[^>]*>1<\/a>/);
-  assert.match(groupedHtml, /href="#pb-src-R2"[^>]*data-citation-ref="R2"[^>]*>2<\/a>/);
-  assert.match(groupedHtml, /href="#pb-src-R3"[^>]*data-citation-ref="R3"[^>]*>3<\/a>/);
+  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="1"[^>]*data-citation-ref="R1"[^>]*>1<\/span>/);
+  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="2"[^>]*data-citation-ref="R2"[^>]*>2<\/span>/);
+  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="3"[^>]*data-citation-ref="R3"[^>]*>3<\/span>/);
+  assert.match(groupedHtml, /class="qw-cite-run"/);
   assert.equal(groupedHtml.includes("qw-pb-back-link"), false, "unsafe backHref must be omitted");
   assert.equal(
     groupedHtml.includes('href="javascript:'),
@@ -1782,9 +1795,10 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
   assert.match(edgeHtml, /data-first-test-mode="tailored"[\s\S]*Run a tailored 7-day smoke test/);
   assert.match(edgeHtml, /Project Alpha Q4 log/);
   assert.match(edgeHtml, /Dec 2026 sprint/);
-  assert.match(edgeHtml, /qw-pb-compare-why[\s\S]*href="#pb-src-R1"/);
+  assert.match(edgeHtml, /qw-pb-compare-why[\s\S]*class="qw-cite-pill"[^>]*data-citation-ref="R1"/);
   assert.match(edgeHtml, /Check lowercase \[r1\] stays plain text/);
-  assert.match(edgeHtml, /Show \[Inference\] markers in text/);
+  assert.equal(edgeHtml.includes("Show [Inference] markers in text"), false);
+  assert.equal(edgeHtml.includes("[Inference]"), false);
 
   const draftNoSourcesHtml = renderToString(
     createElement(
@@ -1828,4 +1842,59 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
     "omit empty Sources section when onOpenRevisions handles history",
   );
   assert.equal(draftNoSourcesHtml.includes('href="#pb-sec-sources"'), false);
+  assert.match(draftNoSourcesHtml, /data-has-margin="false"/);
+  assert.equal(draftNoSourcesHtml.includes('class="qw-margin"'), false);
+});
+
+test("shared citationLayout pure helpers compute phrase lead trim, row fit, excerpt clipping, and margin piles", () => {
+  // Phrase lead trimming skips trailing punctuation & spaces from a preceding citation
+  assert.equal(citeLeadLength(". Next sentence"), 2);
+  assert.equal(citeLeadLength("  Alpha"), 2);
+  assert.equal(citeLeadLength("Already clean"), 0);
+
+  // coverRestArea accounts for brief height, expanded reserve, and overflow tolerance
+  assert.deepEqual(coverRestArea({ brief: 200, reserve: 282, row: 35, gap: 6 }), {
+    area: 282,
+    tolerance: 0,
+  });
+  assert.deepEqual(coverRestArea({ brief: 300, reserve: 282, row: 35, gap: 6 }), {
+    area: 300,
+    tolerance: 41,
+  });
+
+  // fitRows keeps all rows when they fit inside the measured budget
+  const allFit = fitRows({
+    heights: [35, 35, 35],
+    gap: 6,
+    fold: 34,
+    area: 140,
+    current: null,
+  });
+  assert.deepEqual(allFit.visible, [0, 1, 2]);
+  assert.equal(allFit.hidden, 0);
+  assert.equal(allFit.budget, null);
+
+  // fitRows keeps the active expanded row visible and folds overflow rows into the fold button
+  const folded = fitRows({
+    heights: [35, 35, 35, 35],
+    gap: 6,
+    fold: 34,
+    area: 170,
+    current: { index: 2, height: 120 },
+  });
+  assert.ok(folded.visible.includes(2), "active expanded row must remain visible");
+  assert.ok(folded.hidden > 0, "overflow rows should fold cleanly");
+
+  // excerptClip stops at the last full line fitting within the remaining card budget
+  assert.equal(excerptClip([20, 40, 60, 80], 100, 150), 40);
+  assert.equal(excerptClip([20, 40], 100, 110), 0);
+
+  // marginPiles joins adjacent groups when the next block's anchor lands inside the previous group's reserve
+  const piles = marginPiles({
+    anchors: [0, 60, 320],
+    contents: [35, 35, 35],
+    reserves: [116, 116, 116],
+    gaps: [0, 12, 12],
+  });
+  assert.deepEqual(piles.joined, [true, false, false]);
 });

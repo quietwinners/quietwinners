@@ -445,8 +445,12 @@ export interface PlaybookCardViewProps {
   statusSelectorSlot?: ReactNode;
   actionBridgeSlot?: ReactNode;
   accessNoticeSlot?: ReactNode;
-  /** Optional extra card/metadata rendered in the detail page right-hand quiet rail. */
+  /** Optional top slot inside the left detail rail (e.g. host-provided back link). */
+  railTopSlot?: ReactNode;
+  /** Optional extra card/metadata rendered in the detail page left-hand quiet rail. */
   sidebarExtraSlot?: ReactNode;
+  /** Hide the in-article top breadcrumb line when the left rail already hosts navigation and meta. */
+  hideTopLine?: boolean;
   /** Optional ISO date/timestamp for the quiet version/updated header line. */
   updatedAt?: string | null;
   /** Optional tailored first-test experiment bridged from project fit analysis. */

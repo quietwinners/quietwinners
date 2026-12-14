@@ -27,6 +27,14 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "common.back": "Back",
   "common.exportHtml": "Export HTML",
 
+  // Shared inline & margin citations
+  "citation.openSource": "Open source",
+  "citation.viewAll": "View all",
+  "citation.showFewer": "Show fewer",
+  "citation.showMoreGroup": "{count, plural, one {Show # more in this group} other {Show # more in this group}}",
+  "citation.showMoreSources": "{count, plural, one {Show # more source} other {Show # more sources}}",
+  "citation.sourceAria": "Source {no}",
+
   // Claim / figure statuses
   "status.verified": "Verified",
   "status.self_reported": "Self-reported",
