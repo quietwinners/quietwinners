@@ -21,8 +21,8 @@ Distill or maintain structured private playbooks in Quiet Winners for `$ARGUMENT
 - **`site <domain>`**: load verified findings via `get_site_research` or `get_teardown_report` and follow `quietwinners-playbook` + `references/playbook-rubric.md` (load both in parallel) to distill reusable, product-agnostic `L3` tactics (attaching site data as `site_verifications` and evidence, never standalone `case_study` entries).
 - **`evolve <private_playbook_id>`**: load `quietwinners-playbook` + `references/playbook-rubric.md` together, read the existing playbook via `get_my_playbooks`, and apply a partial `patch` (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`) with `base_version` and `change_reason` via `save_my_playbook` (`action` `evolve`; omit full `content`).
 - **URL, thread, transcript, or pasted text**: load `quietwinners-playbook` + `references/playbook-rubric.md` in one parallel pass and run the 7-step Deep Distill flow:
-  1. Source intake + open cited official doc/policy links to check for URL redirects or post-publication doc drift.
-  2. Value Gate + atomicity/product-agnostic check + multi-tactic splitting (present a ranked shortlist and wait for picks if > 1 reusable tactic).
+  1. Source intake + open cited official product/spec docs for redirects or drift (do not hunt uncited Help Center TOS pages on widely used growth tactics, and skip 403/CAPTCHA pages).
+  2. Value Gate + pragmatic risk calibration (solo-builder validation/ROI first; avoid over-policing common growth practices) + atomicity/product-agnostic check + multi-tactic splitting (present a ranked shortlist and wait for picks if > 1 reusable tactic).
   3. Library dedup (`get_my_playbooks` + `search_playbooks` with `include_private` `true`, checking `catalog_size`).
   4. Site verification (`lookup_site_traffic`, `search_leaderboard`, `get_site_research`) + same-author attribution cross-check across recent posts/interviews.
   5. 5-block extraction (`mechanism`, `execution`, `reality_check`, `first_test`, `sources`/`claims_checked` with array evidence fields).
