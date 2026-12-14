@@ -50,8 +50,9 @@
   --qw-risk-line: rgba(248, 113, 113, 0.35);
   --qw-cite: #7dd3fc;
   --qw-cite-ink: #7dd3fc;
+  --qw-cite-ink-strong: #bae6fd;
   --qw-cite-soft: rgba(56, 189, 248, 0.15);
-  --qw-cite-strong: #bae6fd;
+  --qw-cite-strong: #0284c7;
   --qw-pending: #fbbf24;
   --qw-amber-dot: #fbbf24;
   --qw-pending-soft: rgba(251, 191, 36, 0.15);
@@ -2115,7 +2116,7 @@
 .qw-ui .qw-pb-cite-sup:hover,
 .qw-ui .qw-pb-cite-sup--lit {
   background: var(--qw-cite-soft, #e5f3fb);
-  color: var(--qw-cite-strong, #03537d);
+  color: var(--qw-cite-ink-strong, #03537d);
 }
 
 .qw-ui .qw-pb-cite-sup--unresolved {

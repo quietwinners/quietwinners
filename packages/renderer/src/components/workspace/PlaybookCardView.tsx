@@ -48,8 +48,8 @@ const CJK_INFERENCE_PATTERN =
   "(?:\\u63a8\\u65ad|\\u63a8\\u6f14|\\u63a8\\u6d4b|\\u63a8\\u7406)";
 const CJK_UNVERIFIED_PATTERN =
   "(?:\\u672a\\u6838(?:\\u5b9e|\\u9a8c)?|\\u672a\\u9a8c\\u8bc1|\\u5f85(?:\\u6838\\u5b9e|\\u9a8c\\u8bc1))";
-const INFERENCE_ALTERNATION = `(?:\\[Inference\\]|\\[${CJK_INFERENCE_PATTERN}\\]|\\u3014${CJK_INFERENCE_PATTERN}\\u3015|\\u3010${CJK_INFERENCE_PATTERN}\\u3011|\\uff3b${CJK_INFERENCE_PATTERN}\\uff3d)`;
-const UNVERIFIED_ALTERNATION = `(?:\\[Unverified\\]|\\[${CJK_UNVERIFIED_PATTERN}\\]|\\u3014${CJK_UNVERIFIED_PATTERN}\\u3015|\\u3010${CJK_UNVERIFIED_PATTERN}\\u3011|\\uff3b${CJK_UNVERIFIED_PATTERN}\\uff3d)`;
+const INFERENCE_ALTERNATION = `(?:\\[[Ii][Nn][Ff][Ee][Rr][Ee][Nn][Cc][Ee]\\]|\\[${CJK_INFERENCE_PATTERN}\\]|\\u3014${CJK_INFERENCE_PATTERN}\\u3015|\\u3010${CJK_INFERENCE_PATTERN}\\u3011|\\uff3b${CJK_INFERENCE_PATTERN}\\uff3d)`;
+const UNVERIFIED_ALTERNATION = `(?:\\[[Uu][Nn][Vv][Ee][Rr][Ii][Ff][Ii][Ee][Dd]\\]|\\[${CJK_UNVERIFIED_PATTERN}\\]|\\u3014${CJK_UNVERIFIED_PATTERN}\\u3015|\\u3010${CJK_UNVERIFIED_PATTERN}\\u3011|\\uff3b${CJK_UNVERIFIED_PATTERN}\\uff3d)`;
 const INLINE_TOKEN_RE = new RegExp(
   `(\\[R[1-9]\\d*(?:(?:\\s*,\\s*R[1-9]\\d*)+|\\s+[^\\]]{1,80})?\\]|${INFERENCE_ALTERNATION}|${UNVERIFIED_ALTERNATION})`,
   "g",

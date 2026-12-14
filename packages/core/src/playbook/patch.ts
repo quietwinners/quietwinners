@@ -252,6 +252,7 @@ export function applyPlaybookEvolutionPatch(
   const next = cloneContent(existing);
   // Defensively ensure required nested containers exist on unnormalized inputs (e.g. remote fork + patch).
   if (!Array.isArray(next.why_it_works)) next.why_it_works = [];
+  if (next.proof !== undefined && !Array.isArray(next.proof)) next.proof = [];
   if (!Array.isArray(next.watch_outs)) next.watch_outs = [];
   if (!Array.isArray(next.sources)) next.sources = [];
   if (!Array.isArray(next.conflicts)) next.conflicts = [];
