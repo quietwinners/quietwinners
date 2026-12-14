@@ -373,7 +373,8 @@
     "QUOTE_UNVERIFIED": {},
     "SOFT_LIMIT_EXCEEDED": {},
     "NUMBER_MISMATCH": {},
-    "PARTIAL_ITEMS_STOPPED": {}
+    "PARTIAL_ITEMS_STOPPED": {},
+    "DOMAIN_REDIRECTS": {}
   },
   "hints": {
     "TEARDOWN_THIS_SITE": { "tool": "plan_teardown" },
@@ -406,6 +407,7 @@
     "INSPECT_PROJECTS": { "tool": "get_my_projects" },
     "CONNECT_ACCOUNT": { "tool": null },
     "INSPECT_WATCHLIST": { "tool": "get_watchlist" },
-    "CONFIRM_WATCHLIST_AFTER_USER_AGREES": { "tool": "update_watchlist" }
+    "CONFIRM_WATCHLIST_AFTER_USER_AGREES": { "tool": "update_watchlist" },
+    "LOOKUP_REDIRECT_TARGET": { "tool": "lookup_site_traffic" }
   }
 }

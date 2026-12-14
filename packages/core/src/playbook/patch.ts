@@ -23,11 +23,40 @@ function cloneContent(content: PlaybookContent): PlaybookContent {
   return JSON.parse(JSON.stringify(content)) as PlaybookContent;
 }
 
-function appendUniqueStrings(target: string[], incoming?: readonly string[]): string[] {
-  if (!incoming || incoming.length === 0) return target;
+function cloneValue<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function appendUniqueStrings(
+  target: string[],
+  incoming: unknown,
+  path: string,
+  issues: PlaybookValidationIssue[],
+): string[] {
+  if (incoming === undefined) return target;
+  if (!Array.isArray(incoming)) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path,
+      message: `${path} must be an array of strings.`,
+    });
+    return target;
+  }
+  if (incoming.length === 0) return target;
   const seen = new Set(target.map((s) => s.trim()));
   const out = [...target];
-  for (const item of incoming) {
+  for (let i = 0; i < incoming.length; i += 1) {
+    const item = incoming[i];
+    if (typeof item !== "string") {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: `${path}[${i}]`,
+        message: `${path}[${i}] must be a string.`,
+      });
+      continue;
+    }
     const trimmed = item.trim();
     if (!trimmed || seen.has(trimmed)) continue;
     seen.add(trimmed);
@@ -36,8 +65,79 @@ function appendUniqueStrings(target: string[], incoming?: readonly string[]): st
   return out;
 }
 
+function replaceUniqueStrings(
+  incoming: unknown,
+  path: string,
+  issues: PlaybookValidationIssue[],
+  fallback: string[],
+): string[] {
+  if (!Array.isArray(incoming)) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path,
+      message: `${path} must be an array of strings.`,
+    });
+    return fallback;
+  }
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (let i = 0; i < incoming.length; i += 1) {
+    const item = incoming[i];
+    if (typeof item !== "string") {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: `${path}[${i}]`,
+        message: `${path}[${i}] must be a string.`,
+      });
+      continue;
+    }
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+}
+
+function checkArrayField<T>(
+  incoming: unknown,
+  path: string,
+  issues: PlaybookValidationIssue[],
+): T[] | null {
+  if (incoming === undefined) return null;
+  if (!Array.isArray(incoming)) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path,
+      message: `${path} must be an array.`,
+    });
+    return null;
+  }
+  return cloneValue(incoming as T[]);
+}
+
+const FORBIDDEN_REPLACE_KEYS = ["set_sources", "sources", "set_history", "history"] as const;
+
+const PAIRED_BLOCK_KEYS: ReadonlyArray<readonly [keyof PlaybookEvolutionPatch, keyof PlaybookEvolutionPatch]> = [
+  ["set_mechanism", "append_mechanism"],
+  ["set_inputs", "append_inputs"],
+  ["set_steps", "append_steps"],
+  ["set_checks", "append_checks"],
+  ["set_cost_and_effort", "append_cost_and_effort"],
+  ["set_prerequisites_and_tailwinds", "append_prerequisites_and_tailwinds"],
+  ["set_pitfalls_and_bias", "append_pitfalls_and_bias"],
+  ["set_experiment", "append_experiment"],
+  ["set_pass_signal", "append_pass_signal"],
+  ["set_kill_criteria", "append_kill_criteria"],
+  ["set_site_verifications", "append_site_verifications"],
+  ["set_claims_checked", "append_claims_checked"],
+];
+
 /**
- * Applies a partial field patch to an existing PlaybookContent deterministically without wiping prior details.
+ * Applies a partial field patch to an existing PlaybookContent deterministically without wiping sources or history.
  */
 export function applyPlaybookEvolutionPatch(
   existing: PlaybookContent,
@@ -55,13 +155,43 @@ export function applyPlaybookEvolutionPatch(
     });
   }
 
+  const rawPatch = patch as Record<string, unknown>;
+  for (const forbidden of FORBIDDEN_REPLACE_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(rawPatch, forbidden) && rawPatch[forbidden] !== undefined) {
+      issues.push({
+        severity: "error",
+        code: "PATCH_FORBIDDEN_FIELD",
+        path: `patch.${forbidden}`,
+        message: `Replacing or clearing ${forbidden.replace(/^set_/, "")} is forbidden in evolve patches; use append_sources to add provenance and preserve audit history.`,
+      });
+    }
+  }
+
+  const conflictedSets = new Set<keyof PlaybookEvolutionPatch>();
+  for (const [setKey, appendKey] of PAIRED_BLOCK_KEYS) {
+    if (patch[setKey] !== undefined && patch[appendKey] !== undefined) {
+      conflictedSets.add(setKey);
+      issues.push({
+        severity: "error",
+        code: "PATCH_CONFLICT",
+        path: `patch.${setKey}`,
+        message: `Cannot supply both ${setKey} and ${appendKey} in the same evolution patch; choose either block replacement or append.`,
+      });
+    }
+  }
+
   const next = cloneContent(existing);
 
-  // Merge sources while rejecting duplicate ref collisions.
-  if (patch.append_sources && patch.append_sources.length > 0) {
+  // Merge sources while rejecting duplicate ref collisions (sources are strictly append-only).
+  const appendSources = checkArrayField<PlaybookContent["sources"][number]>(
+    patch.append_sources,
+    "patch.append_sources",
+    issues,
+  );
+  if (appendSources && appendSources.length > 0) {
     const existingRefs = new Set(next.sources.map((s) => s.ref));
-    for (let i = 0; i < patch.append_sources.length; i += 1) {
-      const src = patch.append_sources[i]!;
+    for (let i = 0; i < appendSources.length; i += 1) {
+      const src = appendSources[i]!;
       if (existingRefs.has(src.ref)) {
         issues.push({
           severity: "error",
@@ -82,47 +212,201 @@ export function applyPlaybookEvolutionPatch(
   if (patch.secondary_phases !== undefined) next.secondary_phases = [...patch.secondary_phases];
   if (patch.categories !== undefined) next.categories = [...patch.categories];
 
-  next.mechanism = appendUniqueStrings(next.mechanism, patch.append_mechanism);
-  next.execution.inputs = appendUniqueStrings(next.execution.inputs, patch.append_inputs);
-  if (patch.append_steps?.length) {
-    next.execution.steps.push(...patch.append_steps);
+  if (!conflictedSets.has("set_mechanism")) {
+    next.mechanism =
+      patch.set_mechanism !== undefined
+        ? replaceUniqueStrings(patch.set_mechanism, "patch.set_mechanism", issues, next.mechanism)
+        : appendUniqueStrings(next.mechanism, patch.append_mechanism, "patch.append_mechanism", issues);
   }
-  if (patch.append_checks?.length) {
-    next.execution.checks.push(...patch.append_checks);
+  if (!conflictedSets.has("set_inputs")) {
+    next.execution.inputs =
+      patch.set_inputs !== undefined
+        ? replaceUniqueStrings(patch.set_inputs, "patch.set_inputs", issues, next.execution.inputs)
+        : appendUniqueStrings(next.execution.inputs, patch.append_inputs, "patch.append_inputs", issues);
+  }
+  if (!conflictedSets.has("set_steps")) {
+    if (patch.set_steps !== undefined) {
+      const steps = checkArrayField<PlaybookContent["execution"]["steps"][number]>(
+        patch.set_steps,
+        "patch.set_steps",
+        issues,
+      );
+      if (steps) next.execution.steps = steps;
+    } else {
+      const steps = checkArrayField<PlaybookContent["execution"]["steps"][number]>(
+        patch.append_steps,
+        "patch.append_steps",
+        issues,
+      );
+      if (steps?.length) next.execution.steps.push(...steps);
+    }
+  }
+  if (!conflictedSets.has("set_checks")) {
+    if (patch.set_checks !== undefined) {
+      const checks = checkArrayField<PlaybookContent["execution"]["checks"][number]>(
+        patch.set_checks,
+        "patch.set_checks",
+        issues,
+      );
+      if (checks) next.execution.checks = checks;
+    } else {
+      const checks = checkArrayField<PlaybookContent["execution"]["checks"][number]>(
+        patch.append_checks,
+        "patch.append_checks",
+        issues,
+      );
+      if (checks?.length) next.execution.checks.push(...checks);
+    }
   }
 
-  next.reality_check.cost_and_effort = appendUniqueStrings(
-    next.reality_check.cost_and_effort,
-    patch.append_cost_and_effort,
-  );
-  next.reality_check.prerequisites_and_tailwinds = appendUniqueStrings(
-    next.reality_check.prerequisites_and_tailwinds,
-    patch.append_prerequisites_and_tailwinds,
-  );
-  next.reality_check.pitfalls_and_bias = appendUniqueStrings(
-    next.reality_check.pitfalls_and_bias,
-    patch.append_pitfalls_and_bias,
-  );
+  if (!conflictedSets.has("set_cost_and_effort")) {
+    next.reality_check.cost_and_effort =
+      patch.set_cost_and_effort !== undefined
+        ? replaceUniqueStrings(
+            patch.set_cost_and_effort,
+            "patch.set_cost_and_effort",
+            issues,
+            next.reality_check.cost_and_effort,
+          )
+        : appendUniqueStrings(
+            next.reality_check.cost_and_effort,
+            patch.append_cost_and_effort,
+            "patch.append_cost_and_effort",
+            issues,
+          );
+  }
+  if (!conflictedSets.has("set_prerequisites_and_tailwinds")) {
+    next.reality_check.prerequisites_and_tailwinds =
+      patch.set_prerequisites_and_tailwinds !== undefined
+        ? replaceUniqueStrings(
+            patch.set_prerequisites_and_tailwinds,
+            "patch.set_prerequisites_and_tailwinds",
+            issues,
+            next.reality_check.prerequisites_and_tailwinds,
+          )
+        : appendUniqueStrings(
+            next.reality_check.prerequisites_and_tailwinds,
+            patch.append_prerequisites_and_tailwinds,
+            "patch.append_prerequisites_and_tailwinds",
+            issues,
+          );
+  }
+  if (!conflictedSets.has("set_pitfalls_and_bias")) {
+    next.reality_check.pitfalls_and_bias =
+      patch.set_pitfalls_and_bias !== undefined
+        ? replaceUniqueStrings(
+            patch.set_pitfalls_and_bias,
+            "patch.set_pitfalls_and_bias",
+            issues,
+            next.reality_check.pitfalls_and_bias,
+          )
+        : appendUniqueStrings(
+            next.reality_check.pitfalls_and_bias,
+            patch.append_pitfalls_and_bias,
+            "patch.append_pitfalls_and_bias",
+            issues,
+          );
+  }
 
-  next.first_test.experiment = appendUniqueStrings(next.first_test.experiment, patch.append_experiment);
-  next.first_test.pass_signal = appendUniqueStrings(next.first_test.pass_signal, patch.append_pass_signal);
-  next.first_test.kill_criteria = appendUniqueStrings(
-    next.first_test.kill_criteria,
-    patch.append_kill_criteria,
-  );
+  if (!conflictedSets.has("set_experiment")) {
+    next.first_test.experiment =
+      patch.set_experiment !== undefined
+        ? replaceUniqueStrings(
+            patch.set_experiment,
+            "patch.set_experiment",
+            issues,
+            next.first_test.experiment,
+          )
+        : appendUniqueStrings(
+            next.first_test.experiment,
+            patch.append_experiment,
+            "patch.append_experiment",
+            issues,
+          );
+  }
+  if (!conflictedSets.has("set_pass_signal")) {
+    next.first_test.pass_signal =
+      patch.set_pass_signal !== undefined
+        ? replaceUniqueStrings(
+            patch.set_pass_signal,
+            "patch.set_pass_signal",
+            issues,
+            next.first_test.pass_signal,
+          )
+        : appendUniqueStrings(
+            next.first_test.pass_signal,
+            patch.append_pass_signal,
+            "patch.append_pass_signal",
+            issues,
+          );
+  }
+  if (!conflictedSets.has("set_kill_criteria")) {
+    next.first_test.kill_criteria =
+      patch.set_kill_criteria !== undefined
+        ? replaceUniqueStrings(
+            patch.set_kill_criteria,
+            "patch.set_kill_criteria",
+            issues,
+            next.first_test.kill_criteria,
+          )
+        : appendUniqueStrings(
+            next.first_test.kill_criteria,
+            patch.append_kill_criteria,
+            "patch.append_kill_criteria",
+            issues,
+          );
+  }
 
-  if (patch.append_site_verifications?.length) {
-    next.site_verifications.push(...patch.append_site_verifications);
+  if (!conflictedSets.has("set_site_verifications")) {
+    if (patch.set_site_verifications !== undefined) {
+      const verifs = checkArrayField<PlaybookContent["site_verifications"][number]>(
+        patch.set_site_verifications,
+        "patch.set_site_verifications",
+        issues,
+      );
+      if (verifs) next.site_verifications = verifs;
+    } else {
+      const verifs = checkArrayField<PlaybookContent["site_verifications"][number]>(
+        patch.append_site_verifications,
+        "patch.append_site_verifications",
+        issues,
+      );
+      if (verifs?.length) next.site_verifications.push(...verifs);
+    }
   }
-  if (patch.append_claims_checked?.length) {
-    next.claims_checked.push(...patch.append_claims_checked);
+  if (!conflictedSets.has("set_claims_checked")) {
+    if (patch.set_claims_checked !== undefined) {
+      const claims = checkArrayField<PlaybookContent["claims_checked"][number]>(
+        patch.set_claims_checked,
+        "patch.set_claims_checked",
+        issues,
+      );
+      if (claims) next.claims_checked = claims;
+    } else {
+      const claims = checkArrayField<PlaybookContent["claims_checked"][number]>(
+        patch.append_claims_checked,
+        "patch.append_claims_checked",
+        issues,
+      );
+      if (claims?.length) next.claims_checked.push(...claims);
+    }
   }
-  if (patch.add_conflicts?.length) {
-    next.conflicts.push(...patch.add_conflicts);
+  const addConflicts = checkArrayField<PlaybookContent["conflicts"][number]>(
+    patch.add_conflicts,
+    "patch.add_conflicts",
+    issues,
+  );
+  if (addConflicts?.length) {
+    next.conflicts.push(...addConflicts);
   }
-  if (patch.append_related?.length) {
+  const appendRelated = checkArrayField<PlaybookContent["related"][number]>(
+    patch.append_related,
+    "patch.append_related",
+    issues,
+  );
+  if (appendRelated?.length) {
     const existingIds = new Set(next.related.map((r) => r.id));
-    for (const rel of patch.append_related) {
+    for (const rel of appendRelated) {
       if (!existingIds.has(rel.id)) {
         existingIds.add(rel.id);
         next.related.push(rel);

@@ -55,3 +55,7 @@ A number in the draft prose may not match its cited evidence; double-check the f
 ## PARTIAL_ITEMS_STOPPED
 
 Only the unlinked monitoring items were stopped; the watched site slot remains active with its other linked items or account-level pin and did not enter swap cooldown.
+
+## DOMAIN_REDIRECTS
+
+This domain redirects to another domain (see `redirect_target`); empty traffic history here usually means traffic is recorded under the destination domain instead.

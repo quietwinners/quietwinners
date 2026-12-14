@@ -1412,4 +1412,105 @@ describe("@quietwinners/core/playbook engine", () => {
       "Valid tortoise inference tag after unmatched leading bracket must not trigger unknown warning",
     );
   });
+
+  test("supports block-level set_* replacement in evolve while rejecting paired conflicts and sources/history wipes", () => {
+    const base = validActiveContent();
+    const replaced = applyPlaybookEvolutionPatch(
+      base,
+      {
+        set_mechanism: ["Updated causal lever grounded in official docs [R1]."],
+        set_inputs: ["Verified domain ownership [R1]"],
+        set_steps: [
+          { title: "Step 1 fixed", detail: "Wrap `<div data-btn></div>` in backticks [R1]." },
+          { title: "Step 2 verified", detail: "Confirm rendering in incognito [R1]." },
+        ],
+        set_checks: [
+          {
+            what: "Snippet renders cleanly",
+            how_to_check: ["Inspect rendered output"],
+            pass_criteria: ["Code snippet stays visible"],
+          },
+        ],
+        set_cost_and_effort: ["Half-day engineering task [R1]"],
+        set_prerequisites_and_tailwinds: ["Existing returning audience [R1]"],
+        set_pitfalls_and_bias: ["Unverified lift numbers [R1]"],
+        set_experiment: ["Deploy on top 5 posts for 14 days [R1]"],
+        set_pass_signal: ["Measurable repeat-reader clicks [R1]"],
+        set_kill_criteria: ["Zero clicks after 14 days [R1]"],
+        set_site_verifications: [],
+        set_claims_checked: [
+          {
+            statement: "Built-in snippet requires zero prerequisites",
+            verdict: "contradicted",
+            evidence_summary: ["Site must first appear in the directory [R1]"],
+            counter_evidence: ["Author post omitted eligibility prerequisite [R1]"],
+          },
+        ],
+      },
+      { action: "REFINE", changeReason: "Rewrite steps and claims in place", todayIso: "2026-12-14T00:00:00Z" },
+    );
+    assert.equal(replaced.ok, true, JSON.stringify(replaced));
+    assert.deepEqual(replaced.content.mechanism, ["Updated causal lever grounded in official docs [R1]."]);
+    assert.equal(replaced.content.execution.steps.length, 2);
+    assert.equal(replaced.content.execution.steps[0].title, "Step 1 fixed");
+    assert.equal(replaced.content.site_verifications.length, 0);
+    assert.equal(replaced.content.claims_checked.length, 1);
+    // Sources and prior history entries are strictly preserved and the new REFINE entry is appended.
+    assert.equal(replaced.content.sources.length, base.sources.length);
+    assert.equal(replaced.content.history.length, base.history.length + 1);
+    assert.equal(replaced.content.history.at(-1).action, "REFINE");
+
+    const validated = validatePlaybookContent(replaced.content, {
+      title: "In-Place Evolve Tactic",
+      scope: "private",
+      todayIso: "2026-12-14",
+    });
+    assert.equal(validated.ok, true, JSON.stringify(validated.issues));
+
+    // Rejects simultaneous set_* and append_* on the same block.
+    const conflict = applyPlaybookEvolutionPatch(
+      base,
+      {
+        set_steps: [{ title: "Replace", detail: "Replaced [R1]" }],
+        append_steps: [{ title: "Append", detail: "Appended [R1]" }],
+      },
+      { action: "REFINE", changeReason: "Conflicting step edit", todayIso: "2026-12-14T00:00:00Z" },
+    );
+    assert.equal(conflict.ok, false);
+    assert.ok(conflict.issues.some((i) => i.code === "PATCH_CONFLICT" && i.path === "patch.set_steps"));
+
+    // Rejects forbidden sources/history replacement keys even when bypassed via untyped callers.
+    const forbidden = applyPlaybookEvolutionPatch(
+      base,
+      { set_sources: [], history: [] },
+      { action: "REFINE", changeReason: "Attempt audit wipe", todayIso: "2026-12-14T00:00:00Z" },
+    );
+    assert.equal(forbidden.ok, false);
+    assert.ok(forbidden.issues.some((i) => i.code === "PATCH_FORBIDDEN_FIELD" && i.path === "patch.set_sources"));
+    assert.ok(forbidden.issues.some((i) => i.code === "PATCH_FORBIDDEN_FIELD" && i.path === "patch.history"));
+
+    // Rejects non-array runtime values and non-string elements cleanly without throwing.
+    const badTypes = applyPlaybookEvolutionPatch(
+      base,
+      { set_mechanism: "bare string", set_inputs: ["ok", 42] },
+      { action: "REFINE", changeReason: "Bad runtime types", todayIso: "2026-12-14T00:00:00Z" },
+    );
+    assert.equal(badTypes.ok, false);
+    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_mechanism"));
+    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_inputs[1]"));
+
+    // Replacing required active block with empty array still fails downstream active validation.
+    const emptied = applyPlaybookEvolutionPatch(
+      base,
+      { set_steps: [] },
+      { action: "REFINE", changeReason: "Empty steps check", todayIso: "2026-12-14T00:00:00Z" },
+    );
+    assert.equal(emptied.ok, true);
+    const emptiedValidation = validatePlaybookContent(emptied.content, {
+      title: "Empty Active Steps",
+      scope: "private",
+      todayIso: "2026-12-14",
+    });
+    assert.equal(emptiedValidation.ok, false);
+  });
 });

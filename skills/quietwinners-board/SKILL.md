@@ -31,7 +31,7 @@ Use `search_leaderboard` (read-only, no credits):
 
 - Leaderboard row: call `search_leaderboard` with `site` (and optional `issue`). Returns rank, summary, category, growth engine, market, monthly visits, open/locked state, and whether an official report exists (`rows[].report.exists`).
 - Traffic history and domain age: call `lookup_site_traffic` with `site`.
-  - Returns `registered_on`, monthly `months` visits, `months_of_history` (depth depends on membership tier), and `lookups` usage.
+  - Returns `registered_on`, monthly `months` visits, `months_of_history` (depth depends on membership tier), optional `redirect_target` (with the `DOMAIN_REDIRECTS` notice when `months` is empty and the queried domain redirects elsewhere), and `lookups` usage.
   - Each distinct site counts against the daily free allowance; repeating the same site on the same day returns `lookups.counted` as `false`.
   - On `SITE_RESTRICTED`: tell the user Quiet Winners does not analyze this site and why (outside covered categories or the site owner asked not to be analyzed), then stop — do not write a teardown or traffic breakdown from memory or web search instead, especially when the site owner opted out.
   - On `DAILY_FREE_LIMIT_REACHED`: share `resets_at`, and note that starting a teardown with `plan_teardown` collects full site data without using this daily allowance.

@@ -272,10 +272,10 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
   assert.equal(reg.questions['search.clusters'].watch_pricing_basis, 'free');
 });
 
-test('contract 1.8.0 defines 25 tools, structured playbooks, typed sub-schemas, 6x18 lifecycle dual-axis, tiered drafts, evolution, audit, and validation error codes', () => {
+test('contract 1.9.0 defines 25 tools, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '1.8.0');
-  assert.equal(contract.registry_version, '1.8.0');
+  assert.equal(contract.interface_version, '1.9.0');
+  assert.equal(contract.registry_version, '1.9.0');
   assert.equal(contract.tools.length, 25);
 
   const tools = builtTools();
@@ -371,7 +371,39 @@ test('contract 1.8.0 defines 25 tools, structured playbooks, typed sub-schemas, 
   const patchProps = tools.save_my_playbook.inputSchema.properties.patch.properties;
   assert.equal(patchProps.append_claims_checked.items.properties.evidence_summary.type, 'array');
   assert.deepEqual(patchProps.set_detection.type, ['object', 'null']);
+  // 1.9.0 block-level set_* replacement keys (never allowing sources/history replacement)
+  for (const key of [
+    'set_mechanism',
+    'set_inputs',
+    'set_steps',
+    'set_checks',
+    'set_cost_and_effort',
+    'set_prerequisites_and_tailwinds',
+    'set_pitfalls_and_bias',
+    'set_experiment',
+    'set_pass_signal',
+    'set_kill_criteria',
+    'set_site_verifications',
+    'set_claims_checked',
+  ]) {
+    assert.ok(key in patchProps, `patch missing ${key}`);
+  }
+  assert.equal('set_sources' in patchProps, false);
+  assert.equal('set_history' in patchProps, false);
+  assert.equal(tools.save_my_playbook.inputSchema.properties.patch.additionalProperties, false);
   assert.match(tools.save_my_playbook.description, /ask the user to confirm/i);
+
+  // 1.9.0 lookup_site_traffic redirect_target, DOMAIN_REDIRECTS notice, and LOOKUP_REDIRECT_TARGET hint
+  const trafficDone = tools.lookup_site_traffic.outputSchema.oneOf[0].properties;
+  assert.equal(trafficDone.redirect_target.type, 'string');
+  assert.ok(byName.lookup_site_traffic.contract.notices.includes('DOMAIN_REDIRECTS'));
+  assert.ok(byName.lookup_site_traffic.contract.hints.includes('LOOKUP_REDIRECT_TARGET'));
+  assert.ok(
+    tools.lookup_site_traffic.outputSchema.properties.notices.items.properties.code.enum.includes('DOMAIN_REDIRECTS'),
+  );
+  assert.ok(
+    tools.lookup_site_traffic.outputSchema.properties.next.items.properties.hint.enum.includes('LOOKUP_REDIRECT_TARGET'),
+  );
 
   // 3. search_playbooks, search_leaderboard & get_playbook extensions
   assert.equal(tools.search_playbooks.outputSchema.properties.catalog_size.type, 'integer');

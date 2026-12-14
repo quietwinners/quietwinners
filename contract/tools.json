@@ -1,6 +1,6 @@
 {
-  "interface_version": "1.8.0",
-  "registry_version": "1.8.0",
+  "interface_version": "1.9.0",
+  "registry_version": "1.9.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -318,7 +318,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -372,7 +373,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -810,7 +812,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -864,7 +867,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -1070,7 +1074,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -1124,7 +1129,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -1510,7 +1516,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -1564,7 +1571,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -1656,7 +1664,7 @@
       "definition": {
         "name": "lookup_site_traffic",
         "title": "Look up site traffic and age",
-        "description": "Look up monthly visit history and domain registration date for any website on Quiet Winners without starting a teardown plan or spending credits. Read-only, contacts external sources, and counts against your daily free lookup allowance.\n\nUse this tool when the user only asks for a site's traffic trend or when its domain was registered. Do not use it inside an active teardown plan (confirmed plans fetch full traffic data automatically without using this daily allowance; read it with `get_site_research`), to check competitor traffic inside a plan (use `query_data_source` with `traffic.rivals`), to browse the leaderboard (use `search_leaderboard`), or to run a teardown (use `plan_teardown`).\n\nReturns `registered_on`, monthly `months` visit counts, `months_of_history` (history depth depends on your membership tier; arbitrary date windows are not supported), and `lookups` (`counted` is false when looking up the same site again on the same day or on a cache hit). Fails with `SITE_RESTRICTED` if Quiet Winners does not analyze the site, `DAILY_FREE_LIMIT_REACHED` once the daily allowance is used, or `FREE_POOL_PAUSED` for unpaid accounts when the shared free pool pauses. If a lookup cannot finish right away, it returns `status` `pending` with a `task_id` and `retry_after_seconds`; retrieve the finished result with `get_task_result`.",
+        "description": "Look up monthly visit history and domain registration date for any website on Quiet Winners without starting a teardown plan or spending credits. Read-only, contacts external sources, and counts against your daily free lookup allowance.\n\nUse this tool when the user only asks for a site's traffic trend or when its domain was registered. Do not use it inside an active teardown plan (confirmed plans fetch full traffic data automatically without using this daily allowance; read it with `get_site_research`), to check competitor traffic inside a plan (use `query_data_source` with `traffic.rivals`), to browse the leaderboard (use `search_leaderboard`), or to run a teardown (use `plan_teardown`).\n\nReturns `registered_on`, monthly `months` visit counts, `months_of_history` (history depth depends on your membership tier; arbitrary date windows are not supported), optional `redirect_target` (returned with the `DOMAIN_REDIRECTS` notice when `months` is empty and the queried domain redirects to another domain, without automatically spending another lookup), and `lookups` (`counted` is false when looking up the same site again on the same day or on a cache hit). Fails with `SITE_RESTRICTED` if Quiet Winners does not analyze the site, `DAILY_FREE_LIMIT_REACHED` once the daily allowance is used, or `FREE_POOL_PAUSED` for unpaid accounts when the shared free pool pauses. If a lookup cannot finish right away, it returns `status` `pending` with a `task_id` and `retry_after_seconds`; retrieve the finished result with `get_task_result`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1731,7 +1739,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -1785,7 +1794,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -1891,6 +1901,11 @@
                 "months_of_history": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "redirect_target": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 253
                 },
                 "lookups": {
                   "type": "object",
@@ -2000,11 +2015,13 @@
           "INTERNAL_ERROR"
         ],
         "notices": [
-          "CACHED_RESULT"
+          "CACHED_RESULT",
+          "DOMAIN_REDIRECTS"
         ],
         "hints": [
           "CHECK_TASK",
-          "TEARDOWN_THIS_SITE"
+          "TEARDOWN_THIS_SITE",
+          "LOOKUP_REDIRECT_TARGET"
         ]
       }
     },
@@ -2526,7 +2543,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -2580,7 +2598,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -2791,7 +2810,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -2845,7 +2865,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -3437,7 +3458,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -3491,7 +3513,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -4098,7 +4121,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -4152,7 +4176,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -4625,7 +4650,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -4679,7 +4705,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -5542,7 +5569,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -5596,7 +5624,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -6141,7 +6170,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -6195,7 +6225,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -6698,7 +6729,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -6752,7 +6784,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -6926,7 +6959,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -6980,7 +7014,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -7292,7 +7327,8 @@
                               "INSPECT_PROJECTS",
                               "CONNECT_ACCOUNT",
                               "INSPECT_WATCHLIST",
-                              "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                              "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                              "LOOKUP_REDIRECT_TARGET"
                             ]
                           },
                           "tool": {
@@ -8005,7 +8041,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -8059,7 +8096,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -8794,7 +8832,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -8848,7 +8887,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -10236,7 +10276,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -10290,7 +10331,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -11199,7 +11241,7 @@
               "maxLength": 500
             },
             "patch": {
-              "description": "Partial structured patch applied deterministically when `action` is `evolve`, appending new evidence or updating fields without overwriting prior history.",
+              "description": "Partial structured patch applied deterministically when `action` is `evolve`, either appending (for example `append_steps` or `append_mechanism`) or replacing individual blocks in place (for example `set_steps` or `set_mechanism`) without overwriting `sources` or `history` (never pass both a replacement key and an append key for the same field).",
               "type": "object",
               "properties": {
                 "knowledge_status": {
@@ -11290,8 +11332,22 @@
                     "type": "string"
                   }
                 },
+                "set_mechanism": {
+                  "description": "Replacement list of mechanism statements (replaces `content.mechanism` in place; cannot combine with `append_mechanism`).",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "append_inputs": {
                   "description": "Additional required inputs to append to the execution inputs list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "set_inputs": {
+                  "description": "Replacement list of required execution inputs (replaces `content.execution.inputs` in place; cannot combine with `append_inputs`).",
                   "type": "array",
                   "items": {
                     "type": "string"
@@ -11309,6 +11365,28 @@
                       },
                       "detail": {
                         "description": "Concrete instruction for the appended step, with inline [R#] or [Inference] attribution.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "detail"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "set_steps": {
+                  "description": "Replacement ordered list of execution steps (replaces `content.execution.steps` in place; cannot combine with `append_steps`).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "description": "Short imperative title for the replacement execution step.",
+                        "type": "string"
+                      },
+                      "detail": {
+                        "description": "Concrete instruction for the replacement step, with inline [R#] or [Inference] attribution.",
                         "type": "string"
                       }
                     },
@@ -11359,8 +11437,55 @@
                     "additionalProperties": false
                   }
                 },
+                "set_checks": {
+                  "description": "Replacement list of objective verification checks (replaces `content.execution.checks` in place; cannot combine with `append_checks`).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "what": {
+                        "description": "Behavior, output, or invariant being verified.",
+                        "type": "string"
+                      },
+                      "how_to_check": {
+                        "description": "Ordered steps or commands to run the verification check.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "pass_criteria": {
+                        "description": "Observable pass conditions proving the check succeeded.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "on_fail": {
+                        "description": "Optional remediation steps to take when the check fails.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "how_to_check",
+                      "pass_criteria"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "append_cost_and_effort": {
                   "description": "Additional cost, timing, or maintenance findings to append to the reality check cost_and_effort list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "set_cost_and_effort": {
+                  "description": "Replacement list of cost, timing, and maintenance notes (replaces `content.reality_check.cost_and_effort` in place; cannot combine with `append_cost_and_effort`).",
                   "type": "array",
                   "items": {
                     "type": "string"
@@ -11373,8 +11498,22 @@
                     "type": "string"
                   }
                 },
+                "set_prerequisites_and_tailwinds": {
+                  "description": "Replacement list of prerequisites and hidden tailwinds (replaces `content.reality_check.prerequisites_and_tailwinds` in place; cannot combine with `append_prerequisites_and_tailwinds`).",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "append_pitfalls_and_bias": {
                   "description": "Additional failure modes, policy risks, or source bias notes to append to the reality check pitfalls_and_bias list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "set_pitfalls_and_bias": {
+                  "description": "Replacement list of failure modes, policy risks, and bias notes (replaces `content.reality_check.pitfalls_and_bias` in place; cannot combine with `append_pitfalls_and_bias`).",
                   "type": "array",
                   "items": {
                     "type": "string"
@@ -11387,6 +11526,13 @@
                     "type": "string"
                   }
                 },
+                "set_experiment": {
+                  "description": "Replacement list of first-test experiment steps (replaces `content.first_test.experiment` in place; cannot combine with `append_experiment`).",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "append_pass_signal": {
                   "description": "Additional pass signals to append to the first test pass_signal list.",
                   "type": "array",
@@ -11394,8 +11540,22 @@
                     "type": "string"
                   }
                 },
+                "set_pass_signal": {
+                  "description": "Replacement list of first-test pass signals (replaces `content.first_test.pass_signal` in place; cannot combine with `append_pass_signal`).",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
                 "append_kill_criteria": {
                   "description": "Additional stop-loss signals to append to the first test kill_criteria list.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "set_kill_criteria": {
+                  "description": "Replacement list of first-test stop-loss signals (replaces `content.first_test.kill_criteria` in place; cannot combine with `append_kill_criteria`).",
                   "type": "array",
                   "items": {
                     "type": "string"
@@ -11628,8 +11788,112 @@
                     "additionalProperties": false
                   }
                 },
+                "set_site_verifications": {
+                  "description": "Replacement list of website cross-verification records (replaces `content.site_verifications` in place; cannot combine with `append_site_verifications`).",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "host": {
+                        "description": "Normalized website hostname checked.",
+                        "type": "string"
+                      },
+                      "verified_at": {
+                        "description": "Exact YYYY-MM-DD date when the site observation was verified.",
+                        "type": "string"
+                      },
+                      "data_sources": {
+                        "description": "One or more Quiet Winners data sources used for the verification.",
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "live_traffic_lookup",
+                            "graph_traffic",
+                            "leaderboard",
+                            "site_research",
+                            "official_report",
+                            "site_diffs",
+                            "public_playbook_stats"
+                          ]
+                        }
+                      },
+                      "observed_summary": {
+                        "description": "Factual summary of what was observed for this site.",
+                        "type": "string"
+                      },
+                      "alignment": {
+                        "description": "How the site observation aligns with the tactic: `supports`, `mixed`, `contradicts`, or `insufficient_data`.",
+                        "type": "string",
+                        "enum": [
+                          "supports",
+                          "mixed",
+                          "contradicts",
+                          "insufficient_data"
+                        ]
+                      },
+                      "note": {
+                        "description": "Optional nuance, estimation caveat, or additional context for this site check.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "host",
+                      "verified_at",
+                      "data_sources",
+                      "observed_summary",
+                      "alignment"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "append_claims_checked": {
                   "description": "New evaluated claim entries to append to `content.claims_checked`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "statement": {
+                        "description": "Specific claim being evaluated against evidence.",
+                        "type": "string"
+                      },
+                      "verdict": {
+                        "description": "Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
+                        "type": "string",
+                        "enum": [
+                          "supported",
+                          "partially_supported",
+                          "contradicted",
+                          "insufficient_evidence"
+                        ]
+                      },
+                      "evidence_summary": {
+                        "description": "List of strings summarizing supporting evidence, with inline [R#] citations.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "counter_evidence": {
+                        "description": "List of strings summarizing contradicting evidence or caveats, with inline [R#] citations.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "statement",
+                      "verdict"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "set_claims_checked": {
+                  "description": "Replacement list of evaluated claim entries (replaces `content.claims_checked` in place; cannot combine with `append_claims_checked`).",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -12114,7 +12378,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -12168,7 +12433,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -12825,7 +13091,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -12879,7 +13146,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -13306,7 +13574,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -13360,7 +13629,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -13687,7 +13957,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -13741,7 +14012,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -14469,7 +14741,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -14523,7 +14796,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -14997,7 +15271,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -15051,7 +15326,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -15374,7 +15650,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -15428,7 +15705,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -15676,7 +15954,8 @@
                       "QUOTE_UNVERIFIED",
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
-                      "PARTIAL_ITEMS_STOPPED"
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS"
                     ]
                   },
                   "message": {
@@ -15730,7 +16009,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {
@@ -17063,6 +17343,10 @@
     {
       "code": "PARTIAL_ITEMS_STOPPED",
       "message": "Only the unlinked monitoring items were stopped; the watched site slot remains active with its other linked items or account-level pin and did not enter swap cooldown."
+    },
+    {
+      "code": "DOMAIN_REDIRECTS",
+      "message": "This domain redirects to another domain (see `redirect_target`); empty traffic history here usually means traffic is recorded under the destination domain instead."
     }
   ],
   "hints": [
@@ -17220,6 +17504,11 @@
       "code": "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
       "tool": "update_watchlist",
       "message": "Share `estimated_monthly_credits`, the fixed schedule, and `balance_credits` with the user, and call `update_watchlist` with `confirm_token` only after they agree."
+    },
+    {
+      "code": "LOOKUP_REDIRECT_TARGET",
+      "tool": "lookup_site_traffic",
+      "message": "Call `lookup_site_traffic` with the `redirect_target` domain to inspect monthly traffic and age for the destination site instead."
     }
   ],
   "schemas": {
@@ -17337,7 +17626,8 @@
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
-                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES"
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET"
                     ]
                   },
                   "tool": {

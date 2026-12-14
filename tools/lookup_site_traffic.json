@@ -30,6 +30,7 @@
         }
       },
       "months_of_history": { "type": "integer", "minimum": 0 },
+      "redirect_target": { "$ref": "#/$defs/host_name" },
       "lookups": {
         "type": "object",
         "properties": {
@@ -44,6 +45,6 @@
     "required": ["site", "registered_on", "months", "months_of_history", "lookups"]
   },
   "errors": ["INVALID_ARGUMENTS", "SITE_RESTRICTED", "DAILY_FREE_LIMIT_REACHED", "FREE_POOL_PAUSED", "SOURCE_UNAVAILABLE", "RATE_LIMITED", "INTERNAL_ERROR"],
-  "notices": ["CACHED_RESULT"],
-  "hints": ["CHECK_TASK", "TEARDOWN_THIS_SITE"]
+  "notices": ["CACHED_RESULT", "DOMAIN_REDIRECTS"],
+  "hints": ["CHECK_TASK", "TEARDOWN_THIS_SITE", "LOOKUP_REDIRECT_TARGET"]
 }

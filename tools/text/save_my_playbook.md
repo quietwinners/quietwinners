@@ -404,7 +404,7 @@ Concise explanation (3 to 500 characters) of why the playbook is evolving; appen
 
 ### patch
 
-Partial structured patch applied deterministically when `action` is `evolve`, appending new evidence or updating fields without overwriting prior history.
+Partial structured patch applied deterministically when `action` is `evolve`, either appending (for example `append_steps` or `append_mechanism`) or replacing individual blocks in place (for example `set_steps` or `set_mechanism`) without overwriting `sources` or `history` (never pass both a replacement key and an append key for the same field).
 
 ### patch.knowledge_status
 
@@ -430,9 +430,17 @@ Optional replacement category list (1 to 2 items for active playbooks; 0 to 2 fo
 
 Additional mechanism statements to append without removing existing ones.
 
+### patch.set_mechanism
+
+Replacement list of mechanism statements (replaces `content.mechanism` in place; cannot combine with `append_mechanism`).
+
 ### patch.append_inputs
 
 Additional required inputs to append to the execution inputs list.
+
+### patch.set_inputs
+
+Replacement list of required execution inputs (replaces `content.execution.inputs` in place; cannot combine with `append_inputs`).
 
 ### patch.append_steps
 
@@ -445,6 +453,18 @@ Short imperative title for the appended execution step.
 ### patch.append_steps[].detail
 
 Concrete instruction for the appended step, with inline [R#] or [Inference] attribution.
+
+### patch.set_steps
+
+Replacement ordered list of execution steps (replaces `content.execution.steps` in place; cannot combine with `append_steps`).
+
+### patch.set_steps[].title
+
+Short imperative title for the replacement execution step.
+
+### patch.set_steps[].detail
+
+Concrete instruction for the replacement step, with inline [R#] or [Inference] attribution.
 
 ### patch.append_checks
 
@@ -466,29 +486,73 @@ Observable pass conditions proving the check succeeded.
 
 Optional remediation steps to take when the check fails.
 
+### patch.set_checks
+
+Replacement list of objective verification checks (replaces `content.execution.checks` in place; cannot combine with `append_checks`).
+
+### patch.set_checks[].what
+
+Behavior, output, or invariant being verified.
+
+### patch.set_checks[].how_to_check
+
+Ordered steps or commands to run the verification check.
+
+### patch.set_checks[].pass_criteria
+
+Observable pass conditions proving the check succeeded.
+
+### patch.set_checks[].on_fail
+
+Optional remediation steps to take when the check fails.
+
 ### patch.append_cost_and_effort
 
 Additional cost, timing, or maintenance findings to append to the reality check cost_and_effort list.
+
+### patch.set_cost_and_effort
+
+Replacement list of cost, timing, and maintenance notes (replaces `content.reality_check.cost_and_effort` in place; cannot combine with `append_cost_and_effort`).
 
 ### patch.append_prerequisites_and_tailwinds
 
 Additional prerequisites or hidden tailwinds to append to the reality check prerequisites_and_tailwinds list.
 
+### patch.set_prerequisites_and_tailwinds
+
+Replacement list of prerequisites and hidden tailwinds (replaces `content.reality_check.prerequisites_and_tailwinds` in place; cannot combine with `append_prerequisites_and_tailwinds`).
+
 ### patch.append_pitfalls_and_bias
 
 Additional failure modes, policy risks, or source bias notes to append to the reality check pitfalls_and_bias list.
+
+### patch.set_pitfalls_and_bias
+
+Replacement list of failure modes, policy risks, and bias notes (replaces `content.reality_check.pitfalls_and_bias` in place; cannot combine with `append_pitfalls_and_bias`).
 
 ### patch.append_experiment
 
 Additional experiment steps to append to the first test experiment list.
 
+### patch.set_experiment
+
+Replacement list of first-test experiment steps (replaces `content.first_test.experiment` in place; cannot combine with `append_experiment`).
+
 ### patch.append_pass_signal
 
 Additional pass signals to append to the first test pass_signal list.
 
+### patch.set_pass_signal
+
+Replacement list of first-test pass signals (replaces `content.first_test.pass_signal` in place; cannot combine with `append_pass_signal`).
+
 ### patch.append_kill_criteria
 
 Additional stop-loss signals to append to the first test kill_criteria list.
+
+### patch.set_kill_criteria
+
+Replacement list of first-test stop-loss signals (replaces `content.first_test.kill_criteria` in place; cannot combine with `append_kill_criteria`).
 
 ### patch.append_sources
 
@@ -598,6 +662,34 @@ How the site observation aligns with the tactic: `supports`, `mixed`, `contradic
 
 Optional nuance, estimation caveat, or additional context for this site check.
 
+### patch.set_site_verifications
+
+Replacement list of website cross-verification records (replaces `content.site_verifications` in place; cannot combine with `append_site_verifications`).
+
+### patch.set_site_verifications[].host
+
+Normalized website hostname checked.
+
+### patch.set_site_verifications[].verified_at
+
+Exact YYYY-MM-DD date when the site observation was verified.
+
+### patch.set_site_verifications[].data_sources
+
+One or more Quiet Winners data sources used for the verification.
+
+### patch.set_site_verifications[].observed_summary
+
+Factual summary of what was observed for this site.
+
+### patch.set_site_verifications[].alignment
+
+How the site observation aligns with the tactic: `supports`, `mixed`, `contradicts`, or `insufficient_data`.
+
+### patch.set_site_verifications[].note
+
+Optional nuance, estimation caveat, or additional context for this site check.
+
 ### patch.append_claims_checked
 
 New evaluated claim entries to append to `content.claims_checked`.
@@ -615,6 +707,26 @@ Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insu
 List of strings summarizing supporting evidence, with inline [R#] citations.
 
 ### patch.append_claims_checked[].counter_evidence
+
+List of strings summarizing contradicting evidence or caveats, with inline [R#] citations.
+
+### patch.set_claims_checked
+
+Replacement list of evaluated claim entries (replaces `content.claims_checked` in place; cannot combine with `append_claims_checked`).
+
+### patch.set_claims_checked[].statement
+
+Specific claim being evaluated against evidence.
+
+### patch.set_claims_checked[].verdict
+
+Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.
+
+### patch.set_claims_checked[].evidence_summary
+
+List of strings summarizing supporting evidence, with inline [R#] citations.
+
+### patch.set_claims_checked[].counter_evidence
 
 List of strings summarizing contradicting evidence or caveats, with inline [R#] citations.
 

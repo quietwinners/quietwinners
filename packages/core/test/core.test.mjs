@@ -109,7 +109,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 25 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "1.8.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "1.9.0");
     assert.equal(MCP_CONTRACT.tools.length, 25);
     assert.equal(MCP_TOOL_NAMES.length, 25);
     assert.equal(MCP_ERROR_CODES.length, 56);
@@ -1184,7 +1184,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             message: "Only the unlinked monitoring items were stopped.",
           },
         ],
-        versions: { registry: "1.8.0", interface: "1.8.0" },
+        versions: { registry: "1.9.0", interface: "1.9.0" },
       }),
       null,
     );
@@ -1212,7 +1212,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "1.8.0", interface: "1.8.0" },
+        versions: { registry: "1.9.0", interface: "1.9.0" },
       }),
       null,
     );
@@ -1239,7 +1239,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "1.8.0", interface: "1.8.0" },
+        versions: { registry: "1.9.0", interface: "1.9.0" },
       }),
       "search_playbooks private_playbooks output schema must reject body_markdown",
     );
@@ -1520,6 +1520,78 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     assert.equal(evolved.type, "ok");
     assert.equal(evolved.value.base_version, 2);
 
+    // Block-level set_* replacement succeeds in place while rejecting set_sources via inputSchema.
+    const replaced = await dispatch("save_my_playbook", {
+      action: "evolve",
+      private_playbook_id: created.value.private_playbook_id,
+      base_version: 2,
+      evolution_action: "REFINE",
+      change_reason: "Fix step wording in place",
+      patch: {
+        set_steps: [{ title: "Wrap code in backticks", detail: "Use inline backticks for HTML snippets [R1]." }],
+      },
+    });
+    assert.equal(replaced.type, "ok");
+    assert.equal(replaced.value.base_version, 3);
+    assert.equal(records.get(created.value.private_playbook_id).content.execution.steps.length, 1);
+    assert.equal(
+      records.get(created.value.private_playbook_id).content.execution.steps[0].title,
+      "Wrap code in backticks",
+    );
+
+    const badSetSources = validateToolArguments("save_my_playbook", {
+      action: "evolve",
+      private_playbook_id: created.value.private_playbook_id,
+      base_version: 3,
+      evolution_action: "REFINE",
+      change_reason: "Attempt forbidden source wipe",
+      patch: { set_sources: [] },
+    });
+    assert.ok(Array.isArray(badSetSources) && badSetSources.length > 0);
+
+    await assert.rejects(
+      () =>
+        dispatch("save_my_playbook", {
+          action: "evolve",
+          private_playbook_id: created.value.private_playbook_id,
+          base_version: 3,
+          evolution_action: "REFINE",
+          change_reason: "Attempt forbidden source wipe",
+          patch: { set_sources: [] },
+        }),
+      (err) => err.code === "PLAYBOOK_VALIDATION_FAILED",
+    );
+
+    // lookup_site_traffic output schema accepts redirect_target + DOMAIN_REDIRECTS + LOOKUP_REDIRECT_TARGET.
+    assert.equal(
+      validateToolResult("lookup_site_traffic", {
+        status: "done",
+        site: "old.example",
+        registered_on: null,
+        months: [],
+        months_of_history: 12,
+        redirect_target: "new.example",
+        lookups: { counted: true, used_today: 1, daily_limit: 30, resets_at: "2026-12-15T00:00:00Z" },
+        notices: [
+          {
+            code: "DOMAIN_REDIRECTS",
+            path: "redirect_target",
+            message: "This domain redirects to another domain.",
+          },
+        ],
+        next: [
+          {
+            hint: "LOOKUP_REDIRECT_TARGET",
+            tool: "lookup_site_traffic",
+            message: "Look up destination traffic instead.",
+            args: { site: "new.example" },
+          },
+        ],
+        versions: { registry: "1.9.0", interface: "1.9.0" },
+      }),
+      null,
+    );
+
     // Audit mode returns clean report.
     const audited = await dispatch("get_my_playbooks", { mode: "audit" });
     assert.equal(audited.type, "ok");
@@ -1543,7 +1615,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
         dispatch("save_my_playbook", {
           action: "rollback",
           private_playbook_id: created.value.private_playbook_id,
-          base_version: 2,
+          base_version: 3,
           rollback_to_version: 1,
           title: "Disallowed combination",
         }),

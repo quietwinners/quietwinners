@@ -123,3 +123,7 @@ Call `get_watchlist` to inspect watched sites, active monitoring items, slot lim
 ## CONFIRM_WATCHLIST_AFTER_USER_AGREES
 
 Share `estimated_monthly_credits`, the fixed schedule, and `balance_credits` with the user, and call `update_watchlist` with `confirm_token` only after they agree.
+
+## LOOKUP_REDIRECT_TARGET
+
+Call `lookup_site_traffic` with the `redirect_target` domain to inspect monthly traffic and age for the destination site instead.
