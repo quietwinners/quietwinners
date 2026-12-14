@@ -1489,15 +1489,52 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(forbidden.issues.some((i) => i.code === "PATCH_FORBIDDEN_FIELD" && i.path === "patch.set_sources"));
     assert.ok(forbidden.issues.some((i) => i.code === "PATCH_FORBIDDEN_FIELD" && i.path === "patch.history"));
 
-    // Rejects non-array runtime values and non-string elements cleanly without throwing.
+    // Rejects non-array runtime values, null/malformed object-array elements, bad categories/phases, and unknown keys cleanly.
     const badTypes = applyPlaybookEvolutionPatch(
       base,
-      { set_mechanism: "bare string", set_inputs: ["ok", 42] },
+      {
+        set_mechanism: "bare string",
+        set_inputs: ["ok", 42],
+        set_steps: [null],
+        append_sources: [null, {}],
+        append_related: [null, {}],
+        categories: null,
+        secondary_phases: "acquisition",
+        set_step: [],
+      },
       { action: "REFINE", changeReason: "Bad runtime types", todayIso: "2026-12-14T00:00:00Z" },
     );
     assert.equal(badTypes.ok, false);
     assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_mechanism"));
     assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_inputs[1]"));
+    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_steps[0]"));
+    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.append_sources[0]"));
+    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.append_related[0]"));
+    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.categories"));
+    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.secondary_phases"));
+    assert.ok(badTypes.issues.some((i) => i.code === "UNKNOWN_FIELD" && i.path === "patch.set_step"));
+
+    const missingRefAndId = applyPlaybookEvolutionPatch(
+      base,
+      { append_sources: [{}, {}], append_related: [{}, {}] },
+      { action: "REFINE", changeReason: "Missing ref and id", todayIso: "2026-12-14T00:00:00Z" },
+    );
+    assert.equal(missingRefAndId.ok, false);
+    assert.ok(missingRefAndId.issues.some((i) => i.code === "REQUIRED_FIELD" && i.path === "patch.append_sources[0].ref"));
+    assert.ok(missingRefAndId.issues.some((i) => i.code === "REQUIRED_FIELD" && i.path === "patch.append_related[0].id"));
+    assert.equal(
+      missingRefAndId.issues.some((i) => i.code === "DUPLICATE_REF"),
+      false,
+      "Missing refs must report REQUIRED_FIELD, not bogus DUPLICATE_REF for undefined",
+    );
+
+    const nonObjectPatch = applyPlaybookEvolutionPatch(
+      base,
+      null,
+      { action: "REFINE", changeReason: "Null patch", todayIso: "2026-12-14T00:00:00Z" },
+    );
+    assert.equal(nonObjectPatch.ok, false);
+    assert.ok(nonObjectPatch.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch"));
 
     // Replacing required active block with empty array still fails downstream active validation.
     const emptied = applyPlaybookEvolutionPatch(
