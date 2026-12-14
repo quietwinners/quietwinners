@@ -92,6 +92,9 @@ export const MCP_TOOL_NAMES = [
   "update_watchlist",
   "record_watch_feedback",
   "query_site_data",
+  "get_operator_profile",
+  "quote_operator_xray",
+  "run_operator_xray",
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
@@ -153,6 +156,11 @@ export const MCP_ERROR_CODES = [
   "PRIVATE_PLAYBOOK_REVISION_NOT_FOUND",
   "PLAYBOOK_VALIDATION_FAILED",
   "PLAYBOOK_DUPLICATE_DETECTED",
+  "OPERATOR_NOT_FOUND",
+  "OPERATOR_SLOT_LIMIT_REACHED",
+  "XRAY_NO_SIGNALS_FOUND",
+  "XRAY_NO_SOURCES_AVAILABLE",
+  "XRAY_TOKEN_EXPIRED",
 ] as const;
 
 export type McpErrorCode = (typeof MCP_ERROR_CODES)[number];

@@ -1,5 +1,5 @@
 {
-  "interface_version": "2.1.0",
+  "interface_version": "2.2.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -30,6 +30,9 @@
     "get_watchlist",
     "update_watchlist",
     "record_watch_feedback",
-    "query_site_data"
+    "query_site_data",
+    "get_operator_profile",
+    "quote_operator_xray",
+    "run_operator_xray"
   ]
 }

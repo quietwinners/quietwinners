@@ -84,6 +84,12 @@
           "unverified_leads": { "type": "boolean" },
           "as_of_month": { "anyOf": [{ "$ref": "#/$defs/month" }, { "type": "null" }] },
           "summary": { "type": "string" },
+          "operator_clue": {
+            "anyOf": [
+              { "$ref": "#/$defs/operator_clue" },
+              { "type": "null" }
+            ]
+          },
           "operators": {
             "type": "array",
             "items": {
@@ -120,5 +126,5 @@
   },
   "errors": ["INVALID_ARGUMENTS", "PLAN_NOT_FOUND", "RATE_LIMITED", "INTERNAL_ERROR"],
   "notices": [],
-  "hints": ["RECORD_MISSING_QUESTIONS", "RUN_JUDGMENT", "WRITE_FIGURES_FIRST", "COMPLETE_PLAN", "CHECK_TASK", "REPLAN"]
+  "hints": ["RECORD_MISSING_QUESTIONS", "RUN_JUDGMENT", "WRITE_FIGURES_FIRST", "COMPLETE_PLAN", "CHECK_TASK", "REPLAN", "INSPECT_OPERATOR_PROFILE"]
 }

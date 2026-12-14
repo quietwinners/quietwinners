@@ -1,0 +1,143 @@
+{
+  "name": "get_operator_profile",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "operator_slug": { "$ref": "#/$defs/operator_slug" },
+      "host": { "$ref": "#/$defs/site" }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "operator": {
+        "type": "object",
+        "properties": {
+          "slug": { "$ref": "#/$defs/operator_slug" },
+          "display_name": { "type": "string" },
+          "identity_tier": { "$ref": "#/$defs/operator_identity_tier" },
+          "identity_evidence_refs": { "type": "array", "items": { "type": "string" } },
+          "entity_kind": { "$ref": "#/$defs/operator_entity_kind" },
+          "merged_into_slug": { "anyOf": [{ "$ref": "#/$defs/operator_slug" }, { "type": "null" }] },
+          "visible_site_count": { "type": "integer", "minimum": 0 },
+          "confirmed_site_count": { "type": "integer", "minimum": 0 },
+          "hidden_site_count": { "type": "integer", "minimum": 0 },
+          "recent_30d_new_sites": { "type": "integer", "minimum": 0 },
+          "combined_monthly_visits": { "type": ["number", "null"], "minimum": 0 },
+          "last_scanned_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] }
+        },
+        "required": [
+          "slug",
+          "display_name",
+          "identity_tier",
+          "identity_evidence_refs",
+          "entity_kind",
+          "merged_into_slug",
+          "visible_site_count",
+          "confirmed_site_count",
+          "hidden_site_count",
+          "recent_30d_new_sites",
+          "combined_monthly_visits",
+          "last_scanned_at"
+        ]
+      },
+      "linked_sites": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "host": { "$ref": "#/$defs/host_name" },
+            "slug": { "type": ["string", "null"] },
+            "tier": { "$ref": "#/$defs/attribution_confidence" },
+            "link_status": { "$ref": "#/$defs/operator_link_status" },
+            "is_chained": { "type": "boolean" },
+            "chain_path": {
+              "anyOf": [
+                { "type": "array", "items": { "type": "string" } },
+                { "type": "null" }
+              ]
+            },
+            "first_linked_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
+            "status_changed_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
+            "latest_monthly_visits": { "type": ["number", "null"], "minimum": 0 },
+            "evidence_refs": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": [
+            "host",
+            "tier",
+            "link_status",
+            "is_chained",
+            "first_linked_at",
+            "status_changed_at",
+            "evidence_refs"
+          ]
+        }
+      },
+      "signals": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "signal_type": { "type": "string" },
+            "signal_display_masked": { "type": "string" },
+            "global_degree": { "type": "integer", "minimum": 0 },
+            "is_shared_infra": { "type": "boolean" },
+            "first_seen_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
+            "evidence_refs": { "type": "array", "items": { "type": "string" } }
+          },
+          "required": [
+            "signal_type",
+            "signal_display_masked",
+            "global_degree",
+            "is_shared_infra",
+            "first_seen_at",
+            "evidence_refs"
+          ]
+        }
+      },
+      "private_overlay": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "last_run_at": { "$ref": "#/$defs/datetime" },
+              "candidate_sites": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "host": { "$ref": "#/$defs/host_name" },
+                    "tier": { "$ref": "#/$defs/attribution_confidence" },
+                    "matched_signals": { "type": "array", "items": { "type": "string" } },
+                    "rationale": { "type": "string" }
+                  },
+                  "required": ["host", "tier", "matched_signals", "rationale"]
+                }
+              }
+            },
+            "required": ["last_run_at", "candidate_sites"]
+          },
+          { "type": "null" }
+        ]
+      }
+    },
+    "required": ["operator", "linked_sites", "signals"]
+  },
+  "errors": [
+    "INVALID_ARGUMENTS",
+    "OPERATOR_NOT_FOUND",
+    "MEMBERSHIP_REQUIRED",
+    "SITE_RESTRICTED",
+    "RATE_LIMITED",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR"
+  ],
+  "notices": [],
+  "hints": ["QUOTE_OPERATOR_XRAY", "INSPECT_WATCHLIST", "CONNECT_ACCOUNT"]
+}

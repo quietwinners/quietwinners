@@ -15,7 +15,7 @@ export type WatchDetect =
   | "on_demand_data"
   | "not_watchable"
   | "host_ai_only";
-export type WatchFrequency = "weekly" | "biweekly" | "monthly";
+export type WatchFrequency = "weekly" | "biweekly" | "monthly" | "event_driven";
 export type WatchPricingBasis = "free" | "by_price_list" | "not_watchable";
 
 const DEFAULT_LEVELS: Readonly<Record<UnitKind, readonly LevelName[]>> = {

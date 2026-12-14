@@ -357,6 +357,39 @@
         "reason": { "type": "string" },
         "matched_url": { "type": ["string", "null"] }
       }
+    },
+    "OPERATOR_NOT_FOUND": {
+      "retryable": false,
+      "data": {
+        "operator_slug": { "anyOf": [{ "$ref": "#/$defs/operator_slug" }, { "type": "null" }] },
+        "host": { "anyOf": [{ "$ref": "#/$defs/host_name" }, { "type": "null" }] }
+      }
+    },
+    "OPERATOR_SLOT_LIMIT_REACHED": {
+      "retryable": false,
+      "data": {
+        "max_operators": { "type": "integer", "minimum": 0 },
+        "active_operators": { "type": "integer", "minimum": 0 },
+        "cooldown_operators": { "type": "integer", "minimum": 0 },
+        "next_slot_available_at": { "$ref": "#/$defs/datetime" },
+        "plans_url": { "$ref": "#/$defs/url" }
+      }
+    },
+    "XRAY_NO_SIGNALS_FOUND": {
+      "retryable": false,
+      "data": {
+        "host": { "$ref": "#/$defs/host_name" }
+      }
+    },
+    "XRAY_NO_SOURCES_AVAILABLE": {
+      "retryable": true,
+      "data": {
+        "host": { "$ref": "#/$defs/host_name" }
+      }
+    },
+    "XRAY_TOKEN_EXPIRED": {
+      "retryable": false,
+      "data": {}
     }
   },
   "notices": {
@@ -409,6 +442,9 @@
     "CONNECT_ACCOUNT": { "tool": null },
     "INSPECT_WATCHLIST": { "tool": "get_watchlist" },
     "CONFIRM_WATCHLIST_AFTER_USER_AGREES": { "tool": "update_watchlist" },
-    "LOOKUP_REDIRECT_TARGET": { "tool": "lookup_site_traffic" }
+    "LOOKUP_REDIRECT_TARGET": { "tool": "lookup_site_traffic" },
+    "INSPECT_OPERATOR_PROFILE": { "tool": "get_operator_profile" },
+    "QUOTE_OPERATOR_XRAY": { "tool": "quote_operator_xray" },
+    "CONFIRM_OPERATOR_XRAY_AFTER_USER_AGREES": { "tool": "run_operator_xray" }
   }
 }

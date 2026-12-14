@@ -9,6 +9,7 @@
     "type": "object",
     "properties": {
       "project_id": { "$ref": "#/$defs/project_id" },
+      "host": { "$ref": "#/$defs/site" },
       "cursor": { "$ref": "#/$defs/cursor" },
       "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 },
       "include_archived": { "type": "boolean", "default": false }
@@ -28,6 +29,8 @@
             "diff_source": { "$ref": "#/$defs/watch_diff_source" },
             "diff_type": { "$ref": "#/$defs/watch_diff_type" },
             "host": { "anyOf": [{ "$ref": "#/$defs/host_name" }, { "type": "null" }] },
+            "operator_slug": { "anyOf": [{ "$ref": "#/$defs/operator_slug" }, { "type": "null" }] },
+            "seed_host": { "anyOf": [{ "$ref": "#/$defs/host_name" }, { "type": "null" }] },
             "project_ids": { "type": "array", "items": { "$ref": "#/$defs/project_id" } },
             "account_level": { "type": "boolean" },
             "data_month": { "anyOf": [{ "$ref": "#/$defs/month" }, { "type": "null" }] },

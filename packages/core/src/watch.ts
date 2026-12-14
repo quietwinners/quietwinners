@@ -17,6 +17,9 @@ export const KNOWN_WATCH_DIFF_TYPES = [
   "sitemap_surge",
   "blindspot",
   "playbook_alert",
+  "operator_new_site_discovered",
+  "operator_site_traffic_event",
+  "operator_site_status_changed",
 ] as const;
 
 export type KnownWatchDiffType = (typeof KNOWN_WATCH_DIFF_TYPES)[number];
@@ -25,8 +28,16 @@ export type WatchDiffType = KnownWatchDiffType | (string & {});
 
 export type PricingVariantKind = "suspected_ab_test" | "regional_or_variant_pricing";
 export type WatchDiffSource = "site_diffs" | "user_watch_diffs" | "project_radar_items";
-export type WatchItemKind = "page_check" | "question";
-export type WatchTargetType = "site";
+export type WatchItemKind =
+  | "page_check"
+  | "question"
+  | "operator_free_monitor"
+  | "operator_reverse_lookup";
+export type WatchTargetType = "site" | "operator";
+export type OperatorIdentityTier = "confirmed" | "likely" | "possible" | "anonymous";
+export type OperatorEntityKind = "person" | "company" | "unknown";
+export type OperatorLinkTier = "confirmed" | "likely" | "possible";
+export type OperatorLinkStatus = "active" | "offline" | "detached";
 export type WatchStatus = "active" | "paused_tier_limit" | "paused_restricted" | "stopped";
 export type WatchItemStatus =
   | "active"
@@ -43,14 +54,16 @@ export type WatchFeedbackTargetType =
   | "playbook"
   | "matrix_cell";
 
-/** Fixed monthly run counts by watch schedule: weekly=4, biweekly=2, monthly=1. */
+/** Fixed monthly run counts by watch schedule: weekly=4, biweekly=2, monthly=1, event_driven=0. */
 export const WATCH_MONTHLY_RUNS: Readonly<Record<WatchFrequency, number>> = {
   weekly: 4,
   biweekly: 2,
   monthly: 1,
+  event_driven: 0,
 };
 
 const FREQUENCY_RANK: Readonly<Record<WatchFrequency, number>> = {
+  event_driven: 0,
   monthly: 1,
   biweekly: 2,
   weekly: 3,
@@ -67,7 +80,18 @@ export function isWatchFrequencyAllowed(
   maxFrequency: WatchFrequency | null,
 ): boolean {
   if (!maxFrequency) return false;
+  if (frequency === "event_driven" || maxFrequency === "event_driven") {
+    return frequency === maxFrequency;
+  }
   return FREQUENCY_RANK[frequency] <= FREQUENCY_RANK[maxFrequency];
+}
+
+/** Canonicalizes a seed site hostname into a stable operator watch target key (`seed:<host>`). */
+export function canonicalOperatorTargetKey(seedHost: string): string | null {
+  const raw = seedHost.trim();
+  const inner = raw.toLowerCase().startsWith("seed:") ? raw.slice(5) : raw;
+  const host = normalizeHost(inner);
+  return host ? `seed:${host}` : null;
 }
 
 /** Identifies local-only SQLite project IDs (prefixed with `proj_`). */
@@ -139,7 +163,8 @@ export function estimateWatchMonthlyUnits(
       : basis === "per_month"
         ? safeUnits
         : safeUnits * runsPerMonth * count;
-    const perRunUnits = basis === "per_month" ? safeUnits / runsPerMonth : safeUnits * count;
+    const perRunUnits =
+      basis === "per_month" ? (runsPerMonth > 0 ? safeUnits / runsPerMonth : 0) : safeUnits * count;
 
     totalMonthlyUnits += monthlyUnits;
     out.push({

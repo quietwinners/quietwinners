@@ -732,7 +732,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         assert.equal(authMcp.status, 200);
         const toolsJson = await authMcp.json();
-        assert.equal(toolsJson.result.tools.length, 25);
+        assert.equal(toolsJson.result.tools.length, 28);
 
         // Non-loopback Host header -> 403
         const badHostStatus = await new Promise((resolve, reject) => {
@@ -2020,6 +2020,128 @@ Audit crawl budget and internal links.
       assert.ok(
         offlineWatch.body.result.structuredContent.next.some((n) => n.hint === "CONNECT_ACCOUNT"),
       );
+    } finally {
+      connectedRuntime.close();
+      offlineRuntime.close();
+    }
+  });
+
+  it("handles 2.2.0 operator tools in offline vs connected mode and filters get_watch_updates by host", async () => {
+    const forwarded = [];
+    const connectedRuntime = createLocalRuntime({
+      dbPath: ":memory:",
+      token: "qwpat_operator_test",
+      apiUrl: "https://mcp.quietwinners.test/mcp",
+      remoteFetchImpl: async (_url, init) => {
+        const req = JSON.parse(String(init?.body ?? "{}"));
+        forwarded.push({ name: req.params?.name, args: req.params?.arguments });
+        if (req.params?.name === "get_watch_updates") {
+          return new Response(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: req.id,
+              result: {
+                structuredContent: {
+                  storage: "hosted",
+                  items: [],
+                  next_cursor: null,
+                  versions: { registry: "2.2.0", interface: "2.2.0" },
+                },
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: req.id,
+            result: {
+              structuredContent: {
+                ok: true,
+                tool: req.params?.name,
+                versions: { registry: "2.2.0", interface: "2.2.0" },
+              },
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      },
+    });
+    const offlineRuntime = createLocalRuntime({ dbPath: ":memory:", token: null });
+    try {
+      // Offline mode: cloud-only operator tools return SERVICE_UNAVAILABLE + CONNECT_ACCOUNT
+      for (const [toolName, args] of [
+        ["get_operator_profile", { host: "example.com" }],
+        ["quote_operator_xray", { host: "example.com" }],
+        ["run_operator_xray", { quote_token: "xray_tok_1", confirm: true }],
+      ]) {
+        const res = await handleMcpMessage(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "tools/call",
+            params: { name: toolName, arguments: args },
+          }),
+          offlineRuntime.dispatch,
+        );
+        assert.equal(res.body.result.isError, true, `${toolName} should fail offline`);
+        const errBody = JSON.parse(res.body.result.content[0].text).error;
+        assert.equal(errBody.code, "SERVICE_UNAVAILABLE");
+        assert.ok(errBody.next?.some((n) => n.hint === "CONNECT_ACCOUNT"));
+      }
+
+      // Offline mode: operator target_type on update_watchlist / get_watchlist returns WATCHES_NOT_AVAILABLE
+      const offlineOpWatch = await offlineRuntime.dispatch("update_watchlist", {
+        action: "upsert",
+        target_type: "operator",
+        site: "example.com",
+        items: [
+          {
+            item_kind: "operator_free_monitor",
+            question: "operator_free_monitor",
+            frequency: "event_driven",
+          },
+        ],
+      });
+      assert.equal(offlineOpWatch.type, "error");
+      assert.equal(offlineOpWatch.code, "WATCHES_NOT_AVAILABLE");
+
+      // Offline mode: get_watch_updates filters local diffs by host
+      offlineRuntime.siteResearch.recordSiteDiff({
+        host: "alpha.example",
+        diffType: "pricing_changed",
+        question: "pricing",
+        summary: "Alpha pricing updated",
+        dataMonth: "2026-12",
+      });
+      offlineRuntime.siteResearch.recordSiteDiff({
+        host: "beta.example",
+        diffType: "pricing_changed",
+        question: "pricing",
+        summary: "Beta pricing updated",
+        dataMonth: "2026-12",
+      });
+      const filteredLocal = await offlineRuntime.dispatch("get_watch_updates", {
+        host: "https://www.Alpha.Example/pricing",
+      });
+      assert.equal(filteredLocal.type, "ok");
+      assert.equal(filteredLocal.value.items.length, 1);
+      assert.equal(filteredLocal.value.items[0].host, "alpha.example");
+
+      // Connected mode: operator tools & host-filtered updates forward cleanly to cloud
+      await connectedRuntime.dispatch("get_operator_profile", { operator_slug: "acme-labs" });
+      await connectedRuntime.dispatch("quote_operator_xray", { host: "example.com" });
+      await connectedRuntime.dispatch("run_operator_xray", {
+        quote_token: "xray_tok_1",
+        confirm: true,
+      });
+      await connectedRuntime.dispatch("get_watch_updates", { host: "alpha.example" });
+      assert.deepEqual(
+        forwarded.map((f) => f.name),
+        ["get_operator_profile", "quote_operator_xray", "run_operator_xray", "get_watch_updates"],
+      );
+      assert.equal(forwarded[3].args.host, "alpha.example");
     } finally {
       connectedRuntime.close();
       offlineRuntime.close();

@@ -888,17 +888,72 @@
       "minLength": 1,
       "maxLength": 4096
     },
+    "quote_token": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+    },
+    "operator_slug": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "operator_identity_tier": {
+      "type": "string",
+      "enum": [
+        "confirmed",
+        "likely",
+        "possible",
+        "anonymous"
+      ]
+    },
+    "operator_entity_kind": {
+      "type": "string",
+      "enum": [
+        "person",
+        "company",
+        "unknown"
+      ]
+    },
+    "operator_link_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "offline",
+        "detached"
+      ]
+    },
+    "operator_clue": {
+      "type": "object",
+      "properties": {
+        "operator_slug": { "$ref": "#/$defs/operator_slug" },
+        "display_name": { "type": "string" },
+        "identity_tier": { "$ref": "#/$defs/operator_identity_tier" },
+        "visible_site_count": { "type": "integer", "minimum": 0 },
+        "link_tier": { "$ref": "#/$defs/attribution_confidence" }
+      },
+      "required": [
+        "operator_slug",
+        "display_name",
+        "identity_tier",
+        "visible_site_count",
+        "link_tier"
+      ]
+    },
     "watch_target_type": {
       "type": "string",
       "enum": [
-        "site"
+        "site",
+        "operator"
       ]
     },
     "watch_item_kind": {
       "type": "string",
       "enum": [
         "page_check",
-        "question"
+        "question",
+        "operator_free_monitor",
+        "operator_reverse_lookup"
       ]
     },
     "watch_frequency": {
@@ -906,7 +961,8 @@
       "enum": [
         "weekly",
         "biweekly",
-        "monthly"
+        "monthly",
+        "event_driven"
       ]
     },
     "watch_status": {
@@ -953,7 +1009,10 @@
             "site_down",
             "sitemap_surge",
             "blindspot",
-            "playbook_alert"
+            "playbook_alert",
+            "operator_new_site_discovered",
+            "operator_site_traffic_event",
+            "operator_site_status_changed"
           ]
         },
         {

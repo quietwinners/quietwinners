@@ -68,6 +68,10 @@ Call `run_site_judgment` now that all prerequisite findings for this judgment ar
 
 Tell the user the plan reached its credit cap and proposed new cap, and call `confirm_teardown_plan` with `action` `raise_cap` and `confirm_code` only after they agree.
 
+## COMPLETE_PLAN
+
+Call `confirm_teardown_plan` with `action` `complete` and `plan_id` to close this focused research plan cleanly, then share the verified findings directly with the user (all recorded findings remain saved in site research for reuse).
+
 ## CHECK_SITE_RESEARCH
 
 Call `get_site_research` to check remaining coverage gaps and plan status before moving to the next step.
@@ -75,10 +79,6 @@ Call `get_site_research` to check remaining coverage gaps and plan status before
 ## WRITE_FIGURES_FIRST
 
 Define all report figures first and call `save_teardown_report` with `dry_run` true and only `figures` before drafting the prose.
-
-## COMPLETE_PLAN
-
-Call `confirm_teardown_plan` with `action` `complete` and `plan_id` to close this focused research plan cleanly, then share the verified findings directly with the user (all recorded findings remain saved in site research for reuse).
 
 ## FIX_AND_RECHECK
 
@@ -131,3 +131,15 @@ Share `estimated_monthly_credits`, the fixed schedule, and `balance_credits` wit
 ## LOOKUP_REDIRECT_TARGET
 
 Call `lookup_site_traffic` with the `redirect_target` domain to inspect monthly traffic and age for the destination site instead.
+
+## INSPECT_OPERATOR_PROFILE
+
+Call `get_operator_profile` with `operator_slug` or `host` to inspect the operator's linked sites, masked signals, and any private reverse-lookup results.
+
+## QUOTE_OPERATOR_XRAY
+
+Call `quote_operator_xray` with `host` or `operator_slug` to preview discovered signals, provider availability, and estimated credits before running a deep reverse lookup.
+
+## CONFIRM_OPERATOR_XRAY_AFTER_USER_AGREES
+
+Share `estimated_credits`, `balance_credits`, and `signals_preview` with the user, and call `run_operator_xray` with `quote_token` and `confirm` true only after they agree.

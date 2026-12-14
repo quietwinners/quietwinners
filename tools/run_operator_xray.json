@@ -1,0 +1,68 @@
+{
+  "name": "run_operator_xray",
+  "caller": "main",
+  "spends_credits": true,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true },
+  "input": {
+    "type": "object",
+    "properties": {
+      "quote_token": { "$ref": "#/$defs/quote_token" },
+      "confirm": { "type": "boolean", "const": true }
+    },
+    "required": ["quote_token", "confirm"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "host": { "$ref": "#/$defs/host_name" },
+      "operator_slug": { "anyOf": [{ "$ref": "#/$defs/operator_slug" }, { "type": "null" }] },
+      "run_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "charged_credits": { "$ref": "#/$defs/credits" },
+      "refunded_credits": { "$ref": "#/$defs/credits" },
+      "sources_used_count": { "type": "integer", "minimum": 0 },
+      "candidate_sites": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "host": { "$ref": "#/$defs/host_name" },
+            "tier": { "$ref": "#/$defs/attribution_confidence" },
+            "matched_signals": { "type": "array", "items": { "type": "string" } },
+            "verified_reachable": { "type": "boolean" },
+            "rationale": { "type": "string" }
+          },
+          "required": ["host", "tier", "matched_signals", "verified_reachable", "rationale"]
+        }
+      }
+    },
+    "required": [
+      "host",
+      "operator_slug",
+      "run_id",
+      "charged_credits",
+      "refunded_credits",
+      "sources_used_count",
+      "candidate_sites"
+    ]
+  },
+  "errors": [
+    "INVALID_ARGUMENTS",
+    "INSUFFICIENT_SCOPE",
+    "MEMBERSHIP_REQUIRED",
+    "INSUFFICIENT_CREDITS",
+    "PAT_DAILY_LIMIT_REACHED",
+    "XRAY_TOKEN_EXPIRED",
+    "XRAY_NO_SIGNALS_FOUND",
+    "XRAY_NO_SOURCES_AVAILABLE",
+    "QUOTE_CHANGED",
+    "SITE_RESTRICTED",
+    "RATE_LIMITED",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR"
+  ],
+  "notices": ["CACHED_RESULT", "PARTIAL_FAILURE"],
+  "hints": ["INSPECT_OPERATOR_PROFILE", "ADD_CREDITS", "CONNECT_ACCOUNT"]
+}

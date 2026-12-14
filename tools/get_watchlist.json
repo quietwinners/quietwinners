@@ -54,6 +54,22 @@
         },
         "required": ["max_sites", "active_sites", "cooldown_sites", "cooldown_days"]
       },
+      "operator_slots": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "max_operators": { "type": "integer", "minimum": 0 },
+              "active_operators": { "type": "integer", "minimum": 0 },
+              "cooldown_operators": { "type": "integer", "minimum": 0 },
+              "cooldown_days": { "type": "integer", "minimum": 0 },
+              "next_slot_available_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] }
+            },
+            "required": ["max_operators", "active_operators", "cooldown_operators", "cooldown_days"]
+          },
+          { "type": "null" }
+        ]
+      },
       "watches": {
         "type": "array",
         "items": {
@@ -155,7 +171,7 @@
                     "item_kind": { "$ref": "#/$defs/watch_item_kind" },
                     "question": { "type": "string" },
                     "frequency": { "$ref": "#/$defs/watch_frequency" },
-                    "runs_per_month": { "type": "integer", "minimum": 1 },
+                    "runs_per_month": { "type": "integer", "minimum": 0 },
                     "estimated_monthly_credits": { "$ref": "#/$defs/credits" },
                     "already_shared": { "type": "boolean" }
                   },

@@ -2,20 +2,20 @@
 
 ## Title
 
-Add, edit, link, or stop watched sites and items
+Add, edit, link, or stop watched sites, operators, and items
 
 ## Description
 
-For the main agent: add, update, link, unlink, pause, or stop watched sites and recurring watch items on Quiet Winners. Spends credits over time when paid watch items are active, so always preview costs with `get_watchlist` (`preview_cost`) and get explicit user agreement before passing `confirm_token`.
+For the main agent: add, update, link, unlink, pause, or stop watched sites, operators, and monitoring items on Quiet Winners. Spends credits over time when paid items are active, so preview costs with `get_watchlist` (`preview_cost`) and get user agreement before passing `confirm_token`.
 
-Use `link_project_ids` and `unlink_project_ids` to adjust project links incrementally without overwriting other projects linked to the same shared account-level watch. When unlinking the last project from a non-pinned watch or monitoring item, pass `on_last_unlink` (`stop` or `keep_account_level`); otherwise the server returns `WATCH_LAST_UNLINK_ACTION_REQUIRED`. Choosing `stop` stops only the unlinked monitoring items when other active items or an account-level pin remain on the watched site (keeping the site slot active without cooldown and returning `PARTIAL_ITEMS_STOPPED`), or stops the entire watched site slot (entering swap cooldown if applicable) when no active items or pin remain.
+Set `target_type` to `site` (default) or `operator`. For `operator`, pass a seed site hostname in `site` (canonicalized as `seed:<host>` so operator merges never break active watches) and use `operator_free_monitor` (`event_driven`) or `operator_reverse_lookup`. Operator watches use a separate slot pool (`OPERATOR_SLOT_LIMIT_REACHED`).
 
-Never call this tool in unattended or scheduled runs, and never pass a local project id to hosted cloud watches (`WATCH_LOCAL_PROJECT_NOT_ALLOWED`). For non-destructive actions such as archiving diffs, managing mute rules, or sending feedback, use `record_watch_feedback` instead.
+Adjust project links incrementally with `link_project_ids` and `unlink_project_ids`. Unlinking the last project from a non-pinned watch or item requires `on_last_unlink` (`stop` or `keep_account_level`, else `WATCH_LAST_UNLINK_ACTION_REQUIRED`). With `stop`, if other linked projects or account-level items/pins keep the watch active, only orphaned project-specific items stop (`PARTIAL_ITEMS_STOPPED`, no cooldown); otherwise the slot stops. Never call in unattended runs or pass local project ids (`WATCH_LOCAL_PROJECT_NOT_ALLOWED`). Use `record_watch_feedback` for archiving, mutes, or feedback.
 
 Examples:
 ```json
 {"action":"upsert","target_type":"site","site":"example.com","link_project_ids":["01950000-0000-7000-8000-000000000001"],"items":[{"item_kind":"page_check","question":"pricing","frequency":"weekly"}],"confirm_token":"tok_example"}
-{"action":"upsert","site":"example.com","unlink_project_ids":["01950000-0000-7000-8000-000000000001"],"on_last_unlink":"stop"}
+{"action":"upsert","target_type":"operator","site":"example.com","account_pinned":true,"items":[{"item_kind":"operator_free_monitor","question":"operator_free_monitor","frequency":"event_driven"}]}
 {"action":"stop","site":"example.com"}
 ```
 
@@ -27,7 +27,11 @@ Watch operation to perform: `upsert` (default; add or update the watch, its item
 
 ### target_type
 
-Target kind to watch. Currently supports only `site`.
+Target kind to watch: `site` (default) for a single website, or `operator` to monitor an operator's site portfolio via a seed site hostname in `site` (canonicalized internally as `seed:<host>` so operator merges never break active watches).
+
+### site
+
+Target website hostname (such as example.com). When `target_type` is `operator`, pass a seed site hostname belonging to the operator; the server canonicalizes the watch target as `seed:<host>` internally. Any scheme or path is stripped by the server.
 
 ### watch_id
 
@@ -47,19 +51,19 @@ Project ids to incrementally unlink from this watch or listed items. Existing li
 
 ### on_last_unlink
 
-Required when unlinking the last project from a non-pinned watch or monitoring item: choose `stop` or `keep_account_level`. With `stop`, if other active items or an account-level pin remain on the site, only the unlinked monitoring items stop while the watched site slot stays active without cooldown (`PARTIAL_ITEMS_STOPPED`); if no active items or pin remain, the entire watched site slot stops and enters swap cooldown if applicable. With `keep_account_level`, unlinked items convert to account-level pinning and keep running (requires `confirm_token` when reactivating dormant paid items).
+Required when unlinking the last project from a non-pinned watch or item: `stop` or `keep_account_level`. With `stop`, when other linked projects or account-level items or pins keep the watch active, only the unlinked monitoring items stop (`PARTIAL_ITEMS_STOPPED`, no slot cooldown); otherwise the entire watched site slot stops (or operator slot stops) and enters swap cooldown if applicable. With `keep_account_level`, unlinked items convert to account-level pinning (needs `confirm_token` to reactivate dormant paid items).
 
 ### items
 
-Recurring monitoring items to add, update, or stop under this site watch.
+Monitoring items to add, update, or stop under this site or operator watch.
 
 ### items[].item_kind
 
-Whether this item monitors a public page check (`page_check`, such as `pricing`) or a registry data question (`question`).
+Kind of monitoring item: for `site` watches, `page_check` (such as `pricing`) or `question` (a watchable registry data question); for `operator` watches, `operator_free_monitor` (free event-driven portfolio monitoring) or `operator_reverse_lookup` (scheduled deep reverse-lookup refreshes).
 
 ### items[].question
 
-For `page_check`, pass `pricing`. For `question`, pass a watchable registry question id (such as `traffic.visits` or `ads.libraries`).
+For `page_check`, pass `pricing`. For `question`, pass a watchable registry question id (such as `traffic.visits` or `ads.libraries`). For `operator_free_monitor` or `operator_reverse_lookup`, pass `operator_free_monitor` or `operator_reverse_lookup` (or the operator check key).
 
 ### items[].params_json
 
@@ -103,7 +107,7 @@ Earliest YYYY-MM-DD date to include in the watched question.
 
 ### items[].frequency
 
-Recurring check schedule (`weekly`, `biweekly`, or `monthly`). Required when creating a new item; must not exceed the question's maximum allowed frequency.
+Check schedule: `weekly`, `biweekly`, `monthly`, or `event_driven` (for `operator_free_monitor`). Required when creating a new item; must not exceed the item or question's maximum allowed frequency.
 
 ### items[].account_pinned
 

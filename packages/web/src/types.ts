@@ -12,6 +12,7 @@ import type {
   SiteDispositionStatus,
   WatchFrequency,
   WatchItemKind,
+  WatchTargetType,
 } from "@quietwinners/core/browser";
 import type {
   PlaybookDetailData,
@@ -193,7 +194,7 @@ export interface LocalPlaybookDetailPayload {
 
 export interface WatchListRecord {
   watch_id: string;
-  target_type: "site";
+  target_type: WatchTargetType;
   target_key: string;
   account_pinned: boolean;
   project_ids: string[];
@@ -238,6 +239,13 @@ export interface WatchlistPayload {
     cooldown_days: number;
     next_slot_available_at: string | null;
   };
+  operator_slots?: {
+    max_operators: number;
+    active_operators: number;
+    cooldown_operators: number;
+    cooldown_days: number;
+    next_slot_available_at: string | null;
+  } | null;
   watches: WatchListRecord[];
   watch_items: WatchItemRecord[];
   mute_rules: WatchMuteRuleRecord[];

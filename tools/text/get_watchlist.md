@@ -2,21 +2,22 @@
 
 ## Title
 
-Inspect watched sites, items, limits, and cost previews
+Inspect watched sites, operators, limits, and cost previews
 
 ## Description
 
-List your watched sites, recurring watch items, active mute rules, slot limits, and monthly credit usage on Quiet Winners. Read-only and spends no credits.
+List your watched sites and operators, monitoring items, active mute rules, slot limits, and monthly credit usage on Quiet Winners. Read-only and spends no credits.
 
-Use this tool before changing watches so you can see which sites are already tracked across projects (shared account-level items never double-charge), how many site slots are active or in swap cooldown, and what schedules are running. Pass `project_id` to focus on watches linked to one project, or omit it to inspect the full account watchlist.
+Use this tool before changing watches so you can see which sites and operators are already tracked across projects (shared account-level items never double-charge), how many site slots (`limits`) and operator slots (`operator_slots`, tracked in a separate slot pool) are active or in swap cooldown, and what schedules are running. Operator watches use `target_type` `operator` with `target_key` canonicalized as `seed:<host>` so operator merges never break active watches. Pass `project_id` to focus on watches linked to one project, or omit it to inspect the full account watchlist.
 
-Pass `preview_cost` with a target `site` and candidate `items` to calculate the fixed-schedule monthly credit estimate (`weekly` runs 4 times per month, `biweekly` 2 times, `monthly` 1 time) and obtain a short-lived `confirm_token`. Share `preview_cost.estimated_monthly_credits` and `balance_credits` with the user before calling `update_watchlist`.
+Pass `preview_cost` with `target_type` (`site` or `operator`), a target or seed `site`, and candidate `items` to calculate the monthly credit estimate (`weekly` runs 4 times per month, `biweekly` 2 times, `monthly` 1 time, and `event_driven` 0 scheduled runs per month) and obtain a short-lived `confirm_token`. Share `preview_cost.estimated_monthly_credits` and `balance_credits` with the user before calling `update_watchlist`.
 
 Examples:
 ```json
 {}
 {"project_id":"01950000-0000-7000-8000-000000000001"}
 {"preview_cost":{"target_type":"site","site":"example.com","items":[{"item_kind":"page_check","question":"pricing","frequency":"weekly"}]}}
+{"preview_cost":{"target_type":"operator","site":"example.com","items":[{"item_kind":"operator_free_monitor","question":"operator_free_monitor","frequency":"event_driven"}]}}
 ```
 
 ## Parameters
@@ -31,11 +32,11 @@ Optional cost preview request for adding or changing watch items on one site. Re
 
 ### preview_cost.target_type
 
-Target kind to watch. Currently supports only `site`.
+Target kind to watch: `site` (default) for a single website, or `operator` to monitor an operator via a seed site hostname in `site` (canonicalized as `seed:<host>`).
 
 ### preview_cost.site
 
-Target website hostname to preview watch costs for. Any scheme or path is stripped by the server.
+Target website hostname to preview watch costs for (or seed site hostname when `target_type` is `operator`). Any scheme or path is stripped by the server.
 
 ### preview_cost.items
 
@@ -43,11 +44,11 @@ List of watch items to estimate, each naming an `item_kind`, `question`, and `fr
 
 ### preview_cost.items[].item_kind
 
-Whether this item monitors a public page check (`page_check`, such as `pricing`) or a registry data question (`question`).
+Kind of monitoring item: `page_check` (such as `pricing`) or `question` for `site` watches, or `operator_free_monitor` / `operator_reverse_lookup` for `operator` watches.
 
 ### preview_cost.items[].question
 
-For `page_check`, pass `pricing`. For `question`, pass a watchable registry question id (such as `traffic.visits` or `ads.libraries`).
+For `page_check`, pass `pricing`. For `question`, pass a watchable registry question id (such as `traffic.visits` or `ads.libraries`). For `operator_free_monitor` or `operator_reverse_lookup`, pass `operator_free_monitor` or `operator_reverse_lookup` (or the operator check key).
 
 ### preview_cost.items[].params_json
 
@@ -91,7 +92,7 @@ Earliest YYYY-MM-DD date to include in the watched question.
 
 ### preview_cost.items[].frequency
 
-Desired recurring check schedule (`weekly`, `biweekly`, or `monthly`). Must not exceed the question's maximum allowed frequency.
+Desired check schedule: `weekly`, `biweekly`, `monthly`, or `event_driven` (for `operator_free_monitor`). Must not exceed the item or question's maximum allowed frequency.
 
 ### preview_cost.items[].monthly_credit_cap
 

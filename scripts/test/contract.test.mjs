@@ -209,7 +209,7 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
   assert.equal(byName.update_watchlist.definition.annotations.readOnlyHint, false);
   assert.equal(byName.update_watchlist.definition.annotations.destructiveHint, true);
   assert.equal(byName.update_watchlist.contract.spends_credits, true);
-  assert.deepEqual(tools.update_watchlist.inputSchema.properties.target_type.enum, ['site']);
+  assert.deepEqual(tools.update_watchlist.inputSchema.properties.target_type.enum, ['site', 'operator']);
   assert.ok('link_project_ids' in tools.update_watchlist.inputSchema.properties);
   assert.ok('unlink_project_ids' in tools.update_watchlist.inputSchema.properties);
   assert.ok(!('project_ids' in tools.update_watchlist.inputSchema.properties), 'must use incremental link/unlink, not full-replace project_ids');
@@ -272,11 +272,11 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
   assert.equal(reg.questions['search.clusters'].watch_pricing_basis, 'free');
 });
 
-test('contract 2.1.0 defines 25 tools, focus-only teardowns, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
+test('contract 2.2.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.1.0');
-  assert.equal(contract.registry_version, '2.1.0');
-  assert.equal(contract.tools.length, 25);
+  assert.equal(contract.interface_version, '2.2.0');
+  assert.equal(contract.registry_version, '2.2.0');
+  assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
@@ -475,6 +475,114 @@ test('contract 2.1.0 defines 25 tools, focus-only teardowns, structured playbook
   }
   assert.ok(contract.notices.some((n) => n.code === 'PARTIAL_ITEMS_STOPPED'));
   assert.ok(contract.hints.some((h) => h.code === 'INSPECT_PRIVATE_PLAYBOOKS' && h.tool === 'get_my_playbooks'));
+
+  // 6. 2.2.0 Operator Graph & Operator Monitoring contract
+  // get_operator_profile
+  assert.equal(byName.get_operator_profile.definition.annotations.readOnlyHint, true);
+  assert.equal(byName.get_operator_profile.definition.annotations.openWorldHint, false);
+  assert.equal(byName.get_operator_profile.definition.annotations.idempotentHint, true);
+  assert.equal(byName.get_operator_profile.contract.spends_credits, false);
+  assert.deepEqual(Object.keys(tools.get_operator_profile.inputSchema.properties).sort(), ['host', 'operator_slug']);
+  const opProps = tools.get_operator_profile.outputSchema.properties;
+  assert.deepEqual(opProps.operator.properties.identity_tier.enum, ['confirmed', 'likely', 'possible', 'anonymous']);
+  assert.deepEqual(opProps.operator.properties.entity_kind.enum, ['person', 'company', 'unknown']);
+  assert.deepEqual(opProps.linked_sites.items.properties.link_status.enum, ['active', 'offline', 'detached']);
+  assert.ok('private_overlay' in opProps);
+  assert.ok(!tools.get_operator_profile.outputSchema.required.includes('private_overlay'));
+
+  // quote_operator_xray & run_operator_xray
+  assert.equal(byName.quote_operator_xray.definition.annotations.readOnlyHint, true);
+  assert.equal(byName.quote_operator_xray.contract.spends_credits, false);
+  assert.deepEqual(Object.keys(tools.quote_operator_xray.inputSchema.properties).sort(), ['host', 'operator_slug']);
+  for (const field of [
+    'host',
+    'operator_slug',
+    'quote_token',
+    'expires_at',
+    'signal_count',
+    'available_sources_count',
+    'estimated_credits',
+    'balance_credits',
+    'sufficient_credits',
+    'signals_preview',
+  ]) {
+    assert.ok(field in tools.quote_operator_xray.outputSchema.properties, `quote_operator_xray missing ${field}`);
+  }
+  assert.equal(byName.run_operator_xray.definition.annotations.readOnlyHint, false);
+  assert.equal(byName.run_operator_xray.definition.annotations.destructiveHint, true);
+  assert.equal(byName.run_operator_xray.contract.spends_credits, true);
+  assert.equal(byName.run_operator_xray.contract.caller, 'main');
+  assert.deepEqual(tools.run_operator_xray.inputSchema.required, ['quote_token', 'confirm']);
+  assert.equal(tools.run_operator_xray.inputSchema.properties.confirm.const, true);
+  for (const field of [
+    'host',
+    'operator_slug',
+    'run_id',
+    'charged_credits',
+    'refunded_credits',
+    'sources_used_count',
+    'candidate_sites',
+  ]) {
+    assert.ok(field in tools.run_operator_xray.outputSchema.properties, `run_operator_xray missing ${field}`);
+  }
+
+  // Watchlist & watch updates operator extensions
+  assert.deepEqual(tools.update_watchlist.inputSchema.properties.target_type.enum, ['site', 'operator']);
+  assert.deepEqual(tools.update_watchlist.inputSchema.properties.items.items.properties.item_kind.enum, [
+    'page_check',
+    'question',
+    'operator_free_monitor',
+    'operator_reverse_lookup',
+  ]);
+  assert.deepEqual(tools.update_watchlist.inputSchema.properties.items.items.properties.frequency.enum, [
+    'weekly',
+    'biweekly',
+    'monthly',
+    'event_driven',
+  ]);
+  assert.ok('operator_slots' in tools.get_watchlist.outputSchema.properties);
+  assert.ok(!tools.get_watchlist.outputSchema.required.includes('operator_slots'));
+  assert.equal(
+    tools.get_watchlist.outputSchema.properties.preview_cost.anyOf[0].properties.items.items.properties.runs_per_month.minimum,
+    0,
+  );
+  assert.ok('host' in tools.get_watch_updates.inputSchema.properties);
+  const updateItemProps = tools.get_watch_updates.outputSchema.properties.items.items.properties;
+  assert.ok('operator_slug' in updateItemProps);
+  assert.ok('seed_host' in updateItemProps);
+  assert.deepEqual(updateItemProps.question.type, ['string', 'null']);
+  for (const diffType of [
+    'operator_new_site_discovered',
+    'operator_site_traffic_event',
+    'operator_site_status_changed',
+  ]) {
+    assert.ok(updateItemProps.diff_type.anyOf[0].enum.includes(diffType), `missing diff_type ${diffType}`);
+  }
+
+  // get_site_research related_brief.operator_clue
+  const relatedBriefProps = tools.get_site_research.outputSchema.properties.related_brief.properties;
+  assert.ok('operator_clue' in relatedBriefProps);
+  assert.deepEqual(relatedBriefProps.operator_clue.anyOf[0].required, [
+    'operator_slug',
+    'display_name',
+    'identity_tier',
+    'visible_site_count',
+    'link_tier',
+  ]);
+
+  // 2.2.0 error codes & hints
+  for (const code of [
+    'OPERATOR_NOT_FOUND',
+    'OPERATOR_SLOT_LIMIT_REACHED',
+    'XRAY_NO_SIGNALS_FOUND',
+    'XRAY_NO_SOURCES_AVAILABLE',
+    'XRAY_TOKEN_EXPIRED',
+  ]) {
+    assert.ok(errorCodes.has(code), `missing error code ${code}`);
+  }
+  assert.ok(contract.hints.some((h) => h.code === 'INSPECT_OPERATOR_PROFILE' && h.tool === 'get_operator_profile'));
+  assert.ok(contract.hints.some((h) => h.code === 'QUOTE_OPERATOR_XRAY' && h.tool === 'quote_operator_xray'));
+  assert.ok(contract.hints.some((h) => h.code === 'CONFIRM_OPERATOR_XRAY_AFTER_USER_AGREES' && h.tool === 'run_operator_xray'));
 });
 
 test('the manifest lists the hash of every contract file', () => {

@@ -11,6 +11,7 @@ import {
   MCP_ERROR_CODES,
   monthlyRunsForFrequency,
   nextStep,
+  normalizeHost,
   notice,
   okOutcome,
   type CorePorts,
@@ -854,6 +855,16 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
 
     if (name === "get_watch_updates") {
       const projectId = typeof args.project_id === "string" ? args.project_id.trim() : "";
+      let hostFilter: string | null = null;
+      if (args.host !== undefined) {
+        const normalized = normalizeHost(String(args.host));
+        if (!normalized) {
+          return errorOutcome("INVALID_ARGUMENTS", {
+            fields: [{ path: "host", problem: "not a public website host name" }],
+          });
+        }
+        hostFilter = siteResearch.resolveCanonicalHost(normalized);
+      }
       const limit =
         typeof args.limit === "number" && Number.isInteger(args.limit)
           ? Math.max(1, Math.min(50, args.limit))
@@ -894,8 +905,14 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         const projectFiltered = filterProjectId
           ? mapped.filter((item) => item.project_ids.includes(filterProjectId))
           : mapped;
+        const hostFiltered = hostFilter
+          ? projectFiltered.filter(
+              (item) =>
+                item.host !== null && siteResearch.resolveCanonicalHost(item.host) === hostFilter,
+            )
+          : projectFiltered;
         const visible = filterVisibleWatchUpdates(
-          projectFiltered.map((item) => ({
+          hostFiltered.map((item) => ({
             ...item,
             diffType: item.diff_type,
             projectIds: item.project_ids,
@@ -983,6 +1000,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             const cloudArgs: Record<string, unknown> = {
               limit: curLimit,
               include_archived: includeArchived,
+              ...(hostFilter ? { host: hostFilter } : {}),
               ...(curCloudCursor ? { cursor: curCloudCursor } : {}),
             };
             const hostedRes = await remote.callTool("get_watch_updates", cloudArgs);
@@ -1192,6 +1210,22 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
 
       let previewCost: Record<string, unknown> | null = null;
       if (isRecord(args.preview_cost)) {
+        const rawItems = Array.isArray(args.preview_cost.items) ? args.preview_cost.items : [];
+        const hasOperatorItem = rawItems.some(
+          (item) =>
+            isRecord(item) &&
+            (item.item_kind === "operator_free_monitor" ||
+              item.item_kind === "operator_reverse_lookup" ||
+              item.frequency === "event_driven"),
+        );
+        if (args.preview_cost.target_type === "operator" || hasOperatorItem) {
+          return errorOutcome(
+            "WATCHES_NOT_AVAILABLE",
+            undefined,
+            [nextStep("CONNECT_ACCOUNT")],
+            "Operator monitoring requires a connected Quiet Winners account. Run `quietwinners login` or set QUIETWINNERS_TOKEN.",
+          );
+        }
         const checked = checkAnalyzableHost(String(args.preview_cost.site ?? ""));
         if (!checked.ok) {
           return errorOutcome("INVALID_ARGUMENTS", {
@@ -1200,7 +1234,6 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         }
         const canonical = siteResearch.resolveCanonicalHost(checked.site.host);
         const existingWatch = siteResearch.getLocalWatchByHost(canonical);
-        const rawItems = Array.isArray(args.preview_cost.items) ? args.preview_cost.items : [];
         const previewItems = rawItems
           .filter((item): item is Record<string, unknown> => isRecord(item))
           .map((item) => {
@@ -1279,6 +1312,23 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           });
         }
         return remote.callTool("update_watchlist", args);
+      }
+
+      const rawItems = Array.isArray(args.items) ? args.items : [];
+      const hasOperatorItem = rawItems.some(
+        (item) =>
+          isRecord(item) &&
+          (item.item_kind === "operator_free_monitor" ||
+            item.item_kind === "operator_reverse_lookup" ||
+            item.frequency === "event_driven"),
+      );
+      if (args.target_type === "operator" || hasOperatorItem) {
+        return errorOutcome(
+          "WATCHES_NOT_AVAILABLE",
+          undefined,
+          [nextStep("CONNECT_ACCOUNT")],
+          "Operator monitoring requires a connected Quiet Winners account. Run `quietwinners login` or set QUIETWINNERS_TOKEN.",
+        );
       }
 
       const checked = checkAnalyzableHost(String(args.site ?? ""));

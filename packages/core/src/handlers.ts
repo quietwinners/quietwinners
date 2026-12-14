@@ -4618,6 +4618,31 @@ async function handleQuerySiteData(
   );
 }
 
+async function handleOperatorTool(
+  ports: CorePorts,
+  name: "get_operator_profile" | "quote_operator_xray" | "run_operator_xray",
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  if (name === "get_operator_profile" || name === "quote_operator_xray") {
+    const hasSlug = typeof args.operator_slug === "string" && args.operator_slug.trim().length > 0;
+    const hasHost = typeof args.host === "string" && args.host.trim().length > 0;
+    if (!hasSlug && !hasHost) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: "operator_slug", problem: "provide either operator_slug or host" }],
+      });
+    }
+  }
+  if (ports.remote?.isConnected()) {
+    return ports.remote.callTool(name, args);
+  }
+  throw new McpToolError(
+    "SERVICE_UNAVAILABLE",
+    undefined,
+    [nextStep("CONNECT_ACCOUNT")],
+    `${name} is a cloud-only tool and requires a connected Quiet Winners account. Run \`quietwinners login\` or set QUIETWINNERS_TOKEN.`,
+  );
+}
+
 const HOSTED_ONLY_TOOLS = new Set<McpToolName>([
   "search_leaderboard",
   "get_teardown_report",
@@ -4680,6 +4705,10 @@ export function createToolDispatcher(ports: CorePorts) {
         return handleWatchTool(ports, name, args);
       case "query_site_data":
         return handleQuerySiteData(ports, args);
+      case "get_operator_profile":
+      case "quote_operator_xray":
+      case "run_operator_xray":
+        return handleOperatorTool(ports, name, args);
       default:
         throw new McpToolError("INTERNAL_ERROR", undefined, undefined, `Unhandled tool: ${name}`);
     }

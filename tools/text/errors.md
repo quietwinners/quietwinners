@@ -223,3 +223,23 @@ The playbook content or local file failed validation checks listed in `issues` (
 ## PLAYBOOK_DUPLICATE_DETECTED
 
 A playbook with a matching source URL or near-identical title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `save_my_playbook` with `action` `evolve`, or set `allow_duplicate` true for a distinct tactic.
+
+## OPERATOR_NOT_FOUND
+
+No operator profile was found for the requested `operator_slug` or `host`. Check the identifier or run a teardown with `plan_teardown` to gather public clues first.
+
+## OPERATOR_SLOT_LIMIT_REACHED
+
+Reached the watched operator limit (`active_operators` active plus `cooldown_operators` in cooldown out of `max_operators`). Stop an operator watch, wait until `next_slot_available_at`, or upgrade at `plans_url`.
+
+## XRAY_NO_SIGNALS_FOUND
+
+No reusable reverse-lookup signals were found for `host`, so no quote was created and no credits were charged. Inspect `get_operator_profile` or try another site linked to the same operator.
+
+## XRAY_NO_SOURCES_AVAILABLE
+
+No configured external reverse-lookup providers are currently available for the discovered signals on `host`, and no credits were charged. Try again shortly.
+
+## XRAY_TOKEN_EXPIRED
+
+This `quote_token` has expired or is no longer valid, and no credits were charged. Call `quote_operator_xray` to get a fresh quote and confirm it with the user.

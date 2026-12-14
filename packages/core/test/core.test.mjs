@@ -9,6 +9,7 @@ import {
   answerFormatProblems,
   buildProjectContextPacket,
   canonicalMuteScopeJson,
+  canonicalOperatorTargetKey,
   capRangeUnits,
   checkAnalyzableHost,
   checkFinding,
@@ -107,13 +108,13 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 25 tools", () => {
+  test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.1.0");
-    assert.equal(MCP_CONTRACT.tools.length, 25);
-    assert.equal(MCP_TOOL_NAMES.length, 25);
-    assert.equal(MCP_ERROR_CODES.length, 56);
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.2.0");
+    assert.equal(MCP_CONTRACT.tools.length, 28);
+    assert.equal(MCP_TOOL_NAMES.length, 28);
+    assert.equal(MCP_ERROR_CODES.length, 61);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
     assert.equal(reg.questions.get("pricing.plans")?.watchPricingBasis, "not_watchable");
@@ -520,15 +521,25 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
   });
 
   test("watch cursor, fixed schedule runs, callback cost estimate, and dual-layer summary mute matcher", () => {
-    assert.deepEqual(WATCH_MONTHLY_RUNS, { weekly: 4, biweekly: 2, monthly: 1 });
+    assert.deepEqual(WATCH_MONTHLY_RUNS, { weekly: 4, biweekly: 2, monthly: 1, event_driven: 0 });
     assert.equal(monthlyRunsForFrequency("weekly"), 4);
+    assert.equal(monthlyRunsForFrequency("event_driven"), 0);
     assert.equal(isWatchFrequencyAllowed("weekly", "monthly"), false);
     assert.equal(isWatchFrequencyAllowed("biweekly", "weekly"), true);
     assert.equal(isWatchFrequencyAllowed("monthly", null), false);
+    assert.equal(isWatchFrequencyAllowed("event_driven", "event_driven"), true);
+    assert.equal(isWatchFrequencyAllowed("event_driven", "monthly"), false);
+    assert.equal(isWatchFrequencyAllowed("monthly", "event_driven"), false);
+    assert.equal(canonicalOperatorTargetKey("https://www.Example.COM/pricing"), "seed:example.com");
+    assert.equal(canonicalOperatorTargetKey("seed:Example.COM"), "seed:example.com");
+    assert.equal(canonicalOperatorTargetKey("localhost"), null);
     assert.equal(isLocalProjectId("proj_abc"), true);
     assert.equal(isLocalProjectId("01950000-0000-7000-8000-000000000001"), false);
     assert.ok(KNOWN_WATCH_DIFF_TYPES.includes("pricing_changed"));
     assert.ok(KNOWN_WATCH_DIFF_TYPES.includes("pricing_variants_detected"));
+    assert.ok(KNOWN_WATCH_DIFF_TYPES.includes("operator_new_site_discovered"));
+    assert.ok(KNOWN_WATCH_DIFF_TYPES.includes("operator_site_traffic_event"));
+    assert.ok(KNOWN_WATCH_DIFF_TYPES.includes("operator_site_status_changed"));
 
     const token = encodeWatchCursor({
       lastId: "01950000-0000-7000-8000-000000000099",
@@ -1923,5 +1934,291 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
         (err) => err.code === "PLAN_CLOSED" && err.data.plan_status === closedStatus,
       );
     }
+  });
+});
+
+describe("contract 2.2.0 operator graph, xray tools, and operator watchlist extensions", () => {
+  test("validates arguments and outputs for operator tools, operator watches, and operator clues", () => {
+    assert.equal(validateToolArguments("get_operator_profile", { host: "example.com" }), null);
+    assert.equal(validateToolArguments("get_operator_profile", { operator_slug: "acme-labs" }), null);
+    assert.equal(
+      validateToolResult("get_operator_profile", {
+        operator: {
+          slug: "acme-labs",
+          display_name: "Acme Labs",
+          identity_tier: "confirmed",
+          identity_evidence_refs: ["https://acme.example/about"],
+          entity_kind: "company",
+          merged_into_slug: null,
+          visible_site_count: 3,
+          confirmed_site_count: 2,
+          hidden_site_count: 1,
+          recent_30d_new_sites: 1,
+          combined_monthly_visits: 120000,
+          last_scanned_at: "2026-12-14T10:00:00Z",
+        },
+        linked_sites: [
+          {
+            host: "example.com",
+            slug: "example-com",
+            tier: "confirmed",
+            link_status: "active",
+            is_chained: false,
+            chain_path: null,
+            first_linked_at: "2026-11-01T00:00:00Z",
+            status_changed_at: null,
+            latest_monthly_visits: 90000,
+            evidence_refs: ["https://example.com/terms"],
+          },
+        ],
+        signals: [
+          {
+            signal_type: "analytics_id",
+            signal_display_masked: "G-XXXX1234",
+            global_degree: 3,
+            is_shared_infra: false,
+            first_seen_at: "2026-11-01T00:00:00Z",
+            evidence_refs: ["https://example.com"],
+          },
+        ],
+        private_overlay: {
+          last_run_at: "2026-12-14T11:00:00Z",
+          candidate_sites: [
+            {
+              host: "beta.example",
+              tier: "likely",
+              matched_signals: ["analytics_id"],
+              rationale: "Shared tracking tag across two verified pages.",
+            },
+          ],
+        },
+        versions: { registry: "2.2.0", interface: "2.2.0" },
+      }),
+      null,
+    );
+
+    assert.equal(validateToolArguments("quote_operator_xray", { host: "example.com" }), null);
+    assert.equal(
+      validateToolResult("quote_operator_xray", {
+        host: "example.com",
+        operator_slug: "acme-labs",
+        quote_token: "xray_tok_123",
+        expires_at: "2026-12-14T12:15:00Z",
+        signal_count: 2,
+        available_sources_count: 2,
+        estimated_credits: 5,
+        balance_credits: 50,
+        sufficient_credits: true,
+        signals_preview: [{ signal_type: "analytics_id", signal_display_masked: "G-XXXX1234" }],
+        versions: { registry: "2.2.0", interface: "2.2.0" },
+      }),
+      null,
+    );
+
+    assert.equal(
+      validateToolArguments("run_operator_xray", { quote_token: "xray_tok_123", confirm: true }),
+      null,
+    );
+    assert.ok(
+      validateToolArguments("run_operator_xray", { quote_token: "xray_tok_123", confirm: false }),
+      "confirm must be true",
+    );
+    assert.equal(
+      validateToolResult("run_operator_xray", {
+        host: "example.com",
+        operator_slug: "acme-labs",
+        run_id: "xray_run_001",
+        charged_credits: 5,
+        refunded_credits: 0,
+        sources_used_count: 2,
+        candidate_sites: [
+          {
+            host: "beta.example",
+            tier: "likely",
+            matched_signals: ["analytics_id"],
+            verified_reachable: true,
+            rationale: "Live site shares the same masked analytics identifier.",
+          },
+        ],
+        versions: { registry: "2.2.0", interface: "2.2.0" },
+      }),
+      null,
+    );
+
+    // Operator watchlist arguments & results
+    assert.equal(
+      validateToolArguments("update_watchlist", {
+        action: "upsert",
+        target_type: "operator",
+        site: "example.com",
+        account_pinned: true,
+        items: [
+          {
+            item_kind: "operator_free_monitor",
+            question: "operator_free_monitor",
+            frequency: "event_driven",
+          },
+          {
+            item_kind: "operator_reverse_lookup",
+            question: "operator_reverse_lookup",
+            frequency: "monthly",
+          },
+        ],
+      }),
+      null,
+    );
+    assert.equal(
+      validateToolResult("get_watchlist", {
+        storage: "hosted",
+        limits: {
+          max_sites: 20,
+          active_sites: 2,
+          cooldown_sites: 0,
+          cooldown_days: 7,
+          next_slot_available_at: null,
+        },
+        operator_slots: {
+          max_operators: 5,
+          active_operators: 1,
+          cooldown_operators: 0,
+          cooldown_days: 7,
+          next_slot_available_at: null,
+        },
+        watches: [],
+        watch_items: [],
+        mute_rules: [],
+        monthly_usage: { estimated_monthly_credits: 0, spent_this_month_credits: 0 },
+        preview_cost: {
+          site: "seed:example.com",
+          estimated_monthly_credits: 0,
+          items: [
+            {
+              item_kind: "operator_free_monitor",
+              question: "operator_free_monitor",
+              frequency: "event_driven",
+              runs_per_month: 0,
+              estimated_monthly_credits: 0,
+              already_shared: false,
+            },
+          ],
+        },
+        versions: { registry: "2.2.0", interface: "2.2.0" },
+      }),
+      null,
+    );
+
+    // get_watch_updates host filter + operator event fields
+    assert.equal(validateToolArguments("get_watch_updates", { host: "example.com", limit: 10 }), null);
+    assert.equal(
+      validateToolResult("get_watch_updates", {
+        storage: "hosted",
+        items: [
+          {
+            id: "01950000-0000-7000-8000-000000000220",
+            diff_source: "user_watch_diffs",
+            diff_type: "operator_new_site_discovered",
+            host: "beta.example",
+            operator_slug: "acme-labs",
+            seed_host: "example.com",
+            project_ids: [],
+            account_level: true,
+            data_month: "2026-12",
+            summary: "New site discovered under operator acme-labs.",
+            question: null,
+            created_at: "2026-12-14T12:00:00Z",
+          },
+        ],
+        next_cursor: null,
+        versions: { registry: "2.2.0", interface: "2.2.0" },
+      }),
+      null,
+    );
+
+    // get_site_research related_brief.operator_clue
+    assert.equal(
+      validateToolResult("get_site_research", {
+        site: "example.com",
+        plan: null,
+        coverage: { required: 0, answered: 0, missing: [], expired: [] },
+        related_brief: {
+          unverified_leads: true,
+          summary: "Operator link found via public evidence.",
+          operator_clue: {
+            operator_slug: "acme-labs",
+            display_name: "Acme Labs",
+            identity_tier: "confirmed",
+            visible_site_count: 3,
+            link_tier: "confirmed",
+          },
+        },
+        next_cursor: null,
+        versions: { registry: "2.2.0", interface: "2.2.0" },
+      }),
+      null,
+    );
+
+    // event_driven cost estimation never produces NaN or Infinity
+    const eventEstimate = estimateWatchMonthlyUnits(
+      [{ itemKind: "operator_free_monitor", question: "operator_free_monitor", frequency: "event_driven" }],
+      () => ({ units: 0, basis: "per_month" }),
+    );
+    assert.equal(eventEstimate.items[0]?.runsPerMonth, 0);
+    assert.equal(eventEstimate.items[0]?.perRunUnits, 0);
+    assert.equal(eventEstimate.totalMonthlyUnits, 0);
+  });
+
+  test("createToolDispatcher gates cloud-only operator tools offline and forwards when connected", async () => {
+    const basePorts = {
+      siteResearch: {},
+      quoteVerifier: {},
+      dataFetcher: {},
+      judgmentRunner: {},
+      billing: {},
+      clock: { now: () => new Date("2026-12-14T12:00:00Z") },
+    };
+
+    const offlineDispatch = createToolDispatcher(basePorts);
+    await assert.rejects(
+      () => offlineDispatch("get_operator_profile", {}),
+      (err) => err.code === "INVALID_ARGUMENTS",
+    );
+    await assert.rejects(
+      () => offlineDispatch("quote_operator_xray", {}),
+      (err) => err.code === "INVALID_ARGUMENTS",
+    );
+    for (const [name, args] of [
+      ["get_operator_profile", { host: "example.com" }],
+      ["quote_operator_xray", { host: "example.com" }],
+      ["run_operator_xray", { quote_token: "tok_1", confirm: true }],
+    ]) {
+      await assert.rejects(
+        () => offlineDispatch(name, args),
+        (err) =>
+          err.code === "SERVICE_UNAVAILABLE" &&
+          err.next?.some((n) => n.hint === "CONNECT_ACCOUNT"),
+      );
+    }
+
+    const calls = [];
+    const connectedDispatch = createToolDispatcher({
+      ...basePorts,
+      remote: {
+        isConnected: () => true,
+        callTool: async (name, args) => {
+          calls.push({ name, args });
+          return okOutcome({ forwarded: name });
+        },
+      },
+    });
+    const res1 = await connectedDispatch("get_operator_profile", { operator_slug: "acme-labs" });
+    const res2 = await connectedDispatch("quote_operator_xray", { host: "example.com" });
+    const res3 = await connectedDispatch("run_operator_xray", { quote_token: "tok_1", confirm: true });
+    assert.equal(res1.type, "ok");
+    assert.equal(res2.type, "ok");
+    assert.equal(res3.type, "ok");
+    assert.deepEqual(
+      calls.map((c) => c.name),
+      ["get_operator_profile", "quote_operator_xray", "run_operator_xray"],
+    );
   });
 });

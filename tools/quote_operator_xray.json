@@ -1,0 +1,67 @@
+{
+  "name": "quote_operator_xray",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "host": { "$ref": "#/$defs/site" },
+      "operator_slug": { "$ref": "#/$defs/operator_slug" }
+    },
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "host": { "$ref": "#/$defs/host_name" },
+      "operator_slug": { "anyOf": [{ "$ref": "#/$defs/operator_slug" }, { "type": "null" }] },
+      "quote_token": { "$ref": "#/$defs/quote_token" },
+      "expires_at": { "$ref": "#/$defs/datetime" },
+      "signal_count": { "type": "integer", "minimum": 0 },
+      "available_sources_count": { "type": "integer", "minimum": 0 },
+      "estimated_credits": { "$ref": "#/$defs/credits" },
+      "balance_credits": { "$ref": "#/$defs/credits" },
+      "sufficient_credits": { "type": "boolean" },
+      "signals_preview": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "signal_type": { "type": "string" },
+            "signal_display_masked": { "type": "string" }
+          },
+          "required": ["signal_type", "signal_display_masked"]
+        }
+      }
+    },
+    "required": [
+      "host",
+      "operator_slug",
+      "quote_token",
+      "expires_at",
+      "signal_count",
+      "available_sources_count",
+      "estimated_credits",
+      "balance_credits",
+      "sufficient_credits",
+      "signals_preview"
+    ]
+  },
+  "errors": [
+    "INVALID_ARGUMENTS",
+    "OPERATOR_NOT_FOUND",
+    "MEMBERSHIP_REQUIRED",
+    "SITE_RESTRICTED",
+    "SITE_UNREACHABLE",
+    "XRAY_NO_SIGNALS_FOUND",
+    "XRAY_NO_SOURCES_AVAILABLE",
+    "RATE_LIMITED",
+    "SERVICE_UNAVAILABLE",
+    "INTERNAL_ERROR"
+  ],
+  "notices": [],
+  "hints": ["CONFIRM_OPERATOR_XRAY_AFTER_USER_AGREES", "ADD_CREDITS", "CONNECT_ACCOUNT"]
+}
