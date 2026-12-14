@@ -1342,4 +1342,74 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(md.includes("Outside &lt;img src=x onerror=alert(1)>"));
     assert.ok(md.includes("```html\n<div data-raw>keep inside fence</div>\n```"), "Fenced code block must stay intact");
   });
+
+  test("blocks CommonMark fence/backslash/backtick-breakout HTML bypasses and catches CJK-adjacent or mixed-case unknown tags", () => {
+    const content = validActiveContent({
+      superseded: {
+        at: "2026-12-14",
+        by: "pb_y`<img src=x>`",
+        reason: "Contact <mailto:ops@example.com> for replacement [R1].",
+      },
+      related: [
+        {
+          id: "pb_z`<b>x</b>`",
+          why: "Pair with \\` <script>bypass()</script> \\` and \\\\`<script>kept()</script>` [R1].",
+        },
+      ],
+      notes: "```<div>``` <script>bypass()</script>\nAfter <img src=x>",
+    });
+
+    const md = renderPlaybookMarkdown("CommonMark Edge Safety", "See <mailto:team@example.com>", content);
+    // CommonMark 4.5: line starting with ```<div>``` has backticks in info string, so it is NOT a code fence.
+    assert.ok(md.includes("```<div>``` &lt;script>bypass()&lt;/script>"));
+    assert.ok(md.includes("After &lt;img src=x>"));
+    // Backslash-escaped backticks do not open code spans; double-backslash before backtick does.
+    assert.ok(md.includes("\\` &lt;script>bypass()&lt;/script> \\`"));
+    assert.ok(md.includes("\\\\`<script>kept()</script>`"));
+    // Superseded/related IDs with embedded backticks use longer fences so they cannot break out into raw HTML.
+    assert.ok(md.includes("`` pb_y`<img src=x>` ``"));
+    assert.ok(md.includes("`` pb_z`<b>x</b>` ``"));
+    // mailto autolinks stay intact.
+    assert.ok(md.includes("<mailto:ops@example.com>"));
+    assert.ok(md.includes("<mailto:team@example.com>"));
+
+    // CJK-adjacent ASCII tags, adjacent tags, mixed-case grouped refs, and timestamped lowercase refs all warn;
+    // normal code/arrays/links and valid [R1, R2] groups produce zero false positives.
+    const edgeContent = validActiveContent({
+      sources: [
+        validActiveContent().sources[0],
+        { ...validActiveContent().sources[0], ref: "R2", title: "Second Source", url: "https://example.com/guide-2" },
+      ],
+      reality_check: {
+        cost_and_effort: ["Valid group [R1, R2] with arr[r1], `[inferred]`, and [assumption](https://example.com)."],
+        prerequisites_and_tailwinds: [
+          "\u8fd9\u662f\u63a8\u6d4b[inferred]\u3002 \u53c2\u89c1[r1]\u3002 \uff08[assumption]\uff09 [R1][assumed]",
+        ],
+        pitfalls_and_bias: [
+          "Mixed [R1, r2] and timed [r1 04:15] plus unmatched \u3014prefix \u3014\u63a8\u65ad\u3015",
+        ],
+      },
+    });
+    const edgeRes = validatePlaybookContent(edgeContent, {
+      title: "Attribution Edge Check",
+      scope: "private",
+      todayIso: "2026-12-14",
+    });
+    assert.equal(edgeRes.ok, true, JSON.stringify(edgeRes.issues));
+    const unknownWarnings = edgeRes.quality_report.warnings.filter((w) => w.code === "UNKNOWN_ATTRIBUTION_TAG");
+    assert.equal(
+      unknownWarnings.some((w) => w.path === "content.reality_check.cost_and_effort[0]"),
+      false,
+      JSON.stringify(unknownWarnings),
+    );
+    const messages = unknownWarnings.map((w) => w.message).join("\n");
+    for (const expected of ["[inferred]", "[r1]", "[assumption]", "[assumed]", "[R1, r2]", "[r1 04:15]"]) {
+      assert.ok(messages.includes(expected), `Expected warning for ${expected}, got: ${messages}`);
+    }
+    assert.equal(
+      messages.includes("\u3014\u63a8\u65ad\u3015"),
+      false,
+      "Valid tortoise inference tag after unmatched leading bracket must not trigger unknown warning",
+    );
+  });
 });

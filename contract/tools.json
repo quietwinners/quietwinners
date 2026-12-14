@@ -10872,7 +10872,14 @@
                         "required": [
                           "captured_at"
                         ],
-                        "additionalProperties": true
+                        "additionalProperties": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        }
                       },
                       "caveats": {
                         "description": "Optional list of methodological limits, missing denominators, or temporal drift notes for this source.",
@@ -11519,7 +11526,14 @@
                         "required": [
                           "captured_at"
                         ],
-                        "additionalProperties": true
+                        "additionalProperties": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        }
                       },
                       "caveats": {
                         "description": "Optional list of methodological limits, missing denominators, or temporal drift notes.",

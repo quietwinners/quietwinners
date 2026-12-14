@@ -18,14 +18,43 @@ function safeStringList(value: unknown): string[] {
 
 // Escapes raw HTML tag/comment/declaration openings outside inline code spans and fenced code blocks
 // so Markdown renderers display embedded markup literally instead of stripping or executing it.
-const RAW_HTML_OPEN_RE = /^<(?!(?:https?:\/\/))(?:\/?[A-Za-z]|!|\?)/i;
+const RAW_HTML_OPEN_RE = /^<(?!(?:https?:\/\/|mailto:)[^\s<>]+>)(?:\/?[A-Za-z]|!|\?)/i;
 const FENCED_CODE_LINE_RE = /^[ ]{0,3}(`{3,}|~{3,})/;
+
+function safeInlineCode(value: unknown): string {
+  const text = safeInlineText(value);
+  let maxRun = 0;
+  let run = 0;
+  for (const ch of text) {
+    if (ch === "`") {
+      run += 1;
+      if (run > maxRun) maxRun = run;
+    } else {
+      run = 0;
+    }
+  }
+  const fence = "`".repeat(maxRun + 1);
+  const pad =
+    text.startsWith("`") ||
+    text.endsWith("`") ||
+    (text.startsWith(" ") && text.endsWith(" ") && text.trim().length > 0)
+      ? " "
+      : "";
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
 
 function escapeRawHtmlOutsideInlineCode(text: string): string {
   if (!text.includes("<")) return text;
   let out = "";
   let i = 0;
   while (i < text.length) {
+    if (text[i] === "\\" && i + 1 < text.length) {
+      // Preserve CommonMark backslash escapes outside code spans so \` does not open a code span
+      // and \\ followed by ` or < is processed cleanly on the next character.
+      out += text[i]! + text[i + 1]!;
+      i += 2;
+      continue;
+    }
     if (text[i] === "`") {
       let tickCount = 0;
       while (i + tickCount < text.length && text[i + tickCount] === "`") {
@@ -76,6 +105,10 @@ function escapeRawHtmlInMultilineMarkdown(text: string): string {
       const marker = fenceMatch[1]!;
       const ch = marker[0] as "`" | "~";
       if (activeFenceChar === null) {
+        // CommonMark 4.5: backtick fence info strings cannot contain backticks.
+        if (ch === "`" && line.slice(fenceMatch[0].length).includes("`")) {
+          return escapeRawHtmlOutsideInlineCode(line);
+        }
         activeFenceChar = ch;
         activeFenceLen = marker.length;
         return line;
@@ -133,7 +166,7 @@ export function renderPlaybookMarkdown(
     lines.push("## Superseded");
     lines.push("");
     lines.push(
-      `- **Superseded on:** ${supAt}${supBy ? ` (replaced by \`${supBy}\`)` : ""}`,
+      `- **Superseded on:** ${supAt}${supBy ? ` (replaced by ${safeInlineCode(supBy)})` : ""}`,
     );
     lines.push(`- **Reason:** ${supReason}`);
     lines.push("");
@@ -332,7 +365,7 @@ export function renderPlaybookMarkdown(
     lines.push("## Related playbooks");
     lines.push("");
     for (const rel of related) {
-      lines.push(`- \`${safeInlineText(rel?.id)}\`: ${safeInlineMarkdown(rel?.why)}`);
+      lines.push(`- ${safeInlineCode(rel?.id)}: ${safeInlineMarkdown(rel?.why)}`);
     }
     lines.push("");
   }

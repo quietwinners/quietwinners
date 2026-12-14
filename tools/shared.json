@@ -284,7 +284,7 @@
             "captured_at": { "type": "string" }
           },
           "required": ["captured_at"],
-          "additionalProperties": true
+          "additionalProperties": { "type": ["string", "number", "boolean", "null"] }
         },
         "caveats": { "type": "array", "items": { "type": "string" } },
         "source_skepticism": { "type": "array", "items": { "type": "string" } },

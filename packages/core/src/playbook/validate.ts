@@ -63,11 +63,11 @@ const INFERENCE_TAG_RE = buildLocalizedTagRegex("inference", CJK_INFERENCE_CORE)
 const UNVERIFIED_TAG_RE = buildLocalizedTagRegex("unverified", CJK_UNVERIFIED_CORE);
 
 // High-precision detector for misspelled or unsupported attribution tags (never flags normal links or UI labels).
-const UNKNOWN_TORTOISE_TAG_RE = /\u3014([^\u3015]{1,16})\u3015/g;
+const UNKNOWN_TORTOISE_TAG_RE = /\u3014([^\u3014\u3015]{1,16})\u3015/g;
 const UNKNOWN_ASCII_ATTR_RE =
-  /(?:^|[\s(])(\[(?:r[1-9]\d*|inferred|assumption|assumed|speculation|guess|hypothesis|unconfirmed|unproven)\])(?=$|[\s.,;:!?)\u3002\uff0c\uff1b\uff1a\uff01\uff1f])/gi;
+  /(?<![A-Za-z0-9_`])(\[(?:inferred|assumption|assumed|speculation|guess|hypothesis|unconfirmed|unproven)\])(?![(`])/gi;
 const UNKNOWN_LOWERCASE_REF_RE =
-  /(?:^|[\s(])(\[r[1-9]\d*(?:\s*,\s*r[1-9]\d*)*\])(?=$|[\s.,;:!?)\u3002\uff0c\uff1b\uff1a\uff01\uff1f])/g;
+  /(?<![A-Za-z0-9_`])(\[(?:[Rr][1-9]\d*(?:\s*,\s*[Rr][1-9]\d*)+|r[1-9]\d*(?:\s+[^\]]{1,80})?)\])(?![(`])/g;
 const UNKNOWN_CJK_NEAR_MISS_CORE =
   "(?:\\u5047\\u8bbe|\\u731c\\u6d4b|\\u4f30\\u8ba1|\\u672a\\u8bc1\\u5b9e|\\u5f85\\u786e\\u8ba4)";
 const UNKNOWN_CJK_ATTR_RE = new RegExp(
@@ -126,14 +126,13 @@ export function findUnknownAttributionTags(text: string): string[] {
     if (match[0]) add(match[0]);
   }
   for (const match of text.matchAll(UNKNOWN_LOWERCASE_REF_RE)) {
-    if (match[1]) add(match[1]);
+    const token = match[1];
+    // Skip all-uppercase [R1, R2] groups, which are valid citations handled by INLINE_REF_RE.
+    if (!token || !/r[1-9]\d*/.test(token)) continue;
+    add(token);
   }
   for (const match of text.matchAll(UNKNOWN_ASCII_ATTR_RE)) {
-    const token = match[1];
-    if (!token) continue;
-    // Skip uppercase [R#] citations, which are validated separately by INLINE_REF_RE.
-    if (/^\[R[1-9]\d*\]$/.test(token)) continue;
-    add(token);
+    if (match[1]) add(match[1]);
   }
   for (const match of text.matchAll(UNKNOWN_CJK_ATTR_RE)) {
     if (match[1]) add(match[1]);
