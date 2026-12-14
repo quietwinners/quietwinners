@@ -272,10 +272,10 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
   assert.equal(reg.questions['search.clusters'].watch_pricing_basis, 'free');
 });
 
-test('contract 1.7.0 defines 25 tools, structured playbooks, 6x18 lifecycle dual-axis, tiered drafts, evolution, audit, and validation error codes', () => {
+test('contract 1.8.0 defines 25 tools, structured playbooks, typed sub-schemas, 6x18 lifecycle dual-axis, tiered drafts, evolution, audit, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '1.7.0');
-  assert.equal(contract.registry_version, '1.7.0');
+  assert.equal(contract.interface_version, '1.8.0');
+  assert.equal(contract.registry_version, '1.8.0');
   assert.equal(contract.tools.length, 25);
 
   const tools = builtTools();
@@ -357,9 +357,30 @@ test('contract 1.7.0 defines 25 tools, structured playbooks, 6x18 lifecycle dual
     tools.save_my_playbook.inputSchema.properties.content.properties.primary_phase.type,
     ['string', 'null'],
   );
+  // 1.8.0 typed nested sub-schemas on content and patch
+  const contentProps = tools.save_my_playbook.inputSchema.properties.content.properties;
+  assert.equal(contentProps.execution.additionalProperties, false);
+  assert.equal(contentProps.execution.properties.steps.items.properties.title.type, 'string');
+  assert.equal(contentProps.execution.properties.checks.items.properties.how_to_check.type, 'array');
+  assert.equal(contentProps.reality_check.properties.pitfalls_and_bias.type, 'array');
+  assert.equal(contentProps.first_test.properties.kill_criteria.type, 'array');
+  assert.equal(contentProps.claims_checked.items.properties.evidence_summary.type, 'array');
+  assert.equal(contentProps.claims_checked.items.properties.counter_evidence.type, 'array');
+  assert.ok(contentProps.sources.items.properties.data_support.properties.origin.enum.includes('official_doc'));
+  assert.ok(contentProps.site_verifications.items.properties.alignment.enum.includes('contradicts'));
+  const patchProps = tools.save_my_playbook.inputSchema.properties.patch.properties;
+  assert.equal(patchProps.append_claims_checked.items.properties.evidence_summary.type, 'array');
+  assert.deepEqual(patchProps.set_detection.type, ['object', 'null']);
   assert.match(tools.save_my_playbook.description, /ask the user to confirm/i);
 
-  // 3. search_playbooks & get_playbook 1.7.0 extensions
+  // 3. search_playbooks, search_leaderboard & get_playbook extensions
+  assert.equal(tools.search_playbooks.outputSchema.properties.catalog_size.type, 'integer');
+  assert.deepEqual(tools.search_leaderboard.outputSchema.properties.site_status.enum, [
+    'found',
+    'not_on_leaderboard',
+    'filtered_out',
+    'not_visible',
+  ]);
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.type, 'boolean');
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.default, false);
   assert.ok('phase' in tools.search_playbooks.inputSchema.properties);

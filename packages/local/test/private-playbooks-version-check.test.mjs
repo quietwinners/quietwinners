@@ -1299,7 +1299,7 @@ describe("Non-blocking contract version update notice", () => {
               structuredContent: {
                 balance_credits: 100,
                 tier: "pro",
-                versions: { interface: "1.8.0", registry: "1.8.0" },
+                versions: { interface: "1.9.0", registry: "1.9.0" },
               },
             },
           }),
@@ -1307,7 +1307,7 @@ describe("Non-blocking contract version update notice", () => {
             status: 200,
             headers: {
               "content-type": "application/json",
-              "x-quietwinners-contract-version": "1.8.0",
+              "x-quietwinners-contract-version": "1.9.0",
             },
           },
         );
@@ -1319,8 +1319,8 @@ describe("Non-blocking contract version update notice", () => {
       assert.equal(callCount, 2);
       assert.equal(noticesNewer.length, 1);
       assert.equal(noticesNewer[0].localVersion, MCP_CONTRACT.interfaceVersion);
-      assert.equal(noticesNewer[0].latestVersion, "1.8.0");
-      assert.match(noticesNewer[0].message, /1\.8\.0/);
+      assert.equal(noticesNewer[0].latestVersion, "1.9.0");
+      assert.match(noticesNewer[0].message, /1\.9\.0/);
     } finally {
       rtNewer.close();
     }

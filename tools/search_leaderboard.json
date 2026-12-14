@@ -43,6 +43,10 @@
       },
       "rows": { "type": "array", "items": { "$ref": "#/$defs/board_row" } },
       "total_rows": { "type": "integer", "minimum": 0 },
+      "site_status": {
+        "type": "string",
+        "enum": ["found", "not_on_leaderboard", "filtered_out", "not_visible"]
+      },
       "next_cursor": { "type": ["string", "null"] },
       "facets": {
         "type": "object",

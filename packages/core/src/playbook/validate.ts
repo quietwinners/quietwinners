@@ -47,17 +47,33 @@ const PARTIAL_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/;
 const REF_ID_RE = /^R[1-9]\d*$/;
 const INLINE_REF_RE = /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]/g;
 
-// English attribution tags plus CJK bracketed equivalents written via Unicode escapes to keep source ASCII-only.
-const INFERENCE_MARKERS = [
-  "[Inference]",
-  "[inference]",
-  "\u3014\u63a8\u6f14\u3015",
-];
-const UNVERIFIED_MARKERS = [
-  "[Unverified]",
-  "[unverified]",
-  "\u3014\u672a\u6838\u3015",
-];
+// English attribution tags plus common CJK bracketed equivalents written via Unicode escapes to keep source ASCII-only.
+const CJK_INFERENCE_CORE = "(?:\\u63a8\\u65ad|\\u63a8\\u6f14|\\u63a8\\u6d4b|\\u63a8\\u7406)";
+const CJK_UNVERIFIED_CORE =
+  "(?:\\u672a\\u6838(?:\\u5b9e|\\u9a8c)?|\\u672a\\u9a8c\\u8bc1|\\u5f85(?:\\u6838\\u5b9e|\\u9a8c\\u8bc1))";
+
+function buildLocalizedTagRegex(english: string, cjkCore: string): RegExp {
+  return new RegExp(
+    `(?:\\[${english}\\]|\\[${cjkCore}\\]|\\u3014${cjkCore}\\u3015|\\u3010${cjkCore}\\u3011|\\uff3b${cjkCore}\\uff3d)`,
+    "i",
+  );
+}
+
+const INFERENCE_TAG_RE = buildLocalizedTagRegex("inference", CJK_INFERENCE_CORE);
+const UNVERIFIED_TAG_RE = buildLocalizedTagRegex("unverified", CJK_UNVERIFIED_CORE);
+
+// High-precision detector for misspelled or unsupported attribution tags (never flags normal links or UI labels).
+const UNKNOWN_TORTOISE_TAG_RE = /\u3014([^\u3015]{1,16})\u3015/g;
+const UNKNOWN_ASCII_ATTR_RE =
+  /(?:^|[\s(])(\[(?:r[1-9]\d*|inferred|assumption|assumed|speculation|guess|hypothesis|unconfirmed|unproven)\])(?=$|[\s.,;:!?)\u3002\uff0c\uff1b\uff1a\uff01\uff1f])/gi;
+const UNKNOWN_LOWERCASE_REF_RE =
+  /(?:^|[\s(])(\[r[1-9]\d*(?:\s*,\s*r[1-9]\d*)*\])(?=$|[\s.,;:!?)\u3002\uff0c\uff1b\uff1a\uff01\uff1f])/g;
+const UNKNOWN_CJK_NEAR_MISS_CORE =
+  "(?:\\u5047\\u8bbe|\\u731c\\u6d4b|\\u4f30\\u8ba1|\\u672a\\u8bc1\\u5b9e|\\u5f85\\u786e\\u8ba4)";
+const UNKNOWN_CJK_ATTR_RE = new RegExp(
+  `(\\[${UNKNOWN_CJK_NEAR_MISS_CORE}\\]|\\u3010${UNKNOWN_CJK_NEAR_MISS_CORE}\\u3011|\\uff3b${UNKNOWN_CJK_NEAR_MISS_CORE}\\uff3d)`,
+  "g",
+);
 
 const SECRET_PATTERNS: ReadonlyArray<{ name: string; regex: RegExp }> = [
   { name: "API secret key", regex: /\bsk[-_](?:live|test|proj|svcacct|admin|ant|or)[-_][A-Za-z0-9_-]{16,}\b/ },
@@ -89,11 +105,40 @@ export function extractInlineRefs(text: string): string[] {
 }
 
 export function hasInferenceTag(text: string): boolean {
-  return INFERENCE_MARKERS.some((tag) => text.includes(tag));
+  return INFERENCE_TAG_RE.test(text);
 }
 
 export function hasUnverifiedTag(text: string): boolean {
-  return UNVERIFIED_MARKERS.some((tag) => text.includes(tag));
+  return UNVERIFIED_TAG_RE.test(text);
+}
+
+export function findUnknownAttributionTags(text: string): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const add = (token: string) => {
+    if (seen.has(token)) return;
+    if (INFERENCE_TAG_RE.test(token) || UNVERIFIED_TAG_RE.test(token)) return;
+    seen.add(token);
+    found.push(token);
+  };
+
+  for (const match of text.matchAll(UNKNOWN_TORTOISE_TAG_RE)) {
+    if (match[0]) add(match[0]);
+  }
+  for (const match of text.matchAll(UNKNOWN_LOWERCASE_REF_RE)) {
+    if (match[1]) add(match[1]);
+  }
+  for (const match of text.matchAll(UNKNOWN_ASCII_ATTR_RE)) {
+    const token = match[1];
+    if (!token) continue;
+    // Skip uppercase [R#] citations, which are validated separately by INLINE_REF_RE.
+    if (/^\[R[1-9]\d*\]$/.test(token)) continue;
+    add(token);
+  }
+  for (const match of text.matchAll(UNKNOWN_CJK_ATTR_RE)) {
+    if (match[1]) add(match[1]);
+  }
+  return found;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -1406,6 +1451,15 @@ export function validatePlaybookContent(
       if (hasRef) citedStatements += 1;
       if (hasInf && !hasRef) inferenceOnlyStatements += 1;
       if (hasUnv) unverifiedStatements += 1;
+      const unknownTags = findUnknownAttributionTags(stmt.text);
+      for (const badTag of unknownTags) {
+        issues.push({
+          severity: "warning",
+          code: "UNKNOWN_ATTRIBUTION_TAG",
+          path: stmt.path,
+          message: `Unrecognized attribution tag "${badTag}"; use canonical [R#], [Inference], or [Unverified] so attribution checks count it accurately.`,
+        });
+      }
     }
   }
 

@@ -1,6 +1,6 @@
 {
-  "interface_version": "1.7.0",
-  "registry_version": "1.7.0",
+  "interface_version": "1.8.0",
+  "registry_version": "1.8.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -14,7 +14,7 @@
       "definition": {
         "name": "search_leaderboard",
         "title": "Search the monthly leaderboard",
-        "description": "Search the Quiet Winners monthly leaderboard of fast-growing websites, filter by category, growth engine, or market, or look up a single site's row. Read-only and spends no credits.\n\nUse this tool when the user asks which websites are rising this month, wants fast-growing sites in a specific category, growth engine, or market, or asks whether a site appears on the leaderboard. Do not use it to fetch a site's monthly traffic history or domain age (use `lookup_site_traffic`), query paid sources inside a teardown plan (use `query_data_source`), or read an official teardown report (use `get_teardown_report`).\n\nCall once without filters first to inspect the valid filter values returned in `facets`, then pass exact facet strings in `category`, `growth_engine`, or `market`. Returns `rows` (rank, hostname, summary, category, growth engine, market, monthly visits, `open` and `locked` flags, and whether an official report exists in `rows[].report.exists`), `access` capabilities for the signed-in tier, `facets`, and `rows_today`.\n\nFree accounts see only the `open` rows shown on the free web leaderboard page (up to 20 rows), with `locked` rows redacted; filtering or browsing past `issue` months requires a paid membership (`MEMBERSHIP_REQUIRED`). Returned rows count toward a daily account limit (`DAILY_ROW_LIMIT_REACHED`, after which all further `search_leaderboard` calls, including single-site lookups, are blocked until 00:00 UTC), and full bulk exports are not available through this tool.",
+        "description": "Search the Quiet Winners monthly leaderboard of fast-growing websites, filter by category, growth engine, or market, or look up a single site's row. Read-only and spends no credits.\n\nUse this tool when the user asks which websites are rising this month, wants fast-growing sites in a specific category, growth engine, or market, or asks whether a site appears on the leaderboard. Do not use it to fetch a site's monthly traffic history or domain age (use `lookup_site_traffic`), query paid sources inside a teardown plan (use `query_data_source`), or read an official teardown report (use `get_teardown_report`).\n\nCall once without filters first to inspect the valid filter values returned in `facets`, then pass exact facet strings in `category`, `growth_engine`, or `market`. Returns `rows` (rank, hostname, summary, category, growth engine, market, monthly visits, `open` and `locked` flags, and whether an official report exists in `rows[].report.exists`), optional `site_status` when `site` is queried (`found`, `not_on_leaderboard`, `filtered_out`, or `not_visible` on free accounts without disclosing locked rows), `access` capabilities for the signed-in tier, `facets`, and `rows_today`.\n\nFree accounts see only the `open` rows shown on the free web leaderboard page (up to 20 rows), with `locked` rows redacted; filtering or browsing past `issue` months requires a paid membership (`MEMBERSHIP_REQUIRED`). Returned rows count toward a daily account limit (`DAILY_ROW_LIMIT_REACHED`, after which all further `search_leaderboard` calls, including single-site lookups, are blocked until 00:00 UTC), and full bulk exports are not available through this tool.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -213,6 +213,15 @@
             "total_rows": {
               "type": "integer",
               "minimum": 0
+            },
+            "site_status": {
+              "type": "string",
+              "enum": [
+                "found",
+                "not_on_leaderboard",
+                "filtered_out",
+                "not_visible"
+              ]
             },
             "next_cursor": {
               "type": [
@@ -7383,7 +7392,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search growth playbooks",
-        "description": "Search Quiet Winners growth playbooks matching a product pitch, stage, budget tier, growth engine, or saved project context. Read-only and spends no credits.\n\nUse this tool when the user asks which growth tactics fit their product, wants alternatives to a channel they ruled out, or needs compact candidate playbooks before reading one in full with `get_playbook`. Pass `project_id` to match against a saved project, or pass `context_override` when live workspace context or what the user said in this turn is fresher than the saved snapshot.\n\nReturns compact summaries (`playbook_id`, `title`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `is_sample`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). When `include_private` is true, also returns `private_playbooks` containing private playbook metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.",
+        "description": "Search Quiet Winners growth playbooks matching a product pitch, stage, budget tier, growth engine, or saved project context. Read-only and spends no credits.\n\nUse this tool when the user asks which growth tactics fit their product, wants alternatives to a channel they ruled out, or needs compact candidate playbooks before reading one in full with `get_playbook`. Pass `project_id` to match against a saved project, or pass `context_override` when live workspace context or what the user said in this turn is fresher than the saved snapshot.\n\nReturns `catalog_size` (total searchable playbooks available before filtering, so `0` distinguishes an empty catalog from zero filter matches) and compact summaries (`playbook_id`, `title`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `is_sample`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). When `include_private` is true, also returns `private_playbooks` containing private playbook metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -7591,6 +7600,10 @@
                 "hosted",
                 "local"
               ]
+            },
+            "catalog_size": {
+              "type": "integer",
+              "minimum": 0
             },
             "playbooks": {
               "type": "array",
@@ -8555,7 +8568,7 @@
                     "knowledge_status",
                     "evidence_level"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": true
                 },
                 "body_markdown": {
                   "type": "string"
@@ -9645,7 +9658,7 @@
                         "knowledge_status",
                         "evidence_level"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": true
                     },
                     "body_markdown": {
                       "type": "string"
@@ -9918,7 +9931,7 @@
                               "knowledge_status",
                               "evidence_level"
                             ],
-                            "additionalProperties": false
+                            "additionalProperties": true
                           },
                           "body_markdown": {
                             "type": "string"
@@ -10506,7 +10519,7 @@
               "type": "object",
               "properties": {
                 "entry_kind": {
-                  "description": "Required entry type: `tactic`, `case_study`, or `claim_check`.",
+                  "description": "Required entry type: `tactic` (default for atomic, product-agnostic levers), `claim_check` (strictly for reusable market- or platform-wide myths, never single-product audits), or `case_study` (legacy; prefer folding site findings into a `tactic` via `site_verifications` and `claims_checked`).",
                   "type": "string",
                   "enum": [
                     "tactic",
@@ -10605,24 +10618,291 @@
                 "execution": {
                   "description": "Execution block holding required inputs (string list), ordered steps (title and detail), and objective verification checks (what, how_to_check, pass_criteria, on_fail).",
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "inputs": {
+                      "description": "Concrete assets, data, tools, or permissions needed before step 1.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "steps": {
+                      "description": "Ordered execution steps specific enough for a builder or coding agent to run.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "description": "Short imperative title for this execution step.",
+                            "type": "string"
+                          },
+                          "detail": {
+                            "description": "Concrete instruction for this step, with inline [R#] or [Inference] attribution and HTML or code tokens wrapped in backticks.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "detail"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "checks": {
+                      "description": "Objective verification checks confirming the tactic was implemented as intended.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "what": {
+                            "description": "Behavior, output, or invariant being verified.",
+                            "type": "string"
+                          },
+                          "how_to_check": {
+                            "description": "Ordered steps or commands to run the verification check.",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "pass_criteria": {
+                            "description": "Observable pass conditions proving the check succeeded.",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "on_fail": {
+                            "description": "Optional remediation steps to take when the check fails.",
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "what",
+                          "how_to_check",
+                          "pass_criteria"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "reality_check": {
                   "description": "Reality check block holding cost_and_effort, prerequisites_and_tailwinds, and pitfalls_and_bias (all three required for active tactics).",
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "cost_and_effort": {
+                      "description": "Expected cash spend, calendar time to signal, and ongoing maintenance effort.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "prerequisites_and_tailwinds": {
+                      "description": "Hard prerequisites plus unstated starting assets or tailwinds from the source.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "pitfalls_and_bias": {
+                      "description": "Failure modes, policy risks, attribution pollution, source bias, and product-specific evidence boundaries.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "first_test": {
                   "description": "Smallest practical validation block holding experiment, pass_signal, and explicit kill_criteria.",
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "experiment": {
+                      "description": "Smallest concrete test runnable in days or weeks to validate the lever.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "pass_signal": {
+                      "description": "Observable metric threshold justifying scaling up the tactic.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "kill_criteria": {
+                      "description": "Explicit stop-loss conditions (time cap, spend cap, or metric floor) to drop the tactic early.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "sources": {
                   "description": "Grounded source records (ref like R1, title, author, url or null with locator, publisher, evidence_level, published_at with date_note when null or month-only, verified_at, data_support, caveats, source_skepticism, and original-language excerpt). Every [R#] cited must exist; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.",
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "ref": {
+                        "description": "Unique citation identifier for this source in R1, R2, R3 format.",
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "Title of the source article, document, post, or internal note.",
+                        "type": "string"
+                      },
+                      "author": {
+                        "description": "Author or handle of the source (auto-filled for private first-party or synthesis notes when omitted).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "url": {
+                        "description": "Public http(s) URL of the source, or null when offline or internal (requires `locator`).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "locator": {
+                        "description": "Human-readable location for a non-URL source (such as project name and test window or transcript section); required when `url` is null on external or public sources.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "publisher": {
+                        "description": "Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "evidence_level": {
+                        "description": "Evidence grade (`L1` through `L5`) of this specific source.",
+                        "type": "string",
+                        "enum": [
+                          "L1",
+                          "L2",
+                          "L3",
+                          "L4",
+                          "L5"
+                        ]
+                      },
+                      "published_at": {
+                        "description": "Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "date_note": {
+                        "description": "Explanation of publication timing when `published_at` is null or month-only (YYYY-MM).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "verified_at": {
+                        "description": "Exact YYYY-MM-DD date when this source was read and verified (auto-filled for private first-party or synthesis notes).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "data_support": {
+                        "description": "Structured classification of what evidence backs this source (`type`, `origin`, and `summary`).",
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "description": "Kind of evidence provided: `quantitative`, `qualitative_only`, or `official_policy`.",
+                            "type": "string",
+                            "enum": [
+                              "quantitative",
+                              "qualitative_only",
+                              "official_policy"
+                            ]
+                          },
+                          "origin": {
+                            "description": "Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`. Must match `evidence_level` for `L1` and `L3`.",
+                            "type": "string",
+                            "enum": [
+                              "official_doc",
+                              "controlled_test",
+                              "first_party_internal",
+                              "observed_external",
+                              "author_claim",
+                              "synthesis"
+                            ]
+                          },
+                          "summary": {
+                            "description": "Concise description (at least 4 characters) of the supporting data or qualitative basis.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "origin"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "observed": {
+                        "description": "Optional snapshot of observed metrics captured from this source (`captured_at` plus scalar metric key-value pairs).",
+                        "type": "object",
+                        "properties": {
+                          "captured_at": {
+                            "description": "Exact YYYY-MM-DD date when the observed metrics were recorded.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "captured_at"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "caveats": {
+                        "description": "Optional list of methodological limits, missing denominators, or temporal drift notes for this source.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "source_skepticism": {
+                        "description": "Optional list of bias checks (survivorship bias, hidden tailwinds, attribution conflicts, or commercial interest).",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "excerpt": {
+                        "description": "Optional verbatim excerpt (up to 400 characters) preserved in the source's exact original language without translation.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "title",
+                      "evidence_level",
+                      "data_support"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "site_verifications": {
@@ -10630,7 +10910,61 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "host": {
+                        "description": "Normalized website hostname checked (for example example.com).",
+                        "type": "string"
+                      },
+                      "verified_at": {
+                        "description": "Exact YYYY-MM-DD date when the site observation was verified.",
+                        "type": "string"
+                      },
+                      "data_sources": {
+                        "description": "One or more Quiet Winners data sources used: `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`.",
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "live_traffic_lookup",
+                            "graph_traffic",
+                            "leaderboard",
+                            "site_research",
+                            "official_report",
+                            "site_diffs",
+                            "public_playbook_stats"
+                          ]
+                        }
+                      },
+                      "observed_summary": {
+                        "description": "Factual summary of what was observed for this site.",
+                        "type": "string"
+                      },
+                      "alignment": {
+                        "description": "How the site observation aligns with the claimed tactic outcome: `supports`, `mixed`, `contradicts`, or `insufficient_data`.",
+                        "type": "string",
+                        "enum": [
+                          "supports",
+                          "mixed",
+                          "contradicts",
+                          "insufficient_data"
+                        ]
+                      },
+                      "note": {
+                        "description": "Optional nuance, estimation caveat, or additional context for this site check.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "host",
+                      "verified_at",
+                      "data_sources",
+                      "observed_summary",
+                      "alignment"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "claims_checked": {
@@ -10638,33 +10972,161 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "statement": {
+                        "description": "Specific claim being evaluated against evidence.",
+                        "type": "string"
+                      },
+                      "verdict": {
+                        "description": "Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
+                        "type": "string",
+                        "enum": [
+                          "supported",
+                          "partially_supported",
+                          "contradicted",
+                          "insufficient_evidence"
+                        ]
+                      },
+                      "evidence_summary": {
+                        "description": "List of strings summarizing supporting evidence, with inline [R#] citations.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "counter_evidence": {
+                        "description": "List of strings summarizing contradicting evidence, caveats, or missing proof, with inline [R#] citations.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "statement",
+                      "verdict"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "detection": {
                   "description": "Optional external detectability specification (observability, observability_reason, signals, false_positives, false_negatives).",
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "observability": {
+                      "description": "External detectability rating: `high`, `medium`, or `low`.",
+                      "type": "string",
+                      "enum": [
+                        "high",
+                        "medium",
+                        "low"
+                      ]
+                    },
+                    "observability_reason": {
+                      "description": "Short explanation of why external signals are or are not observable.",
+                      "type": "string"
+                    },
+                    "signals": {
+                      "description": "Observable external signals indicating a site uses this tactic.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "false_positives": {
+                      "description": "Conditions that mimic the signal without the tactic being present.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "false_negatives": {
+                      "description": "Cases where a site uses the tactic without emitting the signal.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "observability",
+                    "observability_reason"
+                  ],
+                  "additionalProperties": false
                 },
                 "conflicts": {
                   "description": "Required when `knowledge_status` is `contested`; list of entries juxtaposing side_a, side_b, and open_question.",
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "side_a": {
+                        "description": "First conflicting observation or source position, with inline [R#] citations.",
+                        "type": "string"
+                      },
+                      "side_b": {
+                        "description": "Opposing observation or source position, with inline [R#] citations.",
+                        "type": "string"
+                      },
+                      "open_question": {
+                        "description": "Specific question or test needed to resolve the conflict.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "side_a",
+                      "side_b",
+                      "open_question"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "superseded": {
                   "description": "Required when `knowledge_status` is `superseded`; retirement record holding at, by, and reason explaining why the tactic was retired.",
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "at": {
+                      "description": "Exact YYYY-MM-DD date when the playbook was superseded.",
+                      "type": "string"
+                    },
+                    "by": {
+                      "description": "Optional identifier of a replacement playbook, or null if retired without a replacement.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reason": {
+                      "description": "Concise explanation of why the tactic was retired or replaced.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "reason"
+                  ],
+                  "additionalProperties": false
                 },
                 "related": {
                   "description": "Optional links to related official or private playbooks (id and why).",
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "id": {
+                        "description": "Related official playbook ID or private playbook ID.",
+                        "type": "string"
+                      },
+                      "why": {
+                        "description": "Brief explanation of how the linked playbook relates to this one.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "why"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "history": {
@@ -10672,7 +11134,33 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "at": {
+                        "description": "Exact YYYY-MM-DD date of the evolution event.",
+                        "type": "string"
+                      },
+                      "action": {
+                        "description": "Evolution event type: `NEW`, `REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`.",
+                        "type": "string",
+                        "enum": [
+                          "NEW",
+                          "REINFORCE",
+                          "REFINE",
+                          "CONFLICT",
+                          "SUPERSEDE"
+                        ]
+                      },
+                      "summary": {
+                        "description": "Brief summary of what changed in this revision.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "at",
+                      "action",
+                      "summary"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "notes": {
@@ -10807,7 +11295,21 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "title": {
+                        "description": "Short imperative title for the appended execution step.",
+                        "type": "string"
+                      },
+                      "detail": {
+                        "description": "Concrete instruction for the appended step, with inline [R#] or [Inference] attribution.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "detail"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "append_checks": {
@@ -10815,7 +11317,39 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "what": {
+                        "description": "Behavior, output, or invariant being verified.",
+                        "type": "string"
+                      },
+                      "how_to_check": {
+                        "description": "Ordered steps or commands to run the verification check.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "pass_criteria": {
+                        "description": "Observable pass conditions proving the check succeeded.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "on_fail": {
+                        "description": "Optional remediation steps to take when the check fails.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "what",
+                      "how_to_check",
+                      "pass_criteria"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "append_cost_and_effort": {
@@ -10865,7 +11399,157 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "ref": {
+                        "description": "Unique unused citation identifier (such as R2, R3).",
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "Title of the appended source article, document, post, or internal note.",
+                        "type": "string"
+                      },
+                      "author": {
+                        "description": "Author or handle of the source (auto-filled for private first-party or synthesis notes when omitted).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "url": {
+                        "description": "Public http(s) URL of the source, or null when offline or internal (requires `locator`).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "locator": {
+                        "description": "Human-readable location for a non-URL source (required when `url` is null on external or public sources).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "publisher": {
+                        "description": "Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "evidence_level": {
+                        "description": "Evidence grade (`L1` through `L5`) of the appended source.",
+                        "type": "string",
+                        "enum": [
+                          "L1",
+                          "L2",
+                          "L3",
+                          "L4",
+                          "L5"
+                        ]
+                      },
+                      "published_at": {
+                        "description": "Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "date_note": {
+                        "description": "Explanation of publication timing when `published_at` is null or month-only.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "verified_at": {
+                        "description": "Exact YYYY-MM-DD date when this source was read and verified.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "data_support": {
+                        "description": "Structured classification of what evidence backs this source (`type`, `origin`, and `summary`).",
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "description": "Kind of evidence provided: `quantitative`, `qualitative_only`, or `official_policy`.",
+                            "type": "string",
+                            "enum": [
+                              "quantitative",
+                              "qualitative_only",
+                              "official_policy"
+                            ]
+                          },
+                          "origin": {
+                            "description": "Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.",
+                            "type": "string",
+                            "enum": [
+                              "official_doc",
+                              "controlled_test",
+                              "first_party_internal",
+                              "observed_external",
+                              "author_claim",
+                              "synthesis"
+                            ]
+                          },
+                          "summary": {
+                            "description": "Concise description (at least 4 characters) of the supporting data or qualitative basis.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "origin"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "observed": {
+                        "description": "Optional snapshot of observed metrics captured from this source (`captured_at` plus scalar metric key-value pairs).",
+                        "type": "object",
+                        "properties": {
+                          "captured_at": {
+                            "description": "Exact YYYY-MM-DD date when the observed metrics were recorded.",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "captured_at"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "caveats": {
+                        "description": "Optional list of methodological limits, missing denominators, or temporal drift notes.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "source_skepticism": {
+                        "description": "Optional list of bias checks for the appended source.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "excerpt": {
+                        "description": "Optional verbatim excerpt (up to 400 characters) in the source's exact original language.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "title",
+                      "evidence_level",
+                      "data_support"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "append_site_verifications": {
@@ -10873,7 +11557,61 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "host": {
+                        "description": "Normalized website hostname checked.",
+                        "type": "string"
+                      },
+                      "verified_at": {
+                        "description": "Exact YYYY-MM-DD date when the site observation was verified.",
+                        "type": "string"
+                      },
+                      "data_sources": {
+                        "description": "One or more Quiet Winners data sources used for the verification.",
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "live_traffic_lookup",
+                            "graph_traffic",
+                            "leaderboard",
+                            "site_research",
+                            "official_report",
+                            "site_diffs",
+                            "public_playbook_stats"
+                          ]
+                        }
+                      },
+                      "observed_summary": {
+                        "description": "Factual summary of what was observed for this site.",
+                        "type": "string"
+                      },
+                      "alignment": {
+                        "description": "How the site observation aligns with the tactic: `supports`, `mixed`, `contradicts`, or `insufficient_data`.",
+                        "type": "string",
+                        "enum": [
+                          "supports",
+                          "mixed",
+                          "contradicts",
+                          "insufficient_data"
+                        ]
+                      },
+                      "note": {
+                        "description": "Optional nuance, estimation caveat, or additional context for this site check.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "host",
+                      "verified_at",
+                      "data_sources",
+                      "observed_summary",
+                      "alignment"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "append_claims_checked": {
@@ -10881,7 +11619,41 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "statement": {
+                        "description": "Specific claim being evaluated against evidence.",
+                        "type": "string"
+                      },
+                      "verdict": {
+                        "description": "Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
+                        "type": "string",
+                        "enum": [
+                          "supported",
+                          "partially_supported",
+                          "contradicted",
+                          "insufficient_evidence"
+                        ]
+                      },
+                      "evidence_summary": {
+                        "description": "List of strings summarizing supporting evidence, with inline [R#] citations.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "counter_evidence": {
+                        "description": "List of strings summarizing contradicting evidence or caveats, with inline [R#] citations.",
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "statement",
+                      "verdict"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "add_conflicts": {
@@ -10889,7 +11661,26 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "side_a": {
+                        "description": "First conflicting observation or source position, with inline [R#] citations.",
+                        "type": "string"
+                      },
+                      "side_b": {
+                        "description": "Opposing observation or source position, with inline [R#] citations.",
+                        "type": "string"
+                      },
+                      "open_question": {
+                        "description": "Specific question or test needed to resolve the conflict.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "side_a",
+                      "side_b",
+                      "open_question"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "append_related": {
@@ -10897,7 +11688,21 @@
                   "type": "array",
                   "items": {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "id": {
+                        "description": "Related official playbook ID or private playbook ID.",
+                        "type": "string"
+                      },
+                      "why": {
+                        "description": "Brief explanation of how the linked playbook relates to this one.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "why"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "set_detection": {
@@ -10906,7 +11711,47 @@
                     "object",
                     "null"
                   ],
-                  "additionalProperties": true
+                  "properties": {
+                    "observability": {
+                      "description": "External detectability rating: `high`, `medium`, or `low`.",
+                      "type": "string",
+                      "enum": [
+                        "high",
+                        "medium",
+                        "low"
+                      ]
+                    },
+                    "observability_reason": {
+                      "description": "Short explanation of why external signals are or are not observable.",
+                      "type": "string"
+                    },
+                    "signals": {
+                      "description": "Observable external signals indicating a site uses this tactic.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "false_positives": {
+                      "description": "Conditions that mimic the signal without the tactic being present.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "false_negatives": {
+                      "description": "Cases where a site uses the tactic without emitting the signal.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "observability",
+                    "observability_reason"
+                  ],
+                  "additionalProperties": false
                 },
                 "set_superseded": {
                   "description": "Optional tombstone object (at, by, reason); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`.",
@@ -10914,7 +11759,28 @@
                     "object",
                     "null"
                   ],
-                  "additionalProperties": true
+                  "properties": {
+                    "at": {
+                      "description": "Exact YYYY-MM-DD date when the playbook was superseded.",
+                      "type": "string"
+                    },
+                    "by": {
+                      "description": "Optional identifier of a replacement playbook, or null if retired without a replacement.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reason": {
+                      "description": "Concise explanation of why the tactic was retired or replaced.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "reason"
+                  ],
+                  "additionalProperties": false
                 },
                 "set_notes": {
                   "description": "Optional replacement `notes` string, or null to clear notes. Does not bypass hand-edited Markdown body conflict checks on local files.",

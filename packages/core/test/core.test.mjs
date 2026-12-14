@@ -109,7 +109,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 25 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "1.7.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "1.8.0");
     assert.equal(MCP_CONTRACT.tools.length, 25);
     assert.equal(MCP_TOOL_NAMES.length, 25);
     assert.equal(MCP_ERROR_CODES.length, 56);
@@ -1184,7 +1184,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             message: "Only the unlinked monitoring items were stopped.",
           },
         ],
-        versions: { registry: "1.7.0", interface: "1.7.0" },
+        versions: { registry: "1.8.0", interface: "1.8.0" },
       }),
       null,
     );
@@ -1192,6 +1192,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     assert.equal(
       validateToolResult("search_playbooks", {
         source: "local",
+        catalog_size: 0,
         playbooks: [],
         private_playbooks: [
           {
@@ -1211,7 +1212,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "1.7.0", interface: "1.7.0" },
+        versions: { registry: "1.8.0", interface: "1.8.0" },
       }),
       null,
     );
@@ -1238,9 +1239,30 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "1.7.0", interface: "1.7.0" },
+        versions: { registry: "1.8.0", interface: "1.8.0" },
       }),
       "search_playbooks private_playbooks output schema must reject body_markdown",
+    );
+
+    // Typed sub-schemas reject string where claims_checked[].evidence_summary requires string[]
+    assert.ok(
+      validateToolArguments("save_my_playbook", {
+        action: "create",
+        title: "Bad claim evidence type",
+        content: {
+          entry_kind: "tactic",
+          knowledge_status: "draft",
+          evidence_level: "L4",
+          claims_checked: [
+            {
+              statement: "Claim",
+              verdict: "supported",
+              evidence_summary: "bare string instead of array",
+            },
+          ],
+        },
+      }),
+      "save_my_playbook input schema must reject bare string for claims_checked[].evidence_summary",
     );
 
     // Browser-safe private playbook helpers

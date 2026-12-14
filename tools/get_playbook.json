@@ -36,7 +36,7 @@
           "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
           "is_sample": { "type": "boolean" },
           "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
-          "content": { "$ref": "#/$defs/playbook_content" },
+          "content": { "$ref": "#/$defs/playbook_content_output" },
           "body_markdown": { "type": "string" }
         },
         "required": ["playbook_id", "title", "summary", "is_sample", "content", "body_markdown"]

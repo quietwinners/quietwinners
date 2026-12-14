@@ -80,7 +80,7 @@ Structured 5-block playbook body (up to 32 KB serialized JSON) with lifecycle ph
 
 ### content.entry_kind
 
-Required entry type: `tactic`, `case_study`, or `claim_check`.
+Required entry type: `tactic` (default for atomic, product-agnostic levers), `claim_check` (strictly for reusable market- or platform-wide myths, never single-product audits), or `case_study` (legacy; prefer folding site findings into a `tactic` via `site_verifications` and `claims_checked`).
 
 ### content.knowledge_status
 
@@ -110,45 +110,285 @@ Core statements explaining why the tactic works, with inline [R#] source citatio
 
 Execution block holding required inputs (string list), ordered steps (title and detail), and objective verification checks (what, how_to_check, pass_criteria, on_fail).
 
+### content.execution.inputs
+
+Concrete assets, data, tools, or permissions needed before step 1.
+
+### content.execution.steps
+
+Ordered execution steps specific enough for a builder or coding agent to run.
+
+### content.execution.steps[].title
+
+Short imperative title for this execution step.
+
+### content.execution.steps[].detail
+
+Concrete instruction for this step, with inline [R#] or [Inference] attribution and HTML or code tokens wrapped in backticks.
+
+### content.execution.checks
+
+Objective verification checks confirming the tactic was implemented as intended.
+
+### content.execution.checks[].what
+
+Behavior, output, or invariant being verified.
+
+### content.execution.checks[].how_to_check
+
+Ordered steps or commands to run the verification check.
+
+### content.execution.checks[].pass_criteria
+
+Observable pass conditions proving the check succeeded.
+
+### content.execution.checks[].on_fail
+
+Optional remediation steps to take when the check fails.
+
 ### content.reality_check
 
 Reality check block holding cost_and_effort, prerequisites_and_tailwinds, and pitfalls_and_bias (all three required for active tactics).
+
+### content.reality_check.cost_and_effort
+
+Expected cash spend, calendar time to signal, and ongoing maintenance effort.
+
+### content.reality_check.prerequisites_and_tailwinds
+
+Hard prerequisites plus unstated starting assets or tailwinds from the source.
+
+### content.reality_check.pitfalls_and_bias
+
+Failure modes, policy risks, attribution pollution, source bias, and product-specific evidence boundaries.
 
 ### content.first_test
 
 Smallest practical validation block holding experiment, pass_signal, and explicit kill_criteria.
 
+### content.first_test.experiment
+
+Smallest concrete test runnable in days or weeks to validate the lever.
+
+### content.first_test.pass_signal
+
+Observable metric threshold justifying scaling up the tactic.
+
+### content.first_test.kill_criteria
+
+Explicit stop-loss conditions (time cap, spend cap, or metric floor) to drop the tactic early.
+
 ### content.sources
 
 Grounded source records (ref like R1, title, author, url or null with locator, publisher, evidence_level, published_at with date_note when null or month-only, verified_at, data_support, caveats, source_skepticism, and original-language excerpt). Every [R#] cited must exist; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.
+
+### content.sources[].ref
+
+Unique citation identifier for this source in R1, R2, R3 format.
+
+### content.sources[].title
+
+Title of the source article, document, post, or internal note.
+
+### content.sources[].author
+
+Author or handle of the source (auto-filled for private first-party or synthesis notes when omitted).
+
+### content.sources[].url
+
+Public http(s) URL of the source, or null when offline or internal (requires `locator`).
+
+### content.sources[].locator
+
+Human-readable location for a non-URL source (such as project name and test window or transcript section); required when `url` is null on external or public sources.
+
+### content.sources[].publisher
+
+Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).
+
+### content.sources[].evidence_level
+
+Evidence grade (`L1` through `L5`) of this specific source.
+
+### content.sources[].published_at
+
+Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).
+
+### content.sources[].date_note
+
+Explanation of publication timing when `published_at` is null or month-only (YYYY-MM).
+
+### content.sources[].verified_at
+
+Exact YYYY-MM-DD date when this source was read and verified (auto-filled for private first-party or synthesis notes).
+
+### content.sources[].data_support
+
+Structured classification of what evidence backs this source (`type`, `origin`, and `summary`).
+
+### content.sources[].data_support.type
+
+Kind of evidence provided: `quantitative`, `qualitative_only`, or `official_policy`.
+
+### content.sources[].data_support.origin
+
+Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`. Must match `evidence_level` for `L1` and `L3`.
+
+### content.sources[].data_support.summary
+
+Concise description (at least 4 characters) of the supporting data or qualitative basis.
+
+### content.sources[].observed
+
+Optional snapshot of observed metrics captured from this source (`captured_at` plus scalar metric key-value pairs).
+
+### content.sources[].observed.captured_at
+
+Exact YYYY-MM-DD date when the observed metrics were recorded.
+
+### content.sources[].caveats
+
+Optional list of methodological limits, missing denominators, or temporal drift notes for this source.
+
+### content.sources[].source_skepticism
+
+Optional list of bias checks (survivorship bias, hidden tailwinds, attribution conflicts, or commercial interest).
+
+### content.sources[].excerpt
+
+Optional verbatim excerpt (up to 400 characters) preserved in the source's exact original language without translation.
 
 ### content.site_verifications
 
 Optional list of cross-checks against real website traffic, leaderboard, site research, or diff observations (host, verified_at, data_sources, observed_summary, alignment, note).
 
+### content.site_verifications[].host
+
+Normalized website hostname checked (for example example.com).
+
+### content.site_verifications[].verified_at
+
+Exact YYYY-MM-DD date when the site observation was verified.
+
+### content.site_verifications[].data_sources
+
+One or more Quiet Winners data sources used: `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`.
+
+### content.site_verifications[].observed_summary
+
+Factual summary of what was observed for this site.
+
+### content.site_verifications[].alignment
+
+How the site observation aligns with the claimed tactic outcome: `supports`, `mixed`, `contradicts`, or `insufficient_data`.
+
+### content.site_verifications[].note
+
+Optional nuance, estimation caveat, or additional context for this site check.
+
 ### content.claims_checked
 
 Optional list of author claims evaluated inline (statement, verdict, evidence_summary, counter_evidence).
+
+### content.claims_checked[].statement
+
+Specific claim being evaluated against evidence.
+
+### content.claims_checked[].verdict
+
+Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.
+
+### content.claims_checked[].evidence_summary
+
+List of strings summarizing supporting evidence, with inline [R#] citations.
+
+### content.claims_checked[].counter_evidence
+
+List of strings summarizing contradicting evidence, caveats, or missing proof, with inline [R#] citations.
 
 ### content.detection
 
 Optional external detectability specification (observability, observability_reason, signals, false_positives, false_negatives).
 
+### content.detection.observability
+
+External detectability rating: `high`, `medium`, or `low`.
+
+### content.detection.observability_reason
+
+Short explanation of why external signals are or are not observable.
+
+### content.detection.signals
+
+Observable external signals indicating a site uses this tactic.
+
+### content.detection.false_positives
+
+Conditions that mimic the signal without the tactic being present.
+
+### content.detection.false_negatives
+
+Cases where a site uses the tactic without emitting the signal.
+
 ### content.conflicts
 
 Required when `knowledge_status` is `contested`; list of entries juxtaposing side_a, side_b, and open_question.
+
+### content.conflicts[].side_a
+
+First conflicting observation or source position, with inline [R#] citations.
+
+### content.conflicts[].side_b
+
+Opposing observation or source position, with inline [R#] citations.
+
+### content.conflicts[].open_question
+
+Specific question or test needed to resolve the conflict.
 
 ### content.superseded
 
 Required when `knowledge_status` is `superseded`; retirement record holding at, by, and reason explaining why the tactic was retired.
 
+### content.superseded.at
+
+Exact YYYY-MM-DD date when the playbook was superseded.
+
+### content.superseded.by
+
+Optional identifier of a replacement playbook, or null if retired without a replacement.
+
+### content.superseded.reason
+
+Concise explanation of why the tactic was retired or replaced.
+
 ### content.related
 
 Optional links to related official or private playbooks (id and why).
 
+### content.related[].id
+
+Related official playbook ID or private playbook ID.
+
+### content.related[].why
+
+Brief explanation of how the linked playbook relates to this one.
+
 ### content.history
 
 Chronological evolution log (at, action, summary). Required for public publication; auto-filled with a NEW entry when omitted on private saves.
+
+### content.history[].at
+
+Exact YYYY-MM-DD date of the evolution event.
+
+### content.history[].action
+
+Evolution event type: `NEW`, `REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`.
+
+### content.history[].summary
+
+Brief summary of what changed in this revision.
 
 ### content.notes
 
@@ -198,9 +438,33 @@ Additional required inputs to append to the execution inputs list.
 
 Additional execution steps (title and detail) to append.
 
+### patch.append_steps[].title
+
+Short imperative title for the appended execution step.
+
+### patch.append_steps[].detail
+
+Concrete instruction for the appended step, with inline [R#] or [Inference] attribution.
+
 ### patch.append_checks
 
 Additional objective verification checks to append to the execution checks list.
+
+### patch.append_checks[].what
+
+Behavior, output, or invariant being verified.
+
+### patch.append_checks[].how_to_check
+
+Ordered steps or commands to run the verification check.
+
+### patch.append_checks[].pass_criteria
+
+Observable pass conditions proving the check succeeded.
+
+### patch.append_checks[].on_fail
+
+Optional remediation steps to take when the check fails.
 
 ### patch.append_cost_and_effort
 
@@ -230,29 +494,197 @@ Additional stop-loss signals to append to the first test kill_criteria list.
 
 New source records to append to `content.sources` using unused ref identifiers (such as R2, R3).
 
+### patch.append_sources[].ref
+
+Unique unused citation identifier (such as R2, R3).
+
+### patch.append_sources[].title
+
+Title of the appended source article, document, post, or internal note.
+
+### patch.append_sources[].author
+
+Author or handle of the source (auto-filled for private first-party or synthesis notes when omitted).
+
+### patch.append_sources[].url
+
+Public http(s) URL of the source, or null when offline or internal (requires `locator`).
+
+### patch.append_sources[].locator
+
+Human-readable location for a non-URL source (required when `url` is null on external or public sources).
+
+### patch.append_sources[].publisher
+
+Publisher, platform, or publication name (auto-filled for private first-party or synthesis notes when omitted).
+
+### patch.append_sources[].evidence_level
+
+Evidence grade (`L1` through `L5`) of the appended source.
+
+### patch.append_sources[].published_at
+
+Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).
+
+### patch.append_sources[].date_note
+
+Explanation of publication timing when `published_at` is null or month-only.
+
+### patch.append_sources[].verified_at
+
+Exact YYYY-MM-DD date when this source was read and verified.
+
+### patch.append_sources[].data_support
+
+Structured classification of what evidence backs this source (`type`, `origin`, and `summary`).
+
+### patch.append_sources[].data_support.type
+
+Kind of evidence provided: `quantitative`, `qualitative_only`, or `official_policy`.
+
+### patch.append_sources[].data_support.origin
+
+Origin of the evidence: `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.
+
+### patch.append_sources[].data_support.summary
+
+Concise description (at least 4 characters) of the supporting data or qualitative basis.
+
+### patch.append_sources[].observed
+
+Optional snapshot of observed metrics captured from this source (`captured_at` plus scalar metric key-value pairs).
+
+### patch.append_sources[].observed.captured_at
+
+Exact YYYY-MM-DD date when the observed metrics were recorded.
+
+### patch.append_sources[].caveats
+
+Optional list of methodological limits, missing denominators, or temporal drift notes.
+
+### patch.append_sources[].source_skepticism
+
+Optional list of bias checks for the appended source.
+
+### patch.append_sources[].excerpt
+
+Optional verbatim excerpt (up to 400 characters) in the source's exact original language.
+
 ### patch.append_site_verifications
 
 New website cross-verification records to append to `content.site_verifications`.
+
+### patch.append_site_verifications[].host
+
+Normalized website hostname checked.
+
+### patch.append_site_verifications[].verified_at
+
+Exact YYYY-MM-DD date when the site observation was verified.
+
+### patch.append_site_verifications[].data_sources
+
+One or more Quiet Winners data sources used for the verification.
+
+### patch.append_site_verifications[].observed_summary
+
+Factual summary of what was observed for this site.
+
+### patch.append_site_verifications[].alignment
+
+How the site observation aligns with the tactic: `supports`, `mixed`, `contradicts`, or `insufficient_data`.
+
+### patch.append_site_verifications[].note
+
+Optional nuance, estimation caveat, or additional context for this site check.
 
 ### patch.append_claims_checked
 
 New evaluated claim entries to append to `content.claims_checked`.
 
+### patch.append_claims_checked[].statement
+
+Specific claim being evaluated against evidence.
+
+### patch.append_claims_checked[].verdict
+
+Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.
+
+### patch.append_claims_checked[].evidence_summary
+
+List of strings summarizing supporting evidence, with inline [R#] citations.
+
+### patch.append_claims_checked[].counter_evidence
+
+List of strings summarizing contradicting evidence or caveats, with inline [R#] citations.
+
 ### patch.add_conflicts
 
 New conflict entries (side_a, side_b, open_question) to append; required when `evolution_action` is `CONFLICT`.
+
+### patch.add_conflicts[].side_a
+
+First conflicting observation or source position, with inline [R#] citations.
+
+### patch.add_conflicts[].side_b
+
+Opposing observation or source position, with inline [R#] citations.
+
+### patch.add_conflicts[].open_question
+
+Specific question or test needed to resolve the conflict.
 
 ### patch.append_related
 
 New related playbook links (id and why) to append.
 
+### patch.append_related[].id
+
+Related official playbook ID or private playbook ID.
+
+### patch.append_related[].why
+
+Brief explanation of how the linked playbook relates to this one.
+
 ### patch.set_detection
 
 Optional replacement `detection` object, or null to clear it.
 
+### patch.set_detection.observability
+
+External detectability rating: `high`, `medium`, or `low`.
+
+### patch.set_detection.observability_reason
+
+Short explanation of why external signals are or are not observable.
+
+### patch.set_detection.signals
+
+Observable external signals indicating a site uses this tactic.
+
+### patch.set_detection.false_positives
+
+Conditions that mimic the signal without the tactic being present.
+
+### patch.set_detection.false_negatives
+
+Cases where a site uses the tactic without emitting the signal.
+
 ### patch.set_superseded
 
 Optional tombstone object (at, by, reason); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`.
+
+### patch.set_superseded.at
+
+Exact YYYY-MM-DD date when the playbook was superseded.
+
+### patch.set_superseded.by
+
+Optional identifier of a replacement playbook, or null if retired without a replacement.
+
+### patch.set_superseded.reason
+
+Concise explanation of why the tactic was retired or replaced.
 
 ### patch.set_notes
 

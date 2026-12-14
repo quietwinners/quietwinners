@@ -27,6 +27,7 @@
     "properties": {
       "as_of_month": { "anyOf": [{ "$ref": "#/$defs/month" }, { "type": "null" }] },
       "source": { "type": "string", "enum": ["hosted", "local"] },
+      "catalog_size": { "type": "integer", "minimum": 0 },
       "playbooks": {
         "type": "array",
         "items": {

@@ -521,6 +521,7 @@ export interface LocalPlaybookStorePort {
     includeSuperseded?: boolean;
     limit: number;
   }): Promise<LocalPlaybookSummary[]>;
+  countLocalPlaybooks?(options?: { includeSuperseded?: boolean }): Promise<number>;
   getLocalPlaybook(playbookId: string): Promise<LocalPlaybookDetail | null>;
 }
 

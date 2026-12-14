@@ -2640,6 +2640,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     return filtered.slice(0, Math.max(1, query.limit)).map(toLocalSummary);
   }
 
+  async countLocalPlaybooks(options?: { includeSuperseded?: boolean }): Promise<number> {
+    return this.loadAllRecords().filter(
+      (r) => !r.archived && (options?.includeSuperseded || r.content.knowledge_status !== "superseded"),
+    ).length;
+  }
+
   async getLocalPlaybook(playbookId: string): Promise<LocalPlaybookDetail | null> {
     if (!isSafeLocalId(playbookId)) return null;
     const rootReal = this.resolveRootReal();

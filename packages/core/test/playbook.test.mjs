@@ -1267,4 +1267,79 @@ describe("@quietwinners/core/playbook engine", () => {
     );
     assert.equal(publicAudit.ok, false);
   });
+
+  test("counts localized CJK inference/unverified tags, warns on unrecognized tags, and escapes raw HTML in Markdown", () => {
+    const cjkInfBracket = "[\u63a8\u65ad]";
+    const cjkInfBook = "\u3010\u63a8\u6d4b\u3011";
+    const cjkInfTortoise = "\u3014\u63a8\u6f14\u3015";
+    const cjkUnvBracket = "[\u672a\u6838\u5b9e]";
+    const cjkUnvBook = "\u3010\u672a\u9a8c\u8bc1\u3011";
+    const cjkUnknownTag = "[\u5047\u8bbe]";
+    const cjkUiLabel = "\u3010\u52a0\u5165\u6536\u85cf\u3011";
+
+    const content = validActiveContent({
+      mechanism: [
+        `Mechanism one ${cjkInfBracket}`,
+        `Mechanism two ${cjkInfBook}`,
+        `Mechanism three ${cjkInfTortoise}`,
+      ],
+      execution: {
+        inputs: [`Button labeled ${cjkUiLabel} [R1]`],
+        steps: [
+          {
+            title: "Embed snippet safely",
+            detail:
+              'Insert <script async src="https://example.com/widget.js"></script> and <div data-widget></div>, or keep `<script>inline()</script>` inside backticks (< 15s load, see <https://example.com/docs>) [R1].',
+          },
+        ],
+        checks: [
+          {
+            what: "Widget renders quickly",
+            how_to_check: ["Load page in incognito"],
+            pass_criteria: ["Renders in < 15s"],
+          },
+        ],
+      },
+      reality_check: {
+        cost_and_effort: [`Takes 2 days ${cjkInfBracket}`],
+        prerequisites_and_tailwinds: [`Requires baseline traffic ${cjkUnvBracket} ${cjkInfBracket}`],
+        pitfalls_and_bias: [
+          `Unverified lift claim ${cjkUnvBook} ${cjkInfBracket}`,
+          `Suspicious tag ${cjkUnknownTag} and [Inferred] and [r1]`,
+        ],
+      },
+      first_test: {
+        experiment: [`Run 14-day test ${cjkInfBracket}`],
+        pass_signal: [`CTR >= 2% ${cjkInfBracket}`],
+        kill_criteria: [`Stop if CTR < 0.5% ${cjkInfBracket}`],
+      },
+      notes: 'Outside <img src=x onerror=alert(1)>\n```html\n<div data-raw>keep inside fence</div>\n```',
+    });
+
+    const res = validatePlaybookContent(content, {
+      title: "Localized Tag & HTML Safety Tactic",
+      scope: "private",
+      todayIso: "2026-12-14",
+    });
+    assert.equal(res.ok, true, JSON.stringify(res.issues));
+    // All 9 inference-only statements written with Chinese tags are counted, triggering HIGH_INFERENCE_RATIO (> 50%).
+    assert.equal(res.quality_report.inference_only_statements, 9);
+    assert.equal(res.quality_report.unverified_statements, 2);
+    assert.ok(res.quality_report.warnings.some((w) => w.code === "HIGH_INFERENCE_RATIO"));
+
+    const unknownWarnings = res.quality_report.warnings.filter((w) => w.code === "UNKNOWN_ATTRIBUTION_TAG");
+    assert.equal(unknownWarnings.length, 3, JSON.stringify(unknownWarnings));
+    assert.ok(unknownWarnings.every((w) => w.path === "content.reality_check.pitfalls_and_bias[1]"));
+
+    // Markdown rendering escapes bare HTML openings while preserving backtick spans, fences, comparisons, and autolinks.
+    const md = renderPlaybookMarkdown("HTML <script>alert(1)</script> Tactic", "Summary <b>bold</b>", res.content);
+    assert.ok(md.includes("# HTML &lt;script>alert(1)&lt;/script> Tactic"));
+    assert.ok(md.includes("Summary &lt;b>bold&lt;/b>"));
+    assert.ok(md.includes('&lt;script async src="https://example.com/widget.js">&lt;/script>'));
+    assert.ok(md.includes("&lt;div data-widget>&lt;/div>"));
+    assert.ok(md.includes("`<script>inline()</script>`"), "Inline code span must stay unescaped");
+    assert.ok(md.includes("(< 15s load, see <https://example.com/docs>)"), "Comparison and autolink must stay intact");
+    assert.ok(md.includes("Outside &lt;img src=x onerror=alert(1)>"));
+    assert.ok(md.includes("```html\n<div data-raw>keep inside fence</div>\n```"), "Fenced code block must stay intact");
+  });
 });

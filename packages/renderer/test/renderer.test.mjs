@@ -1339,6 +1339,32 @@ test("PlaybookCardView renders 5-block structured detail, lifecycle phase badges
   assert.match(detailHtml, /data-subsection="related"[\s\S]*href="\/playbooks\/pb_free_tools_v1"/);
   assert.match(detailHtml, /<details class="qw-pb-history" data-subsection="history">/);
   assert.match(detailHtml, /data-action="REINFORCE"/);
+
+  const cjkTagHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: {
+          id: "pb_cjk_tags",
+          slug: "pb-cjk-tags",
+          title: "Localized attribution pills",
+          summary: "Verifies localized inference and unverified bracket variants render as pills.",
+          source: "local",
+        },
+        detail: {
+          content: buildStructuredPlaybookContent({
+            mechanism: [
+              "Localized inference [\u63a8\u65ad] and unverified [\u672a\u6838\u5b9e].",
+            ],
+          }),
+        },
+      }),
+    ),
+  );
+  assert.match(cjkTagHtml, /data-attribution="inference"[^>]*>Inference/);
+  assert.match(cjkTagHtml, /data-attribution="unverified"[^>]*>Unverified/);
 });
 
 test("PlaybookCardView renders contested conflicts panel and superseded tombstone banner cleanly", () => {

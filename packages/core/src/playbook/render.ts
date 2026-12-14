@@ -16,6 +16,90 @@ function safeStringList(value: unknown): string[] {
     .filter(Boolean);
 }
 
+// Escapes raw HTML tag/comment/declaration openings outside inline code spans and fenced code blocks
+// so Markdown renderers display embedded markup literally instead of stripping or executing it.
+const RAW_HTML_OPEN_RE = /^<(?!(?:https?:\/\/))(?:\/?[A-Za-z]|!|\?)/i;
+const FENCED_CODE_LINE_RE = /^[ ]{0,3}(`{3,}|~{3,})/;
+
+function escapeRawHtmlOutsideInlineCode(text: string): string {
+  if (!text.includes("<")) return text;
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === "`") {
+      let tickCount = 0;
+      while (i + tickCount < text.length && text[i + tickCount] === "`") {
+        tickCount += 1;
+      }
+      const fence = "`".repeat(tickCount);
+      let closeIdx = -1;
+      let scan = i + tickCount;
+      while (scan < text.length) {
+        const idx = text.indexOf(fence, scan);
+        if (idx === -1) break;
+        const prevIsTick = idx > 0 && text[idx - 1] === "`";
+        const nextIsTick = idx + tickCount < text.length && text[idx + tickCount] === "`";
+        if (!prevIsTick && !nextIsTick) {
+          closeIdx = idx;
+          break;
+        }
+        scan = idx + 1;
+      }
+      if (closeIdx !== -1) {
+        out += text.slice(i, closeIdx + tickCount);
+        i = closeIdx + tickCount;
+        continue;
+      }
+      out += fence;
+      i += tickCount;
+      continue;
+    }
+    if (text[i] === "<" && RAW_HTML_OPEN_RE.test(text.slice(i))) {
+      out += "&lt;";
+      i += 1;
+      continue;
+    }
+    out += text[i];
+    i += 1;
+  }
+  return out;
+}
+
+function escapeRawHtmlInMultilineMarkdown(text: string): string {
+  if (!text.includes("<")) return text;
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  let activeFenceChar: "`" | "~" | null = null;
+  let activeFenceLen = 0;
+  const escaped = lines.map((line) => {
+    const fenceMatch = FENCED_CODE_LINE_RE.exec(line);
+    if (fenceMatch) {
+      const marker = fenceMatch[1]!;
+      const ch = marker[0] as "`" | "~";
+      if (activeFenceChar === null) {
+        activeFenceChar = ch;
+        activeFenceLen = marker.length;
+        return line;
+      }
+      if (
+        ch === activeFenceChar &&
+        marker.length >= activeFenceLen &&
+        line.slice(fenceMatch[0].length).trim() === ""
+      ) {
+        activeFenceChar = null;
+        activeFenceLen = 0;
+        return line;
+      }
+    }
+    if (activeFenceChar !== null) return line;
+    return escapeRawHtmlOutsideInlineCode(line);
+  });
+  return escaped.join("\n");
+}
+
+function safeInlineMarkdown(value: unknown): string {
+  return escapeRawHtmlOutsideInlineCode(safeInlineText(value));
+}
+
 /** Renders structured PlaybookContent into clean, deterministic Markdown for reading, export, and Coding Agents. */
 export function renderPlaybookMarkdown(
   title: string,
@@ -23,28 +107,29 @@ export function renderPlaybookMarkdown(
   content: PlaybookContent,
 ): string {
   const lines: string[] = [];
-  lines.push(`# ${safeInlineText(title)}`);
+  lines.push(`# ${safeInlineMarkdown(title)}`);
   lines.push("");
   if (safeText(summary)) {
-    lines.push(safeText(summary));
+    lines.push(escapeRawHtmlInMultilineMarkdown(safeText(summary)));
     lines.push("");
   }
 
   const secondaryPhases = safeStringList(content?.secondary_phases);
   const categories = safeStringList(content?.categories);
   const phaseBadge =
-    [safeInlineText(content?.primary_phase), ...secondaryPhases].filter(Boolean).join(" / ") ||
-    "Unclassified";
-  const categoriesBadge = categories.length > 0 ? categories.join(", ") : "None";
+    [safeInlineMarkdown(content?.primary_phase), ...secondaryPhases.map(safeInlineMarkdown)]
+      .filter(Boolean)
+      .join(" / ") || "Unclassified";
+  const categoriesBadge = categories.length > 0 ? categories.map(safeInlineMarkdown).join(", ") : "None";
   lines.push(
-    `> **Phase:** ${phaseBadge} | **Categories:** ${categoriesBadge} | **Status:** ${safeInlineText(content?.knowledge_status)} | **Evidence:** ${safeInlineText(content?.evidence_level)}`,
+    `> **Phase:** ${phaseBadge} | **Categories:** ${categoriesBadge} | **Status:** ${safeInlineMarkdown(content?.knowledge_status)} | **Evidence:** ${safeInlineMarkdown(content?.evidence_level)}`,
   );
   lines.push("");
 
   if (content?.superseded && typeof content.superseded === "object") {
-    const supAt = safeInlineText(content.superseded.at);
+    const supAt = safeInlineMarkdown(content.superseded.at);
     const supBy = safeInlineText(content.superseded.by);
-    const supReason = safeInlineText(content.superseded.reason);
+    const supReason = safeInlineMarkdown(content.superseded.reason);
     lines.push("## Superseded");
     lines.push("");
     lines.push(
@@ -59,7 +144,7 @@ export function renderPlaybookMarkdown(
     lines.push("## How it works");
     lines.push("");
     for (const item of mechanism) {
-      lines.push(`- ${safeInlineText(item)}`);
+      lines.push(`- ${safeInlineMarkdown(item)}`);
     }
     lines.push("");
   }
@@ -74,29 +159,29 @@ export function renderPlaybookMarkdown(
     if (execInputs.length > 0) {
       lines.push("### Required inputs");
       for (const inp of execInputs) {
-        lines.push(`- ${safeInlineText(inp)}`);
+        lines.push(`- ${safeInlineMarkdown(inp)}`);
       }
       lines.push("");
     }
     if (execSteps.length > 0) {
       lines.push("### Steps");
       execSteps.forEach((step, idx) => {
-        lines.push(`${idx + 1}. **${safeInlineText(step?.title)}**: ${safeInlineText(step?.detail)}`);
+        lines.push(`${idx + 1}. **${safeInlineMarkdown(step?.title)}**: ${safeInlineMarkdown(step?.detail)}`);
       });
       lines.push("");
     }
     if (execChecks.length > 0) {
       lines.push("### Verification checks");
       for (const chk of execChecks) {
-        lines.push(`- **${safeInlineText(chk?.what)}**`);
+        lines.push(`- **${safeInlineMarkdown(chk?.what)}**`);
         for (const how of safeStringList(chk?.how_to_check)) {
-          lines.push(`  - Check: ${safeInlineText(how)}`);
+          lines.push(`  - Check: ${safeInlineMarkdown(how)}`);
         }
         for (const pass of safeStringList(chk?.pass_criteria)) {
-          lines.push(`  - Pass criteria: ${safeInlineText(pass)}`);
+          lines.push(`  - Pass criteria: ${safeInlineMarkdown(pass)}`);
         }
         for (const failAction of safeStringList(chk?.on_fail)) {
-          lines.push(`  - On fail: ${safeInlineText(failAction)}`);
+          lines.push(`  - On fail: ${safeInlineMarkdown(failAction)}`);
         }
       }
       lines.push("");
@@ -112,21 +197,21 @@ export function renderPlaybookMarkdown(
     if (rcCost.length > 0) {
       lines.push("### Cost & effort");
       for (const item of rcCost) {
-        lines.push(`- ${safeInlineText(item)}`);
+        lines.push(`- ${safeInlineMarkdown(item)}`);
       }
       lines.push("");
     }
     if (rcPrereqs.length > 0) {
       lines.push("### Prerequisites & hidden tailwinds");
       for (const item of rcPrereqs) {
-        lines.push(`- ${safeInlineText(item)}`);
+        lines.push(`- ${safeInlineMarkdown(item)}`);
       }
       lines.push("");
     }
     if (rcPitfalls.length > 0) {
       lines.push("### Pitfalls & source bias");
       for (const item of rcPitfalls) {
-        lines.push(`- ${safeInlineText(item)}`);
+        lines.push(`- ${safeInlineMarkdown(item)}`);
       }
       lines.push("");
     }
@@ -141,21 +226,21 @@ export function renderPlaybookMarkdown(
     if (ftExp.length > 0) {
       lines.push("### Cheapest experiment");
       for (const item of ftExp) {
-        lines.push(`- ${safeInlineText(item)}`);
+        lines.push(`- ${safeInlineMarkdown(item)}`);
       }
       lines.push("");
     }
     if (ftPass.length > 0) {
       lines.push("### Pass signals");
       for (const item of ftPass) {
-        lines.push(`- ${safeInlineText(item)}`);
+        lines.push(`- ${safeInlineMarkdown(item)}`);
       }
       lines.push("");
     }
     if (ftKill.length > 0) {
       lines.push("### Kill criteria");
       for (const item of ftKill) {
-        lines.push(`- ${safeInlineText(item)}`);
+        lines.push(`- ${safeInlineMarkdown(item)}`);
       }
       lines.push("");
     }
@@ -166,12 +251,12 @@ export function renderPlaybookMarkdown(
     lines.push("## Claims checked");
     lines.push("");
     for (const claim of claimsChecked) {
-      lines.push(`- **${safeInlineText(claim?.statement)}** (${safeInlineText(claim?.verdict)})`);
+      lines.push(`- **${safeInlineMarkdown(claim?.statement)}** (${safeInlineMarkdown(claim?.verdict)})`);
       for (const ev of safeStringList(claim?.evidence_summary)) {
-        lines.push(`  - Evidence: ${safeInlineText(ev)}`);
+        lines.push(`  - Evidence: ${safeInlineMarkdown(ev)}`);
       }
       for (const ce of safeStringList(claim?.counter_evidence)) {
-        lines.push(`  - Counter-evidence: ${safeInlineText(ce)}`);
+        lines.push(`  - Counter-evidence: ${safeInlineMarkdown(ce)}`);
       }
     }
     lines.push("");
@@ -182,10 +267,10 @@ export function renderPlaybookMarkdown(
     lines.push("## Site verifications");
     lines.push("");
     for (const sv of siteVerifications) {
-      const dsList = safeStringList(sv?.data_sources);
-      const note = safeInlineText(sv?.note);
+      const dsList = safeStringList(sv?.data_sources).map(safeInlineMarkdown);
+      const note = safeInlineMarkdown(sv?.note);
       lines.push(
-        `- **${safeInlineText(sv?.host)}** (${safeInlineText(sv?.alignment)}, verified ${safeInlineText(sv?.verified_at)}, via ${dsList.join(", ")}): ${safeInlineText(sv?.observed_summary)}${note ? ` - ${note}` : ""}`,
+        `- **${safeInlineMarkdown(sv?.host)}** (${safeInlineMarkdown(sv?.alignment)}, verified ${safeInlineMarkdown(sv?.verified_at)}, via ${dsList.join(", ")}): ${safeInlineMarkdown(sv?.observed_summary)}${note ? ` - ${note}` : ""}`,
       );
     }
     lines.push("");
@@ -196,9 +281,9 @@ export function renderPlaybookMarkdown(
     lines.push("## Open conflicts");
     lines.push("");
     for (const c of conflicts) {
-      lines.push(`- **Side A:** ${safeInlineText(c?.side_a)}`);
-      lines.push(`  - **Side B:** ${safeInlineText(c?.side_b)}`);
-      lines.push(`  - **Open question:** ${safeInlineText(c?.open_question)}`);
+      lines.push(`- **Side A:** ${safeInlineMarkdown(c?.side_a)}`);
+      lines.push(`  - **Side B:** ${safeInlineMarkdown(c?.side_b)}`);
+      lines.push(`  - **Open question:** ${safeInlineMarkdown(c?.open_question)}`);
     }
     lines.push("");
   }
@@ -207,11 +292,11 @@ export function renderPlaybookMarkdown(
     lines.push("## Detection signals");
     lines.push("");
     lines.push(
-      `- **Observability:** ${safeInlineText(content.detection.observability)} - ${safeInlineText(content.detection.observability_reason)}`,
+      `- **Observability:** ${safeInlineMarkdown(content.detection.observability)} - ${safeInlineMarkdown(content.detection.observability_reason)}`,
     );
-    for (const sig of safeStringList(content.detection.signals)) lines.push(`- Signal: ${safeInlineText(sig)}`);
-    for (const fp of safeStringList(content.detection.false_positives)) lines.push(`- False positive: ${safeInlineText(fp)}`);
-    for (const fn of safeStringList(content.detection.false_negatives)) lines.push(`- False negative: ${safeInlineText(fn)}`);
+    for (const sig of safeStringList(content.detection.signals)) lines.push(`- Signal: ${safeInlineMarkdown(sig)}`);
+    for (const fp of safeStringList(content.detection.false_positives)) lines.push(`- False positive: ${safeInlineMarkdown(fp)}`);
+    for (const fn of safeStringList(content.detection.false_negatives)) lines.push(`- False negative: ${safeInlineMarkdown(fn)}`);
     lines.push("");
   }
 
@@ -220,21 +305,21 @@ export function renderPlaybookMarkdown(
     lines.push("## Sources");
     lines.push("");
     for (const src of sources) {
-      const pubAt = safeInlineText(src?.published_at);
-      const dateNote = safeInlineText(src?.date_note);
+      const pubAt = safeInlineMarkdown(src?.published_at);
+      const dateNote = safeInlineMarkdown(src?.date_note);
       const dateStr = pubAt || `undated (${dateNote || "no date"})`;
-      const urlText = safeInlineText(src?.url);
-      const locatorText = safeInlineText(src?.locator);
+      const urlText = safeInlineMarkdown(src?.url);
+      const locatorText = safeInlineMarkdown(src?.locator);
       const linkPart = urlText ? urlText : `locator: ${locatorText || "n/a"}`;
       lines.push(
-        `- **[${safeInlineText(src?.ref)}]** ${safeInlineText(src?.title)} - ${safeInlineText(src?.author)} (${safeInlineText(src?.publisher)}, ${safeInlineText(src?.evidence_level)}, published ${dateStr}, verified ${safeInlineText(src?.verified_at)}) | ${linkPart}`,
+        `- **[${safeInlineMarkdown(src?.ref)}]** ${safeInlineMarkdown(src?.title)} - ${safeInlineMarkdown(src?.author)} (${safeInlineMarkdown(src?.publisher)}, ${safeInlineMarkdown(src?.evidence_level)}, published ${dateStr}, verified ${safeInlineMarkdown(src?.verified_at)}) | ${linkPart}`,
       );
       if (src?.data_support && typeof src.data_support === "object") {
         lines.push(
-          `  - Data support (${safeInlineText(src.data_support.type)} / ${safeInlineText(src.data_support.origin)}): ${safeInlineText(src.data_support.summary)}`,
+          `  - Data support (${safeInlineMarkdown(src.data_support.type)} / ${safeInlineMarkdown(src.data_support.origin)}): ${safeInlineMarkdown(src.data_support.summary)}`,
         );
       }
-      const excerptText = safeInlineText(src?.excerpt);
+      const excerptText = safeInlineMarkdown(src?.excerpt);
       if (excerptText) {
         lines.push(`  - Excerpt: "${excerptText}"`);
       }
@@ -247,7 +332,7 @@ export function renderPlaybookMarkdown(
     lines.push("## Related playbooks");
     lines.push("");
     for (const rel of related) {
-      lines.push(`- \`${safeInlineText(rel?.id)}\`: ${safeInlineText(rel?.why)}`);
+      lines.push(`- \`${safeInlineText(rel?.id)}\`: ${safeInlineMarkdown(rel?.why)}`);
     }
     lines.push("");
   }
@@ -256,7 +341,7 @@ export function renderPlaybookMarkdown(
   if (notesText) {
     lines.push("## Notes");
     lines.push("");
-    lines.push(notesText);
+    lines.push(escapeRawHtmlInMultilineMarkdown(notesText));
     lines.push("");
   }
 

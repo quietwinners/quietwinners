@@ -39,12 +39,20 @@ import {
   WorkspaceSiteBadge,
 } from "./WorkspacePrimitives.js";
 
-const INLINE_TOKEN_RE =
-  /(\[R[1-9]\d*(?:(?:\s*,\s*R[1-9]\d*)+|\s+[^\]]{1,80})?\]|\[Inference\]|\[Unverified\]|\u3014\u63a8\u6f14\u3015|\u3014\u672a\u6838\u3015)/gi;
+const CJK_INFERENCE_PATTERN =
+  "(?:\\u63a8\\u65ad|\\u63a8\\u6f14|\\u63a8\\u6d4b|\\u63a8\\u7406)";
+const CJK_UNVERIFIED_PATTERN =
+  "(?:\\u672a\\u6838(?:\\u5b9e|\\u9a8c)?|\\u672a\\u9a8c\\u8bc1|\\u5f85(?:\\u6838\\u5b9e|\\u9a8c\\u8bc1))";
+const INFERENCE_ALTERNATION = `(?:\\[Inference\\]|\\[${CJK_INFERENCE_PATTERN}\\]|\\u3014${CJK_INFERENCE_PATTERN}\\u3015|\\u3010${CJK_INFERENCE_PATTERN}\\u3011|\\uff3b${CJK_INFERENCE_PATTERN}\\uff3d)`;
+const UNVERIFIED_ALTERNATION = `(?:\\[Unverified\\]|\\[${CJK_UNVERIFIED_PATTERN}\\]|\\u3014${CJK_UNVERIFIED_PATTERN}\\u3015|\\u3010${CJK_UNVERIFIED_PATTERN}\\u3011|\\uff3b${CJK_UNVERIFIED_PATTERN}\\uff3d)`;
+const INLINE_TOKEN_RE = new RegExp(
+  `(\\[R[1-9]\\d*(?:(?:\\s*,\\s*R[1-9]\\d*)+|\\s+[^\\]]{1,80})?\\]|${INFERENCE_ALTERNATION}|${UNVERIFIED_ALTERNATION})`,
+  "gi",
+);
 const SINGLE_REF_RE = /^\[(R[1-9]\d*)(?:\s+([^\]]{1,80}))?\]$/i;
 const MULTI_REF_RE = /^\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]$/i;
-const INFERENCE_TOKEN_RE = /^(?:\[Inference\]|\u3014\u63a8\u6f14\u3015)$/i;
-const UNVERIFIED_TOKEN_RE = /^(?:\[Unverified\]|\u3014\u672a\u6838\u3015)$/i;
+const INFERENCE_TOKEN_RE = new RegExp(`^${INFERENCE_ALTERNATION}$`, "i");
+const UNVERIFIED_TOKEN_RE = new RegExp(`^${UNVERIFIED_ALTERNATION}$`, "i");
 
 function asText(value: unknown): string {
   if (typeof value === "string") return value;

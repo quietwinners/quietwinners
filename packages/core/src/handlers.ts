@@ -2644,6 +2644,16 @@ async function handleSearchPlaybooks(
       ports.privatePlaybooks &&
       (ports.playbooks as unknown) === (ports.privatePlaybooks as unknown),
   );
+  let localCatalogSize = 0;
+  if (ports.playbooks && !sameLocalStore) {
+    if (typeof ports.playbooks.countLocalPlaybooks === "function") {
+      localCatalogSize = await ports.playbooks.countLocalPlaybooks({ includeSuperseded });
+    } else {
+      localCatalogSize = (
+        await ports.playbooks.searchLocalPlaybooks({ includeSuperseded, limit: 1000 })
+      ).length;
+    }
+  }
   let localItems =
     ports.playbooks && !sameLocalStore
       ? await ports.playbooks.searchLocalPlaybooks({
@@ -2694,6 +2704,7 @@ async function handleSearchPlaybooks(
     {
       as_of_month: null,
       source: "local",
+      catalog_size: localCatalogSize,
       playbooks: localItems.map((item) => ({
         playbook_id: item.playbookId,
         title: item.title,
