@@ -51,7 +51,7 @@
   --qw-cite: #7dd3fc;
   --qw-cite-ink: #7dd3fc;
   --qw-cite-soft: rgba(56, 189, 248, 0.15);
-  --qw-cite-strong: #0284c7;
+  --qw-cite-strong: #bae6fd;
   --qw-pending: #fbbf24;
   --qw-amber-dot: #fbbf24;
   --qw-pending-soft: rgba(251, 191, 36, 0.15);
@@ -2125,12 +2125,11 @@
 
 .qw-ui .qw-pb-cite-popover {
   position: absolute;
-  left: 50%;
+  left: -8px;
   bottom: calc(100% + 10px);
-  transform: translateX(-50%);
   z-index: 60;
   width: 320px;
-  max-width: min(320px, 80vw);
+  max-width: min(320px, calc(100vw - 32px));
   padding: 12px 14px;
   border-radius: 12px;
   background: var(--qw-surface, #ffffff);

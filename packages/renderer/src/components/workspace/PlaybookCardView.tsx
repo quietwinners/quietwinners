@@ -52,10 +52,10 @@ const INFERENCE_ALTERNATION = `(?:\\[Inference\\]|\\[${CJK_INFERENCE_PATTERN}\\]
 const UNVERIFIED_ALTERNATION = `(?:\\[Unverified\\]|\\[${CJK_UNVERIFIED_PATTERN}\\]|\\u3014${CJK_UNVERIFIED_PATTERN}\\u3015|\\u3010${CJK_UNVERIFIED_PATTERN}\\u3011|\\uff3b${CJK_UNVERIFIED_PATTERN}\\uff3d)`;
 const INLINE_TOKEN_RE = new RegExp(
   `(\\[R[1-9]\\d*(?:(?:\\s*,\\s*R[1-9]\\d*)+|\\s+[^\\]]{1,80})?\\]|${INFERENCE_ALTERNATION}|${UNVERIFIED_ALTERNATION})`,
-  "gi",
+  "g",
 );
-const SINGLE_REF_RE = /^\[(R[1-9]\d*)(?:\s+([^\]]{1,80}))?\]$/i;
-const MULTI_REF_RE = /^\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]$/i;
+const SINGLE_REF_RE = /^\[(R[1-9]\d*)(?:\s+([^\]]{1,80}))?\]$/;
+const MULTI_REF_RE = /^\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]$/;
 const INFERENCE_TOKEN_RE = new RegExp(`^${INFERENCE_ALTERNATION}$`, "i");
 const INFERENCE_SEARCH_RE = new RegExp(INFERENCE_ALTERNATION, "i");
 const UNVERIFIED_TOKEN_RE = new RegExp(`^${UNVERIFIED_ALTERNATION}$`, "i");
@@ -217,16 +217,22 @@ function PlaybookCitedText({
     const srcTitle = asTrimmedText(src.title) || refKey;
     const srcAuthor = asTrimmedText(src.author);
     const srcPublisher = asTrimmedText(src.publisher);
+    const srcUrl = sanitizeRendererHref(asTrimmedText(src.url) || null, true);
+    const srcLocator = !srcUrl ? asTrimmedText(src.locator) : "";
     const srcPublished = asTrimmedText(src.published_at);
+    const srcDateNote = !srcPublished ? asTrimmedText(src.date_note) : "";
     const srcOrigin = asTrimmedText(src.origin);
     const srcExcerpt = asTrimmedText(src.excerpt);
     const metaParts: string[] = [];
     if (srcAuthor) metaParts.push(srcAuthor);
     if (srcPublisher && srcPublisher !== srcAuthor) metaParts.push(srcPublisher);
+    if (srcLocator) metaParts.push(srcLocator);
     if (srcPublished) metaParts.push(formatters.formatDate(srcPublished));
+    else if (srcDateNote) metaParts.push(srcDateNote);
     if (srcOrigin) {
       metaParts.push(resolveEnumLabel(messages, t, "workspace.playbooks.dataOrigin", srcOrigin));
     }
+    const popoverDomId = `pb-pop-${uniqueKey.replace(/[^A-Za-z0-9_-]/g, "_")}`;
 
     return (
       <span
@@ -246,6 +252,7 @@ function PlaybookCitedText({
           className={joinClasses("qw-pb-cite-sup", isLit && "qw-pb-cite-sup--lit")}
           data-citation-ref={refKey}
           aria-label={t("workspace.playbooks.citationJump", { ref: refKey })}
+          aria-describedby={isPopoverOpen ? popoverDomId : undefined}
           onFocus={() => {
             onHoverRef(refKey);
             onHoverPopover(uniqueKey);
@@ -253,6 +260,12 @@ function PlaybookCitedText({
           onBlur={() => {
             onHoverRef(null);
             onHoverPopover(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              onHoverRef(null);
+              onHoverPopover(null);
+            }
           }}
           onClick={(event) => {
             event.preventDefault();
@@ -263,7 +276,7 @@ function PlaybookCitedText({
           {entry.num}
         </a>
         {isPopoverOpen ? (
-          <span className="qw-pb-cite-popover" role="tooltip">
+          <span id={popoverDomId} className="qw-pb-cite-popover" role="tooltip">
             <span className="qw-pb-cite-pop-title">{srcTitle}</span>
             {metaParts.length > 0 ? (
               <span className="qw-pb-cite-pop-meta">{metaParts.join(" · ")}</span>
@@ -714,7 +727,9 @@ export function PlaybookCardView({
 
   const selectedRef = citationJump?.ref ?? null;
   const activeSourceRef = hoveredRef ?? selectedRef;
-  const content: PlaybookContent | null = detail?.content ?? null;
+  const content: PlaybookContent | null = isPlainRecord(detail?.content)
+    ? (detail.content as PlaybookContent)
+    : null;
 
   const sourcesList = useMemo(() => {
     if (!content || !Array.isArray(content.sources)) return [] as PlaybookSource[];
@@ -1041,9 +1056,14 @@ export function PlaybookCardView({
   const hasTailoredFirstTest = Boolean(
     tailoredFirstTest && asTrimmedText(tailoredFirstTest.experiment),
   );
+  const tailoredProjectName = hasTailoredFirstTest
+    ? asTrimmedText(tailoredFirstTest!.projectName)
+    : "";
   const effectiveFirstTestMode: "generic" | "tailored" = !hasTailoredFirstTest
     ? "generic"
-    : firstTestMode ?? internalFirstTestMode;
+    : !hasGenericFirstTest
+      ? "tailored"
+      : firstTestMode ?? internalFirstTestMode;
   const setFirstTestModeSafe = (next: "generic" | "tailored") => {
     setInternalFirstTestMode(next);
     onFirstTestModeChange?.(next);
@@ -1130,7 +1150,17 @@ export function PlaybookCardView({
       genericFtKill,
       ...howToPrereqs,
       ...howToSteps.flatMap((s) => [asText(s.title), asText(s.detail)]),
+      ...howToExamples.flatMap((ex) =>
+        ex.kind === "compare" ? [asText((ex as { why?: unknown }).why)] : [],
+      ),
       ...howToChecks.flatMap((c) => [asText(c.what), asText(c.verify)]),
+      ...(hasTailoredFirstTest
+        ? [
+            asText(tailoredFirstTest!.experiment),
+            asText(tailoredFirstTest!.pass_signal),
+            asText(tailoredFirstTest!.kill_criteria),
+          ]
+        : []),
       ...conflictsList.flatMap((c) => [asText(c.side_a), asText(c.side_b), asText(c.open_question)]),
       ...myRunsList.map((r) => asText(r.summary)),
       notesText,
@@ -1150,7 +1180,10 @@ export function PlaybookCardView({
     genericFtKill,
     howToPrereqs,
     howToSteps,
+    howToExamples,
     howToChecks,
+    hasTailoredFirstTest,
+    tailoredFirstTest,
     conflictsList,
     myRunsList,
     notesText,
@@ -1197,7 +1230,7 @@ export function PlaybookCardView({
         relatedList.length > 0 ||
         notesText ||
         hasInferenceMarkers ||
-        historyList.length > 0),
+        (historyList.length > 0 && !onOpenRevisions)),
   );
 
   // Max 4 clean TOC items (zero numbers, zero boxes)
@@ -1340,7 +1373,7 @@ export function PlaybookCardView({
           {/* Quiet Breadcrumb & Version Line */}
           {(safeBackHref || primaryPhaseLabel || primaryCategoryLabel || versionMetaText) ? (
             <div className="qw-pb-top-line">
-              <nav className="qw-pb-crumb" aria-label="Breadcrumb">
+              <nav className="qw-pb-crumb" aria-label={t("workspace.playbooks.breadcrumbLabel")}>
                 {safeBackHref ? (
                   <RendererLink href={safeBackHref} className="qw-pb-back-link">
                     <ArrowLeft size={13} aria-hidden="true" />
@@ -1804,7 +1837,7 @@ export function PlaybookCardView({
                     <span className="qw-pb-first-test-label">
                       {t("workspace.playbooks.firstTest.heading")}
                     </span>
-                    {hasTailoredFirstTest ? (
+                    {hasTailoredFirstTest && hasGenericFirstTest ? (
                       <div
                         className="qw-pb-seg"
                         role="group"
@@ -1832,9 +1865,11 @@ export function PlaybookCardView({
                           data-first-test-tab="tailored"
                           onClick={() => setFirstTestModeSafe("tailored")}
                         >
-                          {t("workspace.playbooks.firstTest.tailoredTab", {
-                            project: tailoredFirstTest!.projectName,
-                          })}
+                          {tailoredProjectName
+                            ? t("workspace.playbooks.firstTest.tailoredTab", {
+                                project: tailoredProjectName,
+                              })
+                            : t("workspace.playbooks.firstTest.tailoredFallback")}
                         </button>
                       </div>
                     ) : null}
@@ -1958,7 +1993,7 @@ export function PlaybookCardView({
                       const bad = asTrimmedText((ex as { bad?: unknown }).bad);
                       const good = asTrimmedText((ex as { good?: unknown }).good);
                       const why = asTrimmedText((ex as { why?: unknown }).why);
-                      if (!bad && !good) return null;
+                      if (!bad && !good && !why) return null;
                       return (
                         <div key={`ex-${idx}`} className="qw-pb-artifact" data-example-kind="compare">
                           {label ? <div className="qw-pb-artifact-label">{label}</div> : null}
@@ -1980,8 +2015,27 @@ export function PlaybookCardView({
                                   <p className="qw-pb-compare-text qw-pb-compare-text--good">
                                     {good}
                                   </p>
-                                  {why ? <p className="qw-pb-compare-why">{why}</p> : null}
+                                  {why ? (
+                                    <p className="qw-pb-compare-why">
+                                      <PlaybookCitedText
+                                        text={why}
+                                        scopeKey={`ex-why-${idx}`}
+                                        {...citedProps}
+                                      />
+                                    </p>
+                                  ) : null}
                                 </div>
+                              </div>
+                            ) : why ? (
+                              <div className="qw-pb-compare-row">
+                                <span className="qw-pb-compare-tag qw-pb-compare-tag--good" />
+                                <p className="qw-pb-compare-why">
+                                  <PlaybookCitedText
+                                    text={why}
+                                    scopeKey={`ex-why-${idx}`}
+                                    {...citedProps}
+                                  />
+                                </p>
                               </div>
                             ) : null}
                           </div>
@@ -2071,10 +2125,12 @@ export function PlaybookCardView({
                     const author = asTrimmedText(src.author);
                     const publisher = asTrimmedText(src.publisher);
                     const publishedAt = asTrimmedText(src.published_at);
+                    const dateNote = !publishedAt ? asTrimmedText(src.date_note) : "";
                     const origin = asTrimmedText(src.origin);
                     const excerpt = asTrimmedText(src.excerpt);
                     const note = asTrimmedText(src.note);
                     const safeUrl = sanitizeRendererHref(asTrimmedText(src.url) || null, true);
+                    const locator = !safeUrl ? asTrimmedText(src.locator) : "";
                     const isLit = activeSourceRef === refKey;
                     const hasQuote = Boolean(excerpt || note);
                     const isExpanded = expandedSourceRefs.has(refKey);
@@ -2082,7 +2138,9 @@ export function PlaybookCardView({
                     const metaBits: string[] = [];
                     if (author) metaBits.push(author);
                     if (publisher && publisher !== author) metaBits.push(publisher);
+                    if (locator) metaBits.push(locator);
                     if (publishedAt) metaBits.push(formatters.formatDate(publishedAt));
+                    else if (dateNote) metaBits.push(dateNote);
                     if (origin) {
                       metaBits.push(
                         resolveEnumLabel(messages, t, "workspace.playbooks.dataOrigin", origin),
@@ -2246,9 +2304,9 @@ export function PlaybookCardView({
           ) : null}
         </article>
 
-        {/* ── Right 256px Sticky Quiet Rail (Action & Project Fit — ZERO DB Properties Panel) ── */}
+        {/* Right 256px Sticky Quiet Rail (Action & Project Fit - ZERO DB Properties Panel) */}
         {showAside ? (
-          <aside className="qw-pb-rail" aria-label={t("workspace.playbooks.tocHeading")}>
+          <aside className="qw-pb-rail" aria-label={t("workspace.playbooks.railLabel")}>
             {projectFitSlot ? (
               <div className="qw-pb-rail-section" data-slot="project-fit">
                 {projectFitSlot}

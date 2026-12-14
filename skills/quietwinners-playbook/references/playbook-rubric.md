@@ -106,7 +106,7 @@ Tie-breaks: SEO calculator capturing signups -> `acquisition` + `["activation_re
 |---|---|---|---|
 | **Safety & types** | `SECRET_DETECTED` & `DANGLING_REFERENCE` errors; valid enums & http(s) URLs. | Same + `contested` -> `conflicts`, `superseded` -> `superseded`. | Same (strictest). |
 | **Classification** | `primary_phase` (`null` ok) & `categories` (`[]` ok, max 2) optional. | Non-null `primary_phase` + 1–2 `categories`. | Non-null `primary_phase` + 1–2 `categories`. |
-| **Kind & body** | Default `tactic`; >= 1 body item (`thesis`/`why_it_works`/`notes`/`how_to.steps`/`first_test.experiment`/`claim_verdict`). | `tactic`: `thesis`, `at_a_glance` (4 fields), `why_it_works`, `watch_outs`, `first_test` (3 strings), `how_to.steps`. `claim_check`: `thesis`, `why_it_works`, `claim_verdict`. | Same full active completeness. |
+| **Kind & body** | Default `tactic`; >= 1 body item (`thesis`/`why_it_works`/`watch_outs`/`notes`/`how_to.steps`/`first_test.experiment`/`claim_verdict`). | `tactic`: `thesis`, `at_a_glance` (4 fields), `why_it_works`, `watch_outs`, `first_test` (`experiment` + `kill_criteria`; `pass_signal` recommended), `how_to.steps`. `claim_check`: `thesis`, `claim_verdict` (`why_it_works` recommended). | Same full active completeness. |
 | **`sources[]`** | Optional (`[]` ok). `first_party_internal`/`synthesis` auto-fill defaults. | Empty -> `NO_SOURCES` warning. Same auto-fill. | >= 1 complete source; no auto-fill. |
 | **`[R#]` & `history`** | Zero dangling; no `ORPHAN_SOURCE`; `history` auto-fills `NEW`. | Zero dangling; `ORPHAN_SOURCE` warning; auto-fill `NEW`. | Dangling & orphan both errors; `history` >= 1. |
 
@@ -156,8 +156,8 @@ Write as a sharp, candid founder briefing a peer — never a compliance report o
       "subject": "example-calc.com",
       "host": "example-calc.com",
       "outcome": "positive",
-      "metric": "+34% organic signups [Unverified]",
-      "takeaway": "Standalone browser calculator pages drove higher signup intent than static blog guides [R1]."
+      "metric": "+34% organic signups",
+      "takeaway": "Standalone browser calculator pages drove higher reported signup intent than static blog guides [R1] [Unverified]."
     }
   ],
   "watch_outs": [
@@ -167,19 +167,19 @@ Write as a sharp, candid founder briefing a peer — never a compliance report o
     },
     {
       "title": "Thin template swaps trigger index bloat",
-      "detail": "Only build routes where the input fields, defaults, or output logic genuinely differ [Inference]."
+      "detail": "Only build routes where the input fields, defaults, or output logic genuinely differ [R1]."
     }
   ],
   "first_test": {
-    "experiment": "Ship 3 dedicated micro-tool routes for 30 days with a single contextual CTA below the result [Inference].",
+    "experiment": "Ship 3 dedicated micro-tool routes for 30 days with a single contextual CTA below the result [R1].",
     "pass_signal": "At least 2% of tool completions click the product CTA [Inference].",
     "kill_criteria": "Stop expanding templates if CTA click rate stays below 0.5% after 30 days or fewer than 2 of 3 pages index [Inference]."
   },
   "how_to": {
-    "prerequisites": "10 long-tail utility queries with clear inputs and client-side execution [Inference].",
+    "prerequisites": "10 long-tail utility queries with clear inputs and client-side execution [R1].",
     "steps": [
       { "title": "Ship one focused tool per query", "detail": "Embed `<div data-calc></div>` above the fold with working defaults and zero login wall [R1]." },
-      { "title": "Place the product CTA on the result state", "detail": "Offer one next step directly beneath the computed output rather than interrupting before first use [Inference]." }
+      { "title": "Place the product CTA on the result state", "detail": "Offer one next step directly beneath the computed output rather than interrupting before first use [R1]." }
     ],
     "examples": [
       {

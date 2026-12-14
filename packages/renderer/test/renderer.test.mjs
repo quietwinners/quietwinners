@@ -1710,4 +1710,122 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
   assert.match(partialHtml, /partial\.example/);
   assert.match(partialHtml, /Partial claim entry/);
   assert.match(partialHtml, /Manual edit without date or action/);
+
+  // 3. Edge-case guards: tailored-only first test hides toggle, private draft with onOpenRevisions omits empty Sources,
+  //    offline source shows locator/date_note, compare.why parses [R1], and lowercase [r1] is not a citation link.
+  const edgeHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        onOpenRevisions: () => {},
+        tailoredFirstTest: {
+          projectName: "   ",
+          experiment: "Run a tailored 7-day smoke test [Inference].",
+        },
+        playbook: {
+          id: "pb_edge",
+          slug: "pb-edge",
+          title: "Edge Guard Check",
+          summary: "Summary",
+          source: "local",
+        },
+        detail: {
+          content: {
+            entry_kind: "tactic",
+            knowledge_status: "draft",
+            evidence_level: "L3",
+            primary_phase: "acquisition",
+            secondary_phases: [],
+            categories: ["content_social"],
+            thesis: "Check lowercase [r1] stays plain text.",
+            why_it_works: ["Internal run note [R1]."],
+            watch_outs: [],
+            first_test: { experiment: "", pass_signal: "", kill_criteria: "" },
+            how_to: {
+              steps: [],
+              examples: [
+                {
+                  kind: "compare",
+                  label: "Headline",
+                  bad: "Old",
+                  good: "New",
+                  why: "Backed by internal test [R1].",
+                },
+              ],
+            },
+            sources: [
+              {
+                ref: "R1",
+                title: "Internal Run Log",
+                author: "Owner",
+                publisher: "Internal",
+                url: null,
+                locator: "Project Alpha Q4 log",
+                evidence_level: "L3",
+                origin: "first_party_internal",
+                published_at: null,
+                date_note: "Dec 2026 sprint",
+                verified_at: "2026-12-10",
+              },
+            ],
+            conflicts: [],
+            related: [],
+            history: [{ at: "2026-12-10", action: "NEW", summary: "Draft capture." }],
+          },
+        },
+      }),
+    ),
+  );
+  assert.equal(edgeHtml.includes('data-first-test-tab="generic"'), false, "hide toggle when generic first_test is empty");
+  assert.match(edgeHtml, /data-first-test-mode="tailored"[\s\S]*Run a tailored 7-day smoke test/);
+  assert.match(edgeHtml, /Project Alpha Q4 log/);
+  assert.match(edgeHtml, /Dec 2026 sprint/);
+  assert.match(edgeHtml, /qw-pb-compare-why[\s\S]*href="#pb-src-R1"/);
+  assert.match(edgeHtml, /Check lowercase \[r1\] stays plain text/);
+  assert.match(edgeHtml, /Show \[Inference\] markers in text/);
+
+  const draftNoSourcesHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        onOpenRevisions: () => {},
+        playbook: {
+          id: "pb_draft_empty_src",
+          slug: "pb-draft-empty-src",
+          title: "Quick Inbox Draft",
+          summary: "Draft note without sources.",
+          source: "local",
+        },
+        detail: {
+          content: {
+            entry_kind: "tactic",
+            knowledge_status: "draft",
+            evidence_level: "L5",
+            primary_phase: null,
+            secondary_phases: [],
+            categories: [],
+            thesis: "Quick capture note.",
+            why_it_works: ["Quick capture note."],
+            watch_outs: [],
+            first_test: { experiment: "", pass_signal: "", kill_criteria: "" },
+            how_to: { steps: [] },
+            sources: [],
+            conflicts: [],
+            related: [],
+            history: [{ at: "2026-12-10", action: "NEW", summary: "Quick capture." }],
+          },
+        },
+      }),
+    ),
+  );
+  assert.equal(
+    draftNoSourcesHtml.includes('data-section-kind="sources"'),
+    false,
+    "omit empty Sources section when onOpenRevisions handles history",
+  );
+  assert.equal(draftNoSourcesHtml.includes('href="#pb-sec-sources"'), false);
 });

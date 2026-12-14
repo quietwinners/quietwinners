@@ -1,6 +1,9 @@
 // Unit tests for @quietwinners/core/playbook: vocab, validator, patches, YAML round-trip, and audit.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   PLAYBOOK_CATEGORIES,
@@ -1543,5 +1546,114 @@ describe("@quietwinners/core/playbook engine", () => {
       todayIso: "2026-12-14",
     });
     assert.equal(emptiedValidation.ok, false);
+  });
+
+  test("escapes raw HTML in snippet examples with dynamic fences, enforces strict types on conflicts/superseded/related/examples, and validates rubric JSON with zero warnings", () => {
+    // 1. Dynamic backtick fence prevents fence-break HTML injection in code snippets,
+    //    and prose snippets escape unclosed-fence HTML cleanly.
+    const htmlAttackMd = renderPlaybookMarkdown(
+      "Snippet Escape Check",
+      "Verify snippet escaping.",
+      validActiveContent({
+        how_to: {
+          steps: [{ title: "Step 1", detail: "Detail [R1]." }],
+          examples: [
+            {
+              kind: "snippet",
+              label: "Code break attempt",
+              style: "code",
+              text: "ok\n```\n<script>alert(1)</script>\n```",
+            },
+            {
+              kind: "snippet",
+              label: "Prose fence attempt",
+              style: "prose",
+              text: "```\n<img src=x onerror=alert(1)>",
+            },
+          ],
+        },
+      }),
+    );
+    assert.match(htmlAttackMd, /````\nok\n```\n<script>alert\(1\)<\/script>\n```\n````/);
+    assert.equal(htmlAttackMd.includes("<img src=x"), false, "prose snippet must escape raw HTML");
+    assert.match(htmlAttackMd, /&lt;img src=x onerror=alert\(1\)>/);
+
+    // 2. Wrong-type conflicts, superseded, related emit INVALID_TYPE; patch rejects bad set_superseded/set_notes.
+    const badMeta = validatePlaybookContent(
+      validActiveContent({
+        conflicts: "bad",
+        superseded: "bad",
+        related: "bad",
+      }),
+      { title: "Bad Types", scope: "private", todayIso: "2026-12-14" },
+    );
+    assert.equal(badMeta.ok, false);
+    assert.ok(badMeta.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.conflicts"));
+    assert.ok(badMeta.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.superseded"));
+    assert.ok(badMeta.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "content.related"));
+
+    const badPatch = applyPlaybookEvolutionPatch(
+      validActiveContent(),
+      { set_superseded: "bad", set_notes: 123 },
+      { action: "REFINE", changeReason: "Type check", todayIso: "2026-12-14T00:00:00Z" },
+    );
+    assert.equal(badPatch.ok, false);
+    assert.ok(badPatch.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_superseded"));
+    assert.ok(badPatch.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_notes"));
+
+    // 3. Cross-variant null fields on how_to.examples are allowed while non-null cross-fields are rejected.
+    const nullCrossOk = validatePlaybookContent(
+      validActiveContent({
+        how_to: {
+          steps: [{ title: "Step 1", detail: "Detail [R1]." }],
+          examples: [
+            { kind: "compare", label: "Cmp", bad: "Old", good: "New", text: null, style: null },
+            { kind: "snippet", label: "Snip", text: "Hello", style: "prose", bad: null, good: null, why: null },
+          ],
+        },
+      }),
+      { title: "Null Cross Fields", scope: "private", todayIso: "2026-12-14" },
+    );
+    assert.equal(nullCrossOk.ok, true);
+
+    const badCross = validatePlaybookContent(
+      validActiveContent({
+        how_to: {
+          steps: [{ title: "Step 1", detail: "Detail [R1]." }],
+          examples: [
+            { kind: "compare", label: "Cmp", bad: "Old", good: "New", style: "code" },
+            { kind: "snippet", label: "Snip", text: "Hello", why: "Disallowed on snippet" },
+          ],
+        },
+      }),
+      { title: "Non-Null Cross Fields", scope: "private", todayIso: "2026-12-14" },
+    );
+    assert.equal(badCross.ok, false);
+    assert.ok(badCross.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "content.how_to.examples[0].style"));
+    assert.ok(badCross.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "content.how_to.examples[1]"));
+
+    // 4. Minimal valid JSON example in skills/quietwinners-playbook/references/playbook-rubric.md validates with 0 errors and 0 warnings.
+    const rubricPath = join(
+      dirname(fileURLToPath(import.meta.url)),
+      "..",
+      "..",
+      "..",
+      "skills",
+      "quietwinners-playbook",
+      "references",
+      "playbook-rubric.md",
+    );
+    const rubricMd = readFileSync(rubricPath, "utf8");
+    const jsonMatch = /```json\n([\s\S]*?)\n```/.exec(rubricMd);
+    assert.ok(jsonMatch?.[1], "Expected minimal valid JSON example in playbook-rubric.md");
+    const rubricExample = JSON.parse(jsonMatch[1]);
+    const rubricCheck = validatePlaybookContent(rubricExample, {
+      title: "Rubric Minimal Example",
+      scope: "private",
+      todayIso: "2026-12-14",
+    });
+    assert.equal(rubricCheck.ok, true, JSON.stringify(rubricCheck.issues));
+    assert.deepEqual(rubricCheck.issues, [], "Rubric JSON example must produce zero errors/warnings");
+    assert.deepEqual(rubricCheck.quality_report.warnings, [], "Rubric JSON example must produce zero quality warnings");
   });
 });

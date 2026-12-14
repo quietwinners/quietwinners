@@ -250,6 +250,21 @@ export function applyPlaybookEvolutionPatch(
   }
 
   const next = cloneContent(existing);
+  // Defensively ensure required nested containers exist on unnormalized inputs (e.g. remote fork + patch).
+  if (!Array.isArray(next.why_it_works)) next.why_it_works = [];
+  if (!Array.isArray(next.watch_outs)) next.watch_outs = [];
+  if (!Array.isArray(next.sources)) next.sources = [];
+  if (!Array.isArray(next.conflicts)) next.conflicts = [];
+  if (!Array.isArray(next.related)) next.related = [];
+  if (!Array.isArray(next.history)) next.history = [];
+  if (!isPlainObject(next.first_test)) {
+    next.first_test = { experiment: "", pass_signal: "", kill_criteria: "" };
+  }
+  if (!isPlainObject(next.how_to)) {
+    next.how_to = { steps: [] };
+  } else if (!Array.isArray(next.how_to.steps)) {
+    next.how_to.steps = [];
+  }
 
   // Merge sources while rejecting duplicate ref collisions (sources are strictly append-only).
   const appendSources = checkObjectArrayField<PlaybookContent["sources"][number]>(
@@ -508,12 +523,30 @@ export function applyPlaybookEvolutionPatch(
   if (patch.set_superseded === null) {
     delete next.superseded;
   } else if (patch.set_superseded !== undefined) {
-    next.superseded = cloneValue(patch.set_superseded);
+    if (!isPlainObject(patch.set_superseded)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "patch.set_superseded",
+        message: "patch.set_superseded must be an object or null.",
+      });
+    } else {
+      next.superseded = cloneValue(patch.set_superseded);
+    }
   }
   if (patch.set_notes === null) {
     delete next.notes;
   } else if (patch.set_notes !== undefined) {
-    next.notes = patch.set_notes;
+    if (typeof patch.set_notes !== "string") {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "patch.set_notes",
+        message: "patch.set_notes must be a string or null.",
+      });
+    } else {
+      next.notes = patch.set_notes;
+    }
   }
 
   const dayIso = options.todayIso.slice(0, 10);

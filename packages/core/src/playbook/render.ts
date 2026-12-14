@@ -94,6 +94,12 @@ function escapeRawHtmlOutsideInlineCode(text: string): string {
   return out;
 }
 
+function dynamicBacktickFence(body: string): string {
+  const runs = body.match(/`+/g);
+  const longest = runs ? Math.max(...runs.map((r) => r.length)) : 0;
+  return "`".repeat(Math.max(3, longest + 1));
+}
+
 function escapeRawHtmlInMultilineMarkdown(text: string): string {
   if (!text.includes("<")) return text;
   const lines = text.replace(/\r\n/g, "\n").split("\n");
@@ -296,13 +302,15 @@ export function renderPlaybookMarkdown(
         } else if (ex?.kind === "snippet") {
           lines.push(`- **${safeInlineMarkdown(ex.label)}**`);
           if (ex.style === "code") {
+            const codeBody = safeText(ex.text).replace(/\r\n/g, "\n");
+            const fence = dynamicBacktickFence(codeBody);
             lines.push("");
-            lines.push("```");
-            lines.push(safeText(ex.text));
-            lines.push("```");
+            lines.push(fence);
+            lines.push(codeBody);
+            lines.push(fence);
             lines.push("");
           } else {
-            lines.push(`  - ${escapeRawHtmlInMultilineMarkdown(safeText(ex.text)).replace(/\n+/g, " ")}`);
+            lines.push(`  - ${safeInlineMarkdown(ex.text)}`);
           }
         }
       }

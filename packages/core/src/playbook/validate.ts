@@ -868,6 +868,14 @@ export function validatePlaybookContent(
             message: 'Compare examples must not include "text" (use "bad" and "good").',
           });
         }
+        if (ex.style !== undefined && ex.style !== null) {
+          issues.push({
+            severity: "error",
+            code: "INVALID_FIELD",
+            path: `${p}.style`,
+            message: 'Compare examples must not include "style" (only snippet examples use "style").',
+          });
+        }
         if (label) {
           examples.push({ kind: "compare", label, bad, good, ...(why ? { why } : {}) });
         }
@@ -891,12 +899,16 @@ export function validatePlaybookContent(
             message: 'Snippet example style must be "prose" or "code".',
           });
         }
-        if (ex.bad !== undefined || ex.good !== undefined) {
+        if (
+          (ex.bad !== undefined && ex.bad !== null) ||
+          (ex.good !== undefined && ex.good !== null) ||
+          (ex.why !== undefined && ex.why !== null)
+        ) {
           issues.push({
             severity: "error",
             code: "INVALID_FIELD",
             path: p,
-            message: 'Snippet examples must not include "bad" or "good" (use "text").',
+            message: 'Snippet examples must not include "bad", "good", or "why" (use "text").',
           });
         }
         if (label) {
@@ -1277,7 +1289,18 @@ export function validatePlaybookContent(
   }
 
   const conflicts: PlaybookConflict[] = [];
-  if (Array.isArray(rawContent.conflicts)) {
+  if (
+    rawContent.conflicts !== undefined &&
+    rawContent.conflicts !== null &&
+    !Array.isArray(rawContent.conflicts)
+  ) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.conflicts",
+      message: "content.conflicts must be an array of conflict objects.",
+    });
+  } else if (Array.isArray(rawContent.conflicts)) {
     rawContent.conflicts.forEach((c, idx) => {
       const p = `content.conflicts[${idx}]`;
       if (!isPlainObject(c)) {
@@ -1301,7 +1324,18 @@ export function validatePlaybookContent(
   }
 
   let superseded: PlaybookContent["superseded"];
-  if (isPlainObject(rawContent.superseded)) {
+  if (
+    rawContent.superseded !== undefined &&
+    rawContent.superseded !== null &&
+    !isPlainObject(rawContent.superseded)
+  ) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.superseded",
+      message: "content.superseded must be an object.",
+    });
+  } else if (isPlainObject(rawContent.superseded)) {
     const at = typeof rawContent.superseded.at === "string" ? rawContent.superseded.at.trim() : "";
     const reason = typeof rawContent.superseded.reason === "string" ? rawContent.superseded.reason.trim() : "";
     const by =
@@ -1318,7 +1352,18 @@ export function validatePlaybookContent(
   }
 
   const related: PlaybookRelatedLink[] = [];
-  if (Array.isArray(rawContent.related)) {
+  if (
+    rawContent.related !== undefined &&
+    rawContent.related !== null &&
+    !Array.isArray(rawContent.related)
+  ) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.related",
+      message: "content.related must be an array of related playbook links.",
+    });
+  } else if (Array.isArray(rawContent.related)) {
     rawContent.related.forEach((r, idx) => {
       const p = `content.related[${idx}]`;
       if (!isPlainObject(r)) {
