@@ -1,8 +1,7 @@
 // Pure presentational PlaybookCardView scoped under .qw-ui.
-// Supports list/grid overview and a three-column reading layout aligned with report pages:
-// sticky left navigation rail (back link, identity, scroll-spy TOC, actions),
-// centered editorial reading column with inline sky-blue citation pills,
-// and block-aligned right-margin citation cards (>=1280px) powered by the shared CiteScope engine.
+// Supports list/grid overview and a compact single-column editorial reading layout
+// designed for both side-peek drawers and standalone pages, with inline sky-blue
+// citation pills (opening floating source popovers on click) and a bottom source ledger.
 
 import type {
   PlaybookAtAGlance,
@@ -38,9 +37,6 @@ import {
   type MarginSourceEntry,
   MarginSourceIcon,
   SharedCitePill,
-  SharedMarginBlock,
-  SharedMarginNotes,
-  useMarginPiles,
 } from "../MarginCitations.js";
 import {
   EvidenceChipList,
@@ -178,44 +174,9 @@ function hostFromUrl(rawUrl: string | null): string | null {
   }
 }
 
-function extractMarginEntries(
-  texts: readonly string[],
-  sourceEntryMap: ReadonlyMap<string, MarginSourceEntry>,
-): MarginSourceEntry[] {
-  if (sourceEntryMap.size === 0) return [];
-  const seen = new Set<number>();
-  const out: MarginSourceEntry[] = [];
-  const pushRef = (refKey: string) => {
-    const entry = sourceEntryMap.get(refKey);
-    if (!entry || seen.has(entry.no)) return;
-    seen.add(entry.no);
-    out.push(entry);
-  };
-  for (const raw of texts) {
-    const safeText = asText(raw);
-    if (!safeText) continue;
-    const parts = safeText.split(INLINE_TOKEN_RE);
-    for (const part of parts) {
-      if (!part) continue;
-      const multiMatch = MULTI_REF_RE.exec(part);
-      if (multiMatch?.[1]) {
-        for (const r of multiMatch[1].split(",")) {
-          pushRef(r.trim().toUpperCase());
-        }
-        continue;
-      }
-      const singleMatch = SINGLE_REF_RE.exec(part);
-      if (singleMatch?.[1]) {
-        pushRef(singleMatch[1].toUpperCase());
-      }
-    }
-  }
-  return out;
-}
-
 /**
  * Pure React inline citation and attribution renderer for editorial PlaybookContent prose.
- * Emits shared sky-blue circular `.qw-cite-pill` pills linked to CiteScope and right-margin cards,
+ * Emits shared sky-blue circular `.qw-cite-pill` pills linked to CiteScope and floating popovers,
  * silently strips internal [Inference] audit tokens from reader view, and preserves subtle
  * [Unverified] cues.
  */
@@ -321,7 +282,24 @@ function PlaybookCitedText({
   );
 }
 
-function PlaybookMarginParagraph({
+function PlaybookCitedBlock({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  const block = useId();
+  return (
+    <BlockContext.Provider value={block}>
+      <div className={className} data-block={block}>
+        {children}
+      </div>
+    </BlockContext.Provider>
+  );
+}
+
+function PlaybookCitedParagraph({
   text,
   className,
   scopeKey,
@@ -339,58 +317,36 @@ function PlaybookMarginParagraph({
   children?: ReactNode;
 }) {
   const block = useId();
-  const entries = useMemo(
-    () => (text ? extractMarginEntries([text], sourceEntryMap) : []),
-    [text, sourceEntryMap],
-  );
-  if (!entries.length) {
-    return (
-      <p className={className} data-subsection={dataSubsection}>
-        {prefix}
-        {children ?? (text ? <PlaybookCitedText text={text} scopeKey={scopeKey} sourceEntryMap={sourceEntryMap} /> : null)}
-      </p>
-    );
-  }
   return (
     <BlockContext.Provider value={block}>
       <p className={className} data-block={block} data-subsection={dataSubsection}>
-        <SharedMarginNotes entries={entries} block={block} />
         {prefix}
-        {children ?? (text ? <PlaybookCitedText text={text} scopeKey={scopeKey} sourceEntryMap={sourceEntryMap} /> : null)}
+        {children ??
+          (text ? (
+            <PlaybookCitedText
+              text={text}
+              scopeKey={scopeKey}
+              sourceEntryMap={sourceEntryMap}
+            />
+          ) : null)}
       </p>
     </BlockContext.Provider>
   );
 }
 
-function PlaybookMarginListItem({
-  texts,
+function PlaybookCitedListItem({
   className,
   dataAttrs,
-  sourceEntryMap,
   children,
 }: {
-  texts: readonly string[];
   className?: string;
   dataAttrs?: Record<string, string | undefined>;
-  sourceEntryMap: ReadonlyMap<string, MarginSourceEntry>;
   children: ReactNode;
 }) {
   const block = useId();
-  const entries = useMemo(
-    () => extractMarginEntries(texts, sourceEntryMap),
-    [texts, sourceEntryMap],
-  );
-  if (!entries.length) {
-    return (
-      <li className={className} {...dataAttrs}>
-        {children}
-      </li>
-    );
-  }
   return (
     <BlockContext.Provider value={block}>
       <li className={className} data-block={block} {...dataAttrs}>
-        <SharedMarginNotes entries={entries} block={block} />
         {children}
       </li>
     </BlockContext.Provider>
@@ -720,47 +676,6 @@ function PlaybookSnippetBlock({
   );
 }
 
-function PlaybookMarginRegion({
-  className,
-  children,
-}: {
-  className?: string;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useMarginPiles(ref);
-  return (
-    <div ref={ref} className={joinClasses("qw-sec-main", className)}>
-      {children}
-    </div>
-  );
-}
-
-function PlaybookMarginSection({
-  id,
-  className,
-  dataSectionKind,
-  children,
-}: {
-  id: string;
-  className?: string;
-  dataSectionKind: string;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLElement>(null);
-  useMarginPiles(ref);
-  return (
-    <section
-      ref={ref}
-      id={id}
-      className={joinClasses("qw-sec-main", className)}
-      data-section-kind={dataSectionKind}
-    >
-      {children}
-    </section>
-  );
-}
-
 function PlaybookSourceLedger({
   sourcesList,
   sourceEntryMap,
@@ -853,6 +768,7 @@ function PlaybookDetailBody({
   backLabel,
   railTopSlot,
   hideTopLine,
+  headingLevel = 1,
   relatedHref,
   siteHref,
   onInspect,
@@ -876,13 +792,14 @@ function PlaybookDetailBody({
   statsScale: "ratio" | "percent";
   formatters: ReturnType<typeof useMergedWorkspaceFormatters>;
 }) {
-  const { t, messages, ScrollContainer } = useRendererContext();
+  const { t, messages } = useRendererContext();
   const [hoveredEvidenceRef, setHoveredEvidenceRef] = useState<string | null>(null);
   const [expandedSourceRefs, setExpandedSourceRefs] = useState<ReadonlySet<string>>(() => new Set());
   const [internalFirstTestMode, setInternalFirstTestMode] = useState<"generic" | "tailored">(
     "tailored",
   );
   const [inlineHistoryOpen, setInlineHistoryOpen] = useState(false);
+  const inlineHistoryRef = useRef<HTMLDetailsElement>(null);
   const notesBlockId = useId();
   const currentPlaybookId = playbook.id;
 
@@ -1093,53 +1010,6 @@ function PlaybookDetailBody({
     versionMetaText && (onOpenRevisions || historyList.length > 0),
   );
 
-  // Determine whether any prose block in the reading body actually cites a resolved source.
-  // When false, collapse cleanly to a 2-column layout (left rail + centered prose) with no empty right margin.
-  const hasMarginSources = useMemo(() => {
-    if (!content || sourceEntryMap.size === 0) return false;
-    const chunks: string[] = [
-      thesisText,
-      ...(resolvedKnowledgeStatus === "superseded" ? [supersededReason] : []),
-      ...myRunsList.map((r) => asText(r.summary)),
-      claimText,
-      claimReasoning,
-      ...whyParagraphs,
-      ...proofList.map((p) => asText(p.takeaway)),
-      ...watchOutsList.flatMap((w) => [asText(w.title), asText(w.detail)]),
-      ...conflictsList.flatMap((c) => [asText(c.side_a), asText(c.side_b), asText(c.open_question)]),
-      activeFtExperiment,
-      activeFtPass,
-      activeFtKill,
-      ...howToPrereqs,
-      ...howToSteps.flatMap((s) => [asText(s.title), asText(s.detail)]),
-      ...howToExamples.flatMap((ex) =>
-        ex.kind === "compare" ? [asText((ex as { why?: unknown }).why)] : [],
-      ),
-      ...howToChecks.flatMap((c) => [asText(c.what), asText(c.verify)]),
-    ];
-    return extractMarginEntries(chunks, sourceEntryMap).length > 0;
-  }, [
-    content,
-    sourceEntryMap,
-    thesisText,
-    resolvedKnowledgeStatus,
-    supersededReason,
-    myRunsList,
-    claimText,
-    claimReasoning,
-    whyParagraphs,
-    proofList,
-    watchOutsList,
-    conflictsList,
-    activeFtExperiment,
-    activeFtPass,
-    activeFtKill,
-    howToPrereqs,
-    howToSteps,
-    howToExamples,
-    howToChecks,
-  ]);
-
   const flatMechanismMd = !content ? asTrimmedText(detail?.mechanismMd) : "";
   const flatPrerequisites = !content ? asTextList(detail?.prerequisites) : [];
   const flatSteps = !content && Array.isArray(detail?.steps) ? detail.steps : [];
@@ -1181,59 +1051,6 @@ function PlaybookDetailBody({
         (historyList.length > 0 && !onOpenRevisions)),
   );
 
-  const tocItems = useMemo(() => {
-    const list: Array<{ id: string; label: string }> = [];
-    if (showWhySection) {
-      list.push({ id: "pb-sec-why", label: t("workspace.playbooks.secWhy") });
-    }
-    if (showWatchOutsSection) {
-      list.push({ id: "pb-sec-watch", label: t("workspace.playbooks.secWatchOuts") });
-    }
-    if (showHowToSection) {
-      list.push({ id: "pb-sec-howto", label: t("workspace.playbooks.secHowTo") });
-    }
-    if (showSourcesSection) {
-      list.push({ id: "pb-sec-sources", label: t("workspace.playbooks.secSources") });
-    }
-    return list;
-  }, [showWhySection, showWatchOutsSection, showHowToSection, showSourcesSection, t]);
-
-  const [activeSectionId, setActiveSectionId] = useState<string | null>(
-    () => tocItems[0]?.id ?? null,
-  );
-
-  useEffect(() => {
-    setActiveSectionId(tocItems[0]?.id ?? null);
-  }, [currentPlaybookId, tocItems]);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
-    if (tocItems.length === 0) return;
-    const elements = tocItems
-      .map((item) => document.getElementById(item.id))
-      .filter((el): el is HTMLElement => el !== null);
-    if (elements.length === 0) return;
-
-    const visible = new Set<string>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) visible.add(entry.target.id);
-          else visible.delete(entry.target.id);
-        }
-        if (visible.size > 0) {
-          const first = tocItems.find((item) => visible.has(item.id));
-          if (first) setActiveSectionId(first.id);
-        }
-      },
-      { rootMargin: "-76px 0px -65% 0px", threshold: 0 },
-    );
-    for (const el of elements) observer.observe(el);
-    return () => observer.disconnect();
-  }, [tocItems, currentPlaybookId]);
-
-  const hasRailActions = Boolean(actionBridgeSlot || statusSelectorSlot || headerActionsSlot);
-
   const showMyRunsStrip = Boolean(
     myRunsList.length > 0 || (isPrivate && myRunsActionSlot),
   );
@@ -1257,11 +1074,7 @@ function PlaybookDetailBody({
       onOpenRevisions();
     } else {
       setInlineHistoryOpen(true);
-      if (typeof document !== "undefined") {
-        document
-          .getElementById("pb-sec-history")
-          ?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
+      inlineHistoryRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   };
 
@@ -1348,158 +1161,93 @@ function PlaybookDetailBody({
     );
   };
 
-  const railTaxonomyBits = [primaryPhaseLabel, primaryCategoryLabel, evidenceLabel].filter(Boolean);
-  const supersededMarginEntries =
-    resolvedKnowledgeStatus === "superseded" && supersededReason
-      ? extractMarginEntries([supersededReason], sourceEntryMap)
-      : [];
-  const claimMarginEntries = hasClaimVerdict
-    ? extractMarginEntries([claimText, claimReasoning], sourceEntryMap)
-    : [];
-  const firstTestMarginEntries =
-    hasGenericFirstTest || hasTailoredFirstTest
-      ? extractMarginEntries([activeFtExperiment, activeFtPass, activeFtKill], sourceEntryMap)
-      : [];
   const prereqList = howToPrereqs.length > 0 ? howToPrereqs : flatPrerequisites;
-  const prereqMarginEntries = content ? extractMarginEntries(prereqList, sourceEntryMap) : [];
+  const TitleTag = headingLevel === 2 ? "h2" : "h1";
+  const SectionHeadingTag = headingLevel === 2 ? "h3" : "h2";
+  const SubHeadingTag = headingLevel === 2 ? "h4" : "h3";
+  const showTopBar = Boolean(!hideTopLine && (railTopSlot || safeBackHref || headerActionsSlot));
+  const showMetaLine = Boolean(
+    playbook.isSample ||
+      (resolvedKnowledgeStatus && resolvedKnowledgeStatus !== "active") ||
+      primaryPhaseLabel ||
+      primaryCategoryLabel ||
+      evidenceLabel ||
+      versionMetaText,
+  );
+  const showInlineSlots = Boolean(
+    actionBridgeSlot || statusSelectorSlot || (hideTopLine && headerActionsSlot),
+  );
 
   return (
-    <div
-      className={joinClasses("qw-ui qw-playbook qw-playbook--detail", className)}
-      data-has-margin={hasMarginSources ? "true" : "false"}
-    >
-      <div
-        className="qw-pb-detail-layout"
-        data-has-margin={hasMarginSources ? "true" : "false"}
-      >
-        {/* Left Navigation & Action Rail (aligned with report left rail) */}
-        <aside className="qw-pb-rail" aria-label={t("workspace.playbooks.railLabel")}>
-          <ScrollContainer axis="y" className="qw-pb-rail-scroll">
-            <div className="qw-pb-rail-inner">
-              {railTopSlot ? (
-                <div className="qw-pb-rail-top" data-slot="rail-top">
-                  {railTopSlot}
-                </div>
-              ) : safeBackHref ? (
-                <div className="qw-pb-rail-top">
-                  <RendererLink href={safeBackHref} className="qw-pb-rail-back">
+    <div className={joinClasses("qw-ui qw-playbook qw-playbook--detail", className)}>
+      <CiteScope as="div" className="qw-pb-cite-scope">
+        <article className="qw-pb-article">
+          {/* Quiet Top Bar (standalone pages: back link on left, compact actions on right) */}
+          {showTopBar ? (
+            <div className="qw-pb-top-line">
+              <div className="qw-pb-top-left">
+                {railTopSlot ? (
+                  <div className="qw-pb-top-nav-slot" data-slot="rail-top">
+                    {railTopSlot}
+                  </div>
+                ) : safeBackHref ? (
+                  <RendererLink href={safeBackHref} className="qw-pb-back-link">
                     <ArrowLeft size={14} aria-hidden="true" />
                     <span>{backLabel || t("workspace.playbooks.back")}</span>
                   </RendererLink>
-                </div>
-              ) : null}
-
-              <div className="qw-pb-rail-ident">
-                <div className="qw-pb-rail-name">
-                  {playbook.title}
-                </div>
-                {railTaxonomyBits.length > 0 ? (
-                  <div className="qw-pb-rail-meta">
-                    {railTaxonomyBits.join(" · ")}
-                  </div>
-                ) : null}
-                {versionMetaText ? (
-                  hasRevisionTrigger ? (
-                    <button
-                      type="button"
-                      className="qw-pb-rail-ver-btn"
-                      aria-label={t("workspace.playbooks.revisionsLabel")}
-                      onClick={handleOpenRevisions}
-                    >
-                      {versionMetaText}
-                    </button>
-                  ) : (
-                    <div className="qw-pb-rail-ver-meta">{versionMetaText}</div>
-                  )
                 ) : null}
               </div>
-
-              {tocItems.length > 0 ? (
-                <nav
-                  className="qw-pb-rail-section qw-pb-rail-toc-wrap"
-                  aria-label={t("workspace.playbooks.tocHeading")}
-                >
-                  <ul className="qw-pb-toc-list">
-                    {tocItems.map((item) => (
-                      <li key={item.id}>
-                        <a
-                          href={`#${item.id}`}
-                          className="qw-pb-toc-link"
-                          aria-current={activeSectionId === item.id ? "location" : undefined}
-                          onClick={() => setActiveSectionId(item.id)}
-                        >
-                          {item.label}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </nav>
-              ) : null}
-
-              {hasRailActions ? (
-                <div className="qw-pb-rail-section qw-pb-rail-actions">
-                  {actionBridgeSlot ? (
-                    <div className="qw-action-bridge-slot">{actionBridgeSlot}</div>
-                  ) : null}
-                  {statusSelectorSlot ? (
-                    <div className="qw-status-selector-slot">{statusSelectorSlot}</div>
-                  ) : null}
-                  {headerActionsSlot ? (
-                    <div className="qw-pb-header-actions-slot">{headerActionsSlot}</div>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {projectFitSlot ? (
-                <div className="qw-pb-rail-section" data-slot="project-fit">
-                  {projectFitSlot}
-                </div>
-              ) : null}
-
-              {sidebarExtraSlot ? (
-                <div className="qw-pb-rail-section" data-slot="sidebar-extra">
-                  {sidebarExtraSlot}
+              {headerActionsSlot ? (
+                <div className="qw-pb-top-actions qw-pb-header-actions-slot" data-slot="header-actions">
+                  {headerActionsSlot}
                 </div>
               ) : null}
             </div>
-          </ScrollContainer>
-        </aside>
+          ) : null}
 
-        {/* Centered Reading Canvas (Prose + Block-Aligned Right Margin Citations) */}
-        <div
-          className="qw-pb-main"
-          data-has-margin={hasMarginSources ? "true" : "false"}
-        >
-          <CiteScope as="div" className="qw-pb-cite-scope">
-            <article className="qw-pb-article">
-              {/* Quiet Breadcrumb & Version Line (visible on mobile/tablet or when hideTopLine is false) */}
-              {!hideTopLine &&
-              (safeBackHref || primaryPhaseLabel || primaryCategoryLabel || versionMetaText) ? (
-                <div className="qw-pb-top-line">
-                  <nav className="qw-pb-crumb" aria-label={t("workspace.playbooks.breadcrumbLabel")}>
-                    {safeBackHref ? (
-                      <RendererLink href={safeBackHref} className="qw-pb-back-link">
-                        <ArrowLeft size={13} aria-hidden="true" />
-                        <span>{backLabel || t("workspace.playbooks.back")}</span>
-                      </RendererLink>
-                    ) : null}
-                    {safeBackHref && primaryPhaseLabel ? (
-                      <span className="qw-pb-sep" aria-hidden="true">
-                        ·
+          {/* Opening Region: Meta Eyebrow, Title, Thesis, Inline Slots, At-a-Glance, My Runs, Notices */}
+          <div className="qw-pb-lead-region">
+            <header className="qw-pb-detail-head">
+              {showMetaLine ? (
+                <div className="qw-pb-meta-line">
+                  <div className="qw-pb-meta-left">
+                    {playbook.isSample ? (
+                      <span className="qw-pb-sample-badge" data-sample="true">
+                        {t("workspace.playbooks.freeSample")}
                       </span>
                     ) : null}
-                    {primaryPhaseLabel ? (
-                      <span data-phase={resolvedPrimaryPhase}>{primaryPhaseLabel}</span>
-                    ) : null}
-                    {primaryPhaseLabel && primaryCategoryLabel ? (
-                      <span className="qw-pb-sep" aria-hidden="true">
-                        /
+                    {resolvedKnowledgeStatus && resolvedKnowledgeStatus !== "active" ? (
+                      <span
+                        className="qw-pb-status-badge"
+                        data-knowledge-status={resolvedKnowledgeStatus}
+                      >
+                        {statusLabel}
                       </span>
                     ) : null}
-                    {primaryCategoryLabel ? (
-                      <span data-category={primaryCategoryKey}>{primaryCategoryLabel}</span>
+                    {primaryPhaseLabel || primaryCategoryLabel || evidenceLabel ? (
+                      <span className="qw-pb-crumb">
+                        {primaryPhaseLabel ? (
+                          <span data-phase={resolvedPrimaryPhase}>{primaryPhaseLabel}</span>
+                        ) : null}
+                        {primaryPhaseLabel && primaryCategoryLabel ? (
+                          <span className="qw-pb-sep" aria-hidden="true">
+                            /
+                          </span>
+                        ) : null}
+                        {primaryCategoryLabel ? (
+                          <span data-category={primaryCategoryKey}>{primaryCategoryLabel}</span>
+                        ) : null}
+                        {(primaryPhaseLabel || primaryCategoryLabel) && evidenceLabel ? (
+                          <span className="qw-pb-sep" aria-hidden="true">
+                            ·
+                          </span>
+                        ) : null}
+                        {evidenceLabel ? (
+                          <span data-evidence-level={resolvedEvidenceLevel}>{evidenceLabel}</span>
+                        ) : null}
+                      </span>
                     ) : null}
-                  </nav>
+                  </div>
 
                   {versionMetaText ? (
                     hasRevisionTrigger ? (
@@ -1518,691 +1266,658 @@ function PlaybookDetailBody({
                 </div>
               ) : null}
 
-              {/* Opening Region: Header, At-a-Glance, My Runs, Superseded Banner */}
-              <PlaybookMarginRegion className="qw-pb-lead-region">
-                <header className="qw-pb-detail-head">
-                  {playbook.isSample ||
-                  (resolvedKnowledgeStatus && resolvedKnowledgeStatus !== "active") ? (
-                    <div className="qw-pb-eyebrow-row">
-                      {playbook.isSample ? (
-                        <span className="qw-pb-sample-badge" data-sample="true">
-                          {t("workspace.playbooks.freeSample")}
-                        </span>
-                      ) : null}
-                      {resolvedKnowledgeStatus && resolvedKnowledgeStatus !== "active" ? (
-                        <span
-                          className="qw-pb-status-badge"
-                          data-knowledge-status={resolvedKnowledgeStatus}
-                        >
-                          {statusLabel}
-                        </span>
-                      ) : null}
+              <TitleTag className="qw-pb-detail-title">{playbook.title}</TitleTag>
+
+              {thesisText ? (
+                content ? (
+                  <PlaybookCitedParagraph
+                    text={thesisText}
+                    className="qw-pb-detail-thesis"
+                    scopeKey="thesis"
+                    sourceEntryMap={sourceEntryMap}
+                  />
+                ) : (
+                  <p className="qw-pb-detail-thesis">{thesisText}</p>
+                )
+              ) : null}
+
+              {showInlineSlots ? (
+                <div className="qw-pb-inline-slots">
+                  {actionBridgeSlot ? (
+                    <div className="qw-action-bridge-slot">{actionBridgeSlot}</div>
+                  ) : null}
+                  {statusSelectorSlot ? (
+                    <div className="qw-status-selector-slot">{statusSelectorSlot}</div>
+                  ) : null}
+                  {hideTopLine && headerActionsSlot ? (
+                    <div className="qw-pb-header-actions-slot" data-slot="header-actions">
+                      {headerActionsSlot}
                     </div>
                   ) : null}
+                </div>
+              ) : null}
+            </header>
 
-                  <h1 className="qw-pb-detail-title">{playbook.title}</h1>
+            {hasAtAGlance ? (
+              <dl className="qw-pb-glance" data-section-kind="at-a-glance">
+                {glanceCost ? (
+                  <div className="qw-pb-glance-item">
+                    <dt className="qw-pb-glance-label">
+                      {t("workspace.playbooks.atAGlance.cost")}
+                    </dt>
+                    <dd className="qw-pb-glance-value">{glanceCost}</dd>
+                  </div>
+                ) : null}
+                {glanceTime ? (
+                  <div className="qw-pb-glance-item">
+                    <dt className="qw-pb-glance-label">
+                      {t("workspace.playbooks.atAGlance.timeToSignal")}
+                    </dt>
+                    <dd className="qw-pb-glance-value">{glanceTime}</dd>
+                  </div>
+                ) : null}
+                {glanceBestFor ? (
+                  <div className="qw-pb-glance-item">
+                    <dt className="qw-pb-glance-label">
+                      {t("workspace.playbooks.atAGlance.bestFor")}
+                    </dt>
+                    <dd className="qw-pb-glance-value">{glanceBestFor}</dd>
+                  </div>
+                ) : null}
+                {glanceSkipIf ? (
+                  <div className="qw-pb-glance-item">
+                    <dt className="qw-pb-glance-label">
+                      {t("workspace.playbooks.atAGlance.skipIf")}
+                    </dt>
+                    <dd className="qw-pb-glance-value qw-pb-glance-value--skip">
+                      {glanceSkipIf}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            ) : null}
 
-                  {thesisText ? (
-                    content ? (
-                      <PlaybookMarginParagraph
-                        text={thesisText}
-                        className="qw-pb-detail-thesis"
-                        scopeKey="thesis"
+            {showMyRunsStrip ? (
+              <section className="qw-pb-my-runs" data-section-kind="my-runs">
+                <div className="qw-pb-my-runs-head">
+                  <span className="qw-pb-my-runs-title">
+                    <span
+                      className={`qw-pb-dot qw-pb-dot--${proofDotTone(latestRunOutcome)}`}
+                      aria-hidden="true"
+                    />
+                    <span>{t("workspace.playbooks.myRuns.heading")}</span>
+                  </span>
+                  {myRunsActionSlot ? (
+                    <div className="qw-pb-my-runs-action">{myRunsActionSlot}</div>
+                  ) : null}
+                </div>
+                {myRunsList.length > 0 ? (
+                  <ul className="qw-pb-my-runs-list">
+                    {myRunsList.map((run, idx) => {
+                      const runDate = asTrimmedText(run.date);
+                      const runProject = asTrimmedText(run.project);
+                      const runOutcome = asTrimmedText(run.outcome) || "mixed";
+                      const runSummary = asTrimmedText(run.summary);
+                      const runOutcomeLabel = resolveEnumLabel(
+                        messages,
+                        t,
+                        "workspace.playbooks.myRuns.outcome",
+                        runOutcome,
+                      );
+                      const metaBits = [
+                        runDate ? formatters.formatDate(runDate) : "",
+                        runProject,
+                        runOutcomeLabel,
+                      ].filter(Boolean);
+                      return (
+                        <PlaybookCitedListItem
+                          key={`run-${runDate}-${idx}`}
+                          className="qw-pb-my-run-line"
+                          dataAttrs={{ "data-run-outcome": runOutcome }}
+                        >
+                          {metaBits.length > 0 ? (
+                            <span className="qw-pb-my-run-meta">{metaBits.join(" · ")}</span>
+                          ) : null}
+                          <PlaybookCitedText
+                            text={runSummary}
+                            scopeKey={`run-${idx}`}
+                            sourceEntryMap={sourceEntryMap}
+                          />
+                        </PlaybookCitedListItem>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+              </section>
+            ) : null}
+
+            {resolvedKnowledgeStatus === "superseded" ? (
+              <PlaybookCitedBlock>
+                <div
+                  className="qw-pb-banner qw-pb-banner--superseded"
+                  role="status"
+                  data-banner-kind="superseded"
+                >
+                  <div className="qw-pb-banner-head">
+                    <ShieldAlert size={15} aria-hidden="true" />
+                    <strong className="qw-pb-banner-title">
+                      {t("workspace.playbooks.supersededTitle")}
+                    </strong>
+                    {supersededAt ? (
+                      <span className="qw-meta-period">
+                        {t("workspace.playbooks.supersededOn", {
+                          date: formatters.formatDate(supersededAt),
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+                  {supersededReason ? (
+                    <p className="qw-pb-banner-body">
+                      <PlaybookCitedText
+                        text={supersededReason}
+                        scopeKey="superseded"
                         sourceEntryMap={sourceEntryMap}
                       />
-                    ) : (
-                      <p className="qw-pb-detail-thesis">{thesisText}</p>
-                    )
+                    </p>
                   ) : null}
-                </header>
+                  {supersededBy ? (
+                    <div className="qw-pb-banner-replacement">
+                      <span>{t("workspace.playbooks.supersededBy")}:</span>{" "}
+                      {supersededByHref ? (
+                        <RendererLink href={supersededByHref} className="qw-spec-link">
+                          {supersededBy}
+                        </RendererLink>
+                      ) : (
+                        <code className="qw-pb-inline-code">{supersededBy}</code>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              </PlaybookCitedBlock>
+            ) : null}
 
-                {hasAtAGlance ? (
-                  <dl className="qw-pb-glance" data-section-kind="at-a-glance">
-                    {glanceCost ? (
-                      <div className="qw-pb-glance-item">
-                        <dt className="qw-pb-glance-label">
-                          {t("workspace.playbooks.atAGlance.cost")}
-                        </dt>
-                        <dd className="qw-pb-glance-value">{glanceCost}</dd>
-                      </div>
-                    ) : null}
-                    {glanceTime ? (
-                      <div className="qw-pb-glance-item">
-                        <dt className="qw-pb-glance-label">
-                          {t("workspace.playbooks.atAGlance.timeToSignal")}
-                        </dt>
-                        <dd className="qw-pb-glance-value">{glanceTime}</dd>
-                      </div>
-                    ) : null}
-                    {glanceBestFor ? (
-                      <div className="qw-pb-glance-item">
-                        <dt className="qw-pb-glance-label">
-                          {t("workspace.playbooks.atAGlance.bestFor")}
-                        </dt>
-                        <dd className="qw-pb-glance-value">{glanceBestFor}</dd>
-                      </div>
-                    ) : null}
-                    {glanceSkipIf ? (
-                      <div className="qw-pb-glance-item">
-                        <dt className="qw-pb-glance-label">
-                          {t("workspace.playbooks.atAGlance.skipIf")}
-                        </dt>
-                        <dd className="qw-pb-glance-value qw-pb-glance-value--skip">
-                          {glanceSkipIf}
-                        </dd>
-                      </div>
-                    ) : null}
-                  </dl>
-                ) : null}
+            {accessNoticeSlot ? <div className="qw-access-notice">{accessNoticeSlot}</div> : null}
 
-                {showMyRunsStrip ? (
-                  <section className="qw-pb-my-runs" data-section-kind="my-runs">
-                    <div className="qw-pb-my-runs-head">
-                      <span className="qw-pb-my-runs-title">
-                        <span
-                          className={`qw-pb-dot qw-pb-dot--${proofDotTone(latestRunOutcome)}`}
-                          aria-hidden="true"
-                        />
-                        <span>{t("workspace.playbooks.myRuns.heading")}</span>
+            {projectFitSlot ? (
+              <div className="qw-pb-extra-slot" data-slot="project-fit">
+                {projectFitSlot}
+              </div>
+            ) : null}
+
+            {sidebarExtraSlot ? (
+              <div className="qw-pb-extra-slot" data-slot="sidebar-extra">
+                {sidebarExtraSlot}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Section 1: Why it works */}
+          {showWhySection ? (
+            <section id="pb-sec-why" className="qw-pb-section" data-section-kind="why">
+              <SectionHeadingTag className="qw-pb-h2">
+                {t("workspace.playbooks.secWhy")}
+              </SectionHeadingTag>
+
+              {hasClaimVerdict ? (
+                <PlaybookCitedBlock>
+                  <div
+                    className="qw-pb-claim-verdict"
+                    data-section-kind="claim-verdict"
+                    data-verdict={claimVerdictVal || "insufficient_evidence"}
+                  >
+                    <div className="qw-pb-claim-verdict-head">
+                      <span
+                        className={`qw-pb-dot qw-pb-dot--${claimVerdictDotTone(claimVerdictVal)}`}
+                        aria-hidden="true"
+                      />
+                      <span className="qw-pb-claim-verdict-label">
+                        {resolveEnumLabel(
+                          messages,
+                          t,
+                          "workspace.playbooks.claimVerdict",
+                          claimVerdictVal || "insufficient_evidence",
+                        )}
                       </span>
-                      {myRunsActionSlot ? (
-                        <div className="qw-pb-my-runs-action">{myRunsActionSlot}</div>
-                      ) : null}
                     </div>
-                    {myRunsList.length > 0 ? (
-                      <ul className="qw-pb-my-runs-list">
-                        {myRunsList.map((run, idx) => {
-                          const runDate = asTrimmedText(run.date);
-                          const runProject = asTrimmedText(run.project);
-                          const runOutcome = asTrimmedText(run.outcome) || "mixed";
-                          const runSummary = asTrimmedText(run.summary);
-                          const runOutcomeLabel = resolveEnumLabel(
-                            messages,
-                            t,
-                            "workspace.playbooks.myRuns.outcome",
-                            runOutcome,
-                          );
-                          const metaBits = [
-                            runDate ? formatters.formatDate(runDate) : "",
-                            runProject,
-                            runOutcomeLabel,
-                          ].filter(Boolean);
-                          return (
-                            <PlaybookMarginListItem
-                              key={`run-${runDate}-${idx}`}
-                              texts={[runSummary]}
-                              className="qw-pb-my-run-line"
-                              dataAttrs={{ "data-run-outcome": runOutcome }}
-                              sourceEntryMap={sourceEntryMap}
-                            >
-                              {metaBits.length > 0 ? (
-                                <span className="qw-pb-my-run-meta">{metaBits.join(" · ")}</span>
-                              ) : null}
-                              <PlaybookCitedText
-                                text={runSummary}
-                                scopeKey={`run-${idx}`}
-                                sourceEntryMap={sourceEntryMap}
-                              />
-                            </PlaybookMarginListItem>
-                          );
-                        })}
-                      </ul>
-                    ) : null}
-                  </section>
-                ) : null}
-
-                {resolvedKnowledgeStatus === "superseded" ? (
-                  <SharedMarginBlock entries={supersededMarginEntries}>
-                    <div
-                      className="qw-pb-banner qw-pb-banner--superseded"
-                      role="status"
-                      data-banner-kind="superseded"
-                    >
-                      <div className="qw-pb-banner-head">
-                        <ShieldAlert size={15} aria-hidden="true" />
-                        <strong className="qw-pb-banner-title">
-                          {t("workspace.playbooks.supersededTitle")}
-                        </strong>
-                        {supersededAt ? (
-                          <span className="qw-meta-period">
-                            {t("workspace.playbooks.supersededOn", {
-                              date: formatters.formatDate(supersededAt),
-                            })}
-                          </span>
-                        ) : null}
-                      </div>
-                      {supersededReason ? (
-                        <p className="qw-pb-banner-body">
-                          <PlaybookCitedText
-                            text={supersededReason}
-                            scopeKey="superseded"
-                            sourceEntryMap={sourceEntryMap}
-                          />
-                        </p>
-                      ) : null}
-                      {supersededBy ? (
-                        <div className="qw-pb-banner-replacement">
-                          <span>{t("workspace.playbooks.supersededBy")}:</span>{" "}
-                          {supersededByHref ? (
-                            <RendererLink href={supersededByHref} className="qw-spec-link">
-                              {supersededBy}
-                            </RendererLink>
-                          ) : (
-                            <code className="qw-pb-inline-code">{supersededBy}</code>
-                          )}
-                        </div>
-                      ) : null}
-                    </div>
-                  </SharedMarginBlock>
-                ) : null}
-
-                {accessNoticeSlot ? <div className="qw-access-notice">{accessNoticeSlot}</div> : null}
-              </PlaybookMarginRegion>
-
-              {/* Section 1: Why it works */}
-              {showWhySection ? (
-                <PlaybookMarginSection
-                  id="pb-sec-why"
-                  className="qw-pb-section"
-                  dataSectionKind="why"
-                >
-                  <h2 className="qw-pb-h2">{t("workspace.playbooks.secWhy")}</h2>
-
-                  {hasClaimVerdict ? (
-                    <SharedMarginBlock entries={claimMarginEntries}>
-                      <div
-                        className="qw-pb-claim-verdict"
-                        data-section-kind="claim-verdict"
-                        data-verdict={claimVerdictVal || "insufficient_evidence"}
-                      >
-                        <div className="qw-pb-claim-verdict-head">
-                          <span
-                            className={`qw-pb-dot qw-pb-dot--${claimVerdictDotTone(claimVerdictVal)}`}
-                            aria-hidden="true"
-                          />
-                          <span className="qw-pb-claim-verdict-label">
-                            {resolveEnumLabel(
-                              messages,
-                              t,
-                              "workspace.playbooks.claimVerdict",
-                              claimVerdictVal || "insufficient_evidence",
-                            )}
-                          </span>
-                        </div>
-                        {claimText ? (
-                          <p className="qw-pb-claim-statement">
-                            <PlaybookCitedText
-                              text={claimText}
-                              scopeKey="claim-q"
-                              sourceEntryMap={sourceEntryMap}
-                            />
-                          </p>
-                        ) : null}
-                        {claimReasoning ? (
-                          <p className="qw-pb-claim-reasoning">
-                            <PlaybookCitedText
-                              text={claimReasoning}
-                              scopeKey="claim-r"
-                              sourceEntryMap={sourceEntryMap}
-                            />
-                          </p>
-                        ) : null}
-                      </div>
-                    </SharedMarginBlock>
-                  ) : null}
-
-                  {whyParagraphs.length > 0 ? (
-                    <div className="qw-pb-prose">
-                      {whyParagraphs.map((para, idx) => (
-                        <PlaybookMarginParagraph
-                          key={`why-${idx}`}
-                          text={para}
-                          scopeKey={`why-${idx}`}
+                    {claimText ? (
+                      <p className="qw-pb-claim-statement">
+                        <PlaybookCitedText
+                          text={claimText}
+                          scopeKey="claim-q"
                           sourceEntryMap={sourceEntryMap}
                         />
-                      ))}
-                    </div>
-                  ) : flatMechanismMd ? (
-                    <div className="qw-pb-prose">
-                      <WorkspaceMarkdown text={flatMechanismMd} />
-                    </div>
-                  ) : null}
-
-                  {stats ? (
-                    <div className="qw-pb-cohort" data-section-kind="cohort-stats">
-                      <PlaybookStatsPanel
-                        stats={stats}
-                        statsScale={statsScale}
-                        editorial
-                        formatters={formatters}
-                      />
-                    </div>
-                  ) : null}
-
-                  {proofList.length > 0 || liveExamples.length > 0 ? (
-                    <div className="qw-pb-proof-list" data-section-kind="proof">
-                      {proofList.map((item, idx) => {
-                        const host = asTrimmedText(item.host);
-                        const subject = asTrimmedText(item.subject) || host;
-                        const metric = asTrimmedText(item.metric);
-                        const takeaway = asTrimmedText(item.takeaway);
-                        const outcome = (asTrimmedText(item.outcome) ||
-                          "positive") as PlaybookProofOutcome;
-                        const dotTone = proofDotTone(outcome);
-                        const linkHost =
-                          host || (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(subject) ? subject : "");
-                        const safeHostHref =
-                          linkHost && siteHref
-                            ? sanitizeRendererHref(siteHref(linkHost), false)
-                            : null;
-                        const proofEntries = extractMarginEntries([takeaway], sourceEntryMap);
-
-                        return (
-                          <SharedMarginBlock
-                            key={`proof-${subject || host}-${idx}`}
-                            entries={proofEntries}
-                          >
-                            <div className="qw-pb-proof-row" data-proof-outcome={outcome}>
-                              <div className="qw-pb-proof-site">
-                                <div className="qw-pb-proof-domain-row">
-                                  <span
-                                    className={`qw-pb-dot qw-pb-dot--${dotTone}`}
-                                    aria-hidden="true"
-                                  />
-                                  {safeHostHref ? (
-                                    <RendererLink
-                                      href={safeHostHref}
-                                      className="qw-pb-proof-domain"
-                                    >
-                                      {subject}
-                                    </RendererLink>
-                                  ) : (
-                                    <span className="qw-pb-proof-domain">{subject}</span>
-                                  )}
-                                </div>
-                                {metric ? (
-                                  <span
-                                    className={`qw-pb-proof-metric qw-pb-proof-metric--${outcome}`}
-                                  >
-                                    {metric}
-                                  </span>
-                                ) : null}
-                              </div>
-                              <div className="qw-pb-proof-body">
-                                <p className="qw-pb-proof-copy">
-                                  <PlaybookCitedText
-                                    text={takeaway}
-                                    scopeKey={`proof-${idx}`}
-                                    sourceEntryMap={sourceEntryMap}
-                                  />
-                                </p>
-                              </div>
-                            </div>
-                          </SharedMarginBlock>
-                        );
-                      })}
-
-                      {liveExamples.map((ex, idx) => renderLiveExampleRow(ex, idx))}
-                    </div>
-                  ) : null}
-                </PlaybookMarginSection>
-              ) : null}
-
-              {/* Section 2: Before you try */}
-              {showWatchOutsSection ? (
-                <PlaybookMarginSection
-                  id="pb-sec-watch"
-                  className="qw-pb-section"
-                  dataSectionKind="watch-outs"
-                >
-                  <h2 className="qw-pb-h2">{t("workspace.playbooks.secWatchOuts")}</h2>
-
-                  {watchOutsList.length > 0 ? (
-                    <ul className="qw-pb-watchouts">
-                      {watchOutsList.map((item, idx) => {
-                        const wTitle = formatRunInTitle(asText(item.title));
-                        const wDetail = asTrimmedText(item.detail);
-                        return (
-                          <PlaybookMarginListItem
-                            key={`wo-${idx}`}
-                            texts={[asText(item.title), wDetail]}
-                            sourceEntryMap={sourceEntryMap}
-                          >
-                            {wTitle ? (
-                              <strong>
-                                <PlaybookCitedText
-                                  text={wTitle}
-                                  scopeKey={`wo-title-${idx}`}
-                                  sourceEntryMap={sourceEntryMap}
-                                />
-                              </strong>
-                            ) : null}
-                            {wTitle && wDetail ? " " : ""}
-                            {wDetail ? (
-                              <PlaybookCitedText
-                                text={wDetail}
-                                scopeKey={`wo-${idx}`}
-                                sourceEntryMap={sourceEntryMap}
-                              />
-                            ) : null}
-                          </PlaybookMarginListItem>
-                        );
-                      })}
-                    </ul>
-                  ) : (
-                    <>
-                      {flatBoundaries.length > 0 ? (
-                        <ul className="qw-pb-watchouts">
-                          {flatBoundaries.map((line, idx) => (
-                            <li key={`fb-${idx}`}>{line}</li>
-                          ))}
-                        </ul>
-                      ) : null}
-                      {flatRisksMd ? (
-                        <div className="qw-pb-prose">
-                          <WorkspaceMarkdown text={flatRisksMd} />
-                        </div>
-                      ) : null}
-                    </>
-                  )}
-
-                  {conflictsList.length > 0 ? (
-                    <div className="qw-pb-conflicts" data-section-kind="conflicts">
-                      <h3 className="qw-pb-conflicts-heading">
-                        {t("workspace.playbooks.conflictsHeading")}
-                      </h3>
-                      {conflictsList.map((conflict, idx) => {
-                        const sideA = asText(conflict.side_a);
-                        const sideB = asText(conflict.side_b);
-                        const openQ = asTrimmedText(conflict.open_question);
-                        const conflictEntries = extractMarginEntries(
-                          [sideA, sideB, openQ],
-                          sourceEntryMap,
-                        );
-                        return (
-                          <SharedMarginBlock key={`conf-${idx}`} entries={conflictEntries}>
-                            <div className="qw-pb-conflict-row">
-                              <div className="qw-pb-conflict-sides">
-                                <div className="qw-pb-conflict-side" data-conflict-side="a">
-                                  <span className="qw-pb-conflict-label">
-                                    {t("workspace.playbooks.conflictSideA")}
-                                  </span>
-                                  <p className="qw-pb-conflict-text">
-                                    <PlaybookCitedText
-                                      text={sideA}
-                                      scopeKey={`conf-a-${idx}`}
-                                      sourceEntryMap={sourceEntryMap}
-                                    />
-                                  </p>
-                                </div>
-                                <div className="qw-pb-conflict-side" data-conflict-side="b">
-                                  <span className="qw-pb-conflict-label">
-                                    {t("workspace.playbooks.conflictSideB")}
-                                  </span>
-                                  <p className="qw-pb-conflict-text">
-                                    <PlaybookCitedText
-                                      text={sideB}
-                                      scopeKey={`conf-b-${idx}`}
-                                      sourceEntryMap={sourceEntryMap}
-                                    />
-                                  </p>
-                                </div>
-                              </div>
-                              {openQ ? (
-                                <p className="qw-pb-conflict-question">
-                                  <strong>{t("workspace.playbooks.conflictOpenQuestion")}:</strong>{" "}
-                                  <PlaybookCitedText
-                                    text={openQ}
-                                    scopeKey={`conf-q-${idx}`}
-                                    sourceEntryMap={sourceEntryMap}
-                                  />
-                                </p>
-                              ) : null}
-                            </div>
-                          </SharedMarginBlock>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </PlaybookMarginSection>
-              ) : null}
-
-              {/* Section 3: How to run it */}
-              {showHowToSection ? (
-                <PlaybookMarginSection
-                  id="pb-sec-howto"
-                  className="qw-pb-section"
-                  dataSectionKind="how-to"
-                >
-                  <h2 className="qw-pb-h2">{t("workspace.playbooks.secHowTo")}</h2>
-
-                  {hasGenericFirstTest || hasTailoredFirstTest ? (
-                    <SharedMarginBlock entries={firstTestMarginEntries}>
-                      <div
-                        className="qw-pb-first-test"
-                        data-section-kind="first-test"
-                        data-first-test-mode={effectiveFirstTestMode}
-                      >
-                        <div className="qw-pb-first-test-head">
-                          <span className="qw-pb-first-test-label">
-                            {t("workspace.playbooks.firstTest.heading")}
-                          </span>
-                          {hasTailoredFirstTest && hasGenericFirstTest ? (
-                            <div
-                              className="qw-pb-seg"
-                              role="group"
-                              aria-label={t("workspace.playbooks.firstTest.heading")}
-                            >
-                              <button
-                                type="button"
-                                className={joinClasses(
-                                  "qw-pb-seg-btn",
-                                  effectiveFirstTestMode === "generic" && "is-active",
-                                )}
-                                aria-pressed={effectiveFirstTestMode === "generic"}
-                                data-first-test-tab="generic"
-                                onClick={() => setFirstTestModeSafe("generic")}
-                              >
-                                {t("workspace.playbooks.firstTest.genericTab")}
-                              </button>
-                              <button
-                                type="button"
-                                className={joinClasses(
-                                  "qw-pb-seg-btn",
-                                  effectiveFirstTestMode === "tailored" && "is-active",
-                                )}
-                                aria-pressed={effectiveFirstTestMode === "tailored"}
-                                data-first-test-tab="tailored"
-                                onClick={() => setFirstTestModeSafe("tailored")}
-                              >
-                                {tailoredProjectName
-                                  ? t("workspace.playbooks.firstTest.tailoredTab", {
-                                      project: tailoredProjectName,
-                                    })
-                                  : t("workspace.playbooks.firstTest.tailoredFallback")}
-                              </button>
-                            </div>
-                          ) : null}
-                        </div>
-
-                        <dl className="qw-pb-ft-rows">
-                          {activeFtExperiment ? (
-                            <div className="qw-pb-ft-row" data-ft-row="experiment">
-                              <dt>{t("workspace.playbooks.firstTest.runIt")}</dt>
-                              <dd>
-                                <PlaybookCitedText
-                                  text={activeFtExperiment}
-                                  scopeKey={`ft-exp-${effectiveFirstTestMode}`}
-                                  sourceEntryMap={sourceEntryMap}
-                                />
-                              </dd>
-                            </div>
-                          ) : null}
-                          {activeFtPass ? (
-                            <div className="qw-pb-ft-row" data-ft-row="pass-signal">
-                              <dt>{t("workspace.playbooks.firstTest.passSignal")}</dt>
-                              <dd>
-                                <PlaybookCitedText
-                                  text={activeFtPass}
-                                  scopeKey={`ft-pass-${effectiveFirstTestMode}`}
-                                  sourceEntryMap={sourceEntryMap}
-                                />
-                              </dd>
-                            </div>
-                          ) : null}
-                          {activeFtKill ? (
-                            <div
-                              className="qw-pb-ft-row qw-pb-ft-row--kill"
-                              data-ft-row="kill-criteria"
-                            >
-                              <dt>{t("workspace.playbooks.firstTest.killCriteria")}</dt>
-                              <dd>
-                                <PlaybookCitedText
-                                  text={activeFtKill}
-                                  scopeKey={`ft-kill-${effectiveFirstTestMode}`}
-                                  sourceEntryMap={sourceEntryMap}
-                                />
-                              </dd>
-                            </div>
-                          ) : null}
-                        </dl>
-                      </div>
-                    </SharedMarginBlock>
-                  ) : null}
-
-                  {prereqList.length > 0 ? (
-                    <SharedMarginBlock entries={prereqMarginEntries}>
-                      <p className="qw-pb-prep-line" data-subsection="prerequisites">
-                        <strong>{t("workspace.playbooks.howTo.prerequisites")}:</strong>{" "}
-                        {prereqList.map((line, idx) => (
-                          <Fragment key={`pre-${idx}`}>
-                            {idx > 0 ? " · " : ""}
-                            {content ? (
-                              <PlaybookCitedText
-                                text={line}
-                                scopeKey={`pre-${idx}`}
-                                sourceEntryMap={sourceEntryMap}
-                              />
-                            ) : (
-                              line
-                            )}
-                          </Fragment>
-                        ))}
                       </p>
-                    </SharedMarginBlock>
-                  ) : null}
+                    ) : null}
+                    {claimReasoning ? (
+                      <p className="qw-pb-claim-reasoning">
+                        <PlaybookCitedText
+                          text={claimReasoning}
+                          scopeKey="claim-r"
+                          sourceEntryMap={sourceEntryMap}
+                        />
+                      </p>
+                    ) : null}
+                  </div>
+                </PlaybookCitedBlock>
+              ) : null}
 
-                  {howToSteps.length > 0 ? (
-                    <ol className="qw-pb-steps" data-subsection="steps">
-                      {howToSteps.map((step, idx) => {
-                        const stepTitle = asTrimmedText(step.title);
-                        const stepDetail = asTrimmedText(step.detail);
-                        const numText = String(idx + 1).padStart(2, "0");
-                        return (
-                          <PlaybookMarginListItem
-                            key={`step-${idx}`}
-                            texts={[stepTitle, stepDetail]}
-                            className="qw-pb-step"
-                            sourceEntryMap={sourceEntryMap}
-                          >
-                            <div className="qw-pb-step-inner">
-                              <span className="qw-pb-step-num" aria-hidden="true">
-                                {numText}
-                              </span>
-                              <div className="qw-pb-step-content">
-                                {stepTitle ? (
-                                  <h3 className="qw-pb-step-title">
-                                    <PlaybookCitedText
-                                      text={stepTitle}
-                                      scopeKey={`step-title-${idx}`}
-                                      sourceEntryMap={sourceEntryMap}
-                                    />
-                                  </h3>
-                                ) : null}
-                                {stepDetail ? (
-                                  <p className="qw-pb-step-body">
-                                    <PlaybookCitedText
-                                      text={stepDetail}
-                                      scopeKey={`step-${idx}`}
-                                      sourceEntryMap={sourceEntryMap}
-                                    />
-                                  </p>
-                                ) : null}
-                              </div>
+              {whyParagraphs.length > 0 ? (
+                <div className="qw-pb-prose">
+                  {whyParagraphs.map((para, idx) => (
+                    <PlaybookCitedParagraph
+                      key={`why-${idx}`}
+                      text={para}
+                      scopeKey={`why-${idx}`}
+                      sourceEntryMap={sourceEntryMap}
+                    />
+                  ))}
+                </div>
+              ) : flatMechanismMd ? (
+                <div className="qw-pb-prose">
+                  <WorkspaceMarkdown text={flatMechanismMd} />
+                </div>
+              ) : null}
+
+              {stats ? (
+                <div className="qw-pb-cohort" data-section-kind="cohort-stats">
+                  <PlaybookStatsPanel
+                    stats={stats}
+                    statsScale={statsScale}
+                    editorial
+                    formatters={formatters}
+                  />
+                </div>
+              ) : null}
+
+              {proofList.length > 0 || liveExamples.length > 0 ? (
+                <div className="qw-pb-proof-list" data-section-kind="proof">
+                  {proofList.map((item, idx) => {
+                    const host = asTrimmedText(item.host);
+                    const subject = asTrimmedText(item.subject) || host;
+                    const metric = asTrimmedText(item.metric);
+                    const takeaway = asTrimmedText(item.takeaway);
+                    const outcome = (asTrimmedText(item.outcome) ||
+                      "positive") as PlaybookProofOutcome;
+                    const dotTone = proofDotTone(outcome);
+                    const linkHost =
+                      host || (/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(subject) ? subject : "");
+                    const safeHostHref =
+                      linkHost && siteHref
+                        ? sanitizeRendererHref(siteHref(linkHost), false)
+                        : null;
+
+                    return (
+                      <PlaybookCitedBlock key={`proof-${subject || host}-${idx}`}>
+                        <div className="qw-pb-proof-row" data-proof-outcome={outcome}>
+                          <div className="qw-pb-proof-site">
+                            <div className="qw-pb-proof-domain-row">
+                              <span
+                                className={`qw-pb-dot qw-pb-dot--${dotTone}`}
+                                aria-hidden="true"
+                              />
+                              {safeHostHref ? (
+                                <RendererLink
+                                  href={safeHostHref}
+                                  className="qw-pb-proof-domain"
+                                >
+                                  {subject}
+                                </RendererLink>
+                              ) : (
+                                <span className="qw-pb-proof-domain">{subject}</span>
+                              )}
                             </div>
-                          </PlaybookMarginListItem>
-                        );
-                      })}
-                    </ol>
-                  ) : flatSteps.length > 0 ? (
-                    <ol className="qw-pb-steps" data-subsection="steps">
-                      {flatSteps.map((step, idx) => (
-                        <li key={`fstep-${idx}`} className="qw-pb-step">
-                          <div className="qw-pb-step-inner">
-                            <span className="qw-pb-step-num" aria-hidden="true">
-                              {String(idx + 1).padStart(2, "0")}
-                            </span>
-                            <div className="qw-pb-step-content">
-                              <h3 className="qw-pb-step-title">{step.title}</h3>
-                              <div className="qw-pb-step-body">
-                                <WorkspaceMarkdown text={step.detailMd} />
-                              </div>
+                            {metric ? (
+                              <span
+                                className={`qw-pb-proof-metric qw-pb-proof-metric--${outcome}`}
+                              >
+                                {metric}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="qw-pb-proof-body">
+                            <p className="qw-pb-proof-copy">
+                              <PlaybookCitedText
+                                text={takeaway}
+                                scopeKey={`proof-${idx}`}
+                                sourceEntryMap={sourceEntryMap}
+                              />
+                            </p>
+                          </div>
+                        </div>
+                      </PlaybookCitedBlock>
+                    );
+                  })}
+
+                  {liveExamples.map((ex, idx) => renderLiveExampleRow(ex, idx))}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
+          {/* Section 2: Before you try */}
+          {showWatchOutsSection ? (
+            <section id="pb-sec-watch" className="qw-pb-section" data-section-kind="watch-outs">
+              <SectionHeadingTag className="qw-pb-h2">
+                {t("workspace.playbooks.secWatchOuts")}
+              </SectionHeadingTag>
+
+              {watchOutsList.length > 0 ? (
+                <ul className="qw-pb-watchouts">
+                  {watchOutsList.map((item, idx) => {
+                    const wTitle = formatRunInTitle(asText(item.title));
+                    const wDetail = asTrimmedText(item.detail);
+                    return (
+                      <PlaybookCitedListItem key={`wo-${idx}`}>
+                        {wTitle ? (
+                          <strong>
+                            <PlaybookCitedText
+                              text={wTitle}
+                              scopeKey={`wo-title-${idx}`}
+                              sourceEntryMap={sourceEntryMap}
+                            />
+                          </strong>
+                        ) : null}
+                        {wTitle && wDetail ? " " : ""}
+                        {wDetail ? (
+                          <PlaybookCitedText
+                            text={wDetail}
+                            scopeKey={`wo-${idx}`}
+                            sourceEntryMap={sourceEntryMap}
+                          />
+                        ) : null}
+                      </PlaybookCitedListItem>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <>
+                  {flatBoundaries.length > 0 ? (
+                    <ul className="qw-pb-watchouts">
+                      {flatBoundaries.map((line, idx) => (
+                        <li key={`fb-${idx}`}>{line}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {flatRisksMd ? (
+                    <div className="qw-pb-prose">
+                      <WorkspaceMarkdown text={flatRisksMd} />
+                    </div>
+                  ) : null}
+                </>
+              )}
+
+              {conflictsList.length > 0 ? (
+                <div className="qw-pb-conflicts" data-section-kind="conflicts">
+                  <SubHeadingTag className="qw-pb-conflicts-heading">
+                    {t("workspace.playbooks.conflictsHeading")}
+                  </SubHeadingTag>
+                  {conflictsList.map((conflict, idx) => {
+                    const sideA = asText(conflict.side_a);
+                    const sideB = asText(conflict.side_b);
+                    const openQ = asTrimmedText(conflict.open_question);
+                    return (
+                      <PlaybookCitedBlock key={`conf-${idx}`}>
+                        <div className="qw-pb-conflict-row">
+                          <div className="qw-pb-conflict-sides">
+                            <div className="qw-pb-conflict-side" data-conflict-side="a">
+                              <span className="qw-pb-conflict-label">
+                                {t("workspace.playbooks.conflictSideA")}
+                              </span>
+                              <p className="qw-pb-conflict-text">
+                                <PlaybookCitedText
+                                  text={sideA}
+                                  scopeKey={`conf-a-${idx}`}
+                                  sourceEntryMap={sourceEntryMap}
+                                />
+                              </p>
+                            </div>
+                            <div className="qw-pb-conflict-side" data-conflict-side="b">
+                              <span className="qw-pb-conflict-label">
+                                {t("workspace.playbooks.conflictSideB")}
+                              </span>
+                              <p className="qw-pb-conflict-text">
+                                <PlaybookCitedText
+                                  text={sideB}
+                                  scopeKey={`conf-b-${idx}`}
+                                  sourceEntryMap={sourceEntryMap}
+                                />
+                              </p>
                             </div>
                           </div>
-                        </li>
-                      ))}
-                    </ol>
-                  ) : null}
+                          {openQ ? (
+                            <p className="qw-pb-conflict-question">
+                              <strong>{t("workspace.playbooks.conflictOpenQuestion")}:</strong>{" "}
+                              <PlaybookCitedText
+                                text={openQ}
+                                scopeKey={`conf-q-${idx}`}
+                                sourceEntryMap={sourceEntryMap}
+                              />
+                            </p>
+                          ) : null}
+                        </div>
+                      </PlaybookCitedBlock>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </section>
+          ) : null}
 
-                  {howToExamples.length > 0 ? (
-                    <div className="qw-pb-artifacts" data-subsection="examples">
-                      {howToExamples.map((ex, idx) => {
-                        const kind = asTrimmedText(ex.kind);
-                        const label = asTrimmedText(ex.label);
-                        if (kind === "compare") {
-                          const bad = asTrimmedText((ex as { bad?: unknown }).bad);
-                          const good = asTrimmedText((ex as { good?: unknown }).good);
-                          const why = asTrimmedText((ex as { why?: unknown }).why);
-                          if (!bad && !good && !why) return null;
-                          const compareEntries = extractMarginEntries([why], sourceEntryMap);
-                          return (
-                            <SharedMarginBlock key={`ex-${idx}`} entries={compareEntries}>
-                              <div className="qw-pb-artifact" data-example-kind="compare">
-                                {label ? <div className="qw-pb-artifact-label">{label}</div> : null}
-                                <div className="qw-pb-compare">
-                                  {bad ? (
-                                    <div className="qw-pb-compare-row">
-                                      <span className="qw-pb-compare-tag qw-pb-compare-tag--bad">
-                                        {t("workspace.playbooks.howTo.compareAvoid")}
-                                      </span>
-                                      <p className="qw-pb-compare-text qw-pb-compare-text--bad">
-                                        {bad}
-                                      </p>
-                                    </div>
-                                  ) : null}
-                                  {good ? (
-                                    <div className="qw-pb-compare-row">
-                                      <span className="qw-pb-compare-tag qw-pb-compare-tag--good">
-                                        {t("workspace.playbooks.howTo.compareBetter")}
-                                      </span>
-                                      <div>
-                                        <p className="qw-pb-compare-text qw-pb-compare-text--good">
-                                          {good}
-                                        </p>
-                                        {why ? (
-                                          <p className="qw-pb-compare-why">
-                                            <PlaybookCitedText
-                                              text={why}
-                                              scopeKey={`ex-why-${idx}`}
-                                              sourceEntryMap={sourceEntryMap}
-                                            />
-                                          </p>
-                                        ) : null}
-                                      </div>
-                                    </div>
-                                  ) : why ? (
-                                    <div className="qw-pb-compare-row">
-                                      <span className="qw-pb-compare-tag qw-pb-compare-tag--good" />
+          {/* Section 3: How to run it */}
+          {showHowToSection ? (
+            <section id="pb-sec-howto" className="qw-pb-section" data-section-kind="how-to">
+              <SectionHeadingTag className="qw-pb-h2">
+                {t("workspace.playbooks.secHowTo")}
+              </SectionHeadingTag>
+
+              {hasGenericFirstTest || hasTailoredFirstTest ? (
+                <PlaybookCitedBlock>
+                  <div
+                    className="qw-pb-first-test"
+                    data-section-kind="first-test"
+                    data-first-test-mode={effectiveFirstTestMode}
+                  >
+                    <div className="qw-pb-first-test-head">
+                      <span className="qw-pb-first-test-label">
+                        {t("workspace.playbooks.firstTest.heading")}
+                      </span>
+                      {hasTailoredFirstTest && hasGenericFirstTest ? (
+                        <div
+                          className="qw-pb-seg"
+                          role="group"
+                          aria-label={t("workspace.playbooks.firstTest.heading")}
+                        >
+                          <button
+                            type="button"
+                            className={joinClasses(
+                              "qw-pb-seg-btn",
+                              effectiveFirstTestMode === "generic" && "is-active",
+                            )}
+                            aria-pressed={effectiveFirstTestMode === "generic"}
+                            data-first-test-tab="generic"
+                            onClick={() => setFirstTestModeSafe("generic")}
+                          >
+                            {t("workspace.playbooks.firstTest.genericTab")}
+                          </button>
+                          <button
+                            type="button"
+                            className={joinClasses(
+                              "qw-pb-seg-btn",
+                              effectiveFirstTestMode === "tailored" && "is-active",
+                            )}
+                            aria-pressed={effectiveFirstTestMode === "tailored"}
+                            data-first-test-tab="tailored"
+                            onClick={() => setFirstTestModeSafe("tailored")}
+                          >
+                            {tailoredProjectName
+                              ? t("workspace.playbooks.firstTest.tailoredTab", {
+                                  project: tailoredProjectName,
+                                })
+                              : t("workspace.playbooks.firstTest.tailoredFallback")}
+                          </button>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <dl className="qw-pb-ft-rows">
+                      {activeFtExperiment ? (
+                        <div className="qw-pb-ft-row" data-ft-row="experiment">
+                          <dt>{t("workspace.playbooks.firstTest.runIt")}</dt>
+                          <dd>
+                            <PlaybookCitedText
+                              text={activeFtExperiment}
+                              scopeKey={`ft-exp-${effectiveFirstTestMode}`}
+                              sourceEntryMap={sourceEntryMap}
+                            />
+                          </dd>
+                        </div>
+                      ) : null}
+                      {activeFtPass ? (
+                        <div className="qw-pb-ft-row" data-ft-row="pass-signal">
+                          <dt>{t("workspace.playbooks.firstTest.passSignal")}</dt>
+                          <dd>
+                            <PlaybookCitedText
+                              text={activeFtPass}
+                              scopeKey={`ft-pass-${effectiveFirstTestMode}`}
+                              sourceEntryMap={sourceEntryMap}
+                            />
+                          </dd>
+                        </div>
+                      ) : null}
+                      {activeFtKill ? (
+                        <div
+                          className="qw-pb-ft-row qw-pb-ft-row--kill"
+                          data-ft-row="kill-criteria"
+                        >
+                          <dt>{t("workspace.playbooks.firstTest.killCriteria")}</dt>
+                          <dd>
+                            <PlaybookCitedText
+                              text={activeFtKill}
+                              scopeKey={`ft-kill-${effectiveFirstTestMode}`}
+                              sourceEntryMap={sourceEntryMap}
+                            />
+                          </dd>
+                        </div>
+                      ) : null}
+                    </dl>
+                  </div>
+                </PlaybookCitedBlock>
+              ) : null}
+
+              {prereqList.length > 0 ? (
+                <PlaybookCitedBlock>
+                  <p className="qw-pb-prep-line" data-subsection="prerequisites">
+                    <strong>{t("workspace.playbooks.howTo.prerequisites")}:</strong>{" "}
+                    {prereqList.map((line, idx) => (
+                      <Fragment key={`pre-${idx}`}>
+                        {idx > 0 ? " · " : ""}
+                        {content ? (
+                          <PlaybookCitedText
+                            text={line}
+                            scopeKey={`pre-${idx}`}
+                            sourceEntryMap={sourceEntryMap}
+                          />
+                        ) : (
+                          line
+                        )}
+                      </Fragment>
+                    ))}
+                  </p>
+                </PlaybookCitedBlock>
+              ) : null}
+
+              {howToSteps.length > 0 ? (
+                <ol className="qw-pb-steps" data-subsection="steps">
+                  {howToSteps.map((step, idx) => {
+                    const stepTitle = asTrimmedText(step.title);
+                    const stepDetail = asTrimmedText(step.detail);
+                    const numText = String(idx + 1).padStart(2, "0");
+                    return (
+                      <PlaybookCitedListItem key={`step-${idx}`} className="qw-pb-step">
+                        <div className="qw-pb-step-inner">
+                          <span className="qw-pb-step-num" aria-hidden="true">
+                            {numText}
+                          </span>
+                          <div className="qw-pb-step-content">
+                            {stepTitle ? (
+                              <SubHeadingTag className="qw-pb-step-title">
+                                <PlaybookCitedText
+                                  text={stepTitle}
+                                  scopeKey={`step-title-${idx}`}
+                                  sourceEntryMap={sourceEntryMap}
+                                />
+                              </SubHeadingTag>
+                            ) : null}
+                            {stepDetail ? (
+                              <p className="qw-pb-step-body">
+                                <PlaybookCitedText
+                                  text={stepDetail}
+                                  scopeKey={`step-${idx}`}
+                                  sourceEntryMap={sourceEntryMap}
+                                />
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                      </PlaybookCitedListItem>
+                    );
+                  })}
+                </ol>
+              ) : flatSteps.length > 0 ? (
+                <ol className="qw-pb-steps" data-subsection="steps">
+                  {flatSteps.map((step, idx) => (
+                    <li key={`fstep-${idx}`} className="qw-pb-step">
+                      <div className="qw-pb-step-inner">
+                        <span className="qw-pb-step-num" aria-hidden="true">
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <div className="qw-pb-step-content">
+                          <SubHeadingTag className="qw-pb-step-title">{step.title}</SubHeadingTag>
+                          <div className="qw-pb-step-body">
+                            <WorkspaceMarkdown text={step.detailMd} />
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+
+              {howToExamples.length > 0 ? (
+                <div className="qw-pb-artifacts" data-subsection="examples">
+                  {howToExamples.map((ex, idx) => {
+                    const kind = asTrimmedText(ex.kind);
+                    const label = asTrimmedText(ex.label);
+                    if (kind === "compare") {
+                      const bad = asTrimmedText((ex as { bad?: unknown }).bad);
+                      const good = asTrimmedText((ex as { good?: unknown }).good);
+                      const why = asTrimmedText((ex as { why?: unknown }).why);
+                      if (!bad && !good && !why) return null;
+                      return (
+                        <PlaybookCitedBlock key={`ex-${idx}`}>
+                          <div className="qw-pb-artifact" data-example-kind="compare">
+                            {label ? <div className="qw-pb-artifact-label">{label}</div> : null}
+                            <div className="qw-pb-compare">
+                              {bad ? (
+                                <div className="qw-pb-compare-row">
+                                  <span className="qw-pb-compare-tag qw-pb-compare-tag--bad">
+                                    {t("workspace.playbooks.howTo.compareAvoid")}
+                                  </span>
+                                  <p className="qw-pb-compare-text qw-pb-compare-text--bad">
+                                    {bad}
+                                  </p>
+                                </div>
+                              ) : null}
+                              {good ? (
+                                <div className="qw-pb-compare-row">
+                                  <span className="qw-pb-compare-tag qw-pb-compare-tag--good">
+                                    {t("workspace.playbooks.howTo.compareBetter")}
+                                  </span>
+                                  <div>
+                                    <p className="qw-pb-compare-text qw-pb-compare-text--good">
+                                      {good}
+                                    </p>
+                                    {why ? (
                                       <p className="qw-pb-compare-why">
                                         <PlaybookCitedText
                                           text={why}
@@ -2210,193 +1925,203 @@ function PlaybookDetailBody({
                                           sourceEntryMap={sourceEntryMap}
                                         />
                                       </p>
-                                    </div>
-                                  ) : null}
+                                    ) : null}
+                                  </div>
                                 </div>
-                              </div>
-                            </SharedMarginBlock>
-                          );
-                        }
-                        if (kind === "snippet") {
-                          const snippetText = asText((ex as { text?: unknown }).text).trim();
-                          const snippetStyle =
-                            asTrimmedText((ex as { style?: unknown }).style) === "code"
-                              ? "code"
-                              : "prose";
-                          if (!snippetText) return null;
-                          return (
-                            <PlaybookSnippetBlock
-                              key={`ex-${idx}`}
-                              label={label}
-                              body={snippetText}
-                              format={snippetStyle}
-                            />
-                          );
-                        }
-                        return null;
-                      })}
-                    </div>
-                  ) : null}
-
-                  {howToChecks.length > 0 ? (
-                    <details className="qw-pb-checks-disclosure" data-subsection="checks">
-                      <summary>
-                        {t("workspace.playbooks.howTo.checksSummary", {
-                          count: howToChecks.length,
-                        })}
-                      </summary>
-                      <ul className="qw-pb-checks-list">
-                        {howToChecks.map((check, idx) => {
-                          const what = asTrimmedText(check.what);
-                          const verify = asTrimmedText(check.verify);
-                          return (
-                            <PlaybookMarginListItem
-                              key={`chk-${idx}`}
-                              texts={[what, verify]}
-                              sourceEntryMap={sourceEntryMap}
-                            >
-                              {what ? (
-                                <strong>
-                                  <PlaybookCitedText
-                                    text={what}
-                                    scopeKey={`chk-w-${idx}`}
-                                    sourceEntryMap={sourceEntryMap}
-                                  />
-                                </strong>
+                              ) : why ? (
+                                <div className="qw-pb-compare-row">
+                                  <span className="qw-pb-compare-tag qw-pb-compare-tag--good" />
+                                  <p className="qw-pb-compare-why">
+                                    <PlaybookCitedText
+                                      text={why}
+                                      scopeKey={`ex-why-${idx}`}
+                                      sourceEntryMap={sourceEntryMap}
+                                    />
+                                  </p>
+                                </div>
                               ) : null}
-                              {verify ? (
-                                <span>
-                                  <PlaybookCitedText
-                                    text={verify}
-                                    scopeKey={`chk-v-${idx}`}
-                                    sourceEntryMap={sourceEntryMap}
-                                  />
-                                </span>
-                              ) : null}
-                            </PlaybookMarginListItem>
-                          );
-                        })}
-                      </ul>
-                    </details>
-                  ) : null}
-                </PlaybookMarginSection>
+                            </div>
+                          </div>
+                        </PlaybookCitedBlock>
+                      );
+                    }
+                    if (kind === "snippet") {
+                      const snippetText = asText((ex as { text?: unknown }).text).trim();
+                      const snippetStyle =
+                        asTrimmedText((ex as { style?: unknown }).style) === "code"
+                          ? "code"
+                          : "prose";
+                      if (!snippetText) return null;
+                      return (
+                        <PlaybookSnippetBlock
+                          key={`ex-${idx}`}
+                          label={label}
+                          body={snippetText}
+                          format={snippetStyle}
+                        />
+                      );
+                    }
+                    return null;
+                  })}
+                </div>
               ) : null}
 
-              {/* Graceful Markdown Fallback */}
-              {!content && !hasFlatFields && flatBodyMarkdown ? (
-                <section className="qw-pb-section" data-section-kind="markdown-fallback">
-                  <div className="qw-pb-prose">
-                    <WorkspaceMarkdown text={flatBodyMarkdown} />
-                  </div>
-                </section>
-              ) : null}
-
-              {/* Section 4: Sources Ledger */}
-              {showSourcesSection ? (
-                <section id="pb-sec-sources" className="qw-pb-section" data-section-kind="sources">
-                  <h2 className="qw-pb-h2">{t("workspace.playbooks.secSources")}</h2>
-
-                  {sourcesList.length > 0 ? (
-                    <PlaybookSourceLedger
-                      sourcesList={sourcesList}
-                      sourceEntryMap={sourceEntryMap}
-                      expandedSourceRefs={expandedSourceRefs}
-                      onToggleSourceExcerpt={toggleSourceExcerpt}
-                    />
-                  ) : (
-                    <p className="qw-spec-empty">{t("workspace.playbooks.sources.empty")}</p>
-                  )}
-
-                  {relatedList.length > 0 ? (
-                    <div className="qw-pb-related-row" data-subsection="related">
-                      <span className="qw-pb-related-label">
-                        {t("workspace.playbooks.relatedHeading")}:
-                      </span>
-                      {relatedList.map((rel, idx) => {
-                        const relId = asTrimmedText(rel.id);
-                        const relWhy = asTrimmedText(rel.why);
-                        const relHref =
-                          relId && relatedHref
-                            ? sanitizeRendererHref(relatedHref(relId), false)
-                            : null;
-                        return (
-                          <span key={`${relId || "rel"}-${idx}`} className="qw-pb-related-chip">
-                            {relHref ? (
-                              <RendererLink href={relHref} className="qw-pb-related-link">
-                                {relId}
-                              </RendererLink>
-                            ) : (
-                              <span className="qw-pb-related-id">{relId}</span>
-                            )}
-                            {relWhy ? <span className="qw-pb-related-why">({relWhy})</span> : null}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  ) : null}
-
-                  {notesText ? (
-                    <BlockContext.Provider value={notesBlockId}>
-                      <div className="qw-pb-notes" data-subsection="notes" data-block={notesBlockId}>
-                        {notesText
-                          .split(/\n{2,}/)
-                          .map((p) => p.trim())
-                          .filter(Boolean)
-                          .map((para, idx) => (
-                            <p key={`note-${idx}`} className="qw-pb-note-para">
+              {howToChecks.length > 0 ? (
+                <details className="qw-pb-checks-disclosure" data-subsection="checks">
+                  <summary>
+                    {t("workspace.playbooks.howTo.checksSummary", {
+                      count: howToChecks.length,
+                    })}
+                  </summary>
+                  <ul className="qw-pb-checks-list">
+                    {howToChecks.map((check, idx) => {
+                      const what = asTrimmedText(check.what);
+                      const verify = asTrimmedText(check.verify);
+                      return (
+                        <PlaybookCitedListItem key={`chk-${idx}`}>
+                          {what ? (
+                            <strong>
                               <PlaybookCitedText
-                                text={para}
-                                scopeKey={`note-${idx}`}
+                                text={what}
+                                scopeKey={`chk-w-${idx}`}
                                 sourceEntryMap={sourceEntryMap}
                               />
-                            </p>
-                          ))}
-                      </div>
-                    </BlockContext.Provider>
-                  ) : null}
-
-                  {historyList.length > 0 && !onOpenRevisions ? (
-                    <details
-                      id="pb-sec-history"
-                      className="qw-pb-history-inline"
-                      data-subsection="history"
-                      open={inlineHistoryOpen}
-                      onToggle={(e) => setInlineHistoryOpen(e.currentTarget.open)}
-                    >
-                      <summary>
-                        {t("workspace.playbooks.historyHeading")} (
-                        {t("workspace.playbooks.historyCount", { count: historyList.length })})
-                      </summary>
-                      <ol className="qw-pb-history-list">
-                        {historyList.map((entry, idx) => {
-                          const at = asTrimmedText(entry.at);
-                          const action = asTrimmedText(entry.action);
-                          const summaryText = asTrimmedText(entry.summary);
-                          return (
-                            <li key={`hist-${idx}`} className="qw-pb-history-item">
-                              {at ? (
-                                <span className="qw-meta-period">{formatters.formatDate(at)}</span>
-                              ) : null}
-                              {action ? (
-                                <span className="qw-pb-history-action" data-action={action}>
-                                  {action}
-                                </span>
-                              ) : null}
-                              {summaryText ? (
-                                <span className="qw-pb-history-text">{summaryText}</span>
-                              ) : null}
-                            </li>
-                          );
-                        })}
-                      </ol>
-                    </details>
-                  ) : null}
-                </section>
+                            </strong>
+                          ) : null}
+                          {verify ? (
+                            <span>
+                              <PlaybookCitedText
+                                text={verify}
+                                scopeKey={`chk-v-${idx}`}
+                                sourceEntryMap={sourceEntryMap}
+                              />
+                            </span>
+                          ) : null}
+                        </PlaybookCitedListItem>
+                      );
+                    })}
+                  </ul>
+                </details>
               ) : null}
-            </article>
-          </CiteScope>
-        </div>
-      </div>
+            </section>
+          ) : null}
+
+          {/* Graceful Markdown Fallback */}
+          {!content && !hasFlatFields && flatBodyMarkdown ? (
+            <section className="qw-pb-section" data-section-kind="markdown-fallback">
+              <div className="qw-pb-prose">
+                <WorkspaceMarkdown text={flatBodyMarkdown} />
+              </div>
+            </section>
+          ) : null}
+
+          {/* Section 4: Sources Ledger */}
+          {showSourcesSection ? (
+            <section id="pb-sec-sources" className="qw-pb-section" data-section-kind="sources">
+              <SectionHeadingTag className="qw-pb-h2">
+                {t("workspace.playbooks.secSources")}
+              </SectionHeadingTag>
+
+              {sourcesList.length > 0 ? (
+                <PlaybookSourceLedger
+                  sourcesList={sourcesList}
+                  sourceEntryMap={sourceEntryMap}
+                  expandedSourceRefs={expandedSourceRefs}
+                  onToggleSourceExcerpt={toggleSourceExcerpt}
+                />
+              ) : (
+                <p className="qw-spec-empty">{t("workspace.playbooks.sources.empty")}</p>
+              )}
+
+              {relatedList.length > 0 ? (
+                <div className="qw-pb-related-row" data-subsection="related">
+                  <span className="qw-pb-related-label">
+                    {t("workspace.playbooks.relatedHeading")}:
+                  </span>
+                  {relatedList.map((rel, idx) => {
+                    const relId = asTrimmedText(rel.id);
+                    const relWhy = asTrimmedText(rel.why);
+                    const relHref =
+                      relId && relatedHref
+                        ? sanitizeRendererHref(relatedHref(relId), false)
+                        : null;
+                    return (
+                      <span key={`${relId || "rel"}-${idx}`} className="qw-pb-related-chip">
+                        {relHref ? (
+                          <RendererLink href={relHref} className="qw-pb-related-link">
+                            {relId}
+                          </RendererLink>
+                        ) : (
+                          <span className="qw-pb-related-id">{relId}</span>
+                        )}
+                        {relWhy ? <span className="qw-pb-related-why">({relWhy})</span> : null}
+                      </span>
+                    );
+                  })}
+                </div>
+              ) : null}
+
+              {notesText ? (
+                <BlockContext.Provider value={notesBlockId}>
+                  <div className="qw-pb-notes" data-subsection="notes" data-block={notesBlockId}>
+                    {notesText
+                      .split(/\n{2,}/)
+                      .map((p) => p.trim())
+                      .filter(Boolean)
+                      .map((para, idx) => (
+                        <p key={`note-${idx}`} className="qw-pb-note-para">
+                          <PlaybookCitedText
+                            text={para}
+                            scopeKey={`note-${idx}`}
+                            sourceEntryMap={sourceEntryMap}
+                          />
+                        </p>
+                      ))}
+                  </div>
+                </BlockContext.Provider>
+              ) : null}
+
+              {historyList.length > 0 && !onOpenRevisions ? (
+                <details
+                  ref={inlineHistoryRef}
+                  id="pb-sec-history"
+                  className="qw-pb-history-inline"
+                  data-subsection="history"
+                  open={inlineHistoryOpen}
+                  onToggle={(e) => setInlineHistoryOpen(e.currentTarget.open)}
+                >
+                  <summary>
+                    {t("workspace.playbooks.historyHeading")} (
+                    {t("workspace.playbooks.historyCount", { count: historyList.length })})
+                  </summary>
+                  <ol className="qw-pb-history-list">
+                    {historyList.map((entry, idx) => {
+                      const at = asTrimmedText(entry.at);
+                      const action = asTrimmedText(entry.action);
+                      const summaryText = asTrimmedText(entry.summary);
+                      return (
+                        <li key={`hist-${idx}`} className="qw-pb-history-item">
+                          {at ? (
+                            <span className="qw-meta-period">{formatters.formatDate(at)}</span>
+                          ) : null}
+                          {action ? (
+                            <span className="qw-pb-history-action" data-action={action}>
+                              {action}
+                            </span>
+                          ) : null}
+                          {summaryText ? (
+                            <span className="qw-pb-history-text">{summaryText}</span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </details>
+              ) : null}
+            </section>
+          ) : null}
+        </article>
+      </CiteScope>
     </div>
   );
 }
@@ -2412,6 +2137,7 @@ export function PlaybookCardView({
   backLabel,
   railTopSlot,
   hideTopLine,
+  headingLevel,
   filterBarSlot,
   emptySlot,
   itemHref,
@@ -2663,6 +2389,7 @@ export function PlaybookCardView({
       backLabel={backLabel}
       railTopSlot={railTopSlot}
       hideTopLine={hideTopLine}
+      headingLevel={headingLevel}
       relatedHref={relatedHref}
       siteHref={siteHref}
       onInspect={onInspect}

@@ -445,12 +445,14 @@ export interface PlaybookCardViewProps {
   statusSelectorSlot?: ReactNode;
   actionBridgeSlot?: ReactNode;
   accessNoticeSlot?: ReactNode;
-  /** Optional top slot inside the left detail rail (e.g. host-provided back link). */
+  /** Optional leading navigation element in the top bar (e.g. host-provided back link). */
   railTopSlot?: ReactNode;
-  /** Optional extra card/metadata rendered in the detail page left-hand quiet rail. */
+  /** Optional extra card/metadata rendered above the detail sections. */
   sidebarExtraSlot?: ReactNode;
-  /** Hide the in-article top breadcrumb line when the left rail already hosts navigation and meta. */
+  /** Hide the top navigation and action bar (e.g. when embedded in a side-peek drawer with its own sticky header). */
   hideTopLine?: boolean;
+  /** Heading level used for the detail card title (defaults to 1; use 2 inside drawers to avoid duplicate H1s). */
+  headingLevel?: 1 | 2;
   /** Optional ISO date/timestamp for the quiet version/updated header line. */
   updatedAt?: string | null;
   /** Optional tailored first-test experiment bridged from project fit analysis. */

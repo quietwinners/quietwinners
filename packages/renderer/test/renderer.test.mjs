@@ -1335,17 +1335,13 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
   assert.match(detailHtml, /data-section-kind="at-a-glance"[\s\S]*\$0 infra, 1-2 weeks build/);
   assert.match(detailHtml, /data-section-kind="my-runs"[\s\S]*PDFKit/);
 
-  // Shared sky-blue circular citation pills, block-aligned right-margin cards, stripped [Inference], kept [Unverified]
+  // Shared sky-blue circular citation pills, stripped [Inference], kept [Unverified], no left rail or repeating margin rail
   assert.match(detailHtml, /class="qw-cite-pill"[^>]*data-cite-no="1"[^>]*data-citation-ref="R1"[^>]*>1<\/span>/);
-  assert.match(detailHtml, /class="qw-margin"[^>]*role="list"[\s\S]*Converter Studio Growth Analysis/);
-  assert.match(detailHtml, /data-has-margin="true"/);
+  assert.equal(detailHtml.includes('class="qw-margin"'), false, "single-column playbook card omits repeating right-margin cards");
+  assert.equal(detailHtml.includes('class="qw-pb-rail"'), false, "single-column playbook card omits left rail");
   assert.equal(detailHtml.includes('data-attribution="inference"'), false, "[Inference] tokens must be stripped from reader view");
   assert.equal(detailHtml.includes("Show [Inference] markers in text"), false, "reader footer must omit inference toggle");
   assert.match(detailHtml, /data-attribution="unverified"[^>]*>Unverified/);
-  assert.ok(
-    detailHtml.indexOf('class="qw-pb-rail"') < detailHtml.indexOf('class="qw-pb-main"'),
-    "left navigation rail must precede the main reading column in DOM order",
-  );
 
   // Proof hairline rows with domain links and outcome tones
   assert.match(detailHtml, /data-proof-outcome="positive"[\s\S]*href="\/sites\/fastpdf\.example"/);
@@ -1367,14 +1363,13 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
   assert.match(detailHtml, /data-example-kind="snippet"[\s\S]*Copy/);
   assert.match(detailHtml, /<details class="qw-pb-checks-disclosure" data-subsection="checks">/);
 
-  // Quiet footnotes, related, inline history, sticky rail + 4-line TOC
+  // Quiet footnotes, related, inline history, top navigation bar
   assert.match(detailHtml, /id="pb-src-R1"/);
   assert.match(detailHtml, /href="https:\/\/safe-source\.example\/converter-analysis"/);
   assert.match(detailHtml, /data-subsection="related"[\s\S]*href="\/playbooks\/pb_free_tools_v1"/);
   assert.match(detailHtml, /<details id="pb-sec-history" class="qw-pb-history-inline" data-subsection="history">/);
   assert.match(detailHtml, /data-action="REINFORCE"/);
-  assert.match(detailHtml, /class="qw-pb-rail"/);
-  assert.match(detailHtml, /class="qw-pb-toc-list"[\s\S]*href="#pb-sec-why"[\s\S]*href="#pb-sec-watch"[\s\S]*href="#pb-sec-howto"[\s\S]*href="#pb-sec-sources"/);
+  assert.match(detailHtml, /class="qw-pb-top-line"[\s\S]*href="\/playbooks"/);
 
   // Claim check entry renders inline verdict inside Why it works
   const claimHtml = renderToString(
@@ -1842,8 +1837,8 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
     "omit empty Sources section when onOpenRevisions handles history",
   );
   assert.equal(draftNoSourcesHtml.includes('href="#pb-sec-sources"'), false);
-  assert.match(draftNoSourcesHtml, /data-has-margin="false"/);
   assert.equal(draftNoSourcesHtml.includes('class="qw-margin"'), false);
+  assert.equal(draftNoSourcesHtml.includes('class="qw-pb-rail"'), false);
 });
 
 test("shared citationLayout pure helpers compute phrase lead trim, row fit, excerpt clipping, and margin piles", () => {

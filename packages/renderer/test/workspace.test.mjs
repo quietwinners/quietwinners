@@ -631,10 +631,62 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   assert.match(detailHtml, /data-proof-outcome="positive"[^>]*data-example-role="benchmark"[\s\S]*fastpdf\.example/);
   assert.match(detailHtml, /data-proof-outcome="cautionary"[^>]*data-example-role="crash"[\s\S]*thinconv\.example/);
   assert.match(detailHtml, /data-proof-outcome="mixed"[^>]*data-example-role="recovery"[\s\S]*reboundtool\.example/);
-  // Slots rendered inside right rail and reading column
+  // Slots rendered inside single-column editorial layout (no left rail, no repeating right margin)
   assert.match(detailHtml, /data-status-selector="working"/);
   assert.match(detailHtml, /data-pb-bridge="1"/);
   assert.match(detailHtml, /data-pb-notice="1"/);
+  assert.equal(detailHtml.includes("qw-pb-rail"), false);
+  assert.equal(detailHtml.includes("qw-pb-detail-layout"), false);
+  assert.equal(detailHtml.includes("qw-margin"), false);
+
+  // Compact single-column drawer mode: headingLevel=2, hideTopLine=true, inline [1] citation pills without margin cards
+  const citedDrawerHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        headingLevel: 2,
+        hideTopLine: true,
+        backHref: "/playbooks",
+        headerActionsSlot: createElement("button", { type: "button", "data-drawer-act": "1" }, "Copy"),
+        playbook: {
+          ...samplePlaybook,
+          primaryPhase: "acquisition",
+          categories: ["seo_content"],
+          evidenceLevel: "L2",
+        },
+        detail: {
+          content: {
+            entry_kind: "playbook",
+            knowledge_status: "active",
+            evidence_level: "L2",
+            primary_phase: "acquisition",
+            categories: ["seo_content"],
+            thesis: "Focused utility routes convert high-intent search visitors [R1].",
+            why_it_works: ["Single-purpose pages capture exact query intent [R1]."],
+            sources: [
+              {
+                ref: "R1",
+                title: "Search Intent Study",
+                url: "https://study.example/seo",
+                excerpt: "Single-purpose landing pages outperformed broad hubs.",
+              },
+            ],
+          },
+        },
+      }),
+    ),
+  );
+  assert.match(citedDrawerHtml, /<h2 class="qw-pb-detail-title">/);
+  assert.match(citedDrawerHtml, /<h3 class="qw-pb-h2">Why it works<\/h3>/);
+  assert.match(citedDrawerHtml, /data-slot="header-actions"[\s\S]*data-drawer-act="1"/);
+  assert.equal(citedDrawerHtml.includes("<h1 "), false);
+  assert.equal(citedDrawerHtml.includes("qw-pb-top-line"), false);
+  assert.match(citedDrawerHtml, /qw-cite-pill/);
+  assert.match(citedDrawerHtml, /qw-pb-footnotes/);
+  assert.equal(citedDrawerHtml.includes("qw-margin"), false);
+  assert.equal(citedDrawerHtml.includes("qw-pb-rail"), false);
 });
 
 test("SiteTimelineFeed renders pricing structuredDiff, variants, collapsible promos, unknown diff_type fallback, insight split, divider, and keyboard navigation", () => {
