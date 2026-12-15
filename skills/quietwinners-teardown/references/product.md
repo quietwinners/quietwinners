@@ -4,21 +4,6 @@
 
 This unit covers five questions: `product.core`, `product.pitch`, `product.surfaces`, `product.diff` (`@deep` only), and `product.cadence`. The `quick` preset requires only `product.core@quick`; `full` deepens all five questions. Expect to read two to four pages: homepage, feature and pricing pages, changelog or product blog, and app store listings if present. When reading recorded findings or automatic data from `get_site_research`, always pass `detail: "findings"` (and filter with `units` when helpful), because the default `detail: "gaps"` returns coverage and status only. Stop at `@quick` once the main question is answered from site research data plus one or two pages; at `@deep`, answer every listed sub-item with original-page evidence on `found` and `inferred` sub-items.
 
-## Shared acceptance rules
-
-- **Site research reads**: call `get_site_research` with `detail: "findings"` (optionally filtered by `units`) whenever reading recorded findings or collected data.
-- **`@quick`**: `level: "quick"`, main question answered, at least one evidence ID.
-- **`@deep`**: `level: "deep"`, every registry sub-item ID included in `sub_items`, each with `answer` and `status` (`"found"` default, `"inferred"`, or `"not_found"`). Attach at least one evidence ID checked on the original page to every `found` and `inferred` sub-item; `not_found` sub-items may omit `evidence` but require `search_scope` on the finding. Any `inferred` sub-item requires `derivation` on the finding.
-- **Whole-finding status and `claim_type`**: follow the main question only; do not downgrade a verified finding solely because a secondary sub-item is `inferred` or `not_found`.
-- **`claim_type`**: `verified` (the site's own product pages, docs, changelogs, app store listings, rival product pages, direct hands-on observation, or independent authoritative records), `self_reported` (operator claims about user counts or unverified achievements), `estimated` (tool/model estimates or derived estimates; requires `derivation`). When a list mixes verification tiers, or when an `uncertain` finding weighs multiple evidence sides, set finding-level `claim_type` to the weakest tier present (`verified` > `self_reported` > `estimated`).
-- **`derivation`**: required when finding `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item has `status: "inferred"`; optional otherwise.
-- **`search_scope`**: required whenever finding `status` is `not_found` or any sub-item has `status: "not_found"`. In both cases, `source_types` must include **every** required source type listed in that question's registry `sources` (omitting any required source type fails with `INVALID_ARGUMENTS`), plus `queries` tried.
-- **`not_applicable`**: requires `reason`.
-- **`refuted`**: rarely used in this unit; reserved for questions testing a claim disproved by an exhaustive authoritative source covering that entity and time window or by directly incompatible first-party records.
-- **Evidence IDs and `ref`**: permanent site research IDs have the form `e12`; temporary `ref` IDs registered in the same `record_findings` call must never start with lowercase `e` (e.g., use `q1`).
-- **`value` and URLs**: must match the registry schema (valid field types, enums, no extra properties; invalid shapes fail with `INVALID_ARGUMENTS`). Fill every field shown on the source page and omit unstated fields rather than guessing. Every `url` field (in answers or evidence) must start with `http://` or `https://` with no whitespace; the server checks URL format only, so fill `url` whenever a surface has its own public page.
-- **Rejection cap**: after 3 rejections for one question in a plan (`QUESTION_REJECTION_LIMIT`), the server accepts only `uncertain` (with `derivation`) or `not_found` (with `search_scope`).
-
 ## product.core
 
 - **What to answer**: Core features and whether each is paid (`@quick` and `@deep`). `value` is a `list` of `{ feature, paid }` (`paid` is boolean). Deep `sub_items`: `features` (core capabilities), `free_vs_paid` (which core features are free vs paid).
@@ -27,7 +12,7 @@ This unit covers five questions: `product.core`, `product.pitch`, `product.surfa
 - **Status**: `supported` (`claim_type: "verified"`) when features and paid flags are confirmed on-site or in hands-on notes; `uncertain` (with `derivation`) when free vs paid status is hidden behind sign-in; `not_found` (with `search_scope`) when product features are completely gated.
 - **Pitfalls**: List only the core features users actually come for (a single-purpose tool may have just one or two, while a broader product may have several); do not copy every minor bullet from the marketing page. When marketing claims conflict with hands-on testing, follow what actually worked and note the gap.
 - **Example (illustrative)**: `level: "quick"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e1", "e3"]`, `value: [{ "feature": "Browser invoice draft editor", "paid": false }, { "feature": "Watermark-free PDF export", "paid": true }, { "feature": "Recurring payment reminders", "paid": true }]`, `statement: "example.com's core features are a free browser invoice editor plus paid clean PDF export and recurring payment reminders."`
-- **Acceptance**: Shared rules apply; each item uses `feature` (text) and `paid` (boolean); `@deep` requires `features` and `free_vs_paid`.
+- **Acceptance**: Each item uses `feature` (text) and `paid` (boolean); `@deep` requires `features` and `free_vs_paid`.
 
 ## product.pitch
 
@@ -37,7 +22,7 @@ This unit covers five questions: `product.core`, `product.pitch`, `product.surfa
 - **Status**: `supported` (`claim_type: "verified"`) when clear on the homepage; `uncertain` (with `derivation`) if messaging is vague or contradictory across entry pages; `not_found` (with `search_scope`) if the homepage is unreachable or login-gated with no copy.
 - **Pitfalls**: Do not repeat empty slogans ("Transform your workflow") as the pitch; state literally what the product is and what outcome it promises. Put plain-language restatements only in `value`, `sub_items`, and `statement`; keep the evidence `quote` itself verbatim in the source page's original language.
 - **Example (illustrative)**: `level: "quick"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e1"]`, `value: "Browser invoice builder for freelancers promising client-ready PDFs and faster payment in under two minutes."`, `statement: "example.com pitches a browser invoice builder promising client-ready PDFs in under two minutes."`
-- **Acceptance**: Shared rules apply; `@deep` requires `pitch` and `promise`.
+- **Acceptance**: `@deep` requires `pitch` and `promise`.
 
 ## product.surfaces
 
@@ -47,7 +32,7 @@ This unit covers five questions: `product.core`, `product.pitch`, `product.surfa
 - **Status**: `supported` (`claim_type: "verified"`) when active surfaces and URLs are verified; `not_found` (with `search_scope`) if unreachable with no store listings.
 - **Pitfalls**: Only list `ios_app` or `android_app` when an actual live app store listing exists (confirmed via store data in site research or the real app store listing URL); never rely on homepage badges alone or link to an internal marketing page as the store URL.
 - **Example (illustrative)**: `level: "quick"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e1", "e7", "e19"]`, `value: [{ "form": "web_app", "url": "https://app.example.com" }, { "form": "ios_app", "url": "https://app-store.example/app/example-invoices/id000000000" }, { "form": "templates", "url": "https://example.com/templates" }]`, `statement: "example.com runs a web app, a live iOS app on the app store, and a template library."`
-- **Acceptance**: Shared rules apply; `form` must match one of the 16 enum values; the server checks `url` format only (`http://` or `https://`, no whitespace), and every surface with a public page or store listing must include its live `url`; `@deep` requires `surfaces`.
+- **Acceptance**: `form` must match one of the 16 enum values; the server checks `url` format only (`http://` or `https://`, no whitespace), and every surface with a public page or store listing must include its live `url`; `@deep` requires `surfaces`.
 
 ## product.diff
 
@@ -57,7 +42,7 @@ This unit covers five questions: `product.core`, `product.pitch`, `product.surfa
 - **Status**: `supported` (`claim_type: "verified"`) when additions and omissions are verified on both this site and rival sites; `uncertain` (with `derivation`) when rival features sit behind sales demos; `not_found` (with `search_scope`) when comparable public docs are absent.
 - **Pitfalls**: Do not trust the target site's "Us vs Rival" comparison table without checking each rival's actual site. Deliberate omissions (such as cutting multi-seat permissions or accounting ledgers) are often the real differentiator. Attach evidence from both this site and rival sites to `unique` and `left_out`.
 - **Example (illustrative)**: `level: "deep"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e1", "e21", "e22"]`, `value: "Offers zero-signup browser invoice drafting with local autosave; omits bookkeeping ledgers, expense tracking, and multi-seat roles included in Rival A and Rival B."`, `sub_items: [{ "id": "unique", "status": "found", "answer": "Zero-signup browser invoice drafting with local autosave, which neither Rival A nor Rival B offers without sign-up.", "evidence": ["e1", "e21", "e22"] }, { "id": "left_out", "status": "found", "answer": "Omits bookkeeping ledgers, expense tracking, and multi-seat roles that Rival A and Rival B include.", "evidence": ["e1", "e21", "e22"] }]`, `statement: "example.com uniquely supports zero-signup browser drafting with local autosave while omitting bookkeeping, expense tracking, and team roles found in Rival A and Rival B."`
-- **Acceptance**: Shared rules apply; `@deep` only; requires `unique` and `left_out` with evidence from both sides.
+- **Acceptance**: `@deep` only; requires `unique` and `left_out` with evidence from both sides.
 
 ## product.cadence
 
@@ -67,4 +52,4 @@ This unit covers five questions: `product.core`, `product.pitch`, `product.surfa
 - **Status**: `supported` (`claim_type: "verified"`) when dated release logs exist; `uncertain` (with `derivation`) if only undated marketing posts exist; `not_found` (with `search_scope`) when no dated release trail exists. At `@deep`, if relevant platform or model releases occurred but no dated evidence shows follow speed after checking all three required sources, mark `follow_speed` `status: "not_found"` and include `search_scope` on the finding listing all three required `source_types` (`own_site`, `app_store`, `founder_accounts`) plus `queries`.
 - **Pitfalls**: Separate actual product updates from SEO or marketing blog posts. If new AI models or platform APIs are not central to the product, state that explicitly in `follow_speed` rather than inventing a rating.
 - **Example (illustrative)**: `level: "quick"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e13"]`, `value: "Ships updates about twice monthly (latest 2026-10-14), deepening invoice templates and tax rules rather than adding new modules."`, `statement: "example.com ships roughly twice monthly (latest 2026-10-14), deepening core invoice templates and tax presets."`
-- **Acceptance**: Shared rules apply; `@deep` requires `cadence`, `direction`, and `follow_speed`.
+- **Acceptance**: `@deep` requires `cadence`, `direction`, and `follow_speed`.

@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.3.0",
-  "registry_version": "2.3.0",
+  "interface_version": "2.4.0",
+  "registry_version": "2.4.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -5840,7 +5840,7 @@
       "definition": {
         "name": "save_teardown_report",
         "title": "Validate or save a teardown report",
-        "description": "For the main agent or writing subagent (not research subagents): validate or save a draft to private Quiet Winners My Teardowns. Applies to plans created with a `mode` (`quick`, `find-a-direction`, or `full`); `focus`-only plans without a `mode` cannot be saved as a teardown report (`INVALID_ARGUMENTS`) and should close via `confirm_teardown_plan` with `action` `complete` (or replan with a `mode` to save a full report reusing existing findings). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan; record findings and judgments first. Unaccepted plans cannot save (`PLAN_CLOSED`); other `mode` plan states (including completed) can.\n\nFour passes: (1) `dry_run` true with `figures` only to check refs and read `shows`; (2) `one_pager`-only `dry_run` to check its length; (3) full `dry_run` true to fix `errors` and review `warnings`; (4) `dry_run` false to save and get `url`. Note unfillable gaps (failed auto-data, unrunnable judgments, admission gaps) in reader terms where needed and save; they stay in `coverage.missing` and `warnings`. Use `record_findings` for research.\n\nNo raw numbers in cells: numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take `f:` or `b:` `ref` (plus positive `value` constants on `calc` rows; lists go in `refs`). Evidence ids (e12) in cells quote in `table`, `bull_bear`, or `probe_log`; `text` is for labels. Verify prose numbers yourself (not server-checked). Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`) cap `one_pager`, subtitles, and headings; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x the soft limit. Reuse `idempotency_key` on retries.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":true,\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Search drives most visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":false,\"language\":\"en\",\"one_pager\":{\"headline\":\"Template SEO drives self-serve growth.\",\"why_it_grew\":\"Landing pages capture search demand [e4, e7].\",\"channels\":\"Organic search leads; paid ads are minor [e5, e8].\",\"revenue\":\"Estimated from traffic and pricing [e3, e9].\",\"time_to_build\":\"A few weeks for a paid MVP [e10].\",\"main_risk\":\"Reliance on search rankings [e5, e11].\"}}\n```",
+        "description": "For the main agent or writing subagent (not research subagents): validate or save a draft to private Quiet Winners My Teardowns. Applies to plans created with a `mode` (`quick`, `find-a-direction`, or `full`); `focus`-only plans without a `mode` cannot be saved as a teardown report (`INVALID_ARGUMENTS`) and should close via `confirm_teardown_plan` with `action` `complete` (or replan with a `mode` to save a full report reusing existing findings). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan; record findings and judgments first. Unaccepted plans cannot save (`PLAN_CLOSED`); other `mode` plan states (including completed) can.\n\nFour passes: (1) `dry_run` true with `figures` only to check refs and read `shows`; (2) `one_pager`-only `dry_run` to check its length; (3) full `dry_run` true to fix `errors` and review `warnings`; (4) `dry_run` false to save and get `url` and `spent_credits`. Note unfillable gaps (failed auto-data, unrunnable judgments, admission gaps) in reader terms where needed and save; they stay in `coverage.missing` and `warnings`. Use `record_findings` for research.\n\nNo raw numbers in cells: numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) take `f:` or `b:` `ref` (plus positive `value` constants on `calc` rows; lists go in `refs`). Evidence ids (e12) in cells quote in `table`, `bull_bear`, or `probe_log`; `text` is for labels. Verify prose numbers yourself (not server-checked). Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`) cap `one_pager`, subtitles, and headings; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x the soft limit. Reuse `idempotency_key` on retries.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":true,\"figures\":[{\"id\":\"traffic\",\"chapter\":\"growth\",\"kind\":\"data_block\",\"block\":\"traffic-block\",\"title\":\"Search drives most visits\"}]}\n{\"plan_id\":\"plan_123\",\"idempotency_key\":\"save-example-v1\",\"dry_run\":false,\"language\":\"en\",\"one_pager\":{\"headline\":\"Template SEO drives self-serve growth.\",\"why_it_grew\":\"Landing pages capture search demand [e4, e7].\",\"channels\":\"Organic search leads; paid ads are minor [e5, e8].\",\"revenue\":\"Estimated from traffic and pricing [e3, e9].\",\"time_to_build\":\"A few weeks for a paid MVP [e10].\",\"main_risk\":\"Reliance on search rankings [e5, e11].\"}}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -6584,6 +6584,10 @@
                 },
                 "replayed": {
                   "type": "boolean"
+                },
+                "spent_credits": {
+                  "type": "number",
+                  "minimum": 0
                 }
               },
               "required": [
@@ -6592,7 +6596,8 @@
                 "teardown_id",
                 "url",
                 "created_at",
-                "replayed"
+                "replayed",
+                "spent_credits"
               ]
             },
             {
@@ -6684,7 +6689,7 @@
       "definition": {
         "name": "request_hosted_teardown",
         "title": "Request a hosted teardown",
-        "description": "Create a hosted teardown draft on Quiet Winners so our servers run a full teardown for a website when the user prefers not to run it with their own AI or lacks model quota. Writes a draft only and spends no credits.\n\nUse this tool when the user wants Quiet Winners to execute the teardown end-to-end. Share the returned `confirm_url` with the user so they can review the credit range, choose public or private visibility where offered, set a cap, and confirm on the web page; never try to confirm on their behalf. Do not use it to run a teardown with your own AI (use `plan_teardown`) or to read an existing official report (use `get_teardown_report`).\n\nCalling this tool does not start the teardown or reserve credits; credits are reserved only when the user confirms on the web page and settled to actual usage up to their cap. Returns `confirm_url`, `expires_at`, `public_allowed` (true only for leaderboard sites without an official report; choosing public gives a lower credit range than private because the result joins the public Quiet Winners library), `price_range` (the credit range for a private standard order in the current `off_peak` or `peak` ordering period), `public_price_range` (the credit range for a public order, returned only when `public_allowed` is true), and `queue` (`pending_orders` and `max_pending`). Only `full` mode is supported (`quick` is not available). Fails with `HOSTED_UNAVAILABLE` when hosted ordering is closed or `HOSTED_QUEUE_FULL` at the pending order limit.",
+        "description": "Create a hosted teardown draft on Quiet Winners so our servers run a full teardown for a website when the user prefers not to run it with their own AI or lacks model quota. Writes a draft only and spends no credits. Each call creates a new draft that expires after 30 minutes (`expires_at`), so call it only when the user asks for a hosted teardown.\n\nUse this tool when the user wants Quiet Winners to execute the teardown end-to-end. Share the returned `confirm_url` with the user so they can review the credit range, choose public or private visibility where offered, set a cap, and confirm on the web page; never try to confirm on their behalf. Do not use it to run a teardown with your own AI (use `plan_teardown`) or to read an existing official report (use `get_teardown_report`).\n\nCalling this tool does not start the teardown or reserve credits; credits are reserved only when the user confirms on the web page and settled to actual usage up to their cap. Returns `confirm_url`, `expires_at`, `public_allowed` (true only for leaderboard sites without an official report; choosing public gives a lower credit range than private because the result joins the public Quiet Winners library), `price_range` (the credit range for a private standard order in the current `off_peak` or `peak` ordering period), `public_price_range` (the credit range for a public order, returned only when `public_allowed` is true), and `queue` (`pending_orders` and `max_pending`). Only `full` mode is supported (`quick` is not available). Fails with `HOSTED_UNAVAILABLE` when hosted ordering is closed or `HOSTED_QUEUE_FULL` at the pending order limit.",
         "inputSchema": {
           "type": "object",
           "properties": {

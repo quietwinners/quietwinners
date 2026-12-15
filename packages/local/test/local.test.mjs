@@ -683,12 +683,14 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
 
       const saveOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: false });
       assert.equal(saveOut.status, "saved");
+      assert.equal(saveOut.spent_credits, 0);
       assert.match(saveOut.url, /^http:\/\/127\.0\.0\.1:\d+\/teardowns\//);
       const teardownId = String(saveOut.teardown_id);
 
       const replayOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: false });
       assert.equal(replayOut.replayed, true);
       assert.equal(replayOut.teardown_id, teardownId);
+      assert.equal(replayOut.spent_credits, 0);
 
       // 5. Start local HTTP viewer + /mcp and test XSS escaping, CSP, bearer token, Host/Origin checks
       const httpSrv = await startLocalHttpServer(runtime, {

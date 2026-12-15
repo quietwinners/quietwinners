@@ -76,4 +76,4 @@ Present browser hands-on findings in words via a `probe_log` figure; never attac
 
 ## What to report back
 
-If stopped in Step 1 for fillable missing questions in `coverage.missing`, return only those question IDs so the main agent can resolve them and re-dispatch with the same `{idempotency_key}`. Otherwise, return a short summary only: the **My Teardowns** `url`, chapters written, warnings left intentionally (and why), and any unfillable or recorded `not_found` gaps that limited coverage.
+If stopped in Step 1 for fillable missing questions in `coverage.missing`, return only those question IDs so the main agent can resolve them and re-dispatch with the same `{idempotency_key}`. Otherwise, return a short summary only: the **My Teardowns** `url`, actual `spent_credits`, chapters written, warnings left intentionally (and why), and any unfillable or recorded `not_found` gaps that limited coverage.

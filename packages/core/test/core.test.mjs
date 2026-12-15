@@ -111,7 +111,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.3.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.4.0");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 61);
@@ -1910,6 +1910,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     const replayedSave = await dispatch("save_teardown_report", fullDraft);
     assert.equal(replayedSave.type, "ok");
     assert.equal(replayedSave.value.replayed, true);
+    assert.equal(replayedSave.value.spent_credits, 2);
     existingTeardown = null;
 
     // 5. confirm_teardown_plan strict action/field validation (including prototype keys and null).
@@ -2385,5 +2386,77 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
       calls.map((c) => c.name),
       ["get_operator_profile", "quote_operator_xray", "run_operator_xray"],
     );
+  });
+
+  test("save_teardown_report returns actual spent_credits on fresh save and idempotent replay", async () => {
+    const nowIso = "2026-12-15T12:00:00.000Z";
+    const plan = {
+      id: "plan-spent-1",
+      host: "example.com",
+      mode: "quick",
+      focus: [],
+      status: "active",
+      scope: { required: { "product.core": "quick" }, context: {}, not_tested: {} },
+      assignments: [],
+      spentUnits: 125,
+      reservedUnits: 150,
+      maxUnits: 200,
+      collectionFinishedAt: nowIso,
+    };
+    let savedRecord = null;
+    let releasedUnits = 0;
+    const dispatch = createToolDispatcher({
+      siteResearch: {
+        findPlanById: async (id) => (id === plan.id ? plan : null),
+        findTeardownByIdempotency: async (pid, key) =>
+          savedRecord && savedRecord.planId === pid && savedRecord.idempotencyKey === key ? savedRecord : null,
+        getFindings: async () => [],
+        getEvidence: async () => [{ no: "e1", url: "https://example.com", kind: "quote", quote: "Acme", state: "verified" }],
+        getPanels: async () => ({}),
+        saveTeardown: async (rec) => {
+          savedRecord = rec;
+          return rec;
+        },
+        updatePlan: async (_id, patch) => {
+          Object.assign(plan, patch);
+        },
+      },
+      quoteVerifier: {},
+      dataFetcher: {},
+      judgmentRunner: {},
+      billing: {
+        release: async (_planId, units) => {
+          releasedUnits += units;
+        },
+      },
+      clock: { now: () => new Date(nowIso) },
+    });
+
+    const draft = {
+      plan_id: plan.id,
+      idempotency_key: "spent-credits-save-key",
+      dry_run: false,
+      one_pager: {
+        headline: "Example runs self-serve SaaS.",
+        why_it_grew: "Organic search brings most visitors [e1].",
+        channels: "Search leads traffic [e1].",
+        revenue: "Estimated from traffic and pricing [e1].",
+        time_to_build: "Three weeks for a first version [e1].",
+        main_risk: "Search ranking changes [e1].",
+      },
+    };
+
+    const first = await dispatch("save_teardown_report", draft);
+    assert.equal(first.type, "ok");
+    assert.equal(first.value.status, "saved");
+    assert.equal(first.value.replayed, false);
+    assert.equal(first.value.spent_credits, 12.5);
+    assert.equal(releasedUnits, 25);
+
+    const second = await dispatch("save_teardown_report", draft);
+    assert.equal(second.type, "ok");
+    assert.equal(second.value.status, "saved");
+    assert.equal(second.value.replayed, true);
+    assert.equal(second.value.spent_credits, 12.5);
   });
 });

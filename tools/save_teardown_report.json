@@ -198,9 +198,10 @@
           "teardown_id": { "type": "string" },
           "url": { "$ref": "#/$defs/url" },
           "created_at": { "$ref": "#/$defs/datetime" },
-          "replayed": { "type": "boolean" }
+          "replayed": { "type": "boolean" },
+          "spent_credits": { "$ref": "#/$defs/credits" }
         },
-        "required": ["plan_id", "teardown_id", "url", "created_at", "replayed"]
+        "required": ["plan_id", "teardown_id", "url", "created_at", "replayed", "spent_credits"]
       }
     }
   },

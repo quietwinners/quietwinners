@@ -164,7 +164,7 @@ test('--strict fails while placeholders are left, and passes once they are fille
   }
   for (const [path, lines] of files) write(dir, `${TEARDOWN}/${path}`, lines.join('\n'));
   const fill = (s) => s.replace(/\bTODO\b[^\n]*/g, 'Written.');
-  for (const path of [`${TEARDOWN}/SKILL.md`, 'skills/quietwinners-board/SKILL.md', 'skills/quietwinners-playbook/SKILL.md', 'skills/quietwinners-playbook/references/playbook-rubric.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, `${TEARDOWN}/references/pitfalls.md`, 'agents/researcher.md', 'agents/writer.md', 'commands/qw-board.md', 'commands/qw-playbook.md', 'commands/qw-site.md', 'commands/qw-teardown.md']) {
+  for (const path of [`${TEARDOWN}/SKILL.md`, 'skills/quietwinners-board/SKILL.md', 'skills/quietwinners-board/references/watches.md', 'skills/quietwinners-board/references/operators.md', 'skills/quietwinners-playbook/SKILL.md', 'skills/quietwinners-playbook/references/playbook-rubric.md', `${TEARDOWN}/references/worker-brief.md`, `${TEARDOWN}/references/writer-brief.md`, `${TEARDOWN}/references/writing.md`, 'agents/researcher.md', 'agents/writer.md', 'commands/qw-board.md', 'commands/qw-playbook.md', 'commands/qw-site.md', 'commands/qw-teardown.md']) {
     edit(dir, path, fill);
   }
   for (const path of ['.claude-plugin/plugin.json', '.cursor-plugin/plugin.json']) editJson(dir, path, (m) => { m.description = 'Written.'; });

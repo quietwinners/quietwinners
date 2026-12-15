@@ -1765,6 +1765,7 @@ async function handleSaveTeardownReport(
           : `http://127.0.0.1:3478/teardowns/${existing.id}`,
         created_at: existing.createdAt,
         replayed: true,
+        spent_credits: credits(plan.spentUnits),
       },
       { notices: [notice("CACHED_RESULT")] },
     );
@@ -1957,6 +1958,7 @@ async function handleSaveTeardownReport(
       url,
       created_at: saved.createdAt,
       replayed: false,
+      spent_credits: credits(plan.spentUnits),
     },
     { notices, next: [nextStep("SHARE_LINK", { url })] },
   );

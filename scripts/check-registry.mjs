@@ -545,7 +545,6 @@ for (const id of presets.keys()) {
 for (const [outer, inner] of [
   ['due-diligence', 'who-built-it'],
   ['due-diligence', 'how-much-it-makes'],
-  ['learn-growth', 'how-it-grew'],
   ['find-a-direction', 'how-big-is-demand'],
   ['find-a-direction', 'is-there-room'],
 ]) {

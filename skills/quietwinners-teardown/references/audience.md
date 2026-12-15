@@ -4,15 +4,6 @@
 
 This unit covers five questions defining the real user base, job to be done, prior alternatives, payment motive, and buyer type: `audience.job`, `audience.replaced`, `audience.motive`, `audience.claimed_vs_actual`, and `audience.payer`. `find-a-direction` requires `audience.job@quick` and automatically includes `audience.payer@quick` as free background context (recordable, though not required to complete the plan); `full` deepens all five questions. Read any existing site research records via `get_site_research` (`detail: "findings"`, filtering with `units`) first, then inspect two to four pages across the site's homepage/pricing pages, community threads, and third-party review profiles. Stop at `@quick` once the main question is answered from site research data plus at most one or two pages; complete every sub-item with original-page evidence at `@deep`.
 
-## Shared acceptance rules
-
-- **Site research reads**: `get_site_research` defaults to `detail: "gaps"`. Pass `detail: "findings"` (optionally filtered with `units`) to read recorded findings and server-collected data.
-- **Depth and sub-items**: `@quick` requires `level: "quick"`, the main answer, and >=1 evidence ID. `@deep` requires `level: "deep"` and every registry sub-item ID in `sub_items`, each with `answer` and `status` (`found` default, `inferred`, or `not_found`). `found` and `inferred` sub-items each need >=1 original-page `evidence` ID; `not_found` sub-items may omit `evidence`. Overall `status` and `claim_type` reflect the main question; do not downgrade the finding because one sub-item is `inferred` or `not_found`.
-- **Evidence IDs and `ref`s**: Server-assigned IDs look like `e12`. Temporary `evidence[].ref` IDs must not start with lowercase `e` (e.g., `q1`) and apply only within the same `record_findings` call; later calls must cite the server-assigned `e<N>` ID.
-- **Required fields and `refuted`**: `search_scope` is required whenever the finding or any sub-item is `not_found`: in both cases, `source_types` must include **every** required source type in that question's registry `sources` (omitting any fails with `INVALID_ARGUMENTS`), plus `queries`. `reason` is required for `not_applicable`. `derivation` is required when `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item is `inferred` (optional otherwise). `refuted` is rare and applies only when disproving a claim via an entity-complete authoritative record or contradictory primary/operator documents; absence from secondary listings is not refutation, and backed negative answers on existence questions are `supported`. Most questions in this unit do not use `refuted`.
-- **Provenance (`claim_type`)**: `verified` = independently corroborated/authoritative records, the subject's own verifiable records/pages, or direct browser observation; `self_reported` = uncorroborated operator/founder claims; `estimated` = tool/model estimates (including server `traffic.geo_device` splits), forecasts, or synthesized assessments. Mixed lists, and `uncertain` findings weighing multiple evidence sides, take the weakest tier (`verified` > `self_reported` > `estimated`), noting verified items in `statement`.
-- **Values and rejection cap**: `value` must match the registry schema (`INVALID_ARGUMENTS` otherwise). Fill list fields present in sources and omit absent ones; never guess or use placeholders. After 3 rejections for one question in a plan (`QUESTION_REJECTION_LIMIT`), only `uncertain` or `not_found` is accepted.
-
 ## audience.job
 
 - **What to answer**: The concrete situation and trigger that send people to the product, and the job they want done (`@quick` and `@deep`). `value` is `text`. Deep `sub_items`: `trigger` (situation/event prompting usage), `job` (the concrete task users want finished).
@@ -21,7 +12,7 @@ This unit covers five questions defining the real user base, job to be done, pri
 - **Status**: `supported` (`claim_type: "verified"`) when real user reports confirm the trigger and job (or when site use cases align cleanly with user feedback); `uncertain` (`claim_type: "self_reported"`, with `derivation`) when only landing-page marketing claims exist with no independent user voice; `not_found` (with `search_scope`) if neither site nor user evidence clarifies the job.
 - **Pitfalls**: **When landing-page claims and real users disagree on the scenario, trust real users** and note the gap (elaborated in `audience.claimed_vs_actual` at `@deep`). Avoid generic jobs ("be more productive"); name the concrete task ("generate a clean client invoice right after finishing a freelance milestone").
 - **Example (illustrative)**: `level: "quick"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e1", "e11"]`, `value: "Trigger: finishing a freelance project and needing to bill a client immediately. Job: generate and send a clean, branded PDF invoice with payment details in minutes."`, `statement: "Users turn to example.com after finishing client work to produce and send a branded PDF invoice quickly."`
-- **Acceptance**: Shared rules apply; `@deep` requires `trigger` and `job`.
+- **Acceptance**: `@deep` requires `trigger` and `job`.
 
 ## audience.replaced
 
@@ -31,7 +22,7 @@ This unit covers five questions defining the real user base, job to be done, pri
 - **Status**: `supported` (`claim_type: "verified"`) when user posts or reviews identify concrete prior habits/tools; `uncertain` (with `derivation`) when inferred only from the site's own marketing; `not_found` (with `search_scope`) when no prior-workflow evidence appears.
 - **Pitfalls**: Distinguish `manual_work` (hand-formatting Word/Google Docs), `older_tool` (legacy desktop software), `rival` (direct modern competitor), and `not_done` (task previously skipped).
 - **Example (illustrative)**: `level: "quick"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e11", "e18"]`, `value: [{ "name": "Hand-edited spreadsheet templates", "kind": "manual_work" }, { "name": "Rival A", "kind": "rival" }]`, `statement: "Users most commonly replaced hand-edited invoice spreadsheets and Rival A with example.com."`
-- **Acceptance**: Shared rules apply; `kind` must be `manual_work`, `older_tool`, `rival`, or `not_done`; `@deep` requires `before`.
+- **Acceptance**: `kind` must be `manual_work`, `older_tool`, `rival`, or `not_done`; `@deep` requires `before`.
 
 ## audience.motive
 
@@ -41,7 +32,7 @@ This unit covers five questions defining the real user base, job to be done, pri
 - **Status**: `supported` (`claim_type: "verified"`) when independent user statements clearly align with one dominant motive; `uncertain` (with `derivation`) when users cite multiple motives evenly or only marketing copy is available; `not_applicable` (with `reason`) if the product is completely free with no paid conversion; `not_found` (with `search_scope`) when payment motives cannot be observed.
 - **Pitfalls**: Pick the single primary payment driver from the 7-value enum; do not guess `make_money` when users actually pay to `save_time` or `save_money` relative to a pricier suite.
 - **Example (illustrative)**: `level: "quick"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e11"]`, `value: "save_time"`, `statement: "Users pay for example.com primarily to save time formatting client invoices and chasing recurring payments."`
-- **Acceptance**: Shared rules apply; `value` must match one of the 7 enum values; `@deep` requires `evidence`.
+- **Acceptance**: `value` must match one of the 7 enum values; `@deep` requires `evidence`.
 
 ## audience.claimed_vs_actual
 
@@ -51,7 +42,7 @@ This unit covers five questions defining the real user base, job to be done, pri
 - **Status**: `supported` (`claim_type: "estimated"` with `derivation` when citing estimated `traffic.geo_device` splits alongside user and site evidence; `claim_type: "verified"` when relying solely on observed site copy, reviewer profiles, community posts, and ad creatives without traffic-share estimates; even when claimed and actual match cleanly, state "no major gap" in `gap`); `uncertain` (with `derivation`) when actual user demographics are sparse; `not_found` (with `search_scope`) when user identity cannot be observed.
 - **Pitfalls**: Do not invent a gap where none exists; equally, do not miss obvious mismatches (such as a site pitched to "enterprise teams" whose actual reviewers are solo contractors or students, or heavy mobile/regional skew visible in `traffic.geo_device`).
 - **Example (illustrative)**: `level: "deep"`, `status: "supported"`, `claim_type: "estimated"`, `evidence: ["e1", "e5", "e11"]`, `value: "Site markets to 'agencies and growing businesses', but reviewers and Reddit threads are predominantly solo freelancers in North America and Europe (estimated 81% desktop)."`, `sub_items: [{ "id": "claimed", "answer": "Homepage targets 'agencies and growing businesses' needing branded billing.", "evidence": ["e1"] }, { "id": "actual", "answer": "Reviewers and community posters are mostly solo freelancers; traffic.geo_device estimates 81% desktop in US/UK/EU.", "evidence": ["e5", "e11"] }, { "id": "gap", "answer": "Actual adoption sits down-market with solo freelancers rather than multi-person agencies.", "evidence": ["e1", "e11"] }]`, `derivation: "Claimed positioning and solo-freelancer usage come from own_site and community reviews; the 81% desktop split comes from estimated traffic.geo_device data."`, `statement: "example.com markets to agencies, whereas observed users are mostly solo freelancers (estimated 81% desktop)."`
-- **Acceptance**: Shared rules apply; `@deep` only; requires `claimed`, `actual`, and `gap`.
+- **Acceptance**: `@deep` only; requires `claimed`, `actual`, and `gap`.
 
 ## audience.payer
 
@@ -61,4 +52,4 @@ This unit covers five questions defining the real user base, job to be done, pri
 - **Status**: `supported` (`claim_type: "verified"`) when pricing structure and user context clearly establish `b2b`, `b2c`, or `both`; `uncertain` (with `derivation`) when mixed personal/work usage lacks clear breakdown; `not_found` (with `search_scope`) if uninspectable.
 - **Pitfalls**: Do not label a freelancer work tool `b2c` just because buyers pay on a personal card. Clearly separate end-user vs decision-maker in `user_vs_buyer` (self-serve buyer = user vs manager/IT procurement).
 - **Example (illustrative)**: `level: "quick"`, `status: "supported"`, `claim_type: "verified"`, `evidence: ["e3", "e11"]`, `value: "b2b"`, `statement: "example.com is b2b: solo freelancers and contractors pay personally for business invoicing, acting as both user and buyer."`
-- **Acceptance**: Shared rules apply; `value` must be `b2b`, `b2c`, or `both`; `@deep` requires `segment` and `user_vs_buyer`.
+- **Acceptance**: `value` must be `b2b`, `b2c`, or `both`; `@deep` requires `segment` and `user_vs_buyer`.

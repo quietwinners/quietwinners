@@ -304,10 +304,32 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
   assert.ok(!JSON.stringify(json(join(ROOT, 'contract', 'answers.schema.json'))).includes('join_year'));
 });
 
-test('contract 2.3.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
+test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.3.0');
-  assert.equal(contract.registry_version, '2.3.0');
+  assert.equal(contract.interface_version, '2.4.0');
+  assert.equal(contract.registry_version, '2.4.0');
+  assert.equal(contract.tools.length, 28);
+
+  const tools = builtTools();
+  const savedSchema = tools.save_teardown_report.outputSchema.oneOf.find((v) => v.properties?.status?.const === 'saved');
+  assert.ok(savedSchema?.properties?.spent_credits, 'save_teardown_report saved variant must include spent_credits');
+  assert.ok(savedSchema?.required?.includes('spent_credits'), 'save_teardown_report saved variant must require spent_credits');
+  assert.match(tools.request_hosted_teardown.description, /30 minutes/);
+
+  const reg = json(join(ROOT, 'registry', 'registry.json'));
+  const snap = json(join(ROOT, 'contract', 'snapshots.json'));
+  assert.equal(reg.presets['learn-growth'], undefined);
+  assert.equal(reg.presets['build-one'], undefined);
+  assert.equal(snap.presets['learn-growth'], undefined);
+  assert.equal(snap.presets['build-one'], undefined);
+  assert.ok(reg.presets['due-diligence'], 'due-diligence preset must remain');
+  assert.equal(snap.presets['due-diligence'].offered, false);
+});
+
+test('contract 2.4.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  assert.equal(contract.interface_version, '2.4.0');
+  assert.equal(contract.registry_version, '2.4.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -639,7 +661,9 @@ test('the snapshots give quick the same closure as the one-page conclusion', () 
   const snap = json(join(ROOT, 'contract', 'snapshots.json'));
   assert.deepEqual(snap.presets.quick.closure, snap.views['one-pager'].closure);
   assert.deepEqual(snap.presets.quick.context, {});
-  assert.equal(snap.presets['learn-growth'].offered, false);
+  assert.equal(snap.presets['due-diligence'].offered, false);
+  assert.equal(snap.presets['learn-growth'], undefined);
+  assert.equal(snap.presets['build-one'], undefined);
 });
 
 test('a registry change without a rebuild fails the checks', () => {

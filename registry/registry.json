@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "levels": {
     "quick": "quick: from our data plus at most a page or two; answers the main question only",
     "deep": "deep: every sub-item answered, each with evidence checked on the original page"
@@ -3624,41 +3624,6 @@
       "needs": [
         "direction_verdict.verdict@deep",
         "category.why_now@quick"
-      ],
-      "include": [
-        "one-pager"
-      ],
-      "context": "free"
-    },
-    "learn-growth": {
-      "title": "Learn how it grew",
-      "status": "planned",
-      "deep": [
-        "acquisition",
-        "conversion",
-        "deps",
-        "origin"
-      ],
-      "needs": [
-        "engine.primary@deep"
-      ],
-      "include": [
-        "one-pager"
-      ],
-      "context": "free"
-    },
-    "build-one": {
-      "title": "Build one like it",
-      "status": "planned",
-      "deep": [
-        "product",
-        "hands_on",
-        "build",
-        "pricing",
-        "conversion"
-      ],
-      "needs": [
-        "build_time.estimate@deep"
       ],
       "include": [
         "one-pager"
