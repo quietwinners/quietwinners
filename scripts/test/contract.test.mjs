@@ -272,10 +272,42 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
   assert.equal(reg.questions['search.clusters'].watch_pricing_basis, 'free');
 });
 
-test('contract 2.2.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
+test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans and drops join years', () => {
+  const left = ['search.backlinks', 'search.rankings'];
+  const reg = json(join(ROOT, 'registry', 'registry.json'));
+  const snapshots = json(join(ROOT, 'contract', 'snapshots.json'));
+
+  // No mode, shortcut or view collects either question, not even as background.
+  const scopes = ['presets', 'capabilities', 'views'].flatMap((group) => Object.entries(snapshots[group]).map(([id, scope]) => [`${group}.${id}`, scope]));
+  assert.ok(scopes.length > 10);
+  for (const [id, scope] of scopes) {
+    const text = JSON.stringify(scope);
+    for (const q of left) assert.ok(!text.includes(q), `${id} still collects ${q}`);
+  }
+
+  // The research question reads them when they are already recorded, without requiring them.
+  assert.ok(!reg.rules.some((r) => r.needs.some((n) => left.includes(n.split('@')[0]))));
+  assert.deepEqual(reg.context.find((r) => r.when === 'acquisition.search_read@deep')?.uses, ['search.rankings@quick', 'search.backlinks@quick']);
+
+  // They stay data questions that query_site_data can fetch on their own; query_data_source, which
+  // works inside a plan, no longer offers one that would always be rejected.
+  for (const q of left) assert.ok(['on_demand', 'auto_on_confirm'].includes(reg.questions[q].fetch_mode), q);
+  const tools = builtTools();
+  const queryable = tools.query_data_source.inputSchema.properties.question.enum;
+  assert.ok(!queryable.includes('search.rankings'));
+  for (const q of ['traffic.rivals', 'demand_terms.volume', 'social.mentions', 'social.founder_accounts', 'social.company_accounts', 'ads.libraries']) assert.ok(queryable.includes(q), q);
+  assert.match(tools.query_site_data.description, /search\.backlinks/);
+  assert.match(tools.query_site_data.description, /search\.rankings/);
+
+  // Team distribution covers roles and locations only.
+  assert.deepEqual(reg.questions['team_data.distribution'].format.item.kind.enum, ['role', 'location']);
+  assert.ok(!JSON.stringify(json(join(ROOT, 'contract', 'answers.schema.json'))).includes('join_year'));
+});
+
+test('contract 2.3.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.2.0');
-  assert.equal(contract.registry_version, '2.2.0');
+  assert.equal(contract.interface_version, '2.3.0');
+  assert.equal(contract.registry_version, '2.3.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();

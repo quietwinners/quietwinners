@@ -112,6 +112,7 @@ import {
   LEVEL_NAME,
   type LevelName,
   mergeRequirements,
+  readableQuestions,
   refsOf,
   type Registry,
   type Requirement,
@@ -1029,8 +1030,9 @@ async function handleGetSiteResearch(
       });
     }
     const limit = typeof args.limit === "number" ? args.limit : 20;
+    const readable = only ? readableQuestions(reg, only) : null;
     const list = findings
-      .filter((f) => reg.questions.has(f.question) && (!only || only.has(f.question)))
+      .filter((f) => reg.questions.has(f.question) && (!readable || readable.has(f.question)))
       .sort(
         (a, b) =>
           reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order ||

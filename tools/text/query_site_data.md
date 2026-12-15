@@ -8,7 +8,7 @@ Fetch structured data questions for one site
 
 Fetch one or more structured data questions for a single website on Quiet Winners without opening a full teardown plan. Spends credits on hosted paid data sources (or routes through configured local or bring-your-own-key providers when running locally), so share the expected cost and ask the user before calling paid cloud sources.
 
-Use this tool when you only need specific data questions (such as `traffic.visits`, `search.overview`, `ads.libraries`, or `reviews_data.ratings`) for one `host`, or when enriching a comparison matrix outside a teardown workflow. Pass `max_credits` to enforce a hard spending ceiling on cloud calls; if the required cost exceeds `max_credits`, no credits are charged and the server returns the updated quote.
+Use this tool when you only need specific data questions (such as `traffic.visits`, `search.overview`, `ads.libraries`, or `reviews_data.ratings`) for one `host`, when the user asks for data that teardown plans do not collect (`search.backlinks` and exact keyword rankings, `search.rankings`), or when enriching a comparison matrix outside a teardown workflow. On Quiet Winners Cloud it needs a membership or a past credit purchase and returns `MEMBERSHIP_REQUIRED` otherwise. Pass `max_credits` to enforce a hard spending ceiling on cloud calls; if the required cost exceeds `max_credits`, no credits are charged and the server returns the updated quote.
 
 Slow upstream sources may answer `pending` with `task_id` and `retry_after_seconds`; wait at least `retry_after_seconds` and poll `get_task_result` instead of repeating the call. For full evidence-backed research and report generation, use `plan_teardown` instead.
 
@@ -16,6 +16,7 @@ Examples:
 ```json
 {"host":"example.com","questions":["traffic.visits","traffic.channels","search.overview"],"max_credits":10}
 {"host":"example.com","questions":["traffic.rivals"],"params":{"host":"rival.example"},"max_credits":5}
+{"host":"example.com","questions":["search.rankings"],"params":{"keyword":"invoice generator","country":"US","language":"en"},"max_credits":2}
 ```
 
 ## Parameters
@@ -30,7 +31,7 @@ Unique list of 1 to 15 registry data question ids to fetch for `host` in one bat
 
 ### params
 
-Optional query parameters required by parameterized on-demand questions (such as `traffic.rivals`, `search.rankings`, `social.founder_accounts`, `social.mentions`, or `demand_terms.volume`).
+Optional query parameters required by parameterized on-demand questions (such as `traffic.rivals`, `search.rankings`, `social.founder_accounts`, `social.mentions`, or `demand_terms.volume`). They apply to every question in the call, so request a parameterized question on its own, with one keyword or item per call.
 
 ### params.host
 

@@ -15,7 +15,7 @@ Charges per item without re-asking the user, capped by `max_credits` (`PLAN_CAP_
 Examples:
 ```json
 {"plan_id":"plan_123","question":"traffic.rivals","items":[{"host":"rival-one.com"},{"host":"rival-two.com"}]}
-{"plan_id":"plan_123","question":"search.rankings","items":[{"keyword":"invoice generator","country":"US","language":"en"}]}
+{"plan_id":"plan_123","question":"demand_terms.volume","items":[{"keyword":"invoice generator","country":"US","language":"en"}]}
 {"plan_id":"plan_123","question":"social.mentions","items":[{"query":"example.com","platform":"reddit","since":"2026-01-01"}]}
 {"plan_id":"plan_123","question":"social.mentions","items":[{"query":"example.com","platform":"x","since":"2026-01-01"}]}
 ```
@@ -24,11 +24,11 @@ Examples:
 
 ### question
 
-Source to query. On-demand: `traffic.rivals` (rival visits), `search.rankings` (keyword rankings), `social.founder_accounts` (founder profiles), `social.mentions` (Reddit/X mentions), `demand_terms.volume` (search volume). Automatic-source corrections when auto-fetch failed or matched the wrong entity: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions` (store `url`), `social.company_accounts` (account `url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`).
+Source to query. On-demand: `traffic.rivals` (rival visits), `social.founder_accounts` (founder profiles), `social.mentions` (Reddit/X mentions), `demand_terms.volume` (search volume). Automatic-source corrections when auto-fetch failed or matched the wrong entity: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions` (store `url`), `social.company_accounts` (account `url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`).
 
 ### items
 
-Batch of lookup entries for the chosen `question`. Fill only the fields required by that source: `host` for `traffic.rivals`; `keyword`, `country`, and `language` for `search.rankings` and `demand_terms.volume`; `name` and `url` for `social.founder_accounts`; `query`, `platform`, and `since` for `social.mentions`. Correcting an automatic source takes `url` (`ads.libraries` also accepts `name`).
+Batch of lookup entries for the chosen `question`. Fill only the fields required by that source: `host` for `traffic.rivals`; `keyword`, `country`, and `language` for `demand_terms.volume`; `name` and `url` for `social.founder_accounts`; `query`, `platform`, and `since` for `social.mentions`. Correcting an automatic source takes `url` (`ads.libraries` also accepts `name`).
 
 ### items[].host
 
@@ -36,15 +36,15 @@ Competitor website hostname (such as rival-one.com). Used only with `traffic.riv
 
 ### items[].keyword
 
-Search keyword or phrase to evaluate. Used with `search.rankings` and `demand_terms.volume`.
+Search keyword or phrase to evaluate. Used with `demand_terms.volume`.
 
 ### items[].country
 
-Two-letter uppercase ISO country code (such as US or GB). Used with `search.rankings` and `demand_terms.volume`.
+Two-letter uppercase ISO country code (such as US or GB). Used with `demand_terms.volume`.
 
 ### items[].language
 
-BCP 47 language tag (such as en or ja). Used with `search.rankings` and `demand_terms.volume`.
+BCP 47 language tag (such as en or ja). Used with `demand_terms.volume`.
 
 ### items[].name
 

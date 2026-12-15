@@ -111,7 +111,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.2.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.3.0");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 61);
@@ -136,6 +136,30 @@ describe("host normalization", () => {
 });
 
 describe("planner invariants & properties", () => {
+  test("no mode or shortcut plans backlinks or exact rankings", () => {
+    const scopes = [
+      ...Object.entries(reg.raw.presets).filter(([, p]) => p.status !== "planned").map(([mode]) => ({ mode })),
+      ...Object.keys(reg.raw.capabilities).map((id) => ({ focus: [id] })),
+    ];
+    assert.ok(scopes.length > 8);
+    for (const input of scopes) {
+      const scope = normalizeScope(reg, input);
+      assert.equal(scope.ok, true);
+      for (const browser of [true, false]) {
+        const req = scopeRequirement(reg, scope.scope, { browser, subagents: true });
+        for (const id of ["search.backlinks", "search.rankings"]) {
+          assert.equal(req.required.has(id) || req.background.has(id), false, `${JSON.stringify(input)} plans ${id}`);
+        }
+      }
+    }
+    // The overview stays, so the search question still has its inputs.
+    const growth = normalizeScope(reg, { focus: ["how-it-grew"] });
+    const req = scopeRequirement(reg, growth.scope, { browser: true, subagents: true });
+    assert.ok(req.required.has("acquisition.search_read"));
+    assert.ok(req.required.has("search.overview"));
+    assert.ok(req.required.has("traffic.channels"));
+  });
+
   test("quick cannot combine with focus; focus-only excludes one-pager questions", () => {
     const badQuick = normalizeScope(reg, { mode: "quick", focus: ["who-built-it"] });
     assert.equal(badQuick.ok, false);
@@ -1807,6 +1831,30 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       exhaustedResearch.next?.some((n) => n.hint === "WRITE_FIGURES_FIRST"),
       false,
     );
+
+    // Data the user fetched on its own is listed in the views whose questions can read it, stays out
+    // of the views that cannot, and never counts as missing.
+    const separate = ["search.backlinks", "search.rankings"];
+    currentFindings = [...allFindings, ...separate.map((q, i) => makeFinding(q, "quick", 90 + i))];
+    for (const [view, listed] of [["chapter-growth", true], ["chapter-playbook", true], ["chapter-build", false]]) {
+      const byView = await dispatch("get_site_research", {
+        site: storedPlan.host,
+        plan_id: storedPlan.id,
+        views: [view],
+        detail: "findings",
+        limit: 50,
+      });
+      assert.equal(byView.type, "ok");
+      const seen = new Set(byView.value.findings.map((f) => f.question));
+      for (const q of separate) assert.equal(seen.has(q), listed, `${view} ${q}`);
+    }
+    currentFindings = allFindings;
+    const growthGaps = await dispatch("get_site_research", {
+      site: storedPlan.host,
+      plan_id: storedPlan.id,
+      views: ["chapter-growth"],
+    });
+    for (const q of separate) assert.equal(JSON.stringify(growthGaps.value.coverage).includes(q), false, q);
 
     // 3. When all required questions + judgments are answered, emits COMPLETE_PLAN (never WRITE_FIGURES_FIRST).
     currentFindings = allFindings;

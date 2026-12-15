@@ -118,9 +118,26 @@ export const isPlaceholder = (body) => body === undefined || body === null || bo
 
 // ---------------------------------------------------------------- registry ids
 
+// Questions a teardown plan can contain: the ones a rule, preset, shortcut or view needs. A question
+// listed only under "uses" is read when site research already holds it, and no plan collects it.
+export function plannedQuestions(registry) {
+  const groups = [registry.rules ?? [], registry.presets ?? {}, registry.capabilities ?? {}, registry.views ?? {}];
+  const refs = groups
+    .flatMap((group) => Object.values(group))
+    .flatMap((entry) => [...(entry.needs ?? []), ...(entry.optional ?? []), ...(entry.deep ?? []).map((unit) => `${unit}.*`)]);
+  const planned = new Set();
+  for (const ref of refs) {
+    const id = ref.split('@')[0];
+    if (!id.endsWith('.*')) planned.add(id);
+    else for (const q of Object.keys(registry.questions)) if (q.startsWith(id.slice(0, -1))) planned.add(q);
+  }
+  return planned;
+}
+
 export function registryIds(registry) {
   const units = Object.keys(registry.units);
   const views = Object.keys(registry.views);
+  const planned = plannedQuestions(registry);
   return {
     // Presets marked "planned" are in the registry but not offered as a mode yet.
     presets: Object.keys(registry.presets).filter((id) => registry.presets[id].status !== 'planned'),
@@ -130,11 +147,11 @@ export function registryIds(registry) {
     views,
     chapters: views.filter((v) => v.startsWith('chapter-')).map((v) => v.slice('chapter-'.length)),
     questions: Object.keys(registry.questions),
-    // Questions the agent can request with query_data_source: the on-demand ones, and the
-    // automatic ones it may re-request with a corrected link or account.
+    // Questions the agent can request with query_data_source: the on-demand ones a plan can
+    // contain, and the automatic ones it may re-request with a corrected link or account.
     queryable: Object.keys(registry.questions).filter((id) => {
       const q = registry.questions[id];
-      return q.fetch_mode === 'on_demand' || Array.isArray(q.override_params);
+      return planned.has(id) && (q.fetch_mode === 'on_demand' || Array.isArray(q.override_params));
     }),
     params: Object.keys(registry.params ?? {}),
     blocks: Object.keys(registry.blocks ?? {}),

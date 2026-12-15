@@ -1,5 +1,5 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "levels": {
     "quick": "quick: from our data plus at most a page or two; answers the main question only",
     "deep": "deep: every sub-item answered, each with evidence checked on the original page"
@@ -719,7 +719,7 @@
       "watch_pricing_basis": "by_price_list"
     },
     "team_data.distribution": {
-      "title": "Roles, locations and join years",
+      "title": "Roles and locations",
       "answer": "list",
       "fetch_mode": "auto_on_confirm",
       "override_params": [
@@ -730,8 +730,7 @@
           "kind": {
             "enum": [
               "role",
-              "location",
-              "join_year"
+              "location"
             ]
           },
           "name": "text",
@@ -3131,13 +3130,6 @@
       ]
     },
     {
-      "when": "acquisition.search_read@deep",
-      "needs": [
-        "search.rankings@quick",
-        "search.backlinks@quick"
-      ]
-    },
-    {
       "when": "acquisition.paid_read@quick",
       "needs": [
         "ads.libraries@quick"
@@ -3301,6 +3293,13 @@
       "when": "rivals.list@quick",
       "uses": [
         "peers.similar@quick"
+      ]
+    },
+    {
+      "when": "acquisition.search_read@deep",
+      "uses": [
+        "search.rankings@quick",
+        "search.backlinks@quick"
       ]
     },
     {

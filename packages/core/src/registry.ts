@@ -300,6 +300,21 @@ export function contextFor(
   return extra;
 }
 
+/**
+ * Question ids whose recorded findings belong to a selection: the selection itself, plus the data
+ * questions its members read when site research already holds them (the registry's `context`). The
+ * extras never count as missing; without them, data a user fetched on its own would stay invisible
+ * to a writer who reads findings one view at a time.
+ */
+export function readableQuestions(reg: Registry, selected: ReadonlySet<string>): Set<string> {
+  const out = new Set(selected);
+  for (const rule of reg.contextRules) {
+    if (!selected.has(rule.question)) continue;
+    for (const [id] of rule.targets) if (reg.questions.get(id)?.kind === "data") out.add(id);
+  }
+  return out;
+}
+
 export function isOfferedPreset(reg: Registry, id: string): boolean {
   const preset = reg.raw.presets[id];
   return !!preset && preset.status !== "planned";

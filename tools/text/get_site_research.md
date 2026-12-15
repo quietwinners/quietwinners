@@ -24,11 +24,11 @@ Level of detail to return: `gaps` (default, returns plan state, `coverage` gaps,
 
 ### views
 
-Optional list of report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) to restrict `coverage` and `findings` to the questions needed for those views. Use this to fetch one chapter at a time while drafting.
+Optional list of report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) to restrict `coverage` and `findings` to the questions needed for those views; `findings` also lists recorded data those questions can draw on, such as backlinks fetched separately. Use this to fetch one chapter at a time while drafting.
 
 ### units
 
-Optional list of registry unit ids (such as `traffic`, `pricing`, `rivals`) to restrict `coverage` and `findings` to specific units. Omit to include all units in scope.
+Optional list of registry unit ids (such as `traffic`, `pricing`, `rivals`) to restrict `coverage` and `findings` to specific units; `findings` also lists recorded data their questions can draw on. Omit to include all units in scope.
 
 ### cursor
 

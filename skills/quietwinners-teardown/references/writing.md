@@ -181,7 +181,7 @@ Locking `shows` upfront keeps prose focused on explanation instead of reciting c
 - Prefer chart over table, and table over prose list, for comparisons, trends, shares, or contrasts; skip figures for one or two numbers.
 - Check `auto_data` before adding a `data_block`: include a block only when every required question is `status: "ok"` in `auto_data`, or it renders empty (from registry `blocks`):
   - `traffic-block`: requires `traffic.visits`; also uses `traffic.channels`, `traffic.geo_device`.
-  - `seo-panel`: requires `search.overview`; also uses `search.rankings`, `search.backlinks` (table view).
+  - `seo-panel`: requires `search.overview`; also shows `search.rankings` and `search.backlinks` when site research holds them (table view).
   - `cluster-panel`: requires `search.clusters`.
   - `ads-panel`: requires `ads.libraries`.
   - `product-panel`: no required app question; renders the server-captured home and pricing screenshots taken after confirm, plus `store.metrics`, `store.pricing`, `store.versions` when an app exists.
