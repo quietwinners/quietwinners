@@ -42,7 +42,7 @@ The target site could not be reached right now; check the hostname and try again
 
 ## SITE_RESTRICTED
 
-Quiet Winners does not analyze this site (outside covered categories or owner opt-out). Tell the user why and stop; never write a teardown from memory or web search instead.
+Quiet Winners does not analyze this site (outside covered categories or owner opt-out). Tell the user why and stop; never write a teardown from memory or web search, or identify who runs it by other means.
 
 ## SITE_NOT_ACCEPTED
 
@@ -66,7 +66,7 @@ This confirmation token has expired; call `plan_teardown` or `get_watchlist` (wi
 
 ## QUOTE_CHANGED
 
-The estimated cost increased before confirmation, so no credits were charged; share the updated quote with the user and confirm with the new `plan_token` or `confirm_token`.
+The estimated cost increased before confirmation, so no credits were charged; share the updated quote with the user and confirm with the new `plan_token` or `confirm_token`, or re-quote with `quote_operator_xray`.
 
 ## MAX_CREDITS_OUT_OF_RANGE
 
@@ -226,7 +226,7 @@ A playbook with a matching source URL or near-identical title already exists (`e
 
 ## OPERATOR_NOT_FOUND
 
-No operator profile was found for the requested `operator_slug` or `host`. Check the identifier or run a teardown with `plan_teardown` to gather public clues first.
+No operator profile is available for this site yet, or not enough of its linked sites are visible to your account. Paid members can call `quote_operator_xray` with `host` to look for related sites.
 
 ## OPERATOR_SLOT_LIMIT_REACHED
 
@@ -234,11 +234,11 @@ Reached the watched operator limit (`active_operators` active plus `cooldown_ope
 
 ## XRAY_NO_SIGNALS_FOUND
 
-No reusable reverse-lookup signals were found for `host`, so no quote was created and no credits were charged. Inspect `get_operator_profile` or try another site linked to the same operator.
+No reusable lookup identifiers were found for `host`, so no lookup ran and no credits were charged. Inspect `get_operator_profile` or try another site linked to the same operator.
 
 ## XRAY_NO_SOURCES_AVAILABLE
 
-No configured external reverse-lookup providers are currently available for the discovered signals on `host`, and no credits were charged. Try again shortly.
+Deep reverse lookup is temporarily unavailable for `host`, and no credits were charged. Try again later.
 
 ## XRAY_TOKEN_EXPIRED
 

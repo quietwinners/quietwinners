@@ -72,6 +72,7 @@ Present browser hands-on findings in words via a `probe_log` figure; never attac
 - `update_watchlist`: main agent only.
 - `record_watch_feedback`: main agent only.
 - `query_site_data`: outside this teardown plan.
+- `run_operator_xray`: main agent only.
 
 ## What to report back
 

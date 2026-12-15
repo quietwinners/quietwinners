@@ -126,7 +126,7 @@ Call `get_watchlist` to inspect watched sites, active monitoring items, slot lim
 
 ## CONFIRM_WATCHLIST_AFTER_USER_AGREES
 
-Share `estimated_monthly_credits`, the fixed schedule, and `balance_credits` with the user, and call `update_watchlist` with `confirm_token` only after they agree.
+Share `estimated_monthly_credits`, the fixed schedule, and `balance_credits` with the user, and call `update_watchlist` with `confirm_token` (and `target_type` `operator` for operator watches) only after they agree.
 
 ## LOOKUP_REDIRECT_TARGET
 
@@ -138,7 +138,7 @@ Call `get_operator_profile` with `operator_slug` or `host` to inspect the operat
 
 ## QUOTE_OPERATOR_XRAY
 
-Call `quote_operator_xray` with `host` or `operator_slug` to preview discovered signals, provider availability, and estimated credits before running a deep reverse lookup.
+Call `quote_operator_xray` with `host` or `operator_slug` to preview reusable identifiers and estimated credits before running a deep reverse lookup.
 
 ## CONFIRM_OPERATOR_XRAY_AFTER_USER_AGREES
 

@@ -2005,7 +2005,6 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
         quote_token: "xray_tok_123",
         expires_at: "2026-12-14T12:15:00Z",
         signal_count: 2,
-        available_sources_count: 2,
         estimated_credits: 5,
         balance_credits: 50,
         sufficient_credits: true,
@@ -2025,12 +2024,13 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
     );
     assert.equal(
       validateToolResult("run_operator_xray", {
+        status: "done",
         host: "example.com",
         operator_slug: "acme-labs",
         run_id: "xray_run_001",
         charged_credits: 5,
         refunded_credits: 0,
-        sources_used_count: 2,
+        coverage: "full",
         candidate_sites: [
           {
             host: "beta.example",
@@ -2044,8 +2044,59 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
       }),
       null,
     );
+    assert.equal(
+      validateToolResult("run_operator_xray", {
+        status: "done",
+        host: "example.com",
+        operator_slug: "acme-labs",
+        run_id: "xray_run_002",
+        charged_credits: 3,
+        refunded_credits: 2,
+        coverage: "partial",
+        candidate_sites: [],
+        notices: [
+          {
+            code: "PARTIAL_FAILURE",
+            message: "Part of this request failed or was unavailable without charging credits.",
+          },
+        ],
+        versions: { registry: "2.2.0", interface: "2.2.0" },
+      }),
+      null,
+    );
+    assert.equal(
+      validateToolResult("run_operator_xray", {
+        status: "pending",
+        task_id: "task_xray_001",
+        retry_after_seconds: 5,
+        next: [
+          {
+            hint: "CHECK_TASK",
+            tool: "get_task_result",
+            message: "Wait and poll get_task_result.",
+            args: { task_id: "task_xray_001" },
+          },
+        ],
+        versions: { registry: "2.2.0", interface: "2.2.0" },
+      }),
+      null,
+    );
+    assert.ok(
+      validateToolResult("run_operator_xray", {
+        status: "done",
+        host: "example.com",
+        operator_slug: "acme-labs",
+        run_id: "xray_run_003",
+        charged_credits: 5,
+        refunded_credits: 0,
+        coverage: "invalid_mode",
+        candidate_sites: [],
+        versions: { registry: "2.2.0", interface: "2.2.0" },
+      }),
+      "invalid coverage enum should fail",
+    );
 
-    // Operator watchlist arguments & results
+    // Operator watchlist arguments & results (including seed:<host> output shape)
     assert.equal(
       validateToolArguments("update_watchlist", {
         action: "upsert",
@@ -2068,6 +2119,41 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
       null,
     );
     assert.equal(
+      validateToolArguments("update_watchlist", {
+        action: "stop",
+        target_type: "operator",
+        site: "seed:example.com",
+      }),
+      null,
+    );
+    assert.equal(
+      validateToolResult("update_watchlist", {
+        storage: "hosted",
+        watch_id: "01950000-0000-7000-8000-000000000221",
+        target_type: "operator",
+        site: "seed:example.com",
+        watch_status: "active",
+        account_pinned: true,
+        project_ids: [],
+        watch_items: [
+          {
+            watch_item_id: "01950000-0000-7000-8000-000000000222",
+            item_kind: "operator_free_monitor",
+            question: "__operator_free_monitor__",
+            frequency: "event_driven",
+            account_pinned: true,
+            project_ids: [],
+            monthly_credit_cap: null,
+            status: "active",
+          },
+        ],
+        estimated_monthly_credits: 0,
+        cooldown_until: null,
+        versions: { registry: "2.2.0", interface: "2.2.0" },
+      }),
+      null,
+    );
+    assert.equal(
       validateToolResult("get_watchlist", {
         storage: "hosted",
         limits: {
@@ -2084,8 +2170,39 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
           cooldown_days: 7,
           next_slot_available_at: null,
         },
-        watches: [],
-        watch_items: [],
+        watches: [
+          {
+            watch_id: "01950000-0000-7000-8000-000000000221",
+            target_type: "operator",
+            target_key: "seed:example.com",
+            account_pinned: true,
+            project_ids: [],
+            status: "active",
+            stopped_at: null,
+            cooldown_until: null,
+            created_at: "2026-12-14T10:00:00Z",
+            updated_at: "2026-12-14T10:00:00Z",
+          },
+        ],
+        watch_items: [
+          {
+            watch_item_id: "01950000-0000-7000-8000-000000000222",
+            watch_id: "01950000-0000-7000-8000-000000000221",
+            site: "seed:example.com",
+            item_kind: "operator_free_monitor",
+            question: "__operator_free_monitor__",
+            params_json: null,
+            frequency: "event_driven",
+            account_pinned: true,
+            project_ids: [],
+            monthly_credit_cap: null,
+            estimated_monthly_credits: 0,
+            status: "active",
+            paused_reason: null,
+            next_run_at: null,
+            last_run_at: null,
+          },
+        ],
         mute_rules: [],
         monthly_usage: { estimated_monthly_credits: 0, spent_this_month_credits: 0 },
         preview_cost: {
@@ -2094,7 +2211,7 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
           items: [
             {
               item_kind: "operator_free_monitor",
-              question: "operator_free_monitor",
+              question: "__operator_free_monitor__",
               frequency: "event_driven",
               runs_per_month: 0,
               estimated_monthly_credits: 0,

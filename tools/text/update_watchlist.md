@@ -8,7 +8,7 @@ Add, edit, link, or stop watched sites, operators, and items
 
 For the main agent: add, update, link, unlink, pause, or stop watched sites, operators, and monitoring items on Quiet Winners. Spends credits over time when paid items are active, so preview costs with `get_watchlist` (`preview_cost`) and get user agreement before passing `confirm_token`.
 
-Set `target_type` to `site` (default) or `operator`. For `operator`, pass a seed site hostname in `site` (canonicalized as `seed:<host>` so operator merges never break active watches) and use `operator_free_monitor` (`event_driven`) or `operator_reverse_lookup`. Operator watches use a separate slot pool (`OPERATOR_SLOT_LIMIT_REACHED`).
+Set `target_type` to `site` (default) or `operator`. For `operator`, pass a seed site hostname or existing `seed:<host>` key in `site` (returned as `seed:<host>` in `site` so operator merges never break active watches) and use `operator_free_monitor` (`event_driven`) or `operator_reverse_lookup`. Operator watches use a separate slot pool (`OPERATOR_SLOT_LIMIT_REACHED`); Free accounts have no operator slots.
 
 Adjust project links incrementally with `link_project_ids` and `unlink_project_ids`. Unlinking the last project from a non-pinned watch or item requires `on_last_unlink` (`stop` or `keep_account_level`, else `WATCH_LAST_UNLINK_ACTION_REQUIRED`). With `stop`, if other linked projects or account-level items/pins keep the watch active, only orphaned project-specific items stop (`PARTIAL_ITEMS_STOPPED`, no cooldown); otherwise the slot stops. Never call in unattended runs or pass local project ids (`WATCH_LOCAL_PROJECT_NOT_ALLOWED`). Use `record_watch_feedback` for archiving, mutes, or feedback.
 
@@ -16,7 +16,9 @@ Examples:
 ```json
 {"action":"upsert","target_type":"site","site":"example.com","link_project_ids":["01950000-0000-7000-8000-000000000001"],"items":[{"item_kind":"page_check","question":"pricing","frequency":"weekly"}],"confirm_token":"tok_example"}
 {"action":"upsert","target_type":"operator","site":"example.com","account_pinned":true,"items":[{"item_kind":"operator_free_monitor","question":"operator_free_monitor","frequency":"event_driven"}]}
+{"action":"upsert","site":"example.com","unlink_project_ids":["01950000-0000-7000-8000-000000000001"],"on_last_unlink":"stop"}
 {"action":"stop","site":"example.com"}
+{"action":"stop","target_type":"operator","site":"example.com"}
 ```
 
 ## Parameters
@@ -27,11 +29,11 @@ Watch operation to perform: `upsert` (default; add or update the watch, its item
 
 ### target_type
 
-Target kind to watch: `site` (default) for a single website, or `operator` to monitor an operator's site portfolio via a seed site hostname in `site` (canonicalized internally as `seed:<host>` so operator merges never break active watches).
+Target kind to watch: `site` (default) for a single website, or `operator` to monitor an operator's site portfolio via a seed site hostname (or `seed:<host>` key) in `site`; operator watches are returned with `site` set to `seed:<host>` so operator merges never break active watches.
 
 ### site
 
-Target website hostname (such as example.com). When `target_type` is `operator`, pass a seed site hostname belonging to the operator; the server canonicalizes the watch target as `seed:<host>` internally. Any scheme or path is stripped by the server.
+Target website hostname (such as example.com). When `target_type` is `operator`, pass a seed site hostname belonging to the operator (or an existing `seed:<host>` key); the server returns `seed:<host>` in `site`. Any scheme or path is stripped by the server.
 
 ### watch_id
 
@@ -63,7 +65,7 @@ Kind of monitoring item: for `site` watches, `page_check` (such as `pricing`) or
 
 ### items[].question
 
-For `page_check`, pass `pricing`. For `question`, pass a watchable registry question id (such as `traffic.visits` or `ads.libraries`). For `operator_free_monitor` or `operator_reverse_lookup`, pass `operator_free_monitor` or `operator_reverse_lookup` (or the operator check key).
+For `page_check`, pass `pricing`. For `question`, pass a watchable registry question id (such as `traffic.visits` or `ads.libraries`). For `operator_free_monitor` or `operator_reverse_lookup`, pass `operator_free_monitor` or `operator_reverse_lookup` (the server also accepts and may return the operator check key form "__operator_free_monitor__" or "__operator_reverse_lookup__").
 
 ### items[].params_json
 

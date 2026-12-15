@@ -2036,6 +2036,40 @@ Audit crawl budget and internal links.
         const req = JSON.parse(String(init?.body ?? "{}"));
         forwarded.push({ name: req.params?.name, args: req.params?.arguments });
         if (req.params?.name === "get_watch_updates") {
+          const reqHost = req.params?.arguments?.host ?? null;
+          const cloudItems = [
+            {
+              id: "01950000-0000-7000-8000-000000000901",
+              diff_source: "user_watch_diffs",
+              diff_type: "operator_new_site_discovered",
+              host: "alpha.example",
+              operator_slug: "acme-labs",
+              seed_host: "seed-root.example",
+              project_ids: [],
+              account_level: true,
+              data_month: "2026-12",
+              summary: "Cloud operator event for alpha.example",
+              question: null,
+              created_at: "2026-12-14T12:00:00Z",
+            },
+            {
+              id: "01950000-0000-7000-8000-000000000902",
+              diff_source: "site_diffs",
+              diff_type: "pricing_changed",
+              host: "beta.example",
+              operator_slug: null,
+              seed_host: null,
+              project_ids: [],
+              account_level: true,
+              data_month: "2026-12",
+              summary: "Cloud pricing event for beta.example",
+              question: "pricing",
+              created_at: "2026-12-14T11:30:00Z",
+            },
+          ];
+          const filteredCloud = reqHost
+            ? cloudItems.filter((item) => item.host === reqHost)
+            : cloudItems;
           return new Response(
             JSON.stringify({
               jsonrpc: "2.0",
@@ -2043,7 +2077,7 @@ Audit crawl budget and internal links.
               result: {
                 structuredContent: {
                   storage: "hosted",
-                  items: [],
+                  items: filteredCloud,
                   next_cursor: null,
                   versions: { registry: "2.2.0", interface: "2.2.0" },
                 },
@@ -2107,6 +2141,49 @@ Audit crawl budget and internal links.
       assert.equal(offlineOpWatch.type, "error");
       assert.equal(offlineOpWatch.code, "WATCHES_NOT_AVAILABLE");
 
+      const offlineOpPreview = await offlineRuntime.dispatch("get_watchlist", {
+        preview_cost: {
+          target_type: "operator",
+          site: "example.com",
+          items: [
+            {
+              item_kind: "operator_free_monitor",
+              question: "operator_free_monitor",
+              frequency: "event_driven",
+            },
+          ],
+        },
+      });
+      assert.equal(offlineOpPreview.type, "error");
+      assert.equal(offlineOpPreview.code, "WATCHES_NOT_AVAILABLE");
+      assert.ok(offlineOpPreview.next?.some((n) => n.hint === "CONNECT_ACCOUNT"));
+
+      const offlineOpItemPreview = await offlineRuntime.dispatch("get_watchlist", {
+        preview_cost: {
+          site: "example.com",
+          items: [
+            {
+              item_kind: "operator_reverse_lookup",
+              question: "operator_reverse_lookup",
+              frequency: "monthly",
+            },
+          ],
+        },
+      });
+      assert.equal(offlineOpItemPreview.type, "error");
+      assert.equal(offlineOpItemPreview.code, "WATCHES_NOT_AVAILABLE");
+
+      // Offline mode: invalid host in get_watch_updates returns INVALID_ARGUMENTS
+      const invalidHostUpdates = await offlineRuntime.dispatch("get_watch_updates", {
+        host: "not a host!!!",
+      });
+      assert.equal(invalidHostUpdates.type, "error");
+      assert.equal(invalidHostUpdates.code, "INVALID_ARGUMENTS");
+      assert.ok(
+        invalidHostUpdates.data?.fields?.some((f) => f.path === "host"),
+        "expected invalid host field error",
+      );
+
       // Offline mode: get_watch_updates filters local diffs by host
       offlineRuntime.siteResearch.recordSiteDiff({
         host: "alpha.example",
@@ -2129,14 +2206,53 @@ Audit crawl budget and internal links.
       assert.equal(filteredLocal.value.items.length, 1);
       assert.equal(filteredLocal.value.items[0].host, "alpha.example");
 
-      // Connected mode: operator tools & host-filtered updates forward cleanly to cloud
+      // Connected mode: operator tools & host-filtered updates merge cloud + local diffs cleanly
+      connectedRuntime.siteResearch.recordSiteDiff({
+        host: "alpha.example",
+        diffType: "pricing_changed",
+        question: "pricing",
+        summary: "Local pricing event for alpha.example",
+        dataMonth: "2026-12",
+        createdAt: "2026-12-14T10:00:00Z",
+      });
+      connectedRuntime.siteResearch.recordSiteDiff({
+        host: "beta.example",
+        diffType: "pricing_changed",
+        question: "pricing",
+        summary: "Local pricing event for beta.example",
+        dataMonth: "2026-12",
+        createdAt: "2026-12-14T11:00:00Z",
+      });
       await connectedRuntime.dispatch("get_operator_profile", { operator_slug: "acme-labs" });
       await connectedRuntime.dispatch("quote_operator_xray", { host: "example.com" });
       await connectedRuntime.dispatch("run_operator_xray", {
         quote_token: "xray_tok_1",
         confirm: true,
       });
-      await connectedRuntime.dispatch("get_watch_updates", { host: "alpha.example" });
+      const mergedHostRes = await connectedRuntime.dispatch("get_watch_updates", {
+        host: "https://www.Alpha.Example/pricing",
+      });
+      assert.equal(mergedHostRes.type, "ok");
+      assert.equal(mergedHostRes.value.storage, "hosted");
+      assert.deepEqual(
+        mergedHostRes.value.items.map((item) => ({
+          host: item.host,
+          diff_type: item.diff_type,
+          summary: item.summary,
+        })),
+        [
+          {
+            host: "alpha.example",
+            diff_type: "operator_new_site_discovered",
+            summary: "Cloud operator event for alpha.example",
+          },
+          {
+            host: "alpha.example",
+            diff_type: "pricing_changed",
+            summary: "Local pricing event for alpha.example",
+          },
+        ],
+      );
       assert.deepEqual(
         forwarded.map((f) => f.name),
         ["get_operator_profile", "quote_operator_xray", "run_operator_xray", "get_watch_updates"],

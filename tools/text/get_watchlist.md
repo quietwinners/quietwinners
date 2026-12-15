@@ -8,7 +8,7 @@ Inspect watched sites, operators, limits, and cost previews
 
 List your watched sites and operators, monitoring items, active mute rules, slot limits, and monthly credit usage on Quiet Winners. Read-only and spends no credits.
 
-Use this tool before changing watches so you can see which sites and operators are already tracked across projects (shared account-level items never double-charge), how many site slots (`limits`) and operator slots (`operator_slots`, tracked in a separate slot pool) are active or in swap cooldown, and what schedules are running. Operator watches use `target_type` `operator` with `target_key` canonicalized as `seed:<host>` so operator merges never break active watches. Pass `project_id` to focus on watches linked to one project, or omit it to inspect the full account watchlist.
+Use this tool before changing watches so you can see which sites and operators are already tracked across projects (shared account-level items never double-charge), how many site slots (`limits`) and operator slots (`operator_slots`, tracked in a separate slot pool; Free accounts have no operator slots) are active or in swap cooldown, and what schedules are running. Operator watches use `target_type` `operator` and return `seed:<host>` in `target_key`, `watch_items[].site`, and `preview_cost.site` so operator merges never break active watches (inputs accept either a plain seed hostname or `seed:<host>`). Pass `project_id` to focus on watches linked to one project, or omit it to inspect the full account watchlist.
 
 Pass `preview_cost` with `target_type` (`site` or `operator`), a target or seed `site`, and candidate `items` to calculate the monthly credit estimate (`weekly` runs 4 times per month, `biweekly` 2 times, `monthly` 1 time, and `event_driven` 0 scheduled runs per month) and obtain a short-lived `confirm_token`. Share `preview_cost.estimated_monthly_credits` and `balance_credits` with the user before calling `update_watchlist`.
 
@@ -32,11 +32,11 @@ Optional cost preview request for adding or changing watch items on one site. Re
 
 ### preview_cost.target_type
 
-Target kind to watch: `site` (default) for a single website, or `operator` to monitor an operator via a seed site hostname in `site` (canonicalized as `seed:<host>`).
+Target kind to watch: `site` (default) for a single website, or `operator` to monitor an operator via a seed site hostname (or existing `seed:<host>` key) in `site`, returned as `seed:<host>` in `preview_cost.site`.
 
 ### preview_cost.site
 
-Target website hostname to preview watch costs for (or seed site hostname when `target_type` is `operator`). Any scheme or path is stripped by the server.
+Target website hostname to preview watch costs for (or seed site hostname / `seed:<host>` key when `target_type` is `operator`). Any scheme or path is stripped by the server.
 
 ### preview_cost.items
 
@@ -48,7 +48,7 @@ Kind of monitoring item: `page_check` (such as `pricing`) or `question` for `sit
 
 ### preview_cost.items[].question
 
-For `page_check`, pass `pricing`. For `question`, pass a watchable registry question id (such as `traffic.visits` or `ads.libraries`). For `operator_free_monitor` or `operator_reverse_lookup`, pass `operator_free_monitor` or `operator_reverse_lookup` (or the operator check key).
+For `page_check`, pass `pricing`. For `question`, pass a watchable registry question id (such as `traffic.visits` or `ads.libraries`). For `operator_free_monitor` or `operator_reverse_lookup`, pass `operator_free_monitor` or `operator_reverse_lookup` (the server also accepts and may return the operator check key form "__operator_free_monitor__" or "__operator_reverse_lookup__").
 
 ### preview_cost.items[].params_json
 

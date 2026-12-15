@@ -4,7 +4,7 @@
   "spends_credits": false,
   "slow": false,
   "always_load": false,
-  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
+  "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true },
   "input": {
     "type": "object",
     "properties": {
@@ -21,7 +21,6 @@
       "quote_token": { "$ref": "#/$defs/quote_token" },
       "expires_at": { "$ref": "#/$defs/datetime" },
       "signal_count": { "type": "integer", "minimum": 0 },
-      "available_sources_count": { "type": "integer", "minimum": 0 },
       "estimated_credits": { "$ref": "#/$defs/credits" },
       "balance_credits": { "$ref": "#/$defs/credits" },
       "sufficient_credits": { "type": "boolean" },
@@ -43,7 +42,6 @@
       "quote_token",
       "expires_at",
       "signal_count",
-      "available_sources_count",
       "estimated_credits",
       "balance_credits",
       "sufficient_credits",

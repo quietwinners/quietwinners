@@ -12,10 +12,6 @@ Opaque `next_cursor` token from the previous response. Pass it unchanged to fetc
 
 Maximum number of items to return per page. Defaults and maximums vary by tool; omit to use the tool default.
 
-## host
-
-Target website hostname, such as example.com. Any scheme or path is stripped by the server before matching or looking up records.
-
 ## action
 
 Operation to perform. Allowed values vary by tool; check each tool's description for the supported actions.

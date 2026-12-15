@@ -482,6 +482,7 @@ test('contract 2.2.0 defines 28 tools, operator graph & monitoring, focus-only t
   assert.equal(byName.get_operator_profile.definition.annotations.openWorldHint, false);
   assert.equal(byName.get_operator_profile.definition.annotations.idempotentHint, true);
   assert.equal(byName.get_operator_profile.contract.spends_credits, false);
+  assert.ok(byName.get_operator_profile.contract.errors.includes('SITE_RESTRICTED'));
   assert.deepEqual(Object.keys(tools.get_operator_profile.inputSchema.properties).sort(), ['host', 'operator_slug']);
   const opProps = tools.get_operator_profile.outputSchema.properties;
   assert.deepEqual(opProps.operator.properties.identity_tier.enum, ['confirmed', 'likely', 'possible', 'anonymous']);
@@ -492,39 +493,50 @@ test('contract 2.2.0 defines 28 tools, operator graph & monitoring, focus-only t
 
   // quote_operator_xray & run_operator_xray
   assert.equal(byName.quote_operator_xray.definition.annotations.readOnlyHint, true);
+  assert.equal(byName.quote_operator_xray.definition.annotations.openWorldHint, true);
   assert.equal(byName.quote_operator_xray.contract.spends_credits, false);
   assert.deepEqual(Object.keys(tools.quote_operator_xray.inputSchema.properties).sort(), ['host', 'operator_slug']);
-  for (const field of [
+  assert.deepEqual(Object.keys(tools.quote_operator_xray.outputSchema.properties).sort(), [
+    'balance_credits',
+    'estimated_credits',
+    'expires_at',
     'host',
+    'next',
+    'notices',
     'operator_slug',
     'quote_token',
-    'expires_at',
     'signal_count',
-    'available_sources_count',
-    'estimated_credits',
-    'balance_credits',
-    'sufficient_credits',
     'signals_preview',
-  ]) {
-    assert.ok(field in tools.quote_operator_xray.outputSchema.properties, `quote_operator_xray missing ${field}`);
-  }
+    'sufficient_credits',
+    'versions',
+  ]);
   assert.equal(byName.run_operator_xray.definition.annotations.readOnlyHint, false);
   assert.equal(byName.run_operator_xray.definition.annotations.destructiveHint, true);
+  assert.equal(byName.run_operator_xray.definition.annotations.idempotentHint, true);
   assert.equal(byName.run_operator_xray.contract.spends_credits, true);
+  assert.equal(byName.run_operator_xray.contract.slow, true);
   assert.equal(byName.run_operator_xray.contract.caller, 'main');
+  assert.ok(byName.run_operator_xray.contract.hints.includes('CHECK_TASK'));
   assert.deepEqual(tools.run_operator_xray.inputSchema.required, ['quote_token', 'confirm']);
   assert.equal(tools.run_operator_xray.inputSchema.properties.confirm.const, true);
-  for (const field of [
+  assert.deepEqual(tools.run_operator_xray.outputSchema.properties.status.enum, ['done', 'pending']);
+  const xrayDone = tools.run_operator_xray.outputSchema.oneOf.find((b) => b.properties.status.const === 'done');
+  const xrayPending = tools.run_operator_xray.outputSchema.oneOf.find((b) => b.properties.status.const === 'pending');
+  assert.ok(xrayDone, 'run_operator_xray missing done variant');
+  assert.ok(xrayPending, 'run_operator_xray missing pending variant');
+  assert.deepEqual(Object.keys(xrayDone.properties).sort(), [
+    'candidate_sites',
+    'charged_credits',
+    'coverage',
     'host',
     'operator_slug',
-    'run_id',
-    'charged_credits',
     'refunded_credits',
-    'sources_used_count',
-    'candidate_sites',
-  ]) {
-    assert.ok(field in tools.run_operator_xray.outputSchema.properties, `run_operator_xray missing ${field}`);
-  }
+    'run_id',
+    'status',
+  ]);
+  assert.deepEqual(xrayDone.properties.coverage.enum, ['full', 'partial']);
+  assert.ok(xrayPending.required.includes('task_id'));
+  assert.ok(xrayPending.required.includes('retry_after_seconds'));
 
   // Watchlist & watch updates operator extensions
   assert.deepEqual(tools.update_watchlist.inputSchema.properties.target_type.enum, ['site', 'operator']);

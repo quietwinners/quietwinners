@@ -2,7 +2,7 @@
   "name": "run_operator_xray",
   "caller": "main",
   "spends_credits": true,
-  "slow": false,
+  "slow": true,
   "always_load": false,
   "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true },
   "input": {
@@ -22,7 +22,7 @@
       "run_id": { "type": "string", "minLength": 1, "maxLength": 128 },
       "charged_credits": { "$ref": "#/$defs/credits" },
       "refunded_credits": { "$ref": "#/$defs/credits" },
-      "sources_used_count": { "type": "integer", "minimum": 0 },
+      "coverage": { "type": "string", "enum": ["full", "partial"] },
       "candidate_sites": {
         "type": "array",
         "items": {
@@ -44,7 +44,7 @@
       "run_id",
       "charged_credits",
       "refunded_credits",
-      "sources_used_count",
+      "coverage",
       "candidate_sites"
     ]
   },
@@ -64,5 +64,5 @@
     "INTERNAL_ERROR"
   ],
   "notices": ["CACHED_RESULT", "PARTIAL_FAILURE"],
-  "hints": ["INSPECT_OPERATOR_PROFILE", "ADD_CREDITS", "CONNECT_ACCOUNT"]
+  "hints": ["CHECK_TASK", "INSPECT_OPERATOR_PROFILE", "ADD_CREDITS", "CONNECT_ACCOUNT"]
 }
