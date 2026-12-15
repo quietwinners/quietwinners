@@ -141,7 +141,7 @@ Write as a sharp, candid founder briefing a peer — never a compliance report o
 {
   "entry_kind": "tactic", "knowledge_status": "active", "evidence_level": "L4",
   "primary_phase": "acquisition", "secondary_phases": [], "categories": ["programmatic_seo"],
-  "thesis": "Ship unauthenticated single-purpose micro-tools targeting exact search queries so visitors experience value before signup; thin clones without real presets fail to rank [R1].",
+  "thesis": "Ship unauthenticated single-purpose micro-tools targeting exact search queries so visitors experience value before signup; thin clones without real presets fail to rank.",
   "at_a_glance": {
     "cost": "1-3 days build, $0 infra",
     "time_to_signal": "2-4 weeks",
@@ -149,7 +149,7 @@ Write as a sharp, candid founder briefing a peer — never a compliance report o
     "skip_if": "Every route requires manual copywriting or heavy server compute"
   },
   "why_it_works": [
-    "Searchers typing exact utility queries have immediate task intent and bounce from generic homepages. Putting a working interactive calculator directly on the landing URL turns search traffic into completed first runs without login friction [R1]."
+    "Searchers typing exact utility queries have immediate task intent and bounce from generic homepages. Putting a working interactive calculator directly on the landing URL turns search traffic into completed first runs without login friction."
   ],
   "proof": [
     {
@@ -167,19 +167,19 @@ Write as a sharp, candid founder briefing a peer — never a compliance report o
     },
     {
       "title": "Thin template swaps trigger index bloat",
-      "detail": "Only build routes where the input fields, defaults, or output logic genuinely differ [R1]."
+      "detail": "Only build routes where the input fields, defaults, or output logic genuinely differ."
     }
   ],
   "first_test": {
-    "experiment": "Ship 3 dedicated micro-tool routes for 30 days with a single contextual CTA below the result [R1].",
+    "experiment": "Ship 3 dedicated micro-tool routes for 30 days with a single contextual CTA below the result.",
     "pass_signal": "At least 2% of tool completions click the product CTA [Inference].",
     "kill_criteria": "Stop expanding templates if CTA click rate stays below 0.5% after 30 days or fewer than 2 of 3 pages index [Inference]."
   },
   "how_to": {
-    "prerequisites": "10 long-tail utility queries with clear inputs and client-side execution [R1].",
+    "prerequisites": "10 long-tail utility queries with clear inputs and client-side execution.",
     "steps": [
-      { "title": "Ship one focused tool per query", "detail": "Embed `<div data-calc></div>` above the fold with working defaults and zero login wall [R1]." },
-      { "title": "Place the product CTA on the result state", "detail": "Offer one next step directly beneath the computed output rather than interrupting before first use [R1]." }
+      { "title": "Ship one focused tool per query", "detail": "Embed `<div data-calc></div>` above the fold with working defaults and zero login wall." },
+      { "title": "Place the product CTA on the result state", "detail": "Offer one next step directly beneath the computed output rather than interrupting before first use." }
     ],
     "examples": [
       {
@@ -207,6 +207,8 @@ Write as a sharp, candid founder briefing a peer — never a compliance report o
 ## 7. Inline Attribution & Source Skepticism Checklist
 
 Use exact ASCII `[R1]` (or `[R1 02:08]`), `[Inference]`, and `[Unverified]` inline tags in every language (localized fallbacks recognized; unrecognized variants emit `UNKNOWN_ATTRIBUTION_TAG`). Keep inference-only <= **50%** (`HIGH_INFERENCE_RATIO`), zero dangling `[R#]` (`DANGLING_REFERENCE`), and zero secrets (`SECRET_DETECTED`).
+
+**Cite sparingly, never every sentence**: anchor each source in `sources[]` with `[R#]` only on specific metrics, `proof` takeaways, non-obvious caveats in `watch_outs`, `claim_verdict` reasoning, or `conflicts` — omit repetitive `[R#]` tags on general mechanism prose and execution steps. Keeping sparse `[R#]` anchors preserves provenance as a playbook evolves over time (readers see inline citation numbers once a playbook exceeds 10 sources; cards with 10 or fewer sources display a clean bottom reference list).
 
 Run this 6-point check on every external source and log findings in `watch_outs`, `proof`, and `sources[].note`:
 

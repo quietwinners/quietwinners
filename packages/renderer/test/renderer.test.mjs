@@ -1335,8 +1335,12 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
   assert.match(detailHtml, /data-section-kind="at-a-glance"[\s\S]*\$0 infra, 1-2 weeks build/);
   assert.match(detailHtml, /data-section-kind="my-runs"[\s\S]*PDFKit/);
 
-  // Shared sky-blue circular citation pills, stripped [Inference], kept [Unverified], no left rail or repeating margin rail
-  assert.match(detailHtml, /class="qw-cite-pill"[^>]*data-cite-no="1"[^>]*data-citation-ref="R1"[^>]*>1<\/span>/);
+  // <= 10 sources hide inline citation pills and numbered footnote badges while stripping [Inference] and keeping [Unverified]
+  assert.equal(detailHtml.includes("qw-cite-pill"), false, "playbooks with <= 10 sources must hide inline citation pills");
+  assert.equal(detailHtml.includes("[R1]"), false, "hidden inline citation markers must be stripped cleanly");
+  assert.equal(detailHtml.includes("qw-pb-fn-num"), false, "playbooks with <= 10 sources must omit numbered footnote badges");
+  assert.match(detailHtml, /class="qw-pb-footnotes qw-pb-footnotes--plain"[^>]*data-numbered="false"/);
+  assert.match(detailHtml, /class="qw-pb-footnote-item qw-pb-footnote-item--plain"/);
   assert.equal(detailHtml.includes('class="qw-margin"'), false, "single-column playbook card omits repeating right-margin cards");
   assert.equal(detailHtml.includes('class="qw-pb-rail"'), false, "single-column playbook card omits left rail");
   assert.equal(detailHtml.includes('data-attribution="inference"'), false, "[Inference] tokens must be stripped from reader view");
@@ -1596,8 +1600,17 @@ test("PlaybookCardView editorial v2 layout enforces XSS safety, .qw-ui CSS isola
   }
 });
 
-test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malformed YAML fields, and pre-sanitizes unsafe hrefs", () => {
-  const groupedHtml = renderToString(
+test("PlaybookCardView enforces > 10 source threshold for inline citations, handles grouped [R1, R2, R3], partial malformed YAML fields, and pre-sanitizes unsafe hrefs", () => {
+  const buildNumberedSources = (count) =>
+    Array.from({ length: count }, (_, idx) => ({
+      ...buildStructuredPlaybookContent().sources[0],
+      ref: `R${idx + 1}`,
+      title: `Independent Study ${idx + 1}`,
+      url: `https://safe-source.example/study-${idx + 1}`,
+    }));
+
+  // Exact threshold boundary: 10 sources still hides inline pills & footnote numbers and cleans whitespace around stripped refs
+  const tenSourceHtml = renderToString(
     createElement(
       RendererProvider,
       null,
@@ -1605,32 +1618,29 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
         mode: "detail",
         backHref: "javascript:alert(1)",
         playbook: {
-          id: "pb_grouped",
-          slug: "pb-grouped",
-          title: "Multi-Source Citation Check",
-          summary: "Verifies grouped citation rendering.",
+          id: "pb_ten_sources",
+          slug: "pb-ten-sources",
+          title: "Ten-Source Threshold Boundary",
+          summary: "Verifies <= 10 sources stays clean without inline citation numbers.",
           source: "local",
           primaryPhase: "acquisition",
           categories: ["programmatic_seo"],
         },
         detail: {
           content: buildStructuredPlaybookContent({
-            why_it_works: ["Three independent sources agree on route density [R1, R2, R3]."],
-            sources: [
-              buildStructuredPlaybookContent().sources[0],
-              {
-                ...buildStructuredPlaybookContent().sources[0],
-                ref: "R2",
-                title: "Second Independent Study",
-                url: "https://safe-source.example/study-2",
-              },
-              {
-                ...buildStructuredPlaybookContent().sources[0],
-                ref: "R3",
-                title: "Third Independent Study",
-                url: "https://safe-source.example/study-3",
-              },
+            thesis: "[R1] Leading citation stripped cleanly [R2] [Unverified].",
+            why_it_works: [
+              "Three independent sources agree on route density [R1, R2, R3].",
+              "Mid-sentence refs [R4] [R5] leave one space and trailing refs leave none [R10]",
+              'Quoted "works well [R1]" and curly \u201cworks well [R2]\u201d with brace {ok [R3]} and ellipsis [R4]\u2026',
+              'Opening ([R1] details) and see [R2] "next quote" plus multi-space  [R3]  [Unverified] and [R4][R5] text',
+              "Claim [Unverified] [R1]. Tail [Unverified] [R2]",
+              "Talk [R1 02:08].",
+              'He called it "fast" [R1] and cheap, while Users\' [R2] retention rose and opening "[R3] note" stayed tight.',
+              'It scales [R1] \u2014 unless churn spikes [R2]\u2014really.',
+              '\u4e2d\u6587 [R1] \u540e\u7eed\u3001\u7559\u5b58 [R2]\u3002 [R3] \u65b0\u53e5\u3002\u300c\u8f6c\u5316 [R4]\u300d\u3002"\u6d4b\u8bd5 [R5]"\u3002\u4e2d\u6587 [R6] English.',
             ],
+            sources: buildNumberedSources(10),
           }),
           examples: [
             {
@@ -1646,16 +1656,94 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
     ),
   );
 
-  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="1"[^>]*data-citation-ref="R1"[^>]*>1<\/span>/);
-  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="2"[^>]*data-citation-ref="R2"[^>]*>2<\/span>/);
-  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="3"[^>]*data-citation-ref="R3"[^>]*>3<\/span>/);
-  assert.match(groupedHtml, /class="qw-cite-run"/);
-  assert.equal(groupedHtml.includes("qw-pb-back-link"), false, "unsafe backHref must be omitted");
+  assert.equal(tenSourceHtml.includes("qw-cite-pill"), false, "10 sources must still hide inline citation pills");
+  assert.equal(tenSourceHtml.includes("qw-cite-run"), false, "10 sources must still omit grouped citation runs");
+  assert.equal(tenSourceHtml.includes("qw-pb-fn-num"), false, "10 sources must omit numbered footnote badges");
+  assert.equal(/\[R\d+/.test(tenSourceHtml), false, "10 sources must strip all [R#] tokens cleanly");
+  assert.match(tenSourceHtml, /Leading citation stripped cleanly <span class="qw-pb-unverified-mark"/);
+  assert.match(tenSourceHtml, /Three independent sources agree on route density\./);
+  assert.match(tenSourceHtml, /Mid-sentence refs leave one space and trailing refs leave none<\/p>/);
+  assert.match(
+    tenSourceHtml,
+    /Quoted &quot;works well&quot; and curly \u201cworks well\u201d with brace \{ok\} and ellipsis\u2026/,
+  );
+  assert.match(
+    tenSourceHtml,
+    /Opening \(details\) and see &quot;next quote&quot; plus multi-space <span class="qw-pb-unverified-mark"[^>]*>Unverified<\/span> and text/,
+  );
+  assert.match(
+    tenSourceHtml,
+    /Claim <span class="qw-pb-unverified-mark"[^>]*>Unverified<\/span>\. Tail <span class="qw-pb-unverified-mark"[^>]*>Unverified<\/span><\/p>/,
+  );
+  assert.match(tenSourceHtml, /Talk\.<\/p>/);
+  assert.match(
+    tenSourceHtml,
+    /He called it &quot;fast&quot; and cheap, while Users&#x27; retention rose and opening &quot;note&quot; stayed tight\.<\/p>/,
+  );
+  assert.match(tenSourceHtml, /It scales \u2014 unless churn spikes\u2014really\.<\/p>/);
+  assert.match(
+    tenSourceHtml,
+    /\u4e2d\u6587\u540e\u7eed\u3001\u7559\u5b58\u3002\u65b0\u53e5\u3002\u300c\u8f6c\u5316\u300d\u3002&quot;\u6d4b\u8bd5&quot;\u3002\u4e2d\u6587 English\.<\/p>/,
+  );
+  assert.match(tenSourceHtml, /class="qw-pb-footnotes qw-pb-footnotes--plain"[^>]*data-numbered="false"/);
+  assert.equal(tenSourceHtml.includes("qw-pb-back-link"), false, "unsafe backHref must be omitted");
   assert.equal(
-    groupedHtml.includes('href="javascript:'),
+    tenSourceHtml.includes('href="javascript:'),
     false,
     "unsafe example href must never be emitted",
   );
+
+  // Above threshold (> 10 sources, i.e. 11+): inline citation pills, grouped runs, compare.why pills, and numbered footnotes turn on
+  const groupedHtml = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        backHref: "javascript:alert(1)",
+        playbook: {
+          id: "pb_grouped_cites",
+          slug: "pb-grouped-cites",
+          title: "Multi-Source Citation Check",
+          summary: "Verifies grouped citation rendering above 10 sources.",
+          source: "local",
+          primaryPhase: "acquisition",
+          categories: ["programmatic_seo"],
+        },
+        detail: {
+          content: buildStructuredPlaybookContent({
+            why_it_works: [
+              "Three independent sources agree on route density [R1, R2, R3].",
+              "Eleventh source extends the cohort [R11] and video timestamp [R1 02:08].",
+            ],
+            how_to: {
+              ...buildStructuredPlaybookContent().how_to,
+              examples: [
+                {
+                  kind: "compare",
+                  label: "Headline",
+                  bad: "Old",
+                  good: "New",
+                  why: "Backed by long-running evidence [R1].",
+                },
+              ],
+            },
+            sources: buildNumberedSources(11),
+          }),
+          examples: [],
+        },
+      }),
+    ),
+  );
+
+  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="1"[^>]*data-citation-ref="R1"[^>]*>1<\/span>/);
+  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="2"[^>]*data-citation-ref="R2"[^>]*>2<\/span>/);
+  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="3"[^>]*data-citation-ref="R3"[^>]*>3<\/span>/);
+  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="11"[^>]*data-citation-ref="R11"[^>]*>11<\/span>/);
+  assert.match(groupedHtml, /class="qw-cite-run"/);
+  assert.match(groupedHtml, /qw-pb-compare-why[\s\S]*class="qw-cite-pill"[^>]*data-citation-ref="R1"/);
+  assert.match(groupedHtml, /<ol class="qw-pb-footnotes"[^>]*data-numbered="true"/);
+  assert.match(groupedHtml, /class="qw-pb-fn-num qw-src-n">11<\/span>/);
 
   // Partial / hand-edited YAML content missing nested objects/arrays must never throw TypeError
   const partialHtml = renderToString(
@@ -1720,7 +1808,7 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
   assert.match(partialHtml, /Manual edit without date or action/);
 
   // 3. Edge-case guards: tailored-only first test hides toggle, private draft with onOpenRevisions omits empty Sources,
-  //    offline source shows locator/date_note, compare.why parses [R1], and lowercase [r1] is not a citation link.
+  //    offline source shows locator/date_note, compare.why hides [R1] cleanly for <= 10 sources, and lowercase [r1] stays plain text.
   const edgeHtml = renderToString(
     createElement(
       RendererProvider,
@@ -1790,7 +1878,8 @@ test("PlaybookCardView handles 3+ grouped [R1, R2, R3] citations, partial malfor
   assert.match(edgeHtml, /data-first-test-mode="tailored"[\s\S]*Run a tailored 7-day smoke test/);
   assert.match(edgeHtml, /Project Alpha Q4 log/);
   assert.match(edgeHtml, /Dec 2026 sprint/);
-  assert.match(edgeHtml, /qw-pb-compare-why[\s\S]*class="qw-cite-pill"[^>]*data-citation-ref="R1"/);
+  assert.match(edgeHtml, /qw-pb-compare-why">Backed by internal test\.<\/p>/);
+  assert.equal(edgeHtml.includes("qw-cite-pill"), false);
   assert.match(edgeHtml, /Check lowercase \[r1\] stays plain text/);
   assert.equal(edgeHtml.includes("Show [Inference] markers in text"), false);
   assert.equal(edgeHtml.includes("[Inference]"), false);

@@ -3238,6 +3238,10 @@
   transition: background-color 140ms ease;
 }
 
+.qw-ui .qw-pb-footnote-item--plain {
+  display: block;
+}
+
 .qw-ui .qw-pb-footnote-item--lit {
   background: var(--qw-cite-soft, #edf6fd);
 }

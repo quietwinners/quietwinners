@@ -639,7 +639,7 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   assert.equal(detailHtml.includes("qw-pb-detail-layout"), false);
   assert.equal(detailHtml.includes("qw-margin"), false);
 
-  // Compact single-column drawer mode: headingLevel=2, hideTopLine=true, inline [1] citation pills without margin cards
+  // Compact single-column drawer mode: headingLevel=2, hideTopLine=true; <= 10 sources hides inline pills and footnote numbers
   const citedDrawerHtml = assertSsrAndHydrationParity(() =>
     createElement(
       RendererProvider,
@@ -683,10 +683,54 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   assert.match(citedDrawerHtml, /data-slot="header-actions"[\s\S]*data-drawer-act="1"/);
   assert.equal(citedDrawerHtml.includes("<h1 "), false);
   assert.equal(citedDrawerHtml.includes("qw-pb-top-line"), false);
-  assert.match(citedDrawerHtml, /qw-cite-pill/);
-  assert.match(citedDrawerHtml, /qw-pb-footnotes/);
+  assert.equal(citedDrawerHtml.includes("qw-cite-pill"), false);
+  assert.equal(citedDrawerHtml.includes("[R1]"), false);
+  assert.equal(citedDrawerHtml.includes("qw-pb-fn-num"), false);
+  assert.match(citedDrawerHtml, /Focused utility routes convert high-intent search visitors\./);
+  assert.match(citedDrawerHtml, /qw-pb-footnotes qw-pb-footnotes--plain/);
   assert.equal(citedDrawerHtml.includes("qw-margin"), false);
   assert.equal(citedDrawerHtml.includes("qw-pb-rail"), false);
+
+  // Drawer mode with > 10 sources turns inline citation pills and numbered footnotes on
+  const elevenSourceDrawerHtml = assertSsrAndHydrationParity(() =>
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        headingLevel: 2,
+        hideTopLine: true,
+        backHref: "/playbooks",
+        playbook: {
+          ...samplePlaybook,
+          primaryPhase: "acquisition",
+          categories: ["seo_content"],
+          evidenceLevel: "L2",
+        },
+        detail: {
+          content: {
+            entry_kind: "playbook",
+            knowledge_status: "active",
+            evidence_level: "L2",
+            primary_phase: "acquisition",
+            categories: ["seo_content"],
+            thesis: "Focused utility routes convert high-intent search visitors [R1].",
+            why_it_works: ["Eleventh cohort study confirms retention lift [R11]."],
+            sources: Array.from({ length: 11 }, (_, idx) => ({
+              ref: `R${idx + 1}`,
+              title: `Search Intent Study ${idx + 1}`,
+              url: `https://study.example/seo-${idx + 1}`,
+              excerpt: "Single-purpose landing pages outperformed broad hubs.",
+            })),
+          },
+        },
+      }),
+    ),
+  );
+  assert.match(elevenSourceDrawerHtml, /qw-cite-pill/);
+  assert.match(elevenSourceDrawerHtml, /data-citation-ref="R11"/);
+  assert.match(elevenSourceDrawerHtml, /class="qw-pb-fn-num qw-src-n">11<\/span>/);
+  assert.match(elevenSourceDrawerHtml, /data-numbered="true"/);
 });
 
 test("SiteTimelineFeed renders pricing structuredDiff, variants, collapsible promos, unknown diff_type fallback, insight split, divider, and keyboard navigation", () => {

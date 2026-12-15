@@ -1,7 +1,7 @@
 // Pure presentational PlaybookCardView scoped under .qw-ui.
 // Supports list/grid overview and a compact single-column editorial reading layout
-// designed for both side-peek drawers and standalone pages, with inline sky-blue
-// citation pills (opening floating source popovers on click) and a bottom source ledger.
+// designed for both side-peek drawers and standalone pages, showing a quiet bottom
+// source ledger and enabling inline citation pills once a playbook exceeds 10 sources.
 
 import type {
   PlaybookAtAGlance,
@@ -64,6 +64,172 @@ const MULTI_REF_RE = /^\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]$/;
 const INFERENCE_TOKEN_RE = new RegExp(`^${INFERENCE_ALTERNATION}$`, "i");
 const UNVERIFIED_TOKEN_RE = new RegExp(`^${UNVERIFIED_ALTERNATION}$`, "i");
 const WORD_JOINER = "\u2060";
+const PLAYBOOK_INLINE_CITATION_THRESHOLD = 10;
+const CJK_END_RE =
+  /[\u3400-\u9fff\u3001\u3002\uff01\uff0c\uff1a\uff1b\uff1f\uff09\u300b\u300d\u300f\u3011]$/;
+const CJK_START_RE = /^[\u3400-\u9fff\u300a\u300c\u300e\u3010\uff08]/;
+const OPENING_OR_NEWLINE_END_RE =
+  /(?:[\n([{\u201c\u2018\uff08\uff3b\u300a\u300c\u300e\u3010\u3014]|(?:^|[\s([{\u201c\u2018\uff08\uff3b\u300a\u300c\u300e\u3010\u3014])["'])$/;
+const CLOSING_OR_PUNCT_START_RE =
+  /^(?:[\n.,;:!?)\]}\u201d\u2019\u2026\u3001\u3002\u300b\u300d\u300f\u3011\u3015\uff01\uff0c\uff09\uff1a\uff1b\uff1f\uff3d]|\u2014(?!\s)|["'](?:$|[\s.,;:!?)\]}\u3001\u3002\uff01\uff0c\uff1a\uff1b\uff1f\uff09\u300b\u300d\u300f\u3011]))/;
+
+type CitedDisplayToken =
+  | { kind: "text"; value: string }
+  | { kind: "unverified" }
+  | { kind: "ref"; raw: string; refs: string[]; multi: boolean };
+
+function buildCitedDisplayTokens(
+  text: string,
+  showInlineCitations: boolean,
+): CitedDisplayToken[] {
+  const parts = text ? text.split(INLINE_TOKEN_RE) : [];
+  const tokens: CitedDisplayToken[] = [];
+  let strippedSinceLastVisible = false;
+
+  const appendText = (rawChunk: string) => {
+    if (!strippedSinceLastVisible) {
+      if (!rawChunk) return;
+      const prev = tokens[tokens.length - 1];
+      if (prev?.kind === "text") {
+        prev.value += rawChunk;
+      } else {
+        tokens.push({ kind: "text", value: rawChunk });
+      }
+      return;
+    }
+
+    const prev = tokens[tokens.length - 1];
+    const hasPriorText = prev?.kind === "text";
+    const leftRaw = hasPriorText ? prev.value : "";
+    const hadTrailingSpace = /[ \t]+$/.test(leftRaw);
+    const leftTrimmed = leftRaw.replace(/[ \t]+$/, "");
+    const hasPriorVisible =
+      (hasPriorText ? tokens.length > 1 : tokens.length > 0) || Boolean(leftTrimmed);
+
+    const hadLeadingSpace = /^[ \t]+/.test(rawChunk);
+    const rightTrimmed = rawChunk.replace(/^[ \t]+/, "");
+
+    // Pure horizontal whitespace after a stripped token: keep seam open until we see what follows.
+    if (!rightTrimmed) {
+      if (!hasPriorVisible) return;
+      if (hasPriorText) {
+        if (OPENING_OR_NEWLINE_END_RE.test(leftTrimmed)) {
+          prev.value = leftTrimmed;
+        } else if (hadTrailingSpace || hadLeadingSpace) {
+          prev.value = `${leftTrimmed} `;
+        }
+        if (!prev.value) tokens.pop();
+      } else if (hadLeadingSpace) {
+        tokens.push({ kind: "text", value: " " });
+      }
+      return;
+    }
+
+    strippedSinceLastVisible = false;
+
+    if (!hasPriorVisible) {
+      if (hasPriorText) tokens.pop();
+      tokens.push({ kind: "text", value: rightTrimmed });
+      return;
+    }
+
+    const needsSpace =
+      (hadTrailingSpace || hadLeadingSpace) &&
+      !OPENING_OR_NEWLINE_END_RE.test(leftTrimmed) &&
+      !CLOSING_OR_PUNCT_START_RE.test(rightTrimmed) &&
+      !(CJK_END_RE.test(leftTrimmed) && CJK_START_RE.test(rightTrimmed));
+
+    const joinedRight = `${needsSpace ? " " : ""}${rightTrimmed}`;
+    if (hasPriorText) {
+      prev.value = `${leftTrimmed}${joinedRight}`;
+      if (!prev.value) tokens.pop();
+    } else if (joinedRight) {
+      tokens.push({ kind: "text", value: joinedRight });
+    }
+  };
+
+  const trimBeforeVisibleRef = () => {
+    const prev = tokens[tokens.length - 1];
+    if (prev?.kind === "text" && /[ \t]+$/.test(prev.value)) {
+      prev.value = prev.value.replace(/[ \t]+$/, "");
+      if (!prev.value) tokens.pop();
+    }
+  };
+
+  for (const part of parts) {
+    if (!part) continue;
+
+    if (INFERENCE_TOKEN_RE.test(part)) {
+      strippedSinceLastVisible = true;
+      continue;
+    }
+
+    if (UNVERIFIED_TOKEN_RE.test(part)) {
+      if (strippedSinceLastVisible && tokens.length > 0) {
+        const prev = tokens[tokens.length - 1];
+        if (prev?.kind === "text" && /[ \t]+$/.test(prev.value)) {
+          const trimmed = prev.value.replace(/[ \t]+$/, "");
+          prev.value =
+            !trimmed && tokens.length === 1
+              ? ""
+              : OPENING_OR_NEWLINE_END_RE.test(trimmed)
+                ? trimmed
+                : `${trimmed} `;
+          if (!prev.value) tokens.pop();
+        }
+      }
+      strippedSinceLastVisible = false;
+      tokens.push({ kind: "unverified" });
+      continue;
+    }
+
+    const multiMatch = MULTI_REF_RE.exec(part);
+    if (multiMatch?.[1]) {
+      if (!showInlineCitations) {
+        strippedSinceLastVisible = true;
+        continue;
+      }
+      strippedSinceLastVisible = false;
+      trimBeforeVisibleRef();
+      tokens.push({
+        kind: "ref",
+        raw: part,
+        refs: multiMatch[1].split(",").map((r) => r.trim().toUpperCase()),
+        multi: true,
+      });
+      continue;
+    }
+
+    const singleMatch = SINGLE_REF_RE.exec(part);
+    if (singleMatch?.[1]) {
+      if (!showInlineCitations) {
+        strippedSinceLastVisible = true;
+        continue;
+      }
+      strippedSinceLastVisible = false;
+      trimBeforeVisibleRef();
+      tokens.push({
+        kind: "ref",
+        raw: part,
+        refs: [singleMatch[1].toUpperCase()],
+        multi: false,
+      });
+      continue;
+    }
+
+    appendText(part);
+  }
+
+  if (strippedSinceLastVisible && tokens.length > 0) {
+    const last = tokens[tokens.length - 1];
+    if (last?.kind === "text" && /[ \t]+$/.test(last.value)) {
+      last.value = last.value.replace(/[ \t]+$/, "");
+      if (!last.value) tokens.pop();
+    }
+  }
+
+  return tokens;
+}
 
 function asText(value: unknown): string {
   if (typeof value === "string") return value;
@@ -176,22 +342,28 @@ function hostFromUrl(rawUrl: string | null): string | null {
 
 /**
  * Pure React inline citation and attribution renderer for editorial PlaybookContent prose.
- * Emits shared sky-blue circular `.qw-cite-pill` pills linked to CiteScope and floating popovers,
- * silently strips internal [Inference] audit tokens from reader view, and preserves subtle
- * [Unverified] cues.
+ * When showInlineCitations is true (> 10 sources), emits shared circular `.qw-cite-pill` pills
+ * linked to CiteScope and floating popovers; otherwise strips inline [R#] markers cleanly without
+ * leaving orphan whitespace. Always strips internal [Inference] audit tokens and preserves
+ * subtle [Unverified] cues.
  */
 function PlaybookCitedText({
   text,
   sourceEntryMap,
   scopeKey,
+  showInlineCitations,
 }: {
   text: string;
   sourceEntryMap: ReadonlyMap<string, MarginSourceEntry>;
   scopeKey: string;
+  showInlineCitations: boolean;
 }) {
   const { t } = useRendererContext();
   const safeText = asText(text);
-  const parts = useMemo(() => (safeText ? safeText.split(INLINE_TOKEN_RE) : []), [safeText]);
+  const tokens = useMemo(
+    () => (safeText ? buildCitedDisplayTokens(safeText, showInlineCitations) : []),
+    [safeText, showInlineCitations],
+  );
   if (!safeText) return null;
 
   const renderRefPill = (refKey: string, uniqueKey: string, fallbackRaw: string) => {
@@ -212,14 +384,12 @@ function PlaybookCitedText({
 
   return (
     <>
-      {parts.map((part, idx) => {
-        if (!part) return null;
-
-        if (INFERENCE_TOKEN_RE.test(part)) {
-          return null;
+      {tokens.map((token, idx) => {
+        if (token.kind === "text") {
+          return <Fragment key={idx}>{token.value}</Fragment>;
         }
 
-        if (UNVERIFIED_TOKEN_RE.test(part)) {
+        if (token.kind === "unverified") {
           return (
             <span
               key={idx}
@@ -232,14 +402,12 @@ function PlaybookCitedText({
           );
         }
 
-        const multiMatch = MULTI_REF_RE.exec(part);
-        if (multiMatch?.[1]) {
-          const refs = multiMatch[1].split(",").map((r) => r.trim().toUpperCase());
+        if (token.multi) {
           return (
             <Fragment key={idx}>
               {WORD_JOINER}
               <span className="qw-cite-run">
-                {refs.map((refKey, rIdx) =>
+                {token.refs.map((refKey, rIdx) =>
                   renderRefPill(refKey, `${scopeKey}:${idx}:${rIdx}:${refKey}`, `[${refKey}]`),
                 )}
               </span>
@@ -247,36 +415,13 @@ function PlaybookCitedText({
           );
         }
 
-        const singleMatch = SINGLE_REF_RE.exec(part);
-        if (singleMatch?.[1]) {
-          const refKey = singleMatch[1].toUpperCase();
-          return (
-            <Fragment key={idx}>
-              {WORD_JOINER}
-              {renderRefPill(refKey, `${scopeKey}:${idx}:${refKey}`, part)}
-            </Fragment>
-          );
-        }
-
-        // Trim a trailing single space immediately before an inline citation pill or stripped inference token
-        // so citation pills sit tightly against the preceding word and stripped tokens never leave orphan spaces.
-        const nextPart = parts[idx + 1] ?? "";
-        const nextIsRef =
-          Boolean(nextPart) && (SINGLE_REF_RE.test(nextPart) || MULTI_REF_RE.test(nextPart));
-        const nextIsInference = Boolean(nextPart) && INFERENCE_TOKEN_RE.test(nextPart);
-        const afterInference = parts[idx + 2] ?? "";
-        let displayPart = part;
-        if (nextIsRef && displayPart.endsWith(" ")) {
-          displayPart = displayPart.slice(0, -1);
-        } else if (
-          nextIsInference &&
-          displayPart.endsWith(" ") &&
-          (!afterInference || /^[\s.,;:!?\u3002\uff0c\uff1b\uff1a\uff01\uff1f)\]\uff09]/.test(afterInference))
-        ) {
-          displayPart = displayPart.slice(0, -1);
-        }
-
-        return <Fragment key={idx}>{displayPart}</Fragment>;
+        const refKey = token.refs[0] ?? "";
+        return (
+          <Fragment key={idx}>
+            {WORD_JOINER}
+            {renderRefPill(refKey, `${scopeKey}:${idx}:${refKey}`, token.raw)}
+          </Fragment>
+        );
       })}
     </>
   );
@@ -304,6 +449,7 @@ function PlaybookCitedParagraph({
   className,
   scopeKey,
   sourceEntryMap,
+  showInlineCitations,
   dataSubsection,
   prefix,
   children,
@@ -312,6 +458,7 @@ function PlaybookCitedParagraph({
   className?: string;
   scopeKey: string;
   sourceEntryMap: ReadonlyMap<string, MarginSourceEntry>;
+  showInlineCitations: boolean;
   dataSubsection?: string;
   prefix?: ReactNode;
   children?: ReactNode;
@@ -327,6 +474,7 @@ function PlaybookCitedParagraph({
               text={text}
               scopeKey={scopeKey}
               sourceEntryMap={sourceEntryMap}
+              showInlineCitations={showInlineCitations}
             />
           ) : null)}
       </p>
@@ -681,18 +829,25 @@ function PlaybookSourceLedger({
   sourceEntryMap,
   expandedSourceRefs,
   onToggleSourceExcerpt,
+  showCitationNumbers,
 }: {
   sourcesList: readonly PlaybookSource[];
   sourceEntryMap: ReadonlyMap<string, MarginSourceEntry>;
   expandedSourceRefs: ReadonlySet<string>;
   onToggleSourceExcerpt: (refKey: string) => void;
+  showCitationNumbers: boolean;
 }) {
   const { t } = useRendererContext();
   const scope = useCiteScope();
-  const activeNo = scope?.focus?.no ?? scope?.expanded?.no ?? null;
+  const activeNo = showCitationNumbers ? (scope?.focus?.no ?? scope?.expanded?.no ?? null) : null;
+  const ListTag = showCitationNumbers ? "ol" : "ul";
 
   return (
-    <ol className="qw-pb-footnotes" data-subsection="sources-list">
+    <ListTag
+      className={joinClasses("qw-pb-footnotes", !showCitationNumbers && "qw-pb-footnotes--plain")}
+      data-subsection="sources-list"
+      data-numbered={showCitationNumbers ? "true" : "false"}
+    >
       {sourcesList.map((src, idx) => {
         const refKey = asTrimmedText(src.ref).toUpperCase() || `R${idx + 1}`;
         const entry = sourceEntryMap.get(refKey);
@@ -702,7 +857,7 @@ function PlaybookSourceLedger({
         const metaBits = entry?.meta ?? [];
         const excerpt = asTrimmedText(src.excerpt);
         const note = asTrimmedText(src.note);
-        const isLit = activeNo === num;
+        const isLit = showCitationNumbers && activeNo === num;
         const hasQuote = Boolean(excerpt || note);
         const isExpanded = expandedSourceRefs.has(refKey);
 
@@ -712,12 +867,15 @@ function PlaybookSourceLedger({
             id={sourceDomId(refKey)}
             className={joinClasses(
               "qw-pb-footnote-item",
+              !showCitationNumbers && "qw-pb-footnote-item--plain",
               isLit && "qw-pb-footnote-item--lit",
             )}
             data-source-ref={refKey}
             data-active={isLit ? "" : undefined}
           >
-            <span className="qw-pb-fn-num qw-src-n">{num}</span>
+            {showCitationNumbers ? (
+              <span className="qw-pb-fn-num qw-src-n">{num}</span>
+            ) : null}
             <div className="qw-pb-fn-main">
               <div className="qw-pb-fn-line">
                 <MarginSourceIcon host={entry?.host ?? hostFromUrl(safeUrl)} />
@@ -756,7 +914,7 @@ function PlaybookSourceLedger({
           </li>
         );
       })}
-    </ol>
+    </ListTag>
   );
 }
 
@@ -818,6 +976,8 @@ function PlaybookDetailBody({
     if (!content || !Array.isArray(content.sources)) return [] as PlaybookSource[];
     return content.sources.filter((src): src is PlaybookSource => isPlainRecord(src));
   }, [content]);
+
+  const showInlineCitations = sourcesList.length > PLAYBOOK_INLINE_CITATION_THRESHOLD;
 
   const sourceEntryMap = useMemo(() => {
     const map = new Map<string, MarginSourceEntry>();
@@ -1275,6 +1435,7 @@ function PlaybookDetailBody({
                     className="qw-pb-detail-thesis"
                     scopeKey="thesis"
                     sourceEntryMap={sourceEntryMap}
+                    showInlineCitations={showInlineCitations}
                   />
                 ) : (
                   <p className="qw-pb-detail-thesis">{thesisText}</p>
@@ -1382,6 +1543,7 @@ function PlaybookDetailBody({
                             text={runSummary}
                             scopeKey={`run-${idx}`}
                             sourceEntryMap={sourceEntryMap}
+                            showInlineCitations={showInlineCitations}
                           />
                         </PlaybookCitedListItem>
                       );
@@ -1417,6 +1579,7 @@ function PlaybookDetailBody({
                         text={supersededReason}
                         scopeKey="superseded"
                         sourceEntryMap={sourceEntryMap}
+                        showInlineCitations={showInlineCitations}
                       />
                     </p>
                   ) : null}
@@ -1485,6 +1648,7 @@ function PlaybookDetailBody({
                           text={claimText}
                           scopeKey="claim-q"
                           sourceEntryMap={sourceEntryMap}
+                          showInlineCitations={showInlineCitations}
                         />
                       </p>
                     ) : null}
@@ -1494,6 +1658,7 @@ function PlaybookDetailBody({
                           text={claimReasoning}
                           scopeKey="claim-r"
                           sourceEntryMap={sourceEntryMap}
+                          showInlineCitations={showInlineCitations}
                         />
                       </p>
                     ) : null}
@@ -1509,6 +1674,7 @@ function PlaybookDetailBody({
                       text={para}
                       scopeKey={`why-${idx}`}
                       sourceEntryMap={sourceEntryMap}
+                      showInlineCitations={showInlineCitations}
                     />
                   ))}
                 </div>
@@ -1580,6 +1746,7 @@ function PlaybookDetailBody({
                                 text={takeaway}
                                 scopeKey={`proof-${idx}`}
                                 sourceEntryMap={sourceEntryMap}
+                                showInlineCitations={showInlineCitations}
                               />
                             </p>
                           </div>
@@ -1614,6 +1781,7 @@ function PlaybookDetailBody({
                               text={wTitle}
                               scopeKey={`wo-title-${idx}`}
                               sourceEntryMap={sourceEntryMap}
+                              showInlineCitations={showInlineCitations}
                             />
                           </strong>
                         ) : null}
@@ -1623,6 +1791,7 @@ function PlaybookDetailBody({
                             text={wDetail}
                             scopeKey={`wo-${idx}`}
                             sourceEntryMap={sourceEntryMap}
+                            showInlineCitations={showInlineCitations}
                           />
                         ) : null}
                       </PlaybookCitedListItem>
@@ -1668,6 +1837,7 @@ function PlaybookDetailBody({
                                   text={sideA}
                                   scopeKey={`conf-a-${idx}`}
                                   sourceEntryMap={sourceEntryMap}
+                                  showInlineCitations={showInlineCitations}
                                 />
                               </p>
                             </div>
@@ -1680,6 +1850,7 @@ function PlaybookDetailBody({
                                   text={sideB}
                                   scopeKey={`conf-b-${idx}`}
                                   sourceEntryMap={sourceEntryMap}
+                                  showInlineCitations={showInlineCitations}
                                 />
                               </p>
                             </div>
@@ -1691,6 +1862,7 @@ function PlaybookDetailBody({
                                 text={openQ}
                                 scopeKey={`conf-q-${idx}`}
                                 sourceEntryMap={sourceEntryMap}
+                                showInlineCitations={showInlineCitations}
                               />
                             </p>
                           ) : null}
@@ -1768,6 +1940,7 @@ function PlaybookDetailBody({
                               text={activeFtExperiment}
                               scopeKey={`ft-exp-${effectiveFirstTestMode}`}
                               sourceEntryMap={sourceEntryMap}
+                              showInlineCitations={showInlineCitations}
                             />
                           </dd>
                         </div>
@@ -1780,6 +1953,7 @@ function PlaybookDetailBody({
                               text={activeFtPass}
                               scopeKey={`ft-pass-${effectiveFirstTestMode}`}
                               sourceEntryMap={sourceEntryMap}
+                              showInlineCitations={showInlineCitations}
                             />
                           </dd>
                         </div>
@@ -1795,6 +1969,7 @@ function PlaybookDetailBody({
                               text={activeFtKill}
                               scopeKey={`ft-kill-${effectiveFirstTestMode}`}
                               sourceEntryMap={sourceEntryMap}
+                              showInlineCitations={showInlineCitations}
                             />
                           </dd>
                         </div>
@@ -1816,6 +1991,7 @@ function PlaybookDetailBody({
                             text={line}
                             scopeKey={`pre-${idx}`}
                             sourceEntryMap={sourceEntryMap}
+                            showInlineCitations={showInlineCitations}
                           />
                         ) : (
                           line
@@ -1845,6 +2021,7 @@ function PlaybookDetailBody({
                                   text={stepTitle}
                                   scopeKey={`step-title-${idx}`}
                                   sourceEntryMap={sourceEntryMap}
+                                  showInlineCitations={showInlineCitations}
                                 />
                               </SubHeadingTag>
                             ) : null}
@@ -1854,6 +2031,7 @@ function PlaybookDetailBody({
                                   text={stepDetail}
                                   scopeKey={`step-${idx}`}
                                   sourceEntryMap={sourceEntryMap}
+                                  showInlineCitations={showInlineCitations}
                                 />
                               </p>
                             ) : null}
@@ -1923,6 +2101,7 @@ function PlaybookDetailBody({
                                           text={why}
                                           scopeKey={`ex-why-${idx}`}
                                           sourceEntryMap={sourceEntryMap}
+                                          showInlineCitations={showInlineCitations}
                                         />
                                       </p>
                                     ) : null}
@@ -1936,6 +2115,7 @@ function PlaybookDetailBody({
                                       text={why}
                                       scopeKey={`ex-why-${idx}`}
                                       sourceEntryMap={sourceEntryMap}
+                                      showInlineCitations={showInlineCitations}
                                     />
                                   </p>
                                 </div>
@@ -1985,6 +2165,7 @@ function PlaybookDetailBody({
                                 text={what}
                                 scopeKey={`chk-w-${idx}`}
                                 sourceEntryMap={sourceEntryMap}
+                                showInlineCitations={showInlineCitations}
                               />
                             </strong>
                           ) : null}
@@ -1994,6 +2175,7 @@ function PlaybookDetailBody({
                                 text={verify}
                                 scopeKey={`chk-v-${idx}`}
                                 sourceEntryMap={sourceEntryMap}
+                                showInlineCitations={showInlineCitations}
                               />
                             </span>
                           ) : null}
@@ -2028,6 +2210,7 @@ function PlaybookDetailBody({
                   sourceEntryMap={sourceEntryMap}
                   expandedSourceRefs={expandedSourceRefs}
                   onToggleSourceExcerpt={toggleSourceExcerpt}
+                  showCitationNumbers={showInlineCitations}
                 />
               ) : (
                 <p className="qw-spec-empty">{t("workspace.playbooks.sources.empty")}</p>
@@ -2074,6 +2257,7 @@ function PlaybookDetailBody({
                             text={para}
                             scopeKey={`note-${idx}`}
                             sourceEntryMap={sourceEntryMap}
+                            showInlineCitations={showInlineCitations}
                           />
                         </p>
                       ))}
