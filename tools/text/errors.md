@@ -148,6 +148,10 @@ No background task with this `task_id` was found or its result has expired; chec
 
 No playbook with this `playbook_id` was found; call `search_playbooks` to list available playbooks.
 
+## PLAYBOOK_READ_LIMIT_REACHED
+
+This account has reached its rolling 30-day reading allowance for opening new playbooks. Previously opened playbooks remain readable, and new reading slots open again as earlier reads roll off after `resets_at`.
+
 ## PROJECT_NOT_FOUND
 
 No project with this `project_id` was found; call `get_my_projects` to list your projects or omit `project_id` to create a new one.

@@ -2,21 +2,29 @@
 
 ## Title
 
-Search growth playbooks
+Search founder playbooks
 
 ## Description
 
-Search Quiet Winners growth playbooks matching a product pitch, stage, budget tier, growth engine, or saved project context. Read-only and spends no credits.
+Search Quiet Winners founder playbooks using a three-step progressive workflow: browse the live tag catalog (`mode` `catalog`), filter paginated playbook lists (`mode` `list`), or read a one-page topic summary (`mode` `summary`). Read-only and spends no credits.
 
-Use this tool when the user asks which growth tactics fit their product, wants alternatives to a channel they ruled out, or needs compact candidate playbooks before reading one in full with `get_playbook`. Pass `project_id` to match against a saved project, or pass `context_override` when live workspace context or what the user said in this turn is fresher than the saved snapshot.
+Call `mode` `catalog` first when you need to discover the current official two-level tags, group structure, playbook counts, and disambiguation notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or pass `project_id` / `context_override` for project-matched recommendations). Call `mode` `summary` with `tag` to read the one-page summary for a topic before opening individual playbooks.
 
-Returns `catalog_size` (total searchable playbooks available before filtering, so `0` distinguishes an empty catalog from zero filter matches) and compact summaries (`playbook_id`, `title`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `is_sample`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). When `include_private` is true, also returns `private_playbooks` containing private playbook metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.
+In `list` mode, returns `catalog_size`, `total`, `page`, `limit`, `has_more`, and compact summaries (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `updated_at`, and `requires_membership`) so you can shortlist 1 to 5 playbooks before calling `get_playbook`. Free samples (`is_sample` true) work on any tier; other hosted bodies require Pro or Max (`MEMBERSHIP_REQUIRED`). When `include_private` is true, also returns `private_playbooks` metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `source_urls`, `related_ids`, `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, searches local playbooks when configured and returns `local_guidance`.
 
 ## Parameters
 
+### mode
+
+Progressive lookup mode: `catalog` (live two-level tag directory with counts and notes), `list` (paginated playbook search, default), or `summary` (one-page topic overview for a single `tag`).
+
+### tag
+
+Tag slug or alias: required when `mode` is `summary` to read a one-page topic overview, or accepted as a single-tag filter shorthand when `mode` is `list`.
+
 ### query
 
-Optional plain-language description of the product, audience, or growth goal to match playbooks against.
+Optional plain-language search phrase or description of the product, audience, or growth goal to match playbooks against.
 
 ### context_override
 
@@ -66,30 +74,46 @@ Optional list of site or product categories to exclude (such as mobile apps or m
 
 Optional short plain-language exclusion notes for constraints not covered by the lists above.
 
-### phase
+### tags
 
-Optional product lifecycle phase filter (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) matching each playbook's primary or secondary phase.
+Optional list of up to 10 tag slugs or aliases (discover live slugs via `mode` `catalog`); selecting a parent tag automatically includes playbooks tagged with its child tags.
 
-### category
+### group
 
-Optional category filter (such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`) or site category filter to narrow matching playbooks.
+Optional top-level tag group filter: `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, or `ops`.
 
-### growth_engine
+### budget
 
-Optional growth-engine filter (such as seo, paid, or social) to narrow matching playbooks.
+Optional execution budget filter: `zero_budget`, `low_budget`, or `high_budget`.
 
-### stage
+### cadence
 
-Optional product stage filter: `exploring`, `pre_launch`, `launched`, or `scaling`.
+Optional execution cadence filter: `one_off`, `monthly`, `weekly`, or `daily`.
 
-### budget_tier
+### team_size
 
-Optional budget tier filter: `bootstrapped`, `low`, `medium`, or `high`.
+Optional minimum team size filter: `solo`, `small_team`, or `large_team`.
+
+### time_to_results
+
+Optional expected horizon to meaningful results: `short_term`, `mid_term`, or `long_term`.
+
+### site_only
+
+When true, return only playbooks that have at least one verified rising site example attached (`rising_sites_count` > 0). Defaults to false.
+
+### sort
+
+Result ordering in `list` mode: `updated` (recently updated first, default) or `sites` (most verified rising sites first).
 
 ### include_private
 
-When true, includes matching user private playbooks in `private_playbooks` using metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` with `private_playbook_id` to read the full body. Defaults to false.
+When true, includes matching user private playbooks in `private_playbooks` using metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `updated_at`) for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` with `private_playbook_id` to read the full body. Defaults to false.
 
 ### include_superseded
 
 When true, include playbooks marked `superseded` in the returned results. Defaults to false so retired playbooks are hidden unless requested.
+
+### page
+
+1-based page number for paginated results in `list` mode. Defaults to 1.

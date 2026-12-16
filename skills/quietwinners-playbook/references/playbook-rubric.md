@@ -1,6 +1,6 @@
 # Playbook Distillation Rubric
 
-Authoritative positioning, scoring, admission-tier, taxonomy, and editorial v2 writing rubric for `quietwinners-playbook`.
+Authoritative positioning, scoring, admission-tier, tagging, conditions, and editorial v3 writing rubric for `quietwinners-playbook`.
 
 **Core positioning**: Private playbooks store **atomic, transferable, product-agnostic tactics** guiding a builder on their own product. Never create standalone brand-bound case studies or single-product `claim_check` entries; fold source-product metrics, verified telemetry, and attribution caveats into `proof`, `watch_outs`, and `sources[].note`.
 
@@ -12,10 +12,10 @@ Authoritative positioning, scoring, admission-tier, taxonomy, and editorial v2 w
 
 ### Three must-pass baselines & four-pick-one delta
 
-- **Baseline 1 — Decision-changing value**: changes what a builder runs, skips, or stops early via concrete mechanics, constraints, or stop-loss rules.
-- **Baseline 2 — Verifiable grounding**: backed by inspectable evidence (docs, live pages, metrics, first-party logs), or tags unverified claims as `[Unverified]` / `[Inference]`.
-- **Baseline 3 — Atomic & product-agnostic**: one independent lever per entry usable on any reader's own product. Keep `title`, `summary`, `thesis`, `at_a_glance`, `why_it_works`, `how_to`, and `first_test` generic; brands appear only as cited `proof` rows or `watch_outs` caveats.
-- **Four-pick-one delta** (>= 1 for `active`): (1) reframes an assumption or exposes a failure condition; (2) transferable causal mechanism or observable signal; (3) costly pitfall, concrete kill criteria, or survival guardrail; (4) `L1`–`L3` data, site verification (`proof`), or crash counter-example for an existing entry.
+- **Baseline 1 - Decision-changing value**: changes what a builder runs, skips, or stops early via concrete mechanics, constraints, or stop-loss rules.
+- **Baseline 2 - Verifiable grounding**: backed by inspectable evidence (docs, live pages, metrics, first-party logs), or tags unverified claims as `[Unverified]` / `[Inference]`.
+- **Baseline 3 - Atomic & product-agnostic**: one independent lever per entry usable on any reader's own product. Keep `title`, `summary`, `thesis`, `at_a_glance`, `why_it_works`, `how_to`, and `first_test` generic; brands appear only as cited `proof` rows or `watch_outs` caveats.
+- **Four-pick-one delta** (>= 1 for `active`): (1) reframes an assumption or exposes a failure condition; (2) transferable causal mechanism or observable signal; (3) costly pitfall, concrete kill criteria, or survival guardrail; (4) `L1`-`L3` data, site verification (`proof`), or crash counter-example for an existing entry.
 
 ### Five red flags
 
@@ -23,7 +23,7 @@ Advise skipping (unless debunking a **reusable market- or platform-wide myth** a
 
 ### Pragmatic risk calibration (solo builders & small teams)
 
-Solo builders and small teams have scarce attention — demand validation and distribution ROI outrank boilerplate TOS audits. Apply enforcement-weighted risk triage across **all** phases and categories (not only `ops_compliance`):
+Solo builders and small teams have scarce attention — demand validation and distribution ROI outrank boilerplate TOS audits. Apply enforcement-weighted risk triage across **all** tag groups (not only `ops`):
 
 - **Escalate high-enforcement, irreversible hazards**: illegal acts/fraud, card-network or payment fines/bans (missing input+output moderation on generative/UGC apps, chargebacks), permanent store removals, and uncapped API bills.
 - **Do not over-police widely practiced tactics**: judge common growth tactics near broad platform wording on mechanism, unit economics, and cheapest test. Note practical enforcement friction in 1 line under `watch_outs` — never as a legal lecture, title disclaimer, or policy homework.
@@ -41,76 +41,66 @@ Solo builders and small teams have scarce attention — demand validation and di
 Extract every independent, reusable tactic a source supports (**1, 2, 5, or more**; never cap at 3 or pad duplicates):
 
 1. **Product-agnostic generalization**: strip brand specifics before shortlisting; replace bespoke examples with the general rule and merge single-product audit caveats into related tactics.
-2. **Independent reusability**: split A and B only if a team can adopt, test, or drop A independently (distinct steps, `first_test`, or phase/category); keep coupled sub-steps in one `how_to.steps`.
+2. **Independent reusability**: split A and B only if a team can adopt, test, or drop A independently (distinct steps, `first_test`, or tag); keep coupled sub-steps in one `how_to.steps`.
 3. **Evidence sufficiency**: never spin off an `active` playbook from a one-line mention — fold in, save as `draft`, or skip.
 4. **Merge first (`evolve`)**: check existing playbooks (`get_my_playbooks` / `search_playbooks` with `include_private` `true`) per candidate and route matches to `evolve` (`REINFORCE`, `REFINE`, `CONFLICT`, `SUPERSEDE`).
-5. **Ranked shortlist**: for > 1 candidate, show a ranked shortlist (generic title, `entry_kind` default `tactic`, `primary_phase` + `categories`, `NEW` vs `evolve <id>`, Deep Distill / Quick Capture / Skip) and wait for picks.
+5. **Ranked shortlist**: for > 1 candidate, show a ranked shortlist (generic title, `entry_kind` default `tactic`, proposed `tags`, `NEW` vs `evolve <id>`, Deep Distill / Quick Capture / Skip) and wait for picks.
 
-## 3. Dual-Axis Controlled Taxonomy (6 Lifecycle Phases x 18 Categories)
+## 3. Open-Set Catalog Tags & Four Execution Conditions
 
-Use exact ASCII identifiers in schema fields.
+Use exact lowercase ASCII `snake_case` slugs in schema fields.
 
-### Axis 1: Product lifecycle phase (`primary_phase` + 0–1 `secondary_phases`)
+### Live tag catalog (`content.tags`: 1-3 ordered slugs; 0-3 on private drafts)
 
-Choose one `primary_phase` (`null` ok on private `draft`) plus 0–1 distinct `secondary_phases` when bridging two stages.
+Do **not** memorize or guess official tag slugs. Call `search_playbooks` (`mode` `catalog`) to load the live two-level tag catalog grouped under **8 top-level groups**, along with each tag's `parent_id`, `aliases`, and `ai_note` disambiguation rules:
 
-| Enum (Display name) | Scope |
+| Group ID | Scope |
 |---|---|
-| `idea_validation` (Idea & Validation) | Opportunity discovery, demand/competitor validation, fake doors/presales, Go/No-Go calls. |
-| `product_design` (Product & Design) | Differentiation, offer framing, MVP scoping, UX friction removal, conversion copy/localization. |
-| `build_ship` (Build & Launch) | AI-assisted build workflows, lean launch infra, pre-launch SEO/speed/survival checks, launch pushes. |
-| `acquisition` (Acquisition) | Pulling visitors/leads (pSEO/free tools, content/social, creators/affiliates, paid ads, directories/OSS, GEO, outbound). |
-| `activation_revenue` (Activation & Revenue) | Visit-to-signup-to-first-value activation, landing/onboarding, free-to-paid conversion, pricing, paywalls. |
-| `retention_growth` (Retention & Compounding) | Repeat visits, lifecycle retention, save flows, product-led virality, analytics/experiments, survival guardrails. |
+| `research` | Idea discovery, demand & competitor validation, user research, market sizing. |
+| `product` | Positioning, MVP scoping, UX/UI, copywriting, localization, brand design. |
+| `qa_infra` | AI-assisted dev workflows, lean cloud/payment infra, performance, pre-launch QA, security/cost guardrails. |
+| `acquisition` | SEO/pSEO, free tools, GEO/AI search, content & social, creators/affiliates, paid ads, directories/stores, outbound & partnerships. |
+| `conversion` | Landing pages, onboarding, activation flows, pricing, packaging, paywalls, checkout optimization. |
+| `retention` | Lifecycle messaging, return habits, churn saves, win-back, payment recovery, product-led virality & referrals. |
+| `analytics` | Event instrumentation, metric design, attribution hygiene, experiments & small-traffic testing. |
+| `ops` | High-enforcement survival guardrails, payment/store risk protection, solo/small-team ops. |
 
-Tie-breaks: SEO calculator capturing signups -> `acquisition` + `["activation_revenue"]`; shareable watermark bringing visitors -> `retention_growth` + `["acquisition"]`; checkout annual toggle -> `activation_revenue` + `[]`.
+Tagging rules:
 
-### Axis 2: Eighteen controlled categories (1–2 for active/public; 0–2 for private draft)
+1. **Order matters**: put the single primary lever first in `content.tags`, followed by up to 2 distinct secondary tags.
+2. **No parent+child duplication**: when picking a specific child tag (e.g. a sub-channel under a broader parent tag), omit the parent tag — filtering by a parent tag automatically includes its children.
+3. **Follow `ai_note`**: when `search_playbooks(mode="catalog")` supplies an `ai_note` on a tag, follow its exact boundary rules.
+4. **Private custom tags stay separate**: put user-specific organizational labels (e.g. `q1_sprint`, `project_alpha`) in top-level `custom_tags` (up to 20 per private playbook) — never mix personal labels into `content.tags`.
+5. **Boundaries for `ops`**: include high-enforcement survival guardrails (generative/UGC moderation, API spend caps, chargeback limits, store ban triggers, practical tax/merchant thresholds); exclude enterprise bureaucracy (SOC2 for solo MVPs) and low-enforcement legal lectures.
 
-| Phase | Enum (Display name) | Typical tactics |
+### Four structured execution conditions (`content.conditions`)
+
+Each field is optional and nullable — omit or pass `null` when a dimension genuinely does not apply instead of guessing:
+
+| Field | Allowed enum values | Guidance |
 |---|---|---|
-| Idea | `idea_discovery` (Idea Discovery) | Leaderboard mining, long-tail demand, community pain mining, niche gap analysis. |
-| | `demand_validation` (Demand & Competitor Validation) | Fake doors, presales, waitlists, customer interviews, rival wedge validation, Go/No-Go gates. |
-| Design | `positioning_mvp` (Positioning & MVP Scoping) | Differentiation, offer packaging, cutting v1 to a 3–7 day minimal value loop. |
-| | `ux_copywriting` (UX & Conversion Copy) | Friction removal, hero/pricing/paywall copy, removing generic AI phrasing, localization. |
-| Build | `engineering_launch` (AI Build & Launch Infra) | Coding-agent workflows, lean cloud/payment stacks, pre-launch SEO/speed checks, launch pushes. |
-| Acquire | `programmatic_seo` (Programmatic SEO & Free Tools) | Long-tail template/comparison pages, free calculators/micro-tools, dataset hubs. |
-| | `content_social` (Content & Social) | Editorial SEO guides, X/Reddit/LinkedIn organic distribution, short-form hooks, building in public. |
-| | `creators_affiliates` (Creators, KOLs & Affiliates) | Creator sponsorships, UGC seeding, newsletter sponsorships, recurring affiliate programs. |
-| | `paid_acquisition` (Paid Ads & Funnels) | Search/social ad funnels, creative testing loops, message-matched landing pages, spend stop-losses. |
-| | `directories_ecosystems` (Directories & Ecosystems) | Directories, app/browser/IDE stores, open-source distribution, plugin/MCP ecosystems. |
-| | `geo_ai_search` (GEO & AI Search) | Citation-ready docs, structured benchmarks, entity clarity, review footprints for AI answer engines. |
-| | `outbound_partnerships` (Outbound & Partnerships) | Cold email, targeted DM outreach, signal-based outbound, co-marketing swaps, bundle partnerships. |
-| Activate | `landing_onboarding` (Landing Pages & Onboarding) | Above-the-fold clarity, no-signup first runs, interactive demos, template cloning, activation checklists. |
-| | `pricing_paywalls` (Pricing & Paywalls) | Tier packaging, freemium vs reverse trial, metered credits, aha-moment paywalls, annual anchoring. |
-| Retain | `lifecycle_retention` (Lifecycle & Retention Loops) | Triggered lifecycle emails, return hooks, cancel pause/downgrade saves, dunning payment recovery. |
-| | `product_led_virality` (Product-Led Virality) | Powered-by badges, shareable outputs, collaborative invites, embeddable widgets, user galleries. |
-| Cross | `analytics_experiments` (Analytics & Experiments) | Metric definitions, event instrumentation, attribution hygiene, small-traffic before/after tests. |
-| | `ops_compliance` (Survival Ops & Guardrails) | High-impact survival guardrails for solo builders and small teams (boundaries below). |
+| `budget` | `zero_budget`, `low_budget`, `high_budget` | Cash outlay required (`$0` / tools-only vs modest test budget vs meaningful paid/production spend). Add specifics in `at_a_glance.cost_note`. |
+| `cadence` | `one_off`, `monthly`, `weekly`, `daily` | Ongoing operating rhythm once live (`one_off` for one-time setup/ship; `monthly`/`weekly`/`daily` for recurring loops). |
+| `team_size` | `solo`, `small_team`, `large_team` | Minimum team bandwidth realistically needed to run and maintain it well. |
+| `time_to_results` | `short_term`, `mid_term`, `long_term` | Expected lag before meaningful signal (`short_term` days-2 weeks, `mid_term` 2-8 weeks, `long_term` 2+ months compounding). Add specifics in `at_a_glance.time_note`. |
 
-### Strict boundaries for `ops_compliance`
+### Auxiliary regional `applies_to`
 
-- **Include**: high-enforcement survival guardrails from §1 — generative/UGC input+output payment moderation, daily API spend caps/rate limits, chargeback stop-losses, store/account ban triggers, practical merchant/tax thresholds.
-- **Exclude**: enterprise compliance bureaucracy (SOC2 for solo MVPs) or legal lecturing over low-enforcement edge cases.
-
-### Auxiliary `applies_to` vocabularies
-
-- `stages`: `exploring`, `pre_launch`, `launched`, `scaling` | `budget_tiers`: `bootstrapped`, `low`, `medium`, `high`
-- `site_types`: `ai_tool`, `saas`, `tool_utility`, `dev_tool`, `consumer_app`, `content_community`, `media_news`, `media_streaming`, `directory`, `game`, `dtc_ecom`, `marketplace`, `affiliate_offer`, `digital_assets`, `lead_gen`, `edu_learning`, `fintech_crypto`
-- `channels`: `seo`, `programmatic_seo`, `geo`, `content`, `newsletter`, `app_store_optimization`, `directories`, `app_marketplaces`, `free_tools`, `open_source`, `youtube`, `tiktok`, `instagram`, `x`, `linkedin`, `facebook`, `reddit`, `pinterest`, `threads`, `building_in_public`, `product_hunt`, `hacker_news`, `discord`, `slack_communities`, `forums`, `events`, `google_ads`, `meta_ads`, `tiktok_ads`, `youtube_ads`, `linkedin_ads`, `x_ads`, `apple_search_ads`, `cold_email`, `cold_dm`, `cold_calling`, `email_marketing`, `affiliate_program`, `influencers`, `partnerships`, `podcasts`, `press`, `referral_program`, `webinars`, `viral_sharing`
-- `markets`: two-letter ISO codes (`US`, `GB`); `languages`: BCP 47 tags (`en`, `zh-Hans`, `es`).
+Only record regional constraints when the tactic is market- or language-specific:
+- `markets`: two-letter ISO country codes (`US`, `GB`, `JP`).
+- `languages`: BCP 47 language tags (`en`, `zh-Hans`, `es`).
 
 ## 4. Three-Tier Validation Gates
 
 | Check | Tier 1: Private Draft | Tier 2: Private Active/Contested | Tier 3: Public Strict (default) |
 |---|---|---|---|
 | **Safety & types** | `SECRET_DETECTED` & `DANGLING_REFERENCE` errors; valid enums & http(s) URLs. | Same + `contested` -> `conflicts`, `superseded` -> `superseded`. | Same (strictest). |
-| **Classification** | `primary_phase` (`null` ok) & `categories` (`[]` ok, max 2) optional. | Non-null `primary_phase` + 1–2 `categories`. | Non-null `primary_phase` + 1–2 `categories`. |
-| **Kind & body** | Default `tactic`; >= 1 body item (`thesis`/`why_it_works`/`watch_outs`/`notes`/`how_to.steps`/`first_test.experiment`/`claim_verdict`). | `tactic`: `thesis`, `at_a_glance` (4 fields), `why_it_works`, `watch_outs`, `first_test` (`experiment` + `kill_criteria`; `pass_signal` recommended), `how_to.steps`. `claim_check`: `thesis`, `claim_verdict` (`why_it_works` recommended). | Same full active completeness. |
+| **Tags & conditions** | `tags` (`[]` ok, max 3); `conditions` optional. | 1-3 ordered catalog `tags`; `conditions` optional (null allowed per dimension). | 1-3 ordered catalog `tags`; valid `conditions`. |
+| **Kind & body** | Default `tactic`; >= 1 body item (`thesis`/`why_it_works`/`watch_outs`/`notes`/`how_to.steps`/`first_test.experiment`/`claim_verdict`). | `tactic`: `thesis`, `at_a_glance` (`best_for` + `skip_if`), `why_it_works`, `watch_outs`, `how_to.steps`, optional `first_test` (if provided, requires `experiment` + `kill_criteria`). `claim_check`: `thesis`, `claim_verdict`. | Same full active completeness. |
 | **`sources[]`** | Optional (`[]` ok). `first_party_internal`/`synthesis` auto-fill defaults. | Empty -> `NO_SOURCES` warning. Same auto-fill. | >= 1 complete source; no auto-fill. |
 | **`[R#]` & `history`** | Zero dangling; no `ORPHAN_SOURCE`; `history` auto-fills `NEW`. | Zero dangling; `ORPHAN_SOURCE` warning; auto-fill `NEW`. | Dangling & orphan both errors; `history` >= 1. |
 
-## 5. Evidence Levels (`L1`–`L5`) & Source Hygiene
+## 5. Evidence Levels (`L1`-`L5`) & Source Hygiene
 
 Never inflate `evidence_level` beyond what backs the core conclusion. Missing named sites does **not** block `active` (`proof` is optional): `L1` docs and `L3` workflows qualify directly; `L4` concrete playbooks qualify for private `active` (tag unverified lifts `[Unverified]`); keep pure `L5` deduction in private `draft` until reinforced to `L3`.
 
@@ -124,32 +114,47 @@ Never inflate `evidence_level` beyond what backs the core conclusion. Missing na
 
 Source hygiene: unique `ref` (`R1`, `R2`); valid `http(s)` `url` or `null` + `locator`; top-level `origin`; `published_at` (`YYYY-MM-DD`, `YYYY-MM`, or `null` + `date_note`); `verified_at` (`YYYY-MM-DD`); optional verbatim `excerpt` (<= 400 chars) in original language; optional 1-line `note` for skepticism/caveats.
 
-## 6. Editorial v2 Writing Standards & Minimal Valid `content` JSON
+## 6. Editorial v3 Writing Standards & Minimal Valid `content` JSON
 
 Write as a sharp, candid founder briefing a peer — never a compliance report or AI template filled with repetitive subheadings:
 
-1. **`thesis`** (1–2 candid sentences): state both **why the lever works** and **the real catch**, with zero slogan fluff.
-2. **`at_a_glance`** (4 ultra-short scannable cells, ~3–8 words each): `cost`, `time_to_signal`, `best_for`, `skip_if`. Founders use this in 10 seconds to decide whether to keep reading.
-3. **`why_it_works`** (1–3 flowing paragraphs): explain the causal mechanism in natural prose, not fragmented bullets. For `entry_kind` `claim_check`, pair with `claim_verdict` (`statement`, `verdict`, `reasoning`).
-4. **`proof`** (optional real-world evidence rows): `{ subject, outcome: "positive" | "mixed" | "cautionary", metric?, takeaway, host?, verified_at?, data_sources? }`. Include counter-examples or crashes when known so readers see both upside and failure modes.
-5. **`watch_outs`** (2–4 de-duplicated `{ title, detail }` traps): rendered **before** execution steps to save founders time. Merge cost surprises, hidden tailwinds, attribution bias, and pragmatic enforcement friction here without repeating yourself.
-6. **`first_test`** (3 crisp single strings, never arrays): `experiment` (cheapest honest test), `pass_signal`, and mandatory `kill_criteria` (time cap, spend cap, or metric floor).
-7. **`how_to`**: optional 1-line `prerequisites`, ordered `steps` (`{ title, detail }` — wrap raw HTML/code snippets in inline backticks, e.g. `` `<div data-widget></div>` ``), **concrete tear-out `examples`** (`{ kind: "compare", label, bad, good, why? }` or `{ kind: "snippet", label, text, style?: "prose" | "code" }` — include at least one whenever copy, outreach, code, or page structure matters!), and optional collapsible `checks` (`{ what, verify }`).
-8. **Provenance & lifecycle**: slimmed `sources[]`, optional `my_runs[]` (`{ date, project?, outcome, summary }`) for private first-party tests, `conflicts[]`, `superseded`, `related[]`, `history[]`, `notes`.
+1. **`thesis`** (1-2 candid sentences): state both **why the lever works** and **the real catch**, with zero slogan fluff.
+2. **`conditions` + `at_a_glance`**: pair the 4 structured `conditions` with crisp `at_a_glance.best_for` and `at_a_glance.skip_if` (short scannable phrases, ~5-14 words each), plus optional `cost_note` and `time_note` when nuance helps.
+3. **`why_it_works`** (1-3 flowing paragraphs): explain the causal mechanism in natural prose, not fragmented bullets. For `entry_kind` `claim_check`, pair with `claim_verdict` (`statement`, `verdict`, `reasoning`).
+4. **Optional visual blocks (schema-constrained, never forced)**:
+   - `flow` (2-6 steps, 3-5 recommended, `{ label, sub? }`): use ONLY when the tactic has a genuine multi-stage pipeline, funnel, or loop (e.g. `Query -> Free tool -> Computed result -> Contextual CTA`). Skip for single-step rules or copy edits.
+   - `comparison_table` (`{ caption?, columns (2-4), rows (2-6) [{ cells, bar? (0-100) }] }`): use ONLY when real benchmarks, tier comparisons, or structured option trade-offs exist in sources. Never invent synthetic scores or pad columns.
+5. **`proof`** (optional real-world evidence rows): `{ subject, outcome: "positive" | "mixed" | "cautionary", metric?, takeaway, host?, verified_at?, data_sources? }`. Include counter-examples or crashes when known so readers see both upside and failure modes.
+6. **`watch_outs`** (2-4 de-duplicated `{ title, detail }` traps): rendered **before** execution steps to save founders time. Merge cost surprises, hidden tailwinds, attribution bias, and pragmatic enforcement friction here without repeating yourself.
+7. **`first_test`** (optional; 3 crisp single strings when included): `experiment` (cheapest honest test), optional `pass_signal`, and mandatory `kill_criteria` (time cap, spend cap, or metric floor). Include for testable growth/product experiments; **omit** for compliance guardrails, architecture decisions, or foundational engineering habits where an A/B experiment does not fit.
+8. **`how_to`**: optional 1-line `prerequisites`, ordered `steps` (`{ title, detail }` — wrap raw HTML/code snippets in inline backticks, e.g. `` `<div data-widget></div>` ``), **concrete tear-out `examples`** (`{ kind: "compare", label, bad, good, why? }` or `{ kind: "snippet", label, text, style?: "prose" | "code" }` — include at least one whenever copy, outreach, code, or page structure matters!), and optional collapsible `checks` (`{ what, verify }`).
+9. **Provenance & lifecycle**: slimmed `sources[]`, optional `my_runs[]` (`{ date, project?, outcome, summary }`) for private first-party tests, `conflicts[]`, `superseded`, `related[]`, `history[]`, `notes`.
 
 ```json
 {
   "entry_kind": "tactic", "knowledge_status": "active", "evidence_level": "L4",
-  "primary_phase": "acquisition", "secondary_phases": [], "categories": ["programmatic_seo"],
+  "tags": ["free_tools", "programmatic_seo"],
+  "conditions": {
+    "budget": "zero_budget",
+    "cadence": "one_off",
+    "team_size": "solo",
+    "time_to_results": "mid_term"
+  },
   "thesis": "Ship unauthenticated single-purpose micro-tools targeting exact search queries so visitors experience value before signup; thin clones without real presets fail to rank.",
   "at_a_glance": {
-    "cost": "1-3 days build, $0 infra",
-    "time_to_signal": "2-4 weeks",
-    "best_for": "Browser-local utilities with clear long-tail queries",
-    "skip_if": "Every route requires manual copywriting or heavy server compute"
+    "best_for": "Browser-local utilities with clear long-tail search queries",
+    "skip_if": "Every route requires manual copywriting or heavy server compute",
+    "cost_note": "1-3 days build, $0 marginal infra",
+    "time_note": "2-4 weeks for initial search impressions"
   },
   "why_it_works": [
     "Searchers typing exact utility queries have immediate task intent and bounce from generic homepages. Putting a working interactive calculator directly on the landing URL turns search traffic into completed first runs without login friction."
+  ],
+  "flow": [
+    { "label": "Exact-intent query", "sub": "Long-tail task search" },
+    { "label": "Zero-auth micro-tool", "sub": "Working defaults above fold" },
+    { "label": "Computed result", "sub": "Immediate completed value" },
+    { "label": "Contextual CTA", "sub": "Next step below output" }
   ],
   "proof": [
     {
@@ -160,6 +165,15 @@ Write as a sharp, candid founder briefing a peer — never a compliance report o
       "takeaway": "Standalone browser calculator pages drove higher reported signup intent than static blog guides [R1] [Unverified]."
     }
   ],
+  "comparison_table": {
+    "caption": "Reported first-run completion by entry format [R1] [Unverified]",
+    "columns": ["Entry format", "Signup friction", "Reported CTA click rate"],
+    "rows": [
+      { "cells": ["Static guide + top banner", "Low", "0.4%"], "bar": 18 },
+      { "cells": ["Gated calculator", "High", "0.9%"], "bar": 41 },
+      { "cells": ["Unauthenticated micro-tool", "None", "2.2%"], "bar": 100 }
+    ]
+  },
   "watch_outs": [
     {
       "title": "Source traffic coincided with launch promotion",

@@ -9,6 +9,13 @@
     "type": "object",
     "properties": {
       "playbook_id": { "$ref": "#/$defs/playbook_id" },
+      "playbook_ids": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 10,
+        "uniqueItems": true,
+        "items": { "$ref": "#/$defs/playbook_id" }
+      },
       "project_id": { "$ref": "#/$defs/project_id" },
       "context_override": { "$ref": "#/$defs/context_override" },
       "include_examples": { "type": "boolean", "default": true },
@@ -19,7 +26,6 @@
         "items": { "type": "string", "minLength": 1, "maxLength": 40 }
       }
     },
-    "required": ["playbook_id"],
     "additionalProperties": false
   },
   "output": {
@@ -27,19 +33,58 @@
     "properties": {
       "source": { "type": "string", "enum": ["hosted", "local"] },
       "playbook": {
-        "type": "object",
-        "properties": {
-          "playbook_id": { "$ref": "#/$defs/playbook_id" },
-          "title": { "type": "string" },
-          "summary": { "type": "string" },
-          "version": { "type": "integer", "minimum": 1 },
-          "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
-          "is_sample": { "type": "boolean" },
-          "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
-          "content": { "$ref": "#/$defs/playbook_content_output" },
-          "body_markdown": { "type": "string" }
-        },
-        "required": ["playbook_id", "title", "summary", "is_sample", "content", "body_markdown"]
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "playbook_id": { "$ref": "#/$defs/playbook_id" },
+              "title": { "type": "string" },
+              "summary": { "type": "string" },
+              "version": { "type": "integer", "minimum": 1 },
+              "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+              "is_sample": { "type": "boolean" },
+              "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
+              "content": { "$ref": "#/$defs/playbook_content_output" },
+              "body_markdown": { "type": "string" }
+            },
+            "required": ["playbook_id", "title", "summary", "is_sample", "content", "body_markdown"]
+          },
+          { "type": "null" }
+        ]
+      },
+      "playbooks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "playbook": {
+              "type": "object",
+              "properties": {
+                "playbook_id": { "$ref": "#/$defs/playbook_id" },
+                "title": { "type": "string" },
+                "summary": { "type": "string" },
+                "version": { "type": "integer", "minimum": 1 },
+                "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+                "is_sample": { "type": "boolean" },
+                "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
+                "content": { "$ref": "#/$defs/playbook_content_output" },
+                "body_markdown": { "type": "string" }
+              },
+              "required": ["playbook_id", "title", "summary", "is_sample", "content", "body_markdown"]
+            },
+            "stats": { "type": ["object", "null"], "additionalProperties": true },
+            "examples": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+            "related_playbooks": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/playbook_related_summary" }
+            }
+          },
+          "required": ["playbook", "examples"]
+        }
+      },
+      "not_found_ids": {
+        "type": "array",
+        "items": { "type": "string" }
       },
       "stats": {
         "type": ["object", "null"],
@@ -76,9 +121,9 @@
         "items": { "$ref": "#/$defs/playbook_related_summary" }
       }
     },
-    "required": ["source", "playbook", "examples"]
+    "required": ["source", "examples"]
   },
-  "errors": ["INVALID_ARGUMENTS", "MEMBERSHIP_REQUIRED", "PLAYBOOK_NOT_FOUND", "PROJECT_NOT_FOUND", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
+  "errors": ["INVALID_ARGUMENTS", "MEMBERSHIP_REQUIRED", "PLAYBOOK_NOT_FOUND", "PLAYBOOK_READ_LIMIT_REACHED", "PROJECT_NOT_FOUND", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
   "notices": [],
   "hints": ["TEARDOWN_THIS_SITE", "CONNECT_ACCOUNT"]
 }

@@ -593,7 +593,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
     mkdirSync(playbooksDir, { recursive: true });
     writeFileSync(
       join(playbooksDir, "seo-tools.md"),
-      "---\ntitle: Free SEO Tools\nsummary: Build focused utility pages.\ngrowth_engine: seo\n---\n\n# Free SEO Tools\n\nShip utilities.\n",
+      "---\ntitle: Free SEO Tools\nsummary: Build focused utility pages.\ntags: [programmatic_seo]\n---\n\n# Free SEO Tools\n\nShip utilities.\n",
       "utf8",
     );
 
@@ -680,14 +680,13 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       const pbList = await (await fetch(`${srv.url}/api/playbooks`)).json();
       assert.equal(pbList.items.length, 1);
       assert.equal(pbList.items[0].slug, "seo-tools");
-      assert.equal(pbList.items[0].primaryPhase, null);
-      assert.deepEqual(pbList.items[0].categories, ["programmatic_seo"]);
+      assert.deepEqual(pbList.items[0].tags.map((t) => t.key), ["programmatic_seo"]);
       assert.ok(pbList.audit && pbList.audit.total_playbooks === 1);
       assert.equal(pbList.audit.draft_count, 1);
 
       const pbDetail = await (await fetch(`${srv.url}/api/playbooks/seo-tools`)).json();
       assert.equal(pbDetail.playbook.title, "Free SEO Tools");
-      assert.ok(pbDetail.content && pbDetail.content.primary_phase === null);
+      assert.ok(pbDetail.content && Array.isArray(pbDetail.content.tags));
       assert.ok(pbDetail.detail && pbDetail.detail.content);
       assert.equal(pbDetail.baseVersion, 1);
       assert.equal(pbDetail.location, "seo-tools.md");
@@ -1155,23 +1154,27 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       const created = await rt.ports.privatePlaybooks.createPrivatePlaybook({
         title: "Structured Pricing Toggle",
         summary: "Test default annual billing toggle on self-serve pricing page.",
-        tags: ["pricing", "annual"],
-        appliesTo: { stages: ["launched"], budget_tiers: ["bootstrapped"] },
+        customTags: ["annual"],
+        appliesTo: { markets: ["US"], languages: ["en"] },
         source: "user_ui",
         nowIso: "2026-12-12T10:00:00.000Z",
         content: {
           entry_kind: "tactic",
           knowledge_status: "active",
           evidence_level: "L3",
-          primary_phase: "activation_revenue",
-          secondary_phases: ["retention_growth"],
-          categories: ["pricing_paywalls"],
+          tags: ["pricing", "billing_models"],
+          conditions: {
+            budget: "zero_budget",
+            cadence: "one_off",
+            team_size: "solo",
+            time_to_results: "short_term",
+          },
           thesis: "Defaulting to annual billing increases prepaid cash flow when paired with a clear refund policy [R1].",
           at_a_glance: {
-            cost: "Half-day frontend change",
-            time_to_signal: "14 days",
             best_for: "Self-serve SaaS with steady checkout volume",
             skip_if: "High-churn seasonal tool without refund clarity",
+            cost_note: "Half-day frontend change",
+            time_note: "14 days",
           },
           why_it_works: ["Defaulting to annual billing increases prepaid cash flow [R1]."],
           proof: [],
@@ -1260,9 +1263,9 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         assert.equal(authedList.status, 200);
         const listJson = JSON.parse(authedList.text);
         assert.equal(listJson.items.length, 1);
-        assert.equal(listJson.items[0].primaryPhase, "activation_revenue");
-        assert.deepEqual(listJson.items[0].secondaryPhases, ["retention_growth"]);
-        assert.deepEqual(listJson.items[0].categories, ["pricing_paywalls"]);
+        assert.deepEqual(listJson.items[0].tags.map((t) => t.key), ["pricing", "billing_models"]);
+        assert.deepEqual(listJson.items[0].customTags, ["annual"]);
+        assert.equal(listJson.items[0].conditions.budget, "zero_budget");
         assert.equal(listJson.items[0].evidenceLevel, "L3");
         assert.equal(listJson.items[0].stepsCount, 1);
         assert.equal(listJson.items[0].checksCount, 1);
@@ -1284,7 +1287,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         assert.equal(authedExport.status, 200);
         assert.match(String(authedExport.headers["content-type"] ?? ""), /yaml/i);
         assert.ok(authedExport.text.includes("Structured Pricing Toggle"));
-        assert.ok(authedExport.text.includes("pricing_paywalls"));
+        assert.ok(authedExport.text.includes("billing_models"));
       } finally {
         await srv.close();
       }

@@ -8,26 +8,64 @@
   "input": {
     "type": "object",
     "properties": {
+      "mode": { "type": "string", "enum": ["catalog", "list", "summary"], "default": "list" },
+      "tag": { "type": "string", "minLength": 1, "maxLength": 64 },
       "query": { "type": "string", "minLength": 1, "maxLength": 400 },
       "project_id": { "$ref": "#/$defs/project_id" },
       "context_override": { "$ref": "#/$defs/context_override" },
-      "phase": { "$ref": "#/$defs/playbook_phase" },
-      "category": { "type": "string", "minLength": 1, "maxLength": 80 },
-      "growth_engine": { "type": "string", "minLength": 1, "maxLength": 80 },
-      "stage": { "$ref": "#/$defs/project_stage" },
-      "budget_tier": { "$ref": "#/$defs/budget_tier" },
+      "tags": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 10,
+        "uniqueItems": true,
+        "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+      },
+      "group": { "$ref": "#/$defs/playbook_tag_group" },
+      "budget": { "$ref": "#/$defs/playbook_budget_condition" },
+      "cadence": { "$ref": "#/$defs/playbook_cadence_condition" },
+      "team_size": { "$ref": "#/$defs/playbook_team_size_condition" },
+      "time_to_results": { "$ref": "#/$defs/playbook_time_to_results_condition" },
+      "site_only": { "type": "boolean", "default": false },
+      "sort": { "type": "string", "enum": ["updated", "sites"], "default": "updated" },
       "include_private": { "type": "boolean", "default": false },
       "include_superseded": { "type": "boolean", "default": false },
-      "limit": { "type": "integer", "minimum": 1, "maximum": 12, "default": 8 }
+      "page": { "type": "integer", "minimum": 1, "default": 1 },
+      "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }
     },
     "additionalProperties": false
   },
   "output": {
     "type": "object",
     "properties": {
+      "mode": { "type": "string", "enum": ["catalog", "list", "summary"] },
       "as_of_month": { "anyOf": [{ "$ref": "#/$defs/month" }, { "type": "null" }] },
       "source": { "type": "string", "enum": ["hosted", "local"] },
       "catalog_size": { "type": "integer", "minimum": 0 },
+      "total": { "type": "integer", "minimum": 0 },
+      "page": { "type": "integer", "minimum": 1 },
+      "limit": { "type": "integer", "minimum": 1 },
+      "has_more": { "type": "boolean" },
+      "catalog": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "groups": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/playbook_catalog_group" }
+              }
+            },
+            "required": ["groups"]
+          },
+          { "type": "null" }
+        ]
+      },
+      "summary_page": {
+        "anyOf": [
+          { "$ref": "#/$defs/playbook_tag_summary_page" },
+          { "type": "null" }
+        ]
+      },
       "playbooks": {
         "type": "array",
         "items": {
@@ -39,14 +77,13 @@
             "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
             "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
             "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
-            "primary_phase": { "$ref": "#/$defs/nullable_playbook_phase" },
-            "secondary_phases": { "type": "array", "items": { "$ref": "#/$defs/playbook_phase" } },
-            "categories": { "type": "array", "items": { "$ref": "#/$defs/playbook_category" } },
+            "tags": { "type": "array", "items": { "type": "string" } },
+            "conditions": { "$ref": "#/$defs/playbook_conditions" },
+            "best_for": { "type": ["string", "null"] },
+            "skip_if": { "type": ["string", "null"] },
             "is_sample": { "type": "boolean" },
-            "growth_engine": { "type": ["string", "null"] },
-            "stages": { "type": "array", "items": { "$ref": "#/$defs/project_stage" } },
-            "budget_tiers": { "type": "array", "items": { "$ref": "#/$defs/budget_tier" } },
             "fit_reason": { "type": ["string", "null"] },
+            "rising_sites_count": { "type": "integer", "minimum": 0 },
             "stats_period": { "anyOf": [{ "$ref": "#/$defs/month" }, { "type": "null" }] },
             "adopted_count": { "type": ["integer", "null"], "minimum": 0 },
             "source_urls": { "type": "array", "items": { "type": "string" } },
@@ -54,6 +91,7 @@
             "steps_count": { "type": "integer", "minimum": 0 },
             "checks_count": { "type": "integer", "minimum": 0 },
             "examples_count": { "type": "integer", "minimum": 0 },
+            "updated_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
             "requires_membership": { "type": "boolean" }
           },
           "required": [
@@ -63,10 +101,10 @@
             "entry_kind",
             "knowledge_status",
             "evidence_level",
-            "primary_phase",
-            "secondary_phases",
-            "categories",
+            "tags",
+            "conditions",
             "is_sample",
+            "rising_sites_count",
             "requires_membership"
           ]
         }
@@ -77,7 +115,7 @@
       },
       "local_guidance": { "type": ["string", "null"] }
     },
-    "required": ["source", "playbooks"]
+    "required": ["mode", "source", "playbooks"]
   },
   "errors": ["INVALID_ARGUMENTS", "PROJECT_NOT_FOUND", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
   "notices": ["PARTIAL_FAILURE"],

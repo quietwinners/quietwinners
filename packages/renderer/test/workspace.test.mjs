@@ -651,17 +651,15 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
         headerActionsSlot: createElement("button", { type: "button", "data-drawer-act": "1" }, "Copy"),
         playbook: {
           ...samplePlaybook,
-          primaryPhase: "acquisition",
-          categories: ["seo_content"],
+          tags: [{ key: "programmatic_seo", label: "Programmatic SEO" }],
           evidenceLevel: "L2",
         },
         detail: {
           content: {
-            entry_kind: "playbook",
+            entry_kind: "tactic",
             knowledge_status: "active",
             evidence_level: "L2",
-            primary_phase: "acquisition",
-            categories: ["seo_content"],
+            tags: ["programmatic_seo"],
             thesis: "Focused utility routes convert high-intent search visitors [R1].",
             why_it_works: ["Single-purpose pages capture exact query intent [R1]."],
             sources: [
@@ -702,17 +700,15 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
         backHref: "/playbooks",
         playbook: {
           ...samplePlaybook,
-          primaryPhase: "acquisition",
-          categories: ["seo_content"],
+          tags: [{ key: "programmatic_seo", label: "Programmatic SEO" }],
           evidenceLevel: "L2",
         },
         detail: {
           content: {
-            entry_kind: "playbook",
+            entry_kind: "tactic",
             knowledge_status: "active",
             evidence_level: "L2",
-            primary_phase: "acquisition",
-            categories: ["seo_content"],
+            tags: ["programmatic_seo"],
             thesis: "Focused utility routes convert high-intent search visitors [R1].",
             why_it_works: ["Eleventh cohort study confirms retention lift [R11]."],
             sources: Array.from({ length: 11 }, (_, idx) => ({
@@ -1518,23 +1514,24 @@ test("Minor polish regressions: safeFaviconSrc SVG rejection, SiteLiveCardGrid d
   assert.match(between, /<\/div>\s*<div class="$/, "promo toggle must appear after listbox closing tag");
 });
 
-test("PlaybookCardView handles malformed hand-edited v2 fields, unknown enums, and bodyMarkdown fallback without crashing", () => {
+test("PlaybookCardView handles malformed hand-edited v3 fields, unknown enums, and bodyMarkdown fallback without crashing", () => {
   const malformedContent = {
     entry_kind: "future_kind",
     knowledge_status: "superseded",
     evidence_level: "L9",
-    primary_phase: "future_phase",
-    secondary_phases: ["retention_growth", { bad: true }],
-    categories: ["future_category"],
+    tags: ["future_tag", { bad: true }],
+    conditions: { budget: "future_budget", cadence: 42 },
     thesis: "Valid thesis [R1]",
     at_a_glance: {
-      cost: "$0",
-      time_to_signal: 14,
       best_for: { bad: 1 },
       skip_if: null,
+      cost_note: "$0",
+      time_note: 14,
     },
     why_it_works: ["Valid line [R1]", 12345, { invalid: true }],
+    flow: [{ label: { bad: 1 } }, "bad"],
     proof: [{ subject: "example.com", host: "example.com", outcome: "unknown", takeaway: { bad: 1 } }],
+    comparison_table: { columns: ["A"], rows: "not-array" },
     watch_outs: [{ title: { bad: 1 }, detail: 99 }, "not-an-object"],
     first_test: {
       experiment: "Test",
@@ -1581,9 +1578,9 @@ test("PlaybookCardView handles malformed hand-edited v2 fields, unknown enums, a
     ),
   );
   assert.match(malformedHtml, /Malformed Hand-Edited Card/);
-  assert.match(malformedHtml, /Future Phase/);
-  assert.equal(malformedHtml.includes("workspace.playbooks.phase.future_phase"), false);
-  assert.equal(malformedHtml.includes("workspace.playbooks.category.future_category"), false);
+  assert.match(malformedHtml, /Future Tag/);
+  assert.match(malformedHtml, /Future Budget/);
+  assert.equal(malformedHtml.includes("workspace.playbooks.condition.budget.future_budget"), false);
 
   const fallbackHtml = renderToString(
     createElement(

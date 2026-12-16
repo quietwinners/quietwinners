@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.6.0');
-  assert.equal(contract.registry_version, '2.6.0');
+  assert.equal(contract.interface_version, '2.7.0');
+  assert.equal(contract.registry_version, '2.7.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.6.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
+test('contract 2.7.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.6.0');
-  assert.equal(contract.registry_version, '2.6.0');
+  assert.equal(contract.interface_version, '2.7.0');
+  assert.equal(contract.registry_version, '2.7.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -382,16 +382,19 @@ test('contract 2.6.0 defines 28 tools, operator graph & monitoring, focus-only t
     'confirm_teardown_plan',
   );
 
-  // 1. get_my_playbooks
+  // 1. get_my_playbooks (v3: tags, custom_tags, 4 conditions)
   assert.equal(byName.get_my_playbooks.definition.annotations.readOnlyHint, true);
   assert.equal(byName.get_my_playbooks.contract.spends_credits, false);
   for (const param of [
     'mode',
     'private_playbook_id',
     'query',
-    'phase',
-    'category',
     'tags',
+    'custom_tags',
+    'budget',
+    'cadence',
+    'team_size',
+    'time_to_results',
     'include_archived',
     'include_superseded',
     'include_revisions',
@@ -402,17 +405,19 @@ test('contract 2.6.0 defines 28 tools, operator graph & monitoring, focus-only t
   ]) {
     assert.ok(param in tools.get_my_playbooks.inputSchema.properties, `get_my_playbooks missing input ${param}`);
   }
-  assert.deepEqual(tools.get_my_playbooks.inputSchema.properties.phase.enum, [
-    'idea_validation',
-    'product_design',
-    'build_ship',
-    'acquisition',
-    'activation_revenue',
-    'retention_growth',
+  assert.equal('phase' in tools.get_my_playbooks.inputSchema.properties, false);
+  assert.equal('category' in tools.get_my_playbooks.inputSchema.properties, false);
+  assert.deepEqual(tools.get_my_playbooks.inputSchema.properties.budget.enum, [
+    'zero_budget',
+    'low_budget',
+    'high_budget',
   ]);
-  assert.equal(tools.get_my_playbooks.inputSchema.properties.category.enum.length, 18);
-  assert.ok(tools.get_my_playbooks.inputSchema.properties.category.enum.includes('ops_compliance'));
-  assert.ok(tools.get_my_playbooks.inputSchema.properties.category.enum.includes('analytics_experiments'));
+  assert.deepEqual(tools.get_my_playbooks.inputSchema.properties.cadence.enum, [
+    'one_off',
+    'monthly',
+    'weekly',
+    'daily',
+  ]);
   assert.ok('playbook' in tools.get_my_playbooks.outputSchema.properties);
   assert.ok('playbooks' in tools.get_my_playbooks.outputSchema.properties);
   assert.ok('audit' in tools.get_my_playbooks.outputSchema.properties);
@@ -422,7 +427,7 @@ test('contract 2.6.0 defines 28 tools, operator graph & monitoring, focus-only t
     ['integer', 'null'],
   );
 
-  // 2. save_my_playbook
+  // 2. save_my_playbook (v3: custom_tags, content.tags, conditions, flow, comparison_table, optional first_test)
   assert.equal(byName.save_my_playbook.definition.annotations.readOnlyHint, false);
   assert.equal(byName.save_my_playbook.definition.annotations.destructiveHint, false);
   assert.equal(byName.save_my_playbook.contract.spends_credits, false);
@@ -434,7 +439,7 @@ test('contract 2.6.0 defines 28 tools, operator graph & monitoring, focus-only t
     'storage',
     'base_version',
     'title',
-    'tags',
+    'custom_tags',
     'summary',
     'applies_to',
     'content',
@@ -454,29 +459,43 @@ test('contract 2.6.0 defines 28 tools, operator graph & monitoring, focus-only t
     'knowledge_status',
     'evidence_level',
   ]);
-  assert.deepEqual(
-    tools.save_my_playbook.inputSchema.properties.content.properties.primary_phase.type,
-    ['string', 'null'],
-  );
-  // 2.0.0 typed editorial sub-schemas on content and patch
   const contentProps = tools.save_my_playbook.inputSchema.properties.content.properties;
+  assert.equal('primary_phase' in contentProps, false);
+  assert.equal('secondary_phases' in contentProps, false);
+  assert.equal('categories' in contentProps, false);
+  assert.equal(contentProps.tags.type, 'array');
+  assert.equal(contentProps.tags.maxItems, 3);
+  assert.deepEqual(contentProps.conditions.properties.budget.enum, [
+    'zero_budget',
+    'low_budget',
+    'high_budget',
+    null,
+  ]);
+  assert.equal(contentProps.flow.type, 'array');
+  assert.equal(contentProps.comparison_table.properties.columns.type, 'array');
   assert.equal(contentProps.how_to.additionalProperties, false);
   assert.equal(contentProps.how_to.properties.steps.items.properties.title.type, 'string');
   assert.equal(contentProps.how_to.properties.checks.items.properties.verify.type, 'string');
   assert.equal(contentProps.watch_outs.items.properties.title.type, 'string');
   assert.equal(contentProps.first_test.properties.kill_criteria.type, 'string');
   assert.equal(contentProps.at_a_glance.properties.skip_if.type, 'string');
+  assert.equal('cost_note' in contentProps.at_a_glance.properties, true);
+  assert.equal('time_note' in contentProps.at_a_glance.properties, true);
   assert.ok(contentProps.sources.items.properties.origin.enum.includes('official_doc'));
   assert.ok(contentProps.proof.items.properties.outcome.enum.includes('cautionary'));
   const patchProps = tools.save_my_playbook.inputSchema.properties.patch.properties;
   assert.equal(patchProps.append_proof.items.properties.outcome.type, 'string');
   assert.deepEqual(patchProps.set_claim_verdict.type, ['object', 'null']);
-  // 2.0.0 block-level set_* replacement keys (never allowing sources/history replacement)
+  // 2.7.0 block-level set_* replacement keys (never allowing sources/history replacement)
   for (const key of [
+    'set_tags',
+    'set_conditions',
     'set_thesis',
     'set_at_a_glance',
     'set_why_it_works',
+    'set_flow',
     'set_proof',
+    'set_comparison_table',
     'set_watch_outs',
     'set_first_test',
     'set_prerequisites',
@@ -505,7 +524,7 @@ test('contract 2.6.0 defines 28 tools, operator graph & monitoring, focus-only t
     tools.lookup_site_traffic.outputSchema.properties.next.items.properties.hint.enum.includes('LOOKUP_REDIRECT_TARGET'),
   );
 
-  // 3. search_playbooks, search_leaderboard & get_playbook extensions
+  // 3. search_playbooks (v3 progressive 3-step), search_leaderboard & get_playbook (single + batch)
   assert.equal(tools.search_playbooks.outputSchema.properties.catalog_size.type, 'integer');
   assert.deepEqual(tools.search_leaderboard.outputSchema.properties.site_status.enum, [
     'found',
@@ -515,20 +534,38 @@ test('contract 2.6.0 defines 28 tools, operator graph & monitoring, focus-only t
   ]);
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.type, 'boolean');
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.default, false);
-  assert.ok('phase' in tools.search_playbooks.inputSchema.properties);
-  assert.ok(!('goal' in tools.search_playbooks.inputSchema.properties));
-  assert.ok('category' in tools.search_playbooks.inputSchema.properties);
-  assert.ok('include_superseded' in tools.search_playbooks.inputSchema.properties);
+  assert.deepEqual(tools.search_playbooks.inputSchema.properties.mode.enum, ['catalog', 'list', 'summary']);
+  assert.deepEqual(tools.search_playbooks.inputSchema.properties.group.enum, [
+    'research',
+    'product',
+    'qa_infra',
+    'acquisition',
+    'conversion',
+    'retention',
+    'analytics',
+    'ops',
+  ]);
+  for (const param of ['tag', 'tags', 'group', 'budget', 'cadence', 'team_size', 'time_to_results', 'site_only', 'sort', 'page', 'limit', 'include_superseded']) {
+    assert.ok(param in tools.search_playbooks.inputSchema.properties, `search_playbooks missing ${param}`);
+  }
+  for (const dropped of ['phase', 'category', 'goal', 'growth_engine']) {
+    assert.equal(dropped in tools.search_playbooks.inputSchema.properties, false, `search_playbooks should drop ${dropped}`);
+  }
   assert.match(tools.search_playbooks.description, /metadata only/i);
   assert.match(tools.search_playbooks.description, /never sends private playbook body content to external models/i);
   const privateHitSchema = tools.search_playbooks.outputSchema.properties.private_playbooks.items;
   assert.equal(privateHitSchema.additionalProperties, false);
   assert.ok(!('body_markdown' in privateHitSchema.properties), 'search_playbooks private hits must not expose body_markdown');
   assert.ok(!('content' in privateHitSchema.properties), 'search_playbooks private hits must not expose content');
+  assert.ok('playbook_id' in tools.get_playbook.inputSchema.properties);
+  assert.ok('playbook_ids' in tools.get_playbook.inputSchema.properties);
   assert.ok('fields' in tools.get_playbook.inputSchema.properties);
   assert.ok('include_related' in tools.get_playbook.inputSchema.properties);
-  assert.ok('is_sample' in tools.get_playbook.outputSchema.properties.playbook.properties);
-  assert.ok('content' in tools.get_playbook.outputSchema.properties.playbook.properties);
+  assert.ok('playbooks' in tools.get_playbook.outputSchema.properties);
+  assert.ok(byName.get_playbook.contract.errors.includes('PLAYBOOK_READ_LIMIT_REACHED'));
+  const readLimitErr = contract.errors.find((e) => e.code === 'PLAYBOOK_READ_LIMIT_REACHED');
+  assert.ok(readLimitErr, 'contract.errors must define PLAYBOOK_READ_LIMIT_REACHED');
+  assert.deepEqual(Object.keys(readLimitErr.data?.properties ?? {}), ['resets_at']);
 
   // 4. update_watchlist PARTIAL_ITEMS_STOPPED notice and item-level on_last_unlink wording
   assert.ok(byName.update_watchlist.contract.notices.includes('PARTIAL_ITEMS_STOPPED'));
@@ -541,6 +578,7 @@ test('contract 2.6.0 defines 28 tools, operator graph & monitoring, focus-only t
   // 5. Playbook error, notice, and hint codes
   const errorCodes = new Set(contract.errors.map((e) => e.code));
   for (const code of [
+    'PLAYBOOK_READ_LIMIT_REACHED',
     'PRIVATE_PLAYBOOK_NOT_FOUND',
     'PRIVATE_PLAYBOOK_VERSION_CONFLICT',
     'PRIVATE_PLAYBOOK_LIMIT_REACHED',

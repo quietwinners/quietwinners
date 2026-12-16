@@ -26,23 +26,21 @@ import {
   matchesPrivatePlaybookMetadata,
   MAX_PRIVATE_PLAYBOOK_BODY_BYTES,
   MAX_PRIVATE_PLAYBOOK_REVISIONS,
-  MAX_PRIVATE_PLAYBOOK_TAGS,
-  normalizePlaybookCategory,
-  normalizePlaybookPhase,
-  normalizePrivatePlaybookTags,
+  MAX_PRIVATE_PLAYBOOK_CUSTOM_TAGS,
+  normalizePlaybookBudgetCondition,
+  normalizePlaybookCadenceCondition,
+  normalizePlaybookTagId,
+  normalizePlaybookTeamSizeCondition,
+  normalizePlaybookTimeToResultsCondition,
+  normalizePrivateCustomTags,
   parsePlaybookYamlWithError,
   renderPlaybookMarkdown,
-  resolvePlaybookBudgetTier,
-  resolvePlaybookChannel,
-  resolvePlaybookSiteType,
-  resolvePlaybookStage,
   serializePlaybookYaml,
   serializeYamlObject,
   slugifyPrivatePlaybookTitle,
   splitYamlKeyValue,
   utf8ByteLength,
   validatePlaybookContent,
-  type BudgetTier,
   type CreatePrivatePlaybookInput,
   type EvolvePrivatePlaybookInput,
   type LocalPlaybookDetail,
@@ -51,14 +49,19 @@ import {
   type PlaybookAppliesTo,
   type PlaybookAuditIssue,
   type PlaybookAuditReport,
-  type PlaybookCategory,
+  type PlaybookBudgetCondition,
+  type PlaybookCadenceCondition,
+  type PlaybookComparisonTable,
+  type PlaybookComparisonTableRow,
+  type PlaybookConditions,
   type PlaybookContent,
-  type PlaybookPhase,
+  type PlaybookFlowStep,
   type PlaybookQualityReport,
+  type PlaybookTeamSizeCondition,
+  type PlaybookTimeToResultsCondition,
   type PlaybookValidationIssue,
   type PrivatePlaybookSource,
   type PrivatePlaybookStorePort,
-  type ProjectStage,
   type SavePrivatePlaybookResult,
   type StoredPrivatePlaybookDetail,
   type StoredPrivatePlaybookRevision,
@@ -68,8 +71,6 @@ import {
 } from "@quietwinners/core";
 
 const ALLOWED_EXTENSIONS = new Set([".yaml", ".yml", ".md"]);
-const VALID_STAGES = new Set<ProjectStage>(["exploring", "pre_launch", "launched", "scaling"]);
-const VALID_BUDGETS = new Set<BudgetTier>(["bootstrapped", "low", "medium", "high"]);
 const VALID_SOURCES = new Set<PrivatePlaybookSource>([
   "user_ui",
   "ai_via_mcp",
@@ -88,7 +89,7 @@ const KNOWN_TOP_LEVEL_KEYS = new Set([
   "private_playbook_id",
   "title",
   "summary",
-  "tags",
+  "custom_tags",
   "base_version",
   "archived",
   "import_key",
@@ -101,13 +102,14 @@ const KNOWN_CONTENT_KEYS = new Set([
   "entry_kind",
   "knowledge_status",
   "evidence_level",
-  "primary_phase",
-  "secondary_phases",
-  "categories",
+  "tags",
+  "conditions",
   "thesis",
   "at_a_glance",
   "why_it_works",
+  "flow",
   "proof",
+  "comparison_table",
   "watch_outs",
   "first_test",
   "how_to",
@@ -121,15 +123,12 @@ const KNOWN_CONTENT_KEYS = new Set([
   "notes",
 ]);
 
-const KNOWN_APPLIES_TO_KEYS = new Set([
-  "site_types",
-  "stages",
-  "budget_tiers",
-  "markets",
-  "languages",
-  "channels",
-]);
-const KNOWN_AT_A_GLANCE_KEYS = new Set(["cost", "time_to_signal", "best_for", "skip_if"]);
+const KNOWN_APPLIES_TO_KEYS = new Set(["markets", "languages"]);
+const KNOWN_CONDITIONS_KEYS = new Set(["budget", "cadence", "team_size", "time_to_results"]);
+const KNOWN_AT_A_GLANCE_KEYS = new Set(["best_for", "skip_if", "cost_note", "time_note"]);
+const KNOWN_FLOW_STEP_KEYS = new Set(["label", "sub"]);
+const KNOWN_COMPARISON_TABLE_KEYS = new Set(["caption", "columns", "rows"]);
+const KNOWN_COMPARISON_ROW_KEYS = new Set(["cells", "bar"]);
 const KNOWN_PROOF_KEYS = new Set([
   "subject",
   "outcome",
@@ -865,42 +864,6 @@ function coerceAppliesTo(
   }
   const out: PlaybookAppliesTo = {};
 
-  const collectVocab = <T extends string>(
-    field: string,
-    resolver: (s: string) => { ok: true; value: T } | { ok: false; raw: string; allowed: readonly string[] },
-    allowedFilter?: (v: T) => boolean,
-  ): T[] => {
-    const rawVal = src[field];
-    if (rawVal === undefined || rawVal === null) return [];
-    const items = checkIssues
-      ? strictStrList(src, field, `applies_to.${field}`, coercionIssues)
-      : strList(src, field);
-    const result: T[] = [];
-    items.forEach((s, idx) => {
-      const r = resolver(s);
-      if (r.ok && (!allowedFilter || allowedFilter(r.value))) {
-        if (!result.includes(r.value)) result.push(r.value);
-      } else if (checkIssues) {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_VOCABULARY_TERM",
-          path: `applies_to.${field}[${idx}]`,
-          message: `Unknown term "${s}" in applies_to.${field}.`,
-        });
-      }
-    });
-    return result;
-  };
-
-  const siteTypes = collectVocab("site_types", resolvePlaybookSiteType);
-  if (siteTypes.length) out.site_types = siteTypes;
-
-  const stages = collectVocab("stages", resolvePlaybookStage, (v) => VALID_STAGES.has(v));
-  if (stages.length) out.stages = stages;
-
-  const budgetTiers = collectVocab("budget_tiers", resolvePlaybookBudgetTier, (v) => VALID_BUDGETS.has(v));
-  if (budgetTiers.length) out.budget_tiers = budgetTiers;
-
   const markets = checkIssues
     ? strictStrList(src, "markets", "applies_to.markets", coercionIssues)
     : strList(src, "markets");
@@ -910,9 +873,6 @@ function coerceAppliesTo(
     ? strictStrList(src, "languages", "applies_to.languages", coercionIssues)
     : strList(src, "languages");
   if (languages.length) out.languages = languages;
-
-  const channels = collectVocab("channels", resolvePlaybookChannel);
-  if (channels.length) out.channels = channels;
 
   return { appliesTo: out, coercionIssues };
 }
@@ -978,152 +938,102 @@ function coerceStructuredContent(
 
   const requiresClassification = knowledgeStatus === "active" || knowledgeStatus === "contested";
 
-  let primaryPhase: PlaybookPhase | null = null;
-  if (
-    rawContent.primary_phase === undefined ||
-    rawContent.primary_phase === null ||
-    (typeof rawContent.primary_phase === "string" && !rawContent.primary_phase.trim())
-  ) {
-    if (requiresClassification) {
-      coercionIssues.push({
-        severity: "error",
-        code: "REQUIRED_FIELD",
-        path: "content.primary_phase",
-        message: "content.primary_phase is required for active and contested playbooks.",
-      });
-    }
-  } else if (typeof rawContent.primary_phase !== "string") {
+  const tags: string[] = [];
+  if (rawContent.tags !== undefined && rawContent.tags !== null && !Array.isArray(rawContent.tags)) {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_TYPE",
-      path: "content.primary_phase",
-      message: "content.primary_phase must be a lifecycle phase string or null.",
+      path: "content.tags",
+      message: "content.tags must be an array of 1 to 3 tag slugs.",
     });
-  } else {
-    const resolvedPrimary = normalizePlaybookPhase(rawContent.primary_phase);
-    if (!resolvedPrimary) {
-      coercionIssues.push({
-        severity: "error",
-        code: "INVALID_VOCABULARY_TERM",
-        path: "content.primary_phase",
-        message: `Invalid primary_phase "${String(rawContent.primary_phase)}".`,
-      });
-    } else {
-      primaryPhase = resolvedPrimary;
-    }
-  }
-
-  const secondaryPhases: PlaybookPhase[] = [];
-  if (
-    rawContent.secondary_phases !== undefined &&
-    rawContent.secondary_phases !== null &&
-    !Array.isArray(rawContent.secondary_phases)
-  ) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.secondary_phases",
-      message: "content.secondary_phases must be an array of lifecycle phases.",
-    });
-  } else if (Array.isArray(rawContent.secondary_phases)) {
-    rawContent.secondary_phases.forEach((item, idx) => {
+  } else if (Array.isArray(rawContent.tags)) {
+    rawContent.tags.forEach((item, idx) => {
       if (typeof item !== "string") {
         coercionIssues.push({
           severity: "error",
           code: "INVALID_TYPE",
-          path: `content.secondary_phases[${idx}]`,
-          message: "Secondary phase must be a string.",
+          path: `content.tags[${idx}]`,
+          message: "Tag must be a string.",
         });
         return;
       }
-      const norm = normalizePlaybookPhase(item);
+      const norm = normalizePlaybookTagId(item);
       if (!norm) {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_VOCABULARY_TERM",
-          path: `content.secondary_phases[${idx}]`,
-          message: `Unknown secondary_phase "${item}".`,
-        });
-        return;
-      }
-      if (primaryPhase !== null && norm === primaryPhase) {
         coercionIssues.push({
           severity: "error",
           code: "INVALID_VALUE",
-          path: `content.secondary_phases[${idx}]`,
-          message: `secondary_phases must not repeat primary_phase "${primaryPhase}".`,
+          path: `content.tags[${idx}]`,
+          message: `Invalid tag slug "${item}".`,
         });
         return;
       }
-      if (!secondaryPhases.includes(norm)) {
-        if (secondaryPhases.length >= 1) {
+      if (!tags.includes(norm)) {
+        if (tags.length >= 3) {
           coercionIssues.push({
             severity: "error",
             code: "INVALID_VALUE",
-            path: `content.secondary_phases[${idx}]`,
-            message: "At most 1 secondary_phase is allowed.",
+            path: `content.tags[${idx}]`,
+            message: "At most 3 tags are allowed.",
           });
           return;
         }
-        secondaryPhases.push(norm);
+        tags.push(norm);
       }
     });
   }
+  if (tags.length === 0 && requiresClassification) {
+    coercionIssues.push({
+      severity: "error",
+      code: "REQUIRED_FIELD",
+      path: "content.tags",
+      message: "content.tags requires at least 1 valid tag slug for active and contested playbooks.",
+    });
+  }
 
-  const categories: PlaybookCategory[] = [];
-  if (
-    rawContent.categories !== undefined &&
-    rawContent.categories !== null &&
-    !Array.isArray(rawContent.categories)
-  ) {
+  let conditions: PlaybookConditions | undefined;
+  const conditionsRaw = asRecord(rawContent.conditions);
+  if (rawContent.conditions !== undefined && rawContent.conditions !== null && !conditionsRaw) {
     coercionIssues.push({
       severity: "error",
       code: "INVALID_TYPE",
-      path: "content.categories",
-      message: "content.categories must be an array of category identifiers.",
+      path: "content.conditions",
+      message: "content.conditions must be an object.",
     });
-  } else if (Array.isArray(rawContent.categories)) {
-    rawContent.categories.forEach((item, idx) => {
-      if (typeof item !== "string") {
+  } else if (conditionsRaw) {
+    checkUnknownKeys(conditionsRaw, KNOWN_CONDITIONS_KEYS, "content.conditions", coercionIssues);
+    const condOut: PlaybookConditions = {};
+    const coerceCond = <T extends string>(
+      key: keyof PlaybookConditions,
+      normalizer: (raw: string) => T | null,
+    ) => {
+      const val = conditionsRaw[key];
+      if (val === undefined || val === null || (typeof val === "string" && !val.trim())) return;
+      if (typeof val !== "string") {
         coercionIssues.push({
           severity: "error",
           code: "INVALID_TYPE",
-          path: `content.categories[${idx}]`,
-          message: "Category must be a string.",
+          path: `content.conditions.${key}`,
+          message: `content.conditions.${key} must be a string or null.`,
         });
         return;
       }
-      const norm = normalizePlaybookCategory(item);
+      const norm = normalizer(val);
       if (!norm) {
         coercionIssues.push({
           severity: "error",
           code: "INVALID_VOCABULARY_TERM",
-          path: `content.categories[${idx}]`,
-          message: `Unknown category "${item}".`,
+          path: `content.conditions.${key}`,
+          message: `Unknown ${key} "${val}".`,
         });
         return;
       }
-      if (!categories.includes(norm)) {
-        if (categories.length >= 2) {
-          coercionIssues.push({
-            severity: "error",
-            code: "INVALID_VALUE",
-            path: `content.categories[${idx}]`,
-            message: "At most 2 categories are allowed.",
-          });
-          return;
-        }
-        categories.push(norm);
-      }
-    });
-  }
-  if (categories.length === 0 && requiresClassification) {
-    coercionIssues.push({
-      severity: "error",
-      code: "REQUIRED_FIELD",
-      path: "content.categories",
-      message: "content.categories requires at least 1 valid category for active and contested playbooks.",
-    });
+      (condOut as Record<string, string>)[key] = norm;
+    };
+    coerceCond("budget", normalizePlaybookBudgetCondition);
+    coerceCond("cadence", normalizePlaybookCadenceCondition);
+    coerceCond("team_size", normalizePlaybookTeamSizeCondition);
+    coerceCond("time_to_results", normalizePlaybookTimeToResultsCondition);
+    if (Object.keys(condOut).length > 0) conditions = condOut;
   }
 
   const checkOptionalStr = (val: unknown, path: string): string | undefined => {
@@ -1154,15 +1064,52 @@ function coerceStructuredContent(
     });
   } else if (atAGlanceRaw) {
     checkUnknownKeys(atAGlanceRaw, KNOWN_AT_A_GLANCE_KEYS, "content.at_a_glance", coercionIssues);
-    const cost = checkOptionalStr(atAGlanceRaw.cost, "content.at_a_glance.cost") ?? "";
-    const timeToSignal =
-      checkOptionalStr(atAGlanceRaw.time_to_signal, "content.at_a_glance.time_to_signal") ?? "";
     const bestFor = checkOptionalStr(atAGlanceRaw.best_for, "content.at_a_glance.best_for") ?? "";
     const skipIf = checkOptionalStr(atAGlanceRaw.skip_if, "content.at_a_glance.skip_if") ?? "";
-    atAGlance = { cost, time_to_signal: timeToSignal, best_for: bestFor, skip_if: skipIf };
+    const costNote = checkOptionalStr(atAGlanceRaw.cost_note, "content.at_a_glance.cost_note");
+    const timeNote = checkOptionalStr(atAGlanceRaw.time_note, "content.at_a_glance.time_note");
+    atAGlance = {
+      best_for: bestFor,
+      skip_if: skipIf,
+      ...(costNote ? { cost_note: costNote } : {}),
+      ...(timeNote ? { time_note: timeNote } : {}),
+    };
   }
 
   const whyItWorks = strictStrList(rawContent, "why_it_works", "content.why_it_works", coercionIssues);
+
+  let flow: PlaybookFlowStep[] | undefined;
+  if (rawContent.flow !== undefined && rawContent.flow !== null && !Array.isArray(rawContent.flow)) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.flow",
+      message: "content.flow must be an array of { label, sub? } objects.",
+    });
+  } else if (Array.isArray(rawContent.flow) && rawContent.flow.length > 0) {
+    const parsedFlow: PlaybookFlowStep[] = [];
+    rawContent.flow.forEach((entry, idx) => {
+      const obj = asRecord(entry);
+      const itemPath = `content.flow[${idx}]`;
+      if (!obj) {
+        coercionIssues.push({ severity: "error", code: "INVALID_TYPE", path: itemPath, message: "Each flow step must be an object." });
+        return;
+      }
+      checkUnknownKeys(obj, KNOWN_FLOW_STEP_KEYS, itemPath, coercionIssues);
+      const label = checkOptionalStr(obj.label, `${itemPath}.label`) ?? "";
+      const sub = checkOptionalStr(obj.sub, `${itemPath}.sub`);
+      if (!label) {
+        coercionIssues.push({
+          severity: "error",
+          code: "REQUIRED_FIELD",
+          path: `${itemPath}.label`,
+          message: "Flow step label is required.",
+        });
+      }
+      parsedFlow.push({ label, ...(sub ? { sub } : {}) });
+    });
+    if (parsedFlow.length > 0) flow = parsedFlow;
+  }
 
   const collectObjectArray = <T>(
     rawField: unknown,
@@ -1217,6 +1164,56 @@ function coerceStructuredContent(
     },
   );
 
+  let comparisonTable: PlaybookComparisonTable | undefined;
+  const compRaw = asRecord(rawContent.comparison_table);
+  if (rawContent.comparison_table !== undefined && rawContent.comparison_table !== null && !compRaw) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.comparison_table",
+      message: "content.comparison_table must be an object.",
+    });
+  } else if (compRaw) {
+    checkUnknownKeys(compRaw, KNOWN_COMPARISON_TABLE_KEYS, "content.comparison_table", coercionIssues);
+    const caption = checkOptionalStr(compRaw.caption, "content.comparison_table.caption");
+    const columns = strictStrList(compRaw, "columns", "content.comparison_table.columns", coercionIssues);
+    const rows: PlaybookComparisonTableRow[] = [];
+    if (!Array.isArray(compRaw.rows)) {
+      coercionIssues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "content.comparison_table.rows",
+        message: "content.comparison_table.rows must be an array of row objects.",
+      });
+    } else {
+      compRaw.rows.forEach((rawRow, rIdx) => {
+        const obj = asRecord(rawRow);
+        const rp = `content.comparison_table.rows[${rIdx}]`;
+        if (!obj) {
+          coercionIssues.push({ severity: "error", code: "INVALID_TYPE", path: rp, message: "Each comparison_table row must be an object." });
+          return;
+        }
+        checkUnknownKeys(obj, KNOWN_COMPARISON_ROW_KEYS, rp, coercionIssues);
+        const cells = strictStrList(obj, "cells", `${rp}.cells`, coercionIssues);
+        let bar: number | undefined;
+        if (obj.bar !== undefined && obj.bar !== null) {
+          if (typeof obj.bar === "number" && Number.isFinite(obj.bar)) {
+            bar = obj.bar;
+          } else {
+            coercionIssues.push({
+              severity: "error",
+              code: "INVALID_TYPE",
+              path: `${rp}.bar`,
+              message: "comparison_table row bar must be a finite number between 0 and 100.",
+            });
+          }
+        }
+        rows.push({ cells, ...(bar !== undefined ? { bar } : {}) });
+      });
+    }
+    comparisonTable = { ...(caption ? { caption } : {}), columns, rows };
+  }
+
   const watchOuts: PlaybookContent["watch_outs"] = [];
   if (rawContent.watch_outs !== undefined && rawContent.watch_outs !== null && !Array.isArray(rawContent.watch_outs)) {
     coercionIssues.push({
@@ -1263,13 +1260,20 @@ function coerceStructuredContent(
       message: "content.first_test must be an object.",
     });
   }
-  const ftObj = ftRaw ?? {};
+  let firstTest: PlaybookContent["first_test"];
   if (ftRaw) {
     checkUnknownKeys(ftRaw, KNOWN_FIRST_TEST_KEYS, "content.first_test", coercionIssues);
+    const experiment = checkOptionalStr(ftRaw.experiment, "content.first_test.experiment") ?? "";
+    const passSignal = checkOptionalStr(ftRaw.pass_signal, "content.first_test.pass_signal");
+    const killCriteria = checkOptionalStr(ftRaw.kill_criteria, "content.first_test.kill_criteria") ?? "";
+    if (experiment || passSignal || killCriteria) {
+      firstTest = {
+        experiment,
+        ...(passSignal ? { pass_signal: passSignal } : {}),
+        kill_criteria: killCriteria,
+      };
+    }
   }
-  const experiment = checkOptionalStr(ftObj.experiment, "content.first_test.experiment") ?? "";
-  const passSignal = checkOptionalStr(ftObj.pass_signal, "content.first_test.pass_signal") ?? "";
-  const killCriteria = checkOptionalStr(ftObj.kill_criteria, "content.first_test.kill_criteria") ?? "";
 
   const howToRaw = asRecord(rawContent.how_to);
   if (rawContent.how_to !== undefined && rawContent.how_to !== null && !howToRaw) {
@@ -1501,19 +1505,16 @@ function coerceStructuredContent(
       entry_kind: entryKind,
       knowledge_status: knowledgeStatus,
       evidence_level: evidenceLevel,
-      primary_phase: primaryPhase,
-      secondary_phases: secondaryPhases,
-      categories,
+      tags,
+      ...(conditions ? { conditions } : {}),
       ...(thesis ? { thesis } : {}),
       ...(atAGlance ? { at_a_glance: atAGlance } : {}),
       why_it_works: whyItWorks,
+      ...(flow ? { flow } : {}),
       proof,
+      ...(comparisonTable ? { comparison_table: comparisonTable } : {}),
       watch_outs: watchOuts,
-      first_test: {
-        experiment,
-        pass_signal: passSignal,
-        kill_criteria: killCriteria,
-      },
+      ...(firstTest ? { first_test: firstTest } : {}),
       how_to: {
         ...(prerequisites ? { prerequisites } : {}),
         steps,
@@ -1549,16 +1550,13 @@ function buildDraftContentFromLooseFile(
   fileName: string,
   title: string,
 ): PlaybookContent {
-  const rawPhase = strVal(meta, "primary_phase") ?? strVal(meta, "phase") ?? "";
-  const primaryPhase: PlaybookPhase | null = rawPhase ? normalizePlaybookPhase(rawPhase) : null;
-  const rawCats = strList(meta, "categories");
-  const fallbackCat = strVal(meta, "category") ?? strVal(meta, "growth_engine");
-  const categories: PlaybookCategory[] = [];
-  for (const candidate of rawCats.length ? rawCats : fallbackCat ? [fallbackCat] : []) {
-    const norm = normalizePlaybookCategory(candidate);
-    if (norm && !categories.includes(norm)) {
-      categories.push(norm);
-      if (categories.length >= 2) break;
+  const rawTags = strList(meta, "tags");
+  const tags: string[] = [];
+  for (const candidate of rawTags) {
+    const norm = normalizePlaybookTagId(candidate);
+    if (norm && !tags.includes(norm)) {
+      tags.push(norm);
+      if (tags.length >= 3) break;
     }
   }
 
@@ -1582,22 +1580,31 @@ function buildDraftContentFromLooseFile(
   const firstParagraph = sliceByCodePoints(rawParagraph, 400);
   const dayIso = dateIso.slice(0, 10);
 
+  const looseConditions: PlaybookConditions = {};
+  const condMeta = asRecord(meta.conditions);
+  const rawBudget = condMeta?.budget ?? meta.budget;
+  const rawCadence = condMeta?.cadence ?? meta.cadence;
+  const rawTeamSize = condMeta?.team_size ?? meta.team_size;
+  const rawTime = condMeta?.time_to_results ?? meta.time_to_results;
+  const normBudget = typeof rawBudget === "string" ? normalizePlaybookBudgetCondition(rawBudget) : null;
+  const normCadence = typeof rawCadence === "string" ? normalizePlaybookCadenceCondition(rawCadence) : null;
+  const normTeam = typeof rawTeamSize === "string" ? normalizePlaybookTeamSizeCondition(rawTeamSize) : null;
+  const normTime = typeof rawTime === "string" ? normalizePlaybookTimeToResultsCondition(rawTime) : null;
+  if (normBudget) looseConditions.budget = normBudget;
+  if (normCadence) looseConditions.cadence = normCadence;
+  if (normTeam) looseConditions.team_size = normTeam;
+  if (normTime) looseConditions.time_to_results = normTime;
+
   return {
     entry_kind: "tactic",
     knowledge_status: "draft",
     evidence_level: "L4",
-    primary_phase: primaryPhase,
-    secondary_phases: [],
-    categories,
+    tags,
+    ...(Object.keys(looseConditions).length > 0 ? { conditions: looseConditions } : {}),
     ...(firstParagraph ? { thesis: `${firstParagraph} [R1]` } : {}),
     why_it_works: firstParagraph ? [`${firstParagraph} [R1]`] : ["Captured from local note [R1]."],
     proof: [],
     watch_outs: watchOuts,
-    first_test: {
-      experiment: "",
-      pass_signal: "",
-      kill_criteria: "",
-    },
     how_to: {
       ...(prereqs.length > 0 ? { prerequisites: prereqs.join("; ") } : {}),
       steps,
@@ -1639,7 +1646,7 @@ interface ParsedLocalRecord {
   realPath: string;
   privatePlaybookId: string;
   title: string;
-  tags: string[];
+  customTags: string[];
   summary: string;
   appliesTo: PlaybookAppliesTo;
   content: PlaybookContent;
@@ -1669,7 +1676,7 @@ function normalizeMarkdownBody(md: string): string {
 function extractCanonicalBodyAfterHeader(md: string): string | null {
   const norm = normalizeMarkdownBody(md);
   const match =
-    /^# [^\n]+\n\n(?:(?!> \*\*Phase:\*\*)(?!## )[^\n]+\n\n)?> \*\*Phase:\*\* [^\n]+(?:\n\n([\s\S]*))?$/.exec(
+    /^# [^\n]+\n\n(?:(?!> \*\*Tags:\*\*)(?!## )[^\n]+\n\n)?> \*\*Tags:\*\* [^\n]+(?:\n\n([\s\S]*))?$/.exec(
       norm,
     );
   if (!match) return null;
@@ -1756,12 +1763,18 @@ function parseLocalRecord(
 
   const h1Match = /^#\s+([^\n]+)$/m.exec(markdownBody);
   const title = strVal(meta, "title") ?? h1Match?.[1]?.trim() ?? basenameId;
-  const tags = normalizePrivatePlaybookTags(strList(meta, "tags"));
+  const structuredRaw = parseError ? null : asRecord(meta.content);
+  const rawCustomTagList =
+    meta.custom_tags !== undefined
+      ? strList(meta, "custom_tags")
+      : !structuredRaw
+        ? strList(meta, "tags")
+        : [];
+  const customTags = normalizePrivateCustomTags(rawCustomTagList);
   const baseVersion = posIntVal(meta, "base_version", 1);
   const archived = boolVal(meta, "archived", false);
   const importKey = strVal(meta, "import_key");
 
-  const structuredRaw = parseError ? null : asRecord(meta.content);
   const appliesToResult = coerceAppliesTo(meta, Boolean(structuredRaw));
   const appliesTo = appliesToResult.appliesTo;
 
@@ -1817,26 +1830,27 @@ function parseLocalRecord(
         }
       }
     }
-    if (meta.tags !== undefined && meta.tags !== null) {
-      const rawTagItems = Array.isArray(meta.tags)
-        ? meta.tags
-        : typeof meta.tags === "string" || (typeof meta.tags === "number" && Number.isInteger(meta.tags))
-          ? [meta.tags]
+    if (meta.custom_tags !== undefined && meta.custom_tags !== null) {
+      const rawTagItems = Array.isArray(meta.custom_tags)
+        ? meta.custom_tags
+        : typeof meta.custom_tags === "string" ||
+            (typeof meta.custom_tags === "number" && Number.isInteger(meta.custom_tags))
+          ? [meta.custom_tags]
           : null;
       if (!rawTagItems) {
         coercionIssues.push({
           severity: "error",
           code: "INVALID_TYPE",
-          path: "tags",
-          message: "tags must be a string or an array of strings.",
+          path: "custom_tags",
+          message: "custom_tags must be a string or an array of strings.",
         });
       } else {
-        if (rawTagItems.length > MAX_PRIVATE_PLAYBOOK_TAGS) {
+        if (rawTagItems.length > MAX_PRIVATE_PLAYBOOK_CUSTOM_TAGS) {
           coercionIssues.push({
             severity: "error",
             code: "INVALID_VALUE",
-            path: "tags",
-            message: `At most ${MAX_PRIVATE_PLAYBOOK_TAGS} tags are allowed (found ${rawTagItems.length}); remove excess tags manually before evolving so tags are not silently dropped.`,
+            path: "custom_tags",
+            message: `At most ${MAX_PRIVATE_PLAYBOOK_CUSTOM_TAGS} custom_tags are allowed (found ${rawTagItems.length}); remove excess custom tags manually before evolving so tags are not silently dropped.`,
           });
         }
         const seenTagKeys = new Set<string>();
@@ -1851,8 +1865,8 @@ function parseLocalRecord(
             coercionIssues.push({
               severity: "error",
               code: "INVALID_TYPE",
-              path: `tags[${idx}]`,
-              message: "Each tag must be a string or integer.",
+              path: `custom_tags[${idx}]`,
+              message: "Each custom tag must be a string or integer.",
             });
             return;
           }
@@ -1861,9 +1875,9 @@ function parseLocalRecord(
             coercionIssues.push({
               severity: "error",
               code: "INVALID_VALUE",
-              path: `tags[${idx}]`,
+              path: `custom_tags[${idx}]`,
               message:
-                "Each tag must be a non-empty string of at most 64 characters so it is not silently truncated or dropped.",
+                "Each custom tag must be a non-empty string of at most 64 characters so it is not silently truncated or dropped.",
             });
             return;
           }
@@ -1872,8 +1886,8 @@ function parseLocalRecord(
             coercionIssues.push({
               severity: "error",
               code: "INVALID_VALUE",
-              path: `tags[${idx}]`,
-              message: `Duplicate tag "${cleaned}" (case-insensitive) would be dropped on write; deduplicate tags manually before evolving.`,
+              path: `custom_tags[${idx}]`,
+              message: `Duplicate custom tag "${cleaned}" (case-insensitive) would be dropped on write; deduplicate tags manually before evolving.`,
             });
             return;
           }
@@ -1903,7 +1917,7 @@ function parseLocalRecord(
     realPath,
     privatePlaybookId,
     title,
-    tags,
+    customTags,
     summary,
     appliesTo,
     content,
@@ -1927,7 +1941,7 @@ function serializeRecordForExt(
     privatePlaybookId: string;
     title: string;
     summary: string;
-    tags: string[];
+    customTags: string[];
     baseVersion: number;
     archived: boolean;
     importKey: string | null;
@@ -1941,7 +1955,7 @@ function serializeRecordForExt(
     private_playbook_id: record.privatePlaybookId,
     title: record.title,
     summary: record.summary,
-    tags: record.tags,
+    custom_tags: record.customTags,
     base_version: record.baseVersion,
     archived: record.archived,
     ...(record.importKey ? { import_key: record.importKey } : {}),
@@ -1988,14 +2002,16 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
     entryKind: meta.entry_kind,
     knowledgeStatus: meta.knowledge_status,
     evidenceLevel: meta.evidence_level,
-    primaryPhase: meta.primary_phase,
-    secondaryPhases: meta.secondary_phases,
-    categories: meta.categories,
+    tags: meta.tags,
+    conditions: meta.conditions,
+    bestFor: meta.best_for,
+    skipIf: meta.skip_if,
     appliesTo: record.appliesTo,
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
     stepsCount: record.content.how_to.steps.length,
     checksCount: record.content.how_to.checks?.length ?? 0,
+    updatedAt: record.updatedAt,
   };
 }
 
@@ -2013,14 +2029,15 @@ function toPrivateSummary(record: ParsedLocalRecord): StoredPrivatePlaybookSumma
     privatePlaybookId: record.privatePlaybookId,
     storage: "local",
     title: record.title,
-    tags: [...record.tags],
+    tags: meta.tags,
+    customTags: [...record.customTags],
     summary: record.summary,
     entryKind: meta.entry_kind,
     knowledgeStatus: meta.knowledge_status,
     evidenceLevel: meta.evidence_level,
-    primaryPhase: meta.primary_phase,
-    secondaryPhases: meta.secondary_phases,
-    categories: meta.categories,
+    conditions: meta.conditions,
+    bestFor: meta.best_for,
+    skipIf: meta.skip_if,
     appliesTo: record.appliesTo,
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
@@ -2049,7 +2066,7 @@ function toPublicRevision(rev: LocalStoredRevision): StoredPrivatePlaybookRevisi
   return {
     version: rev.version,
     title: rev.title,
-    tags: [...rev.tags],
+    customTags: [...rev.customTags],
     summary: rev.summary,
     appliesTo: rev.appliesTo,
     content: rev.content,
@@ -2068,8 +2085,8 @@ function revisionMatchesRecord(
     rev.title === record.title &&
     rev.summary === record.summary &&
     rev.raw_text === record.rawText &&
-    rev.tags.length === record.tags.length &&
-    rev.tags.every((tag, idx) => tag === record.tags[idx])
+    rev.customTags.length === record.customTags.length &&
+    rev.customTags.every((tag, idx) => tag === record.customTags[idx])
   );
 }
 
@@ -2118,8 +2135,8 @@ function isValidRevision(raw: unknown): raw is LocalStoredRevision {
     Number.isInteger(obj.version) &&
     obj.version >= 1 &&
     typeof obj.title === "string" &&
-    Array.isArray(obj.tags) &&
-    obj.tags.every((t) => typeof t === "string") &&
+    Array.isArray(obj.customTags) &&
+    obj.customTags.every((t) => typeof t === "string") &&
     typeof obj.summary === "string" &&
     Boolean(asRecord(obj.content)) &&
     typeof obj.bodyMarkdown === "string" &&
@@ -2433,7 +2450,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       const diskSnapshot: LocalStoredRevision = {
         version: record.baseVersion,
         title: record.title,
-        tags: [...record.tags],
+        customTags: [...record.customTags],
         summary: record.summary,
         appliesTo: record.appliesTo,
         content: record.content,
@@ -2463,41 +2480,28 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
   async searchLocalPlaybooks(query: {
     query?: string;
-    phase?: PlaybookPhase;
-    category?: PlaybookCategory;
-    stage?: ProjectStage;
-    budgetTier?: BudgetTier;
+    tags?: readonly string[];
+    budget?: PlaybookBudgetCondition;
+    cadence?: PlaybookCadenceCondition;
+    teamSize?: PlaybookTeamSizeCondition;
+    timeToResults?: PlaybookTimeToResultsCondition;
     includeSuperseded?: boolean;
     limit: number;
+    offset?: number;
   }): Promise<LocalPlaybookSummary[]> {
     const all = this.loadAllRecords().filter((r) => !r.archived);
     const filtered = all.filter((item) => {
       if (!query.includeSuperseded && item.content.knowledge_status === "superseded") {
         return false;
       }
-      if (query.phase) {
-        const matchesPhase =
-          item.content.primary_phase === query.phase ||
-          item.content.secondary_phases.includes(query.phase);
-        if (!matchesPhase) return false;
+      if (query.tags && query.tags.length > 0) {
+        const tagSet = new Set(item.content.tags.map((t) => t.toLowerCase()));
+        if (!query.tags.some((t) => tagSet.has(t.toLowerCase()))) return false;
       }
-      if (query.category && !item.content.categories.includes(query.category)) {
-        return false;
-      }
-      if (
-        query.stage &&
-        item.appliesTo.stages &&
-        item.appliesTo.stages.length > 0 &&
-        !item.appliesTo.stages.includes(query.stage)
-      ) {
-        return false;
-      }
-      if (
-        query.budgetTier &&
-        item.appliesTo.budget_tiers &&
-        item.appliesTo.budget_tiers.length > 0 &&
-        !item.appliesTo.budget_tiers.includes(query.budgetTier)
-      ) {
+      if (query.budget && item.content.conditions?.budget !== query.budget) return false;
+      if (query.cadence && item.content.conditions?.cadence !== query.cadence) return false;
+      if (query.teamSize && item.content.conditions?.team_size !== query.teamSize) return false;
+      if (query.timeToResults && item.content.conditions?.time_to_results !== query.timeToResults) {
         return false;
       }
       if (query.query && query.query.trim()) {
@@ -2507,7 +2511,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           .map((t) => t.trim())
           .filter((t) => t.length >= 2);
         const haystack =
-          `${item.basenameId} ${item.title} ${item.summary} ${item.tags.join(" ")} ${item.content.primary_phase ?? ""} ${item.content.secondary_phases.join(" ")} ${item.content.categories.join(" ")} ${item.bodyMarkdown}`.toLowerCase();
+          `${item.basenameId} ${item.title} ${item.summary} ${item.content.tags.join(" ")} ${item.customTags.join(" ")} ${item.content.at_a_glance?.best_for ?? ""} ${item.bodyMarkdown}`.toLowerCase();
         if (terms.length > 0) {
           if (!terms.some((term) => haystack.includes(term))) return false;
         } else if (!haystack.includes(query.query.trim().toLowerCase())) {
@@ -2517,7 +2521,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       return true;
     });
 
-    return filtered.slice(0, Math.max(1, query.limit)).map(toLocalSummary);
+    filtered.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.basenameId.localeCompare(b.basenameId));
+    const start = Math.max(0, query.offset ?? 0);
+    return filtered.slice(start, start + Math.max(1, query.limit)).map(toLocalSummary);
   }
 
   async countLocalPlaybooks(options?: { includeSuperseded?: boolean }): Promise<number> {
@@ -2593,8 +2599,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     options: {
       query?: string;
       tags?: readonly string[];
-      phase?: PlaybookPhase;
-      category?: PlaybookCategory;
+      customTags?: readonly string[];
+      budget?: PlaybookBudgetCondition;
+      cadence?: PlaybookCadenceCondition;
+      teamSize?: PlaybookTeamSizeCondition;
+      timeToResults?: PlaybookTimeToResultsCondition;
       includeArchived?: boolean;
       includeSuperseded?: boolean;
     } = {},
@@ -2607,8 +2616,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       return matchesPrivatePlaybookMetadata(summary, {
         query: options.query,
         tags: options.tags,
-        phase: options.phase,
-        category: options.category,
+        customTags: options.customTags,
+        budget: options.budget,
+        cadence: options.cadence,
+        teamSize: options.teamSize,
+        timeToResults: options.timeToResults,
         includeSuperseded: options.includeSuperseded,
       });
     });
@@ -2643,11 +2655,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     input: CreatePrivatePlaybookInput,
   ): Promise<SavePrivatePlaybookResult> {
     const cleanTitle = input.title.replace(/[\r\n]+/g, " ").trim();
-    const cleanTags = normalizePrivatePlaybookTags(input.tags);
+    const cleanCustomTags = normalizePrivateCustomTags(input.customTags);
     const validation = validatePlaybookContent(input.content, {
       title: cleanTitle,
       summary: input.summary,
-      tags: cleanTags,
+      custom_tags: cleanCustomTags,
       applies_to: input.appliesTo,
       scope: "private",
       todayIso: input.nowIso,
@@ -2684,7 +2696,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           privatePlaybookId: existingByImport.privatePlaybookId,
           expectedBaseVersion: existingByImport.baseVersion,
           title: cleanTitle,
-          tags: cleanTags,
+          customTags: cleanCustomTags,
           ...(input.summary !== undefined ? { summary: input.summary } : {}),
           appliesTo: normalizedAppliesTo,
           content: normalizedContent,
@@ -2765,7 +2777,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       privatePlaybookId,
       title: cleanTitle,
       summary: cleanSummary,
-      tags: cleanTags,
+      customTags: cleanCustomTags,
       baseVersion: 1,
       archived: false,
       importKey: cleanImportKey,
@@ -2779,7 +2791,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const rev1: LocalStoredRevision = {
       version: 1,
       title: cleanTitle,
-      tags: cleanTags,
+      customTags: cleanCustomTags,
       summary: cleanSummary,
       appliesTo: normalizedAppliesTo,
       content: normalizedContent,
@@ -2800,14 +2812,15 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       privatePlaybookId,
       storage: "local",
       title: cleanTitle,
-      tags: cleanTags,
+      tags: meta.tags,
+      customTags: cleanCustomTags,
       summary: cleanSummary,
       entryKind: meta.entry_kind,
       knowledgeStatus: meta.knowledge_status,
       evidenceLevel: meta.evidence_level,
-      primaryPhase: meta.primary_phase,
-      secondaryPhases: meta.secondary_phases,
-      categories: meta.categories,
+      conditions: meta.conditions,
+      bestFor: meta.best_for,
+      skipIf: meta.skip_if,
       appliesTo: normalizedAppliesTo,
       sourceUrls: meta.source_urls,
       relatedIds: meta.related_ids,
@@ -2915,8 +2928,10 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     const nextTitle =
       input.title !== undefined ? input.title.replace(/[\r\n]+/g, " ").trim() : record.title;
-    const nextTags =
-      input.tags !== undefined ? normalizePrivatePlaybookTags(input.tags) : [...record.tags];
+    const nextCustomTags =
+      input.customTags !== undefined
+        ? normalizePrivateCustomTags(input.customTags)
+        : [...record.customTags];
     const nextAppliesTo = input.appliesTo ?? record.appliesTo;
     const nextSummary =
       input.summary !== undefined
@@ -2930,7 +2945,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const validation = validatePlaybookContent(patched.content, {
       title: nextTitle,
       summary: nextSummary,
-      tags: nextTags,
+      custom_tags: nextCustomTags,
       applies_to: nextAppliesTo,
       scope: "private",
       todayIso: input.nowIso,
@@ -2963,7 +2978,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       privatePlaybookId: record.privatePlaybookId,
       title: nextTitle,
       summary: nextSummary,
-      tags: nextTags,
+      customTags: nextCustomTags,
       baseVersion: nextVersion,
       archived: nextArchived,
       importKey: record.importKey,
@@ -2978,7 +2993,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const newRev: LocalStoredRevision = {
       version: nextVersion,
       title: nextTitle,
-      tags: [...nextTags],
+      customTags: [...nextCustomTags],
       summary: nextSummary,
       appliesTo: normalizedAppliesTo,
       content: normalizedContent,
@@ -3005,14 +3020,15 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         privatePlaybookId: record.privatePlaybookId,
         storage: "local",
         title: nextTitle,
-        tags: nextTags,
+        tags: meta.tags,
+        customTags: nextCustomTags,
         summary: nextSummary,
         entryKind: meta.entry_kind,
         knowledgeStatus: meta.knowledge_status,
         evidenceLevel: meta.evidence_level,
-        primaryPhase: meta.primary_phase,
-        secondaryPhases: meta.secondary_phases,
-        categories: meta.categories,
+        conditions: meta.conditions,
+        bestFor: meta.best_for,
+        skipIf: meta.skip_if,
         appliesTo: normalizedAppliesTo,
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
@@ -3110,7 +3126,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           privatePlaybookId: record.privatePlaybookId,
           title: targetRev.title,
           summary: targetRev.summary,
-          tags: [...targetRev.tags],
+          customTags: [...targetRev.customTags],
           baseVersion: nextVersion,
           archived: record.archived,
           importKey: record.importKey,
@@ -3136,7 +3152,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           ? targetRev.bodyMarkdown
           : renderPlaybookMarkdown(targetRev.title, targetRev.summary, targetRev.content));
       const restoredTitle = restoredParsed?.title ?? targetRev.title;
-      const restoredTags = restoredParsed ? [...restoredParsed.tags] : [...targetRev.tags];
+      const restoredCustomTags = restoredParsed
+        ? [...restoredParsed.customTags]
+        : [...targetRev.customTags];
       const restoredSummary = restoredParsed?.summary ?? targetRev.summary;
       const restoredAppliesTo = restoredParsed?.appliesTo ?? targetRev.appliesTo;
       const restoredContent = restoredParsed?.content ?? targetRev.content;
@@ -3152,7 +3170,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       const newRev: LocalStoredRevision = {
         version: nextVersion,
         title: restoredTitle,
-        tags: [...restoredTags],
+        customTags: [...restoredCustomTags],
         summary: restoredSummary,
         appliesTo: restoredAppliesTo,
         content: restoredContent,
@@ -3175,7 +3193,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       const check = validatePlaybookContent(restoredContent, {
         title: restoredTitle,
         summary: restoredSummary,
-        tags: restoredTags,
+        custom_tags: restoredCustomTags,
         applies_to: restoredAppliesTo,
         scope: "private",
         todayIso: input.nowIso,
@@ -3191,14 +3209,15 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           privatePlaybookId: record.privatePlaybookId,
           storage: "local",
           title: restoredTitle,
-          tags: [...restoredTags],
+          tags: meta.tags,
+          customTags: [...restoredCustomTags],
           summary: restoredSummary,
           entryKind: meta.entry_kind,
           knowledgeStatus: meta.knowledge_status,
           evidenceLevel: meta.evidence_level,
-          primaryPhase: meta.primary_phase,
-          secondaryPhases: meta.secondary_phases,
-          categories: meta.categories,
+          conditions: meta.conditions,
+          bestFor: meta.best_for,
+          skipIf: meta.skip_if,
           appliesTo: restoredAppliesTo,
           sourceUrls: meta.source_urls,
           relatedIds: meta.related_ids,
@@ -3220,8 +3239,10 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     const nextTitle =
       input.title !== undefined ? input.title.replace(/[\r\n]+/g, " ").trim() : record.title;
-    const nextTags =
-      input.tags !== undefined ? normalizePrivatePlaybookTags(input.tags) : [...record.tags];
+    const nextCustomTags =
+      input.customTags !== undefined
+        ? normalizePrivateCustomTags(input.customTags)
+        : [...record.customTags];
     const nextAppliesTo = input.appliesTo ?? record.appliesTo;
     const nextArchived = input.archived !== undefined ? input.archived : record.archived;
     const nextContentRaw = input.content ?? record.content;
@@ -3237,7 +3258,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const isArchiveOnly =
       input.archived !== undefined &&
       input.title === undefined &&
-      input.tags === undefined &&
+      input.customTags === undefined &&
       input.summary === undefined &&
       input.appliesTo === undefined &&
       input.content === undefined;
@@ -3291,7 +3312,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const check = validatePlaybookContent(nextContentRaw, {
       title: nextTitle,
       summary: nextSummary,
-      tags: nextTags,
+      custom_tags: nextCustomTags,
       applies_to: nextAppliesTo,
       scope: "private",
       todayIso: input.nowIso,
@@ -3353,7 +3374,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         privatePlaybookId: record.privatePlaybookId,
         title: nextTitle,
         summary: nextSummary,
-        tags: nextTags,
+        customTags: nextCustomTags,
         baseVersion: nextVersion,
         archived: nextArchived,
         importKey: record.importKey,
@@ -3369,7 +3390,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const newRev: LocalStoredRevision = {
       version: nextVersion,
       title: nextTitle,
-      tags: [...nextTags],
+      customTags: [...nextCustomTags],
       summary: nextSummary,
       appliesTo: finalAppliesTo,
       content: finalContent,
@@ -3396,14 +3417,15 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         privatePlaybookId: record.privatePlaybookId,
         storage: "local",
         title: nextTitle,
-        tags: nextTags,
+        tags: meta.tags,
+        customTags: nextCustomTags,
         summary: nextSummary,
         entryKind: meta.entry_kind,
         knowledgeStatus: meta.knowledge_status,
         evidenceLevel: meta.evidence_level,
-        primaryPhase: meta.primary_phase,
-        secondaryPhases: meta.secondary_phases,
-        categories: meta.categories,
+        conditions: meta.conditions,
+        bestFor: meta.best_for,
+        skipIf: meta.skip_if,
         appliesTo: finalAppliesTo,
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
@@ -3464,7 +3486,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           id: r.privatePlaybookId,
           title: r.title,
           summary: r.summary,
-          tags: r.tags,
+          customTags: r.customTags,
           archived: r.archived,
           updatedAt: r.updatedAt,
           appliesTo: r.appliesTo,

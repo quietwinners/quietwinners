@@ -2,15 +2,15 @@
 
 ## Title
 
-Read, list, or audit private growth playbooks
+Read, list, or audit private playbooks
 
 ## Description
 
-List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.
+List, read, or audit the user's private Quiet Winners playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.
 
-In `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `phase`, `category`, `tags`, `include_archived`, or `include_superseded`.
+In `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `tags` (catalog tags), `custom_tags` (personal labels), `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof — or `updated_at` when none — is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.
+Pass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof, or `updated_at` when none, is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.
 
 ## Parameters
 
@@ -24,19 +24,31 @@ Optional private playbook identifier (`local_pb_<slug>` for local files or a hos
 
 ### query
 
-Optional plain-language search phrase used in `list` mode to filter private playbooks by metadata (`title`, `tags`, `summary`, lifecycle phase, and categories) without scanning full bodies.
-
-### phase
-
-Optional product lifecycle phase filter (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) matching a playbook's primary or secondary phase.
-
-### category
-
-Optional category filter (such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`) used in `list` mode.
+Optional plain-language search phrase used in `list` mode to filter private playbooks by metadata (`title`, `tags`, `custom_tags`, `summary`, and `best_for`) without scanning full bodies.
 
 ### tags
 
-Optional list of tag names used in `list` mode to return only private playbooks matching all specified tags (case-insensitive).
+Optional list of catalog tag slugs used in `list` mode to filter private playbooks by their classified tags.
+
+### custom_tags
+
+Optional list of personal custom tag labels used in `list` mode to return only private playbooks matching all specified custom tags (case-insensitive).
+
+### budget
+
+Optional execution budget filter: `zero_budget`, `low_budget`, or `high_budget`.
+
+### cadence
+
+Optional execution cadence filter: `one_off`, `monthly`, `weekly`, or `daily`.
+
+### team_size
+
+Optional minimum team size filter: `solo`, `small_team`, or `large_team`.
+
+### time_to_results
+
+Optional expected horizon to meaningful results: `short_term`, `mid_term`, or `long_term`.
 
 ### include_superseded
 
@@ -52,4 +64,4 @@ When true together with `private_playbook_id`, returns compact summaries (`relat
 
 ### fields
 
-Optional list of `content` section names (such as `thesis`, `why_it_works`, `proof`, `watch_outs`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.
+Optional list of `content` section names (such as `thesis`, `at_a_glance`, `why_it_works`, `flow`, `proof`, `comparison_table`, `watch_outs`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.

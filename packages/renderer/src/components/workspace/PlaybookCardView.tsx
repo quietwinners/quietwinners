@@ -5,16 +5,17 @@
 
 import type {
   PlaybookAtAGlance,
-  PlaybookCategory,
   PlaybookClaimVerdict,
   PlaybookClaimVerdictRecord,
+  PlaybookComparisonTable,
+  PlaybookConditions,
   PlaybookConflict,
   PlaybookContent,
   PlaybookEntryKind,
   PlaybookEvidenceLevel,
   PlaybookExampleArtifact,
+  PlaybookFlowStep,
   PlaybookKnowledgeStatus,
-  PlaybookPhase,
   PlaybookProofItem,
   PlaybookProofOutcome,
   PlaybookRunLog,
@@ -31,6 +32,7 @@ import type {
   PlaybookExampleData,
   PlaybookStatsData,
   PlaybookSummaryData,
+  PlaybookTagData,
 } from "../../workspaceTypes.js";
 import { BlockContext, CiteScope, useCiteScope } from "../CiteScope.js";
 import {
@@ -358,7 +360,7 @@ function PlaybookCitedText({
   scopeKey: string;
   showInlineCitations: boolean;
 }) {
-  const { t } = useRendererContext();
+  const { t, messages } = useRendererContext();
   const safeText = asText(text);
   const tokens = useMemo(
     () => (safeText ? buildCitedDisplayTokens(safeText, showInlineCitations) : []),
@@ -501,43 +503,104 @@ function PlaybookCitedListItem({
   );
 }
 
+function resolvePlaybookTags(
+  summaryTags?: readonly PlaybookTagData[],
+  contentTags?: readonly string[],
+): PlaybookTagData[] {
+  if (Array.isArray(summaryTags) && summaryTags.length > 0) {
+    return summaryTags
+      .map((tag) => ({
+        key: asTrimmedText(tag?.key),
+        label: asTrimmedText(tag?.label) || humanizeToken(asTrimmedText(tag?.key)),
+        groupId: tag?.groupId ?? null,
+      }))
+      .filter((tag) => Boolean(tag.key || tag.label));
+  }
+  return asTextList(contentTags).map((slug) => ({
+    key: slug,
+    label: humanizeToken(slug),
+    groupId: null,
+  }));
+}
+
+function resolveConditionBadges(
+  conditions: PlaybookConditions | null | undefined,
+  messages: Readonly<Record<string, string>>,
+  t: (key: string) => string,
+): Array<{ key: string; label: string }> {
+  if (!isPlainRecord(conditions)) return [];
+  const out: Array<{ key: string; label: string }> = [];
+  const budget = asTrimmedText(conditions.budget);
+  const cadence = asTrimmedText(conditions.cadence);
+  const teamSize = asTrimmedText(conditions.team_size);
+  const timeToResults = asTrimmedText(conditions.time_to_results);
+  if (budget) {
+    out.push({
+      key: `budget:${budget}`,
+      label: resolveEnumLabel(messages, t, "workspace.playbooks.condition.budget", budget),
+    });
+  }
+  if (cadence) {
+    out.push({
+      key: `cadence:${cadence}`,
+      label: resolveEnumLabel(messages, t, "workspace.playbooks.condition.cadence", cadence),
+    });
+  }
+  if (timeToResults) {
+    out.push({
+      key: `time:${timeToResults}`,
+      label: resolveEnumLabel(
+        messages,
+        t,
+        "workspace.playbooks.condition.timeToResults",
+        timeToResults,
+      ),
+    });
+  }
+  if (teamSize) {
+    out.push({
+      key: `team:${teamSize}`,
+      label: resolveEnumLabel(messages, t, "workspace.playbooks.condition.teamSize", teamSize),
+    });
+  }
+  return out;
+}
+
 function PlaybookTaxonomyBadges({
-  primaryPhase,
-  secondaryPhases,
-  categories,
+  tags,
+  customTags,
+  risingSitesCount,
   evidenceLevel,
   knowledgeStatus,
   entryKind,
   isSample,
-  showCategories = true,
   showEntryKind = false,
 }: {
-  primaryPhase?: PlaybookPhase | null;
-  secondaryPhases?: readonly PlaybookPhase[];
-  categories?: readonly PlaybookCategory[];
+  tags?: readonly PlaybookTagData[];
+  customTags?: readonly string[];
+  risingSitesCount?: number | null;
   evidenceLevel?: PlaybookEvidenceLevel | null;
   knowledgeStatus?: PlaybookKnowledgeStatus | null;
   entryKind?: PlaybookEntryKind | null;
   isSample?: boolean;
-  showCategories?: boolean;
   showEntryKind?: boolean;
 }) {
   const { t, messages } = useRendererContext();
-  const safePrimaryPhase = asTrimmedText(primaryPhase);
-  const safeSecondaryPhases = asTextList(secondaryPhases);
-  const safeCategories = asTextList(categories);
+  const safeTags = resolvePlaybookTags(tags);
+  const safeCustomTags = asTextList(customTags);
   const safeEvidenceLevel = asTrimmedText(evidenceLevel);
   const safeKnowledgeStatus = asTrimmedText(knowledgeStatus);
   const safeEntryKind = asTrimmedText(entryKind);
+  const showRisingSites = typeof risingSitesCount === "number" && risingSitesCount > 0;
 
   const hasAny =
-    Boolean(safePrimaryPhase) ||
-    safeSecondaryPhases.length > 0 ||
-    Boolean(showCategories && safeCategories.length > 0) ||
+    Boolean(isSample) ||
+    showRisingSites ||
+    safeTags.length > 0 ||
+    safeCustomTags.length > 0 ||
     Boolean(safeEvidenceLevel) ||
     Boolean(safeKnowledgeStatus) ||
-    Boolean(showEntryKind && safeEntryKind) ||
-    Boolean(isSample);
+    Boolean(showEntryKind && safeEntryKind);
   if (!hasAny) return null;
 
   return (
@@ -548,23 +611,27 @@ function PlaybookTaxonomyBadges({
         </span>
       ) : null}
 
-      {safePrimaryPhase ? (
-        <span className="qw-pb-goal-badge" data-phase={safePrimaryPhase}>
-          {resolveEnumLabel(messages, t, "workspace.playbooks.phase", safePrimaryPhase)}
+      {showRisingSites ? (
+        <span className="qw-pb-rising-badge" data-rising-sites={risingSitesCount}>
+          {t("workspace.playbooks.risingSites", { count: risingSitesCount })}
         </span>
       ) : null}
 
-      {safeSecondaryPhases.length > 0
-        ? safeSecondaryPhases.map((phase) => (
-            <span
-              key={phase}
-              className="qw-pb-goal-badge qw-pb-goal-badge--secondary"
-              data-phase={phase}
-            >
-              {`${t("workspace.playbooks.secondaryPhasePrefix")}: ${resolveEnumLabel(messages, t, "workspace.playbooks.phase", phase)}`}
-            </span>
-          ))
-        : null}
+      {safeTags.map((tag, idx) => (
+        <span
+          key={tag.key || `${tag.label}-${idx}`}
+          className={joinClasses("qw-pb-tag-pill", idx === 0 && "qw-pb-tag-pill--primary")}
+          data-tag={tag.key}
+        >
+          {tag.label}
+        </span>
+      ))}
+
+      {safeCustomTags.map((custom) => (
+        <span key={`custom:${custom}`} className="qw-pb-custom-tag-pill" data-custom-tag={custom}>
+          {custom}
+        </span>
+      ))}
 
       {safeEvidenceLevel ? (
         <span className="qw-pb-evidence-badge" data-evidence-level={safeEvidenceLevel}>
@@ -583,15 +650,161 @@ function PlaybookTaxonomyBadges({
           {resolveEnumLabel(messages, t, "workspace.playbooks.entryKind", safeEntryKind)}
         </span>
       ) : null}
-
-      {showCategories && safeCategories.length > 0
-        ? safeCategories.map((cat) => (
-            <span key={cat} className="qw-pb-cat-pill" data-category={cat}>
-              {resolveEnumLabel(messages, t, "workspace.playbooks.category", cat)}
-            </span>
-          ))
-        : null}
     </div>
+  );
+}
+
+function PlaybookFlowStrip({
+  steps,
+  sourceEntryMap,
+  showInlineCitations,
+}: {
+  steps: readonly PlaybookFlowStep[];
+  sourceEntryMap: ReadonlyMap<string, MarginSourceEntry>;
+  showInlineCitations: boolean;
+}) {
+  const { t } = useRendererContext();
+  if (steps.length < 2) return null;
+
+  return (
+    <PlaybookCitedBlock>
+      <div className="qw-pb-flow" data-section-kind="flow" role="region" aria-label={t("workspace.playbooks.flowHeading")}>
+        <ol className="qw-pb-flow-track">
+          {steps.map((step, idx) => {
+            const label = asTrimmedText(step.label);
+            const sub = asTrimmedText(step.sub);
+            if (!label) return null;
+            return (
+              <li key={`flow-${idx}`} className="qw-pb-flow-item">
+                <div className="qw-pb-flow-node">
+                  <span className="qw-pb-flow-idx" aria-hidden="true">
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
+                  <div className="qw-pb-flow-text">
+                    <span className="qw-pb-flow-label">
+                      <PlaybookCitedText
+                        text={label}
+                        scopeKey={`flow-label-${idx}`}
+                        sourceEntryMap={sourceEntryMap}
+                        showInlineCitations={showInlineCitations}
+                      />
+                    </span>
+                    {sub ? (
+                      <span className="qw-pb-flow-sub">
+                        <PlaybookCitedText
+                          text={sub}
+                          scopeKey={`flow-sub-${idx}`}
+                          sourceEntryMap={sourceEntryMap}
+                          showInlineCitations={showInlineCitations}
+                        />
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+                {idx < steps.length - 1 ? (
+                  <span className="qw-pb-flow-arrow" aria-hidden="true">
+                    <ArrowRight size={13} />
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </PlaybookCitedBlock>
+  );
+}
+
+function PlaybookComparisonTableBlock({
+  table,
+  sourceEntryMap,
+  showInlineCitations,
+}: {
+  table: PlaybookComparisonTable;
+  sourceEntryMap: ReadonlyMap<string, MarginSourceEntry>;
+  showInlineCitations: boolean;
+}) {
+  const columns = Array.isArray(table.columns) ? asTextList(table.columns) : [];
+  const rows = Array.isArray(table.rows)
+    ? table.rows.filter((row) => isPlainRecord(row) && Array.isArray(row.cells))
+    : [];
+  if (columns.length < 2 || rows.length < 2) return null;
+  const caption = asTrimmedText(table.caption);
+
+  return (
+    <PlaybookCitedBlock>
+      <div className="qw-pb-comp-wrap" data-section-kind="comparison-table">
+        {caption ? (
+          <p className="qw-pb-comp-caption">
+            <PlaybookCitedText
+              text={caption}
+              scopeKey="comp-caption"
+              sourceEntryMap={sourceEntryMap}
+              showInlineCitations={showInlineCitations}
+            />
+          </p>
+        ) : null}
+        <div className="qw-pb-comp-scroll">
+          <table className="qw-pb-comp-table">
+            <thead>
+              <tr>
+                {columns.map((col, cIdx) => (
+                  <th key={`col-${cIdx}`} scope="col">
+                    {col}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, rIdx) => {
+                const rawBar =
+                  typeof row.bar === "number" && Number.isFinite(row.bar)
+                    ? Math.max(0, Math.min(100, Math.round(row.bar)))
+                    : null;
+                return (
+                  <tr key={`row-${rIdx}`}>
+                    {columns.map((_, cIdx) => {
+                      const cellText = asTrimmedText(row.cells[cIdx]);
+                      const showBar = rawBar !== null && cIdx === columns.length - 1;
+                      return (
+                        <td
+                          key={`cell-${rIdx}-${cIdx}`}
+                          className={joinClasses(
+                            cIdx === 0 && "qw-pb-comp-cell-lead",
+                            showBar && "qw-pb-comp-cell-bar",
+                          )}
+                        >
+                          <span className="qw-pb-comp-cell-text">
+                            <PlaybookCitedText
+                              text={cellText}
+                              scopeKey={`comp-${rIdx}-${cIdx}`}
+                              sourceEntryMap={sourceEntryMap}
+                              showInlineCitations={showInlineCitations}
+                            />
+                          </span>
+                          {showBar ? (
+                            <span
+                              className="qw-pb-comp-bar-track"
+                              aria-hidden="true"
+                              data-bar={rawBar}
+                            >
+                              <span
+                                className="qw-pb-comp-bar-fill"
+                                style={{ width: `${rawBar}%` }}
+                              />
+                            </span>
+                          ) : null}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </PlaybookCitedBlock>
   );
 }
 
@@ -608,7 +821,7 @@ function PlaybookStatsPanel({
   editorial?: boolean;
   formatters: ReturnType<typeof useMergedWorkspaceFormatters>;
 }) {
-  const { t } = useRendererContext();
+  const { t, messages } = useRendererContext();
   const periodLabel = formatters.formatMonth(stats.period);
   const adoptedPct = toPercentageValue(stats.adoptedBoardRate, statsScale) ?? 0;
   const nonAdoptedPct = toPercentageValue(stats.nonAdoptedBoardRate, statsScale) ?? 0;
@@ -764,7 +977,7 @@ function PlaybookSnippetBlock({
   body: string;
   format: "prose" | "code";
 }) {
-  const { t } = useRendererContext();
+  const { t, messages } = useRendererContext();
   const [copied, setCopied] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -828,7 +1041,7 @@ function PlaybookSourceLedger({
   onToggleSourceExcerpt: (refKey: string) => void;
   showCitationNumbers: boolean;
 }) {
-  const { t } = useRendererContext();
+  const { t, messages } = useRendererContext();
   const scope = useCiteScope();
   const activeNo = showCitationNumbers ? (scope?.focus?.no ?? scope?.expanded?.no ?? null) : null;
   const ListTag = showCitationNumbers ? "ol" : "ul";
@@ -1014,25 +1227,19 @@ function PlaybookDetailBody({
   const stats = playbook.latestStats ?? null;
   const safeBackHref = sanitizeRendererHref(backHref, false);
 
-  const resolvedPrimaryPhase = asTrimmedText(playbook.primaryPhase ?? content?.primary_phase);
-  const resolvedCategories = asTextList(
-    playbook.categories && playbook.categories.length > 0
-      ? playbook.categories
-      : content?.categories,
-  );
+  const resolvedTags = resolvePlaybookTags(playbook.tags, content?.tags);
+  const resolvedCustomTags = asTextList(playbook.customTags);
+  const resolvedConditions: PlaybookConditions | null = isPlainRecord(content?.conditions)
+    ? (content.conditions as PlaybookConditions)
+    : isPlainRecord(playbook.conditions)
+      ? (playbook.conditions as PlaybookConditions)
+      : null;
   const resolvedEvidenceLevel = asTrimmedText(
     playbook.evidenceLevel ?? content?.evidence_level,
   );
   const resolvedKnowledgeStatus = asTrimmedText(
     playbook.knowledgeStatus ?? content?.knowledge_status,
   );
-  const primaryPhaseLabel = resolvedPrimaryPhase
-    ? resolveEnumLabel(messages, t, "workspace.playbooks.phase", resolvedPrimaryPhase)
-    : "";
-  const primaryCategoryKey = resolvedCategories[0] ?? "";
-  const primaryCategoryLabel = primaryCategoryKey
-    ? resolveEnumLabel(messages, t, "workspace.playbooks.category", primaryCategoryKey)
-    : "";
   const evidenceLabel = resolvedEvidenceLevel
     ? resolveEnumLabel(messages, t, "workspace.playbooks.evidenceLevel", resolvedEvidenceLevel)
     : "";
@@ -1046,13 +1253,75 @@ function PlaybookDetailBody({
     : isPlainRecord(playbook.atAGlance)
       ? (playbook.atAGlance as PlaybookAtAGlance)
       : null;
-  const glanceCost = asTrimmedText(rawGlance?.cost);
-  const glanceTime = asTrimmedText(rawGlance?.time_to_signal);
+  const glanceCostNote = asTrimmedText(rawGlance?.cost_note);
+  const glanceTimeNote = asTrimmedText(rawGlance?.time_note);
   const glanceBestFor = asTrimmedText(rawGlance?.best_for);
   const glanceSkipIf = asTrimmedText(rawGlance?.skip_if);
-  const hasAtAGlance = Boolean(glanceCost || glanceTime || glanceBestFor || glanceSkipIf);
+  const hasFitSplit = Boolean(glanceBestFor || glanceSkipIf);
+
+  const condBudget = asTrimmedText(resolvedConditions?.budget);
+  const condCadence = asTrimmedText(resolvedConditions?.cadence);
+  const condTeamSize = asTrimmedText(resolvedConditions?.team_size);
+  const condTimeToResults = asTrimmedText(resolvedConditions?.time_to_results);
+
+  const conditionSpecs: Array<{ key: string; label: string; value: string; note?: string }> = [];
+  if (condBudget || glanceCostNote) {
+    conditionSpecs.push({
+      key: "budget",
+      label: t("workspace.playbooks.condition.budget"),
+      value: condBudget
+        ? resolveEnumLabel(messages, t, "workspace.playbooks.condition.budget", condBudget)
+        : glanceCostNote,
+      note: condBudget && glanceCostNote ? glanceCostNote : undefined,
+    });
+  }
+  if (condCadence) {
+    conditionSpecs.push({
+      key: "cadence",
+      label: t("workspace.playbooks.condition.cadence"),
+      value: resolveEnumLabel(messages, t, "workspace.playbooks.condition.cadence", condCadence),
+    });
+  }
+  if (condTeamSize) {
+    conditionSpecs.push({
+      key: "team_size",
+      label: t("workspace.playbooks.condition.teamSize"),
+      value: resolveEnumLabel(messages, t, "workspace.playbooks.condition.teamSize", condTeamSize),
+    });
+  }
+  if (condTimeToResults || glanceTimeNote) {
+    conditionSpecs.push({
+      key: "time_to_results",
+      label: t("workspace.playbooks.condition.timeToResults"),
+      value: condTimeToResults
+        ? resolveEnumLabel(
+            messages,
+            t,
+            "workspace.playbooks.condition.timeToResults",
+            condTimeToResults,
+          )
+        : glanceTimeNote,
+      note: condTimeToResults && glanceTimeNote ? glanceTimeNote : undefined,
+    });
+  }
 
   const whyParagraphs = asTextList(content?.why_it_works);
+  const flowSteps: PlaybookFlowStep[] = Array.isArray(content?.flow)
+    ? content.flow.filter((step): step is PlaybookFlowStep => isPlainRecord(step) && Boolean(asTrimmedText(step.label)))
+    : [];
+  const rawComparisonTable = isPlainRecord(content?.comparison_table)
+    ? (content.comparison_table as PlaybookComparisonTable)
+    : null;
+  const cleanCompColumns = Array.isArray(rawComparisonTable?.columns)
+    ? asTextList(rawComparisonTable.columns)
+    : [];
+  const cleanCompRows = Array.isArray(rawComparisonTable?.rows)
+    ? rawComparisonTable.rows.filter((row) => isPlainRecord(row) && Array.isArray(row.cells))
+    : [];
+  const comparisonTable: PlaybookComparisonTable | null =
+    rawComparisonTable && cleanCompColumns.length >= 2 && cleanCompRows.length >= 2
+      ? rawComparisonTable
+      : null;
   const claimVerdict: PlaybookClaimVerdictRecord | null = isPlainRecord(content?.claim_verdict)
     ? (content.claim_verdict as PlaybookClaimVerdictRecord)
     : null;
@@ -1177,7 +1446,14 @@ function PlaybookDetailBody({
   );
 
   const showWhySection = Boolean(
-    (content && (hasClaimVerdict || whyParagraphs.length > 0 || proofList.length > 0 || liveExamples.length > 0 || stats)) ||
+    (content &&
+      (hasClaimVerdict ||
+        whyParagraphs.length > 0 ||
+        flowSteps.length >= 2 ||
+        Boolean(comparisonTable) ||
+        proofList.length > 0 ||
+        liveExamples.length > 0 ||
+        stats)) ||
       (!content && (flatMechanismMd || liveExamples.length > 0 || stats)),
   );
   const showWatchOutsSection = Boolean(
@@ -1317,11 +1593,14 @@ function PlaybookDetailBody({
   const SectionHeadingTag = headingLevel === 2 ? "h3" : "h2";
   const SubHeadingTag = headingLevel === 2 ? "h4" : "h3";
   const showTopBar = Boolean(!hideTopLine && (railTopSlot || safeBackHref || headerActionsSlot));
+  const showRisingSitesMeta =
+    typeof playbook.risingSitesCount === "number" && playbook.risingSitesCount > 0;
   const showMetaLine = Boolean(
     playbook.isSample ||
+      showRisingSitesMeta ||
       (resolvedKnowledgeStatus && resolvedKnowledgeStatus !== "active") ||
-      primaryPhaseLabel ||
-      primaryCategoryLabel ||
+      resolvedTags.length > 0 ||
+      resolvedCustomTags.length > 0 ||
       evidenceLabel ||
       versionMetaText,
   );
@@ -1367,6 +1646,16 @@ function PlaybookDetailBody({
                         {t("workspace.playbooks.freeSample")}
                       </span>
                     ) : null}
+                    {showRisingSitesMeta ? (
+                      <span
+                        className="qw-pb-rising-badge"
+                        data-rising-sites={playbook.risingSitesCount}
+                      >
+                        {t("workspace.playbooks.risingSites", {
+                          count: playbook.risingSitesCount,
+                        })}
+                      </span>
+                    ) : null}
                     {resolvedKnowledgeStatus && resolvedKnowledgeStatus !== "active" ? (
                       <span
                         className="qw-pb-status-badge"
@@ -1375,27 +1664,33 @@ function PlaybookDetailBody({
                         {statusLabel}
                       </span>
                     ) : null}
-                    {primaryPhaseLabel || primaryCategoryLabel || evidenceLabel ? (
-                      <span className="qw-pb-crumb">
-                        {primaryPhaseLabel ? (
-                          <span data-phase={resolvedPrimaryPhase}>{primaryPhaseLabel}</span>
-                        ) : null}
-                        {primaryPhaseLabel && primaryCategoryLabel ? (
-                          <span className="qw-pb-sep" aria-hidden="true">
-                            /
-                          </span>
-                        ) : null}
-                        {primaryCategoryLabel ? (
-                          <span data-category={primaryCategoryKey}>{primaryCategoryLabel}</span>
-                        ) : null}
-                        {(primaryPhaseLabel || primaryCategoryLabel) && evidenceLabel ? (
-                          <span className="qw-pb-sep" aria-hidden="true">
-                            ·
-                          </span>
-                        ) : null}
-                        {evidenceLabel ? (
-                          <span data-evidence-level={resolvedEvidenceLevel}>{evidenceLabel}</span>
-                        ) : null}
+                    {resolvedTags.map((tag, idx) => (
+                      <span
+                        key={tag.key || `${tag.label}-${idx}`}
+                        className={joinClasses(
+                          "qw-pb-tag-pill",
+                          idx === 0 && "qw-pb-tag-pill--primary",
+                        )}
+                        data-tag={tag.key}
+                      >
+                        {tag.label}
+                      </span>
+                    ))}
+                    {resolvedCustomTags.map((custom) => (
+                      <span
+                        key={`custom:${custom}`}
+                        className="qw-pb-custom-tag-pill"
+                        data-custom-tag={custom}
+                      >
+                        {custom}
+                      </span>
+                    ))}
+                    {evidenceLabel ? (
+                      <span
+                        className="qw-pb-evidence-badge"
+                        data-evidence-level={resolvedEvidenceLevel}
+                      >
+                        {evidenceLabel}
                       </span>
                     ) : null}
                   </div>
@@ -1450,43 +1745,80 @@ function PlaybookDetailBody({
               ) : null}
             </header>
 
-            {hasAtAGlance ? (
-              <dl className="qw-pb-glance" data-section-kind="at-a-glance">
-                {glanceCost ? (
-                  <div className="qw-pb-glance-item">
-                    <dt className="qw-pb-glance-label">
-                      {t("workspace.playbooks.atAGlance.cost")}
-                    </dt>
-                    <dd className="qw-pb-glance-value">{glanceCost}</dd>
-                  </div>
-                ) : null}
-                {glanceTime ? (
-                  <div className="qw-pb-glance-item">
-                    <dt className="qw-pb-glance-label">
-                      {t("workspace.playbooks.atAGlance.timeToSignal")}
-                    </dt>
-                    <dd className="qw-pb-glance-value">{glanceTime}</dd>
-                  </div>
-                ) : null}
-                {glanceBestFor ? (
-                  <div className="qw-pb-glance-item">
-                    <dt className="qw-pb-glance-label">
-                      {t("workspace.playbooks.atAGlance.bestFor")}
-                    </dt>
-                    <dd className="qw-pb-glance-value">{glanceBestFor}</dd>
-                  </div>
-                ) : null}
-                {glanceSkipIf ? (
-                  <div className="qw-pb-glance-item">
-                    <dt className="qw-pb-glance-label">
-                      {t("workspace.playbooks.atAGlance.skipIf")}
-                    </dt>
-                    <dd className="qw-pb-glance-value qw-pb-glance-value--skip">
-                      {glanceSkipIf}
-                    </dd>
-                  </div>
-                ) : null}
-              </dl>
+            {conditionSpecs.length > 0 ? (
+              <PlaybookCitedBlock>
+                <dl className="qw-pb-conditions-strip" data-section-kind="conditions">
+                  {conditionSpecs.map((spec) => (
+                    <div
+                      key={spec.key}
+                      className="qw-pb-condition-cell"
+                      data-condition={spec.key}
+                    >
+                      <dt className="qw-pb-condition-label">{spec.label}</dt>
+                      <dd className="qw-pb-condition-value">{spec.value}</dd>
+                      {spec.note ? (
+                        <dd className="qw-pb-condition-note">
+                          <PlaybookCitedText
+                            text={spec.note}
+                            scopeKey={`cond-${spec.key}`}
+                            sourceEntryMap={sourceEntryMap}
+                            showInlineCitations={showInlineCitations}
+                          />
+                        </dd>
+                      ) : null}
+                    </div>
+                  ))}
+                </dl>
+              </PlaybookCitedBlock>
+            ) : null}
+
+            {hasFitSplit ? (
+              <PlaybookCitedBlock>
+                <div
+                  className={joinClasses(
+                    "qw-pb-fit-split",
+                    (!glanceBestFor || !glanceSkipIf) && "qw-pb-fit-split--single",
+                  )}
+                  data-section-kind="at-a-glance"
+                >
+                  {glanceBestFor ? (
+                    <div className="qw-pb-fit-card qw-pb-fit-card--best" data-fit="best-for">
+                      <div className="qw-pb-fit-head">
+                        <span className="qw-pb-dot qw-pb-dot--green" aria-hidden="true" />
+                        <span className="qw-pb-fit-label">
+                          {t("workspace.playbooks.atAGlance.bestFor")}
+                        </span>
+                      </div>
+                      <p className="qw-pb-fit-body">
+                        <PlaybookCitedText
+                          text={glanceBestFor}
+                          scopeKey="fit-best"
+                          sourceEntryMap={sourceEntryMap}
+                          showInlineCitations={showInlineCitations}
+                        />
+                      </p>
+                    </div>
+                  ) : null}
+                  {glanceSkipIf ? (
+                    <div className="qw-pb-fit-card qw-pb-fit-card--skip" data-fit="skip-if">
+                      <div className="qw-pb-fit-head">
+                        <span className="qw-pb-dot qw-pb-dot--coral" aria-hidden="true" />
+                        <span className="qw-pb-fit-label">
+                          {t("workspace.playbooks.atAGlance.skipIf")}
+                        </span>
+                      </div>
+                      <p className="qw-pb-fit-body">
+                        <PlaybookCitedText
+                          text={glanceSkipIf}
+                          scopeKey="fit-skip"
+                          sourceEntryMap={sourceEntryMap}
+                          showInlineCitations={showInlineCitations}
+                        />
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              </PlaybookCitedBlock>
             ) : null}
 
             {showMyRunsStrip ? (
@@ -1675,6 +2007,14 @@ function PlaybookDetailBody({
                 </div>
               ) : null}
 
+              {flowSteps.length >= 2 ? (
+                <PlaybookFlowStrip
+                  steps={flowSteps}
+                  sourceEntryMap={sourceEntryMap}
+                  showInlineCitations={showInlineCitations}
+                />
+              ) : null}
+
               {stats ? (
                 <div className="qw-pb-cohort" data-section-kind="cohort-stats">
                   <PlaybookStatsPanel
@@ -1748,6 +2088,14 @@ function PlaybookDetailBody({
 
                   {liveExamples.map((ex, idx) => renderLiveExampleRow(ex, idx))}
                 </div>
+              ) : null}
+
+              {comparisonTable ? (
+                <PlaybookComparisonTableBlock
+                  table={comparisonTable}
+                  sourceEntryMap={sourceEntryMap}
+                  showInlineCitations={showInlineCitations}
+                />
               ) : null}
             </section>
           ) : null}
@@ -2339,7 +2687,7 @@ export function PlaybookCardView({
   formatters: formatterOverrides,
   className,
 }: PlaybookCardViewProps) {
-  const { t } = useRendererContext();
+  const { t, messages } = useRendererContext();
   const formatters = useMergedWorkspaceFormatters(formatterOverrides);
   const resolvedMode: "list" | "detail" = mode ?? (playbook ? "detail" : "list");
 
@@ -2389,6 +2737,7 @@ export function PlaybookCardView({
                 );
               }
 
+              const conditionBadges = resolveConditionBadges(item.conditions, messages, t);
               const cardInner = (
                 <div
                   className={joinClasses(
@@ -2398,9 +2747,9 @@ export function PlaybookCardView({
                 >
                   <div className="qw-pb-item-main">
                     <PlaybookTaxonomyBadges
-                      primaryPhase={item.primaryPhase}
-                      secondaryPhases={item.secondaryPhases}
-                      categories={item.categories}
+                      tags={item.tags}
+                      customTags={item.customTags}
+                      risingSitesCount={item.risingSitesCount}
                       evidenceLevel={item.evidenceLevel}
                       knowledgeStatus={item.knowledgeStatus}
                       isSample={item.isSample}
@@ -2421,26 +2770,32 @@ export function PlaybookCardView({
                       {badgeNode}
                     </div>
                     <p className="qw-pb-item-summary">{item.summary}</p>
-                    {countBadges.length > 0 ? (
+                    {conditionBadges.length > 0 || countBadges.length > 0 ? (
                       <div className="qw-pb-counts">
+                        {conditionBadges.map((cond, idx) => (
+                          <Fragment key={cond.key}>
+                            {idx > 0 ? (
+                              <span className="qw-pb-dot-sep" aria-hidden="true">
+                                ·
+                              </span>
+                            ) : null}
+                            <span className="qw-pb-cond-inline">{cond.label}</span>
+                          </Fragment>
+                        ))}
+                        {conditionBadges.length > 0 && countBadges.length > 0 ? (
+                          <span className="qw-pb-dot-sep" aria-hidden="true">
+                            /
+                          </span>
+                        ) : null}
                         {countBadges.map((label, cIdx) => (
                           <Fragment key={label}>
                             {cIdx > 0 ? (
                               <span className="qw-pb-dot-sep" aria-hidden="true">
-                                /
+                                ·
                               </span>
                             ) : null}
                             <span>{label}</span>
                           </Fragment>
-                        ))}
-                      </div>
-                    ) : null}
-                    {item.tags && item.tags.length > 0 ? (
-                      <div className="qw-pb-tags">
-                        {item.tags.map((tag) => (
-                          <span key={tag.key} className="qw-pb-tag">
-                            {tag.label}
-                          </span>
                         ))}
                       </div>
                     ) : null}

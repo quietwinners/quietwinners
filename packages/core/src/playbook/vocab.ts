@@ -1,7 +1,9 @@
-// Controlled vocabularies, alias normalization, and deterministic URL/title helpers for playbooks.
+// Controlled vocabularies for playbook conditions & metadata, open-set tag slug helpers,
+// and deterministic URL/title helpers for playbooks (v3).
 import type {
-  PlaybookPhase,
-  PlaybookCategory,
+  PlaybookBudgetCondition,
+  PlaybookCadenceCondition,
+  PlaybookClaimVerdict,
   PlaybookDataOrigin,
   PlaybookEntryKind,
   PlaybookEvidenceLevel,
@@ -9,38 +11,46 @@ import type {
   PlaybookKnowledgeStatus,
   PlaybookProofOutcome,
   PlaybookRunOutcome,
+  PlaybookTagGroupId,
+  PlaybookTeamSizeCondition,
+  PlaybookTimeToResultsCondition,
   PlaybookVerificationSource,
-  PlaybookClaimVerdict,
 } from "./types.js";
 
-export const PLAYBOOK_PHASES: readonly PlaybookPhase[] = [
-  "idea_validation",
-  "product_design",
-  "build_ship",
+export const PLAYBOOK_TAG_GROUPS: readonly PlaybookTagGroupId[] = [
+  "research",
+  "product",
+  "qa_infra",
   "acquisition",
-  "activation_revenue",
-  "retention_growth",
+  "conversion",
+  "retention",
+  "analytics",
+  "ops",
 ];
 
-export const PLAYBOOK_CATEGORIES: readonly PlaybookCategory[] = [
-  "idea_discovery",
-  "demand_validation",
-  "positioning_mvp",
-  "ux_copywriting",
-  "engineering_launch",
-  "programmatic_seo",
-  "content_social",
-  "creators_affiliates",
-  "paid_acquisition",
-  "directories_ecosystems",
-  "geo_ai_search",
-  "outbound_partnerships",
-  "landing_onboarding",
-  "pricing_paywalls",
-  "lifecycle_retention",
-  "product_led_virality",
-  "analytics_experiments",
-  "ops_compliance",
+export const PLAYBOOK_BUDGET_CONDITIONS: readonly PlaybookBudgetCondition[] = [
+  "zero_budget",
+  "low_budget",
+  "high_budget",
+];
+
+export const PLAYBOOK_CADENCE_CONDITIONS: readonly PlaybookCadenceCondition[] = [
+  "one_off",
+  "monthly",
+  "weekly",
+  "daily",
+];
+
+export const PLAYBOOK_TEAM_SIZE_CONDITIONS: readonly PlaybookTeamSizeCondition[] = [
+  "solo",
+  "small_team",
+  "large_team",
+];
+
+export const PLAYBOOK_TIME_TO_RESULTS_CONDITIONS: readonly PlaybookTimeToResultsCondition[] = [
+  "short_term",
+  "mid_term",
+  "long_term",
 ];
 
 export const PLAYBOOK_ENTRY_KINDS: readonly PlaybookEntryKind[] = [
@@ -109,236 +119,87 @@ export const PLAYBOOK_CLAIM_VERDICTS: readonly PlaybookClaimVerdict[] = [
   "insufficient_evidence",
 ];
 
-export const PLAYBOOK_STAGES = ["exploring", "pre_launch", "launched", "scaling"] as const;
-export type PlaybookStage = (typeof PLAYBOOK_STAGES)[number];
+export const MAX_PLAYBOOK_CATALOG_TAGS = 3;
+export const PLAYBOOK_TAG_ID_RE = /^[a-z][a-z0-9_]{1,47}$/;
 
-export const PLAYBOOK_BUDGET_TIERS = ["bootstrapped", "low", "medium", "high"] as const;
-export type PlaybookBudgetTier = (typeof PLAYBOOK_BUDGET_TIERS)[number];
-
-export const PLAYBOOK_SITE_TYPES = [
-  "ai_tool",
-  "saas",
-  "tool_utility",
-  "dev_tool",
-  "consumer_app",
-  "content_community",
-  "media_news",
-  "media_streaming",
-  "directory",
-  "game",
-  "dtc_ecom",
-  "marketplace",
-  "affiliate_offer",
-  "digital_assets",
-  "lead_gen",
-  "edu_learning",
-  "fintech_crypto",
-] as const;
-
-export const PLAYBOOK_CHANNELS = [
-  "seo",
-  "programmatic_seo",
-  "geo",
-  "content",
-  "newsletter",
-  "app_store_optimization",
-  "directories",
-  "app_marketplaces",
-  "free_tools",
-  "open_source",
-  "youtube",
-  "tiktok",
-  "instagram",
-  "x",
-  "linkedin",
-  "facebook",
-  "reddit",
-  "pinterest",
-  "threads",
-  "building_in_public",
-  "product_hunt",
-  "hacker_news",
-  "discord",
-  "slack_communities",
-  "forums",
-  "events",
-  "google_ads",
-  "meta_ads",
-  "tiktok_ads",
-  "youtube_ads",
-  "linkedin_ads",
-  "x_ads",
-  "apple_search_ads",
-  "cold_email",
-  "cold_dm",
-  "cold_calling",
-  "email_marketing",
-  "affiliate_program",
-  "influencers",
-  "partnerships",
-  "podcasts",
-  "press",
-  "referral_program",
-  "webinars",
-  "viral_sharing",
-] as const;
-
-const PHASE_ALIASES: Record<string, PlaybookPhase> = {
-  idea: "idea_validation",
-  validation: "idea_validation",
-  discovery: "idea_validation",
-  opportunity: "idea_validation",
-  design: "product_design",
-  positioning: "product_design",
-  mvp: "product_design",
-  ux: "product_design",
-  build: "build_ship",
-  launch: "build_ship",
-  shipping: "build_ship",
-  engineering: "build_ship",
-  traffic: "acquisition",
-  distribution: "acquisition",
+const TAG_GROUP_ALIASES: Record<string, PlaybookTagGroupId> = {
+  idea: "research",
+  validation: "research",
+  positioning: "research",
+  engineering: "product",
+  design: "product",
+  build: "product",
+  qa: "qa_infra",
+  infra: "qa_infra",
+  infrastructure: "qa_infra",
+  testing: "qa_infra",
   growth: "acquisition",
-  activation: "activation_revenue",
-  revenue: "activation_revenue",
-  monetization: "activation_revenue",
-  paid_conversion: "activation_revenue",
-  conversion: "activation_revenue",
-  signup: "activation_revenue",
-  onboarding: "activation_revenue",
-  pricing: "activation_revenue",
-  retention: "retention_growth",
-  referral: "retention_growth",
-  virality: "retention_growth",
-  word_of_mouth: "retention_growth",
-  churn: "retention_growth",
-  renewal: "retention_growth",
-  compounding: "retention_growth",
+  marketing: "acquisition",
+  distribution: "acquisition",
+  monetization: "conversion",
+  pricing: "conversion",
+  revenue: "conversion",
+  community: "retention",
+  lifecycle: "retention",
+  data: "analytics",
+  experiments: "analytics",
+  operations: "ops",
+  business: "ops",
 };
 
-const CATEGORY_ALIASES: Record<string, PlaybookCategory> = {
-  idea: "idea_discovery",
-  ideas: "idea_discovery",
-  opportunity: "idea_discovery",
-  niche_discovery: "idea_discovery",
-  validation: "demand_validation",
-  demand: "demand_validation",
-  fake_door: "demand_validation",
-  presale: "demand_validation",
-  positioning: "positioning_mvp",
-  mvp: "positioning_mvp",
-  offer: "positioning_mvp",
-  scoping: "positioning_mvp",
-  ux: "ux_copywriting",
-  copywriting: "ux_copywriting",
-  conversion_copy: "ux_copywriting",
-  localization: "ux_copywriting",
-  launch: "engineering_launch",
-  engineering: "engineering_launch",
-  ai_coding: "engineering_launch",
-  launch_infra: "engineering_launch",
-  pseo: "programmatic_seo",
-  free_tools: "programmatic_seo",
-  seo_tools: "programmatic_seo",
-  seo: "programmatic_seo",
-  social: "content_social",
-  content: "content_social",
-  building_in_public: "content_social",
-  kol: "creators_affiliates",
-  kol_marketing: "creators_affiliates",
-  influencers: "creators_affiliates",
-  creators: "creators_affiliates",
-  affiliates: "creators_affiliates",
-  paid_ads: "paid_acquisition",
-  ads: "paid_acquisition",
-  directories: "directories_ecosystems",
-  ecosystems: "directories_ecosystems",
-  open_source: "directories_ecosystems",
-  oss_ecosystem: "directories_ecosystems",
-  geo: "geo_ai_search",
-  ai_seo: "geo_ai_search",
-  ai_search: "geo_ai_search",
-  outbound: "outbound_partnerships",
-  cold_email: "outbound_partnerships",
-  partnerships: "outbound_partnerships",
-  landing_page: "landing_onboarding",
-  onboarding: "landing_onboarding",
-  cro: "landing_onboarding",
-  pricing: "pricing_paywalls",
-  paywalls: "pricing_paywalls",
-  retention: "lifecycle_retention",
-  lifecycle: "lifecycle_retention",
-  email_lifecycle: "lifecycle_retention",
-  plg: "product_led_virality",
-  viral_loops: "product_led_virality",
-  analytics: "analytics_experiments",
-  experiments: "analytics_experiments",
-  ab_testing: "analytics_experiments",
-  metrics: "analytics_experiments",
-  attribution: "analytics_experiments",
-  ops: "ops_compliance",
-  compliance: "ops_compliance",
-  moderation: "ops_compliance",
-  risk: "ops_compliance",
-  guardrails: "ops_compliance",
+const BUDGET_CONDITION_ALIASES: Record<string, PlaybookBudgetCondition> = {
+  zero: "zero_budget",
+  free: "zero_budget",
+  bootstrapped: "zero_budget",
+  no_budget: "zero_budget",
+  low: "low_budget",
+  modest: "low_budget",
+  small: "low_budget",
+  medium: "low_budget",
+  mid: "low_budget",
+  high: "high_budget",
+  paid: "high_budget",
+  funded: "high_budget",
+  enterprise: "high_budget",
 };
 
-const STAGE_ALIASES: Record<string, PlaybookStage> = {
-  seeking_growth: "launched",
-  early_traction: "launched",
-  growth: "launched",
-  idea: "exploring",
-  validation: "exploring",
-  mvp: "pre_launch",
-  beta: "pre_launch",
-  scale: "scaling",
+const CADENCE_CONDITION_ALIASES: Record<string, PlaybookCadenceCondition> = {
+  once: "one_off",
+  one_time: "one_off",
+  onetime: "one_off",
+  single: "one_off",
+  month: "monthly",
+  per_month: "monthly",
+  week: "weekly",
+  per_week: "weekly",
+  day: "daily",
+  every_day: "daily",
+  ongoing: "weekly",
 };
 
-const BUDGET_ALIASES: Record<string, PlaybookBudgetTier> = {
-  zero: "bootstrapped",
-  free: "bootstrapped",
-  modest: "low",
-  small: "low",
-  mid: "medium",
-  funded: "high",
-  enterprise: "high",
+const TEAM_SIZE_CONDITION_ALIASES: Record<string, PlaybookTeamSizeCondition> = {
+  indie: "solo",
+  one: "solo",
+  solo_founder: "solo",
+  small: "small_team",
+  startup: "small_team",
+  large: "large_team",
+  team: "small_team",
+  enterprise: "large_team",
 };
 
-const SITE_TYPE_ALIASES: Record<string, (typeof PLAYBOOK_SITE_TYPES)[number]> = {
-  b2b_saas: "saas",
-  b2c_app: "consumer_app",
-  mobile_app: "consumer_app",
-  utility: "tool_utility",
-  tools: "tool_utility",
-  developer_tool: "dev_tool",
-  ecommerce: "dtc_ecom",
-  ecom: "dtc_ecom",
-  community: "content_community",
-  education: "edu_learning",
-  fintech: "fintech_crypto",
-  crypto: "fintech_crypto",
-};
-
-const CHANNEL_ALIASES: Record<string, (typeof PLAYBOOK_CHANNELS)[number]> = {
-  x_twitter: "x",
-  twitter: "x",
-  pseo: "programmatic_seo",
-  ai_search: "geo",
-  ai_app_directory: "directories",
-  directory: "directories",
-  oss: "open_source",
-  github: "open_source",
-  creators: "influencers",
-  kol: "influencers",
-  affiliate: "affiliate_program",
-  affiliates: "affiliate_program",
-  referral: "referral_program",
-  email: "email_marketing",
-  facebook_ads: "meta_ads",
-  ig: "instagram",
-  yt: "youtube",
-  ph: "product_hunt",
-  hn: "hacker_news",
+const TIME_TO_RESULTS_ALIASES: Record<string, PlaybookTimeToResultsCondition> = {
+  short: "short_term",
+  fast: "short_term",
+  immediate: "short_term",
+  days: "short_term",
+  mid: "mid_term",
+  medium: "mid_term",
+  medium_term: "mid_term",
+  weeks: "mid_term",
+  long: "long_term",
+  slow: "long_term",
+  months: "long_term",
 };
 
 export interface VocabResolveResult<T extends string> {
@@ -384,48 +245,196 @@ function resolveWithAliases<T extends string>(
   return { ok: false, raw: trimmed, allowed };
 }
 
-export function resolvePlaybookPhase(raw: string): VocabResolveResult<PlaybookPhase> | VocabResolveError {
-  return resolveWithAliases(raw, PLAYBOOK_PHASES, PHASE_ALIASES);
+export function resolvePlaybookTagGroup(
+  raw: string,
+): VocabResolveResult<PlaybookTagGroupId> | VocabResolveError {
+  return resolveWithAliases(raw, PLAYBOOK_TAG_GROUPS, TAG_GROUP_ALIASES);
 }
 
-export function normalizePlaybookPhase(raw: string): PlaybookPhase | null {
-  const res = resolvePlaybookPhase(raw);
+export function normalizePlaybookTagGroup(raw: string): PlaybookTagGroupId | null {
+  const res = resolvePlaybookTagGroup(raw);
   return res.ok ? res.value : null;
 }
 
-export function resolvePlaybookCategory(
+export function resolvePlaybookBudgetCondition(
   raw: string,
-): VocabResolveResult<PlaybookCategory> | VocabResolveError {
-  return resolveWithAliases(raw, PLAYBOOK_CATEGORIES, CATEGORY_ALIASES);
+): VocabResolveResult<PlaybookBudgetCondition> | VocabResolveError {
+  return resolveWithAliases(raw, PLAYBOOK_BUDGET_CONDITIONS, BUDGET_CONDITION_ALIASES);
 }
 
-export function normalizePlaybookCategory(raw: string): PlaybookCategory | null {
-  const res = resolvePlaybookCategory(raw);
+export function normalizePlaybookBudgetCondition(raw: string): PlaybookBudgetCondition | null {
+  const res = resolvePlaybookBudgetCondition(raw);
   return res.ok ? res.value : null;
 }
 
-export function resolvePlaybookStage(
+export function resolvePlaybookCadenceCondition(
   raw: string,
-): VocabResolveResult<PlaybookStage> | VocabResolveError {
-  return resolveWithAliases(raw, PLAYBOOK_STAGES, STAGE_ALIASES);
+): VocabResolveResult<PlaybookCadenceCondition> | VocabResolveError {
+  return resolveWithAliases(raw, PLAYBOOK_CADENCE_CONDITIONS, CADENCE_CONDITION_ALIASES);
 }
 
-export function resolvePlaybookBudgetTier(
-  raw: string,
-): VocabResolveResult<PlaybookBudgetTier> | VocabResolveError {
-  return resolveWithAliases(raw, PLAYBOOK_BUDGET_TIERS, BUDGET_ALIASES);
+export function normalizePlaybookCadenceCondition(raw: string): PlaybookCadenceCondition | null {
+  const res = resolvePlaybookCadenceCondition(raw);
+  return res.ok ? res.value : null;
 }
 
-export function resolvePlaybookSiteType(
+export function resolvePlaybookTeamSizeCondition(
   raw: string,
-): VocabResolveResult<(typeof PLAYBOOK_SITE_TYPES)[number]> | VocabResolveError {
-  return resolveWithAliases(raw, PLAYBOOK_SITE_TYPES, SITE_TYPE_ALIASES);
+): VocabResolveResult<PlaybookTeamSizeCondition> | VocabResolveError {
+  return resolveWithAliases(raw, PLAYBOOK_TEAM_SIZE_CONDITIONS, TEAM_SIZE_CONDITION_ALIASES);
 }
 
-export function resolvePlaybookChannel(
+export function normalizePlaybookTeamSizeCondition(raw: string): PlaybookTeamSizeCondition | null {
+  const res = resolvePlaybookTeamSizeCondition(raw);
+  return res.ok ? res.value : null;
+}
+
+export function resolvePlaybookTimeToResultsCondition(
   raw: string,
-): VocabResolveResult<(typeof PLAYBOOK_CHANNELS)[number]> | VocabResolveError {
-  return resolveWithAliases(raw, PLAYBOOK_CHANNELS, CHANNEL_ALIASES);
+): VocabResolveResult<PlaybookTimeToResultsCondition> | VocabResolveError {
+  return resolveWithAliases(raw, PLAYBOOK_TIME_TO_RESULTS_CONDITIONS, TIME_TO_RESULTS_ALIASES);
+}
+
+export function normalizePlaybookTimeToResultsCondition(
+  raw: string,
+): PlaybookTimeToResultsCondition | null {
+  const res = resolvePlaybookTimeToResultsCondition(raw);
+  return res.ok ? res.value : null;
+}
+
+/** Normalizes an open-set catalog tag ID into canonical lowercase snake_case slug format. */
+export function normalizePlaybookTagId(raw: string): string | null {
+  const slug = normalizeKey(raw);
+  if (!PLAYBOOK_TAG_ID_RE.test(slug)) return null;
+  return slug;
+}
+
+export interface TagCatalogResolutionNode {
+  id: string;
+  parent_id: string | null;
+  merged_into_id?: string | null;
+  aliases?: readonly string[];
+}
+
+/**
+ * Resolves open-set tag IDs against an optional live catalog: maps aliases and merged tags to
+ * canonical IDs, folds child tags into their parent when all siblings (or >= 3 siblings) are
+ * listed, deduplicates while preserving primary-first order, and caps at maxTags (default 3).
+ */
+export function resolvePlaybookTagIds(
+  rawTags: readonly string[],
+  catalog?: readonly TagCatalogResolutionNode[],
+  maxTags = MAX_PLAYBOOK_CATALOG_TAGS,
+): {
+  tags: string[];
+  normalizations: Array<{ from: string; to: string }>;
+} {
+  const normalizations: Array<{ from: string; to: string }> = [];
+  const byId = new Map<string, TagCatalogResolutionNode>();
+  const aliasMap = new Map<string, string>();
+  const childrenByParent = new Map<string, string[]>();
+
+  if (catalog) {
+    for (const node of catalog) {
+      byId.set(node.id, node);
+      if (node.parent_id) {
+        const list = childrenByParent.get(node.parent_id) ?? [];
+        list.push(node.id);
+        childrenByParent.set(node.parent_id, list);
+      }
+      for (const alias of node.aliases ?? []) {
+        const key = alias.trim().toLowerCase();
+        if (key && !aliasMap.has(key)) aliasMap.set(key, node.id);
+        const norm = normalizeKey(alias);
+        if (norm && !aliasMap.has(norm)) aliasMap.set(norm, node.id);
+      }
+    }
+  }
+
+  const followMerge = (id: string): string => {
+    let cur = id;
+    const seen = new Set<string>();
+    while (byId.has(cur) && byId.get(cur)!.merged_into_id && !seen.has(cur)) {
+      seen.add(cur);
+      cur = byId.get(cur)!.merged_into_id!;
+    }
+    return cur;
+  };
+
+  const resolved: string[] = [];
+  for (const raw of rawTags) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const lower = trimmed.toLowerCase();
+    const normSlug = normalizeKey(trimmed);
+    let target: string | null = null;
+
+    if (byId.has(trimmed)) {
+      target = followMerge(trimmed);
+    } else if (byId.has(normSlug)) {
+      target = followMerge(normSlug);
+    } else if (aliasMap.has(lower)) {
+      target = followMerge(aliasMap.get(lower)!);
+    } else if (aliasMap.has(normSlug)) {
+      target = followMerge(aliasMap.get(normSlug)!);
+    } else if (PLAYBOOK_TAG_ID_RE.test(normSlug)) {
+      target = normSlug;
+    }
+
+    if (!target) continue;
+    if (target !== trimmed) {
+      normalizations.push({ from: trimmed, to: target });
+    }
+    if (!resolved.includes(target)) {
+      resolved.push(target);
+    }
+  }
+
+  // Fold children into their parent when all children of a parent (or >= 3 children) are present,
+  // or drop redundant parent when 1-2 specific children are selected alongside their parent.
+  if (catalog && resolved.length > 1) {
+    const byParent = new Map<string, string[]>();
+    for (const id of resolved) {
+      const parentId = byId.get(id)?.parent_id;
+      if (parentId) {
+        const canonicalParent = followMerge(parentId);
+        const list = byParent.get(canonicalParent) ?? [];
+        list.push(id);
+        byParent.set(canonicalParent, list);
+      }
+    }
+    const folded = new Set<string>();
+    const replacements = new Map<string, string>();
+    const redundantParents = new Map<string, string>();
+    for (const [parentId, selectedChildren] of byParent.entries()) {
+      const totalChildren = childrenByParent.get(parentId)?.length ?? 0;
+      if (selectedChildren.length >= 3 || (totalChildren >= 2 && selectedChildren.length === totalChildren)) {
+        for (const childId of selectedChildren) {
+          folded.add(childId);
+          replacements.set(childId, parentId);
+        }
+      } else if (resolved.includes(parentId) && selectedChildren.length > 0) {
+        redundantParents.set(parentId, selectedChildren[0]!);
+      }
+    }
+    if (folded.size > 0 || redundantParents.size > 0) {
+      const next: string[] = [];
+      for (const id of resolved) {
+        if (redundantParents.has(id)) {
+          normalizations.push({ from: id, to: redundantParents.get(id)! });
+          continue;
+        }
+        const mapped = replacements.get(id) ?? id;
+        if (mapped !== id) {
+          normalizations.push({ from: id, to: mapped });
+        }
+        if (!next.includes(mapped)) next.push(mapped);
+      }
+      return { tags: next.slice(0, maxTags), normalizations };
+    }
+  }
+
+  return { tags: resolved.slice(0, maxTags), normalizations };
 }
 
 const TRACKING_QUERY_PARAMS = new Set([

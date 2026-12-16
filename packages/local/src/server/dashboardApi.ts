@@ -401,25 +401,16 @@ function stripPlaybookExt(fileName: string): string {
 }
 
 function buildLocalPlaybookTags(
-  userTags: readonly string[],
-  appliesTo?: PlaybookAppliesTo | null,
+  catalogTags: readonly string[],
 ): PlaybookTagData[] {
   const seen = new Set<string>();
   const out: PlaybookTagData[] = [];
-  const pushTag = (key: string, label: string) => {
-    const dedupKey = label.trim().toLowerCase();
-    if (!dedupKey || seen.has(dedupKey)) return;
+  for (const tag of catalogTags) {
+    const cleaned = tag.trim();
+    const dedupKey = cleaned.toLowerCase();
+    if (!dedupKey || seen.has(dedupKey)) continue;
     seen.add(dedupKey);
-    out.push({ key, label: label.trim() });
-  };
-  for (const tag of userTags) {
-    pushTag(`tag:${tag}`, tag);
-  }
-  for (const stage of appliesTo?.stages ?? []) {
-    pushTag(`stage:${stage}`, stage.replace(/_/g, " "));
-  }
-  for (const budget of appliesTo?.budget_tiers ?? []) {
-    pushTag(`budget:${budget}`, `${budget.replace(/_/g, " ")} budget`);
+    out.push({ key: cleaned, label: cleaned.replace(/_/g, " ") });
   }
   return out;
 }
@@ -473,16 +464,16 @@ export async function buildPlaybooksListPayload(
       version: priv?.baseVersion ?? null,
       source: "local",
       href: `/playbooks/${encodeURIComponent(p.playbookId)}`,
-      tags: buildLocalPlaybookTags(priv?.tags ?? [], p.appliesTo),
+      tags: buildLocalPlaybookTags(p.tags),
+      customTags: priv?.customTags ?? [],
+      conditions: p.conditions,
       entryKind: p.entryKind,
       knowledgeStatus: p.knowledgeStatus,
       evidenceLevel: p.evidenceLevel,
-      primaryPhase: p.primaryPhase,
-      secondaryPhases: p.secondaryPhases,
-      categories: p.categories,
       stepsCount: p.stepsCount,
       checksCount: p.checksCount,
       killCriteriaPreview: priv?.firstTestKillCriteria ?? [],
+      updatedAt: p.updatedAt,
     };
   });
 
@@ -523,15 +514,15 @@ export async function buildPlaybookDetailPayload(
       source: "local",
       href: `/playbooks/${encodeURIComponent(slug)}`,
       tags: buildLocalPlaybookTags(privateLoaded.tags),
+      customTags: privateLoaded.customTags,
+      conditions: privateLoaded.conditions,
       entryKind: privateLoaded.entryKind,
       knowledgeStatus: privateLoaded.knowledgeStatus,
       evidenceLevel: privateLoaded.evidenceLevel,
-      primaryPhase: privateLoaded.primaryPhase,
-      secondaryPhases: privateLoaded.secondaryPhases,
-      categories: privateLoaded.categories,
       stepsCount: privateLoaded.content.how_to.steps.length,
       checksCount: privateLoaded.content.how_to.checks?.length ?? 0,
       killCriteriaPreview: privateLoaded.firstTestKillCriteria,
+      updatedAt: privateLoaded.updatedAt,
     };
     const detail: PlaybookDetailData = {
       content: privateLoaded.content,
@@ -577,18 +568,18 @@ export async function buildPlaybookDetailPayload(
     version: baseVersion,
     source: "local",
     href: `/playbooks/${encodeURIComponent(loaded.playbookId)}`,
-    tags: buildLocalPlaybookTags(privMeta?.tags ?? []),
+    tags: buildLocalPlaybookTags(loaded.tags),
+    customTags: privMeta?.customTags ?? [],
+    conditions: loaded.conditions,
     entryKind: loaded.entryKind,
     knowledgeStatus: loaded.knowledgeStatus,
     evidenceLevel: loaded.evidenceLevel,
-    primaryPhase: loaded.primaryPhase,
-    secondaryPhases: loaded.secondaryPhases,
-    categories: loaded.categories,
     stepsCount: loaded.stepsCount,
     checksCount: loaded.checksCount,
     killCriteriaPreview:
       privMeta?.firstTestKillCriteria ??
-      (loaded.content.first_test.kill_criteria ? [loaded.content.first_test.kill_criteria] : []),
+      (loaded.content.first_test?.kill_criteria ? [loaded.content.first_test.kill_criteria] : []),
+    updatedAt: loaded.updatedAt,
   };
   const detail: PlaybookDetailData = {
     content: loaded.content,

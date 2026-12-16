@@ -1101,6 +1101,7 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
               id: req.id,
               result: {
                 structuredContent: {
+                  mode: "list",
                   as_of_month: "2026-11",
                   source: "hosted",
                   playbooks: [
@@ -1111,9 +1112,12 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
                       entry_kind: "tactic",
                       knowledge_status: "active",
                       evidence_level: "L3",
-                      primary_phase: "acquisition",
-                      secondary_phases: [],
-                      categories: ["programmatic_seo"],
+                      tags: ["free_tools", "programmatic_seo"],
+                      conditions: { budget: "zero_budget", cadence: "one_off", time_to_results: "mid_term" },
+                      best_for: "Domains with existing topical authority",
+                      skip_if: "Thin cloned tool without unique UX",
+                      rising_sites_count: 3,
+                      updated_at: "2026-11-01T00:00:00.000Z",
                       is_sample: false,
                       requires_membership: true,
                     },
@@ -1441,24 +1445,31 @@ Publish the changelog before the announcement.
       entry_kind: "tactic",
       knowledge_status: "active",
       evidence_level: "L3",
-      primary_phase: "acquisition",
-      secondary_phases: [],
-      categories: ["programmatic_seo"],
+      tags: ["free_tools", "programmatic_seo"],
+      conditions: { budget: "zero_budget", cadence: "one_off", time_to_results: "mid_term" },
+      best_for: "Domains with existing topical authority",
+      skip_if: "Thin cloned tool without unique UX",
+      rising_sites_count: 3,
+      updated_at: "2026-11-01T00:00:00.000Z",
       is_sample: false,
     };
     const hostedContent = {
       entry_kind: "tactic",
       knowledge_status: "active",
       evidence_level: "L3",
-      primary_phase: "acquisition",
-      secondary_phases: [],
-      categories: ["programmatic_seo"],
+      tags: ["free_tools", "programmatic_seo"],
+      conditions: {
+        budget: "zero_budget",
+        cadence: "one_off",
+        team_size: "solo",
+        time_to_results: "mid_term",
+      },
       thesis: "Free single-purpose tools attract recurring search traffic when matched to real calculation or lookup intent [R1].",
       at_a_glance: {
-        cost: "1-2 days per tool",
-        time_to_signal: "4-6 weeks",
         best_for: "Domains with existing topical authority",
         skip_if: "Thin cloned tool without unique UX",
+        cost_note: "1-2 days per tool",
+        time_note: "4-6 weeks",
       },
       why_it_works: ["Free single-purpose tools attract recurring search traffic [R1]."],
       proof: [],
@@ -1528,6 +1539,7 @@ Publish the changelog before the announcement.
         if (name === "search_playbooks") {
           return jsonReply(req.id, {
             structuredContent: {
+              mode: "list",
               as_of_month: "2026-11",
               source: "hosted",
               playbooks: [{ ...hostedSummary, requires_membership: true }],
@@ -1618,7 +1630,7 @@ Publish the changelog before the announcement.
         project_id: projectId,
         query: "utility tools",
         context_override: contextOverride,
-        growth_engine: "seo",
+        tag: "programmatic_seo",
         limit: 5,
       });
       assert.equal(searched.source, "hosted");
@@ -1629,7 +1641,7 @@ Publish the changelog before the announcement.
         args: {
           query: "utility tools",
           context_override: contextOverride,
-          growth_engine: "seo",
+          tag: "programmatic_seo",
           limit: 5,
         },
       });
@@ -1804,9 +1816,10 @@ Publish the changelog before the announcement.
         `---
 title: Free Calculator Micro-Tools
 summary: Capture high-intent search queries with single-purpose calculators.
-growth_engine: seo
-stages: [pre_launch, launched]
-budget_tiers: [bootstrapped, low]
+tags: [free_tools, programmatic_seo]
+budget: zero_budget
+cadence: one_off
+time_to_results: mid_term
 prerequisites:
   - Clear calculation problem with recurring search demand
 steps:
@@ -1824,8 +1837,8 @@ Ship clean, fast calculators paired with a contextual CTA to your core product.
 
       const found = await callChecked("search_playbooks", {
         query: "calculators",
-        stage: "launched",
-        budget_tier: "bootstrapped",
+        tag: "free_tools",
+        budget: "zero_budget",
       });
       assert.equal(found.source, "local");
       assert.equal(found.playbooks.length, 1);
@@ -1846,9 +1859,8 @@ Ship clean, fast calculators paired with a contextual CTA to your core product.
         `---
 title: Uppercase SEO Checklist
 summary: Checklist for scaling organic templates.
-growth_engine: seo
-stages: [scaling]
-budget_tiers: [high]
+tags: [seo]
+budget: high_budget
 ---
 
 # Uppercase SEO Checklist
@@ -1902,8 +1914,8 @@ Audit crawl budget and internal links.
       const overriddenByArgs = await callChecked("search_playbooks", {
         project_id: savedProj.project_id,
         query: "Checklist",
-        stage: "scaling",
-        budget_tier: "high",
+        tag: "seo",
+        budget: "high_budget",
       });
       assert.deepEqual(
         overriddenByArgs.playbooks.map((p) => p.playbook_id),

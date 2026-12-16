@@ -6,22 +6,27 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  PLAYBOOK_CATEGORIES,
-  PLAYBOOK_PHASES,
+  PLAYBOOK_BUDGET_CONDITIONS,
+  PLAYBOOK_CADENCE_CONDITIONS,
+  PLAYBOOK_TAG_GROUPS,
+  PLAYBOOK_TEAM_SIZE_CONDITIONS,
+  PLAYBOOK_TIME_TO_RESULTS_CONDITIONS,
   applyPlaybookEvolutionPatch,
   auditPlaybooks,
   buildForkedPlaybookContent,
   detectDuplicatePlaybook,
   extractPlaybookContentMeta,
   normalizePlaybookSourceUrl,
+  normalizePlaybookTagId,
   parsePlaybookYaml,
   parsePlaybookYamlWithError,
   projectPlaybookContentFields,
   renderPlaybookMarkdown,
-  resolvePlaybookBudgetTier,
-  resolvePlaybookCategory,
-  resolvePlaybookPhase,
-  resolvePlaybookStage,
+  resolvePlaybookBudgetCondition,
+  resolvePlaybookCadenceCondition,
+  resolvePlaybookTagGroup,
+  resolvePlaybookTeamSizeCondition,
+  resolvePlaybookTimeToResultsCondition,
   serializePlaybookDocumentMarkdown,
   serializePlaybookYaml,
   serializeYamlObject,
@@ -33,16 +38,20 @@ function validActiveContent(overrides = {}) {
     entry_kind: "tactic",
     knowledge_status: "active",
     evidence_level: "L3",
-    primary_phase: "acquisition",
-    secondary_phases: ["activation_revenue"],
-    categories: ["programmatic_seo", "content_social"],
+    tags: ["free_tools", "programmatic_seo"],
+    conditions: {
+      budget: "zero_budget",
+      cadence: "one_off",
+      team_size: "solo",
+      time_to_results: "mid_term",
+    },
     thesis:
       "Free single-purpose calculators capture bottom-of-funnel searchers far better than generic blog posts, as long as your domain has enough authority to rank [R1].",
     at_a_glance: {
-      cost: "0 USD + 1-2 days",
-      time_to_signal: "4-8 weeks",
       best_for: "SaaS & utilities with clear math intent",
       skip_if: "Brand-new domain with zero backlinks",
+      cost_note: "0 USD + 1-2 days",
+      time_note: "4-8 weeks",
     },
     why_it_works: [
       "Free single-purpose calculators rank for bottom-of-funnel queries and convert visitors directly because users finish the calculation and immediately want the fuller workflow [R1].",
@@ -125,45 +134,76 @@ function validActiveContent(overrides = {}) {
 }
 
 describe("@quietwinners/core/playbook engine", () => {
-  test("validates complete active tactic and normalizes aliases across 6 lifecycle phases, 18 categories, stages, and budget", () => {
-    assert.equal(PLAYBOOK_PHASES.length, 6);
-    assert.equal(PLAYBOOK_CATEGORIES.length, 18);
-    assert.equal(resolvePlaybookPhase("validation").ok && resolvePlaybookPhase("validation").value, "idea_validation");
-    assert.equal(resolvePlaybookPhase("mvp").ok && resolvePlaybookPhase("mvp").value, "product_design");
-    assert.equal(resolvePlaybookPhase("launch").ok && resolvePlaybookPhase("launch").value, "build_ship");
-    assert.equal(resolvePlaybookPhase("virality").ok && resolvePlaybookPhase("virality").value, "retention_growth");
-    assert.equal(resolvePlaybookCategory("moderation").ok && resolvePlaybookCategory("moderation").value, "ops_compliance");
-    assert.equal(resolvePlaybookCategory("analytics").ok && resolvePlaybookCategory("analytics").value, "analytics_experiments");
-    assert.equal(resolvePlaybookCategory("copywriting").ok && resolvePlaybookCategory("copywriting").value, "ux_copywriting");
-    assert.equal(resolvePlaybookCategory("validation").ok && resolvePlaybookCategory("validation").value, "demand_validation");
+  test("validates complete active tactic, open-set tags, 4 conditions, optional flow/comparison_table, and slimmed applies_to", () => {
+    assert.equal(PLAYBOOK_TAG_GROUPS.length, 8);
+    assert.equal(PLAYBOOK_BUDGET_CONDITIONS.length, 3);
+    assert.equal(PLAYBOOK_CADENCE_CONDITIONS.length, 4);
+    assert.equal(PLAYBOOK_TEAM_SIZE_CONDITIONS.length, 3);
+    assert.equal(PLAYBOOK_TIME_TO_RESULTS_CONDITIONS.length, 3);
+    assert.equal(resolvePlaybookTagGroup("research").ok && resolvePlaybookTagGroup("research").value, "research");
+    assert.equal(resolvePlaybookBudgetCondition("bootstrapped").ok && resolvePlaybookBudgetCondition("bootstrapped").value, "zero_budget");
+    assert.equal(resolvePlaybookCadenceCondition("one-off").ok && resolvePlaybookCadenceCondition("one-off").value, "one_off");
+    assert.equal(resolvePlaybookTeamSizeCondition("indie").ok && resolvePlaybookTeamSizeCondition("indie").value, "solo");
+    assert.equal(resolvePlaybookTimeToResultsCondition("long-term").ok && resolvePlaybookTimeToResultsCondition("long-term").value, "long_term");
+    assert.equal(normalizePlaybookTagId("Programmatic-SEO"), "programmatic_seo");
 
     const raw = validActiveContent({
-      primary_phase: "traffic",
-      secondary_phases: ["monetization"],
-      categories: ["pSEO", "kol"],
+      tags: ["Free-Tools", "programmatic_seo"],
+      conditions: {
+        budget: "bootstrapped",
+        cadence: "one-off",
+        team_size: "indie",
+        time_to_results: "medium_term",
+      },
+      flow: [
+        { label: "Search query", sub: "Task intent" },
+        { label: "Free calculator", sub: "Zero-auth run" },
+        { label: "Result CTA", sub: "Contextual upsell" },
+      ],
+      comparison_table: {
+        caption: "Conversion by entry format [R1]",
+        columns: ["Format", "Friction", "CTA CTR"],
+        rows: [
+          { cells: ["Static blog post", "Low", "0.5%"], bar: 18 },
+          { cells: ["Free calculator", "None", "2.8%"], bar: 100 },
+        ],
+      },
     });
     const res = validatePlaybookContent(raw, {
       title: "Free Calculators for Organic Acquisition",
       summary: "Rank free interactive calculators on BOFU queries.",
       applies_to: {
-        site_types: ["b2b_saas"],
-        stages: ["early_traction"],
-        budget_tiers: ["zero"],
         markets: ["us"],
         languages: ["en"],
-        channels: ["pseo"],
       },
     });
     assert.equal(res.ok, true, JSON.stringify(res.issues));
-    assert.equal(res.content.primary_phase, "acquisition");
-    assert.deepEqual(res.content.secondary_phases, ["activation_revenue"]);
-    assert.deepEqual(res.content.categories, ["programmatic_seo", "creators_affiliates"]);
-    assert.deepEqual(res.applies_to?.site_types, ["saas"]);
-    assert.deepEqual(res.applies_to?.stages, ["launched"]);
-    assert.deepEqual(res.applies_to?.budget_tiers, ["bootstrapped"]);
+    assert.deepEqual(res.content.tags, ["free_tools", "programmatic_seo"]);
+    assert.deepEqual(res.content.conditions, {
+      budget: "zero_budget",
+      cadence: "one_off",
+      team_size: "solo",
+      time_to_results: "mid_term",
+    });
+    assert.equal(res.content.flow?.length, 3);
+    assert.equal(res.content.comparison_table?.rows.length, 2);
     assert.deepEqual(res.applies_to?.markets, ["US"]);
-    assert.deepEqual(res.applies_to?.channels, ["programmatic_seo"]);
-    assert.ok(res.normalizations.length >= 6);
+    assert.deepEqual(res.applies_to?.languages, ["en"]);
+    assert.ok(res.normalizations.length >= 4);
+
+    // Optional first_test: omitting first_test on an active compliance/architecture tactic passes cleanly,
+    // while providing a partial first_test without kill_criteria fails.
+    const noFirstTest = validActiveContent();
+    delete noFirstTest.first_test;
+    const noFtRes = validatePlaybookContent(noFirstTest, { title: "Compliance Guardrail Without First Test" });
+    assert.equal(noFtRes.ok, true, JSON.stringify(noFtRes.issues));
+
+    const badPartialFt = validActiveContent({
+      first_test: { experiment: "Only experiment without kill criteria" },
+    });
+    const badFtRes = validatePlaybookContent(badPartialFt, { title: "Partial First Test" });
+    assert.equal(badFtRes.ok, false);
+    assert.ok(badFtRes.issues.some((i) => i.path === "content.first_test"));
   });
 
   test("rejects dangling [R#] refs, orphan sources, missing date_note/locator, and secrets", () => {
@@ -226,13 +266,10 @@ describe("@quietwinners/core/playbook engine", () => {
       entry_kind: "tactic",
       knowledge_status: "draft",
       evidence_level: "L4",
-      primary_phase: "acquisition",
-      secondary_phases: [],
-      categories: ["content_social"],
+      tags: ["content_marketing"],
       why_it_works: ["Short rough capture idea [R1]."],
       proof: [],
       watch_outs: [],
-      first_test: { experiment: "", pass_signal: "", kill_criteria: "" },
       how_to: { steps: [] },
       sources: [
         {
@@ -263,7 +300,6 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(activeRes.issues.some((i) => i.path === "content.at_a_glance"));
     assert.ok(activeRes.issues.some((i) => i.path === "content.watch_outs"));
     assert.ok(activeRes.issues.some((i) => i.path === "content.how_to.steps"));
-    assert.ok(activeRes.issues.some((i) => i.path === "content.first_test"));
 
     const contestedMissing = validActiveContent({ knowledge_status: "contested", conflicts: [] });
     assert.equal(validatePlaybookContent(contestedMissing, { title: "Missing Conflicts" }).ok, false);
@@ -392,11 +428,11 @@ describe("@quietwinners/core/playbook engine", () => {
       private_playbook_id: "local_pb_free-calculators",
       title: "Free Calculators: BOFU SEO",
       summary: "Build interactive calculators for high-intent queries.",
-      tags: ["seo", "tools"],
+      custom_tags: ["bofu", "tools"],
       base_version: 2,
       archived: false,
       updated_at: "2026-12-12T10:00:00.000Z",
-      applies_to: { stages: ["launched"], budget_tiers: ["bootstrapped"], markets: ["US"] },
+      applies_to: { markets: ["US"], languages: ["en"] },
       content,
     };
 
@@ -410,6 +446,7 @@ describe("@quietwinners/core/playbook engine", () => {
 
     const mdDoc = serializePlaybookDocumentMarkdown(doc);
     assert.match(mdDoc, /^---\n/);
+    assert.match(mdDoc, /> \*\*Tags:\*\* free_tools, programmatic_seo/);
     assert.match(mdDoc, /## Why it works/);
     assert.match(mdDoc, /## Before you try/);
     assert.match(mdDoc, /## How to run it/);
@@ -419,7 +456,8 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.match(renderedOnly, /# Free Calculators: BOFU SEO/);
 
     const meta = extractPlaybookContentMeta(content);
-    assert.equal(meta.primary_phase, "acquisition");
+    assert.deepEqual(meta.tags, ["free_tools", "programmatic_seo"]);
+    assert.equal(meta.conditions.budget, "zero_budget");
     assert.deepEqual(meta.source_urls, ["https://example.com/posts/free-calculators"]);
     assert.equal(meta.first_test_kill_criteria.length, 1);
   });
@@ -589,10 +627,11 @@ describe("@quietwinners/core/playbook engine", () => {
 
   test("guards vocabulary alias lookups against Object.prototype keys", () => {
     for (const protoKey of ["constructor", "__proto__", "toString", "valueOf", "hasOwnProperty"]) {
-      assert.equal(resolvePlaybookStage(protoKey).ok, false, `stage "${protoKey}" must not resolve`);
-      assert.equal(resolvePlaybookBudgetTier(protoKey).ok, false, `budget "${protoKey}" must not resolve`);
-      assert.equal(resolvePlaybookPhase(protoKey).ok, false, `phase "${protoKey}" must not resolve`);
-      assert.equal(resolvePlaybookCategory(protoKey).ok, false, `category "${protoKey}" must not resolve`);
+      assert.equal(resolvePlaybookTagGroup(protoKey).ok, false, `group "${protoKey}" must not resolve`);
+      assert.equal(resolvePlaybookBudgetCondition(protoKey).ok, false, `budget "${protoKey}" must not resolve`);
+      assert.equal(resolvePlaybookCadenceCondition(protoKey).ok, false, `cadence "${protoKey}" must not resolve`);
+      assert.equal(resolvePlaybookTeamSizeCondition(protoKey).ok, false, `team_size "${protoKey}" must not resolve`);
+      assert.equal(resolvePlaybookTimeToResultsCondition(protoKey).ok, false, `time_to_results "${protoKey}" must not resolve`);
     }
   });
 
@@ -610,7 +649,7 @@ describe("@quietwinners/core/playbook engine", () => {
     });
     const brandRes = validatePlaybookContent(brandUrlsContent, {
       title: "Brand URL Review",
-      tags: ["sk-ii-case-study"],
+      custom_tags: ["sk-ii-case-study"],
     });
     assert.equal(brandRes.ok, true, `Unexpected validation errors: ${JSON.stringify(brandRes.issues)}`);
 
@@ -631,7 +670,7 @@ describe("@quietwinners/core/playbook engine", () => {
 
     const fakeGhToken = `ghp_${"x".repeat(24)}`;
     assert.equal(
-      validatePlaybookContent(validActiveContent(), { title: "Tag Secret", tags: [fakeGhToken] }).ok,
+      validatePlaybookContent(validActiveContent(), { title: "Tag Secret", custom_tags: [fakeGhToken] }).ok,
       false,
     );
     assert.equal(
@@ -1011,8 +1050,7 @@ describe("@quietwinners/core/playbook engine", () => {
       todayIso: "2026-12-13T10:00:00.000Z",
     });
     assert.equal(tier1Ok.ok, true, `Tier 1 minimal draft should pass: ${JSON.stringify(tier1Ok.issues)}`);
-    assert.equal(tier1Ok.content.primary_phase, null);
-    assert.deepEqual(tier1Ok.content.categories, []);
+    assert.deepEqual(tier1Ok.content.tags, []);
     assert.deepEqual(tier1Ok.content.sources, []);
     assert.equal(tier1Ok.content.history.length, 1);
     assert.equal(tier1Ok.content.history[0]?.at, "2026-12-13");
@@ -1077,16 +1115,20 @@ describe("@quietwinners/core/playbook engine", () => {
       entry_kind: "tactic",
       knowledge_status: "active",
       evidence_level: "L3",
-      primary_phase: "build_ship",
-      secondary_phases: [],
-      categories: ["ops_compliance"],
+      tags: ["content_moderation", "payment_risk"],
+      conditions: {
+        budget: "zero_budget",
+        cadence: "one_off",
+        team_size: "solo",
+        time_to_results: "short_term",
+      },
       thesis:
         "Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [R1].",
       at_a_glance: {
-        cost: "Half a day",
-        time_to_signal: "Immediate",
         best_for: "Generative or UGC apps accepting cards",
         skip_if: "Static content sites with zero UGC",
+        cost_note: "Half a day",
+        time_note: "Immediate",
       },
       why_it_works: [
         "Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [R1].",
@@ -1199,14 +1241,13 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(tier2NoSources.ok, true, JSON.stringify(tier2NoSources.issues));
     assert.ok(tier2NoSources.quality_report.warnings.some((w) => w.code === "NO_SOURCES"));
 
-    // Tier 2 still requires primary_phase and categories
+    // Tier 2 still requires 1-3 catalog tags
     const tier2MissingClass = validatePlaybookContent(
-      { ...privateActiveFirstParty, primary_phase: null, categories: [] },
+      { ...privateActiveFirstParty, tags: [] },
       { title: "Unclassified Private Active", scope: "private", todayIso: "2026-12-13" },
     );
     assert.equal(tier2MissingClass.ok, false);
-    assert.ok(tier2MissingClass.issues.some((i) => i.code === "REQUIRED_FIELD" && i.path === "content.primary_phase"));
-    assert.ok(tier2MissingClass.issues.some((i) => i.code === "REQUIRED_FIELD" && i.path === "content.categories"));
+    assert.ok(tier2MissingClass.issues.some((i) => i.code === "REQUIRED_FIELD" && i.path === "content.tags"));
 
     // ---- Tier 3: public (default fail-closed) ----
     // The exact same Tier 2 payload MUST FAIL under default/public scope!
@@ -1221,11 +1262,10 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(tier3ErrorCodes.has("MISSING_DATE_NOTE"), "Public must require date_note on published_at: null");
     assert.ok(tier3ErrorCodes.has("ORPHAN_SOURCE"), "Public must enforce ORPHAN_SOURCE as error");
 
-    // Public also rejects minimal draft without primary_phase/categories/sources/history
+    // Public also rejects minimal draft without tags/sources/history
     const tier3DraftRejected = validatePlaybookContent(minimalDraft, { title: "Draft Rejected Public" });
     assert.equal(tier3DraftRejected.ok, false);
-    assert.ok(tier3DraftRejected.issues.some((i) => i.path === "content.primary_phase"));
-    assert.ok(tier3DraftRejected.issues.some((i) => i.path === "content.categories"));
+    assert.ok(tier3DraftRejected.issues.some((i) => i.path === "content.tags"));
     assert.ok(tier3DraftRejected.issues.some((i) => i.path === "content.sources"));
     assert.ok(tier3DraftRejected.issues.some((i) => i.path === "content.history"));
 
@@ -1414,15 +1454,28 @@ describe("@quietwinners/core/playbook engine", () => {
     const replaced = applyPlaybookEvolutionPatch(
       base,
       {
+        set_tags: ["free_tools", "seo"],
+        set_conditions: { budget: "low_budget", cadence: "monthly", team_size: "solo", time_to_results: "short_term" },
         set_thesis: "Updated thesis grounded in official docs [R1].",
         set_at_a_glance: {
-          cost: "Half-day build",
-          time_to_signal: "2 weeks",
           best_for: "Sites with returning traffic",
           skip_if: "Zero baseline traffic",
+          cost_note: "Half-day build",
+          time_note: "2 weeks",
         },
         set_why_it_works: ["Updated causal lever grounded in official docs [R1]."],
+        set_flow: [
+          { label: "Step A", sub: "Input" },
+          { label: "Step B", sub: "Output" },
+        ],
         set_proof: [],
+        set_comparison_table: {
+          columns: ["Option", "Result"],
+          rows: [
+            { cells: ["Baseline", "1%"], bar: 25 },
+            { cells: ["Updated", "4%"], bar: 100 },
+          ],
+        },
         set_watch_outs: [
           { title: "Eligibility required", detail: "Site must already appear in the target index [R1]." },
         ],
@@ -1449,11 +1502,26 @@ describe("@quietwinners/core/playbook engine", () => {
       { action: "REFINE", changeReason: "Rewrite steps and examples in place", todayIso: "2026-12-14T00:00:00Z" },
     );
     assert.equal(replaced.ok, true, JSON.stringify(replaced));
+    assert.deepEqual(replaced.content.tags, ["free_tools", "seo"]);
+    assert.equal(replaced.content.conditions?.budget, "low_budget");
+    assert.equal(replaced.content.flow?.length, 2);
+    assert.equal(replaced.content.comparison_table?.rows.length, 2);
     assert.deepEqual(replaced.content.why_it_works, ["Updated causal lever grounded in official docs [R1]."]);
     assert.equal(replaced.content.how_to.steps.length, 2);
     assert.equal(replaced.content.how_to.steps[0].title, "Step 1 fixed");
     assert.equal(replaced.content.proof.length, 0);
     assert.equal(replaced.content.my_runs?.length, 1);
+
+    // Clearing optional blocks with null works cleanly.
+    const cleared = applyPlaybookEvolutionPatch(
+      replaced.content,
+      { set_flow: null, set_comparison_table: null, set_first_test: null },
+      { action: "REFINE", changeReason: "Clear optional blocks", todayIso: "2026-12-14T00:00:00Z" },
+    );
+    assert.equal(cleared.ok, true);
+    assert.equal(cleared.content.flow, undefined);
+    assert.equal(cleared.content.comparison_table, undefined);
+    assert.equal(cleared.content.first_test, undefined);
     // Sources and prior history entries are strictly preserved and the new REFINE entry is appended.
     assert.equal(replaced.content.sources.length, base.sources.length);
     assert.equal(replaced.content.history.length, base.history.length + 1);
@@ -1488,7 +1556,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(forbidden.issues.some((i) => i.code === "PATCH_FORBIDDEN_FIELD" && i.path === "patch.set_sources"));
     assert.ok(forbidden.issues.some((i) => i.code === "PATCH_FORBIDDEN_FIELD" && i.path === "patch.history"));
 
-    // Rejects non-array runtime values, null/malformed object-array elements, bad categories/phases, and unknown keys cleanly.
+    // Rejects non-array runtime values, null/malformed object-array elements, bad tags/conditions, and unknown keys cleanly.
     const badTypes = applyPlaybookEvolutionPatch(
       base,
       {
@@ -1496,8 +1564,8 @@ describe("@quietwinners/core/playbook engine", () => {
         set_steps: [null],
         append_sources: [null, {}],
         append_related: [null, {}],
-        categories: null,
-        secondary_phases: "acquisition",
+        set_tags: null,
+        set_conditions: "zero_budget",
         set_step: [],
       },
       { action: "REFINE", changeReason: "Bad runtime types", todayIso: "2026-12-14T00:00:00Z" },
@@ -1507,8 +1575,8 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_steps[0]"));
     assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.append_sources[0]"));
     assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.append_related[0]"));
-    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.categories"));
-    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.secondary_phases"));
+    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_tags"));
+    assert.ok(badTypes.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_conditions"));
     assert.ok(badTypes.issues.some((i) => i.code === "UNKNOWN_FIELD" && i.path === "patch.set_step"));
 
     const missingRefAndId = applyPlaybookEvolutionPatch(

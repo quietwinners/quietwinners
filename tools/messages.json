@@ -221,6 +221,12 @@
         "playbook_id": { "$ref": "#/$defs/playbook_id" }
       }
     },
+    "PLAYBOOK_READ_LIMIT_REACHED": {
+      "retryable": false,
+      "data": {
+        "resets_at": { "$ref": "#/$defs/datetime" }
+      }
+    },
     "PROJECT_NOT_FOUND": {
       "retryable": false,
       "data": {

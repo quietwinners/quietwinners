@@ -8,28 +8,29 @@ import type { CanonicalParams } from "./params.js";
 import type { Assignment, HostCaps, PlanScope, PriceList } from "./planner.js";
 import type { PlanStatus } from "./planStatus.js";
 import type {
-  BudgetTier,
   PlaybookStatus,
   ProjectLogType,
   ProjectSource,
-  ProjectStage,
   SiteDispositionStatus,
   StoredProject,
   StoredProjectDisposition,
   StoredProjectLog,
 } from "./projects.js";
 import type {
-  PlaybookPhase,
   EvolveAction,
   PlaybookAppliesTo,
   PlaybookAuditReport,
-  PlaybookCategory,
+  PlaybookBudgetCondition,
+  PlaybookCadenceCondition,
+  PlaybookConditions,
   PlaybookContent,
   PlaybookEntryKind,
   PlaybookEvidenceLevel,
   PlaybookEvolutionPatch,
   PlaybookKnowledgeStatus,
   PlaybookQualityReport,
+  PlaybookTeamSizeCondition,
+  PlaybookTimeToResultsCondition,
   PlaybookValidationIssue,
   TermNormalization,
 } from "./playbook/index.js";
@@ -479,14 +480,16 @@ export interface LocalPlaybookSummary {
   entryKind: PlaybookEntryKind;
   knowledgeStatus: PlaybookKnowledgeStatus;
   evidenceLevel: PlaybookEvidenceLevel;
-  primaryPhase: PlaybookPhase | null;
-  secondaryPhases: PlaybookPhase[];
-  categories: PlaybookCategory[];
+  tags: string[];
+  conditions: PlaybookConditions;
+  bestFor: string | null;
+  skipIf: string | null;
   appliesTo: PlaybookAppliesTo;
   sourceUrls: string[];
   relatedIds: string[];
   stepsCount: number;
   checksCount: number;
+  updatedAt: string;
 }
 
 export interface LocalPlaybookDetail extends LocalPlaybookSummary {
@@ -499,12 +502,14 @@ export interface LocalPlaybookStorePort {
   readonly playbooksDir: string;
   searchLocalPlaybooks(query: {
     query?: string;
-    phase?: PlaybookPhase;
-    category?: PlaybookCategory;
-    stage?: ProjectStage;
-    budgetTier?: BudgetTier;
+    tags?: readonly string[];
+    budget?: PlaybookBudgetCondition;
+    cadence?: PlaybookCadenceCondition;
+    teamSize?: PlaybookTeamSizeCondition;
+    timeToResults?: PlaybookTimeToResultsCondition;
     includeSuperseded?: boolean;
     limit: number;
+    offset?: number;
   }): Promise<LocalPlaybookSummary[]>;
   countLocalPlaybooks?(options?: { includeSuperseded?: boolean }): Promise<number>;
   getLocalPlaybook(playbookId: string): Promise<LocalPlaybookDetail | null>;
@@ -512,7 +517,7 @@ export interface LocalPlaybookStorePort {
 
 export interface CreatePrivatePlaybookInput {
   title: string;
-  tags: string[];
+  customTags: string[];
   summary?: string;
   appliesTo?: PlaybookAppliesTo;
   content: PlaybookContent;
@@ -526,7 +531,7 @@ export interface UpdatePrivatePlaybookInput {
   privatePlaybookId: string;
   expectedBaseVersion: number;
   title?: string;
-  tags?: string[];
+  customTags?: string[];
   summary?: string;
   appliesTo?: PlaybookAppliesTo;
   content?: PlaybookContent;
@@ -543,7 +548,7 @@ export interface EvolvePrivatePlaybookInput {
   changeReason: string;
   patch: PlaybookEvolutionPatch;
   title?: string;
-  tags?: string[];
+  customTags?: string[];
   summary?: string;
   appliesTo?: PlaybookAppliesTo;
   archived?: boolean;
@@ -603,8 +608,11 @@ export interface PrivatePlaybookStorePort {
   listPrivatePlaybooks(options?: {
     query?: string;
     tags?: readonly string[];
-    phase?: PlaybookPhase;
-    category?: PlaybookCategory;
+    customTags?: readonly string[];
+    budget?: PlaybookBudgetCondition;
+    cadence?: PlaybookCadenceCondition;
+    teamSize?: PlaybookTeamSizeCondition;
+    timeToResults?: PlaybookTimeToResultsCondition;
     includeArchived?: boolean;
     includeSuperseded?: boolean;
   }): Promise<StoredPrivatePlaybookSummary[]>;

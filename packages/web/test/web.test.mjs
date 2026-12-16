@@ -281,10 +281,10 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       );
       assert.ok(safeEvidenceHtml.includes('href="https://acme.example/proof"'));
 
-      // PlaybooksView dual-axis auto-hiding, health audit drawer, and detail export actions
+      // PlaybooksView tag + condition auto-hiding, health audit drawer, and detail export actions
       const {
         PlaybooksView,
-        computePlaybookAxisCounts,
+        computePlaybookFacetCounts,
         filterLocalPlaybooks,
       } = await vite.ssrLoadModule("/src/views/PlaybooksView.tsx");
 
@@ -300,9 +300,17 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           entryKind: "tactic",
           knowledgeStatus: "active",
           evidenceLevel: "L3",
-          primaryPhase: "acquisition",
-          secondaryPhases: ["retention_growth"],
-          categories: ["programmatic_seo"],
+          tags: [
+            { key: "free_tools", label: "Free tools" },
+            { key: "programmatic_seo", label: "Programmatic SEO" },
+          ],
+          customTags: ["q4_sprint"],
+          conditions: {
+            budget: "zero_budget",
+            cadence: "one_off",
+            team_size: "solo",
+            time_to_results: "mid_term",
+          },
           stepsCount: 2,
           checksCount: 1,
         },
@@ -317,9 +325,13 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           entryKind: "tactic",
           knowledgeStatus: "contested",
           evidenceLevel: "L4",
-          primaryPhase: "activation_revenue",
-          secondaryPhases: [],
-          categories: ["pricing_paywalls"],
+          tags: [{ key: "pricing", label: "Pricing" }],
+          customTags: [],
+          conditions: {
+            budget: "zero_budget",
+            cadence: "one_off",
+            time_to_results: "short_term",
+          },
           stepsCount: 1,
           checksCount: 1,
         },
@@ -327,55 +339,59 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           id: "local_pb_draft-note",
           slug: "draft-note",
           title: "Unclassified Rough Draft",
-          summary: "Inbox note without phase or category yet.",
+          summary: "Inbox note without tags yet.",
           version: 1,
           source: "local",
           href: "/playbooks/draft-note",
           entryKind: "tactic",
           knowledgeStatus: "draft",
           evidenceLevel: "L5",
-          primaryPhase: null,
-          secondaryPhases: [],
-          categories: [],
+          tags: [],
+          customTags: [],
+          conditions: {},
           stepsCount: 0,
           checksCount: 0,
         },
       ];
 
-      // Auto-hide phases and categories with 0 local playbooks
-      const allCounts = computePlaybookAxisCounts(samplePlaybooks, "all");
+      // Auto-hide tags and conditions with 0 local playbooks
+      const allCounts = computePlaybookFacetCounts(samplePlaybooks, "all");
       assert.deepEqual(
-        allCounts.phases.map((p) => p.id),
-        ["acquisition", "activation_revenue", "retention_growth"],
+        allCounts.tags.map((t) => t.id),
+        ["free_tools", "pricing", "programmatic_seo", "q4_sprint"],
       );
       assert.deepEqual(
-        allCounts.categories.map((c) => c.id),
-        ["programmatic_seo", "pricing_paywalls"],
+        allCounts.budgets.map((b) => b.id),
+        ["zero_budget"],
       );
-
-      const revenueCounts = computePlaybookAxisCounts(samplePlaybooks, "activation_revenue");
-      assert.equal(revenueCounts.effectivePhase, "activation_revenue");
       assert.deepEqual(
-        revenueCounts.categories.map((c) => c.id),
-        ["pricing_paywalls"],
+        allCounts.timeToResults.map((t) => t.id),
+        ["short_term", "mid_term"],
       );
 
-      // Zero-count activePhase falls back to "all" BEFORE scoping categories
-      const stalePhaseCounts = computePlaybookAxisCounts(samplePlaybooks, "build_ship");
-      assert.equal(stalePhaseCounts.effectivePhase, "all");
+      const pricingCounts = computePlaybookFacetCounts(samplePlaybooks, "pricing");
+      assert.equal(pricingCounts.effectiveTag, "pricing");
       assert.deepEqual(
-        stalePhaseCounts.categories.map((c) => c.id),
-        ["programmatic_seo", "pricing_paywalls"],
+        pricingCounts.timeToResults.map((t) => t.id),
+        ["short_term"],
       );
 
-      // Secondary phase cross-filtering
-      const retentionFiltered = filterLocalPlaybooks(samplePlaybooks, {
-        phase: "retention_growth",
-        category: "all",
+      // Zero-count activeTag falls back to "all" BEFORE scoping conditions
+      const staleTagCounts = computePlaybookFacetCounts(samplePlaybooks, "nonexistent_tag");
+      assert.equal(staleTagCounts.effectiveTag, "all");
+      assert.deepEqual(
+        staleTagCounts.timeToResults.map((t) => t.id),
+        ["short_term", "mid_term"],
+      );
+
+      // Tag + condition filtering
+      const filtered = filterLocalPlaybooks(samplePlaybooks, {
+        tag: "programmatic_seo",
+        budget: "zero_budget",
         query: "",
       });
       assert.deepEqual(
-        retentionFiltered.map((p) => p.slug),
+        filtered.map((p) => p.slug),
         ["free-tools"],
       );
 
@@ -409,18 +425,13 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         }),
       );
 
-      // Dual-axis tabs: present phases rendered, zero-count phases hidden
-      assert.ok(playbooksListHtml.includes('data-phase-tab="all"'));
-      assert.ok(playbooksListHtml.includes('data-phase-tab="acquisition"'));
-      assert.ok(playbooksListHtml.includes('data-phase-tab="activation_revenue"'));
-      assert.ok(playbooksListHtml.includes('data-phase-tab="retention_growth"'));
-      assert.equal(playbooksListHtml.includes('data-phase-tab="idea_validation"'), false);
-      assert.equal(playbooksListHtml.includes('data-phase-tab="product_design"'), false);
-      assert.equal(playbooksListHtml.includes('data-phase-tab="build_ship"'), false);
-      assert.ok(playbooksListHtml.includes('data-category-chip="programmatic_seo"'));
-      assert.ok(playbooksListHtml.includes('data-category-chip="pricing_paywalls"'));
-      assert.equal(playbooksListHtml.includes('data-category-chip="paid_acquisition"'), false);
-      assert.equal(playbooksListHtml.includes('data-category-chip="ops_compliance"'), false);
+      // Tag + condition chips: present facets rendered, zero-count facets hidden
+      assert.ok(playbooksListHtml.includes('data-tag-chip="all"'));
+      assert.ok(playbooksListHtml.includes('data-tag-chip="free_tools"'));
+      assert.ok(playbooksListHtml.includes('data-tag-chip="pricing"'));
+      assert.ok(playbooksListHtml.includes('data-tag-chip="q4_sprint"'));
+      assert.ok(playbooksListHtml.includes('data-condition-chip="budget:zero_budget"'));
+      assert.equal(playbooksListHtml.includes('data-condition-chip="budget:high_budget"'), false);
       assert.ok(playbooksListHtml.includes("Unclassified Rough Draft"));
 
       // Audit banner + open drawer with clickable IDs
@@ -429,20 +440,24 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       assert.ok(playbooksListHtml.includes("local_pb_annual-toggle"));
       assert.ok(playbooksListHtml.includes("local_pb_free-tools"));
 
-      // Detail mode with editorial v2 PlaybookCardView and one-click YAML/MD export buttons
+      // Detail mode with editorial v3 PlaybookCardView and one-click YAML/MD export buttons
       const structuredContent = {
         entry_kind: "tactic",
         knowledge_status: "active",
         evidence_level: "L3",
-        primary_phase: "acquisition",
-        secondary_phases: ["retention_growth"],
-        categories: ["programmatic_seo"],
+        tags: ["free_tools", "programmatic_seo"],
+        conditions: {
+          budget: "zero_budget",
+          cadence: "one_off",
+          team_size: "solo",
+          time_to_results: "mid_term",
+        },
         thesis: "Focused single-purpose browser tool pages capture non-branded search intent without paid spend [R1].",
         at_a_glance: {
-          cost: "1-2 weeks build",
-          time_to_signal: "14-28 days",
           best_for: "Zero-upload client-side utilities",
           skip_if: "Each page needs manual writing",
+          cost_note: "1-2 weeks build",
+          time_note: "14-28 days",
         },
         why_it_works: ["Focused tool pages capture non-branded search intent [R1]."],
         proof: [

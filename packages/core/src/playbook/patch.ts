@@ -1,10 +1,12 @@
-// Deterministic evolution patch engine, official-to-private fork helper, and lightweight metadata extractor (v2).
+// Deterministic evolution patch engine, official-to-private fork helper, and lightweight metadata extractor (v3).
 import type {
   PlaybookCheckItem,
+  PlaybookConditions,
   PlaybookContent,
   PlaybookEvolutionAction,
   PlaybookEvolutionPatch,
   PlaybookExampleArtifact,
+  PlaybookFlowStep,
   PlaybookProofItem,
   PlaybookRunLog,
   PlaybookStep,
@@ -148,15 +150,16 @@ const FORBIDDEN_REPLACE_KEY_SET: ReadonlySet<string> = new Set(FORBIDDEN_REPLACE
 const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionPatch>([
   "knowledge_status",
   "evidence_level",
-  "primary_phase",
-  "secondary_phases",
-  "categories",
+  "set_tags",
+  "set_conditions",
   "set_thesis",
   "set_at_a_glance",
   "append_why_it_works",
   "set_why_it_works",
+  "set_flow",
   "append_proof",
   "set_proof",
+  "set_comparison_table",
   "append_watch_outs",
   "set_watch_outs",
   "set_first_test",
@@ -188,7 +191,7 @@ const PAIRED_BLOCK_KEYS: ReadonlyArray<readonly [keyof PlaybookEvolutionPatch, k
 ];
 
 /**
- * Applies a partial field patch to an existing PlaybookContent v2 deterministically without wiping sources or history.
+ * Applies a partial field patch to an existing PlaybookContent v3 deterministically without wiping sources or history.
  */
 export function applyPlaybookEvolutionPatch(
   existing: PlaybookContent,
@@ -250,24 +253,20 @@ export function applyPlaybookEvolutionPatch(
   }
 
   const next = cloneContent(existing);
-  // Defensively ensure required nested containers exist on unnormalized inputs (e.g. remote fork + patch).
+  if (!Array.isArray(next.tags)) next.tags = [];
   if (!Array.isArray(next.why_it_works)) next.why_it_works = [];
-  if (next.proof !== undefined && !Array.isArray(next.proof)) next.proof = [];
+  if (!Array.isArray(next.proof)) next.proof = [];
   if (!Array.isArray(next.watch_outs)) next.watch_outs = [];
   if (!Array.isArray(next.sources)) next.sources = [];
   if (!Array.isArray(next.conflicts)) next.conflicts = [];
   if (!Array.isArray(next.related)) next.related = [];
   if (!Array.isArray(next.history)) next.history = [];
-  if (!isPlainObject(next.first_test)) {
-    next.first_test = { experiment: "", pass_signal: "", kill_criteria: "" };
-  }
   if (!isPlainObject(next.how_to)) {
     next.how_to = { steps: [] };
   } else if (!Array.isArray(next.how_to.steps)) {
     next.how_to.steps = [];
   }
 
-  // Merge sources while rejecting duplicate ref collisions (sources are strictly append-only).
   const appendSources = checkObjectArrayField<PlaybookContent["sources"][number]>(
     patch.append_sources,
     "patch.append_sources",
@@ -303,22 +302,24 @@ export function applyPlaybookEvolutionPatch(
 
   if (patch.knowledge_status !== undefined) next.knowledge_status = patch.knowledge_status;
   if (patch.evidence_level !== undefined) next.evidence_level = patch.evidence_level;
-  if (patch.primary_phase !== undefined) next.primary_phase = patch.primary_phase;
-  if (patch.secondary_phases !== undefined) {
-    next.secondary_phases = replaceUniqueStrings(
-      patch.secondary_phases,
-      "patch.secondary_phases",
-      issues,
-      next.secondary_phases,
-    ) as PlaybookContent["secondary_phases"];
+
+  if (patch.set_tags !== undefined) {
+    next.tags = replaceUniqueStrings(patch.set_tags, "patch.set_tags", issues, next.tags);
   }
-  if (patch.categories !== undefined) {
-    next.categories = replaceUniqueStrings(
-      patch.categories,
-      "patch.categories",
-      issues,
-      next.categories,
-    ) as PlaybookContent["categories"];
+
+  if (patch.set_conditions === null) {
+    delete next.conditions;
+  } else if (patch.set_conditions !== undefined) {
+    if (!isPlainObject(patch.set_conditions)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "patch.set_conditions",
+        message: "patch.set_conditions must be an object or null.",
+      });
+    } else {
+      next.conditions = cloneValue(patch.set_conditions);
+    }
   }
 
   if (patch.set_thesis === null) {
@@ -350,6 +351,16 @@ export function applyPlaybookEvolutionPatch(
         : appendUniqueStrings(next.why_it_works, patch.append_why_it_works, "patch.append_why_it_works", issues);
   }
 
+  if (patch.set_flow === null) {
+    delete next.flow;
+  } else if (patch.set_flow !== undefined) {
+    const items = checkObjectArrayField<PlaybookFlowStep>(patch.set_flow, "patch.set_flow", issues);
+    if (items) {
+      if (items.length > 0) next.flow = items;
+      else delete next.flow;
+    }
+  }
+
   if (!conflictedSets.has("set_proof")) {
     if (patch.set_proof !== undefined) {
       const items = checkObjectArrayField<PlaybookProofItem>(patch.set_proof, "patch.set_proof", issues);
@@ -357,6 +368,21 @@ export function applyPlaybookEvolutionPatch(
     } else {
       const items = checkObjectArrayField<PlaybookProofItem>(patch.append_proof, "patch.append_proof", issues);
       if (items?.length) next.proof.push(...items);
+    }
+  }
+
+  if (patch.set_comparison_table === null) {
+    delete next.comparison_table;
+  } else if (patch.set_comparison_table !== undefined) {
+    if (!isPlainObject(patch.set_comparison_table)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "patch.set_comparison_table",
+        message: "patch.set_comparison_table must be an object or null.",
+      });
+    } else {
+      next.comparison_table = cloneValue(patch.set_comparison_table);
     }
   }
 
@@ -370,9 +396,11 @@ export function applyPlaybookEvolutionPatch(
     }
   }
 
-  if (patch.set_first_test !== undefined) {
+  if (patch.set_first_test === null) {
+    delete next.first_test;
+  } else if (patch.set_first_test !== undefined) {
     if (!isPlainObject(patch.set_first_test)) {
-      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test", message: "patch.set_first_test must be an object." });
+      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test", message: "patch.set_first_test must be an object or null." });
     } else {
       const ftPatch = patch.set_first_test as Record<string, unknown>;
       for (const k of Object.keys(ftPatch)) {
@@ -385,6 +413,9 @@ export function applyPlaybookEvolutionPatch(
           });
         }
       }
+      if (!isPlainObject(next.first_test)) {
+        next.first_test = { experiment: "", kill_criteria: "" };
+      }
       if (ftPatch.experiment !== undefined) {
         if (typeof ftPatch.experiment !== "string") {
           issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test.experiment", message: "experiment must be a string." });
@@ -393,10 +424,14 @@ export function applyPlaybookEvolutionPatch(
         }
       }
       if (ftPatch.pass_signal !== undefined) {
-        if (typeof ftPatch.pass_signal !== "string") {
+        if (ftPatch.pass_signal === null) {
+          delete next.first_test.pass_signal;
+        } else if (typeof ftPatch.pass_signal !== "string") {
           issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test.pass_signal", message: "pass_signal must be a string." });
         } else {
-          next.first_test.pass_signal = ftPatch.pass_signal.trim();
+          const trimmed = ftPatch.pass_signal.trim();
+          if (trimmed) next.first_test.pass_signal = trimmed;
+          else delete next.first_test.pass_signal;
         }
       }
       if (ftPatch.kill_criteria !== undefined) {
@@ -621,14 +656,15 @@ export function buildForkedPlaybookContent(
   return cloned;
 }
 
-/** Extracts lightweight, index-safe metadata fields from structured PlaybookContent v2. */
+/** Extracts lightweight, index-safe metadata fields from structured PlaybookContent v3. */
 export function extractPlaybookContentMeta(content: PlaybookContent): {
   entry_kind: PlaybookContent["entry_kind"];
   knowledge_status: PlaybookContent["knowledge_status"];
   evidence_level: PlaybookContent["evidence_level"];
-  primary_phase: PlaybookContent["primary_phase"];
-  secondary_phases: PlaybookContent["secondary_phases"];
-  categories: PlaybookContent["categories"];
+  tags: string[];
+  conditions: PlaybookConditions;
+  best_for: string | null;
+  skip_if: string | null;
   source_urls: string[];
   related_ids: string[];
   first_test_kill_criteria: string[];
@@ -663,13 +699,29 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
       : "";
   const firstTestKillCriteria = killText ? [killText] : [];
 
+  const cond: PlaybookConditions = {};
+  if (content?.conditions?.budget) cond.budget = content.conditions.budget;
+  if (content?.conditions?.cadence) cond.cadence = content.conditions.cadence;
+  if (content?.conditions?.team_size) cond.team_size = content.conditions.team_size;
+  if (content?.conditions?.time_to_results) cond.time_to_results = content.conditions.time_to_results;
+
+  const bestFor =
+    typeof content?.at_a_glance?.best_for === "string" && content.at_a_glance.best_for.trim()
+      ? content.at_a_glance.best_for.trim()
+      : null;
+  const skipIf =
+    typeof content?.at_a_glance?.skip_if === "string" && content.at_a_glance.skip_if.trim()
+      ? content.at_a_glance.skip_if.trim()
+      : null;
+
   return {
     entry_kind: content.entry_kind,
     knowledge_status: content.knowledge_status,
     evidence_level: content.evidence_level,
-    primary_phase: content.primary_phase ?? null,
-    secondary_phases: Array.isArray(content.secondary_phases) ? [...content.secondary_phases] : [],
-    categories: Array.isArray(content.categories) ? [...content.categories] : [],
+    tags: Array.isArray(content.tags) ? [...content.tags] : [],
+    conditions: cond,
+    best_for: bestFor,
+    skip_if: skipIf,
     source_urls: sourceUrls,
     related_ids: relatedIds,
     first_test_kill_criteria: firstTestKillCriteria,

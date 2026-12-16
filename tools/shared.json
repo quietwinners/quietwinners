@@ -58,51 +58,115 @@
       "minLength": 1,
       "maxLength": 80
     },
-    "playbook_phase": {
+    "playbook_tag_group": {
       "type": "string",
       "enum": [
-        "idea_validation",
-        "product_design",
-        "build_ship",
+        "research",
+        "product",
+        "qa_infra",
         "acquisition",
-        "activation_revenue",
-        "retention_growth"
+        "conversion",
+        "retention",
+        "analytics",
+        "ops"
       ]
     },
-    "nullable_playbook_phase": {
-      "type": ["string", "null"],
-      "enum": [
-        "idea_validation",
-        "product_design",
-        "build_ship",
-        "acquisition",
-        "activation_revenue",
-        "retention_growth",
-        null
-      ]
+    "playbook_tag_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 48
     },
-    "playbook_category": {
+    "playbook_budget_condition": {
       "type": "string",
       "enum": [
-        "idea_discovery",
-        "demand_validation",
-        "positioning_mvp",
-        "ux_copywriting",
-        "engineering_launch",
-        "programmatic_seo",
-        "content_social",
-        "creators_affiliates",
-        "paid_acquisition",
-        "directories_ecosystems",
-        "geo_ai_search",
-        "outbound_partnerships",
-        "landing_onboarding",
-        "pricing_paywalls",
-        "lifecycle_retention",
-        "product_led_virality",
-        "analytics_experiments",
-        "ops_compliance"
+        "zero_budget",
+        "low_budget",
+        "high_budget"
       ]
+    },
+    "playbook_cadence_condition": {
+      "type": "string",
+      "enum": [
+        "one_off",
+        "monthly",
+        "weekly",
+        "daily"
+      ]
+    },
+    "playbook_team_size_condition": {
+      "type": "string",
+      "enum": [
+        "solo",
+        "small_team",
+        "large_team"
+      ]
+    },
+    "playbook_time_to_results_condition": {
+      "type": "string",
+      "enum": [
+        "short_term",
+        "mid_term",
+        "long_term"
+      ]
+    },
+    "playbook_conditions": {
+      "type": "object",
+      "properties": {
+        "budget": {
+          "type": ["string", "null"],
+          "enum": ["zero_budget", "low_budget", "high_budget", null]
+        },
+        "cadence": {
+          "type": ["string", "null"],
+          "enum": ["one_off", "monthly", "weekly", "daily", null]
+        },
+        "team_size": {
+          "type": ["string", "null"],
+          "enum": ["solo", "small_team", "large_team", null]
+        },
+        "time_to_results": {
+          "type": ["string", "null"],
+          "enum": ["short_term", "mid_term", "long_term", null]
+        }
+      },
+      "additionalProperties": false
+    },
+    "playbook_catalog_tag": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "group_id": { "$ref": "#/$defs/playbook_tag_group" },
+        "parent_id": { "type": ["string", "null"] },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "ai_note": { "type": ["string", "null"] },
+        "aliases": { "type": "array", "items": { "type": "string" } },
+        "playbook_count": { "type": "integer", "minimum": 0 },
+        "has_summary": { "type": "boolean" }
+      },
+      "required": ["id", "group_id", "parent_id", "name", "description", "playbook_count", "has_summary"]
+    },
+    "playbook_catalog_group": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/playbook_tag_group" },
+        "name": { "type": "string" },
+        "tags": { "type": "array", "items": { "$ref": "#/$defs/playbook_catalog_tag" } }
+      },
+      "required": ["id", "name", "tags"]
+    },
+    "playbook_tag_summary_page": {
+      "type": "object",
+      "properties": {
+        "tag_id": { "type": "string" },
+        "group_id": { "$ref": "#/$defs/playbook_tag_group" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "summary_markdown": { "type": "string" },
+        "updated_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
+        "playbook_count": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["tag_id", "group_id", "name", "description", "summary_markdown", "playbook_count"]
     },
     "playbook_entry_kind": {
       "type": "string",
@@ -200,12 +264,55 @@
     "playbook_at_a_glance": {
       "type": "object",
       "properties": {
-        "cost": { "type": "string" },
-        "time_to_signal": { "type": "string" },
         "best_for": { "type": "string" },
-        "skip_if": { "type": "string" }
+        "skip_if": { "type": "string" },
+        "cost_note": { "type": ["string", "null"] },
+        "time_note": { "type": ["string", "null"] }
       },
-      "required": ["cost", "time_to_signal", "best_for", "skip_if"],
+      "required": ["best_for", "skip_if"],
+      "additionalProperties": false
+    },
+    "playbook_flow_step": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sub": { "type": ["string", "null"], "maxLength": 120 }
+      },
+      "required": ["label"],
+      "additionalProperties": false
+    },
+    "playbook_comparison_table_row": {
+      "type": "object",
+      "properties": {
+        "cells": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": { "type": "string" }
+        },
+        "bar": { "type": ["number", "null"], "minimum": 0, "maximum": 100 }
+      },
+      "required": ["cells"],
+      "additionalProperties": false
+    },
+    "playbook_comparison_table": {
+      "type": "object",
+      "properties": {
+        "caption": { "type": ["string", "null"] },
+        "columns": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "items": { "type": "string" }
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/playbook_comparison_table_row" }
+        }
+      },
+      "required": ["columns", "rows"],
       "additionalProperties": false
     },
     "playbook_proof_item": {
@@ -365,21 +472,6 @@
     "playbook_applies_to": {
       "type": "object",
       "properties": {
-        "site_types": {
-          "type": "array",
-          "maxItems": 20,
-          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
-        },
-        "stages": {
-          "type": "array",
-          "maxItems": 8,
-          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
-        },
-        "budget_tiers": {
-          "type": "array",
-          "maxItems": 8,
-          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
-        },
         "markets": {
           "type": "array",
           "maxItems": 30,
@@ -389,11 +481,6 @@
           "type": "array",
           "maxItems": 20,
           "items": { "type": "string", "minLength": 2, "maxLength": 16 }
-        },
-        "channels": {
-          "type": "array",
-          "maxItems": 30,
-          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
         }
       },
       "additionalProperties": false
@@ -404,27 +491,29 @@
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
-        "primary_phase": { "$ref": "#/$defs/nullable_playbook_phase" },
-        "secondary_phases": {
+        "tags": {
           "type": "array",
-          "maxItems": 1,
-          "items": { "$ref": "#/$defs/playbook_phase" }
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/playbook_tag_id" }
         },
-        "categories": {
-          "type": "array",
-          "maxItems": 2,
-          "items": { "$ref": "#/$defs/playbook_category" }
-        },
+        "conditions": { "$ref": "#/$defs/playbook_conditions" },
         "thesis": { "type": "string" },
         "at_a_glance": { "$ref": "#/$defs/playbook_at_a_glance" },
         "why_it_works": {
           "type": "array",
           "items": { "type": "string" }
         },
+        "flow": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/playbook_flow_step" }
+        },
         "proof": {
           "type": "array",
           "items": { "$ref": "#/$defs/playbook_proof_item" }
         },
+        "comparison_table": { "$ref": "#/$defs/playbook_comparison_table" },
         "watch_outs": {
           "type": "array",
           "items": { "$ref": "#/$defs/playbook_watch_out" }
@@ -470,16 +559,13 @@
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
-        "primary_phase": { "$ref": "#/$defs/nullable_playbook_phase" },
-        "secondary_phases": {
+        "tags": {
           "type": "array",
-          "maxItems": 1,
-          "items": { "$ref": "#/$defs/playbook_phase" }
+          "items": { "type": "string" }
         },
-        "categories": {
-          "type": "array",
-          "maxItems": 2,
-          "items": { "$ref": "#/$defs/playbook_category" }
+        "conditions": {
+          "type": "object",
+          "additionalProperties": true
         },
         "thesis": { "type": "string" },
         "at_a_glance": {
@@ -490,9 +576,17 @@
           "type": "array",
           "items": { "type": "string" }
         },
+        "flow": {
+          "type": "array",
+          "items": { "type": "object", "additionalProperties": true }
+        },
         "proof": {
           "type": "array",
           "items": { "type": "object", "additionalProperties": true }
+        },
+        "comparison_table": {
+          "type": "object",
+          "additionalProperties": true
         },
         "watch_outs": {
           "type": "array",
@@ -550,36 +644,85 @@
       "properties": {
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
-        "primary_phase": { "$ref": "#/$defs/nullable_playbook_phase" },
-        "secondary_phases": {
+        "set_tags": {
           "type": "array",
-          "maxItems": 1,
-          "items": { "$ref": "#/$defs/playbook_phase" }
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/playbook_tag_id" }
         },
-        "categories": {
-          "type": "array",
-          "maxItems": 2,
-          "items": { "$ref": "#/$defs/playbook_category" }
+        "set_conditions": {
+          "type": ["object", "null"],
+          "properties": {
+            "budget": {
+              "type": ["string", "null"],
+              "enum": ["zero_budget", "low_budget", "high_budget", null]
+            },
+            "cadence": {
+              "type": ["string", "null"],
+              "enum": ["one_off", "monthly", "weekly", "daily", null]
+            },
+            "team_size": {
+              "type": ["string", "null"],
+              "enum": ["solo", "small_team", "large_team", null]
+            },
+            "time_to_results": {
+              "type": ["string", "null"],
+              "enum": ["short_term", "mid_term", "long_term", null]
+            }
+          },
+          "additionalProperties": false
         },
         "set_thesis": { "type": ["string", "null"] },
         "set_at_a_glance": {
           "type": ["object", "null"],
           "properties": {
-            "cost": { "type": "string" },
-            "time_to_signal": { "type": "string" },
             "best_for": { "type": "string" },
-            "skip_if": { "type": "string" }
+            "skip_if": { "type": "string" },
+            "cost_note": { "type": ["string", "null"] },
+            "time_note": { "type": ["string", "null"] }
           },
-          "required": ["cost", "time_to_signal", "best_for", "skip_if"],
+          "required": ["best_for", "skip_if"],
           "additionalProperties": false
         },
         "append_why_it_works": { "type": "array", "items": { "type": "string" } },
         "set_why_it_works": { "type": "array", "items": { "type": "string" } },
+        "set_flow": {
+          "type": ["array", "null"],
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/playbook_flow_step" }
+        },
         "append_proof": { "type": "array", "items": { "$ref": "#/$defs/playbook_proof_item" } },
         "set_proof": { "type": "array", "items": { "$ref": "#/$defs/playbook_proof_item" } },
+        "set_comparison_table": {
+          "type": ["object", "null"],
+          "properties": {
+            "caption": { "type": ["string", "null"] },
+            "columns": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 4,
+              "items": { "type": "string" }
+            },
+            "rows": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 6,
+              "items": { "$ref": "#/$defs/playbook_comparison_table_row" }
+            }
+          },
+          "required": ["columns", "rows"],
+          "additionalProperties": false
+        },
         "append_watch_outs": { "type": "array", "items": { "$ref": "#/$defs/playbook_watch_out" } },
         "set_watch_outs": { "type": "array", "items": { "$ref": "#/$defs/playbook_watch_out" } },
-        "set_first_test": { "$ref": "#/$defs/playbook_first_test" },
+        "set_first_test": {
+          "type": ["object", "null"],
+          "properties": {
+            "experiment": { "type": "string" },
+            "pass_signal": { "type": ["string", "null"] },
+            "kill_criteria": { "type": "string" }
+          },
+          "additionalProperties": false
+        },
         "set_prerequisites": { "type": ["string", "null"] },
         "append_steps": { "type": "array", "items": { "$ref": "#/$defs/playbook_step" } },
         "set_steps": { "type": "array", "items": { "$ref": "#/$defs/playbook_step" } },
@@ -657,7 +800,7 @@
         "storage": { "type": "string", "enum": ["hosted", "local"] },
         "title": { "type": "string" },
         "summary": { "type": "string" },
-        "primary_phase": { "type": ["string", "null"] },
+        "tags": { "type": "array", "items": { "type": "string" } },
         "knowledge_status": { "type": ["string", "null"] },
         "evidence_level": { "type": ["string", "null"] },
         "why": { "type": "string" }
@@ -724,7 +867,7 @@
       "properties": {
         "version": { "type": "integer", "minimum": 1 },
         "title": { "type": "string" },
-        "tags": { "type": "array", "items": { "type": "string" } },
+        "custom_tags": { "type": "array", "items": { "type": "string" } },
         "summary": { "type": "string" },
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
         "content": { "$ref": "#/$defs/playbook_content_output" },
@@ -735,7 +878,7 @@
       "required": [
         "version",
         "title",
-        "tags",
+        "custom_tags",
         "summary",
         "content",
         "body_markdown",
@@ -750,13 +893,13 @@
         "storage": { "type": "string", "enum": ["hosted", "local"] },
         "title": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string" } },
+        "custom_tags": { "type": "array", "items": { "type": "string" } },
         "summary": { "type": "string" },
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
-        "primary_phase": { "$ref": "#/$defs/nullable_playbook_phase" },
-        "secondary_phases": { "type": "array", "items": { "$ref": "#/$defs/playbook_phase" } },
-        "categories": { "type": "array", "items": { "$ref": "#/$defs/playbook_category" } },
+        "conditions": { "$ref": "#/$defs/playbook_conditions" },
+        "best_for": { "type": ["string", "null"] },
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
@@ -772,13 +915,12 @@
         "storage",
         "title",
         "tags",
+        "custom_tags",
         "summary",
         "entry_kind",
         "knowledge_status",
         "evidence_level",
-        "primary_phase",
-        "secondary_phases",
-        "categories",
+        "conditions",
         "source_urls",
         "related_ids",
         "base_version",
@@ -793,13 +935,13 @@
         "storage": { "type": "string", "enum": ["hosted", "local"] },
         "title": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string" } },
+        "custom_tags": { "type": "array", "items": { "type": "string" } },
         "summary": { "type": "string" },
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
-        "primary_phase": { "$ref": "#/$defs/nullable_playbook_phase" },
-        "secondary_phases": { "type": "array", "items": { "$ref": "#/$defs/playbook_phase" } },
-        "categories": { "type": "array", "items": { "$ref": "#/$defs/playbook_category" } },
+        "conditions": { "$ref": "#/$defs/playbook_conditions" },
+        "best_for": { "type": ["string", "null"] },
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
@@ -821,13 +963,12 @@
         "storage",
         "title",
         "tags",
+        "custom_tags",
         "summary",
         "entry_kind",
         "knowledge_status",
         "evidence_level",
-        "primary_phase",
-        "secondary_phases",
-        "categories",
+        "conditions",
         "source_urls",
         "related_ids",
         "content",
@@ -844,13 +985,13 @@
         "storage": { "type": "string", "enum": ["hosted", "local"] },
         "title": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string" } },
+        "custom_tags": { "type": "array", "items": { "type": "string" } },
         "summary": { "type": "string" },
         "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
         "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
         "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
-        "primary_phase": { "$ref": "#/$defs/nullable_playbook_phase" },
-        "secondary_phases": { "type": "array", "items": { "$ref": "#/$defs/playbook_phase" } },
-        "categories": { "type": "array", "items": { "$ref": "#/$defs/playbook_category" } },
+        "conditions": { "$ref": "#/$defs/playbook_conditions" },
+        "best_for": { "type": ["string", "null"] },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
         "updated_at": { "$ref": "#/$defs/datetime" }
@@ -860,13 +1001,12 @@
         "storage",
         "title",
         "tags",
+        "custom_tags",
         "summary",
         "entry_kind",
         "knowledge_status",
         "evidence_level",
-        "primary_phase",
-        "secondary_phases",
-        "categories",
+        "conditions",
         "source_urls",
         "related_ids",
         "updated_at"

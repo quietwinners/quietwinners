@@ -2,21 +2,25 @@
 
 ## Title
 
-Read a growth playbook
+Read one or more founder playbooks
 
 ## Description
 
-Read the full Quiet Winners growth playbook for a given `playbook_id`, including its structured editorial content (thesis, at-a-glance facts, why it works, proof, watch-outs, first test, how-to guide, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.
+Read the full Quiet Winners founder playbook for a single `playbook_id`, or read a focused batch of up to 10 shortlisted playbooks using `playbook_ids`, including structured editorial content (tags, conditions, thesis, at-a-glance fit, why it works, optional flow and comparison tables, proof, watch-outs, optional first test, how-to guide, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.
 
-Use this tool after shortlisting one or two candidates with `search_playbooks`. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.
+Use this tool only for the 1 to 5 playbooks you shortlisted with `search_playbooks` for the user's current question so context stays focused and relevant; do not bulk-export or systematically dump the catalog. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.
 
-Hosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads a matching Markdown or YAML file from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.
+Hosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads matching Markdown or YAML files from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.
 
 ## Parameters
 
 ### playbook_id
 
-Identifier of the playbook to read, returned by `search_playbooks`.
+Identifier of a single playbook to read, returned by `search_playbooks`. Provide either `playbook_id` or `playbook_ids`, not both.
+
+### playbook_ids
+
+Batch list of 1 to 10 shortlisted playbook identifiers to read together when comparing candidate tactics. Provide either `playbook_id` or `playbook_ids`, not both.
 
 ### context_override
 
@@ -76,4 +80,4 @@ When true, also returns compact summaries (`related_playbooks`) for one-hop link
 
 ### fields
 
-Optional list of top-level `content` section names (such as `thesis`, `why_it_works`, `proof`, `watch_outs`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.
+Optional list of top-level `content` section names (such as `thesis`, `at_a_glance`, `why_it_works`, `flow`, `proof`, `comparison_table`, `watch_outs`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.

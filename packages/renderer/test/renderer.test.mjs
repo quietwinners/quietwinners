@@ -1119,20 +1119,29 @@ function buildStructuredPlaybookContent(overrides = {}) {
     entry_kind: "tactic",
     knowledge_status: "active",
     evidence_level: "L3",
-    primary_phase: "acquisition",
-    secondary_phases: ["retention_growth"],
-    categories: ["programmatic_seo", "product_led_virality"],
+    tags: ["free_tools", "programmatic_seo"],
+    conditions: {
+      budget: "zero_budget",
+      cadence: "one_off",
+      team_size: "solo",
+      time_to_results: "mid_term",
+    },
     thesis:
       "Split one utility into dedicated format-pair landing pages so searchers land directly on the exact tool they typed [R1].",
     at_a_glance: {
-      cost: "$0 infra, 1-2 weeks build",
-      time_to_signal: "4-8 weeks",
       best_for: "Browser-local utilities with clear format pairs",
       skip_if: "Each page needs manual writing or heavy server GPUs",
+      cost_note: "$0 infra, 1-2 weeks build",
+      time_note: "4-8 weeks",
     },
     why_it_works: [
       "Single-purpose browser tools capture high-intent non-branded queries without competing against broad head terms [R1].",
       "Adding a subtle export link compounds sharing loops [Inference] without blocking first use [Unverified].",
+    ],
+    flow: [
+      { label: "Task query", sub: "Exact format pair" },
+      { label: "Free utility", sub: "No login wall" },
+      { label: "Result CTA", sub: "Contextual next step" },
     ],
     proof: [
       {
@@ -1152,6 +1161,14 @@ function buildStructuredPlaybookContent(overrides = {}) {
         takeaway: "Boilerplate swap pages without distinct presets lost rankings quickly [R1].",
       },
     ],
+    comparison_table: {
+      caption: "Completion rate by landing format [R1]",
+      columns: ["Landing format", "Login wall", "Completion"],
+      rows: [
+        { cells: ["Gated tool", "Required", "12%"], bar: 24 },
+        { cells: ["Browser-local tool", "None", "51%"], bar: 100 },
+      ],
+    },
     watch_outs: [
       {
         title: "Thin duplicates fail to rank",
@@ -1235,7 +1252,7 @@ function buildStructuredPlaybookContent(overrides = {}) {
   };
 }
 
-test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs before how-to, tailored first test, tear-out examples, and quiet footnotes", () => {
+test("PlaybookCardView renders editorial v3 layout, conditions strip, fit split, optional flow & comparison_table, watch-outs before how-to, tailored first test, tear-out examples, and quiet footnotes", () => {
   const structuredContent = buildStructuredPlaybookContent();
   const sampleSummary = {
     id: "pb_sample_tools",
@@ -1248,9 +1265,17 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
     entryKind: "tactic",
     knowledgeStatus: "active",
     evidenceLevel: "L3",
-    primaryPhase: "acquisition",
-    secondaryPhases: ["retention_growth"],
-    categories: ["programmatic_seo", "product_led_virality"],
+    tags: [
+      { key: "free_tools", label: "Free tools" },
+      { key: "programmatic_seo", label: "Programmatic SEO" },
+    ],
+    conditions: {
+      budget: "zero_budget",
+      cadence: "one_off",
+      team_size: "solo",
+      time_to_results: "mid_term",
+    },
+    risingSitesCount: 7,
     isSample: true,
     stepsCount: 2,
     checksCount: 1,
@@ -1258,7 +1283,7 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
     latestStats: null,
   };
 
-  // List mode with null stats omits stats container cleanly and shows badges + counts
+  // List mode with null stats omits stats container cleanly and shows tags, rising sites, conditions, and counts
   const listHtml = renderToString(
     createElement(
       RendererProvider,
@@ -1274,17 +1299,18 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
   assert.equal(listHtml.includes("qw-pb-item-stats"), false, "null stats must omit stats column");
   assert.equal(listHtml.includes("Cohort stats pending"), false, "must not show empty stats placeholder");
   assert.match(listHtml, /data-sample="true"[^>]*>Free sample/);
-  assert.match(listHtml, /data-phase="acquisition"[^>]*>Acquisition/);
-  assert.match(listHtml, /Also: Retention &amp; compounding/);
-  assert.match(listHtml, /Programmatic SEO &amp; free tools/);
-  assert.match(listHtml, /Product-led virality/);
+  assert.match(listHtml, /data-rising-sites="7"[^>]*>7 rising sites/);
+  assert.match(listHtml, /data-tag="free_tools"[^>]*>Free tools/);
+  assert.match(listHtml, /data-tag="programmatic_seo"[^>]*>Programmatic SEO/);
+  assert.match(listHtml, /Zero budget/);
+  assert.match(listHtml, /Mid-term/);
   assert.match(listHtml, /Observed/);
   assert.equal(listHtml.includes("L3 Observed"), false);
   assert.match(listHtml, /2 steps/);
   assert.match(listHtml, /1 check/);
   assert.match(listHtml, /3 real examples/);
 
-  // Detail mode with v2 editorial PlaybookContent, tailored first-test toggle, slots, and zero DB properties panel
+  // Detail mode with v3 editorial PlaybookContent, conditions strip, fit split, flow, comparison_table, and tailored first-test toggle
   const detailHtml = renderToString(
     createElement(
       RendererProvider,
@@ -1294,7 +1320,7 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
         playbook: sampleSummary,
         detail: {
           content: structuredContent,
-          appliesTo: { stages: ["launched"], budget_tiers: ["bootstrapped"] },
+          appliesTo: { markets: ["US"], languages: ["en"] },
           examples: [],
         },
         backHref: "/playbooks",
@@ -1321,7 +1347,7 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
   );
 
   assert.equal(detailHtml.includes('data-section-kind="cohort-stats"'), false, "null stats must omit cohort stats section");
-  assert.equal(detailHtml.includes("qw-pb-prop-list"), false, "editorial v2 must omit database properties panel");
+  assert.equal(detailHtml.includes("qw-pb-prop-list"), false, "editorial v3 must omit database properties panel");
   assert.match(detailHtml, /data-slot="project-fit"[\s\S]*Good fit for your bootstrapped utility project/);
   assert.match(detailHtml, /qw-pb-header-actions-slot[\s\S]*Export \.yaml/);
 
@@ -1332,8 +1358,11 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
   const sSrc = detailHtml.indexOf('data-section-kind="sources"');
   assert.ok(sWhy > 0 && sWatch > sWhy && sHow > sWatch && sSrc > sHow, "Watch-outs must precede How-to in editorial order");
 
-  // Header at-a-glance strip and private My Runs strip
-  assert.match(detailHtml, /data-section-kind="at-a-glance"[\s\S]*\$0 infra, 1-2 weeks build/);
+  // Header conditions strip, Best for / Skip if split, optional flow & comparison_table, and My Runs strip
+  assert.match(detailHtml, /data-section-kind="conditions"[\s\S]*Zero budget[\s\S]*\$0 infra, 1-2 weeks build/);
+  assert.match(detailHtml, /data-section-kind="at-a-glance"[\s\S]*data-fit="best-for"[\s\S]*data-fit="skip-if"/);
+  assert.match(detailHtml, /data-section-kind="flow"[\s\S]*Task query[\s\S]*Result CTA/);
+  assert.match(detailHtml, /data-section-kind="comparison-table"[\s\S]*Browser-local tool[\s\S]*data-bar="100"/);
   assert.match(detailHtml, /data-section-kind="my-runs"[\s\S]*PDFKit/);
 
   // <= 10 sources hide inline citation pills and numbered footnote badges while stripping [Inference] and keeping [Unverified]
@@ -1443,15 +1472,12 @@ test("PlaybookCardView renders contested conflicts and superseded tombstone bann
           summary: "Conflicting field results across self-serve developer tools.",
           source: "local",
           knowledgeStatus: "contested",
-          primaryPhase: "activation_revenue",
-          categories: ["landing_onboarding"],
+          tags: [{ key: "onboarding", label: "Onboarding" }],
         },
         detail: {
           content: buildStructuredPlaybookContent({
             knowledge_status: "contested",
-            primary_phase: "activation_revenue",
-            secondary_phases: [],
-            categories: ["landing_onboarding"],
+            tags: ["onboarding"],
             conflicts: [
               {
                 side_a: "No-signup sandbox lifts first-session activation by 40% [R1].",
@@ -1765,9 +1791,7 @@ test("PlaybookCardView enforces > 10 source threshold for inline citations, hand
             entry_kind: "tactic",
             knowledge_status: "draft",
             evidence_level: "L4",
-            primary_phase: null,
-            secondary_phases: [],
-            categories: [],
+            tags: [],
             thesis: "Partial draft thesis.",
             why_it_works: ["Partial note without full nested arrays."],
             proof: [{ subject: "partial.example", outcome: "mixed", takeaway: "Partial proof entry." }],
@@ -1802,7 +1826,7 @@ test("PlaybookCardView enforces > 10 source threshold for inline citations, hand
   );
 
   assert.match(partialHtml, /Hand-Edited Partial Playbook/);
-  assert.equal(partialHtml.includes("data-phase="), false, "unclassified draft with null primary_phase omits phase badge");
+  assert.equal(partialHtml.includes("data-tag="), false, "unclassified draft with empty tags omits tag badge");
   assert.match(partialHtml, /Incomplete YAML Source/);
   assert.match(partialHtml, /partial\.example/);
   assert.match(partialHtml, /Partial claim entry/);
@@ -1833,9 +1857,7 @@ test("PlaybookCardView enforces > 10 source threshold for inline citations, hand
             entry_kind: "tactic",
             knowledge_status: "draft",
             evidence_level: "L3",
-            primary_phase: "acquisition",
-            secondary_phases: [],
-            categories: ["content_social"],
+            tags: ["content_marketing"],
             thesis: "Check lowercase [r1] stays plain text.",
             why_it_works: ["Internal run note [R1]."],
             watch_outs: [],
@@ -1904,9 +1926,7 @@ test("PlaybookCardView enforces > 10 source threshold for inline citations, hand
             entry_kind: "tactic",
             knowledge_status: "draft",
             evidence_level: "L5",
-            primary_phase: null,
-            secondary_phases: [],
-            categories: [],
+            tags: [],
             thesis: "Quick capture note.",
             why_it_works: ["Quick capture note."],
             watch_outs: [],

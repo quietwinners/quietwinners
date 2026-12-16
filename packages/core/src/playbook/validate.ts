@@ -1,17 +1,21 @@
-// Deterministic three-tier validator for PlaybookContent v2: attribution closure, controlled vocabularies,
-// secret scanning, tiered private/public admission gates, and duplicate detection.
+// Deterministic three-tier validator for PlaybookContent v3: attribution closure, open-set tags,
+// structured conditions, visual block constraints, secret scanning, tiered private/public gates,
+// and duplicate detection.
 import type {
   PlaybookAppliesTo,
   PlaybookAtAGlance,
-  PlaybookCategory,
   PlaybookCheckItem,
   PlaybookClaimVerdictRecord,
+  PlaybookComparisonTable,
+  PlaybookComparisonTableRow,
+  PlaybookConditions,
   PlaybookConflict,
   PlaybookContent,
   PlaybookDuplicateMatch,
   PlaybookExampleArtifact,
+  PlaybookFirstTest,
+  PlaybookFlowStep,
   PlaybookHistoryItem,
-  PlaybookPhase,
   PlaybookProofItem,
   PlaybookQualityReport,
   PlaybookRelatedLink,
@@ -25,6 +29,7 @@ import type {
   TermNormalization,
 } from "./types.js";
 import {
+  MAX_PLAYBOOK_CATALOG_TAGS,
   PLAYBOOK_CLAIM_VERDICTS,
   PLAYBOOK_DATA_ORIGINS,
   PLAYBOOK_ENTRY_KINDS,
@@ -35,13 +40,14 @@ import {
   PLAYBOOK_RUN_OUTCOMES,
   PLAYBOOK_VERIFICATION_SOURCES,
   normalizePlaybookSourceUrl,
-  resolvePlaybookBudgetTier,
-  resolvePlaybookCategory,
-  resolvePlaybookChannel,
-  resolvePlaybookPhase,
-  resolvePlaybookSiteType,
-  resolvePlaybookStage,
+  normalizePlaybookTagId,
+  resolvePlaybookBudgetCondition,
+  resolvePlaybookCadenceCondition,
+  resolvePlaybookTagIds,
+  resolvePlaybookTeamSizeCondition,
+  resolvePlaybookTimeToResultsCondition,
   titleTokenSimilarity,
+  type TagCatalogResolutionNode,
 } from "./vocab.js";
 
 const DAY_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -129,7 +135,6 @@ export function findUnknownAttributionTags(text: string): string[] {
   }
   for (const match of text.matchAll(UNKNOWN_LOWERCASE_REF_RE)) {
     const token = match[1];
-    // Skip all-uppercase [R1, R2] groups, which are valid citations handled by INLINE_REF_RE.
     if (!token || !/r[1-9]\d*/.test(token)) continue;
     add(token);
   }
@@ -248,60 +253,10 @@ function scanSecretsInUnknown(
   }
 }
 
-function normalizeStringListField<T extends string>(
-  rawList: unknown,
-  fieldPath: string,
-  resolver: (raw: string) => { ok: true; value: T; normalizedFrom?: string } | { ok: false; raw: string; allowed: readonly string[] },
-  issues: PlaybookValidationIssue[],
-  normalizations: TermNormalization[],
-): T[] {
-  if (rawList === undefined) return [];
-  if (!Array.isArray(rawList)) {
-    issues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: fieldPath,
-      message: `${fieldPath} must be an array of strings.`,
-    });
-    return [];
-  }
-  const seen = new Set<T>();
-  const out: T[] = [];
-  rawList.forEach((entry, idx) => {
-    if (typeof entry !== "string" || !entry.trim()) {
-      issues.push({
-        severity: "error",
-        code: "INVALID_VALUE",
-        path: `${fieldPath}[${idx}]`,
-        message: "Value must be a non-empty string.",
-      });
-      return;
-    }
-    const res = resolver(entry);
-    if (!res.ok) {
-      issues.push({
-        severity: "error",
-        code: "INVALID_VOCABULARY_TERM",
-        path: `${fieldPath}[${idx}]`,
-        message: `Unknown term "${res.raw}". Allowed values: ${res.allowed.join(", ")}.`,
-      });
-      return;
-    }
-    if (res.normalizedFrom) {
-      normalizations.push({ field: `${fieldPath}[${idx}]`, from: res.normalizedFrom, to: res.value });
-    }
-    if (!seen.has(res.value)) {
-      seen.add(res.value);
-      out.push(res.value);
-    }
-  });
-  return out;
-}
-
 export function validatePlaybookAppliesTo(
   raw: unknown,
   issues: PlaybookValidationIssue[],
-  normalizations: TermNormalization[],
+  _normalizations: TermNormalization[],
   prefix = "applies_to",
 ): PlaybookAppliesTo {
   if (raw === undefined || raw === null) return {};
@@ -314,44 +269,69 @@ export function validatePlaybookAppliesTo(
     });
     return {};
   }
-  const site_types = normalizeStringListField(
-    raw.site_types,
-    `${prefix}.site_types`,
-    resolvePlaybookSiteType,
-    issues,
-    normalizations,
-  );
-  const stages = normalizeStringListField(
-    raw.stages,
-    `${prefix}.stages`,
-    resolvePlaybookStage,
-    issues,
-    normalizations,
-  );
-  const budget_tiers = normalizeStringListField(
-    raw.budget_tiers,
-    `${prefix}.budget_tiers`,
-    resolvePlaybookBudgetTier,
-    issues,
-    normalizations,
-  );
-  const channels = normalizeStringListField(
-    raw.channels,
-    `${prefix}.channels`,
-    resolvePlaybookChannel,
-    issues,
-    normalizations,
-  );
   const markets = cleanStringArray(raw.markets, `${prefix}.markets`, issues).map((m) => m.toUpperCase());
   const languages = cleanStringArray(raw.languages, `${prefix}.languages`, issues);
   return {
-    ...(site_types.length ? { site_types } : {}),
-    ...(stages.length ? { stages } : {}),
-    ...(budget_tiers.length ? { budget_tiers } : {}),
     ...(markets.length ? { markets } : {}),
     ...(languages.length ? { languages } : {}),
-    ...(channels.length ? { channels } : {}),
   };
+}
+
+export function validatePlaybookConditions(
+  raw: unknown,
+  issues: PlaybookValidationIssue[],
+  normalizations: TermNormalization[],
+  prefix = "content.conditions",
+): PlaybookConditions | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!isPlainObject(raw)) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: prefix,
+      message: `${prefix} must be an object with optional budget, cadence, team_size, and time_to_results.`,
+    });
+    return undefined;
+  }
+
+  const out: PlaybookConditions = {};
+  const checkOne = <T extends string>(
+    key: keyof PlaybookConditions,
+    resolver: (v: string) => { ok: true; value: T; normalizedFrom?: string } | { ok: false; raw: string; allowed: readonly string[] },
+  ) => {
+    const val = raw[key];
+    if (val === undefined || val === null || (typeof val === "string" && !val.trim())) return;
+    if (typeof val !== "string") {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: `${prefix}.${key}`,
+        message: `${prefix}.${key} must be a string or null.`,
+      });
+      return;
+    }
+    const res = resolver(val);
+    if (!res.ok) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_VOCABULARY_TERM",
+        path: `${prefix}.${key}`,
+        message: `Unknown ${key} "${res.raw}". Allowed values: ${res.allowed.join(", ")}.`,
+      });
+      return;
+    }
+    if (res.normalizedFrom) {
+      normalizations.push({ field: `${prefix}.${key}`, from: res.normalizedFrom, to: res.value });
+    }
+    (out as Record<string, string>)[key] = res.value;
+  };
+
+  checkOne("budget", resolvePlaybookBudgetCondition);
+  checkOne("cadence", resolvePlaybookCadenceCondition);
+  checkOne("team_size", resolvePlaybookTeamSizeCondition);
+  checkOne("time_to_results", resolvePlaybookTimeToResultsCondition);
+
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 interface StatementItem {
@@ -372,22 +352,36 @@ function collectStatements(summary: string | undefined, content: PlaybookContent
   pushStr("summary", summary, false);
   pushStr("content.thesis", content.thesis, true);
   if (content.at_a_glance) {
-    pushStr("content.at_a_glance.cost", content.at_a_glance.cost, false);
-    pushStr("content.at_a_glance.time_to_signal", content.at_a_glance.time_to_signal, false);
     pushStr("content.at_a_glance.best_for", content.at_a_glance.best_for, false);
     pushStr("content.at_a_glance.skip_if", content.at_a_glance.skip_if, false);
+    pushStr("content.at_a_glance.cost_note", content.at_a_glance.cost_note, false);
+    pushStr("content.at_a_glance.time_note", content.at_a_glance.time_note, false);
   }
   pushArr("content.why_it_works", content.why_it_works, true);
+  content.flow?.forEach((node, idx) => {
+    pushStr(`content.flow[${idx}].label`, node.label, false);
+    pushStr(`content.flow[${idx}].sub`, node.sub, false);
+  });
   content.proof.forEach((item, idx) => {
     pushStr(`content.proof[${idx}].takeaway`, item.takeaway, false);
   });
+  if (content.comparison_table) {
+    pushStr("content.comparison_table.caption", content.comparison_table.caption, false);
+    content.comparison_table.rows.forEach((row, rIdx) => {
+      row.cells.forEach((cell, cIdx) => {
+        pushStr(`content.comparison_table.rows[${rIdx}].cells[${cIdx}]`, cell, false);
+      });
+    });
+  }
   content.watch_outs.forEach((item, idx) => {
     pushStr(`content.watch_outs[${idx}].title`, item.title, false);
     pushStr(`content.watch_outs[${idx}].detail`, item.detail, true);
   });
-  pushStr("content.first_test.experiment", content.first_test.experiment, true);
-  pushStr("content.first_test.pass_signal", content.first_test.pass_signal, true);
-  pushStr("content.first_test.kill_criteria", content.first_test.kill_criteria, true);
+  if (content.first_test) {
+    pushStr("content.first_test.experiment", content.first_test.experiment, true);
+    pushStr("content.first_test.pass_signal", content.first_test.pass_signal, true);
+    pushStr("content.first_test.kill_criteria", content.first_test.kill_criteria, true);
+  }
   pushStr("content.how_to.prerequisites", content.how_to.prerequisites, false);
   content.how_to.steps.forEach((step, idx) => {
     pushStr(`content.how_to.steps[${idx}].title`, step.title, false);
@@ -431,8 +425,10 @@ export interface ValidatePlaybookOptions {
   applies_to?: unknown;
   /** Optional title included in secret scanning. */
   title?: string;
-  /** Optional tags included in secret scanning. */
-  tags?: unknown;
+  /** Optional personal custom tags included in secret scanning. */
+  custom_tags?: unknown;
+  /** Optional live tag catalog for alias resolution and parent folding. */
+  tagCatalog?: readonly TagCatalogResolutionNode[];
   /** Admission tier scope: "public" (strict default, fail-closed) or "private". */
   scope?: PlaybookValidationScope;
   /** Reference ISO timestamp or YYYY-MM-DD date used for private-scope auto-filled defaults. */
@@ -440,7 +436,7 @@ export interface ValidatePlaybookOptions {
 }
 
 /**
- * Validates and normalizes structured PlaybookContent v2 with deterministic tiered gates and self-healing errors.
+ * Validates and normalizes structured PlaybookContent v3 with deterministic tiered gates and self-healing errors.
  */
 export function validatePlaybookContent(
   rawContent: unknown,
@@ -457,7 +453,7 @@ export function validatePlaybookContent(
 
   if (options.title) scanSecretsInUnknown(options.title, "title", issues);
   if (options.summary) scanSecretsInUnknown(options.summary, "summary", issues);
-  if (options.tags !== undefined) scanSecretsInUnknown(options.tags, "tags", issues);
+  if (options.custom_tags !== undefined) scanSecretsInUnknown(options.custom_tags, "custom_tags", issues);
   if (options.applies_to !== undefined) scanSecretsInUnknown(options.applies_to, "applies_to", issues);
   scanSecretsInUnknown(rawContent, "content", issues);
 
@@ -527,104 +523,100 @@ export function validatePlaybookContent(
   const requireClassification =
     !isPrivateScope || knowledge_status === "active" || knowledge_status === "contested";
 
-  // 2. Dual-axis classification (6 lifecycle phases + 18 controlled categories)
-  let primaryPhaseValid = false;
-  let primary_phase: PlaybookPhase | null = null;
-  if (
-    rawContent.primary_phase === undefined ||
-    rawContent.primary_phase === null ||
-    (typeof rawContent.primary_phase === "string" && !rawContent.primary_phase.trim())
-  ) {
-    if (requireClassification) {
+  // 2. Open-set catalog tags (1-3 ordered slugs; 0-3 on private drafts) & 4 structured conditions
+  let tags: string[] = [];
+  if (rawContent.tags !== undefined && rawContent.tags !== null) {
+    if (!Array.isArray(rawContent.tags)) {
       issues.push({
         severity: "error",
-        code: "REQUIRED_FIELD",
-        path: "content.primary_phase",
-        message:
-          "primary_phase is required (idea_validation, product_design, build_ship, acquisition, activation_revenue, or retention_growth).",
-      });
-    }
-  } else if (typeof rawContent.primary_phase !== "string") {
-    issues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.primary_phase",
-      message: "primary_phase must be a lifecycle phase string or null.",
-    });
-  } else {
-    const resolved = resolvePlaybookPhase(rawContent.primary_phase);
-    if (!resolved.ok) {
-      issues.push({
-        severity: "error",
-        code: "INVALID_VOCABULARY_TERM",
-        path: "content.primary_phase",
-        message: `Unknown lifecycle phase "${resolved.raw}". Allowed values: ${resolved.allowed.join(", ")}.`,
+        code: "INVALID_TYPE",
+        path: "content.tags",
+        message: "content.tags must be an array of 1 to 3 tag slugs (first is primary).",
       });
     } else {
-      primaryPhaseValid = true;
-      primary_phase = resolved.value;
-      if (resolved.normalizedFrom) {
-        normalizations.push({
-          field: "content.primary_phase",
-          from: resolved.normalizedFrom,
-          to: resolved.value,
-        });
+      const validRawEntries: Array<{ raw: string; origIdx: number }> = [];
+      rawContent.tags.forEach((entry, idx) => {
+        if (typeof entry !== "string" || !entry.trim()) {
+          issues.push({
+            severity: "error",
+            code: "INVALID_VALUE",
+            path: `content.tags[${idx}]`,
+            message: "Each tag must be a non-empty string.",
+          });
+          return;
+        }
+        if (options.tagCatalog) {
+          // Defer alias/slug resolution to resolvePlaybookTagIds so localized aliases also work.
+          validRawEntries.push({ raw: entry.trim(), origIdx: idx });
+        } else {
+          const slug = normalizePlaybookTagId(entry);
+          if (!slug) {
+            issues.push({
+              severity: "error",
+              code: "INVALID_VALUE",
+              path: `content.tags[${idx}]`,
+              message: `Tag "${entry.trim()}" must be a lowercase snake_case slug (2-48 chars, starting with a letter).`,
+            });
+            return;
+          }
+          if (slug !== entry.trim()) {
+            normalizations.push({ field: `content.tags[${idx}]`, from: entry.trim(), to: slug });
+          }
+          if (!validRawEntries.some((item) => item.raw === slug)) {
+            validRawEntries.push({ raw: slug, origIdx: idx });
+          }
+        }
+      });
+
+      if (options.tagCatalog) {
+        // Resolve against live catalog (alias + merged + parent folding).
+        const resolved = resolvePlaybookTagIds(
+          validRawEntries.map((item) => item.raw),
+          options.tagCatalog,
+          100,
+        );
+        for (const norm of resolved.normalizations) {
+          normalizations.push({ field: "content.tags", from: norm.from, to: norm.to });
+        }
+        // Check any raw strings that failed both catalog lookup and slug format.
+        for (const { raw: rawStr, origIdx } of validRawEntries) {
+          const single = resolvePlaybookTagIds([rawStr], options.tagCatalog, 1);
+          if (single.tags.length === 0) {
+            issues.push({
+              severity: "error",
+              code: "INVALID_VALUE",
+              path: `content.tags[${origIdx}]`,
+              message: `Tag "${rawStr}" must match a catalog tag/alias or be a lowercase snake_case slug (2-48 chars).`,
+            });
+          }
+        }
+        tags = resolved.tags;
+      } else {
+        tags = validRawEntries.map((item) => item.raw);
       }
     }
   }
 
-  const rawSecondary = normalizeStringListField(
-    rawContent.secondary_phases ?? [],
-    "content.secondary_phases",
-    resolvePlaybookPhase,
-    issues,
-    normalizations,
-  );
-  const secondary_phases =
-    primaryPhaseValid && primary_phase !== null
-      ? rawSecondary.filter((p) => p !== primary_phase)
-      : rawSecondary;
-  if (primaryPhaseValid && primary_phase !== null && rawSecondary.includes(primary_phase)) {
-    issues.push({
-      severity: "error",
-      code: "DUPLICATE_PHASE",
-      path: "content.secondary_phases",
-      message: `secondary_phases must not repeat primary_phase ("${primary_phase}").`,
-    });
-  }
-  if (secondary_phases.length > 1) {
-    issues.push({
-      severity: "error",
-      code: "TOO_MANY_ITEMS",
-      path: "content.secondary_phases",
-      message: "secondary_phases may contain at most 1 secondary lifecycle phase.",
-    });
-  }
-
-  const categories: PlaybookCategory[] = normalizeStringListField(
-    rawContent.categories === null ? [] : rawContent.categories,
-    "content.categories",
-    resolvePlaybookCategory,
-    issues,
-    normalizations,
-  );
-  if (categories.length === 0) {
+  if (tags.length === 0) {
     if (requireClassification) {
       issues.push({
         severity: "error",
         code: "REQUIRED_FIELD",
-        path: "content.categories",
-        message: "At least 1 category is required in content.categories.",
+        path: "content.tags",
+        message: "At least 1 tag is required in content.tags (call search_playbooks mode=catalog to browse official tags).",
       });
     }
-  } else if (categories.length > 2) {
+  } else if (tags.length > MAX_PLAYBOOK_CATALOG_TAGS) {
     issues.push({
       severity: "error",
       code: "TOO_MANY_ITEMS",
-      path: "content.categories",
-      message: "content.categories may contain at most 2 categories.",
+      path: "content.tags",
+      message: `content.tags may contain at most ${MAX_PLAYBOOK_CATALOG_TAGS} tags (put the primary tag first).`,
     });
+    tags = tags.slice(0, MAX_PLAYBOOK_CATALOG_TAGS);
   }
+
+  const conditions = validatePlaybookConditions(rawContent.conditions, issues, normalizations);
 
   // 3. Decision header: thesis & at_a_glance
   const thesis = cleanOptionalString(rawContent.thesis, "content.thesis", issues);
@@ -636,30 +628,84 @@ export function validatePlaybookContent(
         severity: "error",
         code: "INVALID_TYPE",
         path: "content.at_a_glance",
-        message: "at_a_glance must be an object with cost, time_to_signal, best_for, and skip_if.",
+        message: "at_a_glance must be an object with best_for, skip_if, and optional cost_note and time_note.",
       });
     } else {
-      const cost = cleanOptionalString(rawContent.at_a_glance.cost, "content.at_a_glance.cost", issues) ?? "";
-      const time_to_signal =
-        cleanOptionalString(rawContent.at_a_glance.time_to_signal, "content.at_a_glance.time_to_signal", issues) ?? "";
       const best_for = cleanOptionalString(rawContent.at_a_glance.best_for, "content.at_a_glance.best_for", issues) ?? "";
       const skip_if = cleanOptionalString(rawContent.at_a_glance.skip_if, "content.at_a_glance.skip_if", issues) ?? "";
-      if (!cost || !time_to_signal || !best_for || !skip_if) {
+      const cost_note = cleanOptionalString(rawContent.at_a_glance.cost_note, "content.at_a_glance.cost_note", issues);
+      const time_note = cleanOptionalString(rawContent.at_a_glance.time_note, "content.at_a_glance.time_note", issues);
+      if (!best_for || !skip_if) {
         issues.push({
           severity: "error",
           code: "REQUIRED_FIELD",
           path: "content.at_a_glance",
-          message: "at_a_glance requires non-empty cost, time_to_signal, best_for, and skip_if strings.",
+          message: "at_a_glance requires non-empty best_for and skip_if strings.",
         });
       }
-      if (cost || time_to_signal || best_for || skip_if) {
-        at_a_glance = { cost, time_to_signal, best_for, skip_if };
+      if (best_for || skip_if || cost_note || time_note) {
+        at_a_glance = {
+          best_for,
+          skip_if,
+          ...(cost_note ? { cost_note } : {}),
+          ...(time_note ? { time_note } : {}),
+        };
       }
     }
   }
 
-  // 4. Core editorial sections: why_it_works, proof, watch_outs, first_test, how_to
+  // 4. Core editorial sections: why_it_works, optional flow, proof, optional comparison_table, watch_outs, optional first_test, how_to
   const why_it_works = cleanStringArray(rawContent.why_it_works, "content.why_it_works", issues);
+
+  let flow: PlaybookFlowStep[] | undefined;
+  if (rawContent.flow !== undefined && rawContent.flow !== null) {
+    if (!Array.isArray(rawContent.flow)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "content.flow",
+        message: "content.flow must be an array of 2 to 6 { label, sub? } steps.",
+      });
+    } else if (rawContent.flow.length > 0) {
+      if (rawContent.flow.length < 2) {
+        issues.push({
+          severity: "error",
+          code: "TOO_FEW_ITEMS",
+          path: "content.flow",
+          message: "content.flow must have at least 2 steps (or omit flow when not needed).",
+        });
+      } else if (rawContent.flow.length > 6) {
+        issues.push({
+          severity: "error",
+          code: "TOO_MANY_ITEMS",
+          path: "content.flow",
+          message: "content.flow may contain at most 6 steps (3-5 recommended).",
+        });
+      }
+      const parsedFlow: PlaybookFlowStep[] = [];
+      rawContent.flow.forEach((node, idx) => {
+        const p = `content.flow[${idx}]`;
+        if (!isPlainObject(node)) {
+          issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each flow step must be an object with label and optional sub." });
+          return;
+        }
+        const label = cleanOptionalString(node.label, `${p}.label`, issues) ?? "";
+        const sub = cleanOptionalString(node.sub, `${p}.sub`, issues);
+        if (!label) {
+          issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.label`, message: "flow.label is required." });
+          return;
+        }
+        if (Array.from(label).length > 80) {
+          issues.push({ severity: "error", code: "TOO_LONG", path: `${p}.label`, message: "flow.label must be at most 80 characters." });
+        }
+        if (sub && Array.from(sub).length > 120) {
+          issues.push({ severity: "error", code: "TOO_LONG", path: `${p}.sub`, message: "flow.sub must be at most 120 characters." });
+        }
+        parsedFlow.push({ label, ...(sub ? { sub } : {}) });
+      });
+      if (parsedFlow.length >= 2) flow = parsedFlow;
+    }
+  }
 
   const proof: PlaybookProofItem[] = [];
   if (rawContent.proof !== undefined && rawContent.proof !== null && !Array.isArray(rawContent.proof)) {
@@ -740,6 +786,153 @@ export function validatePlaybookContent(
     });
   }
 
+  let comparison_table: PlaybookComparisonTable | undefined;
+  if (rawContent.comparison_table !== undefined && rawContent.comparison_table !== null) {
+    if (!isPlainObject(rawContent.comparison_table)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "content.comparison_table",
+        message: "content.comparison_table must be an object with columns (2-4) and rows (2-6).",
+      });
+    } else {
+      const caption = cleanOptionalString(rawContent.comparison_table.caption, "content.comparison_table.caption", issues);
+      const columns: string[] = [];
+      let columnsValid = true;
+      if (!Array.isArray(rawContent.comparison_table.columns)) {
+        columnsValid = false;
+        issues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: "content.comparison_table.columns",
+          message: "comparison_table.columns must be an array of 2 to 4 non-empty headings.",
+        });
+      } else {
+        rawContent.comparison_table.columns.forEach((col, cIdx) => {
+          if (typeof col !== "string") {
+            columnsValid = false;
+            issues.push({
+              severity: "error",
+              code: "INVALID_TYPE",
+              path: `content.comparison_table.columns[${cIdx}]`,
+              message: "Column heading must be a non-empty string.",
+            });
+            return;
+          }
+          const trimmed = col.trim();
+          if (!trimmed) {
+            columnsValid = false;
+            issues.push({
+              severity: "error",
+              code: "REQUIRED_FIELD",
+              path: `content.comparison_table.columns[${cIdx}]`,
+              message: "Column heading must not be empty.",
+            });
+            return;
+          }
+          columns.push(trimmed);
+        });
+        if (rawContent.comparison_table.columns.length < 2 || rawContent.comparison_table.columns.length > 4) {
+          issues.push({
+            severity: "error",
+            code: rawContent.comparison_table.columns.length < 2 ? "TOO_FEW_ITEMS" : "TOO_MANY_ITEMS",
+            path: "content.comparison_table.columns",
+            message: "comparison_table.columns must have 2 to 4 column headings.",
+          });
+        }
+      }
+      const expectedColCount = Array.isArray(rawContent.comparison_table.columns)
+        ? rawContent.comparison_table.columns.length
+        : 0;
+      const rows: PlaybookComparisonTableRow[] = [];
+      if (!Array.isArray(rawContent.comparison_table.rows)) {
+        issues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: "content.comparison_table.rows",
+          message: "comparison_table.rows must be an array of 2 to 6 row objects.",
+        });
+      } else {
+        if (rawContent.comparison_table.rows.length < 2 || rawContent.comparison_table.rows.length > 6) {
+          issues.push({
+            severity: "error",
+            code: rawContent.comparison_table.rows.length < 2 ? "TOO_FEW_ITEMS" : "TOO_MANY_ITEMS",
+            path: "content.comparison_table.rows",
+            message: "comparison_table.rows must have 2 to 6 rows.",
+          });
+        }
+        rawContent.comparison_table.rows.forEach((rawRow, rIdx) => {
+          const rp = `content.comparison_table.rows[${rIdx}]`;
+          if (!isPlainObject(rawRow)) {
+            issues.push({ severity: "error", code: "INVALID_TYPE", path: rp, message: "Each comparison_table row must be an object with cells." });
+            return;
+          }
+          const cells: string[] = [];
+          if (!Array.isArray(rawRow.cells)) {
+            issues.push({
+              severity: "error",
+              code: "INVALID_TYPE",
+              path: `${rp}.cells`,
+              message: "Row cells must be an array of non-empty strings.",
+            });
+          } else {
+            if (expectedColCount >= 2 && rawRow.cells.length !== expectedColCount) {
+              issues.push({
+                severity: "error",
+                code: "COLUMN_MISMATCH",
+                path: `${rp}.cells`,
+                message: `Row has ${rawRow.cells.length} cell(s), expected ${expectedColCount} to match comparison_table.columns.`,
+              });
+            }
+            rawRow.cells.forEach((cell, cellIdx) => {
+              if (typeof cell !== "string") {
+                issues.push({
+                  severity: "error",
+                  code: "INVALID_TYPE",
+                  path: `${rp}.cells[${cellIdx}]`,
+                  message: "Cell value must be a non-empty string.",
+                });
+                return;
+              }
+              const trimmed = cell.trim();
+              if (!trimmed) {
+                issues.push({
+                  severity: "error",
+                  code: "REQUIRED_FIELD",
+                  path: `${rp}.cells[${cellIdx}]`,
+                  message: "Cell value must not be empty.",
+                });
+                return;
+              }
+              cells.push(trimmed);
+            });
+          }
+          let bar: number | undefined;
+          if (rawRow.bar !== undefined && rawRow.bar !== null) {
+            if (typeof rawRow.bar !== "number" || !Number.isFinite(rawRow.bar) || rawRow.bar < 0 || rawRow.bar > 100) {
+              issues.push({
+                severity: "error",
+                code: "INVALID_VALUE",
+                path: `${rp}.bar`,
+                message: "comparison_table row bar must be a number between 0 and 100.",
+              });
+            } else {
+              bar = Math.round(rawRow.bar * 10) / 10;
+            }
+          }
+          rows.push({ cells, ...(bar !== undefined ? { bar } : {}) });
+        });
+      }
+      if (columnsValid && columns.length >= 2 && rows.length >= 2) {
+        comparison_table = {
+          ...(caption ? { caption } : {}),
+          columns,
+          rows,
+        };
+      }
+    }
+  }
+
   const watch_outs: PlaybookWatchOut[] = [];
   if (rawContent.watch_outs !== undefined && rawContent.watch_outs !== null && !Array.isArray(rawContent.watch_outs)) {
     issues.push({
@@ -770,20 +963,27 @@ export function validatePlaybookContent(
     });
   }
 
-  let experiment = "";
-  let pass_signal = "";
-  let kill_criteria = "";
-  if (rawContent.first_test !== undefined && rawContent.first_test !== null && !isPlainObject(rawContent.first_test)) {
-    issues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.first_test",
-      message: "content.first_test must be an object with experiment, pass_signal, and kill_criteria strings.",
-    });
-  } else if (isPlainObject(rawContent.first_test)) {
-    experiment = cleanOptionalString(rawContent.first_test.experiment, "content.first_test.experiment", issues) ?? "";
-    pass_signal = cleanOptionalString(rawContent.first_test.pass_signal, "content.first_test.pass_signal", issues) ?? "";
-    kill_criteria = cleanOptionalString(rawContent.first_test.kill_criteria, "content.first_test.kill_criteria", issues) ?? "";
+  let first_test: PlaybookFirstTest | undefined;
+  if (rawContent.first_test !== undefined && rawContent.first_test !== null) {
+    if (!isPlainObject(rawContent.first_test)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "content.first_test",
+        message: "content.first_test must be an object with experiment, optional pass_signal, and kill_criteria strings.",
+      });
+    } else {
+      const experiment = cleanOptionalString(rawContent.first_test.experiment, "content.first_test.experiment", issues) ?? "";
+      const pass_signal = cleanOptionalString(rawContent.first_test.pass_signal, "content.first_test.pass_signal", issues);
+      const kill_criteria = cleanOptionalString(rawContent.first_test.kill_criteria, "content.first_test.kill_criteria", issues) ?? "";
+      if (experiment || pass_signal || kill_criteria) {
+        first_test = {
+          experiment,
+          ...(pass_signal ? { pass_signal } : {}),
+          kill_criteria,
+        };
+      }
+    }
   }
 
   const rawHowTo = isPlainObject(rawContent.how_to) ? rawContent.how_to : {};
@@ -1454,15 +1654,16 @@ export function validatePlaybookContent(
     entry_kind,
     knowledge_status,
     evidence_level,
-    primary_phase,
-    secondary_phases,
-    categories,
+    tags,
+    ...(conditions ? { conditions } : {}),
     ...(thesis ? { thesis } : {}),
     ...(at_a_glance ? { at_a_glance } : {}),
     why_it_works,
+    ...(flow ? { flow } : {}),
     proof,
+    ...(comparison_table ? { comparison_table } : {}),
     watch_outs,
-    first_test: { experiment, pass_signal, kill_criteria },
+    ...(first_test ? { first_test } : {}),
     how_to: {
       ...(prerequisites ? { prerequisites } : {}),
       steps,
@@ -1504,7 +1705,7 @@ export function validatePlaybookContent(
       why_it_works.length > 0 ||
       watch_outs.length > 0 ||
       steps.length > 0 ||
-      Boolean(experiment) ||
+      Boolean(first_test?.experiment) ||
       Boolean(claim_verdict) ||
       Boolean(notes);
     if (!hasSubstance) {
@@ -1528,18 +1729,12 @@ export function validatePlaybookContent(
       });
     }
     if (entry_kind === "tactic") {
-      if (
-        !at_a_glance ||
-        !at_a_glance.cost ||
-        !at_a_glance.time_to_signal ||
-        !at_a_glance.best_for ||
-        !at_a_glance.skip_if
-      ) {
+      if (!at_a_glance || !at_a_glance.best_for || !at_a_glance.skip_if) {
         issues.push({
           severity: "error",
           code: "INCOMPLETE_ACTIVE_PLAYBOOK",
           path: "content.at_a_glance",
-          message: "Active tactics require at_a_glance with cost, time_to_signal, best_for, and skip_if.",
+          message: "Active tactics require at_a_glance with best_for and skip_if.",
         });
       }
       if (why_it_works.length === 0) {
@@ -1566,12 +1761,12 @@ export function validatePlaybookContent(
           message: "Active tactics require at least 1 concrete execution step in content.how_to.steps.",
         });
       }
-      if (!experiment || !kill_criteria) {
+      if (first_test && (!first_test.experiment || !first_test.kill_criteria)) {
         issues.push({
           severity: "error",
           code: "INCOMPLETE_ACTIVE_PLAYBOOK",
           path: "content.first_test",
-          message: "Active tactics require non-empty first_test.experiment and first_test.kill_criteria.",
+          message: "When provided on an active tactic, first_test requires non-empty experiment and kill_criteria.",
         });
       }
     } else if (entry_kind === "claim_check") {
@@ -1721,13 +1916,10 @@ function makeEmptyFallbackContent(): PlaybookContent {
     entry_kind: "tactic",
     knowledge_status: "draft",
     evidence_level: "L4",
-    primary_phase: null,
-    secondary_phases: [],
-    categories: [],
+    tags: [],
     why_it_works: [],
     proof: [],
     watch_outs: [],
-    first_test: { experiment: "", pass_signal: "", kill_criteria: "" },
     how_to: { steps: [] },
     sources: [],
     conflicts: [],

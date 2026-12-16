@@ -139,7 +139,7 @@ function safeInlineMarkdown(value: unknown): string {
   return escapeRawHtmlOutsideInlineCode(safeInlineText(value));
 }
 
-/** Renders structured PlaybookContent v2 into clean, deterministic Markdown for reading, export, and Coding Agents. */
+/** Renders structured PlaybookContent v3 into clean, deterministic Markdown for reading, export, and Coding Agents. */
 export function renderPlaybookMarkdown(
   title: string,
   summary: string,
@@ -153,15 +153,16 @@ export function renderPlaybookMarkdown(
     lines.push("");
   }
 
-  const secondaryPhases = safeStringList(content?.secondary_phases);
-  const categories = safeStringList(content?.categories);
-  const phaseBadge =
-    [safeInlineMarkdown(content?.primary_phase), ...secondaryPhases.map(safeInlineMarkdown)]
-      .filter(Boolean)
-      .join(" / ") || "Unclassified";
-  const categoriesBadge = categories.length > 0 ? categories.map(safeInlineMarkdown).join(", ") : "None";
+  const tags = safeStringList(content?.tags);
+  const tagsBadge = tags.length > 0 ? tags.map(safeInlineMarkdown).join(", ") : "Untagged";
+  const condParts: string[] = [];
+  if (content?.conditions?.budget) condParts.push(`budget: ${safeInlineMarkdown(content.conditions.budget)}`);
+  if (content?.conditions?.cadence) condParts.push(`cadence: ${safeInlineMarkdown(content.conditions.cadence)}`);
+  if (content?.conditions?.team_size) condParts.push(`team: ${safeInlineMarkdown(content.conditions.team_size)}`);
+  if (content?.conditions?.time_to_results) condParts.push(`horizon: ${safeInlineMarkdown(content.conditions.time_to_results)}`);
+  const condSuffix = condParts.length > 0 ? ` | **Conditions:** ${condParts.join(", ")}` : "";
   lines.push(
-    `> **Phase:** ${phaseBadge} | **Categories:** ${categoriesBadge} | **Status:** ${safeInlineMarkdown(content?.knowledge_status)} | **Evidence:** ${safeInlineMarkdown(content?.evidence_level)}`,
+    `> **Tags:** ${tagsBadge}${condSuffix} | **Status:** ${safeInlineMarkdown(content?.knowledge_status)} | **Evidence:** ${safeInlineMarkdown(content?.evidence_level)}`,
   );
   lines.push("");
 
@@ -186,15 +187,15 @@ export function renderPlaybookMarkdown(
 
   if (content?.at_a_glance && typeof content.at_a_glance === "object") {
     const g = content.at_a_glance;
-    const cost = safeInlineMarkdown(g.cost);
-    const timeToSignal = safeInlineMarkdown(g.time_to_signal);
     const bestFor = safeInlineMarkdown(g.best_for);
     const skipIf = safeInlineMarkdown(g.skip_if);
-    if (cost || timeToSignal || bestFor || skipIf) {
-      if (cost) lines.push(`- **Cost:** ${cost}`);
-      if (timeToSignal) lines.push(`- **Time to signal:** ${timeToSignal}`);
+    const costNote = safeInlineMarkdown(g.cost_note);
+    const timeNote = safeInlineMarkdown(g.time_note);
+    if (bestFor || skipIf || costNote || timeNote) {
       if (bestFor) lines.push(`- **Best for:** ${bestFor}`);
       if (skipIf) lines.push(`- **Skip if:** ${skipIf}`);
+      if (costNote) lines.push(`- **Cost note:** ${costNote}`);
+      if (timeNote) lines.push(`- **Time note:** ${timeNote}`);
       lines.push("");
     }
   }
@@ -223,12 +224,37 @@ export function renderPlaybookMarkdown(
   }
 
   const whyItWorks = safeStringList(content?.why_it_works);
+  const flowList = Array.isArray(content?.flow)
+    ? content.flow.filter((step) => Boolean(safeText(step?.label)))
+    : [];
   const proofList = Array.isArray(content?.proof) ? content.proof : [];
-  if (whyItWorks.length > 0 || proofList.length > 0) {
+  const rawCompTable = content?.comparison_table;
+  const compCols = Array.isArray(rawCompTable?.columns)
+    ? rawCompTable.columns.map((c) => safeText(c)).filter(Boolean)
+    : [];
+  const compRows = Array.isArray(rawCompTable?.rows)
+    ? rawCompTable.rows.filter((row) => Array.isArray(row?.cells) && row.cells.length > 0)
+    : [];
+  const hasCompTable = compCols.length >= 2 && compRows.length >= 2;
+  if (whyItWorks.length > 0 || flowList.length > 0 || proofList.length > 0 || hasCompTable) {
     lines.push("## Why it works");
     lines.push("");
     for (const para of whyItWorks) {
       lines.push(escapeRawHtmlInMultilineMarkdown(para));
+      lines.push("");
+    }
+    if (flowList.length > 0) {
+      lines.push("### Flow");
+      lines.push("");
+      lines.push(
+        flowList
+          .map((step) => {
+            const lbl = safeInlineMarkdown(step?.label);
+            const sub = safeInlineMarkdown(step?.sub);
+            return sub ? `**${lbl}** (${sub})` : `**${lbl}**`;
+          })
+          .join(" -> "),
+      );
       lines.push("");
     }
     if (proofList.length > 0) {
@@ -243,6 +269,22 @@ export function renderPlaybookMarkdown(
         lines.push(
           `- **${safeInlineMarkdown(item?.subject)}** (${metaParts.join(", ")}): ${safeInlineMarkdown(item?.takeaway)}`,
         );
+      }
+      lines.push("");
+    }
+    if (hasCompTable) {
+      if (safeText(rawCompTable?.caption)) {
+        lines.push(`### ${safeInlineMarkdown(rawCompTable?.caption)}`);
+        lines.push("");
+      }
+      const cols = compCols.map((c) => safeInlineMarkdown(c).replace(/\|/g, "\\|"));
+      lines.push(`| ${cols.join(" | ")} |`);
+      lines.push(`| ${cols.map(() => "---").join(" | ")} |`);
+      for (const row of compRows) {
+        const cells = row.cells.map((c) =>
+          safeInlineMarkdown(c).replace(/\|/g, "\\|"),
+        );
+        lines.push(`| ${cells.join(" | ")} |`);
       }
       lines.push("");
     }
@@ -495,7 +537,7 @@ export interface PlaybookYamlDocument {
   private_playbook_id?: string;
   title: string;
   summary: string;
-  tags: string[];
+  custom_tags?: string[];
   base_version?: number;
   archived?: boolean;
   import_key?: string | null;
@@ -515,7 +557,7 @@ export function serializePlaybookYaml(doc: PlaybookYamlDocument): string {
   if (doc.private_playbook_id !== undefined) ordered.private_playbook_id = doc.private_playbook_id;
   ordered.title = doc.title;
   ordered.summary = doc.summary;
-  ordered.tags = doc.tags;
+  if (doc.custom_tags !== undefined) ordered.custom_tags = doc.custom_tags;
   if (doc.base_version !== undefined) ordered.base_version = doc.base_version;
   if (doc.archived !== undefined) ordered.archived = doc.archived;
   if (doc.import_key !== undefined) ordered.import_key = doc.import_key;

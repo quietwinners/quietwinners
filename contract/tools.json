@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.6.0",
-  "registry_version": "2.6.0",
+  "interface_version": "2.7.0",
+  "registry_version": "2.7.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -7426,6 +7426,7 @@
                         "HOSTED_QUEUE_FULL",
                         "TASK_NOT_FOUND",
                         "PLAYBOOK_NOT_FOUND",
+                        "PLAYBOOK_READ_LIMIT_REACHED",
                         "PROJECT_NOT_FOUND",
                         "PROJECT_FROZEN",
                         "PROJECT_VERSION_CONFLICT",
@@ -7608,13 +7609,29 @@
     {
       "definition": {
         "name": "search_playbooks",
-        "title": "Search growth playbooks",
-        "description": "Search Quiet Winners growth playbooks matching a product pitch, stage, budget tier, growth engine, or saved project context. Read-only and spends no credits.\n\nUse this tool when the user asks which growth tactics fit their product, wants alternatives to a channel they ruled out, or needs compact candidate playbooks before reading one in full with `get_playbook`. Pass `project_id` to match against a saved project, or pass `context_override` when live workspace context or what the user said in this turn is fresher than the saved snapshot.\n\nReturns `catalog_size` (total searchable playbooks available before filtering, so `0` distinguishes an empty catalog from zero filter matches) and compact summaries (`playbook_id`, `title`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `is_sample`, `fit_reason`, `stats_period`, `adopted_count`, and `requires_membership`) so your AI can shortlist one or two playbooks before calling `get_playbook`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbook bodies and benchmark examples require a Pro or Max membership (`MEMBERSHIP_REQUIRED` on `get_playbook`). When `include_private` is true, also returns `private_playbooks` containing private playbook metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, this tool searches only your local playbooks directory when configured and returns `local_guidance` explaining how to connect a Quiet Winners account for live playbooks.",
+        "title": "Search founder playbooks",
+        "description": "Search Quiet Winners founder playbooks using a three-step progressive workflow: browse the live tag catalog (`mode` `catalog`), filter paginated playbook lists (`mode` `list`), or read a one-page topic summary (`mode` `summary`). Read-only and spends no credits.\n\nCall `mode` `catalog` first when you need to discover the current official two-level tags, group structure, playbook counts, and disambiguation notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or pass `project_id` / `context_override` for project-matched recommendations). Call `mode` `summary` with `tag` to read the one-page summary for a topic before opening individual playbooks.\n\nIn `list` mode, returns `catalog_size`, `total`, `page`, `limit`, `has_more`, and compact summaries (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `updated_at`, and `requires_membership`) so you can shortlist 1 to 5 playbooks before calling `get_playbook`. Free samples (`is_sample` true) work on any tier; other hosted bodies require Pro or Max (`MEMBERSHIP_REQUIRED`). When `include_private` is true, also returns `private_playbooks` metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `source_urls`, `related_ids`, `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. In offline local mode, searches local playbooks when configured and returns `local_guidance`.",
         "inputSchema": {
           "type": "object",
           "properties": {
+            "mode": {
+              "description": "Progressive lookup mode: `catalog` (live two-level tag directory with counts and notes), `list` (paginated playbook search, default), or `summary` (one-page topic overview for a single `tag`).",
+              "type": "string",
+              "enum": [
+                "catalog",
+                "list",
+                "summary"
+              ],
+              "default": "list"
+            },
+            "tag": {
+              "description": "Tag slug or alias: required when `mode` is `summary` to read a one-page topic overview, or accepted as a single-tag filter shorthand when `mode` is `list`.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
             "query": {
-              "description": "Optional plain-language description of the product, audience, or growth goal to match playbooks against.",
+              "description": "Optional plain-language search phrase or description of the product, audience, or growth goal to match playbooks against.",
               "type": "string",
               "minLength": 1,
               "maxLength": 400
@@ -7733,52 +7750,85 @@
               },
               "additionalProperties": false
             },
-            "phase": {
-              "description": "Optional product lifecycle phase filter (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) matching each playbook's primary or secondary phase.",
+            "tags": {
+              "description": "Optional list of up to 10 tag slugs or aliases (discover live slugs via `mode` `catalog`); selecting a parent tag automatically includes playbooks tagged with its child tags.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "group": {
+              "description": "Optional top-level tag group filter: `research`, `product`, `qa_infra`, `acquisition`, `conversion`, `retention`, `analytics`, or `ops`.",
               "type": "string",
               "enum": [
-                "idea_validation",
-                "product_design",
-                "build_ship",
+                "research",
+                "product",
+                "qa_infra",
                 "acquisition",
-                "activation_revenue",
-                "retention_growth"
+                "conversion",
+                "retention",
+                "analytics",
+                "ops"
               ]
             },
-            "category": {
-              "description": "Optional category filter (such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`) or site category filter to narrow matching playbooks.",
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "growth_engine": {
-              "description": "Optional growth-engine filter (such as seo, paid, or social) to narrow matching playbooks.",
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "stage": {
-              "description": "Optional product stage filter: `exploring`, `pre_launch`, `launched`, or `scaling`.",
+            "budget": {
+              "description": "Optional execution budget filter: `zero_budget`, `low_budget`, or `high_budget`.",
               "type": "string",
               "enum": [
-                "exploring",
-                "pre_launch",
-                "launched",
-                "scaling"
+                "zero_budget",
+                "low_budget",
+                "high_budget"
               ]
             },
-            "budget_tier": {
-              "description": "Optional budget tier filter: `bootstrapped`, `low`, `medium`, or `high`.",
+            "cadence": {
+              "description": "Optional execution cadence filter: `one_off`, `monthly`, `weekly`, or `daily`.",
               "type": "string",
               "enum": [
-                "bootstrapped",
-                "low",
-                "medium",
-                "high"
+                "one_off",
+                "monthly",
+                "weekly",
+                "daily"
               ]
+            },
+            "team_size": {
+              "description": "Optional minimum team size filter: `solo`, `small_team`, or `large_team`.",
+              "type": "string",
+              "enum": [
+                "solo",
+                "small_team",
+                "large_team"
+              ]
+            },
+            "time_to_results": {
+              "description": "Optional expected horizon to meaningful results: `short_term`, `mid_term`, or `long_term`.",
+              "type": "string",
+              "enum": [
+                "short_term",
+                "mid_term",
+                "long_term"
+              ]
+            },
+            "site_only": {
+              "description": "When true, return only playbooks that have at least one verified rising site example attached (`rising_sites_count` > 0). Defaults to false.",
+              "type": "boolean",
+              "default": false
+            },
+            "sort": {
+              "description": "Result ordering in `list` mode: `updated` (recently updated first, default) or `sites` (most verified rising sites first).",
+              "type": "string",
+              "enum": [
+                "updated",
+                "sites"
+              ],
+              "default": "updated"
             },
             "include_private": {
-              "description": "When true, includes matching user private playbooks in `private_playbooks` using metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `secondary_phases`, `categories`, `source_urls`, `related_ids`, and `updated_at`) for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` with `private_playbook_id` to read the full body. Defaults to false.",
+              "description": "When true, includes matching user private playbooks in `private_playbooks` using metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `updated_at`) for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` with `private_playbook_id` to read the full body. Defaults to false.",
               "type": "boolean",
               "default": false
             },
@@ -7787,12 +7837,18 @@
               "type": "boolean",
               "default": false
             },
+            "page": {
+              "description": "1-based page number for paginated results in `list` mode. Defaults to 1.",
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
             "limit": {
               "description": "Maximum number of items to return per page. Defaults and maximums vary by tool; omit to use the tool default.",
               "type": "integer",
               "minimum": 1,
-              "maximum": 12,
-              "default": 8
+              "maximum": 50,
+              "default": 20
             }
           },
           "additionalProperties": false
@@ -7800,6 +7856,14 @@
         "outputSchema": {
           "type": "object",
           "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "catalog",
+                "list",
+                "summary"
+              ]
+            },
             "as_of_month": {
               "anyOf": [
                 {
@@ -7821,6 +7885,189 @@
             "catalog_size": {
               "type": "integer",
               "minimum": 0
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "has_more": {
+              "type": "boolean"
+            },
+            "catalog": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "research",
+                              "product",
+                              "qa_infra",
+                              "acquisition",
+                              "conversion",
+                              "retention",
+                              "analytics",
+                              "ops"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "group_id": {
+                                  "type": "string",
+                                  "enum": [
+                                    "research",
+                                    "product",
+                                    "qa_infra",
+                                    "acquisition",
+                                    "conversion",
+                                    "retention",
+                                    "analytics",
+                                    "ops"
+                                  ]
+                                },
+                                "parent_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "ai_note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "aliases": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "playbook_count": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "has_summary": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "group_id",
+                                "parent_id",
+                                "name",
+                                "description",
+                                "playbook_count",
+                                "has_summary"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "tags"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "groups"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "summary_page": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "tag_id": {
+                      "type": "string"
+                    },
+                    "group_id": {
+                      "type": "string",
+                      "enum": [
+                        "research",
+                        "product",
+                        "qa_infra",
+                        "acquisition",
+                        "conversion",
+                        "retention",
+                        "analytics",
+                        "ops"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "summary_markdown": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "playbook_count": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "tag_id",
+                    "group_id",
+                    "name",
+                    "description",
+                    "summary_markdown",
+                    "playbook_count"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "playbooks": {
               "type": "array",
@@ -7864,99 +8111,91 @@
                       "L5"
                     ]
                   },
-                  "primary_phase": {
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "conditions": {
+                    "type": "object",
+                    "properties": {
+                      "budget": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "zero_budget",
+                          "low_budget",
+                          "high_budget",
+                          null
+                        ]
+                      },
+                      "cadence": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "one_off",
+                          "monthly",
+                          "weekly",
+                          "daily",
+                          null
+                        ]
+                      },
+                      "team_size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "solo",
+                          "small_team",
+                          "large_team",
+                          null
+                        ]
+                      },
+                      "time_to_results": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "short_term",
+                          "mid_term",
+                          "long_term",
+                          null
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "best_for": {
                     "type": [
                       "string",
                       "null"
-                    ],
-                    "enum": [
-                      "idea_validation",
-                      "product_design",
-                      "build_ship",
-                      "acquisition",
-                      "activation_revenue",
-                      "retention_growth",
-                      null
                     ]
                   },
-                  "secondary_phases": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "idea_validation",
-                        "product_design",
-                        "build_ship",
-                        "acquisition",
-                        "activation_revenue",
-                        "retention_growth"
-                      ]
-                    }
-                  },
-                  "categories": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "idea_discovery",
-                        "demand_validation",
-                        "positioning_mvp",
-                        "ux_copywriting",
-                        "engineering_launch",
-                        "programmatic_seo",
-                        "content_social",
-                        "creators_affiliates",
-                        "paid_acquisition",
-                        "directories_ecosystems",
-                        "geo_ai_search",
-                        "outbound_partnerships",
-                        "landing_onboarding",
-                        "pricing_paywalls",
-                        "lifecycle_retention",
-                        "product_led_virality",
-                        "analytics_experiments",
-                        "ops_compliance"
-                      ]
-                    }
+                  "skip_if": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "is_sample": {
                     "type": "boolean"
-                  },
-                  "growth_engine": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  },
-                  "stages": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "exploring",
-                        "pre_launch",
-                        "launched",
-                        "scaling"
-                      ]
-                    }
-                  },
-                  "budget_tiers": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "bootstrapped",
-                        "low",
-                        "medium",
-                        "high"
-                      ]
-                    }
                   },
                   "fit_reason": {
                     "type": [
                       "string",
                       "null"
                     ]
+                  },
+                  "rising_sites_count": {
+                    "type": "integer",
+                    "minimum": 0
                   },
                   "stats_period": {
                     "anyOf": [
@@ -8000,6 +8239,17 @@
                     "type": "integer",
                     "minimum": 0
                   },
+                  "updated_at": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "requires_membership": {
                     "type": "boolean"
                   }
@@ -8011,10 +8261,10 @@
                   "entry_kind",
                   "knowledge_status",
                   "evidence_level",
-                  "primary_phase",
-                  "secondary_phases",
-                  "categories",
+                  "tags",
+                  "conditions",
                   "is_sample",
+                  "rising_sites_count",
                   "requires_membership"
                 ]
               }
@@ -8040,6 +8290,12 @@
                     "type": "string"
                   },
                   "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "custom_tags": {
                     "type": "array",
                     "items": {
                       "type": "string"
@@ -8074,60 +8330,66 @@
                       "L5"
                     ]
                   },
-                  "primary_phase": {
+                  "conditions": {
+                    "type": "object",
+                    "properties": {
+                      "budget": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "zero_budget",
+                          "low_budget",
+                          "high_budget",
+                          null
+                        ]
+                      },
+                      "cadence": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "one_off",
+                          "monthly",
+                          "weekly",
+                          "daily",
+                          null
+                        ]
+                      },
+                      "team_size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "solo",
+                          "small_team",
+                          "large_team",
+                          null
+                        ]
+                      },
+                      "time_to_results": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "short_term",
+                          "mid_term",
+                          "long_term",
+                          null
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "best_for": {
                     "type": [
                       "string",
                       "null"
-                    ],
-                    "enum": [
-                      "idea_validation",
-                      "product_design",
-                      "build_ship",
-                      "acquisition",
-                      "activation_revenue",
-                      "retention_growth",
-                      null
                     ]
-                  },
-                  "secondary_phases": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "idea_validation",
-                        "product_design",
-                        "build_ship",
-                        "acquisition",
-                        "activation_revenue",
-                        "retention_growth"
-                      ]
-                    }
-                  },
-                  "categories": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "idea_discovery",
-                        "demand_validation",
-                        "positioning_mvp",
-                        "ux_copywriting",
-                        "engineering_launch",
-                        "programmatic_seo",
-                        "content_social",
-                        "creators_affiliates",
-                        "paid_acquisition",
-                        "directories_ecosystems",
-                        "geo_ai_search",
-                        "outbound_partnerships",
-                        "landing_onboarding",
-                        "pricing_paywalls",
-                        "lifecycle_retention",
-                        "product_led_virality",
-                        "analytics_experiments",
-                        "ops_compliance"
-                      ]
-                    }
                   },
                   "source_urls": {
                     "type": "array",
@@ -8151,13 +8413,12 @@
                   "storage",
                   "title",
                   "tags",
+                  "custom_tags",
                   "summary",
                   "entry_kind",
                   "knowledge_status",
                   "evidence_level",
-                  "primary_phase",
-                  "secondary_phases",
-                  "categories",
+                  "conditions",
                   "source_urls",
                   "related_ids",
                   "updated_at"
@@ -8339,13 +8600,14 @@
             }
           },
           "required": [
+            "mode",
             "source",
             "playbooks",
             "versions"
           ]
         },
         "annotations": {
-          "title": "Search growth playbooks",
+          "title": "Search founder playbooks",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -8376,16 +8638,28 @@
     {
       "definition": {
         "name": "get_playbook",
-        "title": "Read a growth playbook",
-        "description": "Read the full Quiet Winners growth playbook for a given `playbook_id`, including its structured editorial content (thesis, at-a-glance facts, why it works, proof, watch-outs, first test, how-to guide, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.\n\nUse this tool after shortlisting one or two candidates with `search_playbooks`. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.\n\nHosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads a matching Markdown or YAML file from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.",
+        "title": "Read one or more founder playbooks",
+        "description": "Read the full Quiet Winners founder playbook for a single `playbook_id`, or read a focused batch of up to 10 shortlisted playbooks using `playbook_ids`, including structured editorial content (tags, conditions, thesis, at-a-glance fit, why it works, optional flow and comparison tables, proof, watch-outs, optional first test, how-to guide, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.\n\nUse this tool only for the 1 to 5 playbooks you shortlisted with `search_playbooks` for the user's current question so context stays focused and relevant; do not bulk-export or systematically dump the catalog. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.\n\nHosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads matching Markdown or YAML files from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "playbook_id": {
-              "description": "Identifier of the playbook to read, returned by `search_playbooks`.",
+              "description": "Identifier of a single playbook to read, returned by `search_playbooks`. Provide either `playbook_id` or `playbook_ids`, not both.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
+            },
+            "playbook_ids": {
+              "description": "Batch list of 1 to 10 shortlisted playbook identifiers to read together when comparing candidate tactics. Provide either `playbook_id` or `playbook_ids`, not both.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
             },
             "project_id": {
               "description": "Optional project id returned by `get_my_projects` or `save_my_project` to scope the request to one project.",
@@ -8512,7 +8786,7 @@
               "default": false
             },
             "fields": {
-              "description": "Optional list of top-level `content` section names (such as `thesis`, `why_it_works`, `proof`, `watch_outs`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.",
+              "description": "Optional list of top-level `content` section names (such as `thesis`, `at_a_glance`, `why_it_works`, `flow`, `proof`, `comparison_table`, `watch_outs`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.",
               "type": "array",
               "maxItems": 20,
               "items": {
@@ -8522,9 +8796,6 @@
               }
             }
           },
-          "required": [
-            "playbook_id"
-          ],
           "additionalProperties": false
         },
         "outputSchema": {
@@ -8538,284 +8809,512 @@
               ]
             },
             "playbook": {
-              "type": "object",
-              "properties": {
-                "playbook_id": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 80
-                },
-                "title": {
-                  "type": "string"
-                },
-                "summary": {
-                  "type": "string"
-                },
-                "version": {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                "published_at": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "format": "date"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "is_sample": {
-                  "type": "boolean"
-                },
-                "applies_to": {
+              "anyOf": [
+                {
                   "type": "object",
                   "properties": {
-                    "site_types": {
-                      "type": "array",
-                      "maxItems": 20,
-                      "items": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64
-                      }
-                    },
-                    "stages": {
-                      "type": "array",
-                      "maxItems": 8,
-                      "items": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64
-                      }
-                    },
-                    "budget_tiers": {
-                      "type": "array",
-                      "maxItems": 8,
-                      "items": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64
-                      }
-                    },
-                    "markets": {
-                      "type": "array",
-                      "maxItems": 30,
-                      "items": {
-                        "type": "string",
-                        "minLength": 2,
-                        "maxLength": 8
-                      }
-                    },
-                    "languages": {
-                      "type": "array",
-                      "maxItems": 20,
-                      "items": {
-                        "type": "string",
-                        "minLength": 2,
-                        "maxLength": 16
-                      }
-                    },
-                    "channels": {
-                      "type": "array",
-                      "maxItems": 30,
-                      "items": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 64
-                      }
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "content": {
-                  "type": "object",
-                  "properties": {
-                    "entry_kind": {
+                    "playbook_id": {
                       "type": "string",
-                      "enum": [
-                        "tactic",
-                        "claim_check"
-                      ]
+                      "minLength": 1,
+                      "maxLength": 80
                     },
-                    "knowledge_status": {
-                      "type": "string",
-                      "enum": [
-                        "draft",
-                        "active",
-                        "contested",
-                        "superseded"
-                      ]
-                    },
-                    "evidence_level": {
-                      "type": "string",
-                      "enum": [
-                        "L1",
-                        "L2",
-                        "L3",
-                        "L4",
-                        "L5"
-                      ]
-                    },
-                    "primary_phase": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "enum": [
-                        "idea_validation",
-                        "product_design",
-                        "build_ship",
-                        "acquisition",
-                        "activation_revenue",
-                        "retention_growth",
-                        null
-                      ]
-                    },
-                    "secondary_phases": {
-                      "type": "array",
-                      "maxItems": 1,
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "idea_validation",
-                          "product_design",
-                          "build_ship",
-                          "acquisition",
-                          "activation_revenue",
-                          "retention_growth"
-                        ]
-                      }
-                    },
-                    "categories": {
-                      "type": "array",
-                      "maxItems": 2,
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "idea_discovery",
-                          "demand_validation",
-                          "positioning_mvp",
-                          "ux_copywriting",
-                          "engineering_launch",
-                          "programmatic_seo",
-                          "content_social",
-                          "creators_affiliates",
-                          "paid_acquisition",
-                          "directories_ecosystems",
-                          "geo_ai_search",
-                          "outbound_partnerships",
-                          "landing_onboarding",
-                          "pricing_paywalls",
-                          "lifecycle_retention",
-                          "product_led_virality",
-                          "analytics_experiments",
-                          "ops_compliance"
-                        ]
-                      }
-                    },
-                    "thesis": {
+                    "title": {
                       "type": "string"
                     },
-                    "at_a_glance": {
+                    "summary": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "published_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "is_sample": {
+                      "type": "boolean"
+                    },
+                    "applies_to": {
                       "type": "object",
+                      "properties": {
+                        "markets": {
+                          "type": "array",
+                          "maxItems": 30,
+                          "items": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 8
+                          }
+                        },
+                        "languages": {
+                          "type": "array",
+                          "maxItems": 20,
+                          "items": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 16
+                          }
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "content": {
+                      "type": "object",
+                      "properties": {
+                        "entry_kind": {
+                          "type": "string",
+                          "enum": [
+                            "tactic",
+                            "claim_check"
+                          ]
+                        },
+                        "knowledge_status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "active",
+                            "contested",
+                            "superseded"
+                          ]
+                        },
+                        "evidence_level": {
+                          "type": "string",
+                          "enum": [
+                            "L1",
+                            "L2",
+                            "L3",
+                            "L4",
+                            "L5"
+                          ]
+                        },
+                        "tags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "conditions": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "thesis": {
+                          "type": "string"
+                        },
+                        "at_a_glance": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "why_it_works": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "flow": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "proof": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "comparison_table": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "watch_outs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "first_test": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "how_to": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "sources": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "my_runs": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "claim_verdict": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "conflicts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "superseded": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "related": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
+                        "notes": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "entry_kind",
+                        "knowledge_status",
+                        "evidence_level"
+                      ],
                       "additionalProperties": true
                     },
-                    "why_it_works": {
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    },
-                    "proof": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
-                      }
-                    },
-                    "watch_outs": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
-                      }
-                    },
-                    "first_test": {
-                      "type": "object",
-                      "additionalProperties": true
-                    },
-                    "how_to": {
-                      "type": "object",
-                      "additionalProperties": true
-                    },
-                    "sources": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
-                      }
-                    },
-                    "my_runs": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
-                      }
-                    },
-                    "claim_verdict": {
-                      "type": "object",
-                      "additionalProperties": true
-                    },
-                    "conflicts": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
-                      }
-                    },
-                    "superseded": {
-                      "type": "object",
-                      "additionalProperties": true
-                    },
-                    "related": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
-                      }
-                    },
-                    "history": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
-                      }
-                    },
-                    "notes": {
+                    "body_markdown": {
                       "type": "string"
                     }
                   },
                   "required": [
-                    "entry_kind",
-                    "knowledge_status",
-                    "evidence_level"
-                  ],
-                  "additionalProperties": true
+                    "playbook_id",
+                    "title",
+                    "summary",
+                    "is_sample",
+                    "content",
+                    "body_markdown"
+                  ]
                 },
-                "body_markdown": {
-                  "type": "string"
+                {
+                  "type": "null"
                 }
-              },
-              "required": [
-                "playbook_id",
-                "title",
-                "summary",
-                "is_sample",
-                "content",
-                "body_markdown"
               ]
+            },
+            "playbooks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "playbook": {
+                    "type": "object",
+                    "properties": {
+                      "playbook_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "summary": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "published_at": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "is_sample": {
+                        "type": "boolean"
+                      },
+                      "applies_to": {
+                        "type": "object",
+                        "properties": {
+                          "markets": {
+                            "type": "array",
+                            "maxItems": 30,
+                            "items": {
+                              "type": "string",
+                              "minLength": 2,
+                              "maxLength": 8
+                            }
+                          },
+                          "languages": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "type": "string",
+                              "minLength": 2,
+                              "maxLength": 16
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "content": {
+                        "type": "object",
+                        "properties": {
+                          "entry_kind": {
+                            "type": "string",
+                            "enum": [
+                              "tactic",
+                              "claim_check"
+                            ]
+                          },
+                          "knowledge_status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "active",
+                              "contested",
+                              "superseded"
+                            ]
+                          },
+                          "evidence_level": {
+                            "type": "string",
+                            "enum": [
+                              "L1",
+                              "L2",
+                              "L3",
+                              "L4",
+                              "L5"
+                            ]
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "conditions": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "thesis": {
+                            "type": "string"
+                          },
+                          "at_a_glance": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "why_it_works": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "flow": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          },
+                          "proof": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          },
+                          "comparison_table": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "watch_outs": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          },
+                          "first_test": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "how_to": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "sources": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          },
+                          "my_runs": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          },
+                          "claim_verdict": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "conflicts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          },
+                          "superseded": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "related": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          },
+                          "history": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          },
+                          "notes": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "entry_kind",
+                          "knowledge_status",
+                          "evidence_level"
+                        ],
+                        "additionalProperties": true
+                      },
+                      "body_markdown": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "playbook_id",
+                      "title",
+                      "summary",
+                      "is_sample",
+                      "content",
+                      "body_markdown"
+                    ]
+                  },
+                  "stats": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": true
+                  },
+                  "examples": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "related_playbooks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "storage": {
+                          "type": "string",
+                          "enum": [
+                            "hosted",
+                            "local"
+                          ]
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "summary": {
+                          "type": "string"
+                        },
+                        "tags": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "knowledge_status": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "evidence_level": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "why": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "storage",
+                        "title",
+                        "summary",
+                        "why"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "playbook",
+                  "examples"
+                ]
+              }
+            },
+            "not_found_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             },
             "stats": {
               "type": [
@@ -8947,11 +9446,11 @@
                   "summary": {
                     "type": "string"
                   },
-                  "primary_phase": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   },
                   "knowledge_status": {
                     "type": [
@@ -9148,13 +9647,12 @@
           },
           "required": [
             "source",
-            "playbook",
             "examples",
             "versions"
           ]
         },
         "annotations": {
-          "title": "Read a growth playbook",
+          "title": "Read one or more founder playbooks",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -9169,6 +9667,7 @@
           "INVALID_ARGUMENTS",
           "MEMBERSHIP_REQUIRED",
           "PLAYBOOK_NOT_FOUND",
+          "PLAYBOOK_READ_LIMIT_REACHED",
           "PROJECT_NOT_FOUND",
           "RATE_LIMITED",
           "SERVICE_UNAVAILABLE",
@@ -9184,8 +9683,8 @@
     {
       "definition": {
         "name": "get_my_playbooks",
-        "title": "Read, list, or audit private growth playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners growth playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `primary_phase`, `categories`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `phase`, `category`, `tags`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof — or `updated_at` when none — is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.",
+        "title": "Read, list, or audit private playbooks",
+        "description": "List, read, or audit the user's private Quiet Winners playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `tags` (catalog tags), `custom_tags` (personal labels), `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof, or `updated_at` when none, is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -9206,49 +9705,25 @@
               "maxLength": 80
             },
             "query": {
-              "description": "Optional plain-language search phrase used in `list` mode to filter private playbooks by metadata (`title`, `tags`, `summary`, lifecycle phase, and categories) without scanning full bodies.",
+              "description": "Optional plain-language search phrase used in `list` mode to filter private playbooks by metadata (`title`, `tags`, `custom_tags`, `summary`, and `best_for`) without scanning full bodies.",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
             },
-            "phase": {
-              "description": "Optional product lifecycle phase filter (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) matching a playbook's primary or secondary phase.",
-              "type": "string",
-              "enum": [
-                "idea_validation",
-                "product_design",
-                "build_ship",
-                "acquisition",
-                "activation_revenue",
-                "retention_growth"
-              ]
-            },
-            "category": {
-              "description": "Optional category filter (such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`) used in `list` mode.",
-              "type": "string",
-              "enum": [
-                "idea_discovery",
-                "demand_validation",
-                "positioning_mvp",
-                "ux_copywriting",
-                "engineering_launch",
-                "programmatic_seo",
-                "content_social",
-                "creators_affiliates",
-                "paid_acquisition",
-                "directories_ecosystems",
-                "geo_ai_search",
-                "outbound_partnerships",
-                "landing_onboarding",
-                "pricing_paywalls",
-                "lifecycle_retention",
-                "product_led_virality",
-                "analytics_experiments",
-                "ops_compliance"
-              ]
-            },
             "tags": {
-              "description": "Optional list of tag names used in `list` mode to return only private playbooks matching all specified tags (case-insensitive).",
+              "description": "Optional list of catalog tag slugs used in `list` mode to filter private playbooks by their classified tags.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 10,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "custom_tags": {
+              "description": "Optional list of personal custom tag labels used in `list` mode to return only private playbooks matching all specified custom tags (case-insensitive).",
               "type": "array",
               "minItems": 1,
               "maxItems": 20,
@@ -9258,6 +9733,43 @@
                 "minLength": 1,
                 "maxLength": 64
               }
+            },
+            "budget": {
+              "description": "Optional execution budget filter: `zero_budget`, `low_budget`, or `high_budget`.",
+              "type": "string",
+              "enum": [
+                "zero_budget",
+                "low_budget",
+                "high_budget"
+              ]
+            },
+            "cadence": {
+              "description": "Optional execution cadence filter: `one_off`, `monthly`, `weekly`, or `daily`.",
+              "type": "string",
+              "enum": [
+                "one_off",
+                "monthly",
+                "weekly",
+                "daily"
+              ]
+            },
+            "team_size": {
+              "description": "Optional minimum team size filter: `solo`, `small_team`, or `large_team`.",
+              "type": "string",
+              "enum": [
+                "solo",
+                "small_team",
+                "large_team"
+              ]
+            },
+            "time_to_results": {
+              "description": "Optional expected horizon to meaningful results: `short_term`, `mid_term`, or `long_term`.",
+              "type": "string",
+              "enum": [
+                "short_term",
+                "mid_term",
+                "long_term"
+              ]
             },
             "include_archived": {
               "description": "When true, include soft-archived items in the returned list. Defaults to false.",
@@ -9280,7 +9792,7 @@
               "default": false
             },
             "fields": {
-              "description": "Optional list of `content` section names (such as `thesis`, `why_it_works`, `proof`, `watch_outs`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.",
+              "description": "Optional list of `content` section names (such as `thesis`, `at_a_glance`, `why_it_works`, `flow`, `proof`, `comparison_table`, `watch_outs`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.",
               "type": "array",
               "maxItems": 20,
               "items": {
@@ -9342,6 +9854,12 @@
                       "type": "string"
                     }
                   },
+                  "custom_tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "summary": {
                     "type": "string"
                   },
@@ -9371,91 +9889,70 @@
                       "L5"
                     ]
                   },
-                  "primary_phase": {
+                  "conditions": {
+                    "type": "object",
+                    "properties": {
+                      "budget": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "zero_budget",
+                          "low_budget",
+                          "high_budget",
+                          null
+                        ]
+                      },
+                      "cadence": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "one_off",
+                          "monthly",
+                          "weekly",
+                          "daily",
+                          null
+                        ]
+                      },
+                      "team_size": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "solo",
+                          "small_team",
+                          "large_team",
+                          null
+                        ]
+                      },
+                      "time_to_results": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "short_term",
+                          "mid_term",
+                          "long_term",
+                          null
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "best_for": {
                     "type": [
                       "string",
                       "null"
-                    ],
-                    "enum": [
-                      "idea_validation",
-                      "product_design",
-                      "build_ship",
-                      "acquisition",
-                      "activation_revenue",
-                      "retention_growth",
-                      null
                     ]
-                  },
-                  "secondary_phases": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "idea_validation",
-                        "product_design",
-                        "build_ship",
-                        "acquisition",
-                        "activation_revenue",
-                        "retention_growth"
-                      ]
-                    }
-                  },
-                  "categories": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "enum": [
-                        "idea_discovery",
-                        "demand_validation",
-                        "positioning_mvp",
-                        "ux_copywriting",
-                        "engineering_launch",
-                        "programmatic_seo",
-                        "content_social",
-                        "creators_affiliates",
-                        "paid_acquisition",
-                        "directories_ecosystems",
-                        "geo_ai_search",
-                        "outbound_partnerships",
-                        "landing_onboarding",
-                        "pricing_paywalls",
-                        "lifecycle_retention",
-                        "product_led_virality",
-                        "analytics_experiments",
-                        "ops_compliance"
-                      ]
-                    }
                   },
                   "applies_to": {
                     "type": "object",
                     "properties": {
-                      "site_types": {
-                        "type": "array",
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64
-                        }
-                      },
-                      "stages": {
-                        "type": "array",
-                        "maxItems": 8,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64
-                        }
-                      },
-                      "budget_tiers": {
-                        "type": "array",
-                        "maxItems": 8,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64
-                        }
-                      },
                       "markets": {
                         "type": "array",
                         "maxItems": 30,
@@ -9472,15 +9969,6 @@
                           "type": "string",
                           "minLength": 2,
                           "maxLength": 16
-                        }
-                      },
-                      "channels": {
-                        "type": "array",
-                        "maxItems": 30,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 64
                         }
                       }
                     },
@@ -9533,13 +10021,12 @@
                   "storage",
                   "title",
                   "tags",
+                  "custom_tags",
                   "summary",
                   "entry_kind",
                   "knowledge_status",
                   "evidence_level",
-                  "primary_phase",
-                  "secondary_phases",
-                  "categories",
+                  "conditions",
                   "source_urls",
                   "related_ids",
                   "base_version",
@@ -9574,6 +10061,12 @@
                         "type": "string"
                       }
                     },
+                    "custom_tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "summary": {
                       "type": "string"
                     },
@@ -9603,91 +10096,70 @@
                         "L5"
                       ]
                     },
-                    "primary_phase": {
+                    "conditions": {
+                      "type": "object",
+                      "properties": {
+                        "budget": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "zero_budget",
+                            "low_budget",
+                            "high_budget",
+                            null
+                          ]
+                        },
+                        "cadence": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "one_off",
+                            "monthly",
+                            "weekly",
+                            "daily",
+                            null
+                          ]
+                        },
+                        "team_size": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "solo",
+                            "small_team",
+                            "large_team",
+                            null
+                          ]
+                        },
+                        "time_to_results": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "short_term",
+                            "mid_term",
+                            "long_term",
+                            null
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "best_for": {
                       "type": [
                         "string",
                         "null"
-                      ],
-                      "enum": [
-                        "idea_validation",
-                        "product_design",
-                        "build_ship",
-                        "acquisition",
-                        "activation_revenue",
-                        "retention_growth",
-                        null
                       ]
-                    },
-                    "secondary_phases": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "idea_validation",
-                          "product_design",
-                          "build_ship",
-                          "acquisition",
-                          "activation_revenue",
-                          "retention_growth"
-                        ]
-                      }
-                    },
-                    "categories": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "enum": [
-                          "idea_discovery",
-                          "demand_validation",
-                          "positioning_mvp",
-                          "ux_copywriting",
-                          "engineering_launch",
-                          "programmatic_seo",
-                          "content_social",
-                          "creators_affiliates",
-                          "paid_acquisition",
-                          "directories_ecosystems",
-                          "geo_ai_search",
-                          "outbound_partnerships",
-                          "landing_onboarding",
-                          "pricing_paywalls",
-                          "lifecycle_retention",
-                          "product_led_virality",
-                          "analytics_experiments",
-                          "ops_compliance"
-                        ]
-                      }
                     },
                     "applies_to": {
                       "type": "object",
                       "properties": {
-                        "site_types": {
-                          "type": "array",
-                          "maxItems": 20,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64
-                          }
-                        },
-                        "stages": {
-                          "type": "array",
-                          "maxItems": 8,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64
-                          }
-                        },
-                        "budget_tiers": {
-                          "type": "array",
-                          "maxItems": 8,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64
-                          }
-                        },
                         "markets": {
                           "type": "array",
                           "maxItems": 30,
@@ -9704,15 +10176,6 @@
                             "type": "string",
                             "minLength": 2,
                             "maxLength": 16
-                          }
-                        },
-                        "channels": {
-                          "type": "array",
-                          "maxItems": 30,
-                          "items": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 64
                           }
                         }
                       },
@@ -9765,62 +10228,15 @@
                             "L5"
                           ]
                         },
-                        "primary_phase": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "enum": [
-                            "idea_validation",
-                            "product_design",
-                            "build_ship",
-                            "acquisition",
-                            "activation_revenue",
-                            "retention_growth",
-                            null
-                          ]
-                        },
-                        "secondary_phases": {
+                        "tags": {
                           "type": "array",
-                          "maxItems": 1,
                           "items": {
-                            "type": "string",
-                            "enum": [
-                              "idea_validation",
-                              "product_design",
-                              "build_ship",
-                              "acquisition",
-                              "activation_revenue",
-                              "retention_growth"
-                            ]
+                            "type": "string"
                           }
                         },
-                        "categories": {
-                          "type": "array",
-                          "maxItems": 2,
-                          "items": {
-                            "type": "string",
-                            "enum": [
-                              "idea_discovery",
-                              "demand_validation",
-                              "positioning_mvp",
-                              "ux_copywriting",
-                              "engineering_launch",
-                              "programmatic_seo",
-                              "content_social",
-                              "creators_affiliates",
-                              "paid_acquisition",
-                              "directories_ecosystems",
-                              "geo_ai_search",
-                              "outbound_partnerships",
-                              "landing_onboarding",
-                              "pricing_paywalls",
-                              "lifecycle_retention",
-                              "product_led_virality",
-                              "analytics_experiments",
-                              "ops_compliance"
-                            ]
-                          }
+                        "conditions": {
+                          "type": "object",
+                          "additionalProperties": true
                         },
                         "thesis": {
                           "type": "string"
@@ -9835,12 +10251,23 @@
                             "type": "string"
                           }
                         },
+                        "flow": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
                         "proof": {
                           "type": "array",
                           "items": {
                             "type": "object",
                             "additionalProperties": true
                           }
+                        },
+                        "comparison_table": {
+                          "type": "object",
+                          "additionalProperties": true
                         },
                         "watch_outs": {
                           "type": "array",
@@ -9949,7 +10376,7 @@
                           "title": {
                             "type": "string"
                           },
-                          "tags": {
+                          "custom_tags": {
                             "type": "array",
                             "items": {
                               "type": "string"
@@ -9961,33 +10388,6 @@
                           "applies_to": {
                             "type": "object",
                             "properties": {
-                              "site_types": {
-                                "type": "array",
-                                "maxItems": 20,
-                                "items": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64
-                                }
-                              },
-                              "stages": {
-                                "type": "array",
-                                "maxItems": 8,
-                                "items": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64
-                                }
-                              },
-                              "budget_tiers": {
-                                "type": "array",
-                                "maxItems": 8,
-                                "items": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64
-                                }
-                              },
                               "markets": {
                                 "type": "array",
                                 "maxItems": 30,
@@ -10004,15 +10404,6 @@
                                   "type": "string",
                                   "minLength": 2,
                                   "maxLength": 16
-                                }
-                              },
-                              "channels": {
-                                "type": "array",
-                                "maxItems": 30,
-                                "items": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 64
                                 }
                               }
                             },
@@ -10047,62 +10438,15 @@
                                   "L5"
                                 ]
                               },
-                              "primary_phase": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "enum": [
-                                  "idea_validation",
-                                  "product_design",
-                                  "build_ship",
-                                  "acquisition",
-                                  "activation_revenue",
-                                  "retention_growth",
-                                  null
-                                ]
-                              },
-                              "secondary_phases": {
+                              "tags": {
                                 "type": "array",
-                                "maxItems": 1,
                                 "items": {
-                                  "type": "string",
-                                  "enum": [
-                                    "idea_validation",
-                                    "product_design",
-                                    "build_ship",
-                                    "acquisition",
-                                    "activation_revenue",
-                                    "retention_growth"
-                                  ]
+                                  "type": "string"
                                 }
                               },
-                              "categories": {
-                                "type": "array",
-                                "maxItems": 2,
-                                "items": {
-                                  "type": "string",
-                                  "enum": [
-                                    "idea_discovery",
-                                    "demand_validation",
-                                    "positioning_mvp",
-                                    "ux_copywriting",
-                                    "engineering_launch",
-                                    "programmatic_seo",
-                                    "content_social",
-                                    "creators_affiliates",
-                                    "paid_acquisition",
-                                    "directories_ecosystems",
-                                    "geo_ai_search",
-                                    "outbound_partnerships",
-                                    "landing_onboarding",
-                                    "pricing_paywalls",
-                                    "lifecycle_retention",
-                                    "product_led_virality",
-                                    "analytics_experiments",
-                                    "ops_compliance"
-                                  ]
-                                }
+                              "conditions": {
+                                "type": "object",
+                                "additionalProperties": true
                               },
                               "thesis": {
                                 "type": "string"
@@ -10117,12 +10461,23 @@
                                   "type": "string"
                                 }
                               },
+                              "flow": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": true
+                                }
+                              },
                               "proof": {
                                 "type": "array",
                                 "items": {
                                   "type": "object",
                                   "additionalProperties": true
                                 }
+                              },
+                              "comparison_table": {
+                                "type": "object",
+                                "additionalProperties": true
                               },
                               "watch_outs": {
                                 "type": "array",
@@ -10213,7 +10568,7 @@
                         "required": [
                           "version",
                           "title",
-                          "tags",
+                          "custom_tags",
                           "summary",
                           "content",
                           "body_markdown",
@@ -10228,13 +10583,12 @@
                     "storage",
                     "title",
                     "tags",
+                    "custom_tags",
                     "summary",
                     "entry_kind",
                     "knowledge_status",
                     "evidence_level",
-                    "primary_phase",
-                    "secondary_phases",
-                    "categories",
+                    "conditions",
                     "source_urls",
                     "related_ids",
                     "content",
@@ -10270,11 +10624,11 @@
                   "summary": {
                     "type": "string"
                   },
-                  "primary_phase": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
+                  "tags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   },
                   "knowledge_status": {
                     "type": [
@@ -10622,7 +10976,7 @@
           ]
         },
         "annotations": {
-          "title": "Read, list, or audit private growth playbooks",
+          "title": "Read, list, or audit private playbooks",
           "readOnlyHint": true,
           "destructiveHint": false,
           "idempotentHint": true,
@@ -10654,7 +11008,7 @@
       "definition": {
         "name": "save_my_playbook",
         "title": "Save, evolve, fork, or archive a private playbook",
-        "description": "Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.\n\nAlways ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic tiered validation gates (secret detection, dangling [R#] citation checks, controlled lifecycle phase and category vocabularies, active completeness, and duplicate source or title checks, with relaxed inbox defaults for private drafts and first-party notes) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.\n\nUse `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.",
+        "description": "Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.\n\nAlways ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic tiered validation gates (secret detection, dangling [R#] citation checks, open-set tag slugs, structured execution conditions, active completeness, and duplicate source or title checks, with relaxed inbox defaults for private drafts and first-party notes) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.\n\nUse `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10700,8 +11054,8 @@
               "minLength": 1,
               "maxLength": 160
             },
-            "tags": {
-              "description": "Optional list of short tag labels (up to 20 unique tags) used to organize and filter the private playbook.",
+            "custom_tags": {
+              "description": "Optional list of up to 20 personal custom tag labels used only to organize and filter your own private playbooks (never shared with the public tag catalog).",
               "type": "array",
               "maxItems": 20,
               "uniqueItems": true,
@@ -10718,39 +11072,9 @@
               "maxLength": 400
             },
             "applies_to": {
-              "description": "Optional controlled applicability metadata (`site_types`, `stages`, `budget_tiers`, `markets`, `languages`, and `channels`) used for filtering.",
+              "description": "Optional geographic or language applicability metadata (`markets` and `languages`) used for filtering.",
               "type": "object",
               "properties": {
-                "site_types": {
-                  "description": "Optional list of controlled site type identifiers (such as saas, ai_tool, or tool_utility).",
-                  "type": "array",
-                  "maxItems": 20,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  }
-                },
-                "stages": {
-                  "description": "Optional list of project lifecycle stages (`exploring`, `pre_launch`, `launched`, `scaling`).",
-                  "type": "array",
-                  "maxItems": 8,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  }
-                },
-                "budget_tiers": {
-                  "description": "Optional list of marketing budget tiers (`bootstrapped`, `low`, `medium`, `high`).",
-                  "type": "array",
-                  "maxItems": 8,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  }
-                },
                 "markets": {
                   "description": "Optional list of two-letter ISO country codes (such as US or GB).",
                   "type": "array",
@@ -10770,22 +11094,12 @@
                     "minLength": 2,
                     "maxLength": 16
                   }
-                },
-                "channels": {
-                  "description": "Optional list of acquisition or lifecycle channel identifiers (such as `programmatic_seo`, `x`, or email_marketing).",
-                  "type": "array",
-                  "maxItems": 30,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 64
-                  }
                 }
               },
               "additionalProperties": false
             },
             "content": {
-              "description": "Structured editorial playbook body (up to 32 KB serialized JSON) with lifecycle phase and category classification, thesis, at-a-glance facts, why it works, proof, watch-outs, first test, execution guide, and cited sources. Required for `create`; optional customization override for `fork`.",
+              "description": "Structured editorial playbook body (up to 32 KB serialized JSON) with catalog tags, execution conditions, thesis, at-a-glance fit, why it works, optional flow and comparison table, proof, watch-outs, optional first test, execution guide, and cited sources. Required for `create`; optional customization override for `fork`.",
               "type": "object",
               "properties": {
                 "entry_kind": {
@@ -10817,82 +11131,84 @@
                     "L5"
                   ]
                 },
-                "primary_phase": {
-                  "description": "Primary product lifecycle phase (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) used for primary grouping. Required for `active` and `contested` playbooks; optional (`null` or omitted) for private `draft` captures.",
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "idea_validation",
-                    "product_design",
-                    "build_ship",
-                    "acquisition",
-                    "activation_revenue",
-                    "retention_growth",
-                    null
-                  ]
-                },
-                "secondary_phases": {
-                  "description": "Optional secondary lifecycle phase (at most 1, distinct from `primary_phase`) for cross-phase filtering.",
+                "tags": {
+                  "description": "Ordered list of 1 to 3 catalog tag slugs (first is primary; 0 to 3 allowed on private drafts). Call `search_playbooks` with `mode` `catalog` first to pick live official tags rather than guessing slugs.",
                   "type": "array",
-                  "maxItems": 1,
+                  "maxItems": 3,
                   "items": {
                     "type": "string",
-                    "enum": [
-                      "idea_validation",
-                      "product_design",
-                      "build_ship",
-                      "acquisition",
-                      "activation_revenue",
-                      "retention_growth"
-                    ]
+                    "minLength": 2,
+                    "maxLength": 48
                   }
                 },
-                "categories": {
-                  "description": "Controlled categories (1 to 2 items for `active` and `contested` playbooks; 0 to 2 items for private `draft` captures), such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`.",
-                  "type": "array",
-                  "maxItems": 2,
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "idea_discovery",
-                      "demand_validation",
-                      "positioning_mvp",
-                      "ux_copywriting",
-                      "engineering_launch",
-                      "programmatic_seo",
-                      "content_social",
-                      "creators_affiliates",
-                      "paid_acquisition",
-                      "directories_ecosystems",
-                      "geo_ai_search",
-                      "outbound_partnerships",
-                      "landing_onboarding",
-                      "pricing_paywalls",
-                      "lifecycle_retention",
-                      "product_led_virality",
-                      "analytics_experiments",
-                      "ops_compliance"
-                    ]
-                  }
+                "conditions": {
+                  "description": "Optional structured execution conditions (`budget`, `cadence`, `team_size`, `time_to_results`). Omit or set any field to null when it does not genuinely apply.",
+                  "type": "object",
+                  "properties": {
+                    "budget": {
+                      "description": "Optional cash budget requirement: `zero_budget`, `low_budget`, or `high_budget` (or null).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "zero_budget",
+                        "low_budget",
+                        "high_budget",
+                        null
+                      ]
+                    },
+                    "cadence": {
+                      "description": "Optional execution cadence: `one_off`, `monthly`, `weekly`, or `daily` (or null).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "one_off",
+                        "monthly",
+                        "weekly",
+                        "daily",
+                        null
+                      ]
+                    },
+                    "team_size": {
+                      "description": "Optional minimum team size needed to execute well: `solo`, `small_team`, or `large_team` (or null).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "solo",
+                        "small_team",
+                        "large_team",
+                        null
+                      ]
+                    },
+                    "time_to_results": {
+                      "description": "Optional expected horizon to meaningful results: `short_term`, `mid_term`, or `long_term` (or null).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "short_term",
+                        "mid_term",
+                        "long_term",
+                        null
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "thesis": {
                   "description": "Candid 1 to 2 sentence editorial thesis explaining the real lever and who should skip it; required for `active` and `contested` playbooks.",
                   "type": "string"
                 },
                 "at_a_glance": {
-                  "description": "Four ultra-short scan phrases (`cost`, `time_to_signal`, `best_for`, `skip_if`) rendered directly under the thesis; required for active tactics.",
+                  "description": "Scannable fit guidance (`best_for` and `skip_if`, plus optional `cost_note` and `time_note`) rendered near the top of the card; `best_for` and `skip_if` are required for active tactics.",
                   "type": "object",
                   "properties": {
-                    "cost": {
-                      "description": "Short cash and time cost phrase (for example 0 USD + 1 afternoon).",
-                      "type": "string"
-                    },
-                    "time_to_signal": {
-                      "description": "Short calendar horizon to first meaningful signal (for example 2 to 4 weeks).",
-                      "type": "string"
-                    },
                     "best_for": {
                       "description": "Short phrase naming the product or founder profile this tactic fits best.",
                       "type": "string"
@@ -10900,25 +11216,66 @@
                     "skip_if": {
                       "description": "Short phrase naming the main condition where a founder should skip this tactic.",
                       "type": "string"
+                    },
+                    "cost_note": {
+                      "description": "Optional concise free-text cost nuance supplementing `conditions.budget` (for example 20 USD/mo tool + 1 afternoon).",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "time_note": {
+                      "description": "Optional concise free-text timing nuance supplementing `conditions.time_to_results` (for example 2 to 4 weeks for first indexed pages).",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
-                    "cost",
-                    "time_to_signal",
                     "best_for",
                     "skip_if"
                   ],
                   "additionalProperties": false
                 },
                 "why_it_works": {
-                  "description": "1 to 3 concise editorial paragraphs explaining why the tactic works, with inline [R#] citations or [Inference] tags.",
+                  "description": "1 to 2 concise editorial paragraphs explaining why the tactic works, with inline [R#] citations or [Inference] tags.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
+                "flow": {
+                  "description": "Optional 2 to 6 step process or funnel flow diagram (3 to 5 steps recommended) rendered only when the tactic has a clear multi-stage sequence.",
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 6,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "description": "Short step name for this flow node (up to 80 characters).",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "sub": {
+                        "description": "Optional brief descriptor or metric under the flow node label (up to 120 characters).",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 120
+                      }
+                    },
+                    "required": [
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "proof": {
-                  "description": "Optional real-world site or empirical evidence entries surfaced directly beneath `why_it_works`.",
+                  "description": "Optional real-world site or empirical evidence entries surfaced directly beneath `why_it_works`. Leave empty when the source is community advice with no verified sites.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -10986,6 +11343,66 @@
                     "additionalProperties": false
                   }
                 },
+                "comparison_table": {
+                  "description": "Optional 2 to 6 row by 2 to 4 column structured comparison table rendered when real benchmarks, pricing tiers, or channel tradeoffs exist.",
+                  "type": "object",
+                  "properties": {
+                    "caption": {
+                      "description": "Optional concise heading above the comparison table.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "columns": {
+                      "description": "2 to 4 column header labels for the comparison table.",
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "rows": {
+                      "description": "2 to 6 data rows matching the column count in `columns`.",
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 6,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "cells": {
+                            "description": "Ordered cell values matching `columns` one-to-one.",
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 4,
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "bar": {
+                            "description": "Optional 0 to 100 numeric emphasis ratio rendered as a subtle inline comparison bar on the row.",
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "cells"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "columns",
+                    "rows"
+                  ],
+                  "additionalProperties": false
+                },
                 "watch_outs": {
                   "description": "Honest caveats, hidden prerequisites, source bias, and real-world risks read before execution; at least 1 required for active tactics.",
                   "type": "array",
@@ -11009,7 +11426,7 @@
                   }
                 },
                 "first_test": {
-                  "description": "Smallest practical validation test block holding crisp single strings for `experiment`, `pass_signal`, and `kill_criteria`.",
+                  "description": "Optional smallest practical validation test holding crisp single strings for `experiment`, optional `pass_signal`, and `kill_criteria`. Recommended for growth experiments; omit for compliance, legal, or architecture rules.",
                   "type": "object",
                   "properties": {
                     "experiment": {
@@ -11492,65 +11909,78 @@
                     "L5"
                   ]
                 },
-                "primary_phase": {
-                  "description": "Optional updated primary lifecycle phase (or null on private drafts).",
+                "set_tags": {
+                  "description": "Optional replacement catalog tag slug list (1 to 3 items for active playbooks; 0 to 3 for private drafts; first is primary).",
+                  "type": "array",
+                  "maxItems": 3,
+                  "items": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 48
+                  }
+                },
+                "set_conditions": {
+                  "description": "Optional replacement structured conditions object (`budget`, `cadence`, `team_size`, `time_to_results`), or null to clear conditions.",
                   "type": [
-                    "string",
+                    "object",
                     "null"
                   ],
-                  "enum": [
-                    "idea_validation",
-                    "product_design",
-                    "build_ship",
-                    "acquisition",
-                    "activation_revenue",
-                    "retention_growth",
-                    null
-                  ]
-                },
-                "secondary_phases": {
-                  "description": "Optional replacement secondary lifecycle phase list (at most 1 item).",
-                  "type": "array",
-                  "maxItems": 1,
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "idea_validation",
-                      "product_design",
-                      "build_ship",
-                      "acquisition",
-                      "activation_revenue",
-                      "retention_growth"
-                    ]
-                  }
-                },
-                "categories": {
-                  "description": "Optional replacement category list (1 to 2 items for active playbooks; 0 to 2 for private drafts).",
-                  "type": "array",
-                  "maxItems": 2,
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "idea_discovery",
-                      "demand_validation",
-                      "positioning_mvp",
-                      "ux_copywriting",
-                      "engineering_launch",
-                      "programmatic_seo",
-                      "content_social",
-                      "creators_affiliates",
-                      "paid_acquisition",
-                      "directories_ecosystems",
-                      "geo_ai_search",
-                      "outbound_partnerships",
-                      "landing_onboarding",
-                      "pricing_paywalls",
-                      "lifecycle_retention",
-                      "product_led_virality",
-                      "analytics_experiments",
-                      "ops_compliance"
-                    ]
-                  }
+                  "properties": {
+                    "budget": {
+                      "description": "Replacement budget condition (`zero_budget`, `low_budget`, `high_budget`, or null).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "zero_budget",
+                        "low_budget",
+                        "high_budget",
+                        null
+                      ]
+                    },
+                    "cadence": {
+                      "description": "Replacement cadence condition (`one_off`, `monthly`, `weekly`, `daily`, or null).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "one_off",
+                        "monthly",
+                        "weekly",
+                        "daily",
+                        null
+                      ]
+                    },
+                    "team_size": {
+                      "description": "Replacement team size condition (`solo`, `small_team`, `large_team`, or null).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "solo",
+                        "small_team",
+                        "large_team",
+                        null
+                      ]
+                    },
+                    "time_to_results": {
+                      "description": "Replacement time-to-results horizon (`short_term`, `mid_term`, `long_term`, or null).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "short_term",
+                        "mid_term",
+                        "long_term",
+                        null
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
                 },
                 "set_thesis": {
                   "description": "Optional replacement editorial thesis string, or null to clear it.",
@@ -11560,20 +11990,12 @@
                   ]
                 },
                 "set_at_a_glance": {
-                  "description": "Optional replacement `at_a_glance` object (`cost`, `time_to_signal`, `best_for`, `skip_if`), or null to clear it.",
+                  "description": "Optional replacement `at_a_glance` object (`best_for`, `skip_if`, optional `cost_note`, optional `time_note`), or null to clear it.",
                   "type": [
                     "object",
                     "null"
                   ],
                   "properties": {
-                    "cost": {
-                      "description": "Replacement short cash and time cost phrase.",
-                      "type": "string"
-                    },
-                    "time_to_signal": {
-                      "description": "Replacement short calendar horizon to first signal.",
-                      "type": "string"
-                    },
                     "best_for": {
                       "description": "Replacement short phrase naming who fits best.",
                       "type": "string"
@@ -11581,11 +12003,23 @@
                     "skip_if": {
                       "description": "Replacement short phrase naming who should skip.",
                       "type": "string"
+                    },
+                    "cost_note": {
+                      "description": "Optional replacement free-text cost nuance, or null to clear it.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "time_note": {
+                      "description": "Optional replacement free-text timing nuance, or null to clear it.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
-                    "cost",
-                    "time_to_signal",
                     "best_for",
                     "skip_if"
                   ],
@@ -11603,6 +12037,37 @@
                   "type": "array",
                   "items": {
                     "type": "string"
+                  }
+                },
+                "set_flow": {
+                  "description": "Optional replacement 2 to 6 step flow diagram, or null to remove it.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "maxItems": 6,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "description": "Short step name for this flow node.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "sub": {
+                        "description": "Optional brief descriptor under the flow node label.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "maxLength": 120
+                      }
+                    },
+                    "required": [
+                      "label"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "append_proof": {
@@ -11743,6 +12208,69 @@
                     "additionalProperties": false
                   }
                 },
+                "set_comparison_table": {
+                  "description": "Optional replacement 2 to 6 row comparison table object, or null to remove it.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "caption": {
+                      "description": "Optional concise heading above the comparison table.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "columns": {
+                      "description": "2 to 4 column header labels.",
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "rows": {
+                      "description": "2 to 6 comparison rows matching `columns`.",
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 6,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "cells": {
+                            "description": "Ordered cell values matching `columns`.",
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 4,
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "bar": {
+                            "description": "Optional 0 to 100 numeric emphasis ratio for an inline comparison bar.",
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 0,
+                            "maximum": 100
+                          }
+                        },
+                        "required": [
+                          "cells"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "columns",
+                    "rows"
+                  ],
+                  "additionalProperties": false
+                },
                 "append_watch_outs": {
                   "description": "Additional watch-out items (`title` and `detail`) to append.",
                   "type": "array",
@@ -11788,8 +12316,11 @@
                   }
                 },
                 "set_first_test": {
-                  "description": "Partial or full replacement fields for `first_test` (`experiment`, `pass_signal`, `kill_criteria`).",
-                  "type": "object",
+                  "description": "Partial or full replacement fields for `first_test` (`experiment`, `pass_signal`, `kill_criteria`), or null to remove `first_test`.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
                   "properties": {
                     "experiment": {
                       "description": "Updated cheapest first experiment string.",
@@ -11797,7 +12328,10 @@
                     },
                     "pass_signal": {
                       "description": "Updated pass signal string.",
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "kill_criteria": {
                       "description": "Updated stop-loss kill criteria string.",
@@ -12397,6 +12931,12 @@
                 "type": "string"
               }
             },
+            "custom_tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
             "summary": {
               "type": "string"
             },
@@ -12426,60 +12966,66 @@
                 "L5"
               ]
             },
-            "primary_phase": {
+            "conditions": {
+              "type": "object",
+              "properties": {
+                "budget": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "zero_budget",
+                    "low_budget",
+                    "high_budget",
+                    null
+                  ]
+                },
+                "cadence": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "one_off",
+                    "monthly",
+                    "weekly",
+                    "daily",
+                    null
+                  ]
+                },
+                "team_size": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "solo",
+                    "small_team",
+                    "large_team",
+                    null
+                  ]
+                },
+                "time_to_results": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "short_term",
+                    "mid_term",
+                    "long_term",
+                    null
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "best_for": {
               "type": [
                 "string",
                 "null"
-              ],
-              "enum": [
-                "idea_validation",
-                "product_design",
-                "build_ship",
-                "acquisition",
-                "activation_revenue",
-                "retention_growth",
-                null
               ]
-            },
-            "secondary_phases": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "enum": [
-                  "idea_validation",
-                  "product_design",
-                  "build_ship",
-                  "acquisition",
-                  "activation_revenue",
-                  "retention_growth"
-                ]
-              }
-            },
-            "categories": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "enum": [
-                  "idea_discovery",
-                  "demand_validation",
-                  "positioning_mvp",
-                  "ux_copywriting",
-                  "engineering_launch",
-                  "programmatic_seo",
-                  "content_social",
-                  "creators_affiliates",
-                  "paid_acquisition",
-                  "directories_ecosystems",
-                  "geo_ai_search",
-                  "outbound_partnerships",
-                  "landing_onboarding",
-                  "pricing_paywalls",
-                  "lifecycle_retention",
-                  "product_led_virality",
-                  "analytics_experiments",
-                  "ops_compliance"
-                ]
-              }
             },
             "base_version": {
               "type": "integer",
@@ -12773,13 +13319,12 @@
             "private_playbook_id",
             "title",
             "tags",
+            "custom_tags",
             "summary",
             "entry_kind",
             "knowledge_status",
             "evidence_level",
-            "primary_phase",
-            "secondary_phases",
-            "categories",
+            "conditions",
             "base_version",
             "archived",
             "quality_report",
@@ -18339,6 +18884,20 @@
       }
     },
     {
+      "code": "PLAYBOOK_READ_LIMIT_REACHED",
+      "retryable": false,
+      "message": "This account has reached its rolling 30-day reading allowance for opening new playbooks. Previously opened playbooks remain readable, and new reading slots open again as earlier reads roll off after `resets_at`.",
+      "data": {
+        "type": "object",
+        "properties": {
+          "resets_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    {
       "code": "PROJECT_NOT_FOUND",
       "retryable": false,
       "message": "No project with this `project_id` was found; call `get_my_projects` to list your projects or omit `project_id` to create a new one.",
@@ -19141,6 +19700,7 @@
                 "HOSTED_QUEUE_FULL",
                 "TASK_NOT_FOUND",
                 "PLAYBOOK_NOT_FOUND",
+                "PLAYBOOK_READ_LIMIT_REACHED",
                 "PROJECT_NOT_FOUND",
                 "PROJECT_FROZEN",
                 "PROJECT_VERSION_CONFLICT",

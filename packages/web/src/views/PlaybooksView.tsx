@@ -1,9 +1,13 @@
 import {
-  PLAYBOOK_CATEGORIES,
-  PLAYBOOK_PHASES,
+  PLAYBOOK_BUDGET_CONDITIONS,
+  PLAYBOOK_CADENCE_CONDITIONS,
+  PLAYBOOK_TEAM_SIZE_CONDITIONS,
+  PLAYBOOK_TIME_TO_RESULTS_CONDITIONS,
   type PlaybookAuditReport,
-  type PlaybookCategory,
-  type PlaybookPhase,
+  type PlaybookBudgetCondition,
+  type PlaybookCadenceCondition,
+  type PlaybookTeamSizeCondition,
+  type PlaybookTimeToResultsCondition,
 } from "@quietwinners/core/browser";
 import {
   AlertTriangle,
@@ -27,88 +31,139 @@ import {
 import { apiGet } from "../api.js";
 import type { LocalPlaybookDetailPayload, LocalPlaybooksListPayload } from "../types.js";
 
-export const PHASE_LABELS: Readonly<Record<PlaybookPhase, string>> = {
-  idea_validation: "Idea & Validation",
-  product_design: "Product & Design",
-  build_ship: "Build & Launch",
-  acquisition: "Acquisition",
-  activation_revenue: "Activation & Revenue",
-  retention_growth: "Retention & Compounding",
+export const BUDGET_LABELS: Readonly<Record<PlaybookBudgetCondition, string>> = {
+  zero_budget: "Zero budget",
+  low_budget: "Low budget",
+  high_budget: "High budget",
 };
 
-export const CATEGORY_LABELS: Readonly<Record<PlaybookCategory, string>> = {
-  idea_discovery: "Idea Discovery",
-  demand_validation: "Demand & Competitor Validation",
-  positioning_mvp: "Positioning & MVP Scoping",
-  ux_copywriting: "UX & Conversion Copy",
-  engineering_launch: "AI Build & Launch Infra",
-  programmatic_seo: "Programmatic SEO & Free Tools",
-  content_social: "Content & Social",
-  creators_affiliates: "Creators, KOLs & Affiliates",
-  paid_acquisition: "Paid Ads & Funnels",
-  directories_ecosystems: "Directories & Ecosystems",
-  geo_ai_search: "GEO & AI Search",
-  outbound_partnerships: "Outbound & Partnerships",
-  landing_onboarding: "Landing Pages & Onboarding",
-  pricing_paywalls: "Pricing & Paywalls",
-  lifecycle_retention: "Lifecycle & Retention Loops",
-  product_led_virality: "Product-Led Virality",
-  analytics_experiments: "Analytics & Experiments",
-  ops_compliance: "Survival Ops & Guardrails",
+export const CADENCE_LABELS: Readonly<Record<PlaybookCadenceCondition, string>> = {
+  one_off: "One-off",
+  monthly: "Monthly",
+  weekly: "Weekly",
+  daily: "Daily",
 };
 
-export function matchesPlaybookPhase(item: PlaybookSummaryData, phase: PlaybookPhase): boolean {
-  return (
-    item.primaryPhase === phase ||
-    Boolean(item.secondaryPhases && item.secondaryPhases.includes(phase))
-  );
+export const TEAM_SIZE_LABELS: Readonly<Record<PlaybookTeamSizeCondition, string>> = {
+  solo: "Solo",
+  small_team: "Small team",
+  large_team: "Large team",
+};
+
+export const TIME_TO_RESULTS_LABELS: Readonly<Record<PlaybookTimeToResultsCondition, string>> = {
+  short_term: "Short-term",
+  mid_term: "Mid-term",
+  long_term: "Long-term",
+};
+
+export function matchesPlaybookTag(item: PlaybookSummaryData, tagKey: string): boolean {
+  const target = tagKey.trim().toLowerCase();
+  if (!target) return true;
+  if (item.tags?.some((t) => t.key.toLowerCase() === target)) return true;
+  if (item.customTags?.some((t) => t.toLowerCase() === target)) return true;
+  return false;
 }
 
-export function computePlaybookAxisCounts(
+export function computePlaybookFacetCounts(
   items: readonly PlaybookSummaryData[],
-  activePhase: PlaybookPhase | "all",
+  activeTag: string | "all",
 ): {
-  effectivePhase: PlaybookPhase | "all";
-  phases: Array<{ id: PlaybookPhase; label: string; count: number }>;
-  categories: Array<{ id: PlaybookCategory; label: string; count: number }>;
+  effectiveTag: string | "all";
+  tags: Array<{ id: string; label: string; count: number; isCustom?: boolean }>;
+  budgets: Array<{ id: PlaybookBudgetCondition; label: string; count: number }>;
+  cadences: Array<{ id: PlaybookCadenceCondition; label: string; count: number }>;
+  teamSizes: Array<{ id: PlaybookTeamSizeCondition; label: string; count: number }>;
+  timeToResults: Array<{ id: PlaybookTimeToResultsCondition; label: string; count: number }>;
 } {
-  const phases = PLAYBOOK_PHASES.map((phase) => ({
-    id: phase,
-    label: PHASE_LABELS[phase],
-    count: items.filter((item) => matchesPlaybookPhase(item, phase)).length,
-  })).filter((entry) => entry.count > 0);
+  const tagMap = new Map<string, { id: string; label: string; count: number; isCustom?: boolean }>();
+  for (const item of items) {
+    const seen = new Set<string>();
+    for (const tag of item.tags ?? []) {
+      const id = tag.key.trim().toLowerCase();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const prev = tagMap.get(id);
+      if (prev) prev.count += 1;
+      else tagMap.set(id, { id, label: tag.label || id, count: 1 });
+    }
+    for (const raw of item.customTags ?? []) {
+      const id = raw.trim().toLowerCase();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const prev = tagMap.get(id);
+      if (prev) prev.count += 1;
+      else tagMap.set(id, { id, label: raw.trim(), count: 1, isCustom: true });
+    }
+  }
 
-  const effectivePhase: PlaybookPhase | "all" =
-    activePhase === "all" || phases.some((p) => p.id === activePhase) ? activePhase : "all";
+  const tags = Array.from(tagMap.values()).sort((a, b) =>
+    b.count !== a.count ? b.count - a.count : a.label.localeCompare(b.label),
+  );
+
+  const effectiveTag: string | "all" =
+    activeTag === "all" || tags.some((t) => t.id === activeTag) ? activeTag : "all";
 
   const scoped =
-    effectivePhase === "all"
-      ? items
-      : items.filter((item) => matchesPlaybookPhase(item, effectivePhase));
+    effectiveTag === "all" ? items : items.filter((item) => matchesPlaybookTag(item, effectiveTag));
 
-  const categories = PLAYBOOK_CATEGORIES.map((category) => ({
-    id: category,
-    label: CATEGORY_LABELS[category],
-    count: scoped.filter((item) => Boolean(item.categories?.includes(category))).length,
+  const budgets = PLAYBOOK_BUDGET_CONDITIONS.map((budget) => ({
+    id: budget,
+    label: BUDGET_LABELS[budget],
+    count: scoped.filter((item) => item.conditions?.budget === budget).length,
   })).filter((entry) => entry.count > 0);
 
-  return { effectivePhase, phases, categories };
+  const cadences = PLAYBOOK_CADENCE_CONDITIONS.map((cadence) => ({
+    id: cadence,
+    label: CADENCE_LABELS[cadence],
+    count: scoped.filter((item) => item.conditions?.cadence === cadence).length,
+  })).filter((entry) => entry.count > 0);
+
+  const teamSizes = PLAYBOOK_TEAM_SIZE_CONDITIONS.map((teamSize) => ({
+    id: teamSize,
+    label: TEAM_SIZE_LABELS[teamSize],
+    count: scoped.filter((item) => item.conditions?.team_size === teamSize).length,
+  })).filter((entry) => entry.count > 0);
+
+  const timeToResults = PLAYBOOK_TIME_TO_RESULTS_CONDITIONS.map((ttr) => ({
+    id: ttr,
+    label: TIME_TO_RESULTS_LABELS[ttr],
+    count: scoped.filter((item) => item.conditions?.time_to_results === ttr).length,
+  })).filter((entry) => entry.count > 0);
+
+  return { effectiveTag, tags, budgets, cadences, teamSizes, timeToResults };
 }
 
 export function filterLocalPlaybooks(
   items: readonly PlaybookSummaryData[],
   options: {
-    phase: PlaybookPhase | "all";
-    category: PlaybookCategory | "all";
+    tag: string | "all";
+    budget?: PlaybookBudgetCondition | "all";
+    cadence?: PlaybookCadenceCondition | "all";
+    teamSize?: PlaybookTeamSizeCondition | "all";
+    timeToResults?: PlaybookTimeToResultsCondition | "all";
     query: string;
   },
 ): PlaybookSummaryData[] {
   const needle = options.query.trim().toLowerCase();
+  const budget = options.budget ?? "all";
+  const cadence = options.cadence ?? "all";
+  const teamSize = options.teamSize ?? "all";
+  const timeToResults = options.timeToResults ?? "all";
+
   return items.filter((item) => {
-    if (options.phase !== "all" && !matchesPlaybookPhase(item, options.phase)) {
+    if (options.tag !== "all" && !matchesPlaybookTag(item, options.tag)) {
       return false;
     }
-    if (options.category !== "all" && !item.categories?.includes(options.category)) {
+    if (budget !== "all" && item.conditions?.budget !== budget) {
+      return false;
+    }
+    if (cadence !== "all" && item.conditions?.cadence !== cadence) {
+      return false;
+    }
+    if (teamSize !== "all" && item.conditions?.team_size !== teamSize) {
+      return false;
+    }
+    if (timeToResults !== "all" && item.conditions?.time_to_results !== timeToResults) {
       return false;
     }
     if (needle) {
@@ -117,10 +172,12 @@ export function filterLocalPlaybooks(
         item.slug,
         item.title,
         item.summary,
-        item.primaryPhase ?? "",
-        ...(item.secondaryPhases ?? []),
-        ...(item.categories ?? []),
-        ...(item.tags ?? []).map((t) => t.label),
+        item.conditions?.budget ?? "",
+        item.conditions?.cadence ?? "",
+        item.conditions?.team_size ?? "",
+        item.conditions?.time_to_results ?? "",
+        ...(item.tags ?? []).flatMap((t) => [t.key, t.label]),
+        ...(item.customTags ?? []),
       ]
         .join(" ")
         .toLowerCase();
@@ -369,8 +426,13 @@ export function PlaybooksView({
   const [detailData, setDetailData] = useState<LocalPlaybookDetailPayload | null>(
     initialDetailData ?? null,
   );
-  const [activePhase, setActivePhase] = useState<PlaybookPhase | "all">("all");
-  const [activeCategory, setActiveCategory] = useState<PlaybookCategory | "all">("all");
+  const [activeTag, setActiveTag] = useState<string | "all">("all");
+  const [activeBudget, setActiveBudget] = useState<PlaybookBudgetCondition | "all">("all");
+  const [activeCadence, setActiveCadence] = useState<PlaybookCadenceCondition | "all">("all");
+  const [activeTeamSize, setActiveTeamSize] = useState<PlaybookTeamSizeCondition | "all">("all");
+  const [activeTimeToResults, setActiveTimeToResults] = useState<
+    PlaybookTimeToResultsCondition | "all"
+  >("all");
   const [auditOpen, setAuditOpen] = useState<boolean>(defaultAuditOpen);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(
@@ -424,26 +486,41 @@ export function PlaybooksView({
 
   const allItems = listData?.items ?? [];
 
-  const axisCounts = useMemo(
-    () => computePlaybookAxisCounts(allItems, activePhase),
-    [allItems, activePhase],
+  const facetCounts = useMemo(
+    () => computePlaybookFacetCounts(allItems, activeTag),
+    [allItems, activeTag],
   );
 
-  const effectivePhase = axisCounts.effectivePhase;
-
-  const effectiveCategory: PlaybookCategory | "all" =
-    activeCategory === "all" || axisCounts.categories.some((c) => c.id === activeCategory)
-      ? activeCategory
+  const effectiveTag = facetCounts.effectiveTag;
+  const effectiveBudget: PlaybookBudgetCondition | "all" =
+    activeBudget === "all" || facetCounts.budgets.some((b) => b.id === activeBudget)
+      ? activeBudget
+      : "all";
+  const effectiveCadence: PlaybookCadenceCondition | "all" =
+    activeCadence === "all" || facetCounts.cadences.some((c) => c.id === activeCadence)
+      ? activeCadence
+      : "all";
+  const effectiveTeamSize: PlaybookTeamSizeCondition | "all" =
+    activeTeamSize === "all" || facetCounts.teamSizes.some((ts) => ts.id === activeTeamSize)
+      ? activeTeamSize
+      : "all";
+  const effectiveTimeToResults: PlaybookTimeToResultsCondition | "all" =
+    activeTimeToResults === "all" ||
+    facetCounts.timeToResults.some((t) => t.id === activeTimeToResults)
+      ? activeTimeToResults
       : "all";
 
   const visibleItems = useMemo(
     () =>
       filterLocalPlaybooks(allItems, {
-        phase: effectivePhase,
-        category: effectiveCategory,
+        tag: effectiveTag,
+        budget: effectiveBudget,
+        cadence: effectiveCadence,
+        teamSize: effectiveTeamSize,
+        timeToResults: effectiveTimeToResults,
         query,
       }),
-    [allItems, effectivePhase, effectiveCategory, query],
+    [allItems, effectiveTag, effectiveBudget, effectiveCadence, effectiveTeamSize, effectiveTimeToResults, query],
   );
 
   if (playbookId) {
@@ -515,7 +592,17 @@ export function PlaybooksView({
   }
 
   const hasActiveFilters =
-    effectivePhase !== "all" || effectiveCategory !== "all" || query.trim().length > 0;
+    effectiveTag !== "all" ||
+    effectiveBudget !== "all" ||
+    effectiveCadence !== "all" ||
+    effectiveTeamSize !== "all" ||
+    effectiveTimeToResults !== "all" ||
+    query.trim().length > 0;
+  const hasConditionChips =
+    facetCounts.budgets.length > 0 ||
+    facetCounts.cadences.length > 0 ||
+    facetCounts.teamSizes.length > 0 ||
+    facetCounts.timeToResults.length > 0;
 
   return (
     <div className="qw-stack">
@@ -552,36 +639,26 @@ export function PlaybooksView({
         filterBarSlot={
           <div className="qw-pb-dual-filter">
             <div className="qw-pb-filter-top">
-              <div className="qw-segmented" role="tablist" aria-label="Filter by lifecycle phase">
+              <div className="qw-preset-bar" role="group" aria-label="Filter by tag">
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={effectivePhase === "all"}
-                  data-phase-tab="all"
-                  className={`qw-segmented-btn ${effectivePhase === "all" ? "is-active" : ""}`}
-                  onClick={() => {
-                    setActivePhase("all");
-                    setActiveCategory("all");
-                  }}
+                  data-tag-chip="all"
+                  aria-pressed={effectiveTag === "all"}
+                  className={`qw-preset-btn ${effectiveTag === "all" ? "is-active" : ""}`}
+                  onClick={() => setActiveTag("all")}
                 >
-                  <span>All</span>
-                  <span className="qw-segmented-count">{allItems.length}</span>
+                  All ({allItems.length})
                 </button>
-                {axisCounts.phases.map((phase) => (
+                {facetCounts.tags.map((tag) => (
                   <button
-                    key={phase.id}
+                    key={tag.id}
                     type="button"
-                    role="tab"
-                    aria-selected={effectivePhase === phase.id}
-                    data-phase-tab={phase.id}
-                    className={`qw-segmented-btn ${effectivePhase === phase.id ? "is-active" : ""}`}
-                    onClick={() => {
-                      setActivePhase(phase.id);
-                      setActiveCategory("all");
-                    }}
+                    data-tag-chip={tag.id}
+                    aria-pressed={effectiveTag === tag.id}
+                    className={`qw-preset-btn ${effectiveTag === tag.id ? "is-active" : ""}`}
+                    onClick={() => setActiveTag(effectiveTag === tag.id ? "all" : tag.id)}
                   >
-                    <span>{phase.label}</span>
-                    <span className="qw-segmented-count">{phase.count}</span>
+                    {tag.label} ({tag.count})
                   </button>
                 ))}
               </div>
@@ -598,27 +675,64 @@ export function PlaybooksView({
               </div>
             </div>
 
-            {axisCounts.categories.length > 0 ? (
-              <div className="qw-preset-bar" role="group" aria-label="Filter by category">
-                <button
-                  type="button"
-                  data-category-chip="all"
-                  aria-pressed={effectiveCategory === "all"}
-                  className={`qw-preset-btn ${effectiveCategory === "all" ? "is-active" : ""}`}
-                  onClick={() => setActiveCategory("all")}
-                >
-                  All categories
-                </button>
-                {axisCounts.categories.map((cat) => (
+            {hasConditionChips ? (
+              <div className="qw-preset-bar" role="group" aria-label="Filter by conditions">
+                {facetCounts.budgets.map((item) => (
                   <button
-                    key={cat.id}
+                    key={`budget:${item.id}`}
                     type="button"
-                    data-category-chip={cat.id}
-                    aria-pressed={effectiveCategory === cat.id}
-                    className={`qw-preset-btn ${effectiveCategory === cat.id ? "is-active" : ""}`}
-                    onClick={() => setActiveCategory(cat.id)}
+                    data-condition-chip={`budget:${item.id}`}
+                    aria-pressed={effectiveBudget === item.id}
+                    className={`qw-preset-btn ${effectiveBudget === item.id ? "is-active" : ""}`}
+                    onClick={() =>
+                      setActiveBudget(effectiveBudget === item.id ? "all" : item.id)
+                    }
                   >
-                    {cat.label} ({cat.count})
+                    {item.label} ({item.count})
+                  </button>
+                ))}
+                {facetCounts.cadences.map((item) => (
+                  <button
+                    key={`cadence:${item.id}`}
+                    type="button"
+                    data-condition-chip={`cadence:${item.id}`}
+                    aria-pressed={effectiveCadence === item.id}
+                    className={`qw-preset-btn ${effectiveCadence === item.id ? "is-active" : ""}`}
+                    onClick={() =>
+                      setActiveCadence(effectiveCadence === item.id ? "all" : item.id)
+                    }
+                  >
+                    {item.label} ({item.count})
+                  </button>
+                ))}
+                {facetCounts.teamSizes.map((item) => (
+                  <button
+                    key={`team:${item.id}`}
+                    type="button"
+                    data-condition-chip={`team_size:${item.id}`}
+                    aria-pressed={effectiveTeamSize === item.id}
+                    className={`qw-preset-btn ${effectiveTeamSize === item.id ? "is-active" : ""}`}
+                    onClick={() =>
+                      setActiveTeamSize(effectiveTeamSize === item.id ? "all" : item.id)
+                    }
+                  >
+                    {item.label} ({item.count})
+                  </button>
+                ))}
+                {facetCounts.timeToResults.map((item) => (
+                  <button
+                    key={`time:${item.id}`}
+                    type="button"
+                    data-condition-chip={`time_to_results:${item.id}`}
+                    aria-pressed={effectiveTimeToResults === item.id}
+                    className={`qw-preset-btn ${effectiveTimeToResults === item.id ? "is-active" : ""}`}
+                    onClick={() =>
+                      setActiveTimeToResults(
+                        effectiveTimeToResults === item.id ? "all" : item.id,
+                      )
+                    }
+                  >
+                    {item.label} ({item.count})
                   </button>
                 ))}
               </div>
@@ -630,15 +744,18 @@ export function PlaybooksView({
             <div className="qw-empty-state">
               <h2 className="qw-empty-title">No matching playbooks</h2>
               <p className="qw-empty-body">
-                No local playbooks match the current phase, category, and search filters.
+                No local playbooks match the current tag, condition, and search filters.
               </p>
               <div style={{ marginTop: 12 }}>
                 <button
                   type="button"
                   className="qw-btn-subtle"
                   onClick={() => {
-                    setActivePhase("all");
-                    setActiveCategory("all");
+                    setActiveTag("all");
+                    setActiveBudget("all");
+                    setActiveCadence("all");
+                    setActiveTeamSize("all");
+                    setActiveTimeToResults("all");
                     setQuery("");
                   }}
                 >

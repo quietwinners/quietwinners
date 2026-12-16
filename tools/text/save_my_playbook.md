@@ -8,7 +8,7 @@ Save, evolve, fork, or archive a private playbook
 
 Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.
 
-Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic tiered validation gates (secret detection, dangling [R#] citation checks, controlled lifecycle phase and category vocabularies, active completeness, and duplicate source or title checks, with relaxed inbox defaults for private drafts and first-party notes) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.
+Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic tiered validation gates (secret detection, dangling [R#] citation checks, open-set tag slugs, structured execution conditions, active completeness, and duplicate source or title checks, with relaxed inbox defaults for private drafts and first-party notes) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.
 
 Use `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.
 
@@ -38,9 +38,9 @@ Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback
 
 Display title for the private playbook (up to 160 characters). Required for `create`; optional override for `fork` or `evolve`.
 
-### tags
+### custom_tags
 
-Optional list of short tag labels (up to 20 unique tags) used to organize and filter the private playbook.
+Optional list of up to 20 personal custom tag labels used only to organize and filter your own private playbooks (never shared with the public tag catalog).
 
 ### summary
 
@@ -48,19 +48,7 @@ Concise summary of the private playbook (up to 400 characters) returned in metad
 
 ### applies_to
 
-Optional controlled applicability metadata (`site_types`, `stages`, `budget_tiers`, `markets`, `languages`, and `channels`) used for filtering.
-
-### applies_to.site_types
-
-Optional list of controlled site type identifiers (such as saas, ai_tool, or tool_utility).
-
-### applies_to.stages
-
-Optional list of project lifecycle stages (`exploring`, `pre_launch`, `launched`, `scaling`).
-
-### applies_to.budget_tiers
-
-Optional list of marketing budget tiers (`bootstrapped`, `low`, `medium`, `high`).
+Optional geographic or language applicability metadata (`markets` and `languages`) used for filtering.
 
 ### applies_to.markets
 
@@ -70,13 +58,9 @@ Optional list of two-letter ISO country codes (such as US or GB).
 
 Optional list of BCP 47 language tags (such as en or zh-Hans).
 
-### applies_to.channels
-
-Optional list of acquisition or lifecycle channel identifiers (such as `programmatic_seo`, `x`, or email_marketing).
-
 ### content
 
-Structured editorial playbook body (up to 32 KB serialized JSON) with lifecycle phase and category classification, thesis, at-a-glance facts, why it works, proof, watch-outs, first test, execution guide, and cited sources. Required for `create`; optional customization override for `fork`.
+Structured editorial playbook body (up to 32 KB serialized JSON) with catalog tags, execution conditions, thesis, at-a-glance fit, why it works, optional flow and comparison table, proof, watch-outs, optional first test, execution guide, and cited sources. Required for `create`; optional customization override for `fork`.
 
 ### content.entry_kind
 
@@ -90,17 +74,29 @@ Maturity status: `draft` (quick capture, relaxed deep fields), `active` (full va
 
 Strength of the core conclusion: `L1` (official policy or spec), `L2` (controlled study), `L3` (first-party or observed external data), `L4` (author claim or post), or `L5` (synthesis or inference).
 
-### content.primary_phase
+### content.tags
 
-Primary product lifecycle phase (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, or `retention_growth`) used for primary grouping. Required for `active` and `contested` playbooks; optional (`null` or omitted) for private `draft` captures.
+Ordered list of 1 to 3 catalog tag slugs (first is primary; 0 to 3 allowed on private drafts). Call `search_playbooks` with `mode` `catalog` first to pick live official tags rather than guessing slugs.
 
-### content.secondary_phases
+### content.conditions
 
-Optional secondary lifecycle phase (at most 1, distinct from `primary_phase`) for cross-phase filtering.
+Optional structured execution conditions (`budget`, `cadence`, `team_size`, `time_to_results`). Omit or set any field to null when it does not genuinely apply.
 
-### content.categories
+### content.conditions.budget
 
-Controlled categories (1 to 2 items for `active` and `contested` playbooks; 0 to 2 items for private `draft` captures), such as `demand_validation`, `programmatic_seo`, `pricing_paywalls`, or `ops_compliance`.
+Optional cash budget requirement: `zero_budget`, `low_budget`, or `high_budget` (or null).
+
+### content.conditions.cadence
+
+Optional execution cadence: `one_off`, `monthly`, `weekly`, or `daily` (or null).
+
+### content.conditions.team_size
+
+Optional minimum team size needed to execute well: `solo`, `small_team`, or `large_team` (or null).
+
+### content.conditions.time_to_results
+
+Optional expected horizon to meaningful results: `short_term`, `mid_term`, or `long_term` (or null).
 
 ### content.thesis
 
@@ -108,15 +104,7 @@ Candid 1 to 2 sentence editorial thesis explaining the real lever and who should
 
 ### content.at_a_glance
 
-Four ultra-short scan phrases (`cost`, `time_to_signal`, `best_for`, `skip_if`) rendered directly under the thesis; required for active tactics.
-
-### content.at_a_glance.cost
-
-Short cash and time cost phrase (for example 0 USD + 1 afternoon).
-
-### content.at_a_glance.time_to_signal
-
-Short calendar horizon to first meaningful signal (for example 2 to 4 weeks).
+Scannable fit guidance (`best_for` and `skip_if`, plus optional `cost_note` and `time_note`) rendered near the top of the card; `best_for` and `skip_if` are required for active tactics.
 
 ### content.at_a_glance.best_for
 
@@ -126,13 +114,33 @@ Short phrase naming the product or founder profile this tactic fits best.
 
 Short phrase naming the main condition where a founder should skip this tactic.
 
+### content.at_a_glance.cost_note
+
+Optional concise free-text cost nuance supplementing `conditions.budget` (for example 20 USD/mo tool + 1 afternoon).
+
+### content.at_a_glance.time_note
+
+Optional concise free-text timing nuance supplementing `conditions.time_to_results` (for example 2 to 4 weeks for first indexed pages).
+
 ### content.why_it_works
 
-1 to 3 concise editorial paragraphs explaining why the tactic works, with inline [R#] citations or [Inference] tags.
+1 to 2 concise editorial paragraphs explaining why the tactic works, with inline [R#] citations or [Inference] tags.
+
+### content.flow
+
+Optional 2 to 6 step process or funnel flow diagram (3 to 5 steps recommended) rendered only when the tactic has a clear multi-stage sequence.
+
+### content.flow[].label
+
+Short step name for this flow node (up to 80 characters).
+
+### content.flow[].sub
+
+Optional brief descriptor or metric under the flow node label (up to 120 characters).
 
 ### content.proof
 
-Optional real-world site or empirical evidence entries surfaced directly beneath `why_it_works`.
+Optional real-world site or empirical evidence entries surfaced directly beneath `why_it_works`. Leave empty when the source is community advice with no verified sites.
 
 ### content.proof[].subject
 
@@ -162,6 +170,30 @@ Optional YYYY-MM-DD date when this observation was verified.
 
 Optional Quiet Winners data sources used for verification (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).
 
+### content.comparison_table
+
+Optional 2 to 6 row by 2 to 4 column structured comparison table rendered when real benchmarks, pricing tiers, or channel tradeoffs exist.
+
+### content.comparison_table.caption
+
+Optional concise heading above the comparison table.
+
+### content.comparison_table.columns
+
+2 to 4 column header labels for the comparison table.
+
+### content.comparison_table.rows
+
+2 to 6 data rows matching the column count in `columns`.
+
+### content.comparison_table.rows[].cells
+
+Ordered cell values matching `columns` one-to-one.
+
+### content.comparison_table.rows[].bar
+
+Optional 0 to 100 numeric emphasis ratio rendered as a subtle inline comparison bar on the row.
+
 ### content.watch_outs
 
 Honest caveats, hidden prerequisites, source bias, and real-world risks read before execution; at least 1 required for active tactics.
@@ -176,7 +208,7 @@ Concise explanation of the caveat, bias, or real-world risk, with inline [R#] or
 
 ### content.first_test
 
-Smallest practical validation test block holding crisp single strings for `experiment`, `pass_signal`, and `kill_criteria`.
+Optional smallest practical validation test holding crisp single strings for `experiment`, optional `pass_signal`, and `kill_criteria`. Recommended for growth experiments; omit for compliance, legal, or architecture rules.
 
 ### content.first_test.experiment
 
@@ -430,17 +462,29 @@ Optional updated lifecycle status (`draft`, `active`, `contested`, or `supersede
 
 Optional updated evidence level (`L1` through `L5`) when stronger evidence reinforces the playbook.
 
-### patch.primary_phase
+### patch.set_tags
 
-Optional updated primary lifecycle phase (or null on private drafts).
+Optional replacement catalog tag slug list (1 to 3 items for active playbooks; 0 to 3 for private drafts; first is primary).
 
-### patch.secondary_phases
+### patch.set_conditions
 
-Optional replacement secondary lifecycle phase list (at most 1 item).
+Optional replacement structured conditions object (`budget`, `cadence`, `team_size`, `time_to_results`), or null to clear conditions.
 
-### patch.categories
+### patch.set_conditions.budget
 
-Optional replacement category list (1 to 2 items for active playbooks; 0 to 2 for private drafts).
+Replacement budget condition (`zero_budget`, `low_budget`, `high_budget`, or null).
+
+### patch.set_conditions.cadence
+
+Replacement cadence condition (`one_off`, `monthly`, `weekly`, `daily`, or null).
+
+### patch.set_conditions.team_size
+
+Replacement team size condition (`solo`, `small_team`, `large_team`, or null).
+
+### patch.set_conditions.time_to_results
+
+Replacement time-to-results horizon (`short_term`, `mid_term`, `long_term`, or null).
 
 ### patch.set_thesis
 
@@ -448,15 +492,7 @@ Optional replacement editorial thesis string, or null to clear it.
 
 ### patch.set_at_a_glance
 
-Optional replacement `at_a_glance` object (`cost`, `time_to_signal`, `best_for`, `skip_if`), or null to clear it.
-
-### patch.set_at_a_glance.cost
-
-Replacement short cash and time cost phrase.
-
-### patch.set_at_a_glance.time_to_signal
-
-Replacement short calendar horizon to first signal.
+Optional replacement `at_a_glance` object (`best_for`, `skip_if`, optional `cost_note`, optional `time_note`), or null to clear it.
 
 ### patch.set_at_a_glance.best_for
 
@@ -466,6 +502,14 @@ Replacement short phrase naming who fits best.
 
 Replacement short phrase naming who should skip.
 
+### patch.set_at_a_glance.cost_note
+
+Optional replacement free-text cost nuance, or null to clear it.
+
+### patch.set_at_a_glance.time_note
+
+Optional replacement free-text timing nuance, or null to clear it.
+
 ### patch.append_why_it_works
 
 Additional editorial paragraphs to append to `why_it_works`.
@@ -473,6 +517,18 @@ Additional editorial paragraphs to append to `why_it_works`.
 ### patch.set_why_it_works
 
 Replacement list of `why_it_works` paragraphs (cannot combine with `append_why_it_works`).
+
+### patch.set_flow
+
+Optional replacement 2 to 6 step flow diagram, or null to remove it.
+
+### patch.set_flow[].label
+
+Short step name for this flow node.
+
+### patch.set_flow[].sub
+
+Optional brief descriptor under the flow node label.
 
 ### patch.append_proof
 
@@ -538,6 +594,30 @@ Optional YYYY-MM-DD date when this observation was verified.
 
 Optional Quiet Winners data sources used for verification.
 
+### patch.set_comparison_table
+
+Optional replacement 2 to 6 row comparison table object, or null to remove it.
+
+### patch.set_comparison_table.caption
+
+Optional concise heading above the comparison table.
+
+### patch.set_comparison_table.columns
+
+2 to 4 column header labels.
+
+### patch.set_comparison_table.rows
+
+2 to 6 comparison rows matching `columns`.
+
+### patch.set_comparison_table.rows[].cells
+
+Ordered cell values matching `columns`.
+
+### patch.set_comparison_table.rows[].bar
+
+Optional 0 to 100 numeric emphasis ratio for an inline comparison bar.
+
 ### patch.append_watch_outs
 
 Additional watch-out items (`title` and `detail`) to append.
@@ -564,7 +644,7 @@ Concise explanation of the caveat, bias, or real-world risk.
 
 ### patch.set_first_test
 
-Partial or full replacement fields for `first_test` (`experiment`, `pass_signal`, `kill_criteria`).
+Partial or full replacement fields for `first_test` (`experiment`, `pass_signal`, `kill_criteria`), or null to remove `first_test`.
 
 ### patch.set_first_test.experiment
 

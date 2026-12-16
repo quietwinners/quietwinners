@@ -1,32 +1,54 @@
-// Pure, browser-safe unified playbook data model (v2 editorial structure + 6 phases x 18 categories).
+// Pure, browser-safe unified playbook data model (v3 editorial structure + open-set tags + 4 conditions).
 
-export type PlaybookPhase =
-  | "idea_validation"
-  | "product_design"
-  | "build_ship"
+export type PlaybookTagGroupId =
+  | "research"
+  | "product"
+  | "qa_infra"
   | "acquisition"
-  | "activation_revenue"
-  | "retention_growth";
+  | "conversion"
+  | "retention"
+  | "analytics"
+  | "ops";
 
-export type PlaybookCategory =
-  | "idea_discovery"
-  | "demand_validation"
-  | "positioning_mvp"
-  | "ux_copywriting"
-  | "engineering_launch"
-  | "programmatic_seo"
-  | "content_social"
-  | "creators_affiliates"
-  | "paid_acquisition"
-  | "directories_ecosystems"
-  | "geo_ai_search"
-  | "outbound_partnerships"
-  | "landing_onboarding"
-  | "pricing_paywalls"
-  | "lifecycle_retention"
-  | "product_led_virality"
-  | "analytics_experiments"
-  | "ops_compliance";
+export type PlaybookBudgetCondition = "zero_budget" | "low_budget" | "high_budget";
+export type PlaybookCadenceCondition = "one_off" | "monthly" | "weekly" | "daily";
+export type PlaybookTeamSizeCondition = "solo" | "small_team" | "large_team";
+export type PlaybookTimeToResultsCondition = "short_term" | "mid_term" | "long_term";
+
+export interface PlaybookConditions {
+  budget?: PlaybookBudgetCondition | null;
+  cadence?: PlaybookCadenceCondition | null;
+  team_size?: PlaybookTeamSizeCondition | null;
+  time_to_results?: PlaybookTimeToResultsCondition | null;
+}
+
+export interface PlaybookCatalogTag {
+  id: string;
+  group_id: PlaybookTagGroupId;
+  parent_id: string | null;
+  name: string;
+  description: string;
+  ai_note?: string | null;
+  aliases?: string[];
+  playbook_count?: number;
+  has_summary?: boolean;
+}
+
+export interface PlaybookCatalogGroup {
+  id: PlaybookTagGroupId;
+  name: string;
+  tags: PlaybookCatalogTag[];
+}
+
+export interface PlaybookTagSummaryPage {
+  tag_id: string;
+  group_id: PlaybookTagGroupId;
+  name: string;
+  description: string;
+  summary_markdown: string;
+  updated_at: string | null;
+  playbook_count: number;
+}
 
 export type PlaybookEntryKind = "tactic" | "claim_check";
 export type PlaybookKnowledgeStatus = "draft" | "active" | "contested" | "superseded";
@@ -60,10 +82,29 @@ export type PlaybookClaimVerdict =
   | "insufficient_evidence";
 
 export interface PlaybookAtAGlance {
-  cost: string;
-  time_to_signal: string;
   best_for: string;
   skip_if: string;
+  /** Optional free-text cost detail supplementing structured conditions.budget (e.g. "$20/mo tool + 1 afternoon"). */
+  cost_note?: string;
+  /** Optional free-text timing detail supplementing structured conditions.time_to_results (e.g. "2-4 weeks for first conversions"). */
+  time_note?: string;
+}
+
+export interface PlaybookFlowStep {
+  label: string;
+  sub?: string;
+}
+
+export interface PlaybookComparisonTableRow {
+  cells: string[];
+  /** Optional 0-100 visual emphasis bar rendered on the primary numeric column. */
+  bar?: number;
+}
+
+export interface PlaybookComparisonTable {
+  caption?: string;
+  columns: string[];
+  rows: PlaybookComparisonTableRow[];
 }
 
 export interface PlaybookProofItem {
@@ -83,7 +124,7 @@ export interface PlaybookWatchOut {
 
 export interface PlaybookFirstTest {
   experiment: string;
-  pass_signal: string;
+  pass_signal?: string;
   kill_criteria: string;
 }
 
@@ -175,12 +216,8 @@ export interface PlaybookHistoryItem {
 }
 
 export interface PlaybookAppliesTo {
-  site_types?: string[];
-  stages?: string[];
-  budget_tiers?: string[];
   markets?: string[];
   languages?: string[];
-  channels?: string[];
 }
 
 export type PlaybookValidationScope = "public" | "private";
@@ -189,21 +226,26 @@ export interface PlaybookContent {
   entry_kind: PlaybookEntryKind;
   knowledge_status: PlaybookKnowledgeStatus;
   evidence_level: PlaybookEvidenceLevel;
-  primary_phase: PlaybookPhase | null;
-  secondary_phases: PlaybookPhase[];
-  categories: PlaybookCategory[];
+  /** 1-3 ordered catalog tag slugs (first = primary tag); 0-3 allowed on private drafts. */
+  tags: string[];
+  /** Four structured execution conditions (each optional/nullable when genuinely not applicable). */
+  conditions?: PlaybookConditions;
   /** Candid 1-2 sentence thesis explaining the real lever and who should skip it. */
   thesis?: string;
-  /** Four ultra-short scan phrases rendered beneath the thesis. */
+  /** Scannable fit guidance (best_for + skip_if, plus optional cost_note and time_note). */
   at_a_glance?: PlaybookAtAGlance;
-  /** 1-3 concise editorial paragraphs explaining why the tactic works. */
+  /** 1-2 concise editorial paragraphs explaining why the tactic works. */
   why_it_works: string[];
-  /** Real-world site or empirical evidence surfaced directly under why_it_works. */
+  /** Optional 2-6 node process/funnel flow diagram rendered when the tactic has a clear multi-stage pipeline. */
+  flow?: PlaybookFlowStep[];
+  /** Real-world site or empirical evidence surfaced directly under why_it_works (optional when community-sourced). */
   proof: PlaybookProofItem[];
+  /** Optional 2-6 row x 2-4 col benchmark or option comparison table when genuine numeric/structured data exists. */
+  comparison_table?: PlaybookComparisonTable;
   /** Honest watch-outs, hidden prerequisites, source bias, and real-world risks read before execution. */
   watch_outs: PlaybookWatchOut[];
-  /** Smallest practical validation test, pass signal, and explicit stop-loss criteria. */
-  first_test: PlaybookFirstTest;
+  /** Optional smallest practical validation test, pass signal, and explicit stop-loss criteria (recommended for experiments; omit for compliance/architecture rules). */
+  first_test?: PlaybookFirstTest;
   /** Execution guide: optional prerequisites, ordered steps, concrete tear-out examples, and optional checks. */
   how_to: PlaybookHowTo;
   /** Grounded citations referenced inline via [R#]. */
@@ -233,18 +275,19 @@ export interface PlaybookFirstTestPatch {
 export interface PlaybookEvolutionPatch {
   knowledge_status?: PlaybookKnowledgeStatus;
   evidence_level?: PlaybookEvidenceLevel;
-  primary_phase?: PlaybookPhase | null;
-  secondary_phases?: PlaybookPhase[];
-  categories?: PlaybookCategory[];
+  set_tags?: string[];
+  set_conditions?: PlaybookConditions | null;
   set_thesis?: string | null;
   set_at_a_glance?: PlaybookAtAGlance | null;
   append_why_it_works?: string[];
   set_why_it_works?: string[];
+  set_flow?: PlaybookFlowStep[] | null;
   append_proof?: PlaybookProofItem[];
   set_proof?: PlaybookProofItem[];
+  set_comparison_table?: PlaybookComparisonTable | null;
   append_watch_outs?: PlaybookWatchOut[];
   set_watch_outs?: PlaybookWatchOut[];
-  set_first_test?: PlaybookFirstTestPatch;
+  set_first_test?: PlaybookFirstTestPatch | null;
   set_prerequisites?: string | null;
   append_steps?: PlaybookStep[];
   set_steps?: PlaybookStep[];
@@ -326,7 +369,7 @@ export interface PlaybookRelatedSummary {
   storage: "hosted" | "local";
   title: string;
   summary: string;
-  primary_phase: PlaybookPhase | null;
+  tags: string[];
   knowledge_status: PlaybookKnowledgeStatus | null;
   evidence_level: PlaybookEvidenceLevel | null;
   why: string;

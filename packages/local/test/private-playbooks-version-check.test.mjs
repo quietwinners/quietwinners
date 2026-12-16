@@ -38,15 +38,19 @@ function makeActiveContent(overrides = {}) {
     entry_kind: "tactic",
     knowledge_status: "active",
     evidence_level: "L3",
-    primary_phase: "acquisition",
-    secondary_phases: ["activation_revenue"],
-    categories: ["programmatic_seo"],
+    tags: ["free_tools", "programmatic_seo"],
+    conditions: {
+      budget: "zero_budget",
+      cadence: "one_off",
+      team_size: "solo",
+      time_to_results: "mid_term",
+    },
     thesis: `SecretBodyTokenV${n}: ship one focused calculator per high-intent query [R1].`,
     at_a_glance: {
-      cost: "1-2 days first tool, 3h each next",
-      time_to_signal: "4-8 weeks",
       best_for: "Domains with existing topical authority",
       skip_if: "Thin cloned calculators without unique UX",
+      cost_note: "1-2 days first tool, 3h each next",
+      time_note: "4-8 weeks",
     },
     why_it_works: [
       `SecretBodyTokenV${n}: ship one focused calculator per high-intent query [R1].`,
@@ -106,13 +110,10 @@ function makeDraftContent(note = "Quick draft note.", urlSuffix = null) {
     entry_kind: "tactic",
     knowledge_status: "draft",
     evidence_level: "L4",
-    primary_phase: "acquisition",
-    secondary_phases: [],
-    categories: ["content_social"],
+    tags: ["content_marketing"],
     why_it_works: [`${note} [R1]`],
     proof: [],
     watch_outs: [],
-    first_test: { experiment: "", pass_signal: "", kill_criteria: "" },
     how_to: { steps: [] },
     sources: [
       {
@@ -140,14 +141,14 @@ function makeCloudMeta(id, title, updatedAt, extra = {}) {
     private_playbook_id: id,
     storage: "hosted",
     title,
-    tags: ["seo"],
+    tags: ["programmatic_seo"],
+    custom_tags: ["seo"],
     summary: `Summary for ${title}.`,
     entry_kind: "tactic",
     knowledge_status: "active",
     evidence_level: "L3",
-    primary_phase: "acquisition",
-    secondary_phases: [],
-    categories: ["programmatic_seo"],
+    conditions: { budget: "zero_budget", cadence: "one_off", time_to_results: "mid_term" },
+    best_for: "Domains with existing topical authority",
     source_urls: [`https://cloud.example.com/${id}`],
     related_ids: [],
     first_test_kill_criteria: ["Stop if zero clicks in 30 days."],
@@ -230,9 +231,9 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
         {
           action: "create",
           title: 'Programmatic SEO: "Free" Calculators [2026]',
-          tags: ["SEO", "free-tools", "b2b:growth"],
+          custom_tags: ["SEO", "free-tools", "b2b:growth"],
           summary: 'Build fast single-purpose tools: capture "high-intent" searchers.',
-          applies_to: { stages: ["launched"], budget_tiers: ["bootstrapped"], markets: ["US"] },
+          applies_to: { markets: ["US"], languages: ["en"] },
           content: content1,
         },
         seq,
@@ -243,8 +244,8 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       assert.equal(created.base_version, 1);
       assert.equal(created.archived, false);
       assert.equal(created.location, "programmatic-seo-free-calculators-2026.yaml");
-      assert.equal(created.primary_phase, "acquisition");
-      assert.deepEqual(created.categories, ["programmatic_seo"]);
+      assert.deepEqual(created.tags, ["free_tools", "programmatic_seo"]);
+      assert.deepEqual(created.custom_tags, ["SEO", "free-tools", "b2b:growth"]);
       assert.equal(created.rolled_back_from_version, null);
       assert.ok(created.quality_report);
 
@@ -282,13 +283,13 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       );
 
       // 2. List returns metadata only (no content or body_markdown) and filters strictly on metadata.
-      const listed = await callChecked(rt.dispatch, "get_my_playbooks", { phase: "acquisition", category: "programmatic_seo" }, seq);
+      const listed = await callChecked(rt.dispatch, "get_my_playbooks", { tags: ["programmatic_seo"], budget: "zero_budget" }, seq);
       assert.equal(listed.storage, "local");
       assert.equal(listed.playbook, null);
       assert.equal(listed.playbooks.length, 1);
       assert.equal(listed.playbooks[0].private_playbook_id, pbId);
       assert.equal(listed.playbooks[0].title, 'Programmatic SEO: "Free" Calculators [2026]');
-      assert.deepEqual(listed.playbooks[0].tags, ["SEO", "free-tools", "b2b:growth"]);
+      assert.deepEqual(listed.playbooks[0].custom_tags, ["SEO", "free-tools", "b2b:growth"]);
       assert.equal("body_markdown" in listed.playbooks[0], false);
       assert.equal("content" in listed.playbooks[0], false);
 
@@ -304,7 +305,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       const tagFiltered = await callChecked(
         rt.dispatch,
         "get_my_playbooks",
-        { tags: ["seo", "B2B:GROWTH"] },
+        { custom_tags: ["seo", "B2B:GROWTH"] },
         seq,
       );
       assert.equal(tagFiltered.playbooks.length, 1);
@@ -312,7 +313,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       const searchPrivate = await callChecked(
         rt.dispatch,
         "search_playbooks",
-        { query: "calculators", phase: "acquisition", include_private: true },
+        { query: "calculators", tag: "programmatic_seo", include_private: true },
         seq,
       );
       assert.equal(searchPrivate.private_playbooks.length, 1);
@@ -647,7 +648,7 @@ ${longLooseTail}
       const exportedMd = await rt.ports.privatePlaybooks.exportLocalPlaybook(pbId, "md");
       assert.ok(exportedMd && exportedMd.fileName.endsWith(".md") && exportedMd.content.includes("---\n"));
       const exportedYaml = await rt.ports.privatePlaybooks.exportLocalPlaybook(pbId, "yaml");
-      assert.ok(exportedYaml && exportedYaml.fileName.endsWith(".yaml") && exportedYaml.content.includes("primary_phase:"));
+      assert.ok(exportedYaml && exportedYaml.fileName.endsWith(".yaml") && exportedYaml.content.includes("free_tools"));
     } finally {
       rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
@@ -682,8 +683,8 @@ describe("Hybrid mode private playbooks merging, fork, audit, and strict ID-pref
         "01950000-0000-7000-8000-000000000002",
         {
           ...makeCloudMeta("01950000-0000-7000-8000-000000000002", "Cloud Referral Playbook B", "2026-12-12T10:03:00.000Z", {
-            tags: ["referral"],
-            primary_phase: "retention_growth",
+            tags: ["referrals"],
+            custom_tags: ["referral"],
           }),
           content: makeActiveContent(),
           body_markdown: "CONFIDENTIAL_CLOUD_BODY_B",
@@ -962,6 +963,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
             id: rpc.id,
             result: {
               structuredContent: {
+                mode: "list",
                 as_of_month: "2026-11",
                 source: "hosted",
                 playbooks: [
@@ -972,15 +974,18 @@ CONFIDENTIAL_LOCAL_BODY_TWO
                     entry_kind: "tactic",
                     knowledge_status: "active",
                     evidence_level: "L3",
-                    primary_phase: "acquisition",
-                    secondary_phases: [],
-                    categories: ["programmatic_seo"],
+                    tags: ["programmatic_seo"],
+                    conditions: { budget: "zero_budget", cadence: "one_off", time_to_results: "mid_term" },
+                    best_for: "Utilities with long-tail demand",
+                    skip_if: "Zero search demand",
+                    rising_sites_count: 2,
+                    updated_at: "2026-11-01T00:00:00.000Z",
                     is_sample: false,
                     requires_membership: false,
                   },
                 ],
                 ...(remotePrivate ? { private_playbooks: remotePrivate } : {}),
-                versions: { registry: "1.7.0", interface: "1.7.0" },
+                versions: { registry: "2.7.0", interface: "2.7.0" },
               },
             },
           }),
@@ -1295,7 +1300,7 @@ describe("Non-blocking contract version update notice", () => {
               structuredContent: {
                 balance_credits: 100,
                 tier: "pro",
-                versions: { interface: "2.6.0", registry: "2.6.0" },
+                versions: { interface: "2.7.0", registry: "2.7.0" },
               },
             },
           }),
@@ -1303,7 +1308,7 @@ describe("Non-blocking contract version update notice", () => {
             status: 200,
             headers: {
               "content-type": "application/json",
-              "x-quietwinners-contract-version": "2.7.0",
+              "x-quietwinners-contract-version": "2.8.0",
             },
           },
         );
@@ -1315,8 +1320,8 @@ describe("Non-blocking contract version update notice", () => {
       assert.equal(callCount, 2);
       assert.equal(noticesNewer.length, 1);
       assert.equal(noticesNewer[0].localVersion, MCP_CONTRACT.interfaceVersion);
-      assert.equal(noticesNewer[0].latestVersion, "2.7.0");
-      assert.match(noticesNewer[0].message, /2\.7\.0/);
+      assert.equal(noticesNewer[0].latestVersion, "2.8.0");
+      assert.match(noticesNewer[0].message, /2\.8\.0/);
     } finally {
       rtNewer.close();
     }
@@ -1589,6 +1594,7 @@ Local body.
             id: rpc.id,
             result: {
               structuredContent: {
+                mode: "list",
                 as_of_month: "2026-11",
                 source: "hosted",
                 playbooks: [
@@ -1599,9 +1605,12 @@ Local body.
                     entry_kind: "tactic",
                     knowledge_status: "active",
                     evidence_level: "L3",
-                    primary_phase: "acquisition",
-                    secondary_phases: [],
-                    categories: ["programmatic_seo"],
+                    tags: ["programmatic_seo"],
+                    conditions: { budget: "zero_budget" },
+                    best_for: "Utility sites",
+                    skip_if: "Zero search demand",
+                    rising_sites_count: 1,
+                    updated_at: "2026-11-01T00:00:00.000Z",
                     is_sample: false,
                     requires_membership: false,
                   },
@@ -1616,7 +1625,7 @@ Local body.
                     args: { playbook_id: "pb_public_seo" },
                   },
                 ],
-                versions: { registry: "1.7.0", interface: "1.7.0" },
+                versions: { registry: "2.7.0", interface: "2.7.0" },
               },
             },
           }),
@@ -1915,6 +1924,7 @@ Local SEO body.
               id: rpc.id,
               result: {
                 structuredContent: {
+                  mode: "list",
                   as_of_month: "2026-11",
                   source: "hosted",
                   playbooks: [
@@ -1925,9 +1935,12 @@ Local SEO body.
                       entry_kind: "tactic",
                       knowledge_status: "active",
                       evidence_level: "L3",
-                      primary_phase: "acquisition",
-                      secondary_phases: [],
-                      categories: ["programmatic_seo"],
+                      tags: ["programmatic_seo"],
+                      conditions: { budget: "zero_budget" },
+                      best_for: "Utility sites",
+                      skip_if: "Zero search demand",
+                      rising_sites_count: 1,
+                      updated_at: "2026-11-01T00:00:00.000Z",
                       is_sample: false,
                       requires_membership: false,
                     },
@@ -2324,7 +2337,7 @@ Folded body text.
           action: "create",
           title: "Structured Obsidian Card",
           summary: "Initial structured summary.",
-          tags: ["obsidian"],
+          custom_tags: ["obsidian"],
           content: makeDraftContent("Structured obsidian draft note."),
         },
         seq,
@@ -2447,9 +2460,8 @@ content:
   entry_kind: tactic
   knowledge_status: testing
   evidence_level: L4
-  primary_phase: acquisition
-  categories:
-    - unknown_custom_category
+  tags:
+    - invalid tag!
   why_it_works:
     - Works well [R1]
   how_to:
@@ -2681,8 +2693,7 @@ content:
         "# column-0 comment inside content",
         "  knowledge_status: draft",
         "  evidence_level: L4",
-        "  primary_phase: acquisition",
-        "  categories:",
+        "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
         "    - Works cleanly [R1]",
@@ -2717,12 +2728,14 @@ content:
       [
         "title: Extra Coercion Check",
         "applies_to:",
-        "  stages: [made_up_stage]",
+        "  markets: [12345]",
         "content:",
         "  entry_kind: tactic",
         "  knowledge_status: active",
         "  evidence_level: L4",
-        "  categories: [programmatic_seo, content_social, paid_acquisition]",
+        "  tags: [seo, free_tools, content_marketing, pricing]",
+        "  conditions:",
+        "    budget: invalid_budget",
         "  related: [pb_plain_string]",
         "  notes: 12345",
       ].join("\n") + "\n",
@@ -2780,14 +2793,14 @@ content:
       const mdDisk = readFileSync(leadingBlankMdPath, "utf8");
       assert.equal((mdDisk.match(/^---$/gm) ?? []).length, 2, "Must have exactly one frontmatter delimiter pair");
 
-      // Audit catches omitted primary_phase on active, >2 categories, string related[], numeric notes, and unknown applies_to.stages.
+      // Audit catches >3 tags, invalid condition enum, string related[], numeric notes, and invalid applies_to.markets.
       const audited = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       const extraIssues = audited.audit.issues.filter((i) => i.playbook_id === "local_pb_extra-coercion");
-      assert.ok(extraIssues.some((i) => i.path === "content.primary_phase"));
-      assert.ok(extraIssues.some((i) => i.path.startsWith("content.categories")));
+      assert.ok(extraIssues.some((i) => i.path.startsWith("content.tags")));
+      assert.ok(extraIssues.some((i) => i.path === "content.conditions.budget"));
       assert.ok(extraIssues.some((i) => i.path.startsWith("content.related")));
       assert.ok(extraIssues.some((i) => i.path === "content.notes"));
-      assert.ok(extraIssues.some((i) => i.path.startsWith("applies_to.stages")));
+      assert.ok(extraIssues.some((i) => i.path.startsWith("applies_to.markets")));
     } finally {
       rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
@@ -2813,18 +2826,12 @@ content:
       "  entry_kind: tactic",
       "  knowledge_status: draft",
       "  evidence_level: L4",
-      "  primary_phase: acquisition",
-      "  secondary_phases: []",
-      "  categories:",
+      "  tags:",
       "    - programmatic_seo",
       "  why_it_works:",
       "    - Works cleanly with BOM prefix [R1].",
       "  proof: []",
       "  watch_outs: []",
-      "  first_test:",
-      '    experiment: ""',
-      '    pass_signal: ""',
-      '    kill_criteria: ""',
       "  how_to:",
       "    steps: []",
       "  sources:",
@@ -2846,21 +2853,21 @@ content:
     ].join("\n");
     writeFileSync(
       bomMdPath,
-      `\uFEFF---\n${bomFrontmatter}\n---\n\n# BOM Structured Card\n\nClean BOM summary.\n\n> **Phase:** acquisition | **Categories:** programmatic_seo | **Status:** draft | **Evidence:** L4\n\n## Why it works\n\nWorks cleanly with BOM prefix [R1].\n`,
+      `\uFEFF---\n${bomFrontmatter}\n---\n\n# BOM Structured Card\n\nClean BOM summary.\n\n> **Tags:** programmatic_seo | **Status:** draft | **Evidence:** L4\n\n## Why it works\n\nWorks cleanly with BOM prefix [R1].\n`,
       "utf8",
     );
 
     const flowYamlPath = join(playbooksDir, "flow-root.yaml");
     writeFileSync(
       flowYamlPath,
-      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", primary_phase: "acquisition", categories: ["programmatic_seo"], why_it_works: ["Flow works [R1]"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", publisher: "Blog", url: "https://example.com/flow", evidence_level: "L4", origin: "author_claim", published_at: "2026-12-01", verified_at: "2026-12-13" }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
+      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", custom_tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", tags: ["programmatic_seo"], why_it_works: ["Flow works [R1]"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", publisher: "Blog", url: "https://example.com/flow", evidence_level: "L4", origin: "author_claim", published_at: "2026-12-01", verified_at: "2026-12-13" }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
       "utf8",
     );
 
     const trailingJsonPath = join(playbooksDir, "trailing-json.yaml");
     writeFileSync(
       trailingJsonPath,
-      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "draft",\n    "evidence_level": "L4",\n    "primary_phase": "acquisition",\n    "categories": ["programmatic_seo",],\n    "why_it_works": ["Trailing comma works [R1]",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "publisher": "Blog",\n      "url": "https://example.com/json",\n      "evidence_level": "L4",\n      "origin": "author_claim",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
+      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "custom_tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "draft",\n    "evidence_level": "L4",\n    "tags": ["programmatic_seo",],\n    "why_it_works": ["Trailing comma works [R1]",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "publisher": "Blog",\n      "url": "https://example.com/json",\n      "evidence_level": "L4",\n      "origin": "author_claim",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
       "utf8",
     );
 
@@ -2878,8 +2885,7 @@ content:
         "    entry_kind: tactic",
         "    knowledge_status: draft",
         "    evidence_level: L4",
-        "    primary_phase: acquisition",
-        "    categories:",
+        "    tags:",
         "      - programmatic_seo",
         "    why_it_works:",
         "      - Indented root works [R1]",
@@ -3040,7 +3046,7 @@ content:
           action: "create",
           title: "PDF Excerpt Playbook",
           summary: "Contains Unicode line separators.",
-          tags: ["pdf"],
+          custom_tags: ["pdf"],
           content: {
             ...makeDraftContent("Mechanism line\u2028with line separator [R1]."),
             how_to: {
@@ -3112,8 +3118,7 @@ content:
         "  entry_kind: tactic",
         "  knowledge_status: draft",
         "  evidence_level: L4",
-        "  primary_phase: acquisition",
-        "  categories:",
+        "  tags:",
         "    - programmatic_seo",
         ...(overrides.whyItWorks ?? ["  why_it_works:", "    - Valid point [R1]"]),
         ...(overrides.howTo ?? []),
@@ -3151,7 +3156,7 @@ content:
       makeBaseStructuredYaml({
         id: "local_pb_bad-tags",
         extraTop: [
-          "tags:",
+          "custom_tags:",
           ...Array.from({ length: 21 }, (_, idx) => `  - tag-${idx + 1}`),
           `  - ${"t".repeat(70)}`,
           "  - TAG-1",
@@ -3180,8 +3185,8 @@ content:
         ],
         atAGlance: [
           "  at_a_glance:",
-          "    cost: 1 day",
-          "    time_to_signal: 2 weeks",
+          "    cost_note: 1 day",
+          "    time_note: 2 weeks",
           "    best_for: SaaS",
           "    skip_if: None",
           "    extra_caveat: keep me",
@@ -3242,8 +3247,8 @@ content:
       const issuesFor = (id) => audited.audit.issues.filter((i) => i.playbook_id === id);
 
       assert.ok(issuesFor("local_pb_long-summary").some((i) => i.path === "summary" && i.code === "INVALID_VALUE"));
-      assert.ok(issuesFor("local_pb_bad-tags").some((i) => i.path === "tags" && i.code === "INVALID_VALUE"));
-      assert.ok(issuesFor("local_pb_bad-tags").some((i) => i.path.startsWith("tags[") && i.code === "INVALID_VALUE"));
+      assert.ok(issuesFor("local_pb_bad-tags").some((i) => i.path === "custom_tags" && i.code === "INVALID_VALUE"));
+      assert.ok(issuesFor("local_pb_bad-tags").some((i) => i.path.startsWith("custom_tags[") && i.code === "INVALID_VALUE"));
 
       const nestedIssues = issuesFor("local_pb_nested-custom");
       assert.ok(nestedIssues.some((i) => i.path === "applies_to.custom_scope" && i.code === "UNKNOWN_FIELD"));
@@ -3333,7 +3338,7 @@ content:
           action: "create",
           title: "Obsidian Workflow Card",
           summary: "Original summary line.",
-          tags: ["obsidian"],
+          custom_tags: ["obsidian"],
           content: makeDraftContent("Initial mechanism insight [R1]."),
         },
         seq,
@@ -3627,8 +3632,7 @@ content:
         "  entry_kind: tactic",
         "  knowledge_status: draft",
         "  evidence_level: L4",
-        "  primary_phase: acquisition",
-        "  categories:",
+        "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
         "    - Works with ellipsis in notes [R1]",
@@ -3679,9 +3683,8 @@ content:
       "  entry_kind: tactic",
       "  knowledge_status: draft",
       "  evidence_level: L4",
-      "  primary_phase: retention_growth",
-      "  categories:",
-      "    - product_led_virality",
+      "  tags:",
+      "    - referrals",
       "  why_it_works:",
       "    - Lowers CAC through referral loop [R1]",
       "  sources:",
@@ -3732,8 +3735,7 @@ content:
         "  entry_kind: tactic",
         "  knowledge_status: superseded",
         "  evidence_level: L4",
-        "  primary_phase: acquisition",
-        "  categories:",
+        "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
         "    - Works [R1]",
@@ -3966,8 +3968,7 @@ content:
         "  entry_kind: tactic",
         "  knowledge_status: draft",
         "  evidence_level: L4",
-        "  primary_phase: acquisition",
-        "  categories:",
+        "  tags:",
         "    - programmatic_seo",
         "  why_it_works: Single concise mechanism statement [R1]",
         "  sources:",
@@ -3996,15 +3997,14 @@ content:
         "private_playbook_id: local_pb_numeric-tags",
         "title: Numeric Tag Card",
         "summary: Year tag in array",
-        "tags: [2024, seo]",
+        "custom_tags: [2024, seo]",
         "base_version: 1",
         "archived: false",
         "content:",
         "  entry_kind: tactic",
         "  knowledge_status: draft",
         "  evidence_level: L4",
-        "  primary_phase: acquisition",
-        "  categories:",
+        "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
         "    - Works in 2024 [R1]",
@@ -4074,7 +4074,7 @@ content:
         },
         seq,
       );
-      assert.deepEqual(evolvedNumTags.tags, ["2024", "seo"]);
+      assert.deepEqual(evolvedNumTags.custom_tags, ["2024", "seo"]);
 
       // 3. Emoji title/summary/tag/excerpt measured by Unicode code points must create, audit, and evolve losslessly,
       // and loose .md with emoji body + non-string tag objects must neither split surrogate pairs nor stringify "[object Object]".
@@ -4089,7 +4089,7 @@ content:
           action: "create",
           title: emojiTitle,
           summary: "\u{1F680}".repeat(390),
-          tags: ["\u{1F680}".repeat(60)],
+          custom_tags: ["\u{1F680}".repeat(60)],
           content: emojiDraft,
         },
         seq,
@@ -4143,7 +4143,8 @@ content:
         { private_playbook_id: "local_pb_loose-emoji-tags" },
         seq,
       );
-      assert.deepEqual(looseEmojiDetail.playbook.tags, ["2025", "growth"]);
+      assert.deepEqual(looseEmojiDetail.playbook.custom_tags, ["2025", "growth"]);
+      assert.deepEqual(looseEmojiDetail.playbook.tags, ["growth"]);
       const looseExcerpt = looseEmojiDetail.playbook.content.sources[0].excerpt ?? "";
       assert.equal(
         /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(looseExcerpt),
@@ -4160,7 +4161,7 @@ content:
           action: "create",
           title: "Persistent Hash Guard",
           summary: "Initial canonical summary.",
-          tags: ["hash"],
+          custom_tags: ["hash"],
           content: makeDraftContent("Core point [R1]."),
         },
         seq,
@@ -4280,7 +4281,7 @@ content:
     const seq = { n: 0 };
 
     try {
-      // 1. Tier 1: minimal private draft without primary_phase, categories, sources, or history succeeds.
+      // 1. Tier 1: minimal private draft without tags, sources, or history succeeds.
       const createdDraft = await callChecked(
         rt.dispatch,
         "save_my_playbook",
@@ -4297,8 +4298,7 @@ content:
         seq,
       );
       assert.equal(createdDraft.created, true);
-      assert.equal(createdDraft.primary_phase, null);
-      assert.deepEqual(createdDraft.categories, []);
+      assert.deepEqual(createdDraft.tags, []);
       assert.equal(createdDraft.knowledge_status, "draft");
 
       const loadedDraft = await callChecked(
@@ -4307,8 +4307,7 @@ content:
         { private_playbook_id: createdDraft.private_playbook_id },
         seq,
       );
-      assert.equal(loadedDraft.playbook.content.primary_phase, null);
-      assert.deepEqual(loadedDraft.playbook.content.categories, []);
+      assert.deepEqual(loadedDraft.playbook.content.tags, []);
       assert.deepEqual(loadedDraft.playbook.content.sources, []);
       assert.equal(loadedDraft.playbook.content.history.length, 1);
       assert.equal(loadedDraft.playbook.content.history[0].action, "NEW");
@@ -4317,7 +4316,7 @@ content:
       assert.equal(draftAudit.audit.ok, true);
       assert.equal(draftAudit.audit.draft_count, 1);
 
-      // 2. Tier 2: evolve private draft to active in new build_ship / ops_compliance taxonomy with minimal first-party source.
+      // 2. Tier 2: evolve private draft to active with catalog tags & conditions and minimal first-party source.
       const promotedActive = await callChecked(
         rt.dispatch,
         "save_my_playbook",
@@ -4329,15 +4328,20 @@ content:
           change_reason: "Graduate launch moderation guardrail to active",
           patch: {
             knowledge_status: "active",
-            primary_phase: "build_ship",
-            categories: ["ops_compliance"],
+            set_tags: ["content_moderation", "payment_risk"],
+            set_conditions: {
+              budget: "zero_budget",
+              cadence: "one_off",
+              team_size: "solo",
+              time_to_results: "short_term",
+            },
             set_thesis:
               "Moderate both inputs and outputs before turning on card billing so abusive generations cannot trigger processor termination [R1].",
             set_at_a_glance: {
-              cost: "Half-day middleware + tiny API spend",
-              time_to_signal: "Immediate",
               best_for: "Generative or UGC apps taking card payments",
               skip_if: "Static content sites without user inputs",
+              cost_note: "Half-day middleware + tiny API spend",
+              time_note: "Immediate",
             },
             append_why_it_works: [
               "Moderate both inputs and outputs so abusive generations cannot trigger card-network fines [R1].",
@@ -4376,8 +4380,7 @@ content:
       );
       assert.equal(promotedActive.base_version, 2);
       assert.equal(promotedActive.knowledge_status, "active");
-      assert.equal(promotedActive.primary_phase, "build_ship");
-      assert.deepEqual(promotedActive.categories, ["ops_compliance"]);
+      assert.deepEqual(promotedActive.tags, ["content_moderation", "payment_risk"]);
 
       const loadedActive = await callChecked(
         rt.dispatch,
@@ -4392,17 +4395,17 @@ content:
       assert.equal(src.verified_at, "2026-12-13");
       assert.equal(src.origin, "first_party_internal");
 
-      // Phase + new category filter finds the promoted card.
+      // Tag + condition filter finds the promoted card.
       const filtered = await callChecked(
         rt.dispatch,
         "get_my_playbooks",
-        { phase: "build_ship", category: "ops_compliance" },
+        { tags: ["content_moderation"], budget: "zero_budget" },
         seq,
       );
       assert.equal(filtered.playbooks.length, 1);
       assert.equal(filtered.playbooks[0].private_playbook_id, createdDraft.private_playbook_id);
 
-      // 3. Tier 2 still rejects creating an active private playbook without primary_phase or categories.
+      // 3. Tier 2 still rejects creating an active private playbook without catalog tags.
       await callExpectError(
         rt.dispatch,
         "save_my_playbook",
@@ -4413,20 +4416,15 @@ content:
             entry_kind: "tactic",
             knowledge_status: "active",
             evidence_level: "L4",
-            thesis: "Some tactic without phase or categories.",
+            thesis: "Some tactic without tags.",
             at_a_glance: {
-              cost: "1 day",
-              time_to_signal: "1 week",
               best_for: "SaaS",
               skip_if: "None",
+              cost_note: "1 day",
+              time_note: "1 week",
             },
-            why_it_works: ["Some tactic without phase or categories."],
+            why_it_works: ["Some tactic without tags."],
             watch_outs: [{ title: "Unverified", detail: "Unverified caveat." }],
-            first_test: {
-              experiment: "Run test",
-              pass_signal: "Pass",
-              kill_criteria: "Stop",
-            },
             how_to: {
               steps: [{ title: "Step", detail: "Do step." }],
             },

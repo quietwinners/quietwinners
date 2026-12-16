@@ -1,4 +1,4 @@
-// Deterministic full-library playbook audit and field-projection helpers.
+// Deterministic full-library playbook audit and field-projection helpers (v3).
 import type {
   PlaybookAppliesTo,
   PlaybookAuditIssue,
@@ -12,7 +12,7 @@ export interface AuditablePlaybookRecord {
   id: string;
   title: string;
   summary: string;
-  tags?: readonly string[];
+  customTags?: readonly string[];
   archived: boolean;
   updatedAt: string;
   appliesTo?: PlaybookAppliesTo;
@@ -82,7 +82,7 @@ export function auditPlaybooks(
     const check = validatePlaybookContent(record.content, {
       title: record.title,
       summary: record.summary,
-      tags: record.tags,
+      custom_tags: record.customTags,
       applies_to: record.appliesTo,
       scope: options.scope ?? "private",
       todayIso: options.nowIso,
@@ -140,17 +140,18 @@ export function projectPlaybookContentFields(
     entry_kind: content.entry_kind,
     knowledge_status: content.knowledge_status,
     evidence_level: content.evidence_level,
-    primary_phase: content.primary_phase ?? null,
-    secondary_phases: content.secondary_phases,
-    categories: content.categories,
+    tags: content.tags,
+    ...(content.conditions ? { conditions: content.conditions } : {}),
     ...(allow.has("thesis") && content.thesis ? { thesis: content.thesis } : {}),
     ...(allow.has("at_a_glance") && content.at_a_glance ? { at_a_glance: content.at_a_glance } : {}),
     why_it_works: allow.has("why_it_works") ? content.why_it_works : [],
+    ...(allow.has("flow") && content.flow?.length ? { flow: content.flow } : {}),
     proof: allow.has("proof") ? content.proof : [],
+    ...(allow.has("comparison_table") && content.comparison_table
+      ? { comparison_table: content.comparison_table }
+      : {}),
     watch_outs: allow.has("watch_outs") ? content.watch_outs : [],
-    first_test: allow.has("first_test")
-      ? content.first_test
-      : { experiment: "", pass_signal: "", kill_criteria: "" },
+    ...(allow.has("first_test") && content.first_test ? { first_test: content.first_test } : {}),
     how_to: allow.has("how_to") ? content.how_to : { steps: [] },
     sources: allow.has("sources") ? content.sources : [],
     ...(allow.has("my_runs") && content.my_runs?.length ? { my_runs: content.my_runs } : {}),

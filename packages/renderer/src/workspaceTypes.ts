@@ -4,12 +4,12 @@
 import type {
   PlaybookAppliesTo,
   PlaybookAtAGlance,
-  PlaybookCategory,
+  PlaybookConditions,
   PlaybookContent,
   PlaybookEntryKind,
   PlaybookEvidenceLevel,
   PlaybookKnowledgeStatus,
-  PlaybookPhase,
+  PlaybookTagGroupId,
 } from "@quietwinners/core/browser";
 import type { ReactNode } from "react";
 
@@ -189,6 +189,7 @@ export interface PlaybookStatsData {
 export interface PlaybookTagData {
   key: string;
   label: string;
+  groupId?: PlaybookTagGroupId | null;
 }
 
 export interface PlaybookSummaryData {
@@ -200,13 +201,13 @@ export interface PlaybookSummaryData {
   source?: "official" | "local";
   href?: string | null;
   tags?: readonly PlaybookTagData[];
+  customTags?: readonly string[];
+  conditions?: PlaybookConditions | null;
+  risingSitesCount?: number | null;
   latestStats?: PlaybookStatsData | null;
   entryKind?: PlaybookEntryKind | null;
   knowledgeStatus?: PlaybookKnowledgeStatus | null;
   evidenceLevel?: PlaybookEvidenceLevel | null;
-  primaryPhase?: PlaybookPhase | null;
-  secondaryPhases?: readonly PlaybookPhase[];
-  categories?: readonly PlaybookCategory[];
   isSample?: boolean;
   stepsCount?: number | null;
   checksCount?: number | null;
@@ -240,9 +241,9 @@ export interface PlaybookExampleData {
 }
 
 export interface PlaybookDetailData {
-  /** Unified structured playbook content (v2). */
+  /** Unified structured playbook content (v3). */
   content?: PlaybookContent | null;
-  /** Optional applicability metadata (site types, stages, budget tiers, channels). */
+  /** Optional regional applicability metadata (markets, languages). */
   appliesTo?: PlaybookAppliesTo | null;
   /** Optional derived Markdown body. */
   bodyMarkdown?: string | null;
