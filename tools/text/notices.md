@@ -59,3 +59,7 @@ Only the unlinked monitoring items were stopped; the watched site slot remains a
 ## DOMAIN_REDIRECTS
 
 This domain redirects to another domain (see `redirect_target`); empty traffic history here usually means traffic is recorded under the destination domain instead.
+
+## TASK_NOT_STARTED
+
+Nothing is working on this task right now and it has been waiting for a while, so polling in this turn is unlikely to help. Stop polling and tell the user. The task is kept: do not repeat the original call or confirm the plan again; call `get_task_result` once more when the user asks to continue.

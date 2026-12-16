@@ -33,7 +33,7 @@ Read every file above before researching. They define required sources, `value` 
 - `query_data_source`: query on-demand paid sources once inputs are researched (or run `suggested_queries` from `record_findings`), or retry a failed or mismatched automatic source that supports `override_params` using the exact `url` or advertiser `name`. Batch multiple `items` per call; treat non-overrideable failed automatic sources honestly as gaps.
 - `record_findings`: record verbatim evidence and findings for this assignment (`plan_id`, `assignment_id`).
 - `get_site_research`: read automatic data and prerequisite findings (`detail` `findings`, filtered by `units` or `views`; paginate with `cursor` until `next_cursor` is `null`).
-- `get_task_result`: retrieve `pending` calls after waiting at least `retry_after_seconds`.
+- `get_task_result`: retrieve `pending` calls after waiting at least `retry_after_seconds`. On a `TASK_NOT_STARTED` notice, stop and report it to the main agent.
 - Web search and page reading: inspect public pages, reviews, and community threads and collect verbatim quotes. Host fetch tools often cannot open Reddit, X, web archives, or paywalled business databases, so do not keep retrying them: quote Reddit and X posts from `social.mentions` items (each carries the post `url` and `text`), read first-archive dates from `timeline_data.first_seen`, and use the company's own announcements or press coverage instead of paywalled databases.
 
 ## Tools you must not use

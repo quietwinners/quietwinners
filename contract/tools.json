@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.4.0",
-  "registry_version": "2.4.0",
+  "interface_version": "2.5.0",
+  "registry_version": "2.5.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -319,7 +319,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -820,7 +821,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -1089,7 +1091,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -1538,7 +1541,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -1768,7 +1772,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -2545,7 +2550,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -2821,7 +2827,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -3502,7 +3509,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -4172,7 +4180,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -4708,7 +4717,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -5682,7 +5692,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -6292,7 +6303,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -6863,7 +6875,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -7023,7 +7036,7 @@
       "definition": {
         "name": "get_task_result",
         "title": "Fetch a background task result",
-        "description": "Fetch the status or finished output of a slow Quiet Winners tool call using its `task_id`. Read-only and spends no credits.\n\nUse this tool when a slow tool (`lookup_site_traffic`, `query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, `save_teardown_report`, or `run_operator_xray`) returns `status` `pending` with a `task_id`, or when `confirm_teardown_plan` returns `status` `collecting` with a `task_id`, and your client does not handle MCP tasks natively. Do not confuse `task_id` with `plan_id` or `assignment_id`; a finished task stays readable for a while before expiring (an expired `task_id` returns `TASK_NOT_FOUND`).\n\nReturns `status` `pending` (with `retry_after_seconds`, optional `eta_seconds`, and `progress`), `done` (with `tool` and `result`), or `failed` (with `tool` and `error`). Wait at least `retry_after_seconds` before checking again; never poll continuously. While waiting on `confirm_teardown_plan` data collection, inspect the target site's homepage and pricing page first.",
+        "description": "Fetch the status or finished output of a slow Quiet Winners tool call using its `task_id`. Read-only and spends no credits.\n\nUse this tool when a slow tool (`lookup_site_traffic`, `query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, `save_teardown_report`, or `run_operator_xray`) returns `status` `pending` with a `task_id`, or when `confirm_teardown_plan` returns `status` `collecting` with a `task_id`, and your client does not handle MCP tasks natively. Do not confuse `task_id` with `plan_id` or `assignment_id`; a finished task stays readable for a while before expiring (an expired `task_id` returns `TASK_NOT_FOUND`).\n\nReturns `status` `pending` (with `retry_after_seconds`, optional `eta_seconds`, and `progress`), `done` (with `tool` and `result`), or `failed` (with `tool` and `error`). Wait at least `retry_after_seconds` before checking again; never poll continuously. If a `pending` result carries the `TASK_NOT_STARTED` notice, stop polling and tell the user. While waiting on `confirm_teardown_plan` data collection, inspect the target site's homepage and pricing page first.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -7100,7 +7113,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -7581,7 +7595,9 @@
           "RATE_LIMITED",
           "INTERNAL_ERROR"
         ],
-        "notices": [],
+        "notices": [
+          "TASK_NOT_STARTED"
+        ],
         "hints": [
           "CHECK_TASK",
           "DISPATCH_ASSIGNMENTS",
@@ -8205,7 +8221,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -9012,7 +9029,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -10479,7 +10497,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -12631,7 +12650,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -13351,7 +13371,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -13841,7 +13862,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -14264,7 +14286,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -15111,7 +15134,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -15656,7 +15680,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -16044,7 +16069,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -16355,7 +16381,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -17045,7 +17072,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -17332,7 +17360,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -17579,7 +17608,8 @@
                       "SOFT_LIMIT_EXCEEDED",
                       "NUMBER_MISMATCH",
                       "PARTIAL_ITEMS_STOPPED",
-                      "DOMAIN_REDIRECTS"
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
                     ]
                   },
                   "message": {
@@ -19068,6 +19098,10 @@
     {
       "code": "DOMAIN_REDIRECTS",
       "message": "This domain redirects to another domain (see `redirect_target`); empty traffic history here usually means traffic is recorded under the destination domain instead."
+    },
+    {
+      "code": "TASK_NOT_STARTED",
+      "message": "Nothing is working on this task right now and it has been waiting for a while, so polling in this turn is unlikely to help. Stop polling and tell the user. The task is kept: do not repeat the original call or confirm the plan again; call `get_task_result` once more when the user asks to continue."
     }
   ],
   "hints": [

@@ -407,7 +407,8 @@
     "SOFT_LIMIT_EXCEEDED": {},
     "NUMBER_MISMATCH": {},
     "PARTIAL_ITEMS_STOPPED": {},
-    "DOMAIN_REDIRECTS": {}
+    "DOMAIN_REDIRECTS": {},
+    "TASK_NOT_STARTED": {}
   },
   "hints": {
     "TEARDOWN_THIS_SITE": { "tool": "plan_teardown" },
