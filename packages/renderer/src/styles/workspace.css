@@ -1715,16 +1715,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.qw-ui .qw-pb-disclaimer {
-  margin: 0;
-  padding: 10px 12px;
-  border-left: 2px solid var(--qw-border-strong, #d4d4d8);
-  background: var(--qw-muted, #fafafa);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--qw-ink-muted, #6e6e77);
-}
-
 /* Playbook detail view (single-column editorial layout for side-peek drawers and standalone pages) */
 
 .qw-ui .qw-pb-cite-scope {
@@ -2675,13 +2665,6 @@
 
 .qw-ui .qw-pb-stats--editorial .qw-pb-bar-track {
   height: 4px;
-}
-
-.qw-ui .qw-pb-cohort-disclaimer {
-  margin: 4px 0 0;
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--qw-ink-muted, #6e7485);
 }
 
 /* Unified Real-World Proof Hairline Rows (NO cards) */

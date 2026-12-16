@@ -751,15 +751,6 @@ function PlaybookStatsPanel({
           </div>
         ) : null}
       </div>
-
-      {!compact ? (
-        <p className="qw-pb-cohort-disclaimer">
-          {t("workspace.playbooks.disclaimer", {
-            period: periodLabel,
-            denominator: denominatorText,
-          })}
-        </p>
-      ) : null}
     </div>
   );
 }

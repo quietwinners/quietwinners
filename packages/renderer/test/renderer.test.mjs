@@ -1273,12 +1273,13 @@ test("PlaybookCardView renders editorial v2 layout, at-a-glance, watch-outs befo
   assert.match(listHtml, /qw-pb-item-grid--no-stats/);
   assert.equal(listHtml.includes("qw-pb-item-stats"), false, "null stats must omit stats column");
   assert.equal(listHtml.includes("Cohort stats pending"), false, "must not show empty stats placeholder");
-  assert.match(listHtml, /data-sample="true"[^>]*>Free Sample/);
+  assert.match(listHtml, /data-sample="true"[^>]*>Free sample/);
   assert.match(listHtml, /data-phase="acquisition"[^>]*>Acquisition/);
-  assert.match(listHtml, /Also: Retention &amp; Compounding/);
-  assert.match(listHtml, /Programmatic SEO &amp; Free Tools/);
-  assert.match(listHtml, /Product-Led Virality/);
-  assert.match(listHtml, /L3 Observed/);
+  assert.match(listHtml, /Also: Retention &amp; compounding/);
+  assert.match(listHtml, /Programmatic SEO &amp; free tools/);
+  assert.match(listHtml, /Product-led virality/);
+  assert.match(listHtml, /Observed/);
+  assert.equal(listHtml.includes("L3 Observed"), false);
   assert.match(listHtml, /2 steps/);
   assert.match(listHtml, /1 check/);
   assert.match(listHtml, /3 real examples/);
@@ -1503,7 +1504,7 @@ test("PlaybookCardView renders contested conflicts and superseded tombstone bann
   );
 
   assert.match(supersededHtml, /data-banner-kind="superseded"/);
-  assert.match(supersededHtml, /Superseded Playbook/);
+  assert.match(supersededHtml, /Superseded playbook/);
   assert.match(supersededHtml, /Nov 15, 2026/);
   assert.match(supersededHtml, /href="\/playbooks\/pb_curated_ecosystems"/);
   assert.match(supersededHtml, /Replaced by curated marketplace/);

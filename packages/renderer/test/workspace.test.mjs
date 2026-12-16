@@ -396,7 +396,7 @@ test("ComparisonMatrixTable renders sticky spec table, all 4 cellStatus states, 
   assert.match(html, /data-cell-status="fresh"/);
   assert.match(html, /data-cell-status="failed_refunded"/);
   assert.match(html, /Updating\.\.\./);
-  assert.match(html, /Unavailable \(reversed\)/);
+  assert.match(html, /Unavailable \(refunded\)/);
 
   // All 7 slot families
   assert.match(html, /data-col-action="traffic\.visits"/);
@@ -520,7 +520,7 @@ test("SiteLiveCardGrid places objective hard data strictly above summary insight
   assert.match(html, /data-notice="live"/);
 });
 
-test("PlaybookCardView renders list/grid and detail views with prevalence bars, trajectory bars, cutoff disclaimer, and two-column examples", () => {
+test("PlaybookCardView renders list/grid and detail views with prevalence bars, trajectory bars, and proof examples", () => {
   const samplePlaybook = {
     id: "pb-001",
     slug: "programmatic-tool-pages",
@@ -562,7 +562,7 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   assert.match(listHtml, /class="qw-ui qw-playbook qw-playbook--list"/);
   assert.match(listHtml, /qw-pb-list--grid/);
   assert.match(listHtml, /Programmatic Single-Purpose Tool Pages/);
-  assert.match(listHtml, /1,840 of 13,000 candidate sites/);
+  assert.match(listHtml, /1,840 of 13,000 observed sites/);
   assert.match(listHtml, /18\.4%/);
   assert.match(listHtml, /6\.2%/);
   assert.match(listHtml, /data-item-badge="1"/);
@@ -618,13 +618,12 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   );
 
   assert.match(detailHtml, /class="qw-ui qw-playbook qw-playbook--detail"/);
-  assert.match(detailHtml, /Candidate Pool Prevalence/);
-  assert.match(detailHtml, /Tracking Pool Distribution/);
+  assert.match(detailHtml, /Adoption &amp; leaderboard rate/);
+  assert.match(detailHtml, /Post-board trajectory/);
   assert.match(detailHtml, /42%/);
   assert.match(detailHtml, /19%/);
   assert.match(detailHtml, /11%/);
   assert.match(detailHtml, /Through Nov 2026/);
-  assert.match(detailHtml, /do not imply causation/);
   // Zero win-rate or causal claims
   assert.equal(/win[\s-]?rate/i.test(detailHtml), false);
   // Unified editorial proof rows with semantic outcome tones (benchmarks, crashes, rebounds)
@@ -2036,9 +2035,9 @@ test("PlaybookCardView renders right-aligned itemActionsSlot as a sibling outsid
   assert.ok(linkCloseIdx > 0 && actionSlotIdx > linkCloseIdx, "itemActionsSlot must render after closing </a>");
 });
 
-test("English reader copy uses Track/Tracked/Tracking while preserving MCP tool names", () => {
-  assert.equal(DEFAULT_MESSAGES["workspace.matrix.watchActive"], "Tracked");
-  assert.equal(DEFAULT_MESSAGES["workspace.timeline.diffType.crash_watch_entered"], "Decline tracking");
+test("English renderer labels use Monitoring/Traffic drop alert while preserving MCP tool names", () => {
+  assert.equal(DEFAULT_MESSAGES["workspace.matrix.watchActive"], "Monitoring");
+  assert.equal(DEFAULT_MESSAGES["workspace.timeline.diffType.crash_watch_entered"], "Traffic drop alert");
 
   const matrixHtml = renderToString(
     createElement(
@@ -2063,14 +2062,13 @@ test("English reader copy uses Track/Tracked/Tracking while preserving MCP tool 
       }),
     ),
   );
-  assert.match(matrixHtml, /class="qw-watch-dot-badge" title="Tracked"/);
+  assert.match(matrixHtml, /class="qw-watch-dot-badge" title="Monitoring"/);
   assert.equal(matrixHtml.includes('title="Watched"'), false);
+  assert.equal(matrixHtml.includes('title="Tracked"'), false);
 
   const hostsJson = readFileSync(join(REPO_ROOT, "install", "hosts.json"), "utf8");
   assert.equal(/\bwatched-site\b/i.test(hostsJson), false);
   assert.equal(/\bwatchlists\b/i.test(hostsJson), false);
   assert.equal(hostsJson.includes("Scheduled watch checks"), false);
-  assert.match(hostsJson, /Scheduled tracking checks/);
-  assert.match(hostsJson, /tracked-site/);
   assert.match(hostsJson, /get_watch_updates/);
 });

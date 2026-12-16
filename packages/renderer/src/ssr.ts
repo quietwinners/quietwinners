@@ -256,7 +256,7 @@ export function exportTeardownHtml(
   }
   if (siteResearchHref) {
     navButtons.push(
-      `<a href="${escapeHtml(siteResearchHref)}" class="qw-viewer-btn">Site Research</a>`,
+      `<a href="${escapeHtml(siteResearchHref)}" class="qw-viewer-btn">Site research</a>`,
     );
   }
 
@@ -295,7 +295,7 @@ export function renderDashboardHtml(
 ): string {
   const locale = options.locale ?? "en";
   const css = options.inlineCss ?? getRendererCss();
-  const title = options.title || data.title || "Quiet Winners - Local Research Workspace";
+  const title = options.title || data.title || "Quiet Winners - Local research";
   const bodyHtml = renderToStaticMarkup(
     createElement(RendererProvider, {
       locale,
@@ -323,7 +323,7 @@ export function renderSiteResearchHtml(
 ): string {
   const locale = options.locale ?? "en";
   const css = options.inlineCss ?? getRendererCss();
-  const title = options.title || data.title || `${data.host || data.site} - Site Research`;
+  const title = options.title || data.title || `${data.host || data.site} - Site research`;
   const bodyHtml = renderToStaticMarkup(
     createElement(RendererProvider, {
       locale,
