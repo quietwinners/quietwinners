@@ -1,13 +1,10 @@
 import type {
-  BudgetTier,
   OfficialByokProviderId,
   PlaybookAppliesTo,
   PlaybookAuditReport,
   PlaybookContent,
   PlaybookStatus,
-  ProjectExclusions,
   ProjectLogType,
-  ProjectStage,
   RedactedProvidersStatus,
   SiteDispositionStatus,
   WatchFrequency,
@@ -87,12 +84,6 @@ export interface ProjectRecord {
   name: string;
   my_domain: string | null;
   pitch: string | null;
-  stage: ProjectStage | null;
-  markets: string[];
-  languages: string[];
-  budget_tier: BudgetTier | null;
-  channels: string[];
-  exclusions: ProjectExclusions;
   matrix_columns: string[];
   status: "active" | "frozen" | "archived";
   base_version: number;

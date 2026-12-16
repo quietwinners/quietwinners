@@ -1217,12 +1217,6 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
         name: "Indie Metrics",
         my_domain: "https://www.indiemetrics.example/app",
         pitch: "Zero-cookie analytics for solo SaaS builders.",
-        stage: "launched",
-        markets: ["US", "GB"],
-        languages: ["en"],
-        budget_tier: "bootstrapped",
-        channels: ["seo", "reddit"],
-        exclusions: { channels: ["paid ads"], site_types: ["mobile apps"] },
         matrix_columns: ["traffic.visits", "pricing.plans"],
         updated_via: "claude_code",
         dispositions: [
@@ -1305,13 +1299,12 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
         "Stale base_version conflict must roll back dispositions atomically",
       );
 
-      // Update profile: whitespace pitch normalizes to null, channels trim & dedupe
+      // Update profile: whitespace pitch normalizes to null, name trims
       const updated = await callChecked("save_my_project", {
         project_id: projectId,
         base_version: 1,
-        stage: "scaling",
+        name: "Indie Metrics Pro",
         pitch: "   ",
-        channels: [" seo ", "reddit", "seo", "   "],
         updated_via: "cursor",
       });
       assert.equal(updated.base_version, 2);
@@ -1326,10 +1319,15 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
       assert.equal(listed.storage, "local");
       assert.equal(listed.projects.length, 1);
       const proj = listed.projects[0];
+      assert.equal(proj.name, "Indie Metrics Pro");
       assert.equal(proj.my_domain, "indiemetrics.example");
-      assert.equal(proj.stage, "scaling");
       assert.equal(proj.pitch, null);
-      assert.deepEqual(proj.channels, ["seo", "reddit"]);
+      assert.equal("stage" in proj, false);
+      assert.equal("budget_tier" in proj, false);
+      assert.equal("markets" in proj, false);
+      assert.equal("languages" in proj, false);
+      assert.equal("channels" in proj, false);
+      assert.equal("exclusions" in proj, false);
       assert.equal(proj.base_version, 2);
       assert.equal(proj.updated_via, "cursor");
       assert.equal(proj.context_packet.updated_via, "cursor");
@@ -1602,12 +1600,6 @@ Publish the changelog before the announcement.
         name: "Indie Metrics",
         my_domain: "indiemetrics.example",
         pitch: "Zero-cookie analytics for solo SaaS builders.",
-        stage: "launched",
-        markets: ["US"],
-        languages: ["en"],
-        budget_tier: "bootstrapped",
-        channels: ["reddit"],
-        exclusions: { channels: ["paid ads"] },
       });
       const projectId = saved.project_id;
       assert.equal(hostedCalls.length, 0);
@@ -1895,12 +1887,10 @@ Audit crawl budget and internal links.
       assert.equal(escapeGet.body.result.isError, true);
       assert.equal(JSON.parse(escapeGet.body.result.content[0].text).error.code, "SERVICE_UNAVAILABLE");
 
-      // 5. Offline search_playbooks uses saved project pitch/stage/budget_tier when not overridden
+      // 5. Offline search_playbooks uses saved project pitch when not overridden
       const savedProj = await callChecked("save_my_project", {
         name: "Calc Studio",
-        pitch: "Single-purpose calculators for solo founders",
-        stage: "launched",
-        budget_tier: "bootstrapped",
+        pitch: "Single-purpose calculators",
       });
       const byProject = await callChecked("search_playbooks", {
         project_id: savedProj.project_id,

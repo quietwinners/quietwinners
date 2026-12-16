@@ -1501,11 +1501,11 @@ describe("Security and correctness regressions", () => {
     const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: envWithToken });
 
     try {
-      // Invalid enum args -> 400 INVALID_ARGUMENTS (not 500).
+      // Removed/unknown project field -> 400 INVALID_ARGUMENTS (not 500).
       const badStage = await fetch(`${srv.url}/api/projects`, {
         method: "POST",
         headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ name: "Invalid Stage Project", stage: "bogus_stage" }),
+        body: JSON.stringify({ name: "Invalid Field Project", stage: "launched" }),
       });
       assert.equal(badStage.status, 400);
       const badStageBody = await badStage.json();

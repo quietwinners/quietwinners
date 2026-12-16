@@ -111,7 +111,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.5.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.6.0");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 61);
@@ -436,7 +436,8 @@ describe("contract 1.3.0 playbooks and project memory validation", () => {
     assert.equal(
       validateToolArguments("save_my_project", {
         name: "Acme Analytics",
-        stage: "launched",
+        my_domain: "acme.example",
+        pitch: "Lightweight web analytics for small teams.",
         dispositions: [{ site: "rival.example", status: "core_rival" }],
         append_logs: [
           {
@@ -449,6 +450,19 @@ describe("contract 1.3.0 playbooks and project memory validation", () => {
       }),
       null,
     );
+    for (const removed of [
+      { stage: "launched" },
+      { markets: ["US"] },
+      { languages: ["en"] },
+      { budget_tier: "bootstrapped" },
+      { channels: ["seo"] },
+      { exclusions: { channels: ["paid ads"] } },
+    ]) {
+      assert.ok(
+        validateToolArguments("save_my_project", { name: "Acme Analytics", ...removed }),
+        `removed field ${Object.keys(removed)[0]} should fail validation`,
+      );
+    }
     assert.ok(
       validateToolArguments("save_my_project", {
         project_id: "proj_1",
@@ -463,12 +477,6 @@ describe("contract 1.3.0 playbooks and project memory validation", () => {
       name: "MetricBox",
       myDomain: "metricbox.example",
       pitch: "Lightweight web analytics for indie makers.",
-      stage: "launched",
-      markets: ["US", "GB"],
-      languages: ["en"],
-      budgetTier: "bootstrapped",
-      channels: ["seo", "reddit"],
-      exclusions: { channels: ["paid ads"], site_types: ["mobile apps"] },
       matrixColumns: ["traffic.visits", "pricing.plans"],
       status: "active",
       baseVersion: 3,
@@ -502,7 +510,7 @@ describe("contract 1.3.0 playbooks and project memory validation", () => {
     assert.ok(packet.text.includes("MetricBox"));
     assert.ok(packet.text.includes("2026-12-10T12:00:00.000Z"));
     assert.ok(packet.text.includes("local_mcp"));
-    assert.ok(packet.text.includes("paid ads"));
+    assert.ok(packet.text.includes("Lightweight web analytics for indie makers."));
     assert.ok(packet.text.includes("pb-free-tools [working]"));
   });
 });
@@ -702,12 +710,6 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
       name: "FocusApp",
       myDomain: "focusapp.example",
       pitch: "Distraction blocker for writers.",
-      stage: "launched",
-      markets: ["US"],
-      languages: ["en"],
-      budgetTier: "bootstrapped",
-      channels: ["seo"],
-      exclusions: {},
       matrixColumns: [],
       status: "active",
       baseVersion: 2,

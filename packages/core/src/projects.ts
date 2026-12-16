@@ -17,24 +17,11 @@ export type ProjectLogType = "playbook_status" | "launch_change" | "decision_not
 export type ProjectSource = "user_ui" | "ai_via_mcp" | "local_cli";
 export type ProjectStatus = "active" | "frozen" | "archived";
 
-export interface ProjectExclusions {
-  business_models?: string[];
-  channels?: string[];
-  site_types?: string[];
-  notes?: string[];
-}
-
 export interface StoredProject {
   id: string;
   name: string;
   myDomain: string | null;
   pitch: string | null;
-  stage: ProjectStage | null;
-  markets: string[];
-  languages: string[];
-  budgetTier: BudgetTier | null;
-  channels: string[];
-  exclusions: ProjectExclusions;
   matrixColumns: string[];
   status: ProjectStatus;
   baseVersion: number;
@@ -78,30 +65,3 @@ export const DEFAULT_MATRIX_COLUMNS: readonly string[] = [
 ];
 
 export const DEFAULT_PROJECT_LOGS_RETENTION = 200;
-
-function cleanStringList(items?: readonly string[] | null): string[] {
-  if (!Array.isArray(items)) return [];
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const raw of items) {
-    const trimmed = String(raw).trim();
-    if (!trimmed || seen.has(trimmed)) continue;
-    seen.add(trimmed);
-    out.push(trimmed);
-  }
-  return out;
-}
-
-export function normalizeExclusions(input?: ProjectExclusions | null): ProjectExclusions {
-  if (!input) return {};
-  const businessModels = cleanStringList(input.business_models);
-  const channels = cleanStringList(input.channels);
-  const siteTypes = cleanStringList(input.site_types);
-  const notes = cleanStringList(input.notes);
-  return {
-    ...(businessModels.length ? { business_models: businessModels } : {}),
-    ...(channels.length ? { channels } : {}),
-    ...(siteTypes.length ? { site_types: siteTypes } : {}),
-    ...(notes.length ? { notes } : {}),
-  };
-}

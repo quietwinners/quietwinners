@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.5.0",
-  "registry_version": "2.5.0",
+  "interface_version": "2.6.0",
+  "registry_version": "2.6.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -12825,7 +12825,7 @@
       "definition": {
         "name": "get_my_projects",
         "title": "Read saved projects and context",
-        "description": "Read your saved Quiet Winners projects, each with its profile, exclusions, site dispositions, recent logs, compact context packet (~800 tokens with `updated_at` and `updated_via`), and optional live comparison matrix snapshot. Read-only and spends no credits.\n\nUse this tool at the start of a session to load the user's project context, compare `updated_at` and `updated_via` against local workspace files before reconciling conflicts, or inspect the user's tracked competitors and comparison matrix. Omit `project_id` to list all active (and frozen) projects, or pass `project_id` to fetch one project.\n\nIn local self-hosted mode, projects are read strictly from the local SQLite database (`storage` `local`) with zero upload. When `include_matrix` is `true`, `matrix_snapshot` returns findings already available to the user without spending credits or fetching new data.",
+        "description": "Read your saved Quiet Winners projects, each with its name, website domain, short pitch, site dispositions, recent logs, compact context packet (~800 tokens with `updated_at` and `updated_via`), and optional live comparison matrix snapshot. Read-only and spends no credits.\n\nUse this tool at the start of a session to load the user's project context, compare `updated_at` and `updated_via` against local workspace files before reconciling conflicts, or inspect the user's tracked competitors and comparison matrix. Omit `project_id` to list all active (and frozen) projects, or pass `project_id` to fetch one project.\n\nIn local self-hosted mode, projects are read strictly from the local SQLite database (`storage` `local`) with zero upload. When `include_matrix` is `true`, `matrix_snapshot` returns findings already available to the user without spending credits or fetching new data.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -12895,100 +12895,6 @@
                       "string",
                       "null"
                     ]
-                  },
-                  "stage": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "exploring",
-                          "pre_launch",
-                          "launched",
-                          "scaling"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "markets": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[A-Z]{2}$"
-                    }
-                  },
-                  "languages": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
-                    }
-                  },
-                  "budget_tier": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "enum": [
-                          "bootstrapped",
-                          "low",
-                          "medium",
-                          "high"
-                        ]
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "channels": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
-                  },
-                  "exclusions": {
-                    "type": "object",
-                    "properties": {
-                      "business_models": {
-                        "type": "array",
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 80
-                        }
-                      },
-                      "channels": {
-                        "type": "array",
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 80
-                        }
-                      },
-                      "site_types": {
-                        "type": "array",
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 80
-                        }
-                      },
-                      "notes": {
-                        "type": "array",
-                        "maxItems": 20,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        }
-                      }
-                    },
-                    "additionalProperties": false
                   },
                   "matrix_columns": {
                     "type": "array",
@@ -13523,7 +13429,7 @@
       "definition": {
         "name": "save_my_project",
         "title": "Save project profile, dispositions, or logs",
-        "description": "Create or update a Quiet Winners project profile, structured exclusions, site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), or append-only project logs and playbook status entries. Never hard-deletes data (soft-archive with `archived` `true`). Profile updates, dispositions, and logs spend no credits directly, but restoring an archived project (`archived` `false`) reactivates any linked dormant paid watch items and resumes their recurring credit billing.\n\nAlways ask the user for confirmation before calling this tool, and never call it from scheduled or automated runs. Omit `project_id` (and provide `name`) to create a new project; pass `project_id` to update an existing one. Updating profile fields or `archived` requires `base_version` for optimistic locking (`PROJECT_VERSION_CONFLICT` if stale), whereas appending `append_logs` or recording `dispositions` alone does not require `base_version`.\n\nWriting to a frozen project returns `PROJECT_FROZEN`. In local self-hosted mode, all project data stays 100% inside the local SQLite database (`storage` `local`) and is never uploaded.",
+        "description": "Create or update a Quiet Winners project (name, website domain, short pitch, and comparison columns), site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), or append-only project logs and playbook status entries. Never hard-deletes data (soft-archive with `archived` `true`). Profile updates, dispositions, and logs spend no credits directly, but restoring an archived project (`archived` `false`) reactivates any linked dormant paid watch items and resumes their recurring credit billing.\n\nAlways ask the user for confirmation before calling this tool, and never call it from scheduled or automated runs. Omit `project_id` (and provide `name`) to create a new project; pass `project_id` to update an existing one. Updating profile fields or `archived` requires `base_version` for optimistic locking (`PROJECT_VERSION_CONFLICT` if stale), whereas appending `append_logs` or recording `dispositions` alone does not require `base_version`.\n\nWriting to a frozen project returns `PROJECT_FROZEN`. In local self-hosted mode, all project data stays 100% inside the local SQLite database (`storage` `local`) and is never uploaded.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -13555,104 +13461,6 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 600
-            },
-            "stage": {
-              "description": "Optional product stage: `exploring`, `pre_launch`, `launched`, or `scaling`.",
-              "type": "string",
-              "enum": [
-                "exploring",
-                "pre_launch",
-                "launched",
-                "scaling"
-              ]
-            },
-            "markets": {
-              "description": "Optional list of two-letter ISO country codes (such as US or GB) for target markets.",
-              "type": "array",
-              "maxItems": 10,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "pattern": "^[A-Z]{2}$"
-              }
-            },
-            "languages": {
-              "description": "Optional list of BCP 47 language tags (such as en or es) for target languages.",
-              "type": "array",
-              "maxItems": 10,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
-              }
-            },
-            "budget_tier": {
-              "description": "Optional marketing budget tier: `bootstrapped`, `low`, `medium`, or `high`.",
-              "type": "string",
-              "enum": [
-                "bootstrapped",
-                "low",
-                "medium",
-                "high"
-              ]
-            },
-            "channels": {
-              "description": "Optional list of active or available growth channels (such as seo, newsletter, or reddit).",
-              "type": "array",
-              "maxItems": 20,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 80
-              }
-            },
-            "exclusions": {
-              "description": "Optional structured exclusions replacing the project's saved exclusion lists.",
-              "type": "object",
-              "properties": {
-                "business_models": {
-                  "description": "Optional list of business models to rule out.",
-                  "type": "array",
-                  "maxItems": 20,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 80
-                  }
-                },
-                "channels": {
-                  "description": "Optional list of marketing channels to rule out.",
-                  "type": "array",
-                  "maxItems": 20,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 80
-                  }
-                },
-                "site_types": {
-                  "description": "Optional list of site or product categories to exclude.",
-                  "type": "array",
-                  "maxItems": 20,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 80
-                  }
-                },
-                "notes": {
-                  "description": "Optional short plain-language exclusion notes.",
-                  "type": "array",
-                  "maxItems": 20,
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  }
-                }
-              },
-              "additionalProperties": false
             },
             "matrix_columns": {
               "description": "Optional list of registry question ids (such as `traffic.visits` or `pricing.plans`) shown as columns in the project comparison matrix.",

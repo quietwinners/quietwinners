@@ -10,7 +10,6 @@ import type { PlanStatus } from "./planStatus.js";
 import type {
   BudgetTier,
   PlaybookStatus,
-  ProjectExclusions,
   ProjectLogType,
   ProjectSource,
   ProjectStage,
@@ -394,12 +393,6 @@ export interface CreateProjectInput {
   name: string;
   myDomain: string | null;
   pitch: string | null;
-  stage: ProjectStage | null;
-  markets: string[];
-  languages: string[];
-  budgetTier: BudgetTier | null;
-  channels: string[];
-  exclusions: ProjectExclusions;
   matrixColumns: string[];
   updatedAt: string;
   updatedVia: string;
@@ -409,12 +402,6 @@ export interface UpdateProjectProfilePatch {
   name?: string;
   myDomain?: string | null;
   pitch?: string | null;
-  stage?: ProjectStage | null;
-  markets?: string[];
-  languages?: string[];
-  budgetTier?: BudgetTier | null;
-  channels?: string[];
-  exclusions?: ProjectExclusions;
   matrixColumns?: string[];
   status?: "active" | "archived";
 }

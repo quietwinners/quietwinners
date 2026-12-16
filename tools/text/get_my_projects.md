@@ -6,7 +6,7 @@ Read saved projects and context
 
 ## Description
 
-Read your saved Quiet Winners projects, each with its profile, exclusions, site dispositions, recent logs, compact context packet (~800 tokens with `updated_at` and `updated_via`), and optional live comparison matrix snapshot. Read-only and spends no credits.
+Read your saved Quiet Winners projects, each with its name, website domain, short pitch, site dispositions, recent logs, compact context packet (~800 tokens with `updated_at` and `updated_via`), and optional live comparison matrix snapshot. Read-only and spends no credits.
 
 Use this tool at the start of a session to load the user's project context, compare `updated_at` and `updated_via` against local workspace files before reconciling conflicts, or inspect the user's tracked competitors and comparison matrix. Omit `project_id` to list all active (and frozen) projects, or pass `project_id` to fetch one project.
 

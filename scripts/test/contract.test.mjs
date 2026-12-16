@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.5.0');
-  assert.equal(contract.registry_version, '2.5.0');
+  assert.equal(contract.interface_version, '2.6.0');
+  assert.equal(contract.registry_version, '2.6.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -334,10 +334,25 @@ test('contract 2.5.0 lets get_task_result say that a queued task has not started
   assert.match(builtTools().get_task_result.description, /TASK_NOT_STARTED/);
 });
 
-test('contract 2.5.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
+test('contract 2.6.0 slims get_my_projects and save_my_project to basic project fields', () => {
+  const tools = builtTools();
+  const dropped = ['stage', 'markets', 'languages', 'budget_tier', 'channels', 'exclusions'];
+  const saveProps = tools.save_my_project.inputSchema.properties;
+  const projectProps = tools.get_my_projects.outputSchema.properties.projects.items.properties;
+  for (const field of dropped) {
+    assert.equal(field in saveProps, false, `save_my_project should drop ${field}`);
+    assert.equal(field in projectProps, false, `get_my_projects project_record should drop ${field}`);
+  }
+  for (const field of ['name', 'my_domain', 'pitch', 'matrix_columns']) {
+    assert.equal(field in saveProps, true, `save_my_project should keep ${field}`);
+    assert.equal(field in projectProps, true, `get_my_projects project_record should keep ${field}`);
+  }
+});
+
+test('contract 2.6.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, structured playbooks, block-level evolve replacement, redirect target hints, 6x18 lifecycle dual-axis, tiered drafts, audit, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.5.0');
-  assert.equal(contract.registry_version, '2.5.0');
+  assert.equal(contract.interface_version, '2.6.0');
+  assert.equal(contract.registry_version, '2.6.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();

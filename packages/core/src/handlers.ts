@@ -96,9 +96,7 @@ import {
   type BudgetTier,
   DEFAULT_MATRIX_COLUMNS,
   DEFAULT_PROJECT_LOGS_RETENTION,
-  normalizeExclusions,
   type PlaybookStatus,
-  type ProjectExclusions,
   type ProjectLogType,
   type ProjectStage,
   type SiteDispositionStatus,
@@ -2704,13 +2702,10 @@ async function handleSearchPlaybooks(
       "Check your Quiet Winners Cloud connection (`quietwinners status` or `quietwinners login`) and retry to include hosted playbooks.";
   }
 
-  const stage = (args.stage ?? ctxOverride?.stage ?? project?.stage ?? undefined) as
-    | ProjectStage
+  const stage = (args.stage ?? ctxOverride?.stage ?? undefined) as ProjectStage | undefined;
+  const budgetTier = (args.budget_tier ?? ctxOverride?.budget_tier ?? undefined) as
+    | BudgetTier
     | undefined;
-  const budgetTier = (args.budget_tier ??
-    ctxOverride?.budget_tier ??
-    project?.budgetTier ??
-    undefined) as BudgetTier | undefined;
 
   let localPrivateRaw: StoredPrivatePlaybookSummary[] = [];
   let privateHits: PrivatePlaybookSearchHit[] | undefined;
@@ -4249,12 +4244,6 @@ async function handleGetMyProjects(
       name: project.name,
       my_domain: project.myDomain,
       pitch: project.pitch,
-      stage: project.stage,
-      markets: project.markets,
-      languages: project.languages,
-      budget_tier: project.budgetTier,
-      channels: project.channels,
-      exclusions: project.exclusions,
       matrix_columns: project.matrixColumns,
       status: project.status,
       base_version: project.baseVersion,
@@ -4300,18 +4289,6 @@ async function handleSaveMyProject(
       "Project storage is not configured in this runtime.",
     );
   }
-
-  const cleanChannels = (raw: unknown[]): string[] => {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const item of raw) {
-      const trimmed = String(item).trim();
-      if (!trimmed || seen.has(trimmed)) continue;
-      seen.add(trimmed);
-      out.push(trimmed);
-    }
-    return out;
-  };
 
   const problems: Array<{ path: string; problem: string }> = [];
 
@@ -4444,12 +4421,6 @@ async function handleSaveMyProject(
         name,
         myDomain: myDomain ?? null,
         pitch: typeof args.pitch === "string" ? args.pitch.trim() || null : null,
-        stage: (args.stage as ProjectStage | undefined) ?? null,
-        markets: Array.isArray(args.markets) ? args.markets.map(String) : [],
-        languages: Array.isArray(args.languages) ? args.languages.map(String) : [],
-        budgetTier: (args.budget_tier as BudgetTier | undefined) ?? null,
-        channels: Array.isArray(args.channels) ? cleanChannels(args.channels) : [],
-        exclusions: normalizeExclusions(args.exclusions as ProjectExclusions | undefined),
         matrixColumns: matrixColumns ?? [],
         updatedAt: nowIso,
         updatedVia,
@@ -4478,14 +4449,6 @@ async function handleSaveMyProject(
   if (typeof args.name === "string") profilePatch.name = args.name.trim();
   if (myDomain !== undefined) profilePatch.myDomain = myDomain;
   if (typeof args.pitch === "string") profilePatch.pitch = args.pitch.trim() || null;
-  if (args.stage !== undefined) profilePatch.stage = args.stage as ProjectStage;
-  if (Array.isArray(args.markets)) profilePatch.markets = args.markets.map(String);
-  if (Array.isArray(args.languages)) profilePatch.languages = args.languages.map(String);
-  if (args.budget_tier !== undefined) profilePatch.budgetTier = args.budget_tier as BudgetTier;
-  if (Array.isArray(args.channels)) profilePatch.channels = cleanChannels(args.channels);
-  if (args.exclusions !== undefined) {
-    profilePatch.exclusions = normalizeExclusions(args.exclusions as ProjectExclusions);
-  }
   if (matrixColumns !== undefined) profilePatch.matrixColumns = matrixColumns;
   if (args.archived === true) profilePatch.status = "archived";
   else if (args.archived === false) profilePatch.status = "active";

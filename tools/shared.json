@@ -1449,47 +1449,6 @@
             "null"
           ]
         },
-        "stage": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/project_stage"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "markets": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/country"
-          }
-        },
-        "languages": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/language"
-          }
-        },
-        "budget_tier": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/budget_tier"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "channels": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "exclusions": {
-          "$ref": "#/$defs/project_exclusions"
-        },
         "matrix_columns": {
           "type": "array",
           "items": {

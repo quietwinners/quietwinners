@@ -66,30 +66,7 @@ export function formatProjectContextMarkdown(
     `Status: ${project.status} | Version: ${project.baseVersion} | Snapshot updated: ${project.updatedAt} via ${project.updatedVia}`,
   );
   if (project.myDomain) lines.push(`Domain: ${project.myDomain}`);
-  if (project.stage || project.budgetTier) {
-    const meta: string[] = [];
-    if (project.stage) meta.push(`Stage: ${project.stage}`);
-    if (project.budgetTier) meta.push(`Budget: ${project.budgetTier}`);
-    lines.push(meta.join(" | "));
-  }
-  if (project.markets.length || project.languages.length) {
-    const geo: string[] = [];
-    if (project.markets.length) geo.push(`Markets: ${project.markets.join(", ")}`);
-    if (project.languages.length) geo.push(`Languages: ${project.languages.join(", ")}`);
-    lines.push(geo.join(" | "));
-  }
-  if (project.channels.length) lines.push(`Channels: ${project.channels.join(", ")}`);
   if (project.pitch) lines.push(`Pitch: ${project.pitch}`);
-
-  const ex = project.exclusions;
-  const exParts: string[] = [];
-  if (ex.business_models?.length) exParts.push(`models: ${ex.business_models.join(", ")}`);
-  if (ex.channels?.length) exParts.push(`channels: ${ex.channels.join(", ")}`);
-  if (ex.site_types?.length) exParts.push(`site types: ${ex.site_types.join(", ")}`);
-  if (ex.notes?.length) exParts.push(`notes: ${ex.notes.join("; ")}`);
-  if (exParts.length) {
-    lines.push("", `Exclusions: ${exParts.join(" | ")}`);
-  }
 
   const playbooks = limits.playbookStates ?? activePlaybooksFromLogs(logs);
   const maxPlaybooks = limits.maxPlaybooks ?? 8;

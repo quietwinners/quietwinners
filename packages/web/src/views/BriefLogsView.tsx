@@ -3,10 +3,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import {
   buildProjectContextPacket,
-  type BudgetTier,
   type PlaybookStatus,
   type ProjectLogType,
-  type ProjectStage,
 } from "@quietwinners/core/browser";
 
 import { apiPost } from "../api.js";
@@ -31,11 +29,6 @@ export function BriefLogsView({
   const [name, setName] = useState("");
   const [myDomain, setMyDomain] = useState("");
   const [pitch, setPitch] = useState("");
-  const [stage, setStage] = useState<string>("");
-  const [budgetTier, setBudgetTier] = useState<string>("");
-  const [markets, setMarkets] = useState("");
-  const [languages, setLanguages] = useState("");
-  const [channels, setChannels] = useState("");
   const [saving, setSaving] = useState(false);
 
   const [logType, setLogType] = useState<ProjectLogType>("decision_note");
@@ -53,11 +46,6 @@ export function BriefLogsView({
     setName(project.name);
     setMyDomain(project.my_domain ?? "");
     setPitch(project.pitch ?? "");
-    setStage(project.stage ?? "");
-    setBudgetTier(project.budget_tier ?? "");
-    setMarkets(project.markets.join(", "));
-    setLanguages(project.languages.join(", "));
-    setChannels(project.channels.join(", "));
   }, [project]);
 
   // Compute live client-side 800-token context pack using @quietwinners/core/browser.
@@ -69,21 +57,6 @@ export function BriefLogsView({
         name: name.trim() || project.name,
         myDomain: myDomain.trim() || null,
         pitch: pitch.trim() || null,
-        stage: (stage || null) as ProjectStage | null,
-        markets: markets
-          .split(",")
-          .map((s) => s.trim().toUpperCase())
-          .filter(Boolean),
-        languages: languages
-          .split(",")
-          .map((s) => s.trim().toLowerCase())
-          .filter(Boolean),
-        budgetTier: (budgetTier || null) as BudgetTier | null,
-        channels: channels
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-        exclusions: project.exclusions,
         matrixColumns: project.matrix_columns,
         status: project.status,
         baseVersion: project.base_version,
@@ -110,7 +83,7 @@ export function BriefLogsView({
         createdAt: l.created_at,
       })),
     );
-  }, [project, name, myDomain, pitch, stage, budgetTier, markets, languages, channels]);
+  }, [project, name, myDomain, pitch]);
 
   if (!project) {
     return (
@@ -140,20 +113,6 @@ export function BriefLogsView({
         name: name.trim(),
         ...(myDomain.trim() ? { my_domain: myDomain.trim() } : {}),
         ...(pitch.trim() ? { pitch: pitch.trim() } : {}),
-        ...(stage ? { stage } : {}),
-        ...(budgetTier ? { budget_tier: budgetTier } : {}),
-        markets: markets
-          .split(",")
-          .map((s) => s.trim().toUpperCase())
-          .filter(Boolean),
-        languages: languages
-          .split(",")
-          .map((s) => s.trim().toLowerCase())
-          .filter(Boolean),
-        channels: channels
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
       });
       await onReload();
       setMessage({ tone: "success", text: "Project brief saved locally in SQLite." });
@@ -286,82 +245,6 @@ export function BriefLogsView({
                 onChange={(e) => setPitch(e.target.value)}
                 placeholder="One or two sentences describing what you are building and who it serves."
               />
-            </div>
-
-            <div className="qw-inline-form">
-              <div style={{ flex: "1 1 160px" }}>
-                <label htmlFor="qw-proj-stage" className="qw-label">
-                  Stage
-                </label>
-                <select
-                  id="qw-proj-stage"
-                  className="qw-select"
-                  value={stage}
-                  onChange={(e) => setStage(e.target.value)}
-                >
-                  <option value="">Unspecified</option>
-                  <option value="exploring">Exploring</option>
-                  <option value="pre_launch">Pre-launch</option>
-                  <option value="launched">Launched</option>
-                  <option value="scaling">Scaling</option>
-                </select>
-              </div>
-              <div style={{ flex: "1 1 160px" }}>
-                <label htmlFor="qw-proj-budget" className="qw-label">
-                  Budget Tier
-                </label>
-                <select
-                  id="qw-proj-budget"
-                  className="qw-select"
-                  value={budgetTier}
-                  onChange={(e) => setBudgetTier(e.target.value)}
-                >
-                  <option value="">Unspecified</option>
-                  <option value="bootstrapped">Bootstrapped</option>
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="qw-inline-form">
-              <div style={{ flex: "1 1 140px" }}>
-                <label htmlFor="qw-proj-markets" className="qw-label">
-                  Markets (ISO-2)
-                </label>
-                <input
-                  id="qw-proj-markets"
-                  className="qw-input"
-                  placeholder="US, GB"
-                  value={markets}
-                  onChange={(e) => setMarkets(e.target.value)}
-                />
-              </div>
-              <div style={{ flex: "1 1 140px" }}>
-                <label htmlFor="qw-proj-langs" className="qw-label">
-                  Languages
-                </label>
-                <input
-                  id="qw-proj-langs"
-                  className="qw-input"
-                  placeholder="en"
-                  value={languages}
-                  onChange={(e) => setLanguages(e.target.value)}
-                />
-              </div>
-              <div style={{ flex: "1 1 180px" }}>
-                <label htmlFor="qw-proj-channels" className="qw-label">
-                  Channels
-                </label>
-                <input
-                  id="qw-proj-channels"
-                  className="qw-input"
-                  placeholder="seo, reddit, directory"
-                  value={channels}
-                  onChange={(e) => setChannels(e.target.value)}
-                />
-              </div>
             </div>
 
             <div>
