@@ -499,6 +499,33 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(report.active_count, 2);
     assert.deepEqual(report.stale_ids, ["local_pb_stale"]);
 
+    // One record stored without `proof` and `sources` is reported; it does not abort the audit for the rest.
+    const { proof: _proof, sources: _sources, ...incomplete } = active;
+    const mixed = auditPlaybooks(
+      [
+        {
+          id: "local_pb_incomplete",
+          title: "Incomplete",
+          summary: "Stored before proof was recorded",
+          archived: false,
+          updatedAt: "2026-12-10T00:00:00Z",
+          content: incomplete,
+        },
+        {
+          id: "local_pb_fresh",
+          title: "Fresh",
+          summary: "Fresh tactic",
+          archived: false,
+          updatedAt: "2026-12-10T00:00:00Z",
+          content: active,
+        },
+      ],
+      { nowIso: "2026-12-13T00:00:00Z" },
+    );
+    assert.equal(mixed.total_playbooks, 2);
+    assert.equal(mixed.ok, false);
+    assert.deepEqual([...new Set(mixed.issues.map((i) => i.playbook_id))], ["local_pb_incomplete"]);
+
     const projected = projectPlaybookContentFields(active, ["why_it_works", "first_test"]);
     assert.equal(projected.why_it_works.length, 1);
     assert.ok(projected.first_test.kill_criteria.length > 0);

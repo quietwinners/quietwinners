@@ -25,13 +25,17 @@ export interface AuditPlaybooksOptions {
   scope?: PlaybookValidationScope;
 }
 
+/**
+ * Latest date any source or proof was checked. Stored records may predate a field, and the validator already
+ * reports what is missing, so absent lists count as empty instead of failing the whole audit.
+ */
 function latestVerifiedMs(record: AuditablePlaybookRecord): number {
   let latest = 0;
-  for (const src of record.content.sources) {
+  for (const src of record.content.sources ?? []) {
     const ms = Date.parse(`${src.verified_at}T00:00:00Z`);
     if (Number.isFinite(ms) && ms > latest) latest = ms;
   }
-  for (const proof of record.content.proof) {
+  for (const proof of record.content.proof ?? []) {
     if (!proof.verified_at) continue;
     const ms = Date.parse(`${proof.verified_at}T00:00:00Z`);
     if (Number.isFinite(ms) && ms > latest) latest = ms;
