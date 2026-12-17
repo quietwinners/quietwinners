@@ -75,14 +75,14 @@ Tagging rules:
 
 ### Four structured execution conditions (`content.conditions`)
 
-Each field is optional and nullable — omit or pass `null` when a dimension genuinely does not apply instead of guessing:
+They say what running the tactic takes. Pick one option for **every** field: follow the source when it states one, otherwise judge by common practice. Judge for the person who will copy the tactic (a small team using AI coding and writing tools), not for the company the story is about. Pass `null` only when a field cannot be judged at all:
 
 | Field | Allowed enum values | Guidance |
 |---|---|---|
-| `budget` | `zero_budget`, `low_budget`, `high_budget` | Cash outlay required (`$0` / tools-only vs modest test budget vs meaningful paid/production spend). Add specifics in `at_a_glance.cost_note`. |
-| `cadence` | `one_off`, `monthly`, `weekly`, `daily` | Ongoing operating rhythm once live (`one_off` for one-time setup/ship; `monthly`/`weekly`/`daily` for recurring loops). |
-| `team_size` | `solo`, `small_team`, `large_team` | Minimum team bandwidth realistically needed to run and maintain it well. |
-| `time_to_results` | `short_term`, `mid_term`, `long_term` | Expected lag before meaningful signal (`short_term` days-2 weeks, `mid_term` 2-8 weeks, `long_term` 2+ months compounding). Add specifics in `at_a_glance.time_note`. |
+| `budget` | `zero_budget`, `low_budget`, `high_budget` | Extra cash beyond existing hosting and tool subscriptions: none, a first test up to 1,000 USD, or more than 1,000 USD. Commissions paid after a sale do not count. Add specifics in `at_a_glance.cost_note`. |
+| `cadence` | `one_off`, `monthly`, `weekly`, `daily` | How often the work comes back. `one_off`: set up once and it keeps working, including occasional tweaks and anything built into the product. `monthly`: a refresh every month or every few months. `weekly` / `daily`: recurring output or monitoring. |
+| `team_size` | `solo`, `small_team`, `large_team` | People needed on your own side: 1, 2 to 5, or 6 and more. Outside creators and affiliates do not count. |
+| `time_to_results` | `short_term`, `mid_term`, `long_term` | Time until meaningful results show: within 2 weeks, 2 weeks to 3 months, or more than 3 months. Add specifics in `at_a_glance.time_note`. |
 
 ### Auxiliary regional `applies_to`
 
@@ -95,7 +95,7 @@ Only record regional constraints when the tactic is market- or language-specific
 | Check | Tier 1: Private Draft | Tier 2: Private Active/Contested | Tier 3: Public Strict (default) |
 |---|---|---|---|
 | **Safety & types** | `SECRET_DETECTED` & `DANGLING_REFERENCE` errors; valid enums & http(s) URLs. | Same + `contested` -> `conflicts`, `superseded` -> `superseded`. | Same (strictest). |
-| **Tags & conditions** | `tags` (`[]` ok, max 3); `conditions` optional. | 1-3 ordered catalog `tags`; `conditions` optional (null allowed per dimension). | 1-3 ordered catalog `tags`; valid `conditions`. |
+| **Tags & conditions** | `tags` (`[]` ok, max 3); `conditions` optional. | 1-3 ordered catalog `tags`; all four `conditions` expected (`null` only when unjudgeable). | 1-3 ordered catalog `tags`; all four `conditions` expected. |
 | **Kind & body** | Default `tactic`; >= 1 body item (`thesis`/`why_it_works`/`watch_outs`/`notes`/`how_to.steps`/`first_test.experiment`/`claim_verdict`). | `tactic`: `thesis`, `at_a_glance` (`best_for` + `skip_if`), `why_it_works`, `watch_outs`, `how_to.steps`, optional `first_test` (if provided, requires `experiment` + `kill_criteria`). `claim_check`: `thesis`, `claim_verdict`. | Same full active completeness. |
 | **`sources[]`** | Optional (`[]` ok). `first_party_internal`/`synthesis` auto-fill defaults. | Empty -> `NO_SOURCES` warning. Same auto-fill. | >= 1 complete source; no auto-fill. |
 | **`[R#]` & `history`** | Zero dangling; no `ORPHAN_SOURCE`; `history` auto-fills `NEW`. | Zero dangling; `ORPHAN_SOURCE` warning; auto-fill `NEW`. | Dangling & orphan both errors; `history` >= 1. |

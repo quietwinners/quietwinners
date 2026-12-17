@@ -80,23 +80,23 @@ Ordered list of 1 to 3 catalog tag slugs (first is primary; 0 to 3 allowed on pr
 
 ### content.conditions
 
-Optional structured execution conditions (`budget`, `cadence`, `team_size`, `time_to_results`). Omit or set any field to null when it does not genuinely apply.
+What running this tactic takes, as four fields: `budget`, `cadence`, `team_size`, and `time_to_results`. Pick one option for every field: follow the source when it says, otherwise judge by common practice for a small team that uses AI coding and writing tools. Set a field to null only when it cannot be judged at all.
 
 ### content.conditions.budget
 
-Optional cash budget requirement: `zero_budget`, `low_budget`, or `high_budget` (or null).
+Extra cash needed beyond existing hosting and tool subscriptions: `zero_budget` (none), `low_budget` (a first test costs up to 1,000 USD), or `high_budget` (more than 1,000 USD). Commissions paid after a sale do not count.
 
 ### content.conditions.cadence
 
-Optional execution cadence: `one_off`, `monthly`, `weekly`, or `daily` (or null).
+How often the work comes back once it is set up: `one_off` (keeps working, with occasional tweaks or issue-triggered checks), `monthly` (a refresh every month or every few months), `weekly`, or `daily`.
 
 ### content.conditions.team_size
 
-Optional minimum team size needed to execute well: `solo`, `small_team`, or `large_team` (or null).
+People needed on your own side to run it, not counting outside creators or affiliates: `solo` (1), `small_team` (2 to 5), or `large_team` (6 or more).
 
 ### content.conditions.time_to_results
 
-Optional expected horizon to meaningful results: `short_term`, `mid_term`, or `long_term` (or null).
+Time until meaningful results show: `short_term` (within 2 weeks), `mid_term` (2 weeks to 3 months), or `long_term` (more than 3 months).
 
 ### content.thesis
 

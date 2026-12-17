@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.7.0');
-  assert.equal(contract.registry_version, '2.7.0');
+  assert.equal(contract.interface_version, '2.7.1');
+  assert.equal(contract.registry_version, '2.7.1');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.7.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.7.1 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.7.0');
-  assert.equal(contract.registry_version, '2.7.0');
+  assert.equal(contract.interface_version, '2.7.1');
+  assert.equal(contract.registry_version, '2.7.1');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -465,6 +465,20 @@ test('contract 2.7.0 defines 28 tools, operator graph & monitoring, focus-only t
   assert.equal('categories' in contentProps, false);
   assert.equal(contentProps.tags.type, 'array');
   assert.equal(contentProps.tags.maxItems, 3);
+  // Every field gets an option, and the cut-offs in the tool text match the rubric.
+  assert.match(contentProps.conditions.description, /Pick one option for every field/);
+  const rubric = readFileSync(
+    join(ROOT, 'skills', 'quietwinners-playbook', 'references', 'playbook-rubric.md'),
+    'utf8',
+  );
+  for (const [field, cutoff] of [
+    ['budget', /1,000 USD/],
+    ['team_size', /2 to 5/],
+    ['time_to_results', /2 weeks to 3 months/],
+  ]) {
+    assert.match(contentProps.conditions.properties[field].description, cutoff, field);
+    assert.match(rubric.split('\n').find((line) => line.startsWith(`| \`${field}\` |`)), cutoff, field);
+  }
   assert.deepEqual(contentProps.conditions.properties.budget.enum, [
     'zero_budget',
     'low_budget',
