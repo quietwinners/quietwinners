@@ -323,8 +323,8 @@ export function renderPlaybookMarkdown(
     lines.push("");
     listLines([
       ["Test", test?.experiment],
-      ["Success line", test?.pass_signal],
-      ["Stop-loss line", test?.kill_criteria],
+      ["Keep going if", test?.pass_signal],
+      ["Stop if", test?.kill_criteria],
     ]);
   }
 
