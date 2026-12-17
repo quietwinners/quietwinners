@@ -1798,8 +1798,7 @@
 
 .qw-ui .qw-pb-meta-line {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px 14px;
   margin-bottom: 10px;
@@ -1854,12 +1853,16 @@
 }
 
 .qw-ui .qw-pb-ver-meta {
+  flex: none;
+  white-space: nowrap;
   font-size: 12.5px;
   color: var(--qw-ink-muted, #6e7485);
   font-variant-numeric: tabular-nums;
 }
 
 .qw-ui .qw-pb-ver-btn {
+  flex: none;
+  white-space: nowrap;
   border: 0;
   background: transparent;
   padding: 2px 7px;
@@ -4417,6 +4420,14 @@
 }
 
 @media (max-width: 559.98px) {
+  .qw-ui .qw-pb-meta-line {
+    flex-wrap: wrap;
+  }
+
+  .qw-ui .qw-pb-ver-btn {
+    margin-left: -7px;
+  }
+
   .qw-ui .qw-pb-fit-split {
     grid-template-columns: minmax(0, 1fr);
   }
