@@ -26,5 +26,5 @@ Distill or maintain structured private playbooks in Quiet Winners for `$ARGUMENT
   3. Library dedup (`get_my_playbooks` + `search_playbooks` with `mode` `catalog` for live tags and `mode` `list` with `include_private` `true`, checking `catalog_size`).
   4. Site verification (`lookup_site_traffic`, `search_leaderboard`, `get_site_research`) + same-author attribution cross-check across recent posts/interviews.
   5. Write it by type (`tactic` or `claim_check`) following rubric section 4: one fact in one place, facts instead of disclaimers, nothing about your own process, within the length limits. Then read it back with the questions in section 8.
-  6. Optional dynamic project fit via `get_my_projects`.
+  6. Optional dynamic project fit via `get_my_projects` (tactics only).
   7. Preview and confirm before calling `save_my_playbook`; list what you could not verify in the chat reply, not in the playbook.

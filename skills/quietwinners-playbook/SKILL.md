@@ -82,7 +82,7 @@ Build `content` (< 32 KB JSON) per [references/playbook-rubric.md](references/pl
 - **Sources**: zero dangling `[R#]`; `ORPHAN_SOURCE` warns in private, errors in public; inference-only <= 50% (`HIGH_INFERENCE_RATIO`).
 - **Read it back** with the six questions in §8 and fix every "yes" before showing it.
 
-#### Step 6: Optional dynamic project fit
+#### Step 6: Optional dynamic project fit (tactics only)
 
 Never hardcode fit ratings in `PlaybookContent`. Call `get_my_projects` (reconcile against workspace: current turn -> single-sided -> fresher `updated_at` -> ask before `save_my_project`), keep `proj_` projects local (ask before copying into `context_override`), and rate `good_fit` / `conditional_fit` / `poor_fit` against `conditions`, `at_a_glance`, and step `caution`s.
 
