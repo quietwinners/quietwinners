@@ -1137,14 +1137,14 @@ function buildStructuredPlaybookContent(overrides = {}) {
     flow: [
       { label: "Task query", sub: "Exact format pair" },
       { label: "Free utility", sub: "No login wall" },
-      { label: "Result CTA", sub: "Contextual next step" },
+      { label: "Result CTA", sub: "Contextual next step [Inference]" },
     ],
     proof: [
       {
         subject: "fastpdf.example",
         host: "fastpdf.example",
         outcome: "positive",
-        metric: "+34% sign-ups",
+        metric: "+34% sign-ups [R1]",
         takeaway: "Top 30 converter routes account for 74% of non-branded organic visits [R1].",
         verified_at: "2026-12-02",
         data_sources: ["live_traffic_lookup", "site_research"],
@@ -1159,7 +1159,7 @@ function buildStructuredPlaybookContent(overrides = {}) {
     ],
     comparison_table: {
       caption: "Completion rate by landing format [R1]",
-      columns: ["Landing format", "Login wall", "Completion"],
+      columns: ["Landing format", "Login wall", "Completion [R1]"],
       rows: [
         { cells: ["Gated tool", "Required", "12%"] },
         { cells: ["Browser-local tool", "None", "51%"] },
@@ -1175,12 +1175,12 @@ function buildStructuredPlaybookContent(overrides = {}) {
       steps: [
         {
           title: "Ship 20 high-intent routes",
-          detail: "Put `<div data-tool></div>` above the fold and follow [the indexing guide](R1).",
+          detail: "Put `<div data-tool></div>` above the fold and follow [the `noindex` guide](R1).",
           caution: "Swapping only the H1 across 200 URLs triggers index bloat [R1].",
           examples: [
             {
               kind: "compare",
-              label: "Page headline framing",
+              label: "Page headline framing [R1]",
               bad: "Free Online File Converter Tool for Everyone [Inference]",
               good: "Convert HEIC to PNG in Your Browser (No Upload) [R1]",
             },
@@ -1375,6 +1375,7 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
     'data-section-kind="my-runs"',
     'data-section-kind="why"',
     'data-section-kind="examples"',
+    'data-section-kind="comparison"',
     'data-section-kind="how-to"',
     'data-section-kind="first-test"',
     'class="qw-pb-closing"',
@@ -1398,12 +1399,20 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   assert.match(stepOne, /<dd>Convert HEIC to PNG in Your Browser \(No Upload\)<\/dd>/);
   // Backticks become code and [text](R1) links to the source.
   assert.match(stepOne, /<code class="qw-pb-code">&lt;div data-tool&gt;&lt;\/div&gt;<\/code>/);
-  assert.match(stepOne, /<a[^>]*href="https:\/\/safe-source\.example\/converter-analysis"[^>]*>the indexing guide/);
+  assert.match(
+    stepOne,
+    /<a[^>]*href="https:\/\/safe-source\.example\/converter-analysis"[^>]*>the <code class="qw-pb-code">noindex<\/code> guide/,
+  );
 
   // Evidence rows name the site, link to it and lead with the number.
   assert.match(html, /data-proof-outcome="positive"[\s\S]*href="\/sites\/fastpdf\.example"[\s\S]*\+34% sign-ups/);
   assert.match(html, /data-proof-outcome="cautionary"[\s\S]*thinclone\.example/);
-  assert.match(html, /data-section-kind="comparison-table"[\s\S]*Browser-local tool/);
+  // Options to choose between sit under the table's own caption, not under "Real examples".
+  assert.match(
+    html,
+    /data-section-kind="comparison"><h2 class="qw-pb-h2">Completion rate by landing format<\/h2>[\s\S]*Browser-local tool/,
+  );
+  assert.equal(html.includes("<caption>"), false);
 
   // Sources are listed in full; citation numbers stay hidden up to 10 sources.
   assert.match(html, /class="qw-pb-marked-list qw-pb-sources" data-numbered="false"/);
@@ -1417,6 +1426,7 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   for (const hidden of [
     "[R1]",
     "[Inference]",
+    "nverified",
     "Indexation and unique value check",
     "Does a hybrid beat both?",
     "Added live traffic verification",
@@ -1427,7 +1437,6 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   ]) {
     assert.equal(text.includes(hidden), false, hidden);
   }
-  assert.match(html, /data-attribution="unverified"[^>]*>Unverified/);
 });
 
 test("PlaybookCardView pairs a belief with the facts on a claim check and leaves out anything to carry out", () => {
@@ -1636,17 +1645,17 @@ test("PlaybookCardView numbers citations only above 10 sources and closes the ga
   assert.equal(/qw-cite-pill|qw-cite-run|qw-src-n/.test(ten), false, "10 sources still hide citation numbers");
   assert.equal(/\[R\d+/.test(ten), false, "10 sources must strip all [R#] tokens cleanly");
   for (const expected of [
-    /Leading citation stripped cleanly <span class="qw-pb-unverified-mark"/,
+    /<p[^>]*>Leading citation stripped cleanly\.<\/p>/,
     /Three independent sources agree on route density\./,
     /Mid-sentence refs leave one space and trailing refs leave none<\/p>/,
     /Quoted &quot;works well&quot; and curly \u201cworks well\u201d with brace \{ok\} and ellipsis\u2026/,
-    /Opening \(details\) and see &quot;next quote&quot; plus multi-space <span class="qw-pb-unverified-mark"[^>]*>Unverified<\/span> and text/,
-    /Claim <span class="qw-pb-unverified-mark"[^>]*>Unverified<\/span>\. Tail <span class="qw-pb-unverified-mark"[^>]*>Unverified<\/span><\/p>/,
+    /Opening \(details\) and see &quot;next quote&quot; plus multi-space and text/,
+    /Claim\. Tail<\/p>/,
     /Talk\.<\/p>/,
     /He called it &quot;fast&quot; and cheap, while Users&#x27; retention rose and opening &quot;note&quot; stayed tight\.<\/p>/,
     /It scales \u2014 unless churn spikes\u2014really\.<\/p>/,
     /\u4e2d\u6587\u540e\u7eed\u3001\u7559\u5b58\u3002\u65b0\u53e5\u3002\u300c\u8f6c\u5316\u300d\u3002&quot;\u6d4b\u8bd5&quot;\u3002\u4e2d\u6587 English\.<\/p>/,
-    /Localized inference and unverified <span class="qw-pb-unverified-mark"/,
+    /Localized inference and unverified\.<\/p>/,
     /Check lowercase \[r1\] stays plain text/,
   ]) {
     assert.match(ten, expected);

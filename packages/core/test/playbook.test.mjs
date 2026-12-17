@@ -16,12 +16,14 @@ import {
   applyPlaybookEvolutionPatch,
   auditPlaybooks,
   buildForkedPlaybookContent,
+  derivePrivatePlaybookSummary,
   detectDuplicatePlaybook,
   extractPlaybookContentMeta,
   normalizePlaybookSourceUrl,
   normalizePlaybookTagId,
   parsePlaybookYaml,
   parsePlaybookYamlWithError,
+  playbookLeadText,
   projectPlaybookContentFields,
   renderPlaybookMarkdown,
   resolvePlaybookBudgetCondition,
@@ -176,6 +178,10 @@ describe("@quietwinners/core/playbook engine", () => {
     });
     assert.equal(res.content.flow?.length, 3);
     assert.equal(res.content.comparison_table?.rows.length, 2);
+    assert.match(
+      renderPlaybookMarkdown("Free calculators", "", res.content),
+      /## Conversion by entry format \[R1\]\n\n\| Format \| Friction \| CTA CTR \|/,
+    );
     // Cautions and examples stay with their step.
     assert.match(res.content.how_to.steps[0].caution, /core updates/);
     assert.equal(res.content.how_to.steps[1].examples?.[0].kind, "compare");
@@ -1619,8 +1625,8 @@ describe("@quietwinners/core/playbook engine", () => {
   });
 
   test("escapes raw HTML in snippet examples with dynamic fences, enforces strict types on conflicts/superseded/related/examples, and validates rubric JSON with zero warnings", () => {
-    // 1. Dynamic backtick fence prevents fence-break HTML injection in code snippets,
-    //    and prose snippets escape unclosed-fence HTML cleanly.
+    // 1. A dynamic fence keeps code and multi-line wording literal, line breaks included, and
+    //    one-line wording escapes raw HTML.
     const htmlAttackMd = renderPlaybookMarkdown(
       "Snippet Escape Check",
       "Verify snippet escaping.",
@@ -1643,6 +1649,11 @@ describe("@quietwinners/core/playbook engine", () => {
                   style: "prose",
                   text: "```\n<img src=x onerror=alert(1)>",
                 },
+                {
+                  kind: "snippet",
+                  label: "One-line attempt",
+                  text: "Paste <img src=y onerror=alert(1)> here",
+                },
               ],
             },
           ],
@@ -1650,8 +1661,8 @@ describe("@quietwinners/core/playbook engine", () => {
       }),
     );
     assert.match(htmlAttackMd, /^ {5}````\n {5}ok\n {5}```\n {5}<script>alert\(1\)<\/script>\n {5}```\n {5}````$/m);
-    assert.equal(htmlAttackMd.includes("<img src=x"), false, "prose snippet must escape raw HTML");
-    assert.match(htmlAttackMd, /&lt;img src=x onerror=alert\(1\)>/);
+    assert.match(htmlAttackMd, /^ {5}````\n {5}```\n {5}<img src=x onerror=alert\(1\)>\n {5}````$/m);
+    assert.match(htmlAttackMd, /One-line attempt: Paste &lt;img src=y onerror=alert\(1\)> here/);
 
     // 2. Wrong-type conflicts, superseded, related emit INVALID_TYPE; patch rejects bad set_superseded/set_notes.
     const badMeta = validatePlaybookContent(
@@ -1774,6 +1785,11 @@ describe("@quietwinners/core/playbook engine", () => {
       assert.equal(res.ok, false, field);
       assert.ok(res.issues.some((i) => i.code === "INVALID_FIELD" && i.path === `content.${field}`), field);
     }
+    for (const field of ["skip_if", "cost_note"]) {
+      const at_a_glance = { ...claim.at_a_glance, [field]: "One afternoon" };
+      const res = validatePlaybookContent({ ...claim, at_a_glance }, opts);
+      assert.ok(res.issues.some((i) => i.code === "INVALID_FIELD" && i.path === `content.at_a_glance.${field}`), field);
+    }
     const withVerdict = validatePlaybookContent(validActiveContent({ claim_verdict: claim.claim_verdict }), opts);
     assert.ok(withVerdict.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "content.claim_verdict"));
 
@@ -1786,6 +1802,91 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.match(md, /## Evidence/);
     assert.match(md, /## Where it still applies/);
     assert.doesNotMatch(md, /## Steps|Best for/);
+  });
+
+  test("checks citations wherever the page shows them, and says which ones it cannot read", () => {
+    const opts = { title: "Free calculators", scope: "public", todayIso: "2026-12-14" };
+    const base = validActiveContent();
+    const proof = (overrides) => [{ ...base.proof[0], ...overrides }];
+    const warned = (res, code) => res.issues.filter((i) => i.code === code).map((i) => i.path);
+    const citationIssues = (res) => res.issues.filter((i) => i.code !== "HIGH_INFERENCE_RATIO");
+
+    // A source cited only next to its number is cited, and a wrong ref there is caught.
+    const uncited = { ...base, why_it_works: ["People finish the job first."], how_to: { steps: base.how_to.steps.map(({ title }) => ({ title, detail: "Ship it." })) } };
+    assert.deepEqual(warned(validatePlaybookContent(uncited, opts), "ORPHAN_SOURCE"), ["content.sources[0]"]);
+    const inMetric = validatePlaybookContent({ ...uncited, proof: proof({ metric: "+34% sign-ups [R1]" }) }, opts);
+    assert.equal(inMetric.ok, true, JSON.stringify(inMetric.issues));
+    assert.deepEqual(warned(inMetric, "ORPHAN_SOURCE"), []);
+    for (const content of [
+      { ...base, proof: proof({ metric: "+34% [R9]" }) },
+      { ...base, flow: [{ label: "Search [R9]" }, { label: "Result" }] },
+      { ...base, comparison_table: { columns: ["Format", "CTR [R9]"], rows: [{ cells: ["A", "1%"] }, { cells: ["B", "2%"] }] } },
+    ]) {
+      assert.equal(validatePlaybookContent(content, opts).issues.filter((i) => i.code === "DANGLING_REFERENCE").length, 1);
+    }
+
+    // Code is code: neither a code span nor a code snippet cites anything.
+    const code = validatePlaybookContent(
+      {
+        ...base,
+        why_it_works: ["Read `rows[R9]` and `[text](https://example.com)` as code [R1]."],
+        how_to: {
+          steps: [
+            { ...base.how_to.steps[0], examples: [{ kind: "snippet", label: "Lookup", style: "code", text: "rows[R9]" }] },
+            base.how_to.steps[1],
+          ],
+        },
+      },
+      opts,
+    );
+    assert.deepEqual(citationIssues(code), []);
+
+    const unreadable = ["[policy](R1, R2)", "[policy](https://example.com/policy)", "[R1-R3]", `[${"long ".repeat(30)}](R1)`];
+    for (const token of unreadable) {
+      const res = validatePlaybookContent({ ...base, why_it_works: [`It ranks [R1], see ${token}.`] }, opts);
+      assert.deepEqual(warned(res, "MALFORMED_CITATION"), ["content.why_it_works[0]"], token);
+      assert.equal(res.ok, true);
+    }
+    const fine = validatePlaybookContent({ ...base, why_it_works: ["It ranks [R1], see [their `noindex` policy](R1) [Inference]."] }, opts);
+    assert.deepEqual(citationIssues(fine), []);
+
+    // Text people copy or scan stays free of tags.
+    const tagged = validatePlaybookContent(
+      {
+        ...base,
+        proof: proof({ subject: "calcexample.com [R1]" }),
+        how_to: { steps: [{ ...base.how_to.steps[0], examples: [{ kind: "compare", label: "Button", bad: "Sign up [R1]", good: "Save result" }] }] },
+      },
+      { ...opts, title: "Free calculators [Inference]", summary: "Build one [R1]." },
+    );
+    assert.equal(tagged.ok, true, JSON.stringify(tagged.issues));
+    assert.deepEqual(warned(tagged, "MISPLACED_CITATION"), [
+      "title",
+      "summary",
+      "content.proof[0].subject",
+      "content.how_to.steps[0].examples[0].bad",
+    ]);
+
+    // A bracketed word in a title can be the user's own, so it never blocks the save.
+    const bracketed = validatePlaybookContent(base, { ...opts, title: "Launch notes [R2 beta]" });
+    assert.equal(bracketed.ok, true, JSON.stringify(bracketed.issues));
+    assert.deepEqual(warned(bracketed, "MISPLACED_CITATION"), ["title"]);
+
+    const { conditions: _conditions, ...unconditioned } = base;
+    assert.deepEqual(warned(validatePlaybookContent(unconditioned, opts), "MISSING_CONDITIONS"), ["content.conditions"]);
+  });
+
+  test("falls back to a plain body sentence when an entry has no summary", () => {
+    const tactic = validActiveContent();
+    assert.match(derivePrivatePlaybookSummary("T", playbookLeadText(tactic)), /^Free single-purpose calculators .* fuller workflow\.$/);
+    const claim = {
+      ...tactic,
+      why_it_works: [],
+      how_to: { steps: [] },
+      claim_verdict: { statement: "Views are growth", verdict: "contradicted", reasoning: "Views count [loads](R1), not people [R1, R2] [Inference]." },
+    };
+    assert.equal(derivePrivatePlaybookSummary("T", playbookLeadText(claim)), "Views count loads, not people.");
+    assert.equal(derivePrivatePlaybookSummary("T", playbookLeadText({ ...claim, claim_verdict: undefined, first_test: undefined })), "T");
   });
 
   test("quotes the same length limits in the validator, the tool descriptions and the rubric", () => {

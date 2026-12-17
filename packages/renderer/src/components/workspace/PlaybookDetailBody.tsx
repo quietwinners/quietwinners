@@ -34,6 +34,7 @@ import {
   type PlaybookCiteContextValue,
   PlaybookCitedBlock,
   PlaybookCitedText,
+  plainPlaybookText,
   resolveEnumLabel,
 } from "./PlaybookCitedText.js";
 import {
@@ -43,6 +44,7 @@ import {
   FactGrid,
   FlowStrip,
   type Formatters,
+  hasComparisonRows,
   record,
   records,
   RelatedPlaybooks,
@@ -196,7 +198,10 @@ export function PlaybookDetailBody({
   const stats = playbook.latestStats ?? null;
   const reasons = asTextList(content?.why_it_works);
   const flow = records<PlaybookFlowStep>(content?.flow).filter((step) => asTrimmedText(step.label));
-  const hasEvidence = Boolean(proof.length || examples.length || table || stats);
+  // On a tactic the table compares options; on a claim check it is part of the evidence.
+  const hasEvidence = Boolean(proof.length || examples.length || stats || (isClaim && table));
+  const tableHeading =
+    plainPlaybookText(asTrimmedText(table?.caption)) || t("workspace.playbooks.secComparison");
   // A claim check changes a belief; it has nothing to carry out.
   const steps = isClaim ? [] : records<PlaybookStep>(content?.how_to?.steps);
   const prerequisites = asTrimmedText(content?.how_to?.prerequisites);
@@ -237,7 +242,7 @@ export function PlaybookDetailBody({
         onInspect={onInspect}
         formatters={formatters}
       />
-      <ComparisonTable table={table} cite={cite} />
+      {isClaim ? <ComparisonTable table={table} cite={cite} /> : null}
     </>
   ) : null;
 
@@ -255,7 +260,7 @@ export function PlaybookDetailBody({
 
   const safeBackHref = sanitizeRendererHref(backHref, false);
   const showTopBar = Boolean(!hideTopLine && (railTopSlot || safeBackHref || headerActionsSlot));
-  const lead = asTrimmedText(playbook.summary);
+  const lead = plainPlaybookText(asTrimmedText(playbook.summary));
   const updated = asTrimmedText(updatedAt) || asTrimmedText(playbook.updatedAt);
   const risingSites = playbook.risingSitesCount ?? 0;
 
@@ -377,12 +382,19 @@ export function PlaybookDetailBody({
                     t("workspace.playbooks.secWhy"),
                     <>
                       {reasons.map((text, idx) => paragraph(text, `why-${idx}`))}
-                      <FlowStrip steps={flow} />
+                      <FlowStrip steps={flow} cite={cite} />
                     </>,
                   )
                 : null}
               {content && evidence
                 ? section("examples", t("workspace.playbooks.secExamples"), evidence)
+                : null}
+              {hasComparisonRows(table)
+                ? section(
+                    "comparison",
+                    tableHeading,
+                    <ComparisonTable table={table} cite={cite} hideCaption />,
+                  )
                 : null}
             </>
           )}

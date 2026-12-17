@@ -34,6 +34,7 @@ import {
   normalizePlaybookTimeToResultsCondition,
   normalizePrivateCustomTags,
   parsePlaybookYamlWithError,
+  playbookLeadText,
   renderPlaybookMarkdown,
   serializePlaybookYaml,
   serializeYamlObject,
@@ -1837,8 +1838,7 @@ function parseLocalRecord(
   }
 
   const explicitSummary = strVal(meta, "summary");
-  const fallbackBodyForSummary =
-    markdownBody || content.why_it_works[0] || content.notes || title;
+  const fallbackBodyForSummary = markdownBody || playbookLeadText(content) || title;
   const summary = derivePrivatePlaybookSummary(title, fallbackBodyForSummary, explicitSummary);
   const renderedCanonical = renderPlaybookMarkdown(title, summary, content);
   const hasDiskMarkdownBody = ext === ".md" && markdownBody.length > 0;
@@ -2695,14 +2695,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     this.prepareRevisionsWritePath(rootReal, privatePlaybookId);
 
-    const renderedBody = renderPlaybookMarkdown(
-      cleanTitle,
-      input.summary ?? normalizedContent.why_it_works[0] ?? normalizedContent.notes ?? cleanTitle,
-      normalizedContent,
-    );
     const cleanSummary = derivePrivatePlaybookSummary(
       cleanTitle,
-      normalizedContent.why_it_works[0] ?? normalizedContent.notes ?? renderedBody,
+      playbookLeadText(normalizedContent),
       input.summary,
     );
     const finalBodyMarkdown = renderPlaybookMarkdown(cleanTitle, cleanSummary, normalizedContent);
@@ -2871,7 +2866,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       input.summary !== undefined
         ? derivePrivatePlaybookSummary(
             nextTitle,
-            patched.content.why_it_works[0] ?? patched.content.notes ?? nextTitle,
+            playbookLeadText(patched.content),
             input.summary,
           )
         : record.summary;
@@ -3184,7 +3179,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       input.summary !== undefined
         ? derivePrivatePlaybookSummary(
             nextTitle,
-            nextContentRaw.why_it_works[0] ?? nextContentRaw.notes ?? nextTitle,
+            playbookLeadText(nextContentRaw),
             input.summary,
           )
         : record.summary;

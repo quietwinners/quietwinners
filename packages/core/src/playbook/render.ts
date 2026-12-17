@@ -247,7 +247,7 @@ export function renderPlaybookMarkdown(
     ? table.rows.filter((row) => Array.isArray(row?.cells) && row.cells.length > 0)
     : [];
   const hasTable = tableCols.length >= 2 && tableRows.length >= 2;
-  if (proofList.length > 0 || hasTable) {
+  if (proofList.length > 0 || (isClaim && hasTable)) {
     lines.push(isClaim ? "## Evidence" : "## Real examples");
     lines.push("");
     for (const item of proofList) {
@@ -259,17 +259,17 @@ export function renderPlaybookMarkdown(
       );
     }
     if (proofList.length > 0) lines.push("");
-    if (hasTable) {
-      const cell = (value: unknown) => safeInlineMarkdown(value).replace(/\|/g, "\\|");
-      if (safeText(table?.caption)) {
-        lines.push(`**${safeInlineMarkdown(table?.caption)}**`);
-        lines.push("");
-      }
-      lines.push(`| ${tableCols.map(cell).join(" | ")} |`);
-      lines.push(`| ${tableCols.map(() => "---").join(" | ")} |`);
-      for (const row of tableRows) lines.push(`| ${row.cells.map(cell).join(" | ")} |`);
-      lines.push("");
-    }
+  }
+  if (hasTable) {
+    const cell = (value: unknown) => safeInlineMarkdown(value).replace(/\|/g, "\\|");
+    const caption = safeInlineMarkdown(table?.caption);
+    // A claim check's table is part of the evidence; a tactic's compares options under its own heading.
+    if (!isClaim) lines.push(`## ${caption || "Comparison"}`, "");
+    else if (caption) lines.push(`**${caption}**`, "");
+    lines.push(`| ${tableCols.map(cell).join(" | ")} |`);
+    lines.push(`| ${tableCols.map(() => "---").join(" | ")} |`);
+    for (const row of tableRows) lines.push(`| ${row.cells.map(cell).join(" | ")} |`);
+    lines.push("");
   }
 
   const steps = Array.isArray(content?.how_to?.steps) ? content.how_to.steps : [];
@@ -294,7 +294,7 @@ export function renderPlaybookMarkdown(
           lines.push(`${pad}- ${label}`);
           lines.push(`${pad}  - Better: ${safeInlineMarkdown(ex.good)}`);
           lines.push(`${pad}  - Avoid: ${safeInlineMarkdown(ex.bad)}`);
-        } else if (ex?.kind === "snippet" && ex.style === "code") {
+        } else if (ex?.kind === "snippet" && (ex.style === "code" || safeText(ex.text).includes("\n"))) {
           const codeBody = safeText(ex.text).replace(/\r\n/g, "\n");
           const fence = dynamicBacktickFence(codeBody);
           lines.push(`${pad}- ${label}`);

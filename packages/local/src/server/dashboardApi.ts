@@ -4,6 +4,7 @@ import {
   McpToolError,
   OFFICIAL_BYOK_PROVIDERS,
   checkAnalyzableHost,
+  linkedPlaybookIds,
   normalizeHost,
   validateProviderQuestionOverrides,
   type McpToolName,
@@ -18,6 +19,7 @@ import {
 } from "@quietwinners/core";
 import type {
   PlaybookDetailData,
+  PlaybookRelatedData,
   PlaybookSummaryData,
   PlaybookTagData,
   SiteLiveFindingItem,
@@ -471,7 +473,6 @@ export async function buildPlaybooksListPayload(
       knowledgeStatus: p.knowledgeStatus,
       evidenceLevel: p.evidenceLevel,
       stepsCount: p.stepsCount,
-      killCriteriaPreview: priv?.firstTestKillCriteria ?? [],
       updatedAt: p.updatedAt,
     };
   });
@@ -483,12 +484,34 @@ export async function buildPlaybooksListPayload(
   };
 }
 
+/** Names for the playbooks this one links to. Official ids have no local copy, so they are left out. */
+async function relatedPlaybookNames(
+  runtime: LocalRuntime,
+  content: PlaybookContent,
+): Promise<Record<string, PlaybookRelatedData>> {
+  const ids = new Set(linkedPlaybookIds(content));
+  if (ids.size === 0 || !runtime.ports.privatePlaybooks) return {};
+  const all = await runtime.ports.privatePlaybooks.listPrivatePlaybooks({
+    includeArchived: true,
+    includeSuperseded: true,
+  });
+  return Object.fromEntries(
+    all
+      .filter((item) => ids.has(item.privatePlaybookId))
+      .map((item) => [
+        item.privatePlaybookId,
+        { title: item.title, summary: item.summary, tags: buildLocalPlaybookTags(item.tags) },
+      ]),
+  );
+}
+
 export async function buildPlaybookDetailPayload(
   runtime: LocalRuntime,
   playbookId: string,
 ): Promise<{
   playbook: PlaybookSummaryData;
   detail: PlaybookDetailData;
+  related: Record<string, PlaybookRelatedData>;
   content: PlaybookContent;
   appliesTo: PlaybookAppliesTo;
   baseVersion: number;
@@ -519,7 +542,6 @@ export async function buildPlaybookDetailPayload(
       knowledgeStatus: privateLoaded.knowledgeStatus,
       evidenceLevel: privateLoaded.evidenceLevel,
       stepsCount: privateLoaded.content.how_to.steps.length,
-      killCriteriaPreview: privateLoaded.firstTestKillCriteria,
       updatedAt: privateLoaded.updatedAt,
     };
     const detail: PlaybookDetailData = {
@@ -531,6 +553,7 @@ export async function buildPlaybookDetailPayload(
     return {
       playbook,
       detail,
+      related: await relatedPlaybookNames(runtime, privateLoaded.content),
       content: privateLoaded.content,
       appliesTo: privateLoaded.appliesTo,
       baseVersion: privateLoaded.baseVersion,
@@ -573,9 +596,6 @@ export async function buildPlaybookDetailPayload(
     knowledgeStatus: loaded.knowledgeStatus,
     evidenceLevel: loaded.evidenceLevel,
     stepsCount: loaded.stepsCount,
-    killCriteriaPreview:
-      privMeta?.firstTestKillCriteria ??
-      (loaded.content.first_test?.kill_criteria ? [loaded.content.first_test.kill_criteria] : []),
     updatedAt: loaded.updatedAt,
   };
   const detail: PlaybookDetailData = {
@@ -587,6 +607,7 @@ export async function buildPlaybookDetailPayload(
   return {
     playbook,
     detail,
+    related: await relatedPlaybookNames(runtime, loaded.content),
     content: loaded.content,
     appliesTo: loaded.appliesTo,
     baseVersion,

@@ -637,20 +637,20 @@ Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PRIVATE_PLAYBOOK_NOT_FOUND`,
 
 **Save, evolve, fork, or archive a private playbook**
 
-Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data. Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs.
+Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook, hosted or in the local playbooks directory. Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first, and never call it from scheduled or automated runs.
 
-Pick the type first. Use `tactic` when the reader carries something out, and `claim_check` when they only stop believing or measuring something; a `claim_check` has no conditions, steps, or test.
+Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
 Write in the user's language for a busy reader who never saw the source or this chat:
-- State each fact once, in the field described for it, within the length given there (two Chinese, Japanese, or Korean characters count as one word).
+- State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).
 - State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.
-- Say what to do instead of opening sentences with "don't", and use the terms people in the trade use.
-- Leave out to-do items and remarks about your own process. Tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.
-- After a number or key fact put its source as [R1]; after your own deduction put [Inference]. Pages hide both tags. Keep them out of `title`, `summary`, and `examples`.
+- Say what to do instead of opening sentences with "don't", in the terms people in the trade use.
+- Leave out to-do items and remarks about your own process: tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.
+- After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.
 
-Writes run deterministic checks (secrets, dangling [R#] citations, tag slugs, conditions, completeness for `active`, fields that do not belong to the type, and duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists text that runs too long; fix it by cutting, not by moving it elsewhere.
+Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.
 
-Use `action` `create` with `title`, `summary`, and `content` (a quick `draft` or a complete `active`); `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id`; `rollback` with `rollback_to_version`; or `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.
+Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id`; `rollback` with `rollback_to_version`; or `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are routed by prefix.
 
 Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, openWorldHint false.
 
@@ -668,7 +668,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `applies_to.markets` | array of string | no | at most 30 items | Optional list of two-letter ISO country codes (such as US or GB). |
 | `applies_to.languages` | array of string | no | at most 20 items | Optional list of BCP 47 language tags (such as en or zh-Hans). |
 | `content` | object | no |  | Structured playbook body (up to 32 KB serialized JSON). Both types use `tags`, `at_a_glance`, `proof`, and `sources`; a `tactic` adds `conditions`, `why_it_works`, `how_to`, and an optional `first_test`; a `claim_check` adds `claim_verdict`. Required for `create`; optional customization override for `fork`. |
-| `content.entry_kind` | one of `tactic`, `claim_check` | yes |  | Required entry type: `tactic` (one atomic, product-agnostic lever to carry out) or `claim_check` (a belief held across a market or platform that needs correcting, never a single-product audit). Never invent steps for a `claim_check`; save a real procedure as its own `tactic` and link the two in `related`. When two candidates would give the reader the same advice, such as one belief told from two sides, save one entry. |
+| `content.entry_kind` | one of `tactic`, `claim_check` | yes |  | Required entry type: `tactic` (one atomic, product-agnostic lever to carry out) or `claim_check` (a belief held across a market or platform that needs correcting, never a single-product audit). Never invent steps for a `claim_check`; save a real procedure as its own `tactic` and link the two in `related`. When two candidates would give the reader the same advice, such as one belief told from two sides, save one entry. A saved entry keeps its type: to change it, create a new entry and archive the old one. |
 | `content.knowledge_status` | one of `draft`, `active`, `contested`, `superseded` | yes |  | Maturity status: `draft` (quick capture, relaxed fields), `active` (full validation), `contested` (sources disagree about the tactic as you wrote it; requires `conflicts`), or `superseded` (requires `superseded` reason). |
 | `content.evidence_level` | one of `L1`, `L2`, `L3`, `L4`, `L5` | yes |  | Strength of the core conclusion: `L1` (official policy or spec), `L2` (controlled study), `L3` (first-party or observed external data), `L4` (author claim or post), or `L5` (synthesis or inference). |
 | `content.tags` | array of string | no | at most 3 items | Ordered list of 1 to 3 catalog tag slugs (first is primary; 0 to 3 allowed on private drafts). Use a parent tag only when none of its children fits, and never pair the two. Call `search_playbooks` with `mode` `catalog` first to pick live official tags rather than guessing slugs. |
@@ -680,7 +680,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.at_a_glance` | object | no |  | Who it is for, shown right under the summary. An active `tactic` needs `best_for` and `skip_if`; a `claim_check` uses only `best_for`. |
 | `content.at_a_glance.best_for` | string | yes |  | Short phrase naming the product or team it fits best (about 15 words). On a `claim_check`, who tends to make this mistake. |
 | `content.at_a_glance.skip_if` | string or null | no |  | Short phrase naming who should not use this tactic (about 18 words). |
-| `content.at_a_glance.cost_note` | string or null | no |  | Optional note on the work or money it takes (about 8 words, for example one afternoon, or 20 USD a month), shown beside the conditions. |
+| `content.at_a_glance.cost_note` | string or null | no |  | Optional note on the work or money it takes (about 8 words, for example one afternoon, or 20 USD a month). It continues the line of conditions, so start it in lowercase. |
 | `content.why_it_works` | array of string | no |  | One short paragraph (about 80 words) on why the tactic works, in terms the reader can apply to their own product. Start from the cause instead of repeating the benefit in `summary`. Results of a named site go in `proof`. Not allowed on a `claim_check`. |
 | `content.flow` | array of object | no | at least 2 items; at most 6 items | Optional 2 to 6 step funnel or loop, only when the tactic has real stages and the diagram says more than `why_it_works` does. |
 | `content.flow[].label` | string | yes | up to 80 characters | Short step name for this flow node (up to 80 characters). |
@@ -693,8 +693,8 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.proof[].host` | string or null | no |  | Optional normalized website hostname to link to its site intelligence view. |
 | `content.proof[].verified_at` | string or null | no |  | Optional YYYY-MM-DD date when this observation was verified. |
 | `content.proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Optional Quiet Winners data sources that back the figure in this row (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`). |
-| `content.comparison_table` | object | no |  | Optional 2 to 6 row by 2 to 4 column table, only for real benchmarks, pricing tiers, or trade-offs found in the sources. Numbers shown here are not repeated in `proof`. |
-| `content.comparison_table.caption` | string or null | no |  | Optional concise heading above the comparison table. |
+| `content.comparison_table` | object | no |  | Optional 2 to 6 row by 2 to 4 column table, only for real benchmarks, pricing tiers, or trade-offs found in the sources: options to choose between on a `tactic`, or evidence on a `claim_check`. Numbers shown here are not repeated in `proof`. |
+| `content.comparison_table.caption` | string or null | no |  | Short heading for the table. On a `tactic` it is the section heading on the page. |
 | `content.comparison_table.columns` | array of string | yes | at least 2 items; at most 4 items | 2 to 4 column header labels for the comparison table. |
 | `content.comparison_table.rows` | array of object | yes | at least 2 items; at most 6 items | 2 to 6 data rows matching the column count in `columns`. |
 | `content.comparison_table.rows[].cells` | array of string | yes | at least 2 items; at most 4 items | Ordered cell values matching `columns` one-to-one. |
@@ -795,7 +795,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_proof[].verified_at` | string or null | no |  | Optional YYYY-MM-DD date when this observation was verified. |
 | `patch.set_proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Optional Quiet Winners data sources used for verification. |
 | `patch.set_comparison_table` | object or null | no |  | Optional replacement 2 to 6 row comparison table object, or null to remove it. |
-| `patch.set_comparison_table.caption` | string or null | no |  | Optional concise heading above the comparison table. |
+| `patch.set_comparison_table.caption` | string or null | no |  | Short heading for the table. |
 | `patch.set_comparison_table.columns` | array of string | yes | at least 2 items; at most 4 items | 2 to 4 column header labels. |
 | `patch.set_comparison_table.rows` | array of object | yes | at least 2 items; at most 6 items | 2 to 6 comparison rows matching `columns`. |
 | `patch.set_comparison_table.rows[].cells` | array of string | yes | at least 2 items; at most 4 items | Ordered cell values matching `columns`. |

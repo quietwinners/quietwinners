@@ -32,9 +32,9 @@ Solo builders have little attention to spare. Warn about high-enforcement, irrev
 Ask what the reader does differently afterwards.
 
 - **They carry something out: `tactic`.** It has `conditions`, `how_to.steps` and, when a small trial makes sense, `first_test`.
-- **They stop believing or measuring something: `claim_check`.** It has the belief, what is true, the evidence, and where the belief still applies. It has no `conditions`, `why_it_works`, `flow`, `how_to` or `first_test`; saving them returns `INVALID_FIELD`. Its `summary` says in one sentence what to look at instead.
+- **They stop believing or measuring something: `claim_check`.** It has the belief, what is true, the evidence, and where the belief still applies. It has no `conditions`, `skip_if`, `cost_note`, `why_it_works`, `flow`, `how_to` or `first_test`; saving them returns `INVALID_FIELD`. Its `summary` says in one sentence what to look at instead.
 
-Never invent steps to fill out a claim check. When the source also gives a real procedure, save that as its own tactic and link the two in `related`. Use `claim_check` only for beliefs held across a market or platform.
+Never invent steps to fill out a claim check. When the source also gives a real procedure, save that as its own tactic and link the two in `related`. Use `claim_check` only for beliefs held across a market or platform. A saved entry keeps its type: when a draft turns out to be the other one, create a new entry and archive the draft.
 
 ### Splitting one source
 
@@ -132,9 +132,10 @@ The page shows everything you write, so shorter wins. The validator warns (`TRIM
 
 ### Links and citations
 
-- `[their spam policy](R2)` links words to a source. Use it where a reader would want to open something: an official rule, a live example.
-- `[R1]` records where a figure came from. Use it on numbers and key facts, not on every sentence; pages show it only above 10 sources.
-- `[Inference]` marks your own deduction, `[Unverified]` a figure you could not confirm. Keep all tags in ASCII in every language, and out of `title`, `summary` and step `examples`, which people copy as they are. Wrap code and HTML in backticks.
+- `[their spam policy](R2)` links words to one source. Use it where a reader would want to open something: an official rule, a live example. The parentheses take a `ref`, never a URL.
+- `[R1]` records where a figure came from; two sources are `[R1, R2]`. Use it on numbers and key facts, not on every sentence; pages show it only above 10 sources.
+- `[Inference]` marks your own deduction, `[Unverified]` a figure only its author vouches for. Pages hide both, so name who reports such a figure: "Example's founder reports 34% more sign-ups".
+- Keep all tags in ASCII in every language, and out of `title`, `summary`, a proof row's `subject` and step `examples`, which people copy as they are. Wrap code and HTML in backticks.
 
 ### Tactic fields
 
@@ -187,7 +188,7 @@ Check every outside source for these and record what you find in `sources[].note
 | Check | Private `draft` | Private `active` / `contested` | Public |
 |---|---|---|---|
 | Safety and types | No secrets, no dangling `[R#]`, valid values | Same; `contested` needs `conflicts`, `superseded` needs `superseded` | Same |
-| Tactic | Any one body field | `tags`, `conditions`, `best_for` + `skip_if`, `why_it_works`, `how_to.steps`; `first_test` needs `experiment` + `kill_criteria` | Same |
+| Tactic | Any one body field | `tags`, `best_for` + `skip_if`, `why_it_works`, `how_to.steps`; `first_test` needs `experiment` + `kill_criteria`; missing `conditions` gives a warning | Same |
 | Claim check | Any one body field | `tags`, `claim_verdict` with `statement`, `verdict`, `reasoning`, and at least one `proof` row or a `comparison_table` | Same |
 | `sources` | Optional | Empty gives a warning | At least one, complete |
 
@@ -220,7 +221,8 @@ A tactic:
     "steps": [
       { "title": "Build one tool per query", "detail": "Put `<div data-calc></div>` above the fold with working defaults and no login.", "caution": "Vary the inputs or the output logic on each page; pages that only swap a word rarely get indexed." },
       { "title": "Offer the product on the result", "detail": "Place one next step under the computed output.",
-        "examples": [{ "kind": "snippet", "label": "Button copy", "text": "Save this result and track it monthly", "style": "prose" }] }
+        "examples": [{ "kind": "snippet", "label": "Button copy", "text": "Save this result and track it monthly", "style": "prose" }] },
+      { "title": "Link the tools to each other", "detail": "Under each result, link the two tools people need next, and list every tool in one sitemap." }
     ],
     "checks": [{ "what": "Works without an account", "verify": "Open in a private window and finish one calculation in under 15 seconds." }]
   },

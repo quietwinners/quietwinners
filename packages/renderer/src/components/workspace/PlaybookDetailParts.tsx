@@ -24,8 +24,8 @@ import {
   asText,
   asTextList,
   asTrimmedText,
-  copyableText,
   isPlainRecord,
+  plainPlaybookText,
   type PlaybookCiteContextValue,
   PlaybookCitedBlock,
   PlaybookCitedText,
@@ -82,7 +82,7 @@ function CaseRow({
   host: string;
   name: string;
   href: string | null;
-  metric?: string;
+  metric?: ReactNode;
   children: ReactNode;
   className?: string;
   onClick?: (event: MouseEvent<HTMLElement>) => void;
@@ -143,13 +143,16 @@ export function EvidenceList({
       {proof.map((item, idx) => {
         const host = asTrimmedText(item.host);
         const takeaway = asTrimmedText(item.takeaway);
+        const metric = asTrimmedText(item.metric);
         return (
           <CaseRow
             key={`proof-${idx}`}
             host={host}
-            name={asTrimmedText(item.subject) || host}
+            name={plainPlaybookText(asTrimmedText(item.subject)) || host}
             href={hrefFor(host)}
-            metric={asTrimmedText(item.metric)}
+            metric={
+              metric ? <PlaybookCitedText text={metric} cite={cite} scopeKey={`metric-${idx}`} /> : null
+            }
             data-proof-outcome={asTrimmedText(item.outcome)}
           >
             <p className="qw-pb-text">
@@ -199,15 +202,27 @@ export function EvidenceList({
   );
 }
 
-export function FlowStrip({ steps }: { steps: readonly PlaybookFlowStep[] }) {
+export function FlowStrip({
+  steps,
+  cite,
+}: {
+  steps: readonly PlaybookFlowStep[];
+  cite: PlaybookCiteContextValue;
+}) {
   const { t } = useRendererContext();
   if (steps.length < 2) return null;
   return (
     <ol className="qw-pb-flow" aria-label={t("workspace.playbooks.flowHeading")}>
       {steps.map((step, idx) => (
         <li key={`flow-${idx}`}>
-          <strong>{asTrimmedText(step.label)}</strong>
-          {asTrimmedText(step.sub) ? <span>{asTrimmedText(step.sub)}</span> : null}
+          <strong>
+            <PlaybookCitedText text={asTrimmedText(step.label)} cite={cite} scopeKey={`flow-${idx}`} />
+          </strong>
+          {asTrimmedText(step.sub) ? (
+            <span>
+              <PlaybookCitedText text={asTrimmedText(step.sub)} cite={cite} scopeKey={`flow-sub-${idx}`} />
+            </span>
+          ) : null}
           {idx < steps.length - 1 ? <ArrowRight size={14} aria-hidden="true" /> : null}
         </li>
       ))}
@@ -215,19 +230,32 @@ export function FlowStrip({ steps }: { steps: readonly PlaybookFlowStep[] }) {
   );
 }
 
-export function ComparisonTable({
-  table,
-  cite,
-}: {
-  table: PlaybookComparisonTable | null;
-  cite: PlaybookCiteContextValue;
-}) {
+function comparisonParts(table: PlaybookComparisonTable | null) {
   const columns = asTextList(table?.columns);
   const rows = records<PlaybookComparisonTable["rows"][number]>(table?.rows).filter((row) =>
     Array.isArray(row.cells),
   );
-  if (!table || columns.length < 2 || rows.length < 2) return null;
-  const caption = asTrimmedText(table.caption);
+  return columns.length >= 2 && rows.length >= 2 ? { columns, rows } : null;
+}
+
+export function hasComparisonRows(table: PlaybookComparisonTable | null): boolean {
+  return comparisonParts(table) !== null;
+}
+
+export function ComparisonTable({
+  table,
+  cite,
+  hideCaption = false,
+}: {
+  table: PlaybookComparisonTable | null;
+  cite: PlaybookCiteContextValue;
+  /** Set when the caption already serves as the section heading. */
+  hideCaption?: boolean;
+}) {
+  const parts = comparisonParts(table);
+  if (!table || !parts) return null;
+  const { columns, rows } = parts;
+  const caption = hideCaption ? "" : asTrimmedText(table.caption);
   return (
     <PlaybookCitedBlock className="qw-pb-table" data-section-kind="comparison-table">
       <table>
@@ -240,7 +268,7 @@ export function ComparisonTable({
           <tr>
             {columns.map((column, idx) => (
               <th key={`col-${idx}`} scope="col">
-                {column}
+                <PlaybookCitedText text={column} cite={cite} scopeKey={`table-col-${idx}`} />
               </th>
             ))}
           </tr>
@@ -298,10 +326,10 @@ function CopyButton({ text }: { text: string }) {
 
 function StepMaterial({ example }: { example: PlaybookExampleArtifact }) {
   const { t } = useRendererContext();
-  const label = asTrimmedText(example.label);
+  const label = plainPlaybookText(asTrimmedText(example.label));
   if (example.kind === "compare") {
-    const bad = copyableText(asTrimmedText(example.bad));
-    const good = copyableText(asTrimmedText(example.good));
+    const bad = plainPlaybookText(asTrimmedText(example.bad));
+    const good = plainPlaybookText(asTrimmedText(example.good));
     if (!bad && !good) return null;
     return (
       <figure className="qw-pb-material" data-example-kind="compare">
@@ -328,7 +356,7 @@ function StepMaterial({ example }: { example: PlaybookExampleArtifact }) {
   }
   const isCode = example.style === "code";
   const raw = asText(example.text).trim();
-  const body = isCode ? raw : copyableText(raw);
+  const body = isCode ? raw : plainPlaybookText(raw);
   if (!body) return null;
   return (
     <figure className="qw-pb-material" data-example-kind="snippet">

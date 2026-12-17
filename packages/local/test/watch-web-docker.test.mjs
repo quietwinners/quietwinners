@@ -697,6 +697,35 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       ).json();
       assert.equal(pbDetailByPrivateId.playbook.title, "Free SEO Tools");
 
+      // A page names the playbooks it links to, the one that replaced it included, and only local ones.
+      const draft = { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L5", tags: [] };
+      const successor = await rt.ports.privatePlaybooks.createPrivatePlaybook({
+        title: "Calculator pages",
+        summary: "Answer the query on the page.",
+        content: { ...draft, notes: "Second take." },
+      });
+      assert.equal(successor.ok, true, JSON.stringify(successor));
+      const successorId = successor.playbook.privatePlaybookId;
+      const retired = await rt.ports.privatePlaybooks.createPrivatePlaybook({
+        title: "Static guides",
+        summary: "Publish guides.",
+        content: {
+          ...draft,
+          knowledge_status: "superseded",
+          notes: "First take.",
+          superseded: { at: "2026-12-01", reason: "Calculators convert better.", by: successorId },
+          related: [{ id: pbDetail.playbook.id, why: "Same audience" }, { id: "pb_official_one", why: "Forked" }],
+        },
+      });
+      assert.equal(retired.ok, true, JSON.stringify(retired));
+      const retiredDetail = await (
+        await fetch(`${srv.url}/api/playbooks/${encodeURIComponent(retired.playbook.privatePlaybookId)}`)
+      ).json();
+      assert.deepEqual(
+        Object.entries(retiredDetail.related).map(([id, item]) => [id, item.title]).sort(),
+        [[pbDetail.playbook.id, "Free SEO Tools"], [successorId, "Calculator pages"]].sort(),
+      );
+
       // Lossless YAML and Markdown export endpoints with strict validation & security headers
       const yamlExportRes = await fetch(`${srv.url}/api/playbooks/seo-tools/export?format=yaml`);
       assert.equal(yamlExportRes.status, 200);
@@ -1267,9 +1296,6 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         assert.equal(listJson.items[0].conditions.budget, "zero_budget");
         assert.equal(listJson.items[0].evidenceLevel, "L3");
         assert.equal(listJson.items[0].stepsCount, 1);
-        assert.deepEqual(listJson.items[0].killCriteriaPreview, [
-          "Paid signups drop more than 20% over 7 days.",
-        ]);
         assert.equal(listJson.audit.active_count, 1);
 
         const authedExport = await rawHttpRequest({

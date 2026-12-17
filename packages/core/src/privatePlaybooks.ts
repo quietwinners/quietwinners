@@ -11,6 +11,7 @@ import type {
   PlaybookTeamSizeCondition,
   PlaybookTimeToResultsCondition,
 } from "./playbook/types.js";
+import { stripCitationTags } from "./playbook/validate.js";
 
 const UTF8_ENCODER = new TextEncoder();
 
@@ -148,6 +149,18 @@ export function slugifyPrivatePlaybookTitle(title: string): string {
   if (!slug) return "playbook";
   if (WINDOWS_RESERVED_BASENAMES.test(slug)) return `playbook-${slug}`;
   return slug;
+}
+
+/** The body sentence that can stand in for a missing summary, without its citation tags. */
+export function playbookLeadText(content: PlaybookContent): string {
+  const lead = [
+    content.why_it_works[0],
+    content.claim_verdict?.reasoning,
+    content.notes,
+    content.how_to.steps[0]?.detail,
+    content.first_test?.experiment,
+  ].find((text) => text?.trim());
+  return stripCitationTags(lead ?? "");
 }
 
 /** Derives a compact metadata summary from explicit summary, first body paragraph, or title. */

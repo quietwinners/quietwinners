@@ -57,6 +57,11 @@ const REF_ID_RE = /^R[1-9]\d*$/;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]`, and prose links to a source: `[their policy](R2)`.
 const INLINE_REF_RE =
   /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]|\[[^\]\n]{1,120}\]\((R[1-9]\d*)\)/g;
+const SOURCE_LINK_RE = /\[([^\]\n]{1,120})\]\(R[1-9]\d*\)/g;
+const CODE_SPAN_RE = /`[^`\n]+`/g;
+// What is left once valid citations are gone but still looks like one: `[R1-R3]`, `[text](R1, R2)`, `[text](https://...)`.
+// Lengths are capped so that a pasted page full of brackets still scans in linear time.
+const MALFORMED_CITATION_RE = /\[[^\]\n]{1,400}\]\([^)\n]{0,400}\)|\[R\d[^\]\n]{0,200}\]/g;
 
 // English attribution tags plus common CJK bracketed equivalents written via Unicode escapes to keep source ASCII-only.
 const CJK_INFERENCE_CORE = "(?:\\u63a8\\u65ad|\\u63a8\\u6f14|\\u63a8\\u6d4b|\\u63a8\\u7406)";
@@ -72,6 +77,12 @@ function buildLocalizedTagRegex(english: string, cjkCore: string): RegExp {
 
 const INFERENCE_TAG_RE = buildLocalizedTagRegex("inference", CJK_INFERENCE_CORE);
 const UNVERIFIED_TAG_RE = buildLocalizedTagRegex("unverified", CJK_UNVERIFIED_CORE);
+
+// Takes the space before a tag along; capped, because an open-ended run rescans every blank line.
+const CITATION_TAG_RE = new RegExp(
+  `[ \\t]{0,4}(?:${INLINE_REF_RE.source}|${INFERENCE_TAG_RE.source}|${UNVERIFIED_TAG_RE.source})`,
+  "gi",
+);
 
 // High-precision detector for misspelled or unsupported attribution tags (never flags normal links or UI labels).
 const UNKNOWN_TORTOISE_TAG_RE = /\u3014([^\u3014\u3015]{1,16})\u3015/g;
@@ -98,11 +109,13 @@ const SECRET_PATTERNS: ReadonlyArray<{ name: string; regex: RegExp }> = [
   { name: "Private key block", regex: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/ },
 ];
 
+/** Refs cited in prose. Code spans are code, so `rows[R1]` in backticks is not a citation. */
 export function extractInlineRefs(text: string): string[] {
   const out: string[] = [];
+  const prose = text.replace(CODE_SPAN_RE, " ");
   const re = new RegExp(INLINE_REF_RE.source, "g");
   let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
+  while ((match = re.exec(prose)) !== null) {
     if (match[1]) {
       for (const part of match[1].split(",")) {
         const ref = part.trim();
@@ -114,6 +127,19 @@ export function extractInlineRefs(text: string): string[] {
     }
   }
   return out;
+}
+
+/** Prose without citation and attribution tags, for places that show plain text. */
+export function stripCitationTags(text: string): string {
+  return text
+    .replace(SOURCE_LINK_RE, "$1")
+    .replace(CITATION_TAG_RE, "")
+    .trim();
+}
+
+function findMalformedCitations(text: string): string[] {
+  const rest = text.replace(CODE_SPAN_RE, " ").replace(INLINE_REF_RE, " ");
+  return [...new Set(rest.match(MALFORMED_CITATION_RE) ?? [])];
 }
 
 export function hasInferenceTag(text: string): boolean {
@@ -514,18 +540,28 @@ interface StatementItem {
   path: string;
   text: string;
   checkAttribution: boolean;
+  /** `plain` text is shown without citations, and `raw` text belongs to the user, links included. */
+  form: "prose" | "plain" | "raw";
 }
 
-function collectStatements(summary: string | undefined, content: PlaybookContent): StatementItem[] {
+function collectStatements(
+  title: string | undefined,
+  summary: string | undefined,
+  content: PlaybookContent,
+): StatementItem[] {
   const out: StatementItem[] = [];
-  const pushStr = (path: string, text: string | undefined, checkAttribution = true) => {
-    if (text && text.trim()) out.push({ path, text: text.trim(), checkAttribution });
+  const push = (path: string, text: string | undefined, checkAttribution: boolean, form: StatementItem["form"]) => {
+    if (text && text.trim()) out.push({ path, text: text.trim(), checkAttribution, form });
   };
+  const pushStr = (path: string, text: string | undefined, checkAttribution = true) =>
+    push(path, text, checkAttribution, "prose");
+  const pushPlain = (path: string, text: string | undefined) => push(path, text, false, "plain");
   const pushArr = (path: string, list: readonly string[], checkAttribution = true) => {
     list.forEach((item, idx) => pushStr(`${path}[${idx}]`, item, checkAttribution));
   };
 
-  pushStr("summary", summary, false);
+  pushPlain("title", title);
+  pushPlain("summary", summary);
   if (content.at_a_glance) {
     pushStr("content.at_a_glance.best_for", content.at_a_glance.best_for, false);
     pushStr("content.at_a_glance.skip_if", content.at_a_glance.skip_if, false);
@@ -537,10 +573,13 @@ function collectStatements(summary: string | undefined, content: PlaybookContent
     pushStr(`content.flow[${idx}].sub`, node.sub, false);
   });
   content.proof.forEach((item, idx) => {
+    pushPlain(`content.proof[${idx}].subject`, item.subject);
+    pushStr(`content.proof[${idx}].metric`, item.metric, false);
     pushStr(`content.proof[${idx}].takeaway`, item.takeaway, false);
   });
   if (content.comparison_table) {
     pushStr("content.comparison_table.caption", content.comparison_table.caption, false);
+    pushArr("content.comparison_table.columns", content.comparison_table.columns, false);
     content.comparison_table.rows.forEach((row, rIdx) => {
       row.cells.forEach((cell, cIdx) => {
         pushStr(`content.comparison_table.rows[${rIdx}].cells[${cIdx}]`, cell, false);
@@ -558,8 +597,13 @@ function collectStatements(summary: string | undefined, content: PlaybookContent
     pushStr(`content.how_to.steps[${idx}].detail`, step.detail, true);
     pushStr(`content.how_to.steps[${idx}].caution`, step.caution, true);
     step.examples?.forEach((example, eIdx) => {
-      if (example.kind === "snippet") {
-        pushStr(`content.how_to.steps[${idx}].examples[${eIdx}].text`, example.text, false);
+      const base = `content.how_to.steps[${idx}].examples[${eIdx}]`;
+      pushPlain(`${base}.label`, example.label);
+      if (example.kind === "compare") {
+        pushPlain(`${base}.bad`, example.bad);
+        pushPlain(`${base}.good`, example.good);
+      } else if (example.style !== "code") {
+        pushPlain(`${base}.text`, example.text);
       }
     });
   });
@@ -586,7 +630,7 @@ function collectStatements(summary: string | undefined, content: PlaybookContent
   content.related.forEach((rel, idx) => {
     pushStr(`content.related[${idx}].why`, rel.why, false);
   });
-  pushStr("content.notes", content.notes, false);
+  push("content.notes", content.notes, false, "raw");
   return out;
 }
 
@@ -1756,6 +1800,8 @@ export function validatePlaybookContent(
           ["flow", Boolean(flow)],
           ["first_test", Boolean(first_test)],
           ["how_to", steps.length > 0 || Boolean(prerequisites) || checks.length > 0],
+          ["at_a_glance.skip_if", Boolean(at_a_glance?.skip_if)],
+          ["at_a_glance.cost_note", Boolean(at_a_glance?.cost_note)],
         ]
       : [["claim_verdict", Boolean(claim_verdict)]];
   for (const [field, present] of misplaced) {
@@ -1766,8 +1812,8 @@ export function validatePlaybookContent(
       path: `content.${field}`,
       message:
         entry_kind === "claim_check"
-          ? `Claim checks have no ${field}: put what is true in claim_verdict.reasoning and the evidence in proof. Save work to carry out as a separate tactic and link it in related.`
-          : "Tactics have no claim_verdict: use entry_kind claim_check for a belief to correct, or describe the tactic in why_it_works and how_to.",
+          ? `Claim checks have no ${field}: put what is true in claim_verdict.reasoning, where the belief still applies in claim_verdict.exceptions, and the evidence in proof. Save work to carry out as a separate tactic and link it in related.`
+          : "Tactics have no claim_verdict: describe the tactic in why_it_works and how_to. For a belief to correct, create a claim_check instead; a saved entry keeps its type, so archive the old one.",
     });
   }
 
@@ -1781,6 +1827,14 @@ export function validatePlaybookContent(
           code: "INCOMPLETE_ACTIVE_PLAYBOOK",
           path: "content.at_a_glance",
           message: "Active tactics require at_a_glance with best_for and skip_if.",
+        });
+      }
+      if (!conditions) {
+        issues.push({
+          severity: "warning",
+          code: "MISSING_CONDITIONS",
+          path: "content.conditions",
+          message: "State budget, cadence, team_size, and time_to_results so readers can filter for this tactic and see what it takes.",
         });
       }
       if (why_it_works.length === 0) {
@@ -1830,7 +1884,7 @@ export function validatePlaybookContent(
   // 9. Reference closure ([R#] zero-dangling + zero-orphan) & attribution statistics
   const declaredRefs = new Set(sources.map((s) => s.ref));
   const usedRefs = new Set<string>();
-  const statements = collectStatements(options.summary, content);
+  const statements = collectStatements(options.title, options.summary, content);
 
   let totalStatements = 0;
   let citedStatements = 0;
@@ -1840,15 +1894,35 @@ export function validatePlaybookContent(
   for (const stmt of statements) {
     const refs = extractInlineRefs(stmt.text);
     for (const ref of refs) {
-      if (!declaredRefs.has(ref)) {
+      if (declaredRefs.has(ref)) {
+        usedRefs.add(ref);
+      } else if (stmt.path !== "title") {
+        // Brackets in a title may be the user's own wording, so they get the softer warning below.
         issues.push({
           severity: "error",
           code: "DANGLING_REFERENCE",
           path: stmt.path,
           message: `Inline citation [${ref}] does not match any source in content.sources.`,
         });
-      } else {
-        usedRefs.add(ref);
+      }
+    }
+    if (stmt.form === "plain") {
+      if (refs.length > 0 || hasInferenceTag(stmt.text) || hasUnverifiedTag(stmt.text)) {
+        issues.push({
+          severity: "warning",
+          code: "MISPLACED_CITATION",
+          path: stmt.path,
+          message: `${stmt.path} is shown and copied as plain text. Move the citation tag to the sentence in the body that states the fact.`,
+        });
+      }
+    } else if (stmt.form === "prose") {
+      for (const token of findMalformedCitations(stmt.text)) {
+        issues.push({
+          severity: "warning",
+          code: "MALFORMED_CITATION",
+          path: stmt.path,
+          message: `"${token.slice(0, 80)}" would show up as typed. Write [R1], [R1, R2], or [linked words](R1) with one ref from content.sources.`,
+        });
       }
     }
     if (stmt.checkAttribution) {

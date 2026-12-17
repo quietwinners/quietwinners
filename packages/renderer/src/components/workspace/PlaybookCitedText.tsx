@@ -2,27 +2,27 @@
 
 import { Fragment, type ReactNode, useId, useMemo } from "react";
 
-import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
+import { RendererLink, sanitizeRendererHref } from "../../i18n.js";
 import { BlockContext } from "../CiteScope.js";
 import { type MarginSourceEntry, SharedCitePill } from "../MarginCitations.js";
 
-const CJK_INFERENCE_PATTERN =
-  "(?:\\u63a8\\u65ad|\\u63a8\\u6f14|\\u63a8\\u6d4b|\\u63a8\\u7406)";
-const CJK_UNVERIFIED_PATTERN =
-  "(?:\\u672a\\u6838(?:\\u5b9e|\\u9a8c)?|\\u672a\\u9a8c\\u8bc1|\\u5f85(?:\\u6838\\u5b9e|\\u9a8c\\u8bc1))";
-const INFERENCE_ALTERNATION = `(?:\\[[Ii][Nn][Ff][Ee][Rr][Ee][Nn][Cc][Ee]\\]|\\[${CJK_INFERENCE_PATTERN}\\]|\\u3014${CJK_INFERENCE_PATTERN}\\u3015|\\u3010${CJK_INFERENCE_PATTERN}\\u3011|\\uff3b${CJK_INFERENCE_PATTERN}\\uff3d)`;
-const UNVERIFIED_ALTERNATION = `(?:\\[[Uu][Nn][Vv][Ee][Rr][Ii][Ff][Ii][Ee][Dd]\\]|\\[${CJK_UNVERIFIED_PATTERN}\\]|\\u3014${CJK_UNVERIFIED_PATTERN}\\u3015|\\u3010${CJK_UNVERIFIED_PATTERN}\\u3011|\\uff3b${CJK_UNVERIFIED_PATTERN}\\uff3d)`;
+// Attribution tags an assistant leaves for the next one: deduced, or vouched for by its author alone.
+const HIDDEN_TAG_CJK =
+  "(?:\\u63a8\\u65ad|\\u63a8\\u6f14|\\u63a8\\u6d4b|\\u63a8\\u7406|\\u672a\\u6838(?:\\u5b9e|\\u9a8c)?|\\u672a\\u9a8c\\u8bc1|\\u5f85(?:\\u6838\\u5b9e|\\u9a8c\\u8bc1))";
+const HIDDEN_TAG_ASCII =
+  "(?:[Ii][Nn][Ff][Ee][Rr][Ee][Nn][Cc][Ee]|[Uu][Nn][Vv][Ee][Rr][Ii][Ff][Ii][Ee][Dd])";
+const HIDDEN_TAG = `(?:\\[${HIDDEN_TAG_ASCII}\\]|\\[${HIDDEN_TAG_CJK}\\]|\\u3014${HIDDEN_TAG_CJK}\\u3015|\\u3010${HIDDEN_TAG_CJK}\\u3011|\\uff3b${HIDDEN_TAG_CJK}\\uff3d)`;
 const CODE_SPAN = "`[^`\\n]+`";
 const SOURCE_LINK = "\\[[^\\]\\n]{1,120}\\]\\(R[1-9]\\d*\\)";
 const INLINE_TOKEN_RE = new RegExp(
-  `(${CODE_SPAN}|${SOURCE_LINK}|\\[R[1-9]\\d*(?:(?:\\s*,\\s*R[1-9]\\d*)+|\\s+[^\\]]{1,80})?\\]|${INFERENCE_ALTERNATION}|${UNVERIFIED_ALTERNATION})`,
+  `(${CODE_SPAN}|${SOURCE_LINK}|\\[R[1-9]\\d*(?:(?:\\s*,\\s*R[1-9]\\d*)+|\\s+[^\\]]{1,80})?\\]|${HIDDEN_TAG})`,
   "g",
 );
 const SINGLE_REF_RE = /^\[(R[1-9]\d*)(?:\s+([^\]]{1,80}))?\]$/;
 const SOURCE_LINK_RE = /^\[([^\]\n]{1,120})\]\((R[1-9]\d*)\)$/;
 const MULTI_REF_RE = /^\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]$/;
-const INFERENCE_TOKEN_RE = new RegExp(`^${INFERENCE_ALTERNATION}$`, "i");
-const UNVERIFIED_TOKEN_RE = new RegExp(`^${UNVERIFIED_ALTERNATION}$`, "i");
+const HIDDEN_TAG_RE = new RegExp(`^${HIDDEN_TAG}$`);
+const CODE_SPAN_SPLIT_RE = new RegExp(`(${CODE_SPAN})`);
 const WORD_JOINER = "\u2060";
 /** Inline citation pills appear only once a playbook cites more sources than this. */
 export const PLAYBOOK_INLINE_CITATION_THRESHOLD = 10;
@@ -38,7 +38,6 @@ type CitedDisplayToken =
   | { kind: "text"; value: string }
   | { kind: "code"; value: string }
   | { kind: "link"; label: string; ref: string }
-  | { kind: "unverified" }
   | { kind: "ref"; raw: string; refs: string[]; multi: boolean };
 
 function buildCitedDisplayTokens(
@@ -146,27 +145,8 @@ function buildCitedDisplayTokens(
       continue;
     }
 
-    if (INFERENCE_TOKEN_RE.test(part)) {
+    if (HIDDEN_TAG_RE.test(part)) {
       strippedSinceLastVisible = true;
-      continue;
-    }
-
-    if (UNVERIFIED_TOKEN_RE.test(part)) {
-      if (strippedSinceLastVisible && tokens.length > 0) {
-        const prev = tokens[tokens.length - 1];
-        if (prev?.kind === "text" && /[ \t]+$/.test(prev.value)) {
-          const trimmed = prev.value.replace(/[ \t]+$/, "");
-          prev.value =
-            !trimmed && tokens.length === 1
-              ? ""
-              : OPENING_OR_NEWLINE_END_RE.test(trimmed)
-                ? trimmed
-                : `${trimmed} `;
-          if (!prev.value) tokens.pop();
-        }
-      }
-      strippedSinceLastVisible = false;
-      tokens.push({ kind: "unverified" });
       continue;
     }
 
@@ -218,8 +198,8 @@ function buildCitedDisplayTokens(
   return tokens;
 }
 
-/** Wording the reader copies: citation and attribution tags are bookkeeping, so they never go along. */
-export function copyableText(text: string): string {
+/** Playbook text without its citation and attribution tags, for headings and wording the reader copies. */
+export function plainPlaybookText(text: string): string {
   return buildCitedDisplayTokens(text, false)
     .map((token) => {
       if (token.kind === "text") return token.value;
@@ -287,10 +267,23 @@ export interface PlaybookCiteContextValue {
   showInlineCitations: boolean;
 }
 
+/** Link words may themselves hold a code span, as in [`robots.txt` rules](R1). */
+function linkLabel(text: string): ReactNode {
+  return text.split(CODE_SPAN_SPLIT_RE).map((part, idx) =>
+    part.length > 2 && part.startsWith("`") && part.endsWith("`") ? (
+      <code key={idx} className="qw-pb-code">
+        {part.slice(1, -1)}
+      </code>
+    ) : (
+      <Fragment key={idx}>{part}</Fragment>
+    ),
+  );
+}
+
 /**
  * Renders playbook prose. `[text](R2)` links to that source, backticks become code, and `[R2]`
  * turns into a numbered pill only when the playbook cites enough sources; otherwise it is dropped
- * without leaving a gap. `[Inference]` is never shown.
+ * without leaving a gap. `[Inference]` and `[Unverified]` are never shown.
  */
 export function PlaybookCitedText({
   text,
@@ -301,7 +294,6 @@ export function PlaybookCitedText({
   cite: PlaybookCiteContextValue;
   scopeKey: string;
 }) {
-  const { t } = useRendererContext();
   const safeText = asText(text);
   const tokens = useMemo(
     () => (safeText ? buildCitedDisplayTokens(safeText, cite.showInlineCitations) : []),
@@ -338,23 +330,10 @@ export function PlaybookCitedText({
           const href = sanitizeRendererHref(cite.entries.get(token.ref)?.url ?? null, true);
           return href ? (
             <RendererLink key={idx} href={href} external className="qw-pb-link">
-              {token.label}
+              {linkLabel(token.label)}
             </RendererLink>
           ) : (
-            <Fragment key={idx}>{token.label}</Fragment>
-          );
-        }
-
-        if (token.kind === "unverified") {
-          return (
-            <span
-              key={idx}
-              className="qw-pb-unverified-mark"
-              data-attribution="unverified"
-              title={t("workspace.playbooks.sources.unverifiedHint")}
-            >
-              {t("workspace.playbooks.badgeUnverified")}
-            </span>
+            <Fragment key={idx}>{linkLabel(token.label)}</Fragment>
           );
         }
 

@@ -609,6 +609,13 @@ export function buildForkedPlaybookContent(
   return cloned;
 }
 
+/** Every playbook a page has to name: the related ones, and the one that replaced it. */
+export function linkedPlaybookIds(content: PlaybookContent): string[] {
+  const related = Array.isArray(content?.related) ? content.related : [];
+  const ids = [...related.map((item) => item?.id), content?.superseded?.by];
+  return [...new Set(ids.map((id) => (typeof id === "string" ? id.trim() : "")).filter(Boolean))];
+}
+
 /** Extracts lightweight, index-safe metadata fields from structured PlaybookContent v3. */
 export function extractPlaybookContentMeta(content: PlaybookContent): {
   entry_kind: PlaybookContent["entry_kind"];

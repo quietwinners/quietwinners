@@ -13,6 +13,7 @@ import type {
 } from "@quietwinners/core/browser";
 import type {
   PlaybookDetailData,
+  PlaybookRelatedData,
   PlaybookSummaryData,
   SiteLiveFindingItem,
   SiteLiveMetricItem,
@@ -177,6 +178,8 @@ export interface LocalPlaybooksListPayload {
 export interface LocalPlaybookDetailPayload {
   playbook: PlaybookSummaryData;
   detail: PlaybookDetailData;
+  /** Names of the local playbooks this one links to, by id. */
+  related?: Record<string, PlaybookRelatedData>;
   content: PlaybookContent;
   appliesTo: PlaybookAppliesTo;
   baseVersion: number;

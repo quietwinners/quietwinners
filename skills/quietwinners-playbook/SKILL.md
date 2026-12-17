@@ -51,7 +51,7 @@ Default workflow for substantive articles, case write-ups, teardown findings, fi
 
 Apply [references/playbook-rubric.md](references/playbook-rubric.md) (§1-§2):
 
-- **Type**: `tactic` if the reader carries something out, `claim_check` if they only stop believing or measuring something. Never invent steps to fill out a claim check; save a real procedure as its own tactic and link it in `related`.
+- **Type**: `tactic` if the reader carries something out, `claim_check` if they only stop believing or measuring something. Never invent steps to fill out a claim check; save a real procedure as its own tactic and link it in `related`. A saved entry keeps its type: to change it, create a new one and archive the old.
 - **Atomic & product-agnostic**: one independent lever per entry. Brands appear only in `proof`. Never create single-brand case studies or single-brand `claim_check` entries.
 - **Value Gate & pragmatic risk triage**: apply §1 baselines, delta, red flags, and enforcement-weighted risk triage. Escalate high-enforcement irreversible hazards; never over-police common growth tactics. Missing named sites never blocks `active` (`L1`/`L3`/`L4` qualify; keep pure `L5` in `draft`).
 - **Multi-tactic splitting**: extract every independent tactic the source supports (never cap at 3, never pad duplicates). For > 1 candidate, run Step 3 dedup first, then, unless the user already said what to capture, present a ranked shortlist (`title`, `entry_kind`, proposed `tags`, `NEW` vs `evolve <id>`, Deep Distill / Quick Capture / Skip), and wait for picks.
@@ -68,7 +68,7 @@ Apply [references/playbook-rubric.md](references/playbook-rubric.md) (§1-§2):
 Never fabricate sites or spend credits without approval.
 
 - **Author attribution check**: check other recent posts/interviews/changelogs from the same author or team for conflicting channel attribution over the same window; log discrepancies in `sources[].note`.
-- **Tier A - No named site**: leave `proof` empty; tag unverified lifts `L4` + `[Unverified]`; sharpen `first_test.kill_criteria` when a small trial makes sense.
+- **Tier A - No named site**: leave `proof` empty; a lift only its author vouches for stays `L4`, says who reports it and carries `[Unverified]` (pages hide the tag); sharpen `first_test.kill_criteria` when a small trial makes sense.
 - **Tier B - Site not in graph**: call free `lookup_site_traffic` on 1-3 hosts (`pending` -> wait >= `retry_after_seconds` -> `get_task_result`; note `redirect_target` / `DOMAIN_REDIRECTS`; stop on `SITE_RESTRICTED`; share `resets_at` on `DAILY_FREE_LIMIT_REACHED` / `FREE_POOL_PAUSED`). Quote costs and get approval before paid `query_site_data` or `quietwinners-teardown` (`plan_teardown` + `confirm_teardown_plan`).
 - **Tier C - Site in graph**: inspect free `search_leaderboard`, `get_site_research`, owned `get_teardown_report`, or `get_watch_updates`; never expose `LOCKED_ROWS_HIDDEN`, and quote `price_credits` + `balance_credits` before `buy_teardown_report`. Record verified sites in `proof`.
 
@@ -94,7 +94,7 @@ Never hardcode fit ratings in `PlaybookContent`. Call `get_my_projects` (reconci
    - `PLAYBOOK_DUPLICATE_DETECTED`: show `existing_playbook_id`; offer `evolve` or `allow_duplicate` `true`.
    - `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: refetch via `get_my_playbooks` and retry with fresh `base_version`.
    - `PRIVATE_PLAYBOOK_LIMIT_REACHED`: if `max_playbooks` is `0`, offer local storage or upgrading; if > `0`, offer consolidating hosted entries or saving locally.
-   - On `TRIM_TEXT` / `TRIM_LIST` warnings, cut the text and save again with `evolve`. Share `private_playbook_id`, `base_version`, and any remaining `quality_report.warnings`.
+   - Clear `quality_report.warnings` with one more `evolve`: cut the text on `TRIM_TEXT` / `TRIM_LIST`, fix or move the tag on `MALFORMED_CITATION` / `MISPLACED_CITATION`, fill in `MISSING_CONDITIONS`. Share `private_playbook_id`, `base_version`, and any warnings that remain.
 3. **Close the loop**: offer to implement `first_test.experiment` (when present) and verify `how_to.checks`; remind the user to log outcomes via `evolve` (`append_my_runs` + `L3` `first_party_internal` source).
 
 ## Language, health, and rules

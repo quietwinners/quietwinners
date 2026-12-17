@@ -552,6 +552,7 @@ export function PlaybooksView({
               relatedHref={(id) =>
                 id.startsWith("pb_") ? null : `/playbooks/${encodeURIComponent(id)}`
               }
+              relatedPlaybook={(id) => activeDetailData.related?.[id] ?? null}
               siteHref={(host) => `/sites/${encodeURIComponent(host)}`}
               onInspect={onInspect}
               onPeek={onPeek}

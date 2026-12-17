@@ -2327,15 +2327,6 @@
   line-height: 0;
 }
 
-.qw-ui .qw-pb-unverified-mark {
-  margin-left: 4px;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--qw-ink-muted, #6e7485);
-  border-bottom: 1px dashed var(--qw-amber-dot, #c8a252);
-  cursor: help;
-}
-
 /* Custom Highlight API linked phrase glow */
 
 .qw-ui::highlight(rq-cite),

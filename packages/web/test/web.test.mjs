@@ -501,7 +501,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           },
         ],
         conflicts: [],
-        related: [],
+        related: [{ id: "local_pb_annual-toggle", why: "Runs after this one" }],
         history: [{ at: "2026-12-01", action: "NEW", summary: "Initial distillation." }],
       };
 
@@ -514,6 +514,7 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           initialDetailData: {
             playbook: samplePlaybooks[0],
             detail: { content: structuredContent, appliesTo: {}, examples: [] },
+            related: { "local_pb_annual-toggle": { title: "Default to annual billing" } },
             content: structuredContent,
             appliesTo: {},
             baseVersion: 2,
@@ -522,6 +523,10 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         }),
       );
 
+      assert.match(
+        playbookDetailHtml,
+        /data-section-kind="related"[\s\S]*href="\/playbooks\/local_pb_annual-toggle"[^>]*>[\s\S]*Default to annual billing/,
+      );
       assert.ok(playbookDetailHtml.includes('data-section-kind="why"'));
       assert.ok(playbookDetailHtml.includes('data-section-kind="examples"'));
       assert.ok(playbookDetailHtml.includes('data-section-kind="how-to"'));

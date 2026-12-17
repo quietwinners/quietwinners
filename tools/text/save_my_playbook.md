@@ -6,20 +6,20 @@ Save, evolve, fork, or archive a private playbook
 
 ## Description
 
-Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data. Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs.
+Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook, hosted or in the local playbooks directory. Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first, and never call it from scheduled or automated runs.
 
-Pick the type first. Use `tactic` when the reader carries something out, and `claim_check` when they only stop believing or measuring something; a `claim_check` has no conditions, steps, or test.
+Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
 Write in the user's language for a busy reader who never saw the source or this chat:
-- State each fact once, in the field described for it, within the length given there (two Chinese, Japanese, or Korean characters count as one word).
+- State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).
 - State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.
-- Say what to do instead of opening sentences with "don't", and use the terms people in the trade use.
-- Leave out to-do items and remarks about your own process. Tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.
-- After a number or key fact put its source as [R1]; after your own deduction put [Inference]. Pages hide both tags. Keep them out of `title`, `summary`, and `examples`.
+- Say what to do instead of opening sentences with "don't", in the terms people in the trade use.
+- Leave out to-do items and remarks about your own process: tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.
+- After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.
 
-Writes run deterministic checks (secrets, dangling [R#] citations, tag slugs, conditions, completeness for `active`, fields that do not belong to the type, and duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists text that runs too long; fix it by cutting, not by moving it elsewhere.
+Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.
 
-Use `action` `create` with `title`, `summary`, and `content` (a quick `draft` or a complete `active`); `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id`; `rollback` with `rollback_to_version`; or `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.
+Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id`; `rollback` with `rollback_to_version`; or `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are routed by prefix.
 
 ## Parameters
 
@@ -73,7 +73,7 @@ Structured playbook body (up to 32 KB serialized JSON). Both types use `tags`, `
 
 ### content.entry_kind
 
-Required entry type: `tactic` (one atomic, product-agnostic lever to carry out) or `claim_check` (a belief held across a market or platform that needs correcting, never a single-product audit). Never invent steps for a `claim_check`; save a real procedure as its own `tactic` and link the two in `related`. When two candidates would give the reader the same advice, such as one belief told from two sides, save one entry.
+Required entry type: `tactic` (one atomic, product-agnostic lever to carry out) or `claim_check` (a belief held across a market or platform that needs correcting, never a single-product audit). Never invent steps for a `claim_check`; save a real procedure as its own `tactic` and link the two in `related`. When two candidates would give the reader the same advice, such as one belief told from two sides, save one entry. A saved entry keeps its type: to change it, create a new entry and archive the old one.
 
 ### content.knowledge_status
 
@@ -121,7 +121,7 @@ Short phrase naming who should not use this tactic (about 18 words).
 
 ### content.at_a_glance.cost_note
 
-Optional note on the work or money it takes (about 8 words, for example one afternoon, or 20 USD a month), shown beside the conditions.
+Optional note on the work or money it takes (about 8 words, for example one afternoon, or 20 USD a month). It continues the line of conditions, so start it in lowercase.
 
 ### content.why_it_works
 
@@ -173,11 +173,11 @@ Optional Quiet Winners data sources that back the figure in this row (`live_traf
 
 ### content.comparison_table
 
-Optional 2 to 6 row by 2 to 4 column table, only for real benchmarks, pricing tiers, or trade-offs found in the sources. Numbers shown here are not repeated in `proof`.
+Optional 2 to 6 row by 2 to 4 column table, only for real benchmarks, pricing tiers, or trade-offs found in the sources: options to choose between on a `tactic`, or evidence on a `claim_check`. Numbers shown here are not repeated in `proof`.
 
 ### content.comparison_table.caption
 
-Optional concise heading above the comparison table.
+Short heading for the table. On a `tactic` it is the section heading on the page.
 
 ### content.comparison_table.columns
 
@@ -581,7 +581,7 @@ Optional replacement 2 to 6 row comparison table object, or null to remove it.
 
 ### patch.set_comparison_table.caption
 
-Optional concise heading above the comparison table.
+Short heading for the table.
 
 ### patch.set_comparison_table.columns
 

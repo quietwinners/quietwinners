@@ -366,6 +366,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.timeRange.long_term": "More than 3 months",
   "workspace.playbooks.secExamples": "Real examples",
   "workspace.playbooks.secClaimEvidence": "Evidence",
+  "workspace.playbooks.secComparison": "Comparison",
   "workspace.playbooks.secExceptions": "Where it still applies",
   "workspace.playbooks.cautionLabel": "Note",
   "workspace.playbooks.supersededTitle": "Superseded playbook",
@@ -386,10 +387,8 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.howTo.compareBetter": "Better",
   "workspace.playbooks.howTo.copy": "Copy",
   "workspace.playbooks.howTo.copied": "Copied",
-  "workspace.playbooks.sources.unverifiedHint": "Unverified figure or claim from source material",
   "workspace.playbooks.relatedHeading": "Related playbooks",
   "workspace.playbooks.notesHeading": "Notes",
-  "workspace.playbooks.badgeUnverified": "Unverified",
 
   // Shared workspace components: SiteTimelineFeed
   "workspace.timeline.newSinceLastVisit": "New since your last visit",

@@ -217,7 +217,6 @@ export interface PlaybookSummaryData {
   isSample?: boolean;
   stepsCount?: number | null;
   examplesCount?: number | null;
-  killCriteriaPreview?: readonly string[];
   /** Optional scannable triage metadata shown in editorial header even before unlock. */
   atAGlance?: PlaybookAtAGlance | null;
   /** Optional ISO date/timestamp of latest update for quiet header trigger. */
