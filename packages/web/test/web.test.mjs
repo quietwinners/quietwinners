@@ -312,7 +312,6 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
             time_to_results: "mid_term",
           },
           stepsCount: 2,
-          checksCount: 1,
         },
         {
           id: "local_pb_annual-toggle",
@@ -333,7 +332,6 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
             time_to_results: "short_term",
           },
           stepsCount: 1,
-          checksCount: 1,
         },
         {
           id: "local_pb_draft-note",
@@ -350,7 +348,6 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           customTags: [],
           conditions: {},
           stepsCount: 0,
-          checksCount: 0,
         },
       ];
 
@@ -452,12 +449,10 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           team_size: "solo",
           time_to_results: "mid_term",
         },
-        thesis: "Focused single-purpose browser tool pages capture non-branded search intent without paid spend [R1].",
         at_a_glance: {
           best_for: "Zero-upload client-side utilities",
           skip_if: "Each page needs manual writing",
           cost_note: "1-2 weeks build",
-          time_note: "14-28 days",
         },
         why_it_works: ["Focused tool pages capture non-branded search intent [R1]."],
         proof: [
@@ -469,12 +464,6 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
             takeaway: "Utility routes drove 78% of organic visits [R1].",
           },
         ],
-        watch_outs: [
-          {
-            title: "Thin copies fail to rank",
-            detail: "Duplicate routes without distinct utility lose rankings quickly [R1].",
-          },
-        ],
         first_test: {
           experiment: "Ship 5 converters and measure completions over 14 days [R1].",
           pass_signal: "200 impressions and 10% completion rate.",
@@ -482,7 +471,13 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         },
         how_to: {
           prerequisites: "Top 20 format conversion pairs [R1].",
-          steps: [{ title: "Ship MVP routes", detail: "Publish 5 client-side converters [R1]." }],
+          steps: [
+            {
+              title: "Ship MVP routes",
+              detail: "Publish 5 client-side converters [R1].",
+              caution: "Duplicate routes without distinct utility lose rankings quickly [R1].",
+            },
+          ],
           checks: [
             {
               what: "Indexation check",
@@ -528,8 +523,9 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       );
 
       assert.ok(playbookDetailHtml.includes('data-section-kind="why"'));
-      assert.ok(playbookDetailHtml.includes('data-section-kind="watch-outs"'));
+      assert.ok(playbookDetailHtml.includes('data-section-kind="examples"'));
       assert.ok(playbookDetailHtml.includes('data-section-kind="how-to"'));
+      assert.ok(playbookDetailHtml.includes("Duplicate routes without distinct utility"));
       assert.ok(playbookDetailHtml.includes('data-section-kind="sources"'));
       assert.ok(playbookDetailHtml.includes('href="/api/playbooks/free-tools/export?format=yaml"'));
       assert.ok(playbookDetailHtml.includes('href="/api/playbooks/free-tools/export?format=md"'));

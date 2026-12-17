@@ -1,234 +1,275 @@
-# Playbook Distillation Rubric
+# Playbook rubric
 
-Authoritative positioning, scoring, admission-tier, tagging, conditions, and editorial v3 writing rubric for `quietwinners-playbook`.
+What to save, which type it is, and how to write it so a busy builder gets it in one read. Section 4 is the part people see on the page; read it before drafting any field.
 
-**Core positioning**: Private playbooks store **atomic, transferable, product-agnostic tactics** guiding a builder on their own product. Never create standalone brand-bound case studies or single-product `claim_check` entries; fold source-product metrics, verified telemetry, and attribution caveats into `proof`, `watch_outs`, and `sources[].note`.
+A playbook holds one reusable lever for the reader's own product. Never save a brand case study, and never audit one product's numbers in a `claim_check`. What happened on a named site goes in `proof`.
 
-## 1. Value Gate (Advisory for Private, Strict for Public)
+## 1. Is it worth saving?
 
-- **Private `draft` (Tier 1)**: advisory — capture ideas/notes with zero friction.
-- **Private `active` (Tier 2)**: anti-hype advisor — flag fluff, missing baselines, single-brand coupling, or survivorship bias and suggest generalizing, skipping, or `draft`, while respecting explicit user choice.
-- **Public `active` (Tier 3)**: hard gate — must pass all 3 baselines, >= 1 delta, and 0 red flags.
+- **Private `draft`**: save the idea as it is; this section is advice.
+- **Private `active`**: say what looks weak (fluff, missing baseline, tied to one brand, survivorship bias) and suggest generalizing, skipping or a `draft`, then respect the user's choice.
+- **Public `active`**: must pass all three baselines and at least one addition, with no red flags.
 
-### Three must-pass baselines & four-pick-one delta
+**Baselines**: (1) it changes what a builder runs, skips or stops; (2) it rests on something inspectable (docs, live pages, metrics, first-party logs); (3) it is one lever that works on any reader's product.
 
-- **Baseline 1 - Decision-changing value**: changes what a builder runs, skips, or stops early via concrete mechanics, constraints, or stop-loss rules.
-- **Baseline 2 - Verifiable grounding**: backed by inspectable evidence (docs, live pages, metrics, first-party logs), or tags unverified claims as `[Unverified]` / `[Inference]`.
-- **Baseline 3 - Atomic & product-agnostic**: one independent lever per entry usable on any reader's own product. Keep `title`, `summary`, `thesis`, `at_a_glance`, `why_it_works`, `how_to`, and `first_test` generic; brands appear only as cited `proof` rows or `watch_outs` caveats.
-- **Four-pick-one delta** (>= 1 for `active`): (1) reframes an assumption or exposes a failure condition; (2) transferable causal mechanism or observable signal; (3) costly pitfall, concrete kill criteria, or survival guardrail; (4) `L1`-`L3` data, site verification (`proof`), or crash counter-example for an existing entry.
+**Additions** (at least one): overturns an assumption or shows where it fails; explains a cause that transfers; names a costly trap or a stop-loss; brings `L1`-`L3` data, a verified site or a counter-example.
 
-### Five red flags
+**Red flags** (advise skipping, unless correcting a market-wide belief or stashing a `draft`): generic listicle; big causal claim from one spike or revenue screenshot; restatement with nothing new; disguised pitch; illegal, harmful, account-killing or dead methods.
 
-Advise skipping (unless debunking a **reusable market- or platform-wide myth** as `claim_check`, or stashing as private `draft`): (1) generic listicle fluff without steps or stop-loss; (2) grand causal claims from one viral spike or revenue screenshot hiding starting assets/ad spend; (3) pure restatement adding zero new evidence or boundaries; (4) disguised vendor/agency/course pitch; (5) illegal/harmful schemes, high-enforcement ban traps (fraud, account-killing spam), or obsolete exploits that no longer work (record retired tactics only as `superseded` or a platform-wide `claim_check`). Widely practiced industry growth tactics near broad platform wording do **not** trigger red flag 5. Never spin off a standalone brand case study or product-specific `claim_check` to audit one brand's metrics or attribution — attach those findings to `proof`, `watch_outs`, and `sources[].note`.
+### Risk, in proportion
 
-### Pragmatic risk calibration (solo builders & small teams)
+Solo builders have little attention to spare. Warn about high-enforcement, irreversible harm: fraud, payment fines or bans, store removal, uncapped API bills. Do not police widely used growth tactics that merely sit near broad platform wording: judge them on mechanism, cost and the cheapest test. One `caution` on the step is enough when a platform does throttle or penalize something. Do not hunt uncited policy pages, and skip pages behind 403 or bot checks.
 
-Solo builders and small teams have scarce attention — demand validation and distribution ROI outrank boilerplate TOS audits. Apply enforcement-weighted risk triage across **all** tag groups (not only `ops`):
-
-- **Escalate high-enforcement, irreversible hazards**: illegal acts/fraud, card-network or payment fines/bans (missing input+output moderation on generative/UGC apps, chargebacks), permanent store removals, and uncapped API bills.
-- **Do not over-police widely practiced tactics**: judge common growth tactics near broad platform wording on mechanism, unit economics, and cheapest test. Note practical enforcement friction in 1 line under `watch_outs` — never as a legal lecture, title disclaimer, or policy homework.
-
-| Situation | Avoid (over-policing) | Prefer (pragmatic handling) |
-|---|---|---|
-| **Paid creator pushes / launch bursts** | Hunting authenticity/TOS pages, chasing 403/CAPTCHA via browser/archives, putting compliance labels in playbook titles, telling builders to read full policies first, or killing on one throttled account. | Focus on CPM/CAC vs. ads, attribution gaps, and a small-batch ROI test; add 1 `watch_outs` item on throttling friction (stagger timing/copy). |
-| **Comment-keyword auto-DM** | Blocking/downgrading with "verify every platform's auto-DM policy first." | Focus on product gaps that break execution (e.g., no native DMs -> pinned comment/bio link) and conversion rate. |
-| **Cold email / cold DM** | Turning B2B outreach into a legal checklist or rejecting under red flag 5 over unsolicited-DM wording. | Focus on targeting signals, reply rate, and test caps; add 1 guardrail against irreversible loss (secondary sending domain). |
-| **Early MVP & standard tools** | Lecturing solo MVPs on SOC2, heavy legal review, or zero-enforcement clauses on standard tools. | Prioritize validation speed; escalate only high-enforcement survival hazards (payment moderation fines, chargebacks, API caps). |
-| **Research & stop-loss drift** | Searching uncited Help Center TOS pages, mixing boilerplate TOS into credibility checks, or writing defensive stop-losses ("stop if policy unclear"). | Reserve `L1` lookups for official features/specs or existential ban/fine traps; keep credibility checks on data/attribution and `kill_criteria` on ROI or irreversible loss. |
-
-## 2. Multi-Tactic Splitting (Five Rules)
-
-Extract every independent, reusable tactic a source supports (**1, 2, 5, or more**; never cap at 3 or pad duplicates):
-
-1. **Product-agnostic generalization**: strip brand specifics before shortlisting; replace bespoke examples with the general rule and merge single-product audit caveats into related tactics.
-2. **Independent reusability**: split A and B only if a team can adopt, test, or drop A independently (distinct steps, `first_test`, or tag); keep coupled sub-steps in one `how_to.steps`.
-3. **Evidence sufficiency**: never spin off an `active` playbook from a one-line mention — fold in, save as `draft`, or skip.
-4. **Merge first (`evolve`)**: check existing playbooks (`get_my_playbooks` / `search_playbooks` with `include_private` `true`) per candidate and route matches to `evolve` (`REINFORCE`, `REFINE`, `CONFLICT`, `SUPERSEDE`).
-5. **Ranked shortlist**: for > 1 candidate, show a ranked shortlist (generic title, `entry_kind` default `tactic`, proposed `tags`, `NEW` vs `evolve <id>`, Deep Distill / Quick Capture / Skip) and wait for picks.
-
-## 3. Open-Set Catalog Tags & Four Execution Conditions
-
-Use exact lowercase ASCII `snake_case` slugs in schema fields.
-
-### Live tag catalog (`content.tags`: 1-3 ordered slugs; 0-3 on private drafts)
-
-Do **not** memorize or guess official tag slugs. Call `search_playbooks` (`mode` `catalog`) to load the live two-level tag catalog grouped under **8 top-level groups**, along with each tag's `parent_id`, `aliases`, and `ai_note` disambiguation rules:
-
-| Group ID | Scope |
+| Situation | Do this |
 |---|---|
-| `research` | Idea discovery, demand & competitor validation, user research, market sizing. |
-| `product` | Positioning, MVP scoping, UX/UI, copywriting, localization, brand design. |
-| `qa_infra` | AI-assisted dev workflows, lean cloud/payment infra, performance, pre-launch QA, security/cost guardrails. |
-| `acquisition` | SEO/pSEO, free tools, GEO/AI search, content & social, creators/affiliates, paid ads, directories/stores, outbound & partnerships. |
-| `conversion` | Landing pages, onboarding, activation flows, pricing, packaging, paywalls, checkout optimization. |
-| `retention` | Lifecycle messaging, return habits, churn saves, win-back, payment recovery, product-led virality & referrals. |
-| `analytics` | Event instrumentation, metric design, attribution hygiene, experiments & small-traffic testing. |
-| `ops` | High-enforcement survival guardrails, payment/store risk protection, solo/small-team ops. |
+| Paid creator pushes, launch bursts | Focus on cost per result and a small batch; one `caution` on staggering timing and copy |
+| Comment-keyword auto-DM | Focus on product gaps that break the flow and on conversion |
+| Cold email, cold DM | Focus on targeting signals, reply rate and caps; one `caution` on a separate sending domain |
+| Early MVP on standard tools | Put validation speed first; warn only about payments, moderation and API caps |
 
-Tagging rules:
+## 2. Tactic or claim check?
 
-1. **Order matters**: put the single primary lever first in `content.tags`, followed by up to 2 distinct secondary tags.
-2. **No parent+child duplication**: when picking a specific child tag (e.g. a sub-channel under a broader parent tag), omit the parent tag — filtering by a parent tag automatically includes its children.
-3. **Follow `ai_note`**: when `search_playbooks(mode="catalog")` supplies an `ai_note` on a tag, follow its exact boundary rules.
-4. **Private custom tags stay separate**: put user-specific organizational labels (e.g. `q1_sprint`, `project_alpha`) in top-level `custom_tags` (up to 20 per private playbook) — never mix personal labels into `content.tags`.
-5. **Boundaries for `ops`**: include high-enforcement survival guardrails (generative/UGC moderation, API spend caps, chargeback limits, store ban triggers, practical tax/merchant thresholds); exclude enterprise bureaucracy (SOC2 for solo MVPs) and low-enforcement legal lectures.
+Ask what the reader does differently afterwards.
 
-### Four structured execution conditions (`content.conditions`)
+- **They carry something out: `tactic`.** It has `conditions`, `how_to.steps` and, when a small trial makes sense, `first_test`.
+- **They stop believing or measuring something: `claim_check`.** It has the belief, what is true, the evidence, and where the belief still applies. It has no `conditions`, `why_it_works`, `flow`, `how_to` or `first_test`; saving them returns `INVALID_FIELD`. Its `summary` says in one sentence what to look at instead.
 
-They say what running the tactic takes. Pick one option for **every** field: follow the source when it states one, otherwise judge by common practice. Judge for the person who will copy the tactic (a small team using AI coding and writing tools), not for the company the story is about. Pass `null` only when a field cannot be judged at all:
+Never invent steps to fill out a claim check. When the source also gives a real procedure, save that as its own tactic and link the two in `related`. Use `claim_check` only for beliefs held across a market or platform.
 
-| Field | Allowed enum values | Guidance |
+### Splitting one source
+
+Extract every independent lever the source supports, however many there are; never pad.
+
+1. Strip brand specifics before listing candidates.
+2. Split A from B only if a team can adopt, test or drop A alone. Keep coupled sub-steps in one playbook, and merge candidates that would give the reader the same advice, such as one belief told from two sides.
+3. Do not build an `active` entry from a one-line mention: fold it in, save a `draft`, or skip.
+4. Check existing playbooks first and route matches to `evolve`.
+5. For more than one candidate, unless the user already said what to capture, show a ranked shortlist (title, type, proposed tags, `NEW` or `evolve <id>`, Deep Distill / Quick Capture / Skip) and wait for picks.
+
+## 3. Tags and conditions
+
+Call `search_playbooks` (`mode` `catalog`) for the live tags, their `parent_id`, `aliases` and `ai_note`. Never guess slugs. Put the main lever first, add at most two more, use a parent tag only when no child fits (never both), and follow each `ai_note`. Personal labels go in top-level `custom_tags`.
+
+| Group | Scope |
+|---|---|
+| `research` | Ideas, demand and competitor validation, user research, market sizing |
+| `product` | Positioning, MVP scope, UX/UI, copy, localization, brand design |
+| `qa_infra` | AI-assisted development, hosting and payments, performance, QA, security and cost limits |
+| `acquisition` | SEO, free tools, AI search, content, social, creators, ads, directories, stores, outbound |
+| `conversion` | Landing pages, onboarding, pricing, paywalls, checkout |
+| `retention` | Lifecycle messages, habits, churn saves, win-back, payment recovery, referrals |
+| `analytics` | Instrumentation, metrics, attribution, experiments |
+| `ops` | Survival guardrails (moderation, API caps, chargebacks, store bans, taxes) and small-team operations; no enterprise bureaucracy |
+
+Tactics carry all four `conditions`. Follow the source when it states one; otherwise judge for a small team that uses AI coding and writing tools, not for the company in the story. Use `null` only when a field cannot be judged.
+
+| Field | Values |
+|---|---|
+| `budget` | Extra cash beyond hosting and tools already paid for: `zero_budget` none, `low_budget` a first test up to 1,000 USD, `high_budget` more. Commission after a sale does not count. |
+| `cadence` | How often the work comes back: `one_off` (set up once, occasional tweaks), `monthly`, `weekly`, `daily`. |
+| `team_size` | Your own people: `solo` 1, `small_team` 2 to 5, `large_team` 6 or more. |
+| `time_to_results` | `short_term` within 2 weeks, `mid_term` 2 weeks to 3 months, `long_term` longer. |
+
+`applies_to` (`markets`, `languages`) only when the tactic is tied to a market or language.
+
+## 4. How to write it
+
+### One fact, one place
+
+Most bloat comes from saying the same thing in several fields. Every fact has one home:
+
+| What you know | Where it goes |
+|---|---|
+| What to do and what it brings (claim check: what to look at instead) | `summary` |
+| Who it suits, who it does not | `at_a_glance.best_for`, `skip_if` |
+| Money, time and people it takes | `conditions`, plus a few words in `cost_note` |
+| Why it works | `why_it_works` |
+| What happened on a real site, good or bad | `proof`: the number in `metric`, the story in `takeaway` |
+| A live example that reports no result | `proof` with `outcome` `reference` |
+| A trap while doing a step | that step's `caution` |
+| Wording or code to copy | that step's `examples` |
+| When to scale up or stop | `first_test` |
+| Doubts about a source: bias, missing baseline, conflicting accounts | `sources[].note` (kept for the next assistant, never shown) |
+| What you could not check, what is still missing | your chat reply to the user, never the playbook |
+
+### State what happened; leave out disclaimers
+
+Name who did it, the number, and what else happened in the same period. A bad result is a fact and sits in the same `proof` row as the good one. Do not write sentences about evidence that is missing, unpublished or unproven, about numbers being suggestions, or about something being for reference only. If the sources do not support a statement, drop it or say the smaller thing they do support.
+
+| Instead of | Write |
+|---|---|
+| "The feature is official, but the post shared no data and nobody has published results." | "After a reader follows your site, your pages are more likely to show up in their top results." |
+| "It can lift sign-ups, though there is no proof it lasts." | "Sign-ups rose 34% in six weeks; refunds doubled in the same period." |
+| "These thresholds are only a starting point, adjust as needed." | Only the thresholds, tagged `[Inference]`. Pages hide the tag. |
+| "To do: check traffic per directory, then turn this into a full card." | Nothing here. Tell the user in chat. |
+
+### Write for the reader, not about your work
+
+The reader never saw the source, the chat or the other cards. Leave out notes to self, the saving process, "this card", "the thread", "the author says" and "the example above". Refer to a site by its domain. Keep steps to the action itself: what a named site did belongs in `proof`, not in a step. `notes` is only for the user's own raw idea on a quick `draft`.
+
+### Plain, professional wording
+
+- The title names the action and what it brings. A claim check's title states what is true.
+- Say what to do. Avoid sentences that open with "don't", rhetorical questions, slogans and stacked two-word commands.
+- Use terms people in the trade use, and explain an unfamiliar metric once, where it first appears.
+- Write in the user's language from scratch; do not translate the source's sentences. Use that market's own term for a concept instead of leaving the source's word in the sentence.
+
+### Length
+
+The page shows everything you write, so shorter wins. The validator warns (`TRIM_TEXT`, `TRIM_LIST`) above these limits; fix it by cutting, not by moving text elsewhere. Two Chinese, Japanese or Korean characters count as one word.
+
+| Field | Limit |
+|---|---|
+| `title` | 12 words |
+| `summary` | 45 words, 1-2 sentences |
+| `best_for` / `skip_if` / `cost_note` | 15 / 18 / 8 words |
+| `why_it_works` | 80 words, one paragraph |
+| `proof` | 4 rows; `metric` 14 words, `takeaway` 55 |
+| `how_to.prerequisites` | 20 words |
+| `how_to.steps` | 3-6 steps; `title` 12 words, `detail` 55, `caution` 40 |
+| `first_test` | `experiment` 40 words, `pass_signal` and `kill_criteria` 22 each |
+| `claim_verdict` | `statement` 22 words, `reasoning` 28, `exceptions` 40 |
+
+### Links and citations
+
+- `[their spam policy](R2)` links words to a source. Use it where a reader would want to open something: an official rule, a live example.
+- `[R1]` records where a figure came from. Use it on numbers and key facts, not on every sentence; pages show it only above 10 sources.
+- `[Inference]` marks your own deduction, `[Unverified]` a figure you could not confirm. Keep all tags in ASCII in every language, and out of `title`, `summary` and step `examples`, which people copy as they are. Wrap code and HTML in backticks.
+
+### Tactic fields
+
+- **`why_it_works`**: one paragraph on the cause, in terms the reader can apply to their product. The summary already said what it brings, so start from why that happens: what the user or platform does, and what changes.
+- **`flow`**: only for a real multi-stage funnel or loop, and only if it says more than the paragraph.
+- **`proof`**: every row is someone using this tactic, results first, then `reference` rows. `metric` is a result of this tactic; never put a site's overall traffic there. Report what the site actually did, even where your steps improve on it. A background fact about a platform goes in `why_it_works` or a `caution`.
+- **`comparison_table`** (either type): only for real benchmarks or option trade-offs found in the sources. Its numbers are not repeated in `proof`.
+- **`how_to.prerequisites`**: tools, accounts or permissions needed, not the audience again.
+- **`how_to.steps`**: each starts with an action and carries its own `examples`: a `snippet` to copy, or a `compare` when the wrong version is a common mistake. Merge a step that only measures into `first_test`, or into the last step when there is no `first_test`.
+- **`how_to.checks`**: optional checks for a coding assistant; not shown on the page.
+- **`first_test`**: one small trial, the line for scaling up and the line for stopping. Leave it out for compliance, architecture or one-time setup where a trial makes no sense.
+
+### Claim check fields
+
+- **`claim_verdict.statement`**: the belief in the words people use.
+- **`claim_verdict.reasoning`**: what is true and why the belief fails, in one sentence that says more than the title. The page shows the two side by side, so do not write the verdict as a word such as "false".
+- **`proof`**: one row per piece of evidence, with the numbers; `cautionary` speaks against the belief, `positive` for it, `reference` is a rule or page without a result. One site can be the evidence as long as the belief is held across the market.
+- **`claim_verdict.exceptions`**: where the belief or the metric is still useful.
+- **`at_a_glance.best_for`**: who tends to make this mistake. Shown in the list and used for matching, not on the page itself.
+
+### Status
+
+Use `contested` only when sources disagree about the tactic as you wrote it. If you rewrote it to avoid the disputed part, it is `active`.
+
+## 5. Evidence and sources
+
+| Level | Meaning | `origin` |
 |---|---|---|
-| `budget` | `zero_budget`, `low_budget`, `high_budget` | Extra cash beyond existing hosting and tool subscriptions: none, a first test up to 1,000 USD, or more than 1,000 USD. Commissions paid after a sale do not count. Add specifics in `at_a_glance.cost_note`. |
-| `cadence` | `one_off`, `monthly`, `weekly`, `daily` | How often the work comes back. `one_off`: set up once and it keeps working, including occasional tweaks and anything built into the product. `monthly`: a refresh every month or every few months. `weekly` / `daily`: recurring output or monitoring. |
-| `team_size` | `solo`, `small_team`, `large_team` | People needed on your own side: 1, 2 to 5, or 6 and more. Outside creators and affiliates do not count. |
-| `time_to_results` | `short_term`, `mid_term`, `long_term` | Time until meaningful results show: within 2 weeks, 2 weeks to 3 months, or more than 3 months. Add specifics in `at_a_glance.time_note`. |
+| `L1` | Official rules, specs, docs | `official_doc` (enforced) |
+| `L2` | Controlled test or large study | `controlled_test`, `observed_external` |
+| `L3` | First-party data, outside measurement, reproducible workflow | `first_party_internal` or `observed_external` (enforced) |
+| `L4` | One author's claim | `author_claim` |
+| `L5` | Synthesis or deduction | `synthesis` |
 
-### Auxiliary regional `applies_to`
+Grade the core conclusion, not the best source on the page. A missing named site never blocks `active`; keep pure `L5` in `draft`. Keep inference-only statements at or below 50%.
 
-Only record regional constraints when the tactic is market- or language-specific:
-- `markets`: two-letter ISO country codes (`US`, `GB`, `JP`).
-- `languages`: BCP 47 language tags (`en`, `zh-Hans`, `es`).
+Each source needs a unique `ref`, `title`, `author`, `publisher`, `url` (or `null` with `locator`), `published_at` (or `null` with `date_note`) and `verified_at`. Keep a verbatim `excerpt` (up to 400 characters) in the original language. The page lists title, author and date, so copy the real title, or the first line of a post that has none; never make one up from the URL.
 
-## 4. Three-Tier Validation Gates
+Check every outside source for these and record what you find in `sources[].note`. If a finding changes what the reader should do, put the action in `skip_if` or a `caution`; if it is a result, put the number in `proof`.
 
-| Check | Tier 1: Private Draft | Tier 2: Private Active/Contested | Tier 3: Public Strict (default) |
+1. Survivorship: one winner shown, failures hidden.
+2. Hidden head start: aged domain, audience, newsletter, budget, brand.
+3. Mixed attribution: undisclosed ads, seeding or press; other posts by the same author crediting another channel for the same period.
+4. Commercial interest: sells a tool, course, agency or slot.
+5. Missing denominators: relative lifts or gross revenue without baseline, churn, refunds or spend.
+6. Age and drift: open the official page the source cites; when it changed after publication, write the steps to the current version.
+
+## 6. What each tier requires
+
+| Check | Private `draft` | Private `active` / `contested` | Public |
 |---|---|---|---|
-| **Safety & types** | `SECRET_DETECTED` & `DANGLING_REFERENCE` errors; valid enums & http(s) URLs. | Same + `contested` -> `conflicts`, `superseded` -> `superseded`. | Same (strictest). |
-| **Tags & conditions** | `tags` (`[]` ok, max 3); `conditions` optional. | 1-3 ordered catalog `tags`; all four `conditions` expected (`null` only when unjudgeable). | 1-3 ordered catalog `tags`; all four `conditions` expected. |
-| **Kind & body** | Default `tactic`; >= 1 body item (`thesis`/`why_it_works`/`watch_outs`/`notes`/`how_to.steps`/`first_test.experiment`/`claim_verdict`). | `tactic`: `thesis`, `at_a_glance` (`best_for` + `skip_if`), `why_it_works`, `watch_outs`, `how_to.steps`, optional `first_test` (if provided, requires `experiment` + `kill_criteria`). `claim_check`: `thesis`, `claim_verdict`. | Same full active completeness. |
-| **`sources[]`** | Optional (`[]` ok). `first_party_internal`/`synthesis` auto-fill defaults. | Empty -> `NO_SOURCES` warning. Same auto-fill. | >= 1 complete source; no auto-fill. |
-| **`[R#]` & `history`** | Zero dangling; no `ORPHAN_SOURCE`; `history` auto-fills `NEW`. | Zero dangling; `ORPHAN_SOURCE` warning; auto-fill `NEW`. | Dangling & orphan both errors; `history` >= 1. |
+| Safety and types | No secrets, no dangling `[R#]`, valid values | Same; `contested` needs `conflicts`, `superseded` needs `superseded` | Same |
+| Tactic | Any one body field | `tags`, `conditions`, `best_for` + `skip_if`, `why_it_works`, `how_to.steps`; `first_test` needs `experiment` + `kill_criteria` | Same |
+| Claim check | Any one body field | `tags`, `claim_verdict` with `statement`, `verdict`, `reasoning`, and at least one `proof` row or a `comparison_table` | Same |
+| `sources` | Optional | Empty gives a warning | At least one, complete |
 
-## 5. Evidence Levels (`L1`-`L5`) & Source Hygiene
+## 7. Examples
 
-Never inflate `evidence_level` beyond what backs the core conclusion. Missing named sites does **not** block `active` (`proof` is optional): `L1` docs and `L3` workflows qualify directly; `L4` concrete playbooks qualify for private `active` (tag unverified lifts `[Unverified]`); keep pure `L5` deduction in private `draft` until reinforced to `L3`.
-
-| Level | Definition | Allowed `sources[].origin` |
-|---|---|---|
-| `L1` | Official platform rules, specs, or docs | **`official_doc` (enforced)** |
-| `L2` | Controlled tests or large empirical studies | `controlled_test`, `observed_external` |
-| `L3` | First-party data, external telemetry, or reproducible workflows | **`first_party_internal` or `observed_external` (enforced)** |
-| `L4` | Single-party author claims or practitioner playbooks | `author_claim` |
-| `L5` | Cross-source synthesis or deduction | `synthesis` |
-
-Source hygiene: unique `ref` (`R1`, `R2`); valid `http(s)` `url` or `null` + `locator`; top-level `origin`; `published_at` (`YYYY-MM-DD`, `YYYY-MM`, or `null` + `date_note`); `verified_at` (`YYYY-MM-DD`); optional verbatim `excerpt` (<= 400 chars) in original language; optional 1-line `note` for skepticism/caveats.
-
-## 6. Editorial v3 Writing Standards & Minimal Valid `content` JSON
-
-Write as a sharp, candid founder briefing a peer — never a compliance report or AI template filled with repetitive subheadings:
-
-1. **`thesis`** (1-2 candid sentences): state both **why the lever works** and **the real catch**, with zero slogan fluff.
-2. **`conditions` + `at_a_glance`**: pair the 4 structured `conditions` with crisp `at_a_glance.best_for` and `at_a_glance.skip_if` (short scannable phrases, ~5-14 words each), plus optional `cost_note` and `time_note` when nuance helps.
-3. **`why_it_works`** (1-3 flowing paragraphs): explain the causal mechanism in natural prose, not fragmented bullets. For `entry_kind` `claim_check`, pair with `claim_verdict` (`statement`, `verdict`, `reasoning`).
-4. **Optional visual blocks (schema-constrained, never forced)**:
-   - `flow` (2-6 steps, 3-5 recommended, `{ label, sub? }`): use ONLY when the tactic has a genuine multi-stage pipeline, funnel, or loop (e.g. `Query -> Free tool -> Computed result -> Contextual CTA`). Skip for single-step rules or copy edits.
-   - `comparison_table` (`{ caption?, columns (2-4), rows (2-6) [{ cells, bar? (0-100) }] }`): use ONLY when real benchmarks, tier comparisons, or structured option trade-offs exist in sources. Never invent synthetic scores or pad columns.
-5. **`proof`** (optional real-world evidence rows): `{ subject, outcome: "positive" | "mixed" | "cautionary", metric?, takeaway, host?, verified_at?, data_sources? }`. Include counter-examples or crashes when known so readers see both upside and failure modes.
-6. **`watch_outs`** (2-4 de-duplicated `{ title, detail }` traps): rendered **before** execution steps to save founders time. Merge cost surprises, hidden tailwinds, attribution bias, and pragmatic enforcement friction here without repeating yourself.
-7. **`first_test`** (optional; 3 crisp single strings when included): `experiment` (cheapest honest test), optional `pass_signal`, and mandatory `kill_criteria` (time cap, spend cap, or metric floor). Include for testable growth/product experiments; **omit** for compliance guardrails, architecture decisions, or foundational engineering habits where an A/B experiment does not fit.
-8. **`how_to`**: optional 1-line `prerequisites`, ordered `steps` (`{ title, detail }` — wrap raw HTML/code snippets in inline backticks, e.g. `` `<div data-widget></div>` ``), **concrete tear-out `examples`** (`{ kind: "compare", label, bad, good, why? }` or `{ kind: "snippet", label, text, style?: "prose" | "code" }` — include at least one whenever copy, outreach, code, or page structure matters!), and optional collapsible `checks` (`{ what, verify }`).
-9. **Provenance & lifecycle**: slimmed `sources[]`, optional `my_runs[]` (`{ date, project?, outcome, summary }`) for private first-party tests, `conflicts[]`, `superseded`, `related[]`, `history[]`, `notes`.
+A tactic:
 
 ```json
 {
   "entry_kind": "tactic", "knowledge_status": "active", "evidence_level": "L4",
   "tags": ["free_tools", "programmatic_seo"],
-  "conditions": {
-    "budget": "zero_budget",
-    "cadence": "one_off",
-    "team_size": "solo",
-    "time_to_results": "mid_term"
-  },
-  "thesis": "Ship unauthenticated single-purpose micro-tools targeting exact search queries so visitors experience value before signup; thin clones without real presets fail to rank.",
+  "conditions": { "budget": "zero_budget", "cadence": "one_off", "team_size": "solo", "time_to_results": "mid_term" },
   "at_a_glance": {
-    "best_for": "Browser-local utilities with clear long-tail search queries",
-    "skip_if": "Every route requires manual copywriting or heavy server compute",
-    "cost_note": "1-3 days build, $0 marginal infra",
-    "time_note": "2-4 weeks for initial search impressions"
+    "best_for": "Products whose users search for a quick calculation or conversion",
+    "skip_if": "Every page would need hand-written copy or heavy server compute",
+    "cost_note": "one to three days"
   },
   "why_it_works": [
-    "Searchers typing exact utility queries have immediate task intent and bounce from generic homepages. Putting a working interactive calculator directly on the landing URL turns search traffic into completed first runs without login friction."
-  ],
-  "flow": [
-    { "label": "Exact-intent query", "sub": "Long-tail task search" },
-    { "label": "Zero-auth micro-tool", "sub": "Working defaults above fold" },
-    { "label": "Computed result", "sub": "Immediate completed value" },
-    { "label": "Contextual CTA", "sub": "Next step below output" }
+    "People who type an exact task into search want it done now and leave generic pages. A working tool on the landing page finishes the task, then introduces the product while they are still there [Inference]."
   ],
   "proof": [
     {
-      "subject": "example-calc.com",
-      "host": "example-calc.com",
-      "outcome": "positive",
-      "metric": "+34% organic signups",
-      "takeaway": "Standalone browser calculator pages drove higher reported signup intent than static blog guides [R1] [Unverified]."
+      "subject": "example-calc.com", "host": "example-calc.com", "outcome": "positive",
+      "metric": "+34% organic sign-ups in six weeks",
+      "takeaway": "Replaced static guides with calculator pages. Time on page doubled, and paid conversion stayed flat [R1]."
     }
   ],
-  "comparison_table": {
-    "caption": "Reported first-run completion by entry format [R1] [Unverified]",
-    "columns": ["Entry format", "Signup friction", "Reported CTA click rate"],
-    "rows": [
-      { "cells": ["Static guide + top banner", "Low", "0.4%"], "bar": 18 },
-      { "cells": ["Gated calculator", "High", "0.9%"], "bar": 41 },
-      { "cells": ["Unauthenticated micro-tool", "None", "2.2%"], "bar": 100 }
-    ]
-  },
-  "watch_outs": [
-    {
-      "title": "Source traffic coincided with launch promotion",
-      "detail": "The original write-up had existing backlinks and a launch spike, so expect slower week-one indexing on a fresh domain [R1] [Unverified]."
-    },
-    {
-      "title": "Thin template swaps trigger index bloat",
-      "detail": "Only build routes where the input fields, defaults, or output logic genuinely differ."
-    }
-  ],
-  "first_test": {
-    "experiment": "Ship 3 dedicated micro-tool routes for 30 days with a single contextual CTA below the result.",
-    "pass_signal": "At least 2% of tool completions click the product CTA [Inference].",
-    "kill_criteria": "Stop expanding templates if CTA click rate stays below 0.5% after 30 days or fewer than 2 of 3 pages index [Inference]."
-  },
   "how_to": {
-    "prerequisites": "10 long-tail utility queries with clear inputs and client-side execution.",
+    "prerequisites": "Ten long-tail task queries with clear inputs",
     "steps": [
-      { "title": "Ship one focused tool per query", "detail": "Embed `<div data-calc></div>` above the fold with working defaults and zero login wall." },
-      { "title": "Place the product CTA on the result state", "detail": "Offer one next step directly beneath the computed output rather than interrupting before first use." }
+      { "title": "Build one tool per query", "detail": "Put `<div data-calc></div>` above the fold with working defaults and no login.", "caution": "Vary the inputs or the output logic on each page; pages that only swap a word rarely get indexed." },
+      { "title": "Offer the product on the result", "detail": "Place one next step under the computed output.",
+        "examples": [{ "kind": "snippet", "label": "Button copy", "text": "Save this result and track it monthly", "style": "prose" }] }
     ],
-    "examples": [
-      {
-        "kind": "compare",
-        "label": "Landing page headline",
-        "bad": "Free Online Calculator Suite for Modern Teams",
-        "good": "Calculate SaaS Churn Impact in 10 Seconds (No Signup)",
-        "why": "Mirrors the exact task query and removes the login objection immediately."
-      }
-    ],
-    "checks": [
-      { "what": "Zero-auth incognito run", "verify": "Open in a private window and confirm the tool completes an input in under 15 seconds." }
-    ]
+    "checks": [{ "what": "Works without an account", "verify": "Open in a private window and finish one calculation in under 15 seconds." }]
+  },
+  "first_test": {
+    "experiment": "Publish three tool pages and watch them for 30 days.",
+    "pass_signal": "At least 2% of finished calculations click through [Inference]",
+    "kill_criteria": "Below 0.5%, or fewer than two pages indexed [Inference]"
   },
   "sources": [{
-    "ref": "R1", "title": "Practitioner guide", "author": "Author", "url": "https://example.com/post",
-    "publisher": "Example Blog", "evidence_level": "L4", "origin": "author_claim",
+    "ref": "R1", "title": "How we replaced guides with calculators", "author": "Author", "publisher": "Example Blog",
+    "url": "https://example.com/post", "evidence_level": "L4", "origin": "author_claim",
     "published_at": "2026-10-01", "verified_at": "2026-12-01",
-    "excerpt": "Verbatim excerpt in original language.",
-    "note": "Author sells a related tool; no audited baseline denominator provided."
+    "excerpt": "Verbatim excerpt in the original language.",
+    "note": "Author sells a related tool; the launch overlapped with a promotion."
   }]
 }
 ```
 
-## 7. Inline Attribution & Source Skepticism Checklist
+A claim check:
 
-Use exact ASCII `[R1]` (or `[R1 02:08]`), `[Inference]`, and `[Unverified]` inline tags in every language (localized fallbacks recognized; unrecognized variants emit `UNKNOWN_ATTRIBUTION_TAG`). Keep inference-only <= **50%** (`HIGH_INFERENCE_RATIO`), zero dangling `[R#]` (`DANGLING_REFERENCE`), and zero secrets (`SECRET_DETECTED`).
+```json
+{
+  "entry_kind": "claim_check", "knowledge_status": "active", "evidence_level": "L2",
+  "tags": ["analytics"],
+  "at_a_glance": { "best_for": "Teams that report page views as growth" },
+  "claim_verdict": {
+    "statement": "More page views mean the product is growing",
+    "verdict": "contradicted",
+    "reasoning": "Page views count loads, so one confused visitor can add ten",
+    "exceptions": "Page views still help size ad inventory and spot broken pagination."
+  },
+  "proof": [
+    { "subject": "example-app.com", "host": "example-app.com", "outcome": "cautionary", "metric": "Views +60%, sign-ups -4%", "takeaway": "A redesign split one page into five. Views rose the same week and sign-ups fell [R1]." }
+  ],
+  "sources": [{
+    "ref": "R1", "title": "What our redesign did to the numbers", "author": "Author", "publisher": "Example Blog",
+    "url": "https://example.com/redesign", "evidence_level": "L2", "origin": "controlled_test",
+    "published_at": "2026-09-12", "verified_at": "2026-12-01"
+  }]
+}
+```
 
-**Cite sparingly, never every sentence**: anchor each source in `sources[]` with `[R#]` only on specific metrics, `proof` takeaways, non-obvious caveats in `watch_outs`, `claim_verdict` reasoning, or `conflicts` — omit repetitive `[R#]` tags on general mechanism prose and execution steps. Keeping sparse `[R#]` anchors preserves provenance as a playbook evolves over time (readers see inline citation numbers once a playbook exceeds 10 sources; cards with 10 or fewer sources display a clean bottom reference list).
+## 8. Read it back before you show it
 
-Run this 6-point check on every external source and log findings in `watch_outs`, `proof`, and `sources[].note`:
+Read the draft top to bottom as someone who never saw the source, and fix every "yes":
 
-1. **Survivorship & selection bias**: spotlighting one winner while hiding stalled clones or prior failures.
-2. **Hidden tailwinds & starting base**: aged domain, existing audience, newsletter, agency book, paid budget, or prior brand.
-3. **Attribution pollution & same-author consistency**: undisclosed paid ads, seeding, PR, or affiliates credited to "organic". Check other recent posts, interviews, videos, or changelogs by the same author or team to verify whether they credit different channels for the same growth window.
-4. **Commercial conflict of interest**: author selling a SaaS tool, agency, course, newsletter slot, or affiliate offer.
-5. **Cherry-picked metrics & missing denominators**: relative lifts or gross revenue screenshots without baseline volume, churn, refunds, or ad spend.
-6. **Temporal decay & official-doc drift**: results predating major algorithm/feature changes. Open an official product or spec URL when the source directly cites it or the tactic hinges on that spec (or a high-enforcement survival rule) — if it redirects or was updated after `published_at`, flag the drift in `watch_outs` and `sources[].note` and anchor `how_to.steps` to the current spec. Do **not** search uncited Help Center TOS pages for widely practiced growth tactics, and skip pages blocked by 403 or bot challenges instead of chasing browser/archive workarounds.
+1. Is any point made twice? Keep the one in its home from the table in section 4.
+2. Does any sentence talk about what is missing, unproven, suggested or still to do?
+3. Does any step tell a story about a site instead of giving an action?
+4. Does any sentence only make sense if you saw the source or this chat?
+5. Is there anything to carry out in a claim check?
+6. Did the validator return `TRIM_TEXT` or `TRIM_LIST`?

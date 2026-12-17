@@ -179,25 +179,27 @@ export function renderPlaybookMarkdown(
     lines.push("");
   }
 
-  const thesisText = safeText(content?.thesis);
-  if (thesisText) {
-    lines.push(escapeRawHtmlInMultilineMarkdown(thesisText));
+  const listLines = (entries: Array<[label: string, value: unknown]>): void => {
+    const filled = entries.filter(([, value]) => safeText(value));
+    if (filled.length === 0) return;
+    for (const [label, value] of filled) lines.push(`- **${label}:** ${safeInlineMarkdown(value)}`);
     lines.push("");
-  }
+  };
+  const isClaim = content?.entry_kind === "claim_check";
 
-  if (content?.at_a_glance && typeof content.at_a_glance === "object") {
-    const g = content.at_a_glance;
-    const bestFor = safeInlineMarkdown(g.best_for);
-    const skipIf = safeInlineMarkdown(g.skip_if);
-    const costNote = safeInlineMarkdown(g.cost_note);
-    const timeNote = safeInlineMarkdown(g.time_note);
-    if (bestFor || skipIf || costNote || timeNote) {
-      if (bestFor) lines.push(`- **Best for:** ${bestFor}`);
-      if (skipIf) lines.push(`- **Skip if:** ${skipIf}`);
-      if (costNote) lines.push(`- **Cost note:** ${costNote}`);
-      if (timeNote) lines.push(`- **Time note:** ${timeNote}`);
-      lines.push("");
-    }
+  if (isClaim) {
+    listLines([
+      ["Claim", content?.claim_verdict?.statement],
+      ["Verdict", content?.claim_verdict?.verdict],
+      ["What is true", content?.claim_verdict?.reasoning],
+      ["Who should know", content?.at_a_glance?.best_for],
+    ]);
+  } else {
+    listLines([
+      ["Best for", content?.at_a_glance?.best_for],
+      ["Not for", content?.at_a_glance?.skip_if],
+      ["Effort", content?.at_a_glance?.cost_note],
+    ]);
   }
 
   const myRuns = Array.isArray(content?.my_runs) ? content.my_runs : [];
@@ -207,19 +209,9 @@ export function renderPlaybookMarkdown(
     for (const run of myRuns) {
       const proj = safeInlineMarkdown(run?.project);
       lines.push(
-        `- **${safeInlineMarkdown(run?.date)}** (${safeInlineMarkdown(run?.outcome)}${proj ? ` · ${proj}` : ""}): ${safeInlineMarkdown(run?.summary)}`,
+        `- **${safeInlineMarkdown(run?.date)}** (${safeInlineMarkdown(run?.outcome)}${proj ? `, ${proj}` : ""}): ${safeInlineMarkdown(run?.summary)}`,
       );
     }
-    lines.push("");
-  }
-
-  if (content?.claim_verdict && typeof content.claim_verdict === "object") {
-    lines.push("## Claim verdict");
-    lines.push("");
-    lines.push(
-      `- **Claim:** ${safeInlineMarkdown(content.claim_verdict.statement)} (${safeInlineMarkdown(content.claim_verdict.verdict)})`,
-    );
-    lines.push(`- **Reasoning:** ${safeInlineMarkdown(content.claim_verdict.reasoning)}`);
     lines.push("");
   }
 
@@ -227,16 +219,7 @@ export function renderPlaybookMarkdown(
   const flowList = Array.isArray(content?.flow)
     ? content.flow.filter((step) => Boolean(safeText(step?.label)))
     : [];
-  const proofList = Array.isArray(content?.proof) ? content.proof : [];
-  const rawCompTable = content?.comparison_table;
-  const compCols = Array.isArray(rawCompTable?.columns)
-    ? rawCompTable.columns.map((c) => safeText(c)).filter(Boolean)
-    : [];
-  const compRows = Array.isArray(rawCompTable?.rows)
-    ? rawCompTable.rows.filter((row) => Array.isArray(row?.cells) && row.cells.length > 0)
-    : [];
-  const hasCompTable = compCols.length >= 2 && compRows.length >= 2;
-  if (whyItWorks.length > 0 || flowList.length > 0 || proofList.length > 0 || hasCompTable) {
+  if (whyItWorks.length > 0 || flowList.length > 0) {
     lines.push("## Why it works");
     lines.push("");
     for (const para of whyItWorks) {
@@ -244,8 +227,6 @@ export function renderPlaybookMarkdown(
       lines.push("");
     }
     if (flowList.length > 0) {
-      lines.push("### Flow");
-      lines.push("");
       lines.push(
         flowList
           .map((step) => {
@@ -257,115 +238,101 @@ export function renderPlaybookMarkdown(
       );
       lines.push("");
     }
-    if (proofList.length > 0) {
-      lines.push("### Real-world proof");
-      lines.push("");
-      for (const item of proofList) {
-        const metric = safeInlineMarkdown(item?.metric);
-        const verified = safeInlineMarkdown(item?.verified_at);
-        const metaParts = [safeInlineMarkdown(item?.outcome)];
-        if (metric) metaParts.push(metric);
-        if (verified) metaParts.push(`verified ${verified}`);
-        lines.push(
-          `- **${safeInlineMarkdown(item?.subject)}** (${metaParts.join(", ")}): ${safeInlineMarkdown(item?.takeaway)}`,
-        );
-      }
-      lines.push("");
+  }
+
+  const proofList = Array.isArray(content?.proof) ? content.proof : [];
+  const table = content?.comparison_table;
+  const tableCols = Array.isArray(table?.columns) ? table.columns.map(safeText).filter(Boolean) : [];
+  const tableRows = Array.isArray(table?.rows)
+    ? table.rows.filter((row) => Array.isArray(row?.cells) && row.cells.length > 0)
+    : [];
+  const hasTable = tableCols.length >= 2 && tableRows.length >= 2;
+  if (proofList.length > 0 || hasTable) {
+    lines.push(isClaim ? "## Evidence" : "## Real examples");
+    lines.push("");
+    for (const item of proofList) {
+      const facts = [item?.outcome, item?.metric, item?.verified_at ? `verified ${item.verified_at}` : ""]
+        .map(safeInlineMarkdown)
+        .filter(Boolean);
+      lines.push(
+        `- **${safeInlineMarkdown(item?.subject)}** (${facts.join(", ")}): ${safeInlineMarkdown(item?.takeaway)}`,
+      );
     }
-    if (hasCompTable) {
-      if (safeText(rawCompTable?.caption)) {
-        lines.push(`### ${safeInlineMarkdown(rawCompTable?.caption)}`);
+    if (proofList.length > 0) lines.push("");
+    if (hasTable) {
+      const cell = (value: unknown) => safeInlineMarkdown(value).replace(/\|/g, "\\|");
+      if (safeText(table?.caption)) {
+        lines.push(`**${safeInlineMarkdown(table?.caption)}**`);
         lines.push("");
       }
-      const cols = compCols.map((c) => safeInlineMarkdown(c).replace(/\|/g, "\\|"));
-      lines.push(`| ${cols.join(" | ")} |`);
-      lines.push(`| ${cols.map(() => "---").join(" | ")} |`);
-      for (const row of compRows) {
-        const cells = row.cells.map((c) =>
-          safeInlineMarkdown(c).replace(/\|/g, "\\|"),
-        );
-        lines.push(`| ${cells.join(" | ")} |`);
-      }
+      lines.push(`| ${tableCols.map(cell).join(" | ")} |`);
+      lines.push(`| ${tableCols.map(() => "---").join(" | ")} |`);
+      for (const row of tableRows) lines.push(`| ${row.cells.map(cell).join(" | ")} |`);
       lines.push("");
     }
   }
 
-  const watchOuts = Array.isArray(content?.watch_outs) ? content.watch_outs : [];
-  if (watchOuts.length > 0) {
-    lines.push("## Before you try");
-    lines.push("");
-    for (const item of watchOuts) {
-      lines.push(`- **${safeInlineMarkdown(item?.title)}:** ${safeInlineMarkdown(item?.detail)}`);
-    }
-    lines.push("");
-  }
-
-  const ftExp = safeInlineMarkdown(content?.first_test?.experiment);
-  const ftPass = safeInlineMarkdown(content?.first_test?.pass_signal);
-  const ftKill = safeInlineMarkdown(content?.first_test?.kill_criteria);
-  const prereqs = safeInlineMarkdown(content?.how_to?.prerequisites);
   const steps = Array.isArray(content?.how_to?.steps) ? content.how_to.steps : [];
-  const examples = Array.isArray(content?.how_to?.examples) ? content.how_to.examples : [];
   const checks = Array.isArray(content?.how_to?.checks) ? content.how_to.checks : [];
-
-  if (ftExp || ftPass || ftKill || prereqs || steps.length > 0 || examples.length > 0 || checks.length > 0) {
-    lines.push("## How to run it");
+  const prereqs = safeInlineMarkdown(content?.how_to?.prerequisites);
+  if (prereqs || steps.length > 0 || checks.length > 0) {
+    lines.push("## Steps");
     lines.push("");
-    if (ftExp || ftPass || ftKill) {
-      lines.push("### Smallest first test");
-      lines.push("");
-      if (ftExp) lines.push(`- **Experiment:** ${ftExp}`);
-      if (ftPass) lines.push(`- **Pass signal:** ${ftPass}`);
-      if (ftKill) lines.push(`- **Kill criteria:** ${ftKill}`);
-      lines.push("");
-    }
     if (prereqs) {
-      lines.push(`**Before you start:** ${prereqs}`);
+      lines.push(`**Prerequisites:** ${prereqs}`);
       lines.push("");
     }
-    if (steps.length > 0) {
-      lines.push("### Steps");
-      lines.push("");
-      steps.forEach((step, idx) => {
-        lines.push(`${idx + 1}. **${safeInlineMarkdown(step?.title)}**: ${safeInlineMarkdown(step?.detail)}`);
-      });
-      lines.push("");
-    }
-    if (examples.length > 0) {
-      lines.push("### Examples");
-      lines.push("");
-      for (const ex of examples) {
+    steps.forEach((step, idx) => {
+      lines.push(`${idx + 1}. **${safeInlineMarkdown(step?.title)}**: ${safeInlineMarkdown(step?.detail)}`);
+      // Nested lines must line up with the text after the step number to stay inside the list item.
+      const pad = " ".repeat(`${idx + 1}. `.length);
+      const caution = safeInlineMarkdown(step?.caution);
+      if (caution) lines.push(`${pad}- Note: ${caution}`);
+      for (const ex of Array.isArray(step?.examples) ? step.examples : []) {
+        const label = safeInlineMarkdown(ex?.label);
         if (ex?.kind === "compare") {
-          lines.push(`- **${safeInlineMarkdown(ex.label)}**`);
-          lines.push(`  - Avoid: ${safeInlineMarkdown(ex.bad)}`);
-          lines.push(`  - Better: ${safeInlineMarkdown(ex.good)}`);
-          const why = safeInlineMarkdown(ex.why);
-          if (why) lines.push(`  - Why: ${why}`);
+          lines.push(`${pad}- ${label}`);
+          lines.push(`${pad}  - Better: ${safeInlineMarkdown(ex.good)}`);
+          lines.push(`${pad}  - Avoid: ${safeInlineMarkdown(ex.bad)}`);
+        } else if (ex?.kind === "snippet" && ex.style === "code") {
+          const codeBody = safeText(ex.text).replace(/\r\n/g, "\n");
+          const fence = dynamicBacktickFence(codeBody);
+          lines.push(`${pad}- ${label}`);
+          lines.push("");
+          for (const line of [fence, ...codeBody.split("\n"), fence]) lines.push(line ? `${pad}  ${line}` : "");
+          lines.push("");
         } else if (ex?.kind === "snippet") {
-          lines.push(`- **${safeInlineMarkdown(ex.label)}**`);
-          if (ex.style === "code") {
-            const codeBody = safeText(ex.text).replace(/\r\n/g, "\n");
-            const fence = dynamicBacktickFence(codeBody);
-            lines.push("");
-            lines.push(fence);
-            lines.push(codeBody);
-            lines.push(fence);
-            lines.push("");
-          } else {
-            lines.push(`  - ${safeInlineMarkdown(ex.text)}`);
-          }
+          lines.push(`${pad}- ${label}: ${safeInlineMarkdown(ex.text)}`);
         }
       }
-      lines.push("");
-    }
+    });
+    if (steps.length > 0) lines.push("");
     if (checks.length > 0) {
-      lines.push("### Pre-launch checks");
+      lines.push("### Checks");
       lines.push("");
       for (const chk of checks) {
         lines.push(`- **${safeInlineMarkdown(chk?.what)}:** ${safeInlineMarkdown(chk?.verify)}`);
       }
       lines.push("");
     }
+  }
+
+  const test = content?.first_test;
+  if (safeText(test?.experiment) || safeText(test?.pass_signal) || safeText(test?.kill_criteria)) {
+    lines.push("## Validate before scaling");
+    lines.push("");
+    listLines([
+      ["Test", test?.experiment],
+      ["Success line", test?.pass_signal],
+      ["Stop-loss line", test?.kill_criteria],
+    ]);
+  }
+
+  if (safeText(content?.claim_verdict?.exceptions)) {
+    lines.push("## Where it still applies");
+    lines.push("");
+    lines.push(safeInlineMarkdown(content?.claim_verdict?.exceptions));
+    lines.push("");
   }
 
   const conflicts = Array.isArray(content?.conflicts) ? content.conflicts : [];

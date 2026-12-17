@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.7.1",
-  "registry_version": "2.7.1",
+  "interface_version": "2.8.0",
+  "registry_version": "2.8.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -8639,7 +8639,7 @@
       "definition": {
         "name": "get_playbook",
         "title": "Read one or more founder playbooks",
-        "description": "Read the full Quiet Winners founder playbook for a single `playbook_id`, or read a focused batch of up to 10 shortlisted playbooks using `playbook_ids`, including structured editorial content (tags, conditions, thesis, at-a-glance fit, why it works, optional flow and comparison tables, proof, watch-outs, optional first test, how-to guide, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.\n\nUse this tool only for the 1 to 5 playbooks you shortlisted with `search_playbooks` for the user's current question so context stays focused and relevant; do not bulk-export or systematically dump the catalog. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.\n\nHosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads matching Markdown or YAML files from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.",
+        "description": "Read the full Quiet Winners founder playbook for a single `playbook_id`, or read a focused batch of up to 10 shortlisted playbooks using `playbook_ids`, including structured editorial content (tags, who it fits, conditions, why it works, real examples, steps with their cautions, an optional small test or, for a `claim_check`, the corrected belief and its evidence, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.\n\nUse this tool only for the 1 to 5 playbooks you shortlisted with `search_playbooks` for the user's current question so context stays focused and relevant; do not bulk-export or systematically dump the catalog. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.\n\nHosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). In offline local mode, this tool reads matching Markdown or YAML files from your local playbooks directory when present, or returns `SERVICE_UNAVAILABLE` with guidance to connect a Quiet Winners account.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8786,7 +8786,7 @@
               "default": false
             },
             "fields": {
-              "description": "Optional list of top-level `content` section names (such as `thesis`, `at_a_glance`, `why_it_works`, `flow`, `proof`, `comparison_table`, `watch_outs`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.",
+              "description": "Optional list of top-level `content` section names (such as `at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.",
               "type": "array",
               "maxItems": 20,
               "items": {
@@ -8905,9 +8905,6 @@
                           "type": "object",
                           "additionalProperties": true
                         },
-                        "thesis": {
-                          "type": "string"
-                        },
                         "at_a_glance": {
                           "type": "object",
                           "additionalProperties": true
@@ -8935,13 +8932,6 @@
                         "comparison_table": {
                           "type": "object",
                           "additionalProperties": true
-                        },
-                        "watch_outs": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
                         },
                         "first_test": {
                           "type": "object",
@@ -9123,9 +9113,6 @@
                             "type": "object",
                             "additionalProperties": true
                           },
-                          "thesis": {
-                            "type": "string"
-                          },
                           "at_a_glance": {
                             "type": "object",
                             "additionalProperties": true
@@ -9153,13 +9140,6 @@
                           "comparison_table": {
                             "type": "object",
                             "additionalProperties": true
-                          },
-                          "watch_outs": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "additionalProperties": true
-                            }
                           },
                           "first_test": {
                             "type": "object",
@@ -9792,7 +9772,7 @@
               "default": false
             },
             "fields": {
-              "description": "Optional list of `content` section names (such as `thesis`, `at_a_glance`, `why_it_works`, `flow`, `proof`, `comparison_table`, `watch_outs`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.",
+              "description": "Optional list of `content` section names (such as `at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.",
               "type": "array",
               "maxItems": 20,
               "items": {
@@ -10238,9 +10218,6 @@
                           "type": "object",
                           "additionalProperties": true
                         },
-                        "thesis": {
-                          "type": "string"
-                        },
                         "at_a_glance": {
                           "type": "object",
                           "additionalProperties": true
@@ -10268,13 +10245,6 @@
                         "comparison_table": {
                           "type": "object",
                           "additionalProperties": true
-                        },
-                        "watch_outs": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
                         },
                         "first_test": {
                           "type": "object",
@@ -10448,9 +10418,6 @@
                                 "type": "object",
                                 "additionalProperties": true
                               },
-                              "thesis": {
-                                "type": "string"
-                              },
                               "at_a_glance": {
                                 "type": "object",
                                 "additionalProperties": true
@@ -10478,13 +10445,6 @@
                               "comparison_table": {
                                 "type": "object",
                                 "additionalProperties": true
-                              },
-                              "watch_outs": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": true
-                                }
                               },
                               "first_test": {
                                 "type": "object",
@@ -11008,7 +10968,7 @@
       "definition": {
         "name": "save_my_playbook",
         "title": "Save, evolve, fork, or archive a private playbook",
-        "description": "Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.\n\nAlways ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic tiered validation gates (secret detection, dangling [R#] citation checks, open-set tag slugs, structured execution conditions, active completeness, and duplicate source or title checks, with relaxed inbox defaults for private drafts and first-party notes) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.\n\nUse `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.",
+        "description": "Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data. Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs.\n\nPick the type first. Use `tactic` when the reader carries something out, and `claim_check` when they only stop believing or measuring something; a `claim_check` has no conditions, steps, or test.\n\nWrite in the user's language for a busy reader who never saw the source or this chat:\n- State each fact once, in the field described for it, within the length given there (two Chinese, Japanese, or Korean characters count as one word).\n- State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.\n- Say what to do instead of opening sentences with \"don't\", and use the terms people in the trade use.\n- Leave out to-do items and remarks about your own process. Tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.\n- After a number or key fact put its source as [R1]; after your own deduction put [Inference]. Pages hide both tags. Keep them out of `title`, `summary`, and `examples`.\n\nWrites run deterministic checks (secrets, dangling [R#] citations, tag slugs, conditions, completeness for `active`, fields that do not belong to the type, and duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists text that runs too long; fix it by cutting, not by moving it elsewhere.\n\nUse `action` `create` with `title`, `summary`, and `content` (a quick `draft` or a complete `active`); `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id`; `rollback` with `rollback_to_version`; or `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -11049,7 +11009,7 @@
               "minimum": 1
             },
             "title": {
-              "description": "Display title for the private playbook (up to 160 characters). Required for `create`; optional override for `fork` or `evolve`.",
+              "description": "Display title (about 12 words, up to 160 characters): the action and what it brings or, for a `claim_check`, what is actually true. Required for `create`; optional override for `fork` or `evolve`.",
               "type": "string",
               "minLength": 1,
               "maxLength": 160
@@ -11066,7 +11026,7 @@
               }
             },
             "summary": {
-              "description": "Concise summary of the private playbook (up to 400 characters) returned in metadata listings and `search_playbooks` (`include_private` true).",
+              "description": "What the reader does and what it brings, in 1 to 2 plain sentences without citation tags (about 45 words, up to 400 characters). On a `claim_check`, say what to look at or change instead. It opens the page and is the line shown in lists and `search_playbooks` (`include_private` true).",
               "type": "string",
               "minLength": 1,
               "maxLength": 400
@@ -11099,11 +11059,11 @@
               "additionalProperties": false
             },
             "content": {
-              "description": "Structured editorial playbook body (up to 32 KB serialized JSON) with catalog tags, execution conditions, thesis, at-a-glance fit, why it works, optional flow and comparison table, proof, watch-outs, optional first test, execution guide, and cited sources. Required for `create`; optional customization override for `fork`.",
+              "description": "Structured playbook body (up to 32 KB serialized JSON). Both types use `tags`, `at_a_glance`, `proof`, and `sources`; a `tactic` adds `conditions`, `why_it_works`, `how_to`, and an optional `first_test`; a `claim_check` adds `claim_verdict`. Required for `create`; optional customization override for `fork`.",
               "type": "object",
               "properties": {
                 "entry_kind": {
-                  "description": "Required entry type: `tactic` (default for atomic, product-agnostic levers) or `claim_check` (strictly for reusable market- or platform-wide myths, never single-product audits).",
+                  "description": "Required entry type: `tactic` (one atomic, product-agnostic lever to carry out) or `claim_check` (a belief held across a market or platform that needs correcting, never a single-product audit). Never invent steps for a `claim_check`; save a real procedure as its own `tactic` and link the two in `related`. When two candidates would give the reader the same advice, such as one belief told from two sides, save one entry.",
                   "type": "string",
                   "enum": [
                     "tactic",
@@ -11111,7 +11071,7 @@
                   ]
                 },
                 "knowledge_status": {
-                  "description": "Maturity status: `draft` (quick capture, relaxed deep fields), `active` (full validation), `contested` (requires `conflicts`), or `superseded` (requires `superseded` reason).",
+                  "description": "Maturity status: `draft` (quick capture, relaxed fields), `active` (full validation), `contested` (sources disagree about the tactic as you wrote it; requires `conflicts`), or `superseded` (requires `superseded` reason).",
                   "type": "string",
                   "enum": [
                     "draft",
@@ -11132,7 +11092,7 @@
                   ]
                 },
                 "tags": {
-                  "description": "Ordered list of 1 to 3 catalog tag slugs (first is primary; 0 to 3 allowed on private drafts). Call `search_playbooks` with `mode` `catalog` first to pick live official tags rather than guessing slugs.",
+                  "description": "Ordered list of 1 to 3 catalog tag slugs (first is primary; 0 to 3 allowed on private drafts). Use a parent tag only when none of its children fits, and never pair the two. Call `search_playbooks` with `mode` `catalog` first to pick live official tags rather than guessing slugs.",
                   "type": "array",
                   "maxItems": 3,
                   "items": {
@@ -11142,7 +11102,7 @@
                   }
                 },
                 "conditions": {
-                  "description": "What running this tactic takes, as four fields: `budget`, `cadence`, `team_size`, and `time_to_results`. Pick one option for every field: follow the source when it says, otherwise judge by common practice for a small team that uses AI coding and writing tools. Set a field to null only when it cannot be judged at all.",
+                  "description": "What running this tactic takes, as four fields: `budget`, `cadence`, `team_size`, and `time_to_results`. Pick one option for every field: follow the source when it says, otherwise judge by common practice for a small team that uses AI coding and writing tools. Set a field to null only when it cannot be judged at all. Not allowed on a `claim_check`.",
                   "type": "object",
                   "properties": {
                     "budget": {
@@ -11201,31 +11161,23 @@
                   },
                   "additionalProperties": false
                 },
-                "thesis": {
-                  "description": "Candid 1 to 2 sentence editorial thesis explaining the real lever and who should skip it; required for `active` and `contested` playbooks.",
-                  "type": "string"
-                },
                 "at_a_glance": {
-                  "description": "Scannable fit guidance (`best_for` and `skip_if`, plus optional `cost_note` and `time_note`) rendered near the top of the card; `best_for` and `skip_if` are required for active tactics.",
+                  "description": "Who it is for, shown right under the summary. An active `tactic` needs `best_for` and `skip_if`; a `claim_check` uses only `best_for`.",
                   "type": "object",
                   "properties": {
                     "best_for": {
-                      "description": "Short phrase naming the product or founder profile this tactic fits best.",
+                      "description": "Short phrase naming the product or team it fits best (about 15 words). On a `claim_check`, who tends to make this mistake.",
                       "type": "string"
                     },
                     "skip_if": {
-                      "description": "Short phrase naming the main condition where a founder should skip this tactic.",
-                      "type": "string"
-                    },
-                    "cost_note": {
-                      "description": "Optional concise free-text cost nuance supplementing `conditions.budget` (for example 20 USD/mo tool + 1 afternoon).",
+                      "description": "Short phrase naming who should not use this tactic (about 18 words).",
                       "type": [
                         "string",
                         "null"
                       ]
                     },
-                    "time_note": {
-                      "description": "Optional concise free-text timing nuance supplementing `conditions.time_to_results` (for example 2 to 4 weeks for first indexed pages).",
+                    "cost_note": {
+                      "description": "Optional note on the work or money it takes (about 8 words, for example one afternoon, or 20 USD a month), shown beside the conditions.",
                       "type": [
                         "string",
                         "null"
@@ -11233,20 +11185,19 @@
                     }
                   },
                   "required": [
-                    "best_for",
-                    "skip_if"
+                    "best_for"
                   ],
                   "additionalProperties": false
                 },
                 "why_it_works": {
-                  "description": "1 to 2 concise editorial paragraphs explaining why the tactic works, with inline [R#] citations or [Inference] tags.",
+                  "description": "One short paragraph (about 80 words) on why the tactic works, in terms the reader can apply to their own product. Start from the cause instead of repeating the benefit in `summary`. Results of a named site go in `proof`. Not allowed on a `claim_check`.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
                 "flow": {
-                  "description": "Optional 2 to 6 step process or funnel flow diagram (3 to 5 steps recommended) rendered only when the tactic has a clear multi-stage sequence.",
+                  "description": "Optional 2 to 6 step funnel or loop, only when the tactic has real stages and the diagram says more than `why_it_works` does.",
                   "type": "array",
                   "minItems": 2,
                   "maxItems": 6,
@@ -11260,7 +11211,7 @@
                         "maxLength": 80
                       },
                       "sub": {
-                        "description": "Optional brief descriptor or metric under the flow node label (up to 120 characters).",
+                        "description": "Optional few words under the step name (up to 120 characters).",
                         "type": [
                           "string",
                           "null"
@@ -11275,7 +11226,7 @@
                   }
                 },
                 "proof": {
-                  "description": "Optional real-world site or empirical evidence entries surfaced directly beneath `why_it_works`. Leave empty when the source is community advice with no verified sites.",
+                  "description": "What happened on real sites or in studies, good or bad: sites that used this `tactic`, or the evidence of a `claim_check` (at least 1 there unless `comparison_table` holds the evidence). Report what the site actually did, even where your steps differ. Keep the 4 rows that matter most, results before `reference` rows. Leave it empty when the sources name none, without saying so anywhere.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11285,23 +11236,24 @@
                         "type": "string"
                       },
                       "outcome": {
-                        "description": "Result polarity: `positive`, `mixed`, or `cautionary`.",
+                        "description": "`positive`, `mixed`, or `cautionary` for a reported result, or `reference` for a live example, rule, or page worth opening that reports no result. On a `claim_check`, `cautionary` speaks against the belief and `positive` for it.",
                         "type": "string",
                         "enum": [
                           "positive",
                           "mixed",
-                          "cautionary"
+                          "cautionary",
+                          "reference"
                         ]
                       },
                       "metric": {
-                        "description": "Optional compact metric callout (for example +38% activation or 120k/mo organic).",
+                        "description": "Optional result of this tactic (about 14 words, for example +38% activation). Never put a site's overall traffic here.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "takeaway": {
-                        "description": "One-sentence factual takeaway explaining what happened and why it matters.",
+                        "description": "What was done and what else happened in the same period, in 1 to 2 factual sentences (about 55 words). Do not repeat the number in `metric`.",
                         "type": "string"
                       },
                       "host": {
@@ -11319,7 +11271,7 @@
                         ]
                       },
                       "data_sources": {
-                        "description": "Optional Quiet Winners data sources used for verification (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).",
+                        "description": "Optional Quiet Winners data sources that back the figure in this row (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).",
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -11344,7 +11296,7 @@
                   }
                 },
                 "comparison_table": {
-                  "description": "Optional 2 to 6 row by 2 to 4 column structured comparison table rendered when real benchmarks, pricing tiers, or channel tradeoffs exist.",
+                  "description": "Optional 2 to 6 row by 2 to 4 column table, only for real benchmarks, pricing tiers, or trade-offs found in the sources. Numbers shown here are not repeated in `proof`.",
                   "type": "object",
                   "properties": {
                     "caption": {
@@ -11379,15 +11331,6 @@
                             "items": {
                               "type": "string"
                             }
-                          },
-                          "bar": {
-                            "description": "Optional 0 to 100 numeric emphasis ratio rendered as a subtle inline comparison bar on the row.",
-                            "type": [
-                              "number",
-                              "null"
-                            ],
-                            "minimum": 0,
-                            "maximum": 100
                           }
                         },
                         "required": [
@@ -11403,71 +11346,115 @@
                   ],
                   "additionalProperties": false
                 },
-                "watch_outs": {
-                  "description": "Honest caveats, hidden prerequisites, source bias, and real-world risks read before execution; at least 1 required for active tactics.",
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "title": {
-                        "description": "Short scannable lead-in naming the caveat or failure mode.",
-                        "type": "string"
-                      },
-                      "detail": {
-                        "description": "Concise explanation of the caveat, bias, or real-world risk, with inline [R#] or [Inference] attribution.",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "title",
-                      "detail"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
                 "first_test": {
-                  "description": "Optional smallest practical validation test holding crisp single strings for `experiment`, optional `pass_signal`, and `kill_criteria`. Recommended for growth experiments; omit for compliance, legal, or architecture rules.",
+                  "description": "Optional small trial to run before scaling up: `experiment`, optional `pass_signal`, and `kill_criteria`. Leave it out for compliance, architecture, or one-time setup where a trial makes no sense. Not allowed on a `claim_check`.",
                   "type": "object",
                   "properties": {
                     "experiment": {
-                      "description": "Smallest concrete test runnable in days or weeks to validate the lever.",
+                      "description": "Smallest concrete test runnable in days or weeks (about 40 words).",
                       "type": "string"
                     },
                     "pass_signal": {
-                      "description": "Observable metric threshold justifying scaling up the tactic.",
+                      "description": "Observable threshold that justifies scaling up (about 22 words). Tag a threshold you set yourself with [Inference]; pages hide the tag.",
                       "type": "string"
                     },
                     "kill_criteria": {
-                      "description": "Explicit stop-loss condition (time cap, spend cap, or metric floor) to drop the tactic early.",
+                      "description": "Time, spend, or metric line at which to stop (about 22 words). Tag a threshold you set yourself with [Inference]; pages hide the tag.",
                       "type": "string"
                     }
                   },
                   "additionalProperties": false
                 },
                 "how_to": {
-                  "description": "Execution block holding optional `prerequisites`, ordered `steps`, optional concrete tear-out `examples`, and optional collapsible `checks`.",
+                  "description": "What to do: optional `prerequisites`, ordered `steps`, and optional `checks`. Not allowed on a `claim_check`.",
                   "type": "object",
                   "properties": {
                     "prerequisites": {
-                      "description": "Optional single-line summary of assets, tools, or permissions needed before step 1.",
+                      "description": "Optional line naming the tools, accounts, or permissions needed before step 1 (about 20 words). Do not repeat the audience from `best_for`.",
                       "type": [
                         "string",
                         "null"
                       ]
                     },
                     "steps": {
-                      "description": "Ordered execution steps specific enough for a builder or coding agent to run.",
+                      "description": "3 to 6 ordered steps a builder or coding agent can carry out. Merge a step that only measures results into `first_test`, or into the last step when there is no `first_test`.",
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
                           "title": {
-                            "description": "Short imperative title for this execution step.",
+                            "description": "Short imperative title (about 12 words).",
                             "type": "string"
                           },
                           "detail": {
-                            "description": "Concrete instruction for this step, with inline [R#] or [Inference] attribution and HTML or code tokens wrapped in backticks.",
+                            "description": "The action itself in 1 to 3 sentences (about 55 words), with HTML or code in backticks. What a named site did goes in `proof`, and wording or code to copy goes in `examples`.",
                             "type": "string"
+                          },
+                          "caution": {
+                            "description": "Optional trap that breaks this step and how to avoid it (about 40 words). Use it for a real failure, not for a general disclaimer.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "examples": {
+                            "description": "Optional material for this step: a `snippet` to copy, or a `compare` that sets a common mistake beside the better version.",
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "description": "Example format: `compare` (requires `bad` and `good`) or `snippet` (requires `text`).",
+                                  "type": "string",
+                                  "enum": [
+                                    "compare",
+                                    "snippet"
+                                  ]
+                                },
+                                "label": {
+                                  "description": "Short heading naming what the example is.",
+                                  "type": "string"
+                                },
+                                "bad": {
+                                  "description": "Common-mistake version to contrast against (for `compare` examples).",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "good": {
+                                  "description": "Better version of the same thing (for `compare` examples).",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "text": {
+                                  "description": "Template, prompt, script, or wording to copy (for `snippet` examples).",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "style": {
+                                  "description": "Optional rendering style for `snippet` examples: `code` for code, commands, and routes, or `prose` for wording and lists. Line breaks are kept in both.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "enum": [
+                                    "prose",
+                                    "code",
+                                    null
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "label"
+                              ],
+                              "additionalProperties": false
+                            }
                           }
                         },
                         "required": [
@@ -11477,74 +11464,8 @@
                         "additionalProperties": false
                       }
                     },
-                    "examples": {
-                      "description": "Optional tear-out examples (`compare` bad-vs-good contrasts or copyable `snippet` templates) that make execution concrete.",
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "description": "Example format: `compare` (requires `bad` and `good`) or `snippet` (requires `text`).",
-                            "type": "string",
-                            "enum": [
-                              "compare",
-                              "snippet"
-                            ]
-                          },
-                          "label": {
-                            "description": "Short heading describing what the example shows.",
-                            "type": "string"
-                          },
-                          "bad": {
-                            "description": "Weak or common-mistake version to contrast against (for `compare` examples).",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "good": {
-                            "description": "Strong version showing the tactic done well (for `compare` examples).",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "why": {
-                            "description": "Optional one-line note explaining why the strong version outperforms the weak one (for `compare` examples).",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "text": {
-                            "description": "Copyable template, prompt, script, or copy snippet (for `snippet` examples).",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "style": {
-                            "description": "Optional rendering style for `snippet` examples: `prose` or `code`.",
-                            "type": [
-                              "string",
-                              "null"
-                            ],
-                            "enum": [
-                              "prose",
-                              "code",
-                              null
-                            ]
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "label"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
                     "checks": {
-                      "description": "Optional compact pre-launch verification checks (collapsed by default on page, exported cleanly to coding agents).",
+                      "description": "Optional checks a coding assistant can run after the steps. Not shown on the page.",
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -11569,7 +11490,7 @@
                   "additionalProperties": false
                 },
                 "sources": {
-                  "description": "Grounded source records (`ref`, `title`, `author`, `publisher`, `url` or null with `locator`, `evidence_level`, `origin`, `published_at` with `date_note` when null or month-only, `verified_at`, optional `excerpt`, optional `note`). Every [R#] cited must exist; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.",
+                  "description": "Grounded source records. The page lists each `title`, `author`, and date, so copy the real title (or the first line of a post that has none). Every [R#] cited must exist here and every source must be cited at least once; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11662,7 +11583,7 @@
                         ]
                       },
                       "note": {
-                        "description": "Optional short caveat or bias note specific to this source.",
+                        "description": "Optional doubts about this source: commercial interest, missing baseline, other channels running in the same period, conflicting accounts, or changes since publication. Kept for later edits and never shown on the page.",
                         "type": [
                           "string",
                           "null"
@@ -11718,15 +11639,15 @@
                   }
                 },
                 "claim_verdict": {
-                  "description": "Verdict record required for active `claim_check` playbooks holding `statement`, `verdict`, and `reasoning`.",
+                  "description": "Required for an active `claim_check` and not allowed on a `tactic`: the belief, the verdict, what is true, and where the belief still applies.",
                   "type": "object",
                   "properties": {
                     "statement": {
-                      "description": "Specific reusable market or platform claim being evaluated.",
+                      "description": "The belief in the words people use, in one sentence (about 22 words).",
                       "type": "string"
                     },
                     "verdict": {
-                      "description": "Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
+                      "description": "Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`. The page shows `statement` beside `reasoning` instead of this word.",
                       "type": "string",
                       "enum": [
                         "supported",
@@ -11736,8 +11657,15 @@
                       ]
                     },
                     "reasoning": {
-                      "description": "Concise explanation of why the evidence supports or contradicts the claim, with inline [R#] citations.",
+                      "description": "What is actually true and why the belief fails, in one plain sentence shown beside the belief (about 28 words). Say more than the title does; the numbers behind it go in `proof`.",
                       "type": "string"
+                    },
+                    "exceptions": {
+                      "description": "Optional: where the belief or the metric is still useful (about 40 words).",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -11748,7 +11676,7 @@
                   "additionalProperties": false
                 },
                 "conflicts": {
-                  "description": "Required when `knowledge_status` is `contested`; list of entries juxtaposing `side_a`, `side_b`, and `open_question`.",
+                  "description": "Required when `knowledge_status` is `contested`; entries juxtaposing `side_a`, `side_b`, and `open_question`. If you rewrote the tactic to avoid the disputed part, leave this out and use `active`.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11801,7 +11729,7 @@
                   "additionalProperties": false
                 },
                 "related": {
-                  "description": "Optional links to related official or private playbooks (`id` and `why`).",
+                  "description": "Optional links to related official or private playbooks (`id` and `why`), shown as cards on the page. For entries saved in one batch, save them first, then link them with `patch.append_related` and the returned ids.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -11857,7 +11785,7 @@
                   }
                 },
                 "notes": {
-                  "description": "Optional brief free-form notes for quick `draft` captures or supplementary context.",
+                  "description": "The user's own raw idea on a quick `draft`, shown on the page until `why_it_works` or `claim_verdict` is written. Never put to-do items, missing-data notes, or remarks about your process here.",
                   "type": "string"
                 }
               },
@@ -11885,7 +11813,7 @@
               "maxLength": 500
             },
             "patch": {
-              "description": "Partial structured patch applied deterministically when `action` is `evolve`, either appending (for example `append_steps` or `append_why_it_works`) or replacing individual blocks in place (for example `set_steps` or `set_why_it_works`) without overwriting `sources` or `history` (never pass both a replacement key and an append key for the same field).",
+              "description": "Partial structured patch applied deterministically when `action` is `evolve`, either appending (for example `append_steps` or `append_proof`) or replacing individual blocks in place (for example `set_steps` or `set_why_it_works`) without overwriting `sources` or `history` (never pass both a replacement key and an append key for the same field). The writing rules of `content` apply to every patched field.",
               "type": "object",
               "properties": {
                 "knowledge_status": {
@@ -11982,37 +11910,26 @@
                   },
                   "additionalProperties": false
                 },
-                "set_thesis": {
-                  "description": "Optional replacement editorial thesis string, or null to clear it.",
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
                 "set_at_a_glance": {
-                  "description": "Optional replacement `at_a_glance` object (`best_for`, `skip_if`, optional `cost_note`, optional `time_note`), or null to clear it.",
+                  "description": "Optional replacement `at_a_glance` object (`best_for`, `skip_if`, optional `cost_note`), or null to clear it.",
                   "type": [
                     "object",
                     "null"
                   ],
                   "properties": {
                     "best_for": {
-                      "description": "Replacement short phrase naming who fits best.",
+                      "description": "Replacement short phrase naming who it fits best.",
                       "type": "string"
                     },
                     "skip_if": {
-                      "description": "Replacement short phrase naming who should skip.",
-                      "type": "string"
-                    },
-                    "cost_note": {
-                      "description": "Optional replacement free-text cost nuance, or null to clear it.",
+                      "description": "Replacement short phrase naming who should not use it; omit it on a `claim_check`.",
                       "type": [
                         "string",
                         "null"
                       ]
                     },
-                    "time_note": {
-                      "description": "Optional replacement free-text timing nuance, or null to clear it.",
+                    "cost_note": {
+                      "description": "Optional replacement few words on the work or money it takes, or null to clear it.",
                       "type": [
                         "string",
                         "null"
@@ -12020,13 +11937,12 @@
                     }
                   },
                   "required": [
-                    "best_for",
-                    "skip_if"
+                    "best_for"
                   ],
                   "additionalProperties": false
                 },
                 "append_why_it_works": {
-                  "description": "Additional editorial paragraphs to append to `why_it_works`.",
+                  "description": "Additional paragraph to append to `why_it_works`; prefer `set_why_it_works` so the section stays one short paragraph.",
                   "type": "array",
                   "items": {
                     "type": "string"
@@ -12081,23 +11997,24 @@
                         "type": "string"
                       },
                       "outcome": {
-                        "description": "Result polarity: `positive`, `mixed`, or `cautionary`.",
+                        "description": "`positive`, `mixed`, `cautionary`, or `reference` (a live example that reports no result).",
                         "type": "string",
                         "enum": [
                           "positive",
                           "mixed",
-                          "cautionary"
+                          "cautionary",
+                          "reference"
                         ]
                       },
                       "metric": {
-                        "description": "Optional compact metric callout.",
+                        "description": "Optional result of this tactic in a few words, never overall site traffic.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "takeaway": {
-                        "description": "One-sentence factual takeaway explaining what happened.",
+                        "description": "What was done and what followed, in 1 to 2 factual sentences.",
                         "type": "string"
                       },
                       "host": {
@@ -12150,23 +12067,24 @@
                         "type": "string"
                       },
                       "outcome": {
-                        "description": "Result polarity: `positive`, `mixed`, or `cautionary`.",
+                        "description": "`positive`, `mixed`, `cautionary`, or `reference` (a live example that reports no result).",
                         "type": "string",
                         "enum": [
                           "positive",
                           "mixed",
-                          "cautionary"
+                          "cautionary",
+                          "reference"
                         ]
                       },
                       "metric": {
-                        "description": "Optional compact metric callout.",
+                        "description": "Optional result of this tactic in a few words, never overall site traffic.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "takeaway": {
-                        "description": "One-sentence factual takeaway explaining what happened.",
+                        "description": "What was done and what followed, in 1 to 2 factual sentences.",
                         "type": "string"
                       },
                       "host": {
@@ -12247,15 +12165,6 @@
                             "items": {
                               "type": "string"
                             }
-                          },
-                          "bar": {
-                            "description": "Optional 0 to 100 numeric emphasis ratio for an inline comparison bar.",
-                            "type": [
-                              "number",
-                              "null"
-                            ],
-                            "minimum": 0,
-                            "maximum": 100
                           }
                         },
                         "required": [
@@ -12270,50 +12179,6 @@
                     "rows"
                   ],
                   "additionalProperties": false
-                },
-                "append_watch_outs": {
-                  "description": "Additional watch-out items (`title` and `detail`) to append.",
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "title": {
-                        "description": "Short scannable lead-in naming the caveat or failure mode.",
-                        "type": "string"
-                      },
-                      "detail": {
-                        "description": "Concise explanation of the caveat, bias, or real-world risk.",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "title",
-                      "detail"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "set_watch_outs": {
-                  "description": "Replacement list of watch-out items (cannot combine with `append_watch_outs`).",
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "title": {
-                        "description": "Short scannable lead-in naming the caveat or failure mode.",
-                        "type": "string"
-                      },
-                      "detail": {
-                        "description": "Concise explanation of the caveat, bias, or real-world risk.",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "title",
-                      "detail"
-                    ],
-                    "additionalProperties": false
-                  }
                 },
                 "set_first_test": {
                   "description": "Partial or full replacement fields for `first_test` (`experiment`, `pass_signal`, `kill_criteria`), or null to remove `first_test`.",
@@ -12348,18 +12213,84 @@
                   ]
                 },
                 "append_steps": {
-                  "description": "Additional execution steps (`title` and `detail`) to append to `content.how_to.steps`.",
+                  "description": "Additional execution steps to append to `content.how_to.steps`.",
                   "type": "array",
                   "items": {
                     "type": "object",
                     "properties": {
                       "title": {
-                        "description": "Short imperative title for the appended execution step.",
+                        "description": "Short imperative title for the appended step.",
                         "type": "string"
                       },
                       "detail": {
-                        "description": "Concrete instruction for the appended step, with inline [R#] or [Inference] attribution.",
+                        "description": "The action itself in 1 to 3 sentences.",
                         "type": "string"
+                      },
+                      "caution": {
+                        "description": "Optional trap that breaks this step and how to avoid it.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "examples": {
+                        "description": "Optional material for this step: a `snippet` to copy or a `compare` of a common mistake and the better version.",
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "description": "Example format: `compare` or `snippet`.",
+                              "type": "string",
+                              "enum": [
+                                "compare",
+                                "snippet"
+                              ]
+                            },
+                            "label": {
+                              "description": "Short heading naming what the example is.",
+                              "type": "string"
+                            },
+                            "bad": {
+                              "description": "Common-mistake version (for `compare` examples).",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "good": {
+                              "description": "Better version (for `compare` examples).",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "text": {
+                              "description": "Text or code to copy (for `snippet` examples).",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "style": {
+                              "description": "Optional style for `snippet` examples: `prose` or `code`.",
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "prose",
+                                "code",
+                                null
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        }
                       }
                     },
                     "required": [
@@ -12376,149 +12307,83 @@
                     "type": "object",
                     "properties": {
                       "title": {
-                        "description": "Short imperative title for the replacement execution step.",
+                        "description": "Short imperative title for the replacement step.",
                         "type": "string"
                       },
                       "detail": {
-                        "description": "Concrete instruction for the replacement step, with inline [R#] or [Inference] attribution.",
+                        "description": "The action itself in 1 to 3 sentences.",
                         "type": "string"
+                      },
+                      "caution": {
+                        "description": "Optional trap that breaks this step and how to avoid it.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "examples": {
+                        "description": "Optional material for this step: a `snippet` to copy or a `compare` of a common mistake and the better version.",
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "description": "Example format: `compare` or `snippet`.",
+                              "type": "string",
+                              "enum": [
+                                "compare",
+                                "snippet"
+                              ]
+                            },
+                            "label": {
+                              "description": "Short heading naming what the example is.",
+                              "type": "string"
+                            },
+                            "bad": {
+                              "description": "Common-mistake version (for `compare` examples).",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "good": {
+                              "description": "Better version (for `compare` examples).",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "text": {
+                              "description": "Text or code to copy (for `snippet` examples).",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "style": {
+                              "description": "Optional style for `snippet` examples: `prose` or `code`.",
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "prose",
+                                "code",
+                                null
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "label"
+                          ],
+                          "additionalProperties": false
+                        }
                       }
                     },
                     "required": [
                       "title",
                       "detail"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "append_examples": {
-                  "description": "Additional tear-out `compare` or `snippet` examples to append to `content.how_to.examples`.",
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "description": "Example format: `compare` or `snippet`.",
-                        "type": "string",
-                        "enum": [
-                          "compare",
-                          "snippet"
-                        ]
-                      },
-                      "label": {
-                        "description": "Short heading describing what the example shows.",
-                        "type": "string"
-                      },
-                      "bad": {
-                        "description": "Weak version for `compare` examples.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "good": {
-                        "description": "Strong version for `compare` examples.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "why": {
-                        "description": "Optional one-line rationale for `compare` examples.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "text": {
-                        "description": "Copyable template or snippet text for `snippet` examples.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "style": {
-                        "description": "Optional style for `snippet` examples: `prose` or `code`.",
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "enum": [
-                          "prose",
-                          "code",
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "label"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "set_examples": {
-                  "description": "Replacement list of tear-out examples (cannot combine with `append_examples`).",
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "description": "Example format: `compare` or `snippet`.",
-                        "type": "string",
-                        "enum": [
-                          "compare",
-                          "snippet"
-                        ]
-                      },
-                      "label": {
-                        "description": "Short heading describing what the example shows.",
-                        "type": "string"
-                      },
-                      "bad": {
-                        "description": "Weak version for `compare` examples.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "good": {
-                        "description": "Strong version for `compare` examples.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "why": {
-                        "description": "Optional one-line rationale for `compare` examples.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "text": {
-                        "description": "Copyable template or snippet text for `snippet` examples.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "style": {
-                        "description": "Optional style for `snippet` examples: `prose` or `code`.",
-                        "type": [
-                          "string",
-                          "null"
-                        ],
-                        "enum": [
-                          "prose",
-                          "code",
-                          null
-                        ]
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "label"
                     ],
                     "additionalProperties": false
                   }
@@ -12756,14 +12621,14 @@
                   }
                 },
                 "set_claim_verdict": {
-                  "description": "Optional replacement `claim_verdict` object (`statement`, `verdict`, `reasoning`), or null to clear it.",
+                  "description": "Optional replacement `claim_verdict` object (`statement`, `verdict`, `reasoning`, optional `exceptions`), or null to clear it.",
                   "type": [
                     "object",
                     "null"
                   ],
                   "properties": {
                     "statement": {
-                      "description": "Specific reusable market or platform claim being evaluated.",
+                      "description": "The belief in the words people use.",
                       "type": "string"
                     },
                     "verdict": {
@@ -12777,8 +12642,15 @@
                       ]
                     },
                     "reasoning": {
-                      "description": "Concise explanation of why the evidence supports or contradicts the claim.",
+                      "description": "What is actually true, in one plain sentence.",
                       "type": "string"
+                    },
+                    "exceptions": {
+                      "description": "Optional: where the belief or the metric is still useful.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
@@ -12867,7 +12739,7 @@
                   "additionalProperties": false
                 },
                 "set_notes": {
-                  "description": "Optional replacement `notes` string, or null to clear notes. Does not bypass hand-edited Markdown body conflict checks on local files.",
+                  "description": "Optional replacement `notes` string, or null to clear it once the idea is written into the other sections. Does not bypass hand-edited Markdown body conflict checks on local files.",
                   "type": [
                     "string",
                     "null"
@@ -12882,7 +12754,7 @@
               "pattern": "^[0-9a-fA-F]{64}$"
             },
             "allow_duplicate": {
-              "description": "Set true during `create` or `fork` to intentionally save a distinct tactic that shares a source URL or similar title with an existing playbook. Defaults to false.",
+              "description": "Set true during `create` or `fork` to save a distinct entry that shares a source URL or similar title with an existing playbook, including when you save several entries from one source. Defaults to false.",
               "type": "boolean",
               "default": false
             },

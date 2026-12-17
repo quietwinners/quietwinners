@@ -111,7 +111,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.7.1");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.8.0");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -1078,24 +1078,15 @@ function makeSampleActiveContent() {
       team_size: "solo",
       time_to_results: "mid_term",
     },
-    thesis:
-      "Comparison pages capture switching intent directly from branded search queries and convert far higher than educational posts [R1].",
     at_a_glance: {
       best_for: "B2B SaaS with known incumbent competitors",
       skip_if: "Zero competitor search demand",
       cost_note: "4-6 hours for 3 pages",
-      time_note: "30 days",
     },
     why_it_works: [
       "Comparison pages capture switching intent directly from branded search queries [R1].",
     ],
     proof: [],
-    watch_outs: [
-      {
-        title: "Keep comparisons factual",
-        detail: "Aggressive competitor bashing triggers legal takedowns and erodes buyer trust [R1].",
-      },
-    ],
     first_test: {
       experiment: "Ship 3 high-intent vs pages targeting top alternatives [Inference].",
       pass_signal: "At least 50 impressions and 2 trial signups within 30 days [Inference].",
@@ -1107,6 +1098,7 @@ function makeSampleActiveContent() {
         {
           title: "Build side-by-side matrix",
           detail: "Publish honest feature and pricing tables with verified pricing dates [R1].",
+          caution: "Aggressive competitor bashing triggers legal takedowns and erodes buyer trust [R1].",
         },
       ],
       checks: [
@@ -1251,7 +1243,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             message: "Only the unlinked monitoring items were stopped.",
           },
         ],
-        versions: { registry: "2.7.1", interface: "2.7.1" },
+        versions: { registry: "2.8.0", interface: "2.8.0" },
       }),
       null,
     );
@@ -1289,7 +1281,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "2.7.1", interface: "2.7.1" },
+        versions: { registry: "2.8.0", interface: "2.8.0" },
       }),
       null,
     );
@@ -1317,7 +1309,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
-        versions: { registry: "2.7.1", interface: "2.7.1" },
+        versions: { registry: "2.8.0", interface: "2.8.0" },
       }),
       "search_playbooks private_playbooks output schema must reject body_markdown",
     );

@@ -64,4 +64,4 @@ When true together with `private_playbook_id`, returns compact summaries (`relat
 
 ### fields
 
-Optional list of `content` section names (such as `thesis`, `at_a_glance`, `why_it_works`, `flow`, `proof`, `comparison_table`, `watch_outs`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.
+Optional list of `content` section names (such as `at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.

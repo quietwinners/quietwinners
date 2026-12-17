@@ -5,13 +5,11 @@ import type {
   PlaybookContent,
   PlaybookEvolutionAction,
   PlaybookEvolutionPatch,
-  PlaybookExampleArtifact,
   PlaybookFlowStep,
   PlaybookProofItem,
   PlaybookRunLog,
   PlaybookStep,
   PlaybookValidationIssue,
-  PlaybookWatchOut,
 } from "./types.js";
 import { normalizePlaybookSourceUrl } from "./vocab.js";
 
@@ -152,7 +150,6 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "evidence_level",
   "set_tags",
   "set_conditions",
-  "set_thesis",
   "set_at_a_glance",
   "append_why_it_works",
   "set_why_it_works",
@@ -160,14 +157,10 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "append_proof",
   "set_proof",
   "set_comparison_table",
-  "append_watch_outs",
-  "set_watch_outs",
   "set_first_test",
   "set_prerequisites",
   "append_steps",
   "set_steps",
-  "append_examples",
-  "set_examples",
   "append_checks",
   "set_checks",
   "append_sources",
@@ -183,9 +176,7 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
 const PAIRED_BLOCK_KEYS: ReadonlyArray<readonly [keyof PlaybookEvolutionPatch, keyof PlaybookEvolutionPatch]> = [
   ["set_why_it_works", "append_why_it_works"],
   ["set_proof", "append_proof"],
-  ["set_watch_outs", "append_watch_outs"],
   ["set_steps", "append_steps"],
-  ["set_examples", "append_examples"],
   ["set_checks", "append_checks"],
   ["set_my_runs", "append_my_runs"],
 ];
@@ -256,7 +247,6 @@ export function applyPlaybookEvolutionPatch(
   if (!Array.isArray(next.tags)) next.tags = [];
   if (!Array.isArray(next.why_it_works)) next.why_it_works = [];
   if (!Array.isArray(next.proof)) next.proof = [];
-  if (!Array.isArray(next.watch_outs)) next.watch_outs = [];
   if (!Array.isArray(next.sources)) next.sources = [];
   if (!Array.isArray(next.conflicts)) next.conflicts = [];
   if (!Array.isArray(next.related)) next.related = [];
@@ -322,18 +312,6 @@ export function applyPlaybookEvolutionPatch(
     }
   }
 
-  if (patch.set_thesis === null) {
-    delete next.thesis;
-  } else if (patch.set_thesis !== undefined) {
-    if (typeof patch.set_thesis !== "string") {
-      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_thesis", message: "patch.set_thesis must be a string or null." });
-    } else {
-      const trimmed = patch.set_thesis.trim();
-      if (trimmed) next.thesis = trimmed;
-      else delete next.thesis;
-    }
-  }
-
   if (patch.set_at_a_glance === null) {
     delete next.at_a_glance;
   } else if (patch.set_at_a_glance !== undefined) {
@@ -383,16 +361,6 @@ export function applyPlaybookEvolutionPatch(
       });
     } else {
       next.comparison_table = cloneValue(patch.set_comparison_table);
-    }
-  }
-
-  if (!conflictedSets.has("set_watch_outs")) {
-    if (patch.set_watch_outs !== undefined) {
-      const items = checkObjectArrayField<PlaybookWatchOut>(patch.set_watch_outs, "patch.set_watch_outs", issues);
-      if (items) next.watch_outs = items;
-    } else {
-      const items = checkObjectArrayField<PlaybookWatchOut>(patch.append_watch_outs, "patch.append_watch_outs", issues);
-      if (items?.length) next.watch_outs.push(...items);
     }
   }
 
@@ -463,21 +431,6 @@ export function applyPlaybookEvolutionPatch(
     } else {
       const steps = checkObjectArrayField<PlaybookStep>(patch.append_steps, "patch.append_steps", issues);
       if (steps?.length) next.how_to.steps.push(...steps);
-    }
-  }
-
-  if (!conflictedSets.has("set_examples")) {
-    if (patch.set_examples !== undefined) {
-      const examples = checkObjectArrayField<PlaybookExampleArtifact>(patch.set_examples, "patch.set_examples", issues);
-      if (examples) {
-        if (examples.length > 0) next.how_to.examples = examples;
-        else delete next.how_to.examples;
-      }
-    } else {
-      const examples = checkObjectArrayField<PlaybookExampleArtifact>(patch.append_examples, "patch.append_examples", issues);
-      if (examples?.length) {
-        next.how_to.examples = [...(next.how_to.examples ?? []), ...examples];
-      }
     }
   }
 

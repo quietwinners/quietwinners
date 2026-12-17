@@ -146,7 +146,6 @@ export function projectPlaybookContentFields(
     evidence_level: content.evidence_level,
     tags: content.tags,
     ...(content.conditions ? { conditions: content.conditions } : {}),
-    ...(allow.has("thesis") && content.thesis ? { thesis: content.thesis } : {}),
     ...(allow.has("at_a_glance") && content.at_a_glance ? { at_a_glance: content.at_a_glance } : {}),
     why_it_works: allow.has("why_it_works") ? content.why_it_works : [],
     ...(allow.has("flow") && content.flow?.length ? { flow: content.flow } : {}),
@@ -154,7 +153,6 @@ export function projectPlaybookContentFields(
     ...(allow.has("comparison_table") && content.comparison_table
       ? { comparison_table: content.comparison_table }
       : {}),
-    watch_outs: allow.has("watch_outs") ? content.watch_outs : [],
     ...(allow.has("first_test") && content.first_test ? { first_test: content.first_test } : {}),
     how_to: allow.has("how_to") ? content.how_to : { steps: [] },
     sources: allow.has("sources") ? content.sources : [],

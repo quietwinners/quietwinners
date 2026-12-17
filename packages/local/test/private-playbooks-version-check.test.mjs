@@ -45,23 +45,15 @@ function makeActiveContent(overrides = {}) {
       team_size: "solo",
       time_to_results: "mid_term",
     },
-    thesis: `SecretBodyTokenV${n}: ship one focused calculator per high-intent query [R1].`,
     at_a_glance: {
       best_for: "Domains with existing topical authority",
       skip_if: "Thin cloned calculators without unique UX",
       cost_note: "1-2 days first tool, 3h each next",
-      time_note: "4-8 weeks",
     },
     why_it_works: [
       `SecretBodyTokenV${n}: ship one focused calculator per high-intent query [R1].`,
     ],
     proof: [],
-    watch_outs: [
-      {
-        title: "Thin clones fail to rank",
-        detail: "Thin cloned tools without unique UX fail to rank [R1].",
-      },
-    ],
     first_test: {
       experiment: "Launch 1 standalone calculator page [Inference].",
       pass_signal: "100 organic clicks within 60 days [Inference].",
@@ -73,6 +65,8 @@ function makeActiveContent(overrides = {}) {
         {
           title: "Build interactive tool page",
           detail: "Ship standalone calculator with instant result and clean schema markup [R1].",
+          caution: "Thin cloned tools without unique UX fail to rank [R1].",
+          examples: [{ kind: "snippet", label: "Result button", text: "Save this result", style: "prose" }],
         },
       ],
       checks: [
@@ -113,7 +107,6 @@ function makeDraftContent(note = "Quick draft note.", urlSuffix = null) {
     tags: ["content_marketing"],
     why_it_works: [`${note} [R1]`],
     proof: [],
-    watch_outs: [],
     how_to: { steps: [] },
     sources: [
       {
@@ -220,7 +213,6 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
 
     try {
       const content1 = makeActiveContent({
-        thesis: "SecretBodyTokenV1: ship one focused formula per page [R1].",
         why_it_works: ["SecretBodyTokenV1: ship one focused formula per page [R1]."],
       });
 
@@ -351,7 +343,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       assert.equal(projected.playbook.content.why_it_works.length, 0);
       assert.equal(projected.playbook.body_markdown.includes("## Sources"), false);
       assert.equal(projected.playbook.body_markdown.includes("## Why it works"), false);
-      assert.ok(projected.playbook.body_markdown.includes("### Smallest first test"));
+      assert.ok(projected.playbook.body_markdown.includes("## Validate before scaling"));
 
       // 4. Evolve with REINFORCE + stale base_version triggers PRIVATE_PLAYBOOK_VERSION_CONFLICT.
       const v2 = await callChecked(
@@ -664,7 +656,6 @@ describe("Hybrid mode private playbooks merging, fork, audit, and strict ID-pref
 
     const remoteCalls = [];
     const cloudContentA = makeActiveContent({
-      thesis: "CONFIDENTIAL_CLOUD_BODY_A [R1].",
       why_it_works: ["CONFIDENTIAL_CLOUD_BODY_A [R1]."],
     });
     const cloudRecords = new Map([
@@ -985,7 +976,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
                   },
                 ],
                 ...(remotePrivate ? { private_playbooks: remotePrivate } : {}),
-                versions: { registry: "2.7.1", interface: "2.7.1" },
+                versions: { registry: "2.8.0", interface: "2.8.0" },
               },
             },
           }),
@@ -1282,6 +1273,7 @@ describe("Non-blocking contract version update notice", () => {
   });
 
   it("emits a gentle one-time notice when remote /mcp advertises a newer contract version, stays silent on same/older, env opt-out, or pure local mode", async () => {
+    const newer = "99.0.0";
     const noticesNewer = [];
     let callCount = 0;
     const rtNewer = createLocalRuntime({
@@ -1300,7 +1292,7 @@ describe("Non-blocking contract version update notice", () => {
               structuredContent: {
                 balance_credits: 100,
                 tier: "pro",
-                versions: { interface: "2.7.1", registry: "2.7.1" },
+                versions: { interface: newer, registry: newer },
               },
             },
           }),
@@ -1308,7 +1300,7 @@ describe("Non-blocking contract version update notice", () => {
             status: 200,
             headers: {
               "content-type": "application/json",
-              "x-quietwinners-contract-version": "2.8.0",
+              "x-quietwinners-contract-version": newer,
             },
           },
         );
@@ -1320,8 +1312,8 @@ describe("Non-blocking contract version update notice", () => {
       assert.equal(callCount, 2);
       assert.equal(noticesNewer.length, 1);
       assert.equal(noticesNewer[0].localVersion, MCP_CONTRACT.interfaceVersion);
-      assert.equal(noticesNewer[0].latestVersion, "2.8.0");
-      assert.match(noticesNewer[0].message, /2\.8\.0/);
+      assert.equal(noticesNewer[0].latestVersion, newer);
+      assert.match(noticesNewer[0].message, /99\.0\.0/);
     } finally {
       rtNewer.close();
     }
@@ -1625,7 +1617,7 @@ Local body.
                     args: { playbook_id: "pb_public_seo" },
                   },
                 ],
-                versions: { registry: "2.7.1", interface: "2.7.1" },
+                versions: { registry: "2.8.0", interface: "2.8.0" },
               },
             },
           }),
@@ -2831,7 +2823,6 @@ content:
       "  why_it_works:",
       "    - Works cleanly with BOM prefix [R1].",
       "  proof: []",
-      "  watch_outs: []",
       "  how_to:",
       "    steps: []",
       "  sources:",
@@ -3186,7 +3177,6 @@ content:
         atAGlance: [
           "  at_a_glance:",
           "    cost_note: 1 day",
-          "    time_note: 2 weeks",
           "    best_for: SaaS",
           "    skip_if: None",
           "    extra_caveat: keep me",
@@ -4335,22 +4325,13 @@ content:
               team_size: "solo",
               time_to_results: "short_term",
             },
-            set_thesis:
-              "Moderate both inputs and outputs before turning on card billing so abusive generations cannot trigger processor termination [R1].",
             set_at_a_glance: {
               best_for: "Generative or UGC apps taking card payments",
               skip_if: "Static content sites without user inputs",
               cost_note: "Half-day middleware + tiny API spend",
-              time_note: "Immediate",
             },
             append_why_it_works: [
               "Moderate both inputs and outputs so abusive generations cannot trigger card-network fines [R1].",
-            ],
-            append_watch_outs: [
-              {
-                title: "Input-only checks miss adversarial phrasing",
-                detail: "Checking only inputs misses adversarial rephrasing that produces disallowed output [R1].",
-              },
             ],
             set_first_test: {
               experiment: "Run 50 red-team test prompts against staging before enabling live billing [R1].",
@@ -4362,6 +4343,7 @@ content:
               {
                 title: "Add input and output classifier middleware",
                 detail: "Block disallowed prompts before generation and scan rendered outputs before delivery [R1].",
+                caution: "Checking only inputs misses rephrasing that produces disallowed output [R1].",
               },
             ],
             append_sources: [
@@ -4416,15 +4398,12 @@ content:
             entry_kind: "tactic",
             knowledge_status: "active",
             evidence_level: "L4",
-            thesis: "Some tactic without tags.",
             at_a_glance: {
               best_for: "SaaS",
               skip_if: "None",
               cost_note: "1 day",
-              time_note: "1 week",
             },
             why_it_works: ["Some tactic without tags."],
-            watch_outs: [{ title: "Unverified", detail: "Unverified caveat." }],
             how_to: {
               steps: [{ title: "Step", detail: "Do step." }],
             },

@@ -25,7 +25,6 @@ import type {
   PlaybookValidationIssue,
   PlaybookValidationResult,
   PlaybookValidationScope,
-  PlaybookWatchOut,
   TermNormalization,
 } from "./types.js";
 import {
@@ -36,8 +35,10 @@ import {
   PLAYBOOK_EVIDENCE_LEVELS,
   PLAYBOOK_EVOLUTION_ACTIONS,
   PLAYBOOK_KNOWLEDGE_STATUSES,
+  PLAYBOOK_LIST_LIMITS,
   PLAYBOOK_PROOF_OUTCOMES,
   PLAYBOOK_RUN_OUTCOMES,
+  PLAYBOOK_TEXT_LIMITS,
   PLAYBOOK_VERIFICATION_SOURCES,
   normalizePlaybookSourceUrl,
   normalizePlaybookTagId,
@@ -53,7 +54,9 @@ import {
 const DAY_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const PARTIAL_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/;
 const REF_ID_RE = /^R[1-9]\d*$/;
-const INLINE_REF_RE = /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]/g;
+// `[R1]`, `[R1, R2]`, `[R1 02:08]`, and prose links to a source: `[their policy](R2)`.
+const INLINE_REF_RE =
+  /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]|\[[^\]\n]{1,120}\]\((R[1-9]\d*)\)/g;
 
 // English attribution tags plus common CJK bracketed equivalents written via Unicode escapes to keep source ASCII-only.
 const CJK_INFERENCE_CORE = "(?:\\u63a8\\u65ad|\\u63a8\\u6f14|\\u63a8\\u6d4b|\\u63a8\\u7406)";
@@ -105,8 +108,9 @@ export function extractInlineRefs(text: string): string[] {
         const ref = part.trim();
         if (ref) out.push(ref);
       }
-    } else if (match[2]) {
-      out.push(match[2]);
+    } else {
+      const ref = match[2] ?? match[3];
+      if (ref) out.push(ref);
     }
   }
   return out;
@@ -222,6 +226,110 @@ function truncateSafe(raw: string, maxLen: number): string {
   return cps.length <= maxLen ? raw : cps.slice(0, maxLen).join("");
 }
 
+function parseExamples(
+  raw: unknown,
+  path: string,
+  issues: PlaybookValidationIssue[],
+): PlaybookExampleArtifact[] {
+  const examples: PlaybookExampleArtifact[] = [];
+  if (raw !== undefined && raw !== null && !Array.isArray(raw)) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path,
+      message: `${path} must be an array of compare or snippet example objects.`,
+    });
+  } else if (Array.isArray(raw)) {
+    raw.forEach((ex, idx) => {
+      const p = `${path}[${idx}]`;
+      if (!isPlainObject(ex)) {
+        issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each example must be an object." });
+        return;
+      }
+      const kind = typeof ex.kind === "string" ? ex.kind.trim() : "";
+      const label = cleanOptionalString(ex.label, `${p}.label`, issues) ?? "";
+      if (!label) {
+        issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.label`, message: "example.label is required." });
+      }
+      if (kind === "compare") {
+        const bad = cleanOptionalString(ex.bad, `${p}.bad`, issues) ?? "";
+        const good = cleanOptionalString(ex.good, `${p}.good`, issues) ?? "";
+        if (!bad || !good) {
+          issues.push({
+            severity: "error",
+            code: "REQUIRED_FIELD",
+            path: p,
+            message: 'Compare examples require non-empty "bad" and "good" strings.',
+          });
+          return;
+        }
+        if (ex.text !== undefined && ex.text !== null) {
+          issues.push({
+            severity: "error",
+            code: "INVALID_FIELD",
+            path: `${p}.text`,
+            message: 'Compare examples must not include "text" (use "bad" and "good").',
+          });
+        }
+        if (ex.style !== undefined && ex.style !== null) {
+          issues.push({
+            severity: "error",
+            code: "INVALID_FIELD",
+            path: `${p}.style`,
+            message: 'Compare examples must not include "style" (only snippet examples use "style").',
+          });
+        }
+        if (label) {
+          examples.push({ kind: "compare", label, bad, good });
+        }
+      } else if (kind === "snippet") {
+        const text = cleanOptionalString(ex.text, `${p}.text`, issues) ?? "";
+        const rawStyle = cleanOptionalString(ex.style, `${p}.style`, issues);
+        if (!text) {
+          issues.push({
+            severity: "error",
+            code: "REQUIRED_FIELD",
+            path: `${p}.text`,
+            message: 'Snippet examples require non-empty "text".',
+          });
+          return;
+        }
+        if (rawStyle && rawStyle !== "prose" && rawStyle !== "code") {
+          issues.push({
+            severity: "error",
+            code: "INVALID_ENUM",
+            path: `${p}.style`,
+            message: 'Snippet example style must be "prose" or "code".',
+          });
+        }
+        if (
+          (ex.bad !== undefined && ex.bad !== null) ||
+          (ex.good !== undefined && ex.good !== null)
+        ) {
+          issues.push({
+            severity: "error",
+            code: "INVALID_FIELD",
+            path: p,
+            message: 'Snippet examples must not include "bad" or "good" (use "text").',
+          });
+        }
+        if (label) {
+          const style = rawStyle === "code" ? "code" : rawStyle === "prose" ? "prose" : undefined;
+          examples.push({ kind: "snippet", label, text, ...(style ? { style } : {}) });
+        }
+      } else {
+        issues.push({
+          severity: "error",
+          code: "INVALID_ENUM",
+          path: `${p}.kind`,
+          message: 'example.kind must be "compare" or "snippet".',
+        });
+      }
+    });
+  }
+  return examples;
+}
+
 function scanSecretsInUnknown(
   value: unknown,
   path: string,
@@ -334,6 +442,74 @@ export function validatePlaybookConditions(
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+const CJK_CHAR_RE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]/g;
+
+/** Reading length in words; two CJK characters count as one word so a single limit fits both scripts. */
+function readingLength(text: string): number {
+  const plain = text
+    .replace(/`[^`\n]*`/g, " code ")
+    .replace(/\[([^\]\n]{1,120})\]\(R[1-9]\d*\)/g, "$1")
+    .replace(/\[[^\]\n]{1,90}\]/g, " ");
+  const cjk = plain.match(CJK_CHAR_RE)?.length ?? 0;
+  const words = plain.replace(CJK_CHAR_RE, " ").match(/[\p{L}\p{N}][\p{L}\p{N}.,%$'\u2019-]*/gu)?.length ?? 0;
+  return words + cjk / 2;
+}
+
+/** Warns where the page would turn into a wall of text. Lengths never block a save. */
+function checkReadingLengths(
+  title: string | undefined,
+  summary: string | undefined,
+  content: PlaybookContent,
+  issues: PlaybookValidationIssue[],
+): void {
+  const limit = (field: keyof typeof PLAYBOOK_TEXT_LIMITS, text: string | undefined, idx = 0) => {
+    const max = PLAYBOOK_TEXT_LIMITS[field];
+    const length = text ? Math.round(readingLength(text)) : 0;
+    if (length <= max) return;
+    issues.push({
+      severity: "warning",
+      code: "TRIM_TEXT",
+      path: field === "title" || field === "summary" ? field : `content.${field.replace("[]", `[${idx}]`)}`,
+      message: `About ${length} words long; trim to ${max} (${max * 2} Chinese characters) so the page stays scannable.`,
+    });
+  };
+  const atMost = (field: keyof typeof PLAYBOOK_LIST_LIMITS, count: number) => {
+    const max = PLAYBOOK_LIST_LIMITS[field];
+    if (count <= max) return;
+    issues.push({
+      severity: "warning",
+      code: "TRIM_LIST",
+      path: `content.${field}`,
+      message: `${count} entries; keep the ${max} that matter most.`,
+    });
+  };
+  const { at_a_glance: glance, how_to: howTo, first_test: test, claim_verdict: claim } = content;
+  limit("title", title);
+  limit("summary", summary);
+  limit("at_a_glance.best_for", glance?.best_for);
+  limit("at_a_glance.skip_if", glance?.skip_if);
+  limit("at_a_glance.cost_note", glance?.cost_note);
+  limit("why_it_works", content.why_it_works.join(" "));
+  atMost("proof", content.proof.length);
+  content.proof.forEach((item, idx) => {
+    limit("proof[].metric", item.metric, idx);
+    limit("proof[].takeaway", item.takeaway, idx);
+  });
+  limit("how_to.prerequisites", howTo.prerequisites);
+  atMost("how_to.steps", howTo.steps.length);
+  howTo.steps.forEach((step, idx) => {
+    limit("how_to.steps[].title", step.title, idx);
+    limit("how_to.steps[].detail", step.detail, idx);
+    limit("how_to.steps[].caution", step.caution, idx);
+  });
+  limit("first_test.experiment", test?.experiment);
+  limit("first_test.pass_signal", test?.pass_signal);
+  limit("first_test.kill_criteria", test?.kill_criteria);
+  limit("claim_verdict.statement", claim?.statement);
+  limit("claim_verdict.reasoning", claim?.reasoning);
+  limit("claim_verdict.exceptions", claim?.exceptions);
+}
+
 interface StatementItem {
   path: string;
   text: string;
@@ -350,12 +526,10 @@ function collectStatements(summary: string | undefined, content: PlaybookContent
   };
 
   pushStr("summary", summary, false);
-  pushStr("content.thesis", content.thesis, true);
   if (content.at_a_glance) {
     pushStr("content.at_a_glance.best_for", content.at_a_glance.best_for, false);
     pushStr("content.at_a_glance.skip_if", content.at_a_glance.skip_if, false);
     pushStr("content.at_a_glance.cost_note", content.at_a_glance.cost_note, false);
-    pushStr("content.at_a_glance.time_note", content.at_a_glance.time_note, false);
   }
   pushArr("content.why_it_works", content.why_it_works, true);
   content.flow?.forEach((node, idx) => {
@@ -373,10 +547,6 @@ function collectStatements(summary: string | undefined, content: PlaybookContent
       });
     });
   }
-  content.watch_outs.forEach((item, idx) => {
-    pushStr(`content.watch_outs[${idx}].title`, item.title, false);
-    pushStr(`content.watch_outs[${idx}].detail`, item.detail, true);
-  });
   if (content.first_test) {
     pushStr("content.first_test.experiment", content.first_test.experiment, true);
     pushStr("content.first_test.pass_signal", content.first_test.pass_signal, true);
@@ -386,13 +556,12 @@ function collectStatements(summary: string | undefined, content: PlaybookContent
   content.how_to.steps.forEach((step, idx) => {
     pushStr(`content.how_to.steps[${idx}].title`, step.title, false);
     pushStr(`content.how_to.steps[${idx}].detail`, step.detail, true);
-  });
-  content.how_to.examples?.forEach((ex, idx) => {
-    if (ex.kind === "compare") {
-      pushStr(`content.how_to.examples[${idx}].why`, ex.why, false);
-    } else {
-      pushStr(`content.how_to.examples[${idx}].text`, ex.text, false);
-    }
+    pushStr(`content.how_to.steps[${idx}].caution`, step.caution, true);
+    step.examples?.forEach((example, eIdx) => {
+      if (example.kind === "snippet") {
+        pushStr(`content.how_to.steps[${idx}].examples[${eIdx}].text`, example.text, false);
+      }
+    });
   });
   content.how_to.checks?.forEach((chk, idx) => {
     pushStr(`content.how_to.checks[${idx}].what`, chk.what, false);
@@ -404,6 +573,7 @@ function collectStatements(summary: string | undefined, content: PlaybookContent
   if (content.claim_verdict) {
     pushStr("content.claim_verdict.statement", content.claim_verdict.statement, false);
     pushStr("content.claim_verdict.reasoning", content.claim_verdict.reasoning, true);
+    pushStr("content.claim_verdict.exceptions", content.claim_verdict.exceptions, false);
   }
   content.conflicts.forEach((conflict, idx) => {
     pushStr(`content.conflicts[${idx}].side_a`, conflict.side_a, true);
@@ -618,9 +788,7 @@ export function validatePlaybookContent(
 
   const conditions = validatePlaybookConditions(rawContent.conditions, issues, normalizations);
 
-  // 3. Decision header: thesis & at_a_glance
-  const thesis = cleanOptionalString(rawContent.thesis, "content.thesis", issues);
-
+  // 3. Decision header: at_a_glance
   let at_a_glance: PlaybookAtAGlance | undefined;
   if (rawContent.at_a_glance !== undefined && rawContent.at_a_glance !== null) {
     if (!isPlainObject(rawContent.at_a_glance)) {
@@ -628,33 +796,31 @@ export function validatePlaybookContent(
         severity: "error",
         code: "INVALID_TYPE",
         path: "content.at_a_glance",
-        message: "at_a_glance must be an object with best_for, skip_if, and optional cost_note and time_note.",
+        message: "at_a_glance must be an object with best_for, skip_if, and optional cost_note.",
       });
     } else {
       const best_for = cleanOptionalString(rawContent.at_a_glance.best_for, "content.at_a_glance.best_for", issues) ?? "";
       const skip_if = cleanOptionalString(rawContent.at_a_glance.skip_if, "content.at_a_glance.skip_if", issues) ?? "";
       const cost_note = cleanOptionalString(rawContent.at_a_glance.cost_note, "content.at_a_glance.cost_note", issues);
-      const time_note = cleanOptionalString(rawContent.at_a_glance.time_note, "content.at_a_glance.time_note", issues);
-      if (!best_for || !skip_if) {
+      if (!best_for || (!skip_if && entry_kind === "tactic")) {
         issues.push({
           severity: "error",
           code: "REQUIRED_FIELD",
           path: "content.at_a_glance",
-          message: "at_a_glance requires non-empty best_for and skip_if strings.",
+          message: "at_a_glance requires best_for, and skip_if on tactics.",
         });
       }
-      if (best_for || skip_if || cost_note || time_note) {
+      if (best_for || skip_if || cost_note) {
         at_a_glance = {
           best_for,
-          skip_if,
+          ...(skip_if ? { skip_if } : {}),
           ...(cost_note ? { cost_note } : {}),
-          ...(time_note ? { time_note } : {}),
         };
       }
     }
   }
 
-  // 4. Core editorial sections: why_it_works, optional flow, proof, optional comparison_table, watch_outs, optional first_test, how_to
+  // 4. Core editorial sections: why_it_works, optional flow, proof, optional comparison_table, optional first_test, how_to
   const why_it_works = cleanStringArray(rawContent.why_it_works, "content.why_it_works", issues);
 
   let flow: PlaybookFlowStep[] | undefined;
@@ -907,20 +1073,7 @@ export function validatePlaybookContent(
               cells.push(trimmed);
             });
           }
-          let bar: number | undefined;
-          if (rawRow.bar !== undefined && rawRow.bar !== null) {
-            if (typeof rawRow.bar !== "number" || !Number.isFinite(rawRow.bar) || rawRow.bar < 0 || rawRow.bar > 100) {
-              issues.push({
-                severity: "error",
-                code: "INVALID_VALUE",
-                path: `${rp}.bar`,
-                message: "comparison_table row bar must be a number between 0 and 100.",
-              });
-            } else {
-              bar = Math.round(rawRow.bar * 10) / 10;
-            }
-          }
-          rows.push({ cells, ...(bar !== undefined ? { bar } : {}) });
+          rows.push({ cells });
         });
       }
       if (columnsValid && columns.length >= 2 && rows.length >= 2) {
@@ -931,36 +1084,6 @@ export function validatePlaybookContent(
         };
       }
     }
-  }
-
-  const watch_outs: PlaybookWatchOut[] = [];
-  if (rawContent.watch_outs !== undefined && rawContent.watch_outs !== null && !Array.isArray(rawContent.watch_outs)) {
-    issues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.watch_outs",
-      message: "content.watch_outs must be an array of { title, detail } objects.",
-    });
-  } else if (Array.isArray(rawContent.watch_outs)) {
-    rawContent.watch_outs.forEach((item, idx) => {
-      const p = `content.watch_outs[${idx}]`;
-      if (!isPlainObject(item)) {
-        issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each watch_out must be an object with title and detail." });
-        return;
-      }
-      const title = cleanOptionalString(item.title, `${p}.title`, issues) ?? "";
-      const detail = cleanOptionalString(item.detail, `${p}.detail`, issues) ?? "";
-      if (!title || !detail) {
-        issues.push({
-          severity: "error",
-          code: "REQUIRED_FIELD",
-          path: p,
-          message: "Each watch_out requires non-empty title and detail.",
-        });
-        return;
-      }
-      watch_outs.push({ title, detail });
-    });
   }
 
   let first_test: PlaybookFirstTest | undefined;
@@ -1023,106 +1146,14 @@ export function validatePlaybookContent(
         });
         return;
       }
-      steps.push({ title, detail });
-    });
-  }
-
-  const examples: PlaybookExampleArtifact[] = [];
-  if (rawHowTo.examples !== undefined && rawHowTo.examples !== null && !Array.isArray(rawHowTo.examples)) {
-    issues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.how_to.examples",
-      message: "content.how_to.examples must be an array of compare or snippet example objects.",
-    });
-  } else if (Array.isArray(rawHowTo.examples)) {
-    rawHowTo.examples.forEach((ex, idx) => {
-      const p = `content.how_to.examples[${idx}]`;
-      if (!isPlainObject(ex)) {
-        issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each example must be an object." });
-        return;
-      }
-      const kind = typeof ex.kind === "string" ? ex.kind.trim() : "";
-      const label = cleanOptionalString(ex.label, `${p}.label`, issues) ?? "";
-      if (!label) {
-        issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.label`, message: "example.label is required." });
-      }
-      if (kind === "compare") {
-        const bad = cleanOptionalString(ex.bad, `${p}.bad`, issues) ?? "";
-        const good = cleanOptionalString(ex.good, `${p}.good`, issues) ?? "";
-        const why = cleanOptionalString(ex.why, `${p}.why`, issues);
-        if (!bad || !good) {
-          issues.push({
-            severity: "error",
-            code: "REQUIRED_FIELD",
-            path: p,
-            message: 'Compare examples require non-empty "bad" and "good" strings.',
-          });
-          return;
-        }
-        if (ex.text !== undefined && ex.text !== null) {
-          issues.push({
-            severity: "error",
-            code: "INVALID_FIELD",
-            path: `${p}.text`,
-            message: 'Compare examples must not include "text" (use "bad" and "good").',
-          });
-        }
-        if (ex.style !== undefined && ex.style !== null) {
-          issues.push({
-            severity: "error",
-            code: "INVALID_FIELD",
-            path: `${p}.style`,
-            message: 'Compare examples must not include "style" (only snippet examples use "style").',
-          });
-        }
-        if (label) {
-          examples.push({ kind: "compare", label, bad, good, ...(why ? { why } : {}) });
-        }
-      } else if (kind === "snippet") {
-        const text = cleanOptionalString(ex.text, `${p}.text`, issues) ?? "";
-        const rawStyle = cleanOptionalString(ex.style, `${p}.style`, issues);
-        if (!text) {
-          issues.push({
-            severity: "error",
-            code: "REQUIRED_FIELD",
-            path: `${p}.text`,
-            message: 'Snippet examples require non-empty "text".',
-          });
-          return;
-        }
-        if (rawStyle && rawStyle !== "prose" && rawStyle !== "code") {
-          issues.push({
-            severity: "error",
-            code: "INVALID_ENUM",
-            path: `${p}.style`,
-            message: 'Snippet example style must be "prose" or "code".',
-          });
-        }
-        if (
-          (ex.bad !== undefined && ex.bad !== null) ||
-          (ex.good !== undefined && ex.good !== null) ||
-          (ex.why !== undefined && ex.why !== null)
-        ) {
-          issues.push({
-            severity: "error",
-            code: "INVALID_FIELD",
-            path: p,
-            message: 'Snippet examples must not include "bad", "good", or "why" (use "text").',
-          });
-        }
-        if (label) {
-          const style = rawStyle === "code" ? "code" : rawStyle === "prose" ? "prose" : undefined;
-          examples.push({ kind: "snippet", label, text, ...(style ? { style } : {}) });
-        }
-      } else {
-        issues.push({
-          severity: "error",
-          code: "INVALID_ENUM",
-          path: `${p}.kind`,
-          message: 'example.kind must be "compare" or "snippet".',
-        });
-      }
+      const caution = cleanOptionalString(step.caution, `${p}.caution`, issues);
+      const stepExamples = parseExamples(step.examples, `${p}.examples`, issues);
+      steps.push({
+        title,
+        detail,
+        ...(caution ? { caution } : {}),
+        ...(stepExamples.length > 0 ? { examples: stepExamples } : {}),
+      });
     });
   }
 
@@ -1464,6 +1495,7 @@ export function validatePlaybookContent(
       const statement = cleanOptionalString(rawContent.claim_verdict.statement, "content.claim_verdict.statement", issues) ?? "";
       const verdict = typeof rawContent.claim_verdict.verdict === "string" ? rawContent.claim_verdict.verdict.trim() : "";
       const reasoning = cleanOptionalString(rawContent.claim_verdict.reasoning, "content.claim_verdict.reasoning", issues) ?? "";
+      const exceptions = cleanOptionalString(rawContent.claim_verdict.exceptions, "content.claim_verdict.exceptions", issues);
       if (!statement) {
         issues.push({ severity: "error", code: "REQUIRED_FIELD", path: "content.claim_verdict.statement", message: "claim_verdict.statement is required." });
       }
@@ -1484,6 +1516,7 @@ export function validatePlaybookContent(
           ? (verdict as PlaybookClaimVerdictRecord["verdict"])
           : "insufficient_evidence",
         reasoning,
+        ...(exceptions ? { exceptions } : {}),
       };
     }
   }
@@ -1656,18 +1689,15 @@ export function validatePlaybookContent(
     evidence_level,
     tags,
     ...(conditions ? { conditions } : {}),
-    ...(thesis ? { thesis } : {}),
     ...(at_a_glance ? { at_a_glance } : {}),
     why_it_works,
     ...(flow ? { flow } : {}),
     proof,
     ...(comparison_table ? { comparison_table } : {}),
-    watch_outs,
     ...(first_test ? { first_test } : {}),
     how_to: {
       ...(prerequisites ? { prerequisites } : {}),
       steps,
-      ...(examples.length > 0 ? { examples } : {}),
       ...(checks.length > 0 ? { checks } : {}),
     },
     sources,
@@ -1701,9 +1731,7 @@ export function validatePlaybookContent(
   // 8. Tier 1 body substance gate (private draft) & Active / contested completeness gates
   if (isPrivateDraft) {
     const hasSubstance =
-      Boolean(thesis) ||
       why_it_works.length > 0 ||
-      watch_outs.length > 0 ||
       steps.length > 0 ||
       Boolean(first_test?.experiment) ||
       Boolean(claim_verdict) ||
@@ -1714,20 +1742,38 @@ export function validatePlaybookContent(
         code: "REQUIRED_FIELD",
         path: "content",
         message:
-          "Private draft playbooks require at least one body note or entry (thesis, why_it_works, watch_outs, how_to.steps, first_test.experiment, claim_verdict, or notes).",
+          "Private draft playbooks require at least one body note or entry (why_it_works, how_to.steps, first_test.experiment, claim_verdict, or notes).",
       });
     }
   }
 
+  // A claim check changes what the reader believes; anything to carry out is a tactic of its own.
+  const misplaced: Array<[path: string, present: boolean]> =
+    entry_kind === "claim_check"
+      ? [
+          ["conditions", Boolean(conditions)],
+          ["why_it_works", why_it_works.length > 0],
+          ["flow", Boolean(flow)],
+          ["first_test", Boolean(first_test)],
+          ["how_to", steps.length > 0 || Boolean(prerequisites) || checks.length > 0],
+        ]
+      : [["claim_verdict", Boolean(claim_verdict)]];
+  for (const [field, present] of misplaced) {
+    if (!present) continue;
+    issues.push({
+      severity: "error",
+      code: "INVALID_FIELD",
+      path: `content.${field}`,
+      message:
+        entry_kind === "claim_check"
+          ? `Claim checks have no ${field}: put what is true in claim_verdict.reasoning and the evidence in proof. Save work to carry out as a separate tactic and link it in related.`
+          : "Tactics have no claim_verdict: use entry_kind claim_check for a belief to correct, or describe the tactic in why_it_works and how_to.",
+    });
+  }
+
+  checkReadingLengths(options.title, options.summary, content, issues);
+
   if (knowledge_status === "active" || knowledge_status === "contested") {
-    if (!thesis) {
-      issues.push({
-        severity: "error",
-        code: "INCOMPLETE_ACTIVE_PLAYBOOK",
-        path: "content.thesis",
-        message: "Active playbooks require a candid 1-2 sentence thesis explaining the real lever and who should skip it.",
-      });
-    }
     if (entry_kind === "tactic") {
       if (!at_a_glance || !at_a_glance.best_for || !at_a_glance.skip_if) {
         issues.push({
@@ -1743,14 +1789,6 @@ export function validatePlaybookContent(
           code: "INCOMPLETE_ACTIVE_PLAYBOOK",
           path: "content.why_it_works",
           message: "Active tactics require at least 1 paragraph in content.why_it_works.",
-        });
-      }
-      if (watch_outs.length === 0) {
-        issues.push({
-          severity: "error",
-          code: "INCOMPLETE_ACTIVE_PLAYBOOK",
-          path: "content.watch_outs",
-          message: "Active tactics require at least 1 watch-out (hidden prerequisite, failure mode, or source bias).",
         });
       }
       if (steps.length === 0) {
@@ -1776,6 +1814,14 @@ export function validatePlaybookContent(
           code: "INCOMPLETE_ACTIVE_PLAYBOOK",
           path: "content.claim_verdict",
           message: "Active claim checks require claim_verdict with statement, verdict, and reasoning.",
+        });
+      }
+      if (proof.length === 0 && !comparison_table) {
+        issues.push({
+          severity: "error",
+          code: "INCOMPLETE_ACTIVE_PLAYBOOK",
+          path: "content.proof",
+          message: "Active claim checks require at least 1 proof entry or a comparison_table as evidence.",
         });
       }
     }
@@ -1919,7 +1965,6 @@ function makeEmptyFallbackContent(): PlaybookContent {
     tags: [],
     why_it_works: [],
     proof: [],
-    watch_outs: [],
     how_to: { steps: [] },
     sources: [],
     conflicts: [],

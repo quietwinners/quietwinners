@@ -1,0 +1,511 @@
+// Single playbook page in three layers: an overview band that answers "is this for me", the body
+// (how to do it, or the evidence when the entry corrects a belief), and a closing part with related
+// playbooks and sources. Fields that only help an AI assistant (checks, conflicts, history) are not
+// shown; notes stand in for the body only until it is written.
+
+import type {
+  PlaybookAtAGlance,
+  PlaybookClaimVerdictRecord,
+  PlaybookComparisonTable,
+  PlaybookConditions,
+  PlaybookContent,
+  PlaybookFlowStep,
+  PlaybookProofItem,
+  PlaybookRunLog,
+  PlaybookSource,
+  PlaybookStep,
+} from "@quietwinners/core/browser";
+import { ArrowLeft, ShieldAlert } from "lucide-react";
+import { type ReactNode, useMemo } from "react";
+
+import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
+import type {
+  PlaybookCardViewProps,
+  PlaybookSummaryData,
+  PlaybookTagData,
+} from "../../workspaceTypes.js";
+import { CiteScope } from "../CiteScope.js";
+import type { MarginSourceEntry } from "../MarginCitations.js";
+import {
+  asTextList,
+  asTrimmedText,
+  hostFromUrl,
+  PLAYBOOK_INLINE_CITATION_THRESHOLD,
+  type PlaybookCiteContextValue,
+  PlaybookCitedBlock,
+  PlaybookCitedText,
+  resolveEnumLabel,
+} from "./PlaybookCitedText.js";
+import {
+  ComparisonTable,
+  EvidenceList,
+  type FactItem,
+  FactGrid,
+  FlowStrip,
+  type Formatters,
+  record,
+  records,
+  RelatedPlaybooks,
+  RunLog,
+  SourceList,
+  StepList,
+  TagPills,
+} from "./PlaybookDetailParts.js";
+import { PlaybookStatsPanel } from "./PlaybookStatsPanel.js";
+import { joinClasses, WorkspaceMarkdown } from "./WorkspacePrimitives.js";
+
+export function PlaybookDetailBody({
+  playbook,
+  detail,
+  tags,
+  statsScale,
+  backHref,
+  backLabel,
+  railTopSlot,
+  hideTopLine,
+  headingLevel = 1,
+  relatedHref,
+  relatedPlaybook,
+  siteHref,
+  onInspect,
+  projectFitSlot,
+  headerActionsSlot,
+  statusSelectorSlot,
+  actionBridgeSlot,
+  accessNoticeSlot,
+  sidebarExtraSlot,
+  updatedAt,
+  myRunsActionSlot,
+  isPrivate,
+  formatters,
+  className,
+}: Omit<PlaybookCardViewProps, "mode" | "items" | "layout" | "formatters" | "statsScale"> & {
+  playbook: PlaybookSummaryData;
+  tags: readonly PlaybookTagData[];
+  statsScale: "ratio" | "percent";
+  formatters: Formatters;
+}) {
+  const { t, messages } = useRendererContext();
+  const content = record<PlaybookContent>(detail?.content);
+
+  const sources = useMemo(() => records<PlaybookSource>(content?.sources), [content]);
+  const cite = useMemo<PlaybookCiteContextValue>(() => {
+    const entries = new Map<string, MarginSourceEntry>();
+    sources.forEach((src, idx) => {
+      const refKey = asTrimmedText(src.ref).toUpperCase();
+      if (!refKey || entries.has(refKey)) return;
+      const publishedAt = asTrimmedText(src.published_at);
+      const url = sanitizeRendererHref(asTrimmedText(src.url) || null, true);
+      const excerpt = asTrimmedText(src.excerpt);
+      entries.set(refKey, {
+        no: idx + 1,
+        refKey,
+        ids: [refKey],
+        title: asTrimmedText(src.title) || refKey,
+        url,
+        host: hostFromUrl(url),
+        // The logo already says where it was published.
+        meta: [
+          asTrimmedText(src.author) || asTrimmedText(src.publisher),
+          url ? "" : asTrimmedText(src.locator),
+          publishedAt ? formatters.formatDate(publishedAt) : "",
+        ].filter(Boolean),
+        excerpts: excerpt ? [{ kind: "quote", text: excerpt }] : [],
+        footerDate: publishedAt ? formatters.formatDate(publishedAt) : null,
+      });
+    });
+    return { entries, showInlineCitations: sources.length > PLAYBOOK_INLINE_CITATION_THRESHOLD };
+  }, [sources, formatters]);
+
+  const cited = (text: unknown, scopeKey: string) => (
+    <PlaybookCitedText text={asTrimmedText(text)} cite={cite} scopeKey={scopeKey} />
+  );
+  const paragraph = (text: string, scopeKey: string) => (
+    <PlaybookCitedBlock as="p" key={scopeKey} className="qw-pb-text">
+      {cited(text, scopeKey)}
+    </PlaybookCitedBlock>
+  );
+
+  const TitleTag = headingLevel === 2 ? "h2" : "h1";
+  const SectionTag = headingLevel === 2 ? "h3" : "h2";
+  const StepTag = headingLevel === 2 ? "h4" : "h3";
+  const section = (kind: string, heading: string, children: ReactNode) => (
+    <section className="qw-pb-section" data-section-kind={kind}>
+      <SectionTag className="qw-pb-h2">{heading}</SectionTag>
+      {children}
+    </section>
+  );
+
+  const isClaim = asTrimmedText(content?.entry_kind ?? playbook.entryKind) === "claim_check";
+  const status = asTrimmedText(content?.knowledge_status ?? playbook.knowledgeStatus);
+  const conditions =
+    record<PlaybookConditions>(content?.conditions) ??
+    record<PlaybookConditions>(playbook.conditions);
+  const glance =
+    record<PlaybookAtAGlance>(content?.at_a_glance) ??
+    record<PlaybookAtAGlance>(playbook.atAGlance);
+  const claim = record<PlaybookClaimVerdictRecord>(content?.claim_verdict);
+  // A bare verdict word reads as a judgment on the playbook itself, so pair the belief with the facts.
+  const claimLabel =
+    claim?.verdict === "contradicted"
+      ? "workspace.playbooks.facts.myth"
+      : "workspace.playbooks.facts.claim";
+
+  const fact = (key: string, label: string, text: string): FactItem | null =>
+    text ? { key, label: t(label), value: cited(text, `fact-${key}`) } : null;
+  const conditionLabel = (prefix: string, value: unknown) =>
+    resolveEnumLabel(messages, t, `workspace.playbooks.condition.${prefix}`, value);
+  const teamSize = asTrimmedText(conditions?.team_size);
+  const requirements = [
+    ...[
+      conditionLabel("budget", conditions?.budget),
+      conditionLabel("cadence", conditions?.cadence),
+      // Nearly every playbook can be run alone, so only say it when it takes a team.
+      teamSize && teamSize !== "solo" ? conditionLabel("teamSize", teamSize) : "",
+    ]
+      .filter(Boolean)
+      .map((label, idx) => (idx === 0 ? label : label.charAt(0).toLowerCase() + label.slice(1))),
+    asTrimmedText(glance?.cost_note),
+  ].filter(Boolean);
+  const horizon = asTrimmedText(conditions?.time_to_results);
+  const facts = (
+    isClaim
+      ? [
+          fact("claim", claimLabel, asTrimmedText(claim?.statement)),
+          fact("reality", "workspace.playbooks.facts.reality", asTrimmedText(claim?.reasoning)),
+        ]
+      : [
+          fact("best-for", "workspace.playbooks.atAGlance.bestFor", asTrimmedText(glance?.best_for)),
+          fact("not-for", "workspace.playbooks.atAGlance.skipIf", asTrimmedText(glance?.skip_if)),
+          fact(
+            "requirements",
+            "workspace.playbooks.facts.requirements",
+            requirements.join(t("workspace.playbooks.listSeparator")),
+          ),
+          fact(
+            "time",
+            "workspace.playbooks.facts.time",
+            resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
+          ),
+        ]
+  ).filter((item): item is FactItem => item !== null);
+
+  const proof = records<PlaybookProofItem>(content?.proof);
+  const examples = detail?.examples ?? [];
+  const table = record<PlaybookComparisonTable>(content?.comparison_table);
+  const stats = playbook.latestStats ?? null;
+  const reasons = asTextList(content?.why_it_works);
+  const flow = records<PlaybookFlowStep>(content?.flow).filter((step) => asTrimmedText(step.label));
+  const hasEvidence = Boolean(proof.length || examples.length || table || stats);
+  // A claim check changes a belief; it has nothing to carry out.
+  const steps = isClaim ? [] : records<PlaybookStep>(content?.how_to?.steps);
+  const prerequisites = asTrimmedText(content?.how_to?.prerequisites);
+  const firstTest = isClaim
+    ? null
+    : record<NonNullable<PlaybookContent["first_test"]>>(content?.first_test);
+  const note = reasons.length > 0 || claim ? "" : asTrimmedText(content?.notes);
+  const testFacts = [
+    fact("pass", "workspace.playbooks.firstTest.passSignal", asTrimmedText(firstTest?.pass_signal)),
+    fact("stop", "workspace.playbooks.firstTest.killCriteria", asTrimmedText(firstTest?.kill_criteria)),
+  ].filter((item): item is FactItem => item !== null);
+  const exceptions = asTrimmedText(claim?.exceptions);
+
+  const runs = records<PlaybookRunLog>(content?.my_runs);
+  const superseded = record<NonNullable<PlaybookContent["superseded"]>>(content?.superseded);
+  const relatedItem = (id: string) => {
+    const data = id ? relatedPlaybook?.(id) : null;
+    const href = id && relatedHref ? sanitizeRendererHref(relatedHref(id), false) : null;
+    return data && asTrimmedText(data.title) && href ? { ...data, id, href } : null;
+  };
+  const replacement = relatedItem(asTrimmedText(superseded?.by));
+  const related = records<PlaybookContent["related"][number]>(content?.related).flatMap((item) => {
+    const resolved = relatedItem(asTrimmedText(item.id));
+    return resolved ? [resolved] : [];
+  });
+
+  const evidence = hasEvidence ? (
+    <>
+      {stats ? (
+        <PlaybookStatsPanel stats={stats} statsScale={statsScale} editorial formatters={formatters} />
+      ) : null}
+      <EvidenceList
+        proof={proof}
+        examples={examples}
+        cite={cite}
+        slug={playbook.slug}
+        siteHref={siteHref}
+        onInspect={onInspect}
+        formatters={formatters}
+      />
+      <ComparisonTable table={table} cite={cite} />
+    </>
+  ) : null;
+
+  const flat = {
+    mechanism: content ? "" : asTrimmedText(detail?.mechanismMd),
+    prerequisites: content ? [] : asTextList(detail?.prerequisites),
+    steps: content ? [] : (detail?.steps ?? []),
+    boundaries: content ? [] : asTextList(detail?.boundaries),
+    risks: content ? "" : asTrimmedText(detail?.risksMd),
+    body: content ? "" : asTrimmedText(detail?.bodyMarkdown),
+  };
+  const hasFlatParts = Boolean(
+    flat.mechanism || flat.prerequisites.length || flat.steps.length || flat.boundaries.length || flat.risks,
+  );
+
+  const safeBackHref = sanitizeRendererHref(backHref, false);
+  const showTopBar = Boolean(!hideTopLine && (railTopSlot || safeBackHref || headerActionsSlot));
+  const lead = asTrimmedText(playbook.summary);
+  const updated = asTrimmedText(updatedAt) || asTrimmedText(playbook.updatedAt);
+  const risingSites = playbook.risingSitesCount ?? 0;
+
+  return (
+    <div className={joinClasses("qw-ui qw-playbook qw-playbook--detail", className)}>
+      <CiteScope as="div" className="qw-pb-cite-scope">
+        <article className="qw-pb-article" data-entry-kind={isClaim ? "claim_check" : "tactic"}>
+          {showTopBar ? (
+            <div className="qw-pb-top-line">
+              <div className="qw-pb-top-left">
+                {railTopSlot ??
+                  (safeBackHref ? (
+                    <RendererLink href={safeBackHref} className="qw-pb-back-link">
+                      <ArrowLeft size={14} aria-hidden="true" />
+                      <span>{backLabel || t("workspace.playbooks.back")}</span>
+                    </RendererLink>
+                  ) : null)}
+              </div>
+              {headerActionsSlot ? (
+                <div className="qw-pb-top-actions" data-slot="header-actions">
+                  {headerActionsSlot}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <header className="qw-pb-overview">
+            <div className="qw-pb-meta-line">
+              <div className="qw-pb-meta-left">
+                {playbook.isSample ? (
+                  <span className="qw-pb-sample-badge" data-sample="true">
+                    {t("workspace.playbooks.freeSample")}
+                  </span>
+                ) : null}
+                {risingSites > 0 ? (
+                  <span className="qw-pb-rising-badge" data-rising-sites={risingSites}>
+                    {t("workspace.playbooks.risingSites", { count: risingSites })}
+                  </span>
+                ) : null}
+                {status === "draft" || status === "superseded" ? (
+                  <span className="qw-pb-status-badge" data-knowledge-status={status}>
+                    {resolveEnumLabel(messages, t, "workspace.playbooks.knowledgeStatus", status)}
+                  </span>
+                ) : null}
+                <TagPills tags={tags} customTags={asTextList(playbook.customTags)} />
+              </div>
+              {updated ? (
+                <span className="qw-pb-ver-meta">
+                  {t("workspace.playbooks.updatedOn", { date: formatters.formatDate(updated) })}
+                </span>
+              ) : null}
+            </div>
+            <TitleTag className="qw-pb-detail-title">{playbook.title}</TitleTag>
+            {lead ? <p className="qw-pb-lead">{lead}</p> : null}
+            <FactGrid items={facts} kind={isClaim ? "claim" : "at-a-glance"} />
+            {actionBridgeSlot || statusSelectorSlot || (hideTopLine && headerActionsSlot) ? (
+              <div className="qw-pb-inline-slots">
+                {actionBridgeSlot}
+                {statusSelectorSlot}
+                {hideTopLine ? headerActionsSlot : null}
+              </div>
+            ) : null}
+          </header>
+
+          {status === "superseded" ? (
+            <div className="qw-pb-banner" role="status" data-banner-kind="superseded">
+              <ShieldAlert size={16} aria-hidden="true" />
+              <div>
+                <strong>{t("workspace.playbooks.supersededTitle")}</strong>
+                {asTrimmedText(superseded?.reason)
+                  ? paragraph(asTrimmedText(superseded?.reason), "superseded")
+                  : null}
+                {replacement ? (
+                  <RendererLink href={replacement.href} className="qw-pb-link">
+                    {replacement.title}
+                  </RendererLink>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {accessNoticeSlot ? <div className="qw-access-notice">{accessNoticeSlot}</div> : null}
+          {projectFitSlot ? (
+            <div className="qw-pb-extra-slot" data-slot="project-fit">
+              {projectFitSlot}
+            </div>
+          ) : null}
+          {sidebarExtraSlot ? (
+            <div className="qw-pb-extra-slot" data-slot="sidebar-extra">
+              {sidebarExtraSlot}
+            </div>
+          ) : null}
+
+          {runs.length > 0 || (isPrivate && myRunsActionSlot)
+            ? section(
+                "my-runs",
+                t("workspace.playbooks.myRuns.heading"),
+                <RunLog runs={runs} actionSlot={myRunsActionSlot} cite={cite} formatters={formatters} />,
+              )
+            : null}
+
+          {note
+            ? section(
+                "note",
+                t("workspace.playbooks.notesHeading"),
+                <div className="qw-pb-prose">
+                  <WorkspaceMarkdown text={note} />
+                </div>,
+              )
+            : null}
+
+          {isClaim ? (
+            evidence ? section("claim-evidence", t("workspace.playbooks.secClaimEvidence"), evidence) : null
+          ) : (
+            <>
+              {reasons.length > 0 || flow.length >= 2
+                ? section(
+                    "why",
+                    t("workspace.playbooks.secWhy"),
+                    <>
+                      {reasons.map((text, idx) => paragraph(text, `why-${idx}`))}
+                      <FlowStrip steps={flow} />
+                    </>,
+                  )
+                : null}
+              {content && evidence
+                ? section("examples", t("workspace.playbooks.secExamples"), evidence)
+                : null}
+            </>
+          )}
+
+          {steps.length > 0
+            ? section(
+                "how-to",
+                t("workspace.playbooks.secHowTo"),
+                <>
+                  {prerequisites ? (
+                    <p className="qw-pb-text qw-pb-need" data-subsection="prerequisites">
+                      <strong>{t("workspace.playbooks.howTo.prerequisites")}</strong>
+                      {cited(prerequisites, "need")}
+                    </p>
+                  ) : null}
+                  <StepList steps={steps} cite={cite} HeadingTag={StepTag} />
+                </>,
+              )
+            : null}
+
+          {asTrimmedText(firstTest?.experiment) || testFacts.length > 0
+            ? section(
+                "first-test",
+                t("workspace.playbooks.firstTest.heading"),
+                <>
+                  {asTrimmedText(firstTest?.experiment)
+                    ? paragraph(asTrimmedText(firstTest?.experiment), "test")
+                    : null}
+                  <FactGrid items={testFacts} kind="first-test-lines" />
+                </>,
+              )
+            : null}
+
+          {exceptions
+            ? section("exceptions", t("workspace.playbooks.secExceptions"), paragraph(exceptions, "exceptions"))
+            : null}
+
+          {flat.mechanism
+            ? section(
+                "mechanism",
+                t("workspace.playbooks.secWhy"),
+                <div className="qw-pb-prose">
+                  <WorkspaceMarkdown text={flat.mechanism} />
+                </div>,
+              )
+            : null}
+          {!content && evidence ? section("examples", t("workspace.playbooks.secExamples"), evidence) : null}
+          {flat.prerequisites.length > 0 || flat.steps.length > 0
+            ? section(
+                "flat-steps",
+                t("workspace.playbooks.secHowTo"),
+                <>
+                  {flat.prerequisites.length > 0 ? (
+                    <p className="qw-pb-text qw-pb-need">
+                      <strong>{t("workspace.playbooks.howTo.prerequisites")}</strong>
+                      {flat.prerequisites.join(t("workspace.playbooks.listSeparator"))}
+                    </p>
+                  ) : null}
+                  <ol className="qw-pb-marked-list qw-pb-steps">
+                    {flat.steps.map((step, idx) => (
+                      <li key={`flat-step-${idx}`} className="qw-pb-item-row-marked">
+                        <span className="qw-pb-marker" aria-hidden="true">
+                          {idx + 1}
+                        </span>
+                        <div className="qw-pb-item-content">
+                          <StepTag className="qw-pb-step-title">{step.title}</StepTag>
+                          <div className="qw-pb-prose">
+                            <WorkspaceMarkdown text={step.detailMd} />
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </>,
+              )
+            : null}
+          {flat.boundaries.length > 0 || flat.risks
+            ? section(
+                "flat-limits",
+                t("workspace.playbooks.boundariesHeading"),
+                <div className="qw-pb-prose">
+                  {flat.boundaries.length > 0 ? (
+                    <ul>
+                      {flat.boundaries.map((line, idx) => (
+                        <li key={`limit-${idx}`}>{line}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {flat.risks ? <WorkspaceMarkdown text={flat.risks} /> : null}
+                </div>,
+              )
+            : null}
+          {!hasFlatParts && flat.body ? (
+            <section className="qw-pb-section" data-section-kind="markdown-fallback">
+              <div className="qw-pb-prose">
+                <WorkspaceMarkdown text={flat.body} />
+              </div>
+            </section>
+          ) : null}
+
+          {related.length > 0 || cite.entries.size > 0 ? (
+            <footer className="qw-pb-closing">
+              {related.length > 0
+                ? section(
+                    "related",
+                    t("workspace.playbooks.relatedHeading"),
+                    <RelatedPlaybooks items={related} />,
+                  )
+                : null}
+              {cite.entries.size > 0
+                ? section(
+                    "sources",
+                    t("workspace.playbooks.secSources"),
+                    <SourceList
+                      entries={[...cite.entries.values()]}
+                      numbered={cite.showInlineCitations}
+                    />,
+                  )
+                : null}
+            </footer>
+          ) : null}
+        </article>
+      </CiteScope>
+    </div>
+  );
+}

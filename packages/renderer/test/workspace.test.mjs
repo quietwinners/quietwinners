@@ -626,10 +626,10 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   assert.match(detailHtml, /Through Nov 2026/);
   // Zero win-rate or causal claims
   assert.equal(/win[\s-]?rate/i.test(detailHtml), false);
-  // Unified editorial proof rows with semantic outcome tones (benchmarks, crashes, rebounds)
-  assert.match(detailHtml, /data-proof-outcome="positive"[^>]*data-example-role="benchmark"[\s\S]*fastpdf\.example/);
-  assert.match(detailHtml, /data-proof-outcome="cautionary"[^>]*data-example-role="crash"[\s\S]*thinconv\.example/);
-  assert.match(detailHtml, /data-proof-outcome="mixed"[^>]*data-example-role="recovery"[\s\S]*reboundtool\.example/);
+  // Monthly examples share the evidence rows and say what happened to each site
+  assert.match(detailHtml, /data-example-role="benchmark"[\s\S]*fastpdf\.example[\s\S]*Benchmark/);
+  assert.match(detailHtml, /data-example-role="crash"[\s\S]*thinconv\.example[\s\S]*Decline/);
+  assert.match(detailHtml, /data-example-role="recovery"[\s\S]*reboundtool\.example[\s\S]*Rebound/);
   // Slots rendered inside single-column editorial layout (no left rail, no repeating right margin)
   assert.match(detailHtml, /data-status-selector="working"/);
   assert.match(detailHtml, /data-pb-bridge="1"/);
@@ -660,7 +660,6 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
             knowledge_status: "active",
             evidence_level: "L2",
             tags: ["programmatic_seo"],
-            thesis: "Focused utility routes convert high-intent search visitors [R1].",
             why_it_works: ["Single-purpose pages capture exact query intent [R1]."],
             sources: [
               {
@@ -677,14 +676,13 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   );
   assert.match(citedDrawerHtml, /<h2 class="qw-pb-detail-title">/);
   assert.match(citedDrawerHtml, /<h3 class="qw-pb-h2">Why it works<\/h3>/);
-  assert.match(citedDrawerHtml, /data-slot="header-actions"[\s\S]*data-drawer-act="1"/);
+  assert.match(citedDrawerHtml, /qw-pb-inline-slots[\s\S]*data-drawer-act="1"/);
   assert.equal(citedDrawerHtml.includes("<h1 "), false);
   assert.equal(citedDrawerHtml.includes("qw-pb-top-line"), false);
   assert.equal(citedDrawerHtml.includes("qw-cite-pill"), false);
   assert.equal(citedDrawerHtml.includes("[R1]"), false);
-  assert.equal(citedDrawerHtml.includes("qw-pb-fn-num"), false);
-  assert.match(citedDrawerHtml, /Focused utility routes convert high-intent search visitors\./);
-  assert.match(citedDrawerHtml, /qw-pb-footnotes qw-pb-footnotes--plain/);
+  assert.match(citedDrawerHtml, /Single-purpose pages capture exact query intent\./);
+  assert.match(citedDrawerHtml, /qw-pb-sources" data-numbered="false"/);
   assert.equal(citedDrawerHtml.includes("qw-margin"), false);
   assert.equal(citedDrawerHtml.includes("qw-pb-rail"), false);
 
@@ -709,7 +707,6 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
             knowledge_status: "active",
             evidence_level: "L2",
             tags: ["programmatic_seo"],
-            thesis: "Focused utility routes convert high-intent search visitors [R1].",
             why_it_works: ["Eleventh cohort study confirms retention lift [R11]."],
             sources: Array.from({ length: 11 }, (_, idx) => ({
               ref: `R${idx + 1}`,
@@ -724,7 +721,7 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   );
   assert.match(elevenSourceDrawerHtml, /qw-cite-pill/);
   assert.match(elevenSourceDrawerHtml, /data-citation-ref="R11"/);
-  assert.match(elevenSourceDrawerHtml, /class="qw-pb-fn-num qw-src-n">11<\/span>/);
+  assert.match(elevenSourceDrawerHtml, /class="qw-src-n">11<\/span>/);
   assert.match(elevenSourceDrawerHtml, /data-numbered="true"/);
 });
 
@@ -1521,18 +1518,15 @@ test("PlaybookCardView handles malformed hand-edited v3 fields, unknown enums, a
     evidence_level: "L9",
     tags: ["future_tag", { bad: true }],
     conditions: { budget: "future_budget", cadence: 42 },
-    thesis: "Valid thesis [R1]",
     at_a_glance: {
       best_for: { bad: 1 },
       skip_if: null,
-      cost_note: "$0",
-      time_note: 14,
+      cost_note: 14,
     },
     why_it_works: ["Valid line [R1]", 12345, { invalid: true }],
     flow: [{ label: { bad: 1 } }, "bad"],
     proof: [{ subject: "example.com", host: "example.com", outcome: "unknown", takeaway: { bad: 1 } }],
     comparison_table: { columns: ["A"], rows: "not-array" },
-    watch_outs: [{ title: { bad: 1 }, detail: 99 }, "not-an-object"],
     first_test: {
       experiment: "Test",
       pass_signal: 100,
@@ -1540,13 +1534,20 @@ test("PlaybookCardView handles malformed hand-edited v3 fields, unknown enums, a
     },
     how_to: {
       prerequisites: ["Valid prep [R1]", { nested: 1 }],
-      steps: [{ title: { bad: 1 }, detail: 99 }, "not-an-object"],
-      examples: [{ kind: "compare", bad: 123, good: { bad: 1 } }, { kind: "snippet", text: 99 }],
+      steps: [
+        {
+          title: { bad: 1 },
+          detail: 99,
+          caution: ["bad"],
+          examples: [{ kind: "compare", bad: 123, good: { bad: 1 } }, { kind: "snippet", text: 99 }],
+        },
+        "not-an-object",
+      ],
       checks: [{ what: { bad: 1 }, verify: [42] }],
     },
     sources: [{ ref: "R1", title: { bad: 1 }, url: 999, origin: "unknown_origin" }],
     my_runs: [{ date: 20261213, outcome: "unknown", summary: { bad: 1 } }],
-    claim_verdict: { statement: "Claim", verdict: "unknown_verdict", reasoning: 42 },
+    claim_verdict: { statement: "Claim", verdict: "unknown_verdict", reasoning: 42, exceptions: { bad: 1 } },
     superseded: {
       at: 20261213,
       by: { bad: 1 },

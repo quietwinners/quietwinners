@@ -1169,18 +1169,13 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
             team_size: "solo",
             time_to_results: "short_term",
           },
-          thesis: "Defaulting to annual billing increases prepaid cash flow when paired with a clear refund policy [R1].",
           at_a_glance: {
             best_for: "Self-serve SaaS with steady checkout volume",
             skip_if: "High-churn seasonal tool without refund clarity",
             cost_note: "Half-day frontend change",
-            time_note: "14 days",
           },
           why_it_works: ["Defaulting to annual billing increases prepaid cash flow [R1]."],
           proof: [],
-          watch_outs: [
-            { title: "Avoid dark patterns", detail: "Aggressive hidden toggles trigger chargebacks and support churn [R1]." },
-          ],
           first_test: {
             experiment: "Run 14-day toggle split test on pricing page [R1].",
             pass_signal: "Annual plan share rises by at least 10 percentage points.",
@@ -1189,7 +1184,11 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
           how_to: {
             prerequisites: "Baseline monthly vs annual conversion rate [R1].",
             steps: [
-              { title: "Set annual as default tab", detail: "Show effective monthly equivalent clearly [R1]." },
+              {
+                title: "Set annual as default tab",
+                detail: "Show effective monthly equivalent clearly [R1].",
+                caution: "Aggressive hidden toggles trigger chargebacks and support churn [R1].",
+              },
             ],
             checks: [
               {
@@ -1268,7 +1267,6 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         assert.equal(listJson.items[0].conditions.budget, "zero_budget");
         assert.equal(listJson.items[0].evidenceLevel, "L3");
         assert.equal(listJson.items[0].stepsCount, 1);
-        assert.equal(listJson.items[0].checksCount, 1);
         assert.deepEqual(listJson.items[0].killCriteriaPreview, [
           "Paid signups drop more than 20% over 7 days.",
         ]);

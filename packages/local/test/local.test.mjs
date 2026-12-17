@@ -1464,18 +1464,13 @@ Publish the changelog before the announcement.
         team_size: "solo",
         time_to_results: "mid_term",
       },
-      thesis: "Free single-purpose tools attract recurring search traffic when matched to real calculation or lookup intent [R1].",
       at_a_glance: {
         best_for: "Domains with existing topical authority",
         skip_if: "Thin cloned tool without unique UX",
         cost_note: "1-2 days per tool",
-        time_note: "4-6 weeks",
       },
       why_it_works: ["Free single-purpose tools attract recurring search traffic [R1]."],
       proof: [],
-      watch_outs: [
-        { title: "Thin clones fail to rank", detail: "Thin cloned tools with no unique UX get filtered out [R1]." },
-      ],
       first_test: {
         experiment: "Launch one tool page [Inference].",
         pass_signal: "50 clicks in 30 days [Inference].",
@@ -1483,7 +1478,13 @@ Publish the changelog before the announcement.
       },
       how_to: {
         prerequisites: "Long-tail tool queries [R1].",
-        steps: [{ title: "Ship tool", detail: "Start with one tool per query [R1]." }],
+        steps: [
+          {
+            title: "Ship tool",
+            detail: "Start with one tool per query [R1].",
+            caution: "Thin cloned tools with no unique UX get filtered out [R1].",
+          },
+        ],
       },
       sources: [
         {

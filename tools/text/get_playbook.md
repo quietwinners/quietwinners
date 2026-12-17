@@ -6,7 +6,7 @@ Read one or more founder playbooks
 
 ## Description
 
-Read the full Quiet Winners founder playbook for a single `playbook_id`, or read a focused batch of up to 10 shortlisted playbooks using `playbook_ids`, including structured editorial content (tags, conditions, thesis, at-a-glance fit, why it works, optional flow and comparison tables, proof, watch-outs, optional first test, how-to guide, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.
+Read the full Quiet Winners founder playbook for a single `playbook_id`, or read a focused batch of up to 10 shortlisted playbooks using `playbook_ids`, including structured editorial content (tags, who it fits, conditions, why it works, real examples, steps with their cautions, an optional small test or, for a `claim_check`, the corrected belief and its evidence, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.
 
 Use this tool only for the 1 to 5 playbooks you shortlisted with `search_playbooks` for the user's current question so context stays focused and relevant; do not bulk-export or systematically dump the catalog. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.
 
@@ -80,4 +80,4 @@ When true, also returns compact summaries (`related_playbooks`) for one-hop link
 
 ### fields
 
-Optional list of top-level `content` section names (such as `thesis`, `at_a_glance`, `why_it_works`, `flow`, `proof`, `comparison_table`, `watch_outs`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.
+Optional list of top-level `content` section names (such as `at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.

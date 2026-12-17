@@ -72,7 +72,8 @@ export type PlaybookVerificationSource =
   | "site_diffs"
   | "public_playbook_stats";
 
-export type PlaybookProofOutcome = "positive" | "mixed" | "cautionary";
+/** `reference` marks a live example worth looking at that reports no result for this tactic. */
+export type PlaybookProofOutcome = "positive" | "mixed" | "cautionary" | "reference";
 export type PlaybookRunOutcome = "positive" | "mixed" | "negative";
 
 export type PlaybookClaimVerdict =
@@ -83,11 +84,10 @@ export type PlaybookClaimVerdict =
 
 export interface PlaybookAtAGlance {
   best_for: string;
-  skip_if: string;
-  /** Optional free-text cost detail supplementing structured conditions.budget (e.g. "$20/mo tool + 1 afternoon"). */
+  /** Who should not use it. Required on tactics. */
+  skip_if?: string;
+  /** The work or money it takes, in a few words, shown next to the conditions (e.g. "one afternoon"). */
   cost_note?: string;
-  /** Optional free-text timing detail supplementing structured conditions.time_to_results (e.g. "2-4 weeks for first conversions"). */
-  time_note?: string;
 }
 
 export interface PlaybookFlowStep {
@@ -97,8 +97,6 @@ export interface PlaybookFlowStep {
 
 export interface PlaybookComparisonTableRow {
   cells: string[];
-  /** Optional 0-100 visual emphasis bar rendered on the primary numeric column. */
-  bar?: number;
 }
 
 export interface PlaybookComparisonTable {
@@ -117,20 +115,20 @@ export interface PlaybookProofItem {
   data_sources?: PlaybookVerificationSource[];
 }
 
-export interface PlaybookWatchOut {
-  title: string;
-  detail: string;
-}
-
 export interface PlaybookFirstTest {
   experiment: string;
   pass_signal?: string;
   kill_criteria: string;
 }
 
+
 export interface PlaybookStep {
   title: string;
   detail: string;
+  /** The one trap to avoid while doing this step. */
+  caution?: string;
+  /** Wording or code the reader copies while doing this step. */
+  examples?: PlaybookExampleArtifact[];
 }
 
 export interface PlaybookCompareExample {
@@ -138,7 +136,6 @@ export interface PlaybookCompareExample {
   label: string;
   bad: string;
   good: string;
-  why?: string;
 }
 
 export interface PlaybookSnippetExample {
@@ -158,7 +155,7 @@ export interface PlaybookCheckItem {
 export interface PlaybookHowTo {
   prerequisites?: string;
   steps: PlaybookStep[];
-  examples?: PlaybookExampleArtifact[];
+  /** Checks an assistant can run after the steps. Not shown on the page. */
   checks?: PlaybookCheckItem[];
 }
 
@@ -187,9 +184,13 @@ export interface PlaybookRunLog {
 }
 
 export interface PlaybookClaimVerdictRecord {
+  /** The belief, in the words people use. */
   statement: string;
   verdict: PlaybookClaimVerdict;
+  /** What is actually true, in one sentence. Shown beside the belief. */
   reasoning: string;
+  /** When the claim still holds or stays useful. */
+  exceptions?: string;
 }
 
 export interface PlaybookConflict {
@@ -230,11 +231,9 @@ export interface PlaybookContent {
   tags: string[];
   /** Four structured execution conditions (each optional/nullable when genuinely not applicable). */
   conditions?: PlaybookConditions;
-  /** Candid 1-2 sentence thesis explaining the real lever and who should skip it. */
-  thesis?: string;
-  /** Scannable fit guidance (best_for + skip_if, plus optional cost_note and time_note). */
+  /** Who it fits, who it does not, and what it takes. */
   at_a_glance?: PlaybookAtAGlance;
-  /** 1-2 concise editorial paragraphs explaining why the tactic works. */
+  /** One short paragraph on why the tactic works. Tactics only. */
   why_it_works: string[];
   /** Optional 2-6 node process/funnel flow diagram rendered when the tactic has a clear multi-stage pipeline. */
   flow?: PlaybookFlowStep[];
@@ -242,11 +241,9 @@ export interface PlaybookContent {
   proof: PlaybookProofItem[];
   /** Optional 2-6 row x 2-4 col benchmark or option comparison table when genuine numeric/structured data exists. */
   comparison_table?: PlaybookComparisonTable;
-  /** Honest watch-outs, hidden prerequisites, source bias, and real-world risks read before execution. */
-  watch_outs: PlaybookWatchOut[];
   /** Optional smallest practical validation test, pass signal, and explicit stop-loss criteria (recommended for experiments; omit for compliance/architecture rules). */
   first_test?: PlaybookFirstTest;
-  /** Execution guide: optional prerequisites, ordered steps, concrete tear-out examples, and optional checks. */
+  /** What to do. Empty on claim checks, which change a belief instead of asking for work. */
   how_to: PlaybookHowTo;
   /** Grounded citations referenced inline via [R#]. */
   sources: PlaybookSource[];
@@ -262,7 +259,7 @@ export interface PlaybookContent {
   related: PlaybookRelatedLink[];
   /** Append-only evolution history. */
   history: PlaybookHistoryItem[];
-  /** Optional brief free-form notes for quick draft captures or supplementary context. */
+  /** The owner's raw idea on a quick draft. The page shows it until why_it_works or claim_verdict is written. */
   notes?: string;
 }
 
@@ -277,7 +274,6 @@ export interface PlaybookEvolutionPatch {
   evidence_level?: PlaybookEvidenceLevel;
   set_tags?: string[];
   set_conditions?: PlaybookConditions | null;
-  set_thesis?: string | null;
   set_at_a_glance?: PlaybookAtAGlance | null;
   append_why_it_works?: string[];
   set_why_it_works?: string[];
@@ -285,14 +281,10 @@ export interface PlaybookEvolutionPatch {
   append_proof?: PlaybookProofItem[];
   set_proof?: PlaybookProofItem[];
   set_comparison_table?: PlaybookComparisonTable | null;
-  append_watch_outs?: PlaybookWatchOut[];
-  set_watch_outs?: PlaybookWatchOut[];
   set_first_test?: PlaybookFirstTestPatch | null;
   set_prerequisites?: string | null;
   append_steps?: PlaybookStep[];
   set_steps?: PlaybookStep[];
-  append_examples?: PlaybookExampleArtifact[];
-  set_examples?: PlaybookExampleArtifact[];
   append_checks?: PlaybookCheckItem[];
   set_checks?: PlaybookCheckItem[];
   append_sources?: PlaybookSource[];

@@ -8,8 +8,10 @@ import { fileURLToPath } from "node:url";
 import {
   PLAYBOOK_BUDGET_CONDITIONS,
   PLAYBOOK_CADENCE_CONDITIONS,
+  PLAYBOOK_LIST_LIMITS,
   PLAYBOOK_TAG_GROUPS,
   PLAYBOOK_TEAM_SIZE_CONDITIONS,
+  PLAYBOOK_TEXT_LIMITS,
   PLAYBOOK_TIME_TO_RESULTS_CONDITIONS,
   applyPlaybookEvolutionPatch,
   auditPlaybooks,
@@ -45,13 +47,10 @@ function validActiveContent(overrides = {}) {
       team_size: "solo",
       time_to_results: "mid_term",
     },
-    thesis:
-      "Free single-purpose calculators capture bottom-of-funnel searchers far better than generic blog posts, as long as your domain has enough authority to rank [R1].",
     at_a_glance: {
       best_for: "SaaS & utilities with clear math intent",
       skip_if: "Brand-new domain with zero backlinks",
       cost_note: "0 USD + 1-2 days",
-      time_note: "4-8 weeks",
     },
     why_it_works: [
       "Free single-purpose calculators rank for bottom-of-funnel queries and convert visitors directly because users finish the calculation and immediately want the fuller workflow [R1].",
@@ -67,16 +66,6 @@ function validActiveContent(overrides = {}) {
         data_sources: ["live_traffic_lookup"],
       },
     ],
-    watch_outs: [
-      {
-        title: "Needs baseline domain authority",
-        detail: "Works best when the domain already has DR 25+ or strong referral backlinks [R1].",
-      },
-      {
-        title: "Thin clones get de-indexed",
-        detail: "Cloned calculators with zero unique UX get wiped in core updates [R1].",
-      },
-    ],
     first_test: {
       experiment: "Ship 1 standalone calculator targeting a medium-KD tool query [Inference].",
       pass_signal: "100 organic clicks and >= 3% CTA click-through within 60 days [Inference].",
@@ -88,19 +77,19 @@ function validActiveContent(overrides = {}) {
         {
           title: "Build interactive calculator page",
           detail: "Ship client-side calculator with instant output and shareable URL state [R1].",
+          caution: "Cloned calculators with no unique input or output get wiped in core updates [R1].",
         },
         {
           title: "Attach contextual product CTA",
           detail: "Place an inline CTA beneath the calculated result rather than gating the tool [Inference].",
-        },
-      ],
-      examples: [
-        {
-          kind: "compare",
-          label: "Result CTA placement",
-          bad: "Sign up to see your calculation result.",
-          good: "Your break-even point is 14 months. Export this breakdown to your workspace ->",
-          why: "Giving the answer upfront earns trust before asking for an email.",
+          examples: [
+            {
+              kind: "compare",
+              label: "Result CTA placement",
+              bad: "Sign up to see your calculation result.",
+              good: "Your break-even point is 14 months. Export this breakdown to your workspace ->",
+            },
+          ],
         },
       ],
       checks: [
@@ -164,8 +153,8 @@ describe("@quietwinners/core/playbook engine", () => {
         caption: "Conversion by entry format [R1]",
         columns: ["Format", "Friction", "CTA CTR"],
         rows: [
-          { cells: ["Static blog post", "Low", "0.5%"], bar: 18 },
-          { cells: ["Free calculator", "None", "2.8%"], bar: 100 },
+          { cells: ["Static blog post", "Low", "0.5%"] },
+          { cells: ["Free calculator", "None", "2.8%"] },
         ],
       },
     });
@@ -187,6 +176,9 @@ describe("@quietwinners/core/playbook engine", () => {
     });
     assert.equal(res.content.flow?.length, 3);
     assert.equal(res.content.comparison_table?.rows.length, 2);
+    // Cautions and examples stay with their step.
+    assert.match(res.content.how_to.steps[0].caution, /core updates/);
+    assert.equal(res.content.how_to.steps[1].examples?.[0].kind, "compare");
     assert.deepEqual(res.applies_to?.markets, ["US"]);
     assert.deepEqual(res.applies_to?.languages, ["en"]);
     assert.ok(res.normalizations.length >= 4);
@@ -209,9 +201,7 @@ describe("@quietwinners/core/playbook engine", () => {
   test("rejects dangling [R#] refs, orphan sources, missing date_note/locator, and secrets", () => {
     const fakeSecret = ["sk", "live", "1234567890abcdefghij"].join("-");
     const bad = validActiveContent({
-      thesis: `Cites nonexistent source [R9] and leaks ${fakeSecret}.`,
-      why_it_works: ["No citation here [Inference]."],
-      watch_outs: [{ title: "None", detail: "None [Inference]." }],
+      why_it_works: [`Cites nonexistent source [R9] and leaks ${fakeSecret}.`],
       how_to: {
         steps: [{ title: "Step", detail: "Do work [Inference]." }],
       },
@@ -242,17 +232,17 @@ describe("@quietwinners/core/playbook engine", () => {
 
   test("recognizes English and CJK inference tags and warns without failing when inference ratio > 50%", () => {
     const content = validActiveContent({
-      thesis: "Derived thesis statement [Inference].",
       why_it_works: [
         "Cited anchor fact [R1].",
-        "Derived step one [Inference].",
-        "Derived step two \u3014\u63a8\u6f14\u3015.",
+        "Derived reason one [Inference].",
+        "Derived reason two \u3014\u63a8\u6f14\u3015.",
         "Pending check \u3014\u672a\u6838\u3015.",
       ],
-      watch_outs: [
-        { title: "Domain needed", detail: "Needs domain [Inference]." },
-        { title: "Slow ramp", detail: "May take months [Inference]." },
-      ],
+      how_to: {
+        steps: [
+          { title: "Check the domain", detail: "Needs a domain [Inference].", caution: "May take months [Inference]." },
+        ],
+      },
     });
     const res = validatePlaybookContent(content, { title: "High Inference Warning" });
     assert.equal(res.ok, true, JSON.stringify(res.issues));
@@ -269,7 +259,6 @@ describe("@quietwinners/core/playbook engine", () => {
       tags: ["content_marketing"],
       why_it_works: ["Short rough capture idea [R1]."],
       proof: [],
-      watch_outs: [],
       how_to: { steps: [] },
       sources: [
         {
@@ -296,9 +285,7 @@ describe("@quietwinners/core/playbook engine", () => {
     const activeMissing = { ...draft, knowledge_status: "active" };
     const activeRes = validatePlaybookContent(activeMissing, { title: "Incomplete Active" });
     assert.equal(activeRes.ok, false);
-    assert.ok(activeRes.issues.some((i) => i.path === "content.thesis"));
     assert.ok(activeRes.issues.some((i) => i.path === "content.at_a_glance"));
-    assert.ok(activeRes.issues.some((i) => i.path === "content.watch_outs"));
     assert.ok(activeRes.issues.some((i) => i.path === "content.how_to.steps"));
 
     const contestedMissing = validActiveContent({ knowledge_status: "contested", conflicts: [] });
@@ -448,8 +435,10 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.match(mdDoc, /^---\n/);
     assert.match(mdDoc, /> \*\*Tags:\*\* free_tools, programmatic_seo/);
     assert.match(mdDoc, /## Why it works/);
-    assert.match(mdDoc, /## Before you try/);
-    assert.match(mdDoc, /## How to run it/);
+    // Cautions and examples read inside their step, not in sections of their own.
+    assert.match(mdDoc, /## Steps\n\n\*\*Prerequisites:\*\* [^\n]+\n\n1\. \*\*Build interactive calculator page\*\*[^\n]+\n   - Note: Cloned calculators/);
+    assert.match(mdDoc, /\n2\. [^\n]+\n   - Result CTA placement\n     - Better: [^\n]+\n     - Avoid: /);
+    assert.match(mdDoc, /## Validate before scaling/);
     assert.match(mdDoc, /## Sources/);
 
     const renderedOnly = renderPlaybookMarkdown(doc.title, doc.summary, content);
@@ -724,9 +713,7 @@ describe("@quietwinners/core/playbook engine", () => {
   test("supports grouped inline citations [R1, R2] and safe surrogate-pair excerpt truncation", () => {
     const base = validActiveContent();
     const twoSources = validActiveContent({
-      thesis: "Combined thesis from both sources [R1, R2].",
       why_it_works: ["Combined insight from both sources [R1, R2]."],
-      watch_outs: [{ title: "Watch drift", detail: "Watch drift [R1, R2]." }],
       how_to: {
         prerequisites: "Input from first source [R1].",
         steps: [{ title: "Step 1", detail: "Action backed by both [R1, R2]." }],
@@ -1149,24 +1136,15 @@ describe("@quietwinners/core/playbook engine", () => {
         team_size: "solo",
         time_to_results: "short_term",
       },
-      thesis:
-        "Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [R1].",
       at_a_glance: {
         best_for: "Generative or UGC apps accepting cards",
         skip_if: "Static content sites with zero UGC",
         cost_note: "Half a day",
-        time_note: "Immediate",
       },
       why_it_works: [
         "Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [R1].",
       ],
       proof: [],
-      watch_outs: [
-        {
-          title: "Single-side checks leave gaps",
-          detail: "Output-only checks miss prompt injection; input-only checks miss benign prompts generating unsafe outputs.",
-        },
-      ],
       first_test: {
         experiment: "Run red-team prompt suite against staging endpoint before enabling checkout.",
         pass_signal: "100% of disallowed test prompts blocked with under 200ms added latency.",
@@ -1178,6 +1156,7 @@ describe("@quietwinners/core/playbook engine", () => {
           {
             title: "Screen user prompt and generated output",
             detail: "Reject disallowed prompts before generation and scan outputs before storage or delivery [R1].",
+            caution: "Output-only checks miss prompt injection; input-only checks miss unsafe outputs from harmless prompts.",
           },
         ],
       },
@@ -1248,7 +1227,6 @@ describe("@quietwinners/core/playbook engine", () => {
     const tier2NoSources = validatePlaybookContent(
       {
         ...privateActiveFirstParty,
-        thesis: "Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [Inference].",
         why_it_works: [
           "Enforcing input and output moderation before accepting card payments prevents merchant blacklisting [Inference].",
         ],
@@ -1337,18 +1315,10 @@ describe("@quietwinners/core/playbook engine", () => {
     const cjkUiLabel = "\u3010\u52a0\u5165\u6536\u85cf\u3011";
 
     const content = validActiveContent({
-      thesis: `Thesis claim ${cjkInfBracket}`,
       why_it_works: [
         `Mechanism one ${cjkInfBracket}`,
         `Mechanism two ${cjkInfBook}`,
         `Mechanism three ${cjkInfTortoise}`,
-      ],
-      watch_outs: [
-        { title: "Traffic baseline", detail: `Requires baseline traffic ${cjkUnvBracket} ${cjkInfBracket}` },
-        {
-          title: "Unverified lift",
-          detail: `Unverified lift claim ${cjkUnvBook} ${cjkInfBracket} ${cjkUnknownTag} and [Inferred] and [r1]`,
-        },
       ],
       first_test: {
         experiment: `Run 14-day test ${cjkInfBracket}`,
@@ -1362,6 +1332,11 @@ describe("@quietwinners/core/playbook engine", () => {
             title: "Embed snippet safely",
             detail:
               'Insert <script async src="https://example.com/widget.js"></script> and <div data-widget></div>, or keep `<script>inline()</script>` inside backticks (< 15s load, see <https://example.com/docs>) [R1].',
+            caution: `Requires baseline traffic ${cjkUnvBracket} ${cjkInfBracket}`,
+          },
+          {
+            title: "Read the lift",
+            detail: `Unverified lift claim ${cjkUnvBook} ${cjkInfBracket} ${cjkUnknownTag} and [Inferred] and [r1]`,
           },
         ],
         checks: [
@@ -1380,14 +1355,14 @@ describe("@quietwinners/core/playbook engine", () => {
       todayIso: "2026-12-14",
     });
     assert.equal(res.ok, true, JSON.stringify(res.issues));
-    // All 9 inference-only statements written with Chinese tags are counted, triggering HIGH_INFERENCE_RATIO (> 50%).
-    assert.equal(res.quality_report.inference_only_statements, 9);
+    // All 8 inference-only statements written with Chinese tags are counted, triggering HIGH_INFERENCE_RATIO (> 50%).
+    assert.equal(res.quality_report.inference_only_statements, 8);
     assert.equal(res.quality_report.unverified_statements, 2);
     assert.ok(res.quality_report.warnings.some((w) => w.code === "HIGH_INFERENCE_RATIO"));
 
     const unknownWarnings = res.quality_report.warnings.filter((w) => w.code === "UNKNOWN_ATTRIBUTION_TAG");
     assert.equal(unknownWarnings.length, 3, JSON.stringify(unknownWarnings));
-    assert.ok(unknownWarnings.every((w) => w.path === "content.watch_outs[1].detail"));
+    assert.ok(unknownWarnings.every((w) => w.path === "content.how_to.steps[1].detail"));
 
     // Markdown rendering escapes bare HTML openings while preserving backtick spans, fences, comparisons, and autolinks.
     const md = renderPlaybookMarkdown("HTML <script>alert(1)</script> Tactic", "Summary <b>bold</b>", res.content);
@@ -1438,20 +1413,22 @@ describe("@quietwinners/core/playbook engine", () => {
         validActiveContent().sources[0],
         { ...validActiveContent().sources[0], ref: "R2", title: "Second Source", url: "https://example.com/guide-2" },
       ],
-      watch_outs: [
-        {
-          title: "Clean citations",
-          detail: "Valid group [R1, R2] with arr[r1], `[inferred]`, and [assumption](https://example.com).",
-        },
-        {
-          title: "Adjacent tags",
-          detail: "\u8fd9\u662f\u63a8\u6d4b[inferred]\u3002 \u53c2\u89c1[r1]\u3002 \uff08[assumption]\uff09 [R1][assumed]",
-        },
-        {
-          title: "Mixed case refs",
-          detail: "Mixed [R1, r2] and timed [r1 04:15] plus unmatched \u3014prefix \u3014\u63a8\u65ad\u3015",
-        },
-      ],
+      how_to: {
+        steps: [
+          {
+            title: "Clean citations",
+            detail: "Valid group [R1, R2] with arr[r1], `[inferred]`, and [assumption](https://example.com).",
+          },
+          {
+            title: "Adjacent tags",
+            detail: "\u8fd9\u662f\u63a8\u6d4b[inferred]\u3002 \u53c2\u89c1[r1]\u3002 \uff08[assumption]\uff09 [R1][assumed]",
+          },
+          {
+            title: "Mixed case refs",
+            detail: "Mixed [R1, r2] and timed [r1 04:15] plus unmatched \u3014prefix \u3014\u63a8\u65ad\u3015",
+          },
+        ],
+      },
     });
     const edgeRes = validatePlaybookContent(edgeContent, {
       title: "Attribution Edge Check",
@@ -1461,7 +1438,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(edgeRes.ok, true, JSON.stringify(edgeRes.issues));
     const unknownWarnings = edgeRes.quality_report.warnings.filter((w) => w.code === "UNKNOWN_ATTRIBUTION_TAG");
     assert.equal(
-      unknownWarnings.some((w) => w.path === "content.watch_outs[0].detail"),
+      unknownWarnings.some((w) => w.path === "content.how_to.steps[0].detail"),
       false,
       JSON.stringify(unknownWarnings),
     );
@@ -1483,12 +1460,10 @@ describe("@quietwinners/core/playbook engine", () => {
       {
         set_tags: ["free_tools", "seo"],
         set_conditions: { budget: "low_budget", cadence: "monthly", team_size: "solo", time_to_results: "short_term" },
-        set_thesis: "Updated thesis grounded in official docs [R1].",
         set_at_a_glance: {
           best_for: "Sites with returning traffic",
           skip_if: "Zero baseline traffic",
           cost_note: "Half-day build",
-          time_note: "2 weeks",
         },
         set_why_it_works: ["Updated causal lever grounded in official docs [R1]."],
         set_flow: [
@@ -1499,13 +1474,10 @@ describe("@quietwinners/core/playbook engine", () => {
         set_comparison_table: {
           columns: ["Option", "Result"],
           rows: [
-            { cells: ["Baseline", "1%"], bar: 25 },
-            { cells: ["Updated", "4%"], bar: 100 },
+            { cells: ["Baseline", "1%"] },
+            { cells: ["Updated", "4%"] },
           ],
         },
-        set_watch_outs: [
-          { title: "Eligibility required", detail: "Site must already appear in the target index [R1]." },
-        ],
         set_first_test: {
           experiment: "Deploy on top 5 posts for 14 days [R1]",
           pass_signal: "Measurable repeat-reader clicks [R1]",
@@ -1513,11 +1485,13 @@ describe("@quietwinners/core/playbook engine", () => {
         },
         set_prerequisites: "Verified domain ownership [R1]",
         set_steps: [
-          { title: "Step 1 fixed", detail: "Wrap `<div data-btn></div>` in backticks [R1]." },
+          {
+            title: "Step 1 fixed",
+            detail: "Wrap `<div data-btn></div>` in backticks [R1].",
+            caution: "The site must already appear in the target index [R1].",
+            examples: [{ kind: "snippet", label: "Embed snippet", text: "<div data-btn></div>", style: "code" }],
+          },
           { title: "Step 2 verified", detail: "Confirm rendering in incognito [R1]." },
-        ],
-        set_examples: [
-          { kind: "snippet", label: "Embed snippet", text: "<div data-btn></div>", style: "code" },
         ],
         set_checks: [
           { what: "Snippet renders cleanly", verify: "Inspect rendered output and confirm code snippet stays visible" },
@@ -1536,6 +1510,7 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.deepEqual(replaced.content.why_it_works, ["Updated causal lever grounded in official docs [R1]."]);
     assert.equal(replaced.content.how_to.steps.length, 2);
     assert.equal(replaced.content.how_to.steps[0].title, "Step 1 fixed");
+    assert.equal(replaced.content.how_to.steps[0].examples?.length, 1);
     assert.equal(replaced.content.proof.length, 0);
     assert.equal(replaced.content.my_runs?.length, 1);
 
@@ -1651,25 +1626,30 @@ describe("@quietwinners/core/playbook engine", () => {
       "Verify snippet escaping.",
       validActiveContent({
         how_to: {
-          steps: [{ title: "Step 1", detail: "Detail [R1]." }],
-          examples: [
+          steps: [
             {
-              kind: "snippet",
-              label: "Code break attempt",
-              style: "code",
-              text: "ok\n```\n<script>alert(1)</script>\n```",
-            },
-            {
-              kind: "snippet",
-              label: "Prose fence attempt",
-              style: "prose",
-              text: "```\n<img src=x onerror=alert(1)>",
+              title: "Step 1",
+              detail: "Detail [R1].",
+              examples: [
+                {
+                  kind: "snippet",
+                  label: "Code break attempt",
+                  style: "code",
+                  text: "ok\n```\n<script>alert(1)</script>\n```",
+                },
+                {
+                  kind: "snippet",
+                  label: "Prose fence attempt",
+                  style: "prose",
+                  text: "```\n<img src=x onerror=alert(1)>",
+                },
+              ],
             },
           ],
         },
       }),
     );
-    assert.match(htmlAttackMd, /````\nok\n```\n<script>alert\(1\)<\/script>\n```\n````/);
+    assert.match(htmlAttackMd, /^ {5}````\n {5}ok\n {5}```\n {5}<script>alert\(1\)<\/script>\n {5}```\n {5}````$/m);
     assert.equal(htmlAttackMd.includes("<img src=x"), false, "prose snippet must escape raw HTML");
     assert.match(htmlAttackMd, /&lt;img src=x onerror=alert\(1\)>/);
 
@@ -1696,14 +1676,19 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.ok(badPatch.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_superseded"));
     assert.ok(badPatch.issues.some((i) => i.code === "INVALID_TYPE" && i.path === "patch.set_notes"));
 
-    // 3. Cross-variant null fields on how_to.examples are allowed while non-null cross-fields are rejected.
+    // 3. Cross-variant null fields on step examples are allowed while non-null cross-fields are rejected.
     const nullCrossOk = validatePlaybookContent(
       validActiveContent({
         how_to: {
-          steps: [{ title: "Step 1", detail: "Detail [R1]." }],
-          examples: [
-            { kind: "compare", label: "Cmp", bad: "Old", good: "New", text: null, style: null },
-            { kind: "snippet", label: "Snip", text: "Hello", style: "prose", bad: null, good: null, why: null },
+          steps: [
+            {
+              title: "Step 1",
+              detail: "Detail [R1].",
+              examples: [
+                { kind: "compare", label: "Cmp", bad: "Old", good: "New", text: null, style: null },
+                { kind: "snippet", label: "Snip", text: "Hello", style: "prose", bad: null, good: null },
+              ],
+            },
           ],
         },
       }),
@@ -1714,20 +1699,25 @@ describe("@quietwinners/core/playbook engine", () => {
     const badCross = validatePlaybookContent(
       validActiveContent({
         how_to: {
-          steps: [{ title: "Step 1", detail: "Detail [R1]." }],
-          examples: [
-            { kind: "compare", label: "Cmp", bad: "Old", good: "New", style: "code" },
-            { kind: "snippet", label: "Snip", text: "Hello", why: "Disallowed on snippet" },
+          steps: [
+            {
+              title: "Step 1",
+              detail: "Detail [R1].",
+              examples: [
+                { kind: "compare", label: "Cmp", bad: "Old", good: "New", style: "code" },
+                { kind: "snippet", label: "Snip", text: "Hello", good: "Disallowed on snippet" },
+              ],
+            },
           ],
         },
       }),
       { title: "Non-Null Cross Fields", scope: "private", todayIso: "2026-12-14" },
     );
     assert.equal(badCross.ok, false);
-    assert.ok(badCross.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "content.how_to.examples[0].style"));
-    assert.ok(badCross.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "content.how_to.examples[1]"));
+    assert.ok(badCross.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "content.how_to.steps[0].examples[0].style"));
+    assert.ok(badCross.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "content.how_to.steps[0].examples[1]"));
 
-    // 4. Minimal valid JSON example in skills/quietwinners-playbook/references/playbook-rubric.md validates with 0 errors and 0 warnings.
+    // 4. Both JSON examples in skills/quietwinners-playbook/references/playbook-rubric.md validate with 0 errors and 0 warnings.
     const rubricPath = join(
       dirname(fileURLToPath(import.meta.url)),
       "..",
@@ -1739,16 +1729,121 @@ describe("@quietwinners/core/playbook engine", () => {
       "playbook-rubric.md",
     );
     const rubricMd = readFileSync(rubricPath, "utf8");
-    const jsonMatch = /```json\n([\s\S]*?)\n```/.exec(rubricMd);
-    assert.ok(jsonMatch?.[1], "Expected minimal valid JSON example in playbook-rubric.md");
-    const rubricExample = JSON.parse(jsonMatch[1]);
-    const rubricCheck = validatePlaybookContent(rubricExample, {
-      title: "Rubric Minimal Example",
-      scope: "private",
-      todayIso: "2026-12-14",
-    });
-    assert.equal(rubricCheck.ok, true, JSON.stringify(rubricCheck.issues));
-    assert.deepEqual(rubricCheck.issues, [], "Rubric JSON example must produce zero errors/warnings");
-    assert.deepEqual(rubricCheck.quality_report.warnings, [], "Rubric JSON example must produce zero quality warnings");
+    const rubricExamples = [...rubricMd.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => JSON.parse(m[1]));
+    assert.deepEqual(rubricExamples.map((example) => example.entry_kind), ["tactic", "claim_check"]);
+    for (const example of rubricExamples) {
+      const check = validatePlaybookContent(example, {
+        title: "Rubric Example",
+        scope: "private",
+        todayIso: "2026-12-14",
+      });
+      assert.equal(check.ok, true, JSON.stringify(check.issues));
+      assert.deepEqual(check.issues, [], `${example.entry_kind} example must produce zero errors/warnings`);
+      assert.deepEqual(check.quality_report.warnings, [], `${example.entry_kind} example must produce zero quality warnings`);
+    }
+  });
+
+  test("keeps claim checks free of work to carry out, and tactics free of verdicts", () => {
+    const claim = {
+      entry_kind: "claim_check",
+      knowledge_status: "active",
+      evidence_level: "L2",
+      tags: ["analytics"],
+      at_a_glance: { best_for: "Teams that report page views as growth" },
+      claim_verdict: {
+        statement: "More page views mean the product is growing",
+        verdict: "contradicted",
+        reasoning: "Page views count loads, so one confused visitor can add ten",
+        exceptions: "Page views still help size ad inventory.",
+      },
+      proof: [
+        { subject: "example-app.com", outcome: "cautionary", metric: "Views +60%, sign-ups -4%", takeaway: "A redesign split one page into five [R1]." },
+      ],
+      sources: [validActiveContent().sources[0]],
+      related: [],
+    };
+    const opts = { title: "Page views are not growth", scope: "private", todayIso: "2026-12-14" };
+    const ok = validatePlaybookContent(claim, opts);
+    assert.equal(ok.ok, true, JSON.stringify(ok.issues));
+    assert.equal(ok.content.claim_verdict?.exceptions, "Page views still help size ad inventory.");
+
+    // Anything to carry out belongs in a separate tactic.
+    const tactic = validActiveContent();
+    for (const field of ["conditions", "why_it_works", "first_test", "how_to"]) {
+      const res = validatePlaybookContent({ ...claim, [field]: tactic[field] }, opts);
+      assert.equal(res.ok, false, field);
+      assert.ok(res.issues.some((i) => i.code === "INVALID_FIELD" && i.path === `content.${field}`), field);
+    }
+    const withVerdict = validatePlaybookContent(validActiveContent({ claim_verdict: claim.claim_verdict }), opts);
+    assert.ok(withVerdict.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "content.claim_verdict"));
+
+    // A correction without evidence is not finished.
+    const bare = validatePlaybookContent({ ...claim, proof: [] }, opts);
+    assert.ok(bare.issues.some((i) => i.code === "INCOMPLETE_ACTIVE_PLAYBOOK" && i.path === "content.proof"));
+
+    const md = renderPlaybookMarkdown("Page views are not growth", "Look at sign-ups instead.", ok.content);
+    assert.match(md, /- \*\*What is true:\*\* Page views count loads/);
+    assert.match(md, /## Evidence/);
+    assert.match(md, /## Where it still applies/);
+    assert.doesNotMatch(md, /## Steps|Best for/);
+  });
+
+  test("quotes the same length limits in the validator, the tool descriptions and the rubric", () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+    const toolText = readFileSync(join(root, "tools", "text", "save_my_playbook.md"), "utf8");
+    const rubric = readFileSync(
+      join(root, "skills", "quietwinners-playbook", "references", "playbook-rubric.md"),
+      "utf8",
+    );
+    const table = rubric.slice(rubric.indexOf("| Field | Limit |")).split("\n\n")[0].split("\n").slice(2);
+    for (const [field, words] of Object.entries(PLAYBOOK_TEXT_LIMITS)) {
+      const heading = ["title", "summary"].includes(field) ? field : `content.${field}`;
+      const description = toolText.split(`### ${heading}\n\n`)[1]?.split("\n")[0] ?? "";
+      assert.match(description, new RegExp(`\\babout ${words} words\\b`), `tool text: ${heading}`);
+      // A row names either the whole path or its list (`how_to.steps`) followed by the field.
+      const path = field.replaceAll("[]", "");
+      const [, parent = "", name] = /^(?:(.*)\.)?([^.]+)$/.exec(path) ?? [];
+      const row =
+        table.find((line) => line.startsWith(`| \`${path}\``)) ??
+        table.find((line) => line.startsWith(`| \`${parent}\``) && line.includes(`\`${name}\``)) ??
+        table.find((line) => parent === "at_a_glance" && line.includes(`\`${name}\``));
+      assert.ok(row && new RegExp(`\\b${words}\\b`).test(row), `rubric row for ${field}: ${row}`);
+    }
+    for (const [field, count] of Object.entries(PLAYBOOK_LIST_LIMITS)) {
+      const row = table.find((line) => line.startsWith(`| \`${field}\``));
+      assert.match(row ?? "", new RegExp(`\\b${count}\\b`), `rubric row for ${field}`);
+    }
+  });
+
+  test("warns when text runs too long, counting two CJK characters as one word, and never blocks the save", () => {
+    const trims = (res) => res.quality_report.warnings.filter((w) => w.code.startsWith("TRIM_")).map((w) => w.path);
+    const opts = { scope: "private", todayIso: "2026-12-14" };
+    const words = (n) => Array.from({ length: n }, () => "word").join(" ");
+    const cjk = (n) => "\u5b57".repeat(n);
+    const { steps } = validActiveContent().how_to;
+
+    const atLimit = validatePlaybookContent(
+      validActiveContent({ why_it_works: [`${words(PLAYBOOK_TEXT_LIMITS.why_it_works)} [R1]`] }),
+      { ...opts, title: cjk(PLAYBOOK_TEXT_LIMITS.title * 2), summary: cjk(PLAYBOOK_TEXT_LIMITS.summary * 2) },
+    );
+    assert.deepEqual(trims(atLimit), [], "citation tags do not count and the limit itself is fine");
+
+    const long = validatePlaybookContent(
+      validActiveContent({
+        why_it_works: [words(50), `${words(40)} [R1]`],
+        proof: Array.from({ length: 5 }, () => validActiveContent().proof[0]),
+        how_to: { steps: [...steps, ...steps, ...steps, { ...steps[0], caution: cjk(100) }] },
+      }),
+      { ...opts, title: words(13), summary: cjk(92) },
+    );
+    assert.equal(long.ok, true, JSON.stringify(long.issues));
+    assert.deepEqual(trims(long), [
+      "title",
+      "summary",
+      "content.why_it_works",
+      "content.proof",
+      "content.how_to.steps",
+      "content.how_to.steps[6].caution",
+    ]);
   });
 });

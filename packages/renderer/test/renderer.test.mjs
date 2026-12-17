@@ -1126,17 +1126,13 @@ function buildStructuredPlaybookContent(overrides = {}) {
       team_size: "solo",
       time_to_results: "mid_term",
     },
-    thesis:
-      "Split one utility into dedicated format-pair landing pages so searchers land directly on the exact tool they typed [R1].",
     at_a_glance: {
       best_for: "Browser-local utilities with clear format pairs",
       skip_if: "Each page needs manual writing or heavy server GPUs",
-      cost_note: "$0 infra, 1-2 weeks build",
-      time_note: "4-8 weeks",
+      cost_note: "1-2 weeks build",
     },
     why_it_works: [
-      "Single-purpose browser tools capture high-intent non-branded queries without competing against broad head terms [R1].",
-      "Adding a subtle export link compounds sharing loops [Inference] without blocking first use [Unverified].",
+      "Single-purpose browser tools answer the exact query [R1], so visitors finish the job first [Inference] and share it [Unverified].",
     ],
     flow: [
       { label: "Task query", sub: "Exact format pair" },
@@ -1148,7 +1144,7 @@ function buildStructuredPlaybookContent(overrides = {}) {
         subject: "fastpdf.example",
         host: "fastpdf.example",
         outcome: "positive",
-        metric: "410k visits/mo · 81% search",
+        metric: "+34% sign-ups",
         takeaway: "Top 30 converter routes account for 74% of non-branded organic visits [R1].",
         verified_at: "2026-12-02",
         data_sources: ["live_traffic_lookup", "site_research"],
@@ -1165,56 +1161,46 @@ function buildStructuredPlaybookContent(overrides = {}) {
       caption: "Completion rate by landing format [R1]",
       columns: ["Landing format", "Login wall", "Completion"],
       rows: [
-        { cells: ["Gated tool", "Required", "12%"], bar: 24 },
-        { cells: ["Browser-local tool", "None", "51%"], bar: 100 },
+        { cells: ["Gated tool", "Required", "12%"] },
+        { cells: ["Browser-local tool", "None", "51%"] },
       ],
     },
-    watch_outs: [
-      {
-        title: "Thin duplicates fail to rank",
-        detail: "Swapping only the H1 across 200 URLs triggers index bloat; each route needs real sample presets [R1].",
-      },
-      {
-        title: "Survivorship bias in viral case threads",
-        detail: "Public success stories often start on aged domains with years of authority [R1].",
-      },
-    ],
     first_test: {
       experiment: "Launch 5 focused converter routes for 14 days [Inference].",
       pass_signal: "300+ non-branded impressions and 15% tool completion rate.",
       kill_criteria: "Zero impressions after 28 days or bounce rate above 85%.",
     },
     how_to: {
-      prerequisites: "Keyword demand export for 30 long-tail utility pairs and client-side WASM runtime [R1].",
+      prerequisites: "Keyword export for 30 long-tail utility pairs",
       steps: [
         {
           title: "Ship 20 high-intent routes",
-          detail: "Build static client-side pages with distinct tool copy [R1].",
+          detail: "Put `<div data-tool></div>` above the fold and follow [the indexing guide](R1).",
+          caution: "Swapping only the H1 across 200 URLs triggers index bloat [R1].",
+          examples: [
+            {
+              kind: "compare",
+              label: "Page headline framing",
+              bad: "Free Online File Converter Tool for Everyone [Inference]",
+              good: "Convert HEIC to PNG in Your Browser (No Upload) [R1]",
+            },
+            {
+              kind: "snippet",
+              label: "Minimal route metadata template",
+              style: "code",
+              text: "<title>Convert {from} to {to} Free in Browser</title>",
+            },
+          ],
         },
         {
           title: "Instrument first-use completion",
           detail: "Track completion rate and return visits per route [Inference].",
         },
       ],
-      examples: [
-        {
-          kind: "compare",
-          label: "Page headline framing",
-          bad: "Free Online File Converter Tool for Everyone",
-          good: "Convert HEIC to PNG in Your Browser (No Upload)",
-          why: "Names the exact format pair and answers the privacy objection up front.",
-        },
-        {
-          kind: "snippet",
-          label: "Minimal route metadata template",
-          style: "code",
-          text: "<title>Convert {from} to {to} Free in Browser</title>",
-        },
-      ],
       checks: [
         {
           what: "Indexation and unique value check",
-          verify: "Inspect Search Console coverage on the first 20 routes; at least 80% indexed within 21 days [R1].",
+          verify: "At least 80% of the first 20 routes indexed within 21 days.",
         },
       ],
     },
@@ -1241,387 +1227,371 @@ function buildStructuredPlaybookContent(overrides = {}) {
         summary: "First 5 converter pages hit 420 impressions and 19% completion in week two [R1].",
       },
     ],
-    conflicts: [],
+    conflicts: [
+      {
+        side_a: "Open tools lift activation [R1].",
+        side_b: "Gated tools lift recovery [Inference].",
+        open_question: "Does a hybrid beat both?",
+      },
+    ],
     related: [{ id: "pb_free_tools_v1", why: "Upstream reference tactic forked for local testing." }],
     history: [
       { at: "2026-12-01", action: "NEW", summary: "Distilled structured tactic from case data." },
       { at: "2026-12-05", action: "REINFORCE", summary: "Added live traffic verification." },
     ],
-    notes: "Monitor indexation weekly during the first month [R1].",
+    notes: "Monitor indexation weekly during the first month.",
     ...overrides,
   };
 }
 
-test("PlaybookCardView renders editorial v3 layout, conditions strip, fit split, optional flow & comparison_table, watch-outs before how-to, tailored first test, tear-out examples, and quiet footnotes", () => {
-  const structuredContent = buildStructuredPlaybookContent();
-  const sampleSummary = {
-    id: "pb_sample_tools",
-    slug: "free-tool-pages",
-    title: "Single-Purpose Free Tool Pages",
-    summary: "Capture high-intent non-branded search with fast browser-local utilities.",
-    version: 2,
-    source: "official",
-    href: "/playbooks/free-tool-pages",
-    entryKind: "tactic",
-    knowledgeStatus: "active",
-    evidenceLevel: "L3",
-    tags: [
-      { key: "free_tools", label: "Free tools", groupId: "acquisition" },
-      { key: "programmatic_seo", label: "Programmatic SEO" },
-    ],
-    conditions: {
-      budget: "zero_budget",
-      cadence: "one_off",
-      team_size: "solo",
-      time_to_results: "mid_term",
+function buildClaimCheckContent(overrides = {}) {
+  return {
+    entry_kind: "claim_check",
+    knowledge_status: "active",
+    evidence_level: "L2",
+    tags: ["analytics"],
+    at_a_glance: { best_for: "Teams that report page views as growth" },
+    claim_verdict: {
+      statement: "More page views mean the product is growing.",
+      verdict: "contradicted",
+      reasoning: "Page views count loads, so one confused visitor can add ten.",
+      exceptions: "Page views still help size ad inventory.",
     },
-    risingSitesCount: 7,
-    isSample: true,
-    stepsCount: 2,
-    checksCount: 1,
-    examplesCount: 3,
-    latestStats: null,
+    proof: [
+      {
+        subject: "example-app.example",
+        host: "example-app.example",
+        outcome: "cautionary",
+        metric: "Views +60%, sign-ups -4%",
+        takeaway: "A redesign split one page into five [R1].",
+      },
+    ],
+    sources: [buildStructuredPlaybookContent().sources[0]],
+    ...overrides,
   };
+}
 
-  // List mode with null stats omits stats container cleanly and shows tags, rising sites, conditions, and counts
-  const listHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "list",
-        items: [sampleSummary],
-      }),
-    ),
+const PLAYBOOK_SUMMARY = {
+  id: "pb_sample_tools",
+  slug: "free-tool-pages",
+  title: "Single-Purpose Free Tool Pages",
+  summary: "Capture high-intent non-branded search with fast browser-local utilities.",
+  version: 2,
+  source: "official",
+  href: "/playbooks/free-tool-pages",
+  entryKind: "tactic",
+  knowledgeStatus: "active",
+  evidenceLevel: "L3",
+  tags: [
+    { key: "free_tools", label: "Free tools", groupId: "acquisition" },
+    { key: "programmatic_seo", label: "Programmatic SEO" },
+  ],
+  conditions: {
+    budget: "zero_budget",
+    cadence: "one_off",
+    team_size: "solo",
+    time_to_results: "mid_term",
+  },
+  risingSitesCount: 7,
+  isSample: true,
+  stepsCount: 2,
+  examplesCount: 3,
+  latestStats: null,
+};
+
+function renderPlaybook(props) {
+  return renderToString(
+    createElement(RendererProvider, null, createElement(PlaybookCardView, { mode: "detail", ...props })),
   );
+}
 
-  assert.match(listHtml, /qw-pb-item-grid--no-stats/);
-  assert.equal(listHtml.includes("qw-pb-item-stats"), false, "null stats must omit stats column");
-  assert.equal(listHtml.includes("Cohort stats pending"), false, "must not show empty stats placeholder");
-  assert.match(listHtml, /data-sample="true"[^>]*>Free sample/);
-  assert.match(listHtml, /data-rising-sites="7"[^>]*>7 rising sites/);
-  assert.match(listHtml, /data-tag="free_tools"[^>]*>Free tools/);
-  assert.match(listHtml, /data-tag="programmatic_seo"[^>]*>Programmatic SEO/);
-  // Tag pills expose their group so a host can theme them; tags without a group omit the attribute
-  assert.match(listHtml, /data-tag="free_tools" data-tag-group="acquisition"/);
-  assert.equal(/data-tag="programmatic_seo" data-tag-group/.test(listHtml), false);
-  assert.match(listHtml, /Zero budget/);
-  assert.match(listHtml, /Mid-term/);
-  assert.match(listHtml, /Observed/);
-  assert.equal(listHtml.includes("L3 Observed"), false);
-  assert.match(listHtml, /2 steps/);
-  assert.match(listHtml, /1 check/);
-  assert.match(listHtml, /3 real examples/);
+/** Checks that each snippet appears after the previous one. */
+function assertOrder(html, markers) {
+  let last = -1;
+  for (const marker of markers) {
+    const at = html.indexOf(marker, last + 1);
+    assert.ok(at > last, `${marker} must follow the previous block`);
+    last = at;
+  }
+}
 
-  // Detail mode with v3 editorial PlaybookContent, conditions strip, fit split, flow, comparison_table, and tailored first-test toggle
-  const detailHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        playbook: sampleSummary,
-        detail: {
-          content: structuredContent,
-          appliesTo: { markets: ["US"], languages: ["en"] },
-          examples: [],
-        },
-        backHref: "/playbooks",
-        relatedHref: (id) => `/playbooks/${id}`,
-        siteHref: (host) => `/sites/${host}`,
-        tailoredFirstTest: {
-          projectName: "PDFKit",
-          experiment: "Launch 3 PDF-to-Markdown routes tailored for PDFKit users.",
-          pass_signal: "150 organic clicks in 14 days.",
-          kill_criteria: "Under 15 clicks after 21 days.",
-        },
-        projectFitSlot: createElement(
-          "div",
-          { "data-fit-card": "good_fit" },
-          "Good fit for your bootstrapped utility project",
-        ),
-        headerActionsSlot: createElement(
-          "button",
-          { type: "button", "data-export-btn": "yaml" },
-          "Export .yaml",
-        ),
-      }),
-    ),
-  );
+const visibleText = (html) => html.replace(/<[^>]+>/g, " ");
 
-  assert.match(detailHtml, /data-tag="free_tools" data-tag-group="acquisition"/);
-  assert.equal(detailHtml.includes('data-section-kind="cohort-stats"'), false, "null stats must omit cohort stats section");
-  assert.equal(detailHtml.includes("qw-pb-prop-list"), false, "editorial v3 must omit database properties panel");
-  assert.match(detailHtml, /data-slot="project-fit"[\s\S]*Good fit for your bootstrapped utility project/);
-  assert.match(detailHtml, /qw-pb-header-actions-slot[\s\S]*Export \.yaml/);
+test("PlaybookCardView list rows show tags, conditions and counts, and flag only drafts and replaced entries", () => {
+  const list = (overrides = {}) =>
+    renderToString(
+      createElement(
+        RendererProvider,
+        null,
+        createElement(PlaybookCardView, { mode: "list", items: [{ ...PLAYBOOK_SUMMARY, ...overrides }] }),
+      ),
+    );
+  const html = list();
+  assert.match(html, /qw-pb-item-grid--no-stats/);
+  assert.equal(html.includes("qw-pb-item-stats"), false, "null stats must omit the stats column");
+  assert.match(html, /data-sample="true"[^>]*>Free sample/);
+  assert.match(html, /data-rising-sites="7"[^>]*>7 rising sites/);
+  // Tag pills expose their group so a host can theme them; tags without a group omit the attribute.
+  assert.match(html, /data-tag="free_tools" data-tag-group="acquisition"[^>]*>Free tools/);
+  assert.equal(/data-tag="programmatic_seo" data-tag-group/.test(html), false);
+  assert.match(html, /Zero budget/);
+  assert.match(html, /Mid-term/);
+  assert.match(html, /2 steps/);
+  assert.match(html, /3 real examples/);
 
-  // 4 natural sections strictly in order: Why it works -> Before you try -> How to run it -> Sources
-  const sWhy = detailHtml.indexOf('data-section-kind="why"');
-  const sWatch = detailHtml.indexOf('data-section-kind="watch-outs"');
-  const sHow = detailHtml.indexOf('data-section-kind="how-to"');
-  const sSrc = detailHtml.indexOf('data-section-kind="sources"');
-  assert.ok(sWhy > 0 && sWatch > sWhy && sHow > sWatch && sSrc > sHow, "Watch-outs must precede How-to in editorial order");
-
-  // Header conditions strip, Best for / Skip if split, optional flow & comparison_table, and My Runs strip
-  assert.match(detailHtml, /data-section-kind="conditions"[\s\S]*Zero budget[\s\S]*\$0 infra, 1-2 weeks build/);
-  assert.match(detailHtml, /data-section-kind="at-a-glance"[\s\S]*data-fit="best-for"[\s\S]*data-fit="skip-if"/);
-  assert.match(detailHtml, /data-section-kind="flow"[\s\S]*Task query[\s\S]*Result CTA/);
-  assert.match(detailHtml, /data-section-kind="comparison-table"[\s\S]*Browser-local tool[\s\S]*data-bar="100"/);
-  assert.match(detailHtml, /data-section-kind="my-runs"[\s\S]*PDFKit/);
-
-  // <= 10 sources hide inline citation pills and numbered footnote badges while stripping [Inference] and keeping [Unverified]
-  assert.equal(detailHtml.includes("qw-cite-pill"), false, "playbooks with <= 10 sources must hide inline citation pills");
-  assert.equal(detailHtml.includes("[R1]"), false, "hidden inline citation markers must be stripped cleanly");
-  assert.equal(detailHtml.includes("qw-pb-fn-num"), false, "playbooks with <= 10 sources must omit numbered footnote badges");
-  assert.match(detailHtml, /class="qw-pb-footnotes qw-pb-footnotes--plain"[^>]*data-numbered="false"/);
-  assert.match(detailHtml, /class="qw-pb-footnote-item qw-pb-footnote-item--plain"/);
-  assert.equal(detailHtml.includes('class="qw-margin"'), false, "single-column playbook card omits repeating right-margin cards");
-  assert.equal(detailHtml.includes('class="qw-pb-rail"'), false, "single-column playbook card omits left rail");
-  assert.equal(detailHtml.includes('data-attribution="inference"'), false, "[Inference] tokens must be stripped from reader view");
-  assert.equal(detailHtml.includes("Show [Inference] markers in text"), false, "reader footer must omit inference toggle");
-  assert.match(detailHtml, /data-attribution="unverified"[^>]*>Unverified/);
-
-  // Proof hairline rows with domain links and outcome tones
-  assert.match(detailHtml, /data-proof-outcome="positive"[\s\S]*href="\/sites\/fastpdf\.example"/);
-  assert.match(detailHtml, /data-proof-outcome="cautionary"[\s\S]*thinclone\.example/);
-
-  // Watch-outs bold run-in lead-ins
-  assert.match(detailHtml, /<strong>Thin duplicates fail to rank\.<\/strong>/);
-
-  // Single soft-surface First Test block with Generic vs Tailored segmented toggle
-  assert.match(detailHtml, /class="qw-pb-first-test"[^>]*data-first-test-mode="tailored"/);
-  assert.match(detailHtml, /data-first-test-tab="generic"[^>]*>Generic/);
-  assert.match(detailHtml, /data-first-test-tab="tailored"[^>]*>PDFKit tailored/);
-  assert.match(detailHtml, /Launch 3 PDF-to-Markdown routes tailored for PDFKit users/);
-  assert.match(detailHtml, /data-ft-row="kill-criteria"[\s\S]*Under 15 clicks after 21 days/);
-
-  // Clean numbered steps, compare/snippet tear-out artifacts, collapsible checks
-  assert.match(detailHtml, /class="qw-pb-step-num"[^>]*>01<\/span>[\s\S]*Ship 20 high-intent routes/);
-  assert.match(detailHtml, /data-example-kind="compare"[\s\S]*Avoid[\s\S]*Better/);
-  assert.match(detailHtml, /data-example-kind="snippet"[\s\S]*Copy/);
-  assert.match(detailHtml, /<details class="qw-pb-checks-disclosure" data-subsection="checks">/);
-
-  // Quiet footnotes, related, inline history, top navigation bar
-  assert.match(detailHtml, /id="pb-src-R1"/);
-  assert.match(detailHtml, /href="https:\/\/safe-source\.example\/converter-analysis"/);
-  assert.match(detailHtml, /data-subsection="related"[\s\S]*href="\/playbooks\/pb_free_tools_v1"/);
-  assert.match(detailHtml, /<details id="pb-sec-history" class="qw-pb-history-inline" data-subsection="history">/);
-  assert.match(detailHtml, /data-action="REINFORCE"/);
-  assert.match(detailHtml, /class="qw-pb-top-line"[\s\S]*href="\/playbooks"/);
-
-  // Claim check entry renders inline verdict inside Why it works
-  const claimHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        playbook: { ...sampleSummary, entryKind: "claim_check" },
-        detail: {
-          content: buildStructuredPlaybookContent({
-            entry_kind: "claim_check",
-            claim_verdict: {
-              statement: "Zero paid ads were used to reach 400k visits [R1].",
-              verdict: "partially_supported",
-              reasoning: "No search ads observed in libraries, though one launch sponsorship ran early [R1].",
-            },
-          }),
-        },
-      }),
-    ),
-  );
-  assert.match(claimHtml, /data-section-kind="claim-verdict"[^>]*data-verdict="partially_supported"/);
-  assert.match(claimHtml, /Partially supported/);
-
-  // Localized bracket attribution variants still parse cleanly
-  const cjkTagHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        playbook: {
-          id: "pb_cjk_tags",
-          slug: "pb-cjk-tags",
-          title: "Localized attribution cues",
-          summary: "Verifies localized inference and unverified bracket variants render cleanly.",
-          source: "local",
-        },
-        detail: {
-          content: buildStructuredPlaybookContent({
-            why_it_works: [
-              "Localized inference [\u63a8\u65ad] and unverified [\u672a\u6838\u5b9e].",
-            ],
-          }),
-        },
-      }),
-    ),
-  );
-  assert.equal(cjkTagHtml.includes('data-attribution="inference"'), false, "localized inference tags must be stripped cleanly");
-  assert.equal(cjkTagHtml.includes("[\u63a8\u65ad]"), false);
-  assert.match(cjkTagHtml, /data-attribution="unverified"[^>]*>Unverified/);
+  // Evidence grades and "contested" are for maintaining the library, not for readers.
+  assert.doesNotMatch(visibleText(html), /Observed|Active/);
+  assert.equal(list({ knowledgeStatus: "contested" }).includes("data-knowledge-status"), false);
+  assert.match(list({ knowledgeStatus: "draft" }), /data-knowledge-status="draft"[^>]*>Draft/);
+  assert.match(list({ knowledgeStatus: "superseded" }), /data-knowledge-status="superseded"[^>]*>Superseded/);
 });
 
-test("PlaybookCardView renders contested conflicts and superseded tombstone banner cleanly", () => {
-  const contestedHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        playbook: {
-          id: "pb_contested",
-          slug: "pb-contested",
-          title: "Gated Free Trial vs Open Playground",
-          summary: "Conflicting field results across self-serve developer tools.",
-          source: "local",
-          knowledgeStatus: "contested",
-          tags: [{ key: "onboarding", label: "Onboarding" }],
-        },
-        detail: {
-          content: buildStructuredPlaybookContent({
-            knowledge_status: "contested",
-            tags: ["onboarding"],
-            conflicts: [
-              {
-                side_a: "No-signup sandbox lifts first-session activation by 40% [R1].",
-                side_b: "Email gate doubles 30-day lifecycle recovery in B2B teams [Inference].",
-                open_question: "Does hybrid anonymous run plus export-time signup beat both?",
-              },
-            ],
-          }),
-        },
-      }),
-    ),
-  );
+test("PlaybookCardView draws a tactic as overview, body and closing, with material kept inside its step", () => {
+  const html = renderPlaybook({
+    playbook: PLAYBOOK_SUMMARY,
+    detail: { content: buildStructuredPlaybookContent(), examples: [] },
+    backHref: "/playbooks",
+    updatedAt: "2026-12-05",
+    relatedHref: (id) => `/playbooks/${id}`,
+    relatedPlaybook: (id) =>
+      id === "pb_free_tools_v1"
+        ? { title: "Free tools that rank", summary: "Answer the task first.", tags: [{ key: "free_tools", label: "Free tools" }] }
+        : null,
+    siteHref: (host) => `/sites/${host}`,
+    projectFitSlot: createElement("div", { "data-fit-card": "good_fit" }, "Good fit for your utility project"),
+    headerActionsSlot: createElement("button", { type: "button", "data-export-btn": "yaml" }, "Export .yaml"),
+  });
 
-  assert.match(contestedHtml, /data-knowledge-status="contested"/);
-  assert.match(contestedHtml, /data-section-kind="conflicts"/);
-  assert.match(contestedHtml, /data-conflict-side="a"[\s\S]*Side A/);
-  assert.match(contestedHtml, /data-conflict-side="b"[\s\S]*Side B/);
-  assert.match(contestedHtml, /Open question/);
-  assert.match(contestedHtml, /hybrid anonymous run/);
+  assertOrder(html, [
+    'class="qw-pb-top-line"',
+    'class="qw-pb-overview"',
+    "Single-Purpose Free Tool Pages</h1>",
+    'class="qw-pb-lead"',
+    'data-fact="best-for"',
+    'data-fact="not-for"',
+    'data-fact="requirements"',
+    'data-fact="time"',
+    'data-slot="project-fit"',
+    'data-section-kind="my-runs"',
+    'data-section-kind="why"',
+    'data-section-kind="examples"',
+    'data-section-kind="how-to"',
+    'data-section-kind="first-test"',
+    'class="qw-pb-closing"',
+    'data-section-kind="related"',
+    'data-section-kind="sources"',
+  ]);
+  assert.match(html, /href="\/playbooks"/);
+  assert.match(html, /data-export-btn="yaml"/);
 
-  const supersededHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        playbook: {
-          id: "pb_old",
-          slug: "pb-old",
-          title: "Legacy Directory Mass Submit",
-          summary: "Retired broad directory submission checklist.",
-          source: "local",
-          knowledgeStatus: "superseded",
-          primaryPhase: "acquisition",
-          categories: ["directories_ecosystems"],
-        },
-        relatedHref: (id) => `/playbooks/${id}`,
-        detail: {
-          content: buildStructuredPlaybookContent({
-            knowledge_status: "superseded",
-            superseded: {
-              at: "2026-11-15",
-              by: "pb_curated_ecosystems",
-              reason: "Replaced by curated marketplace and integration directory playbook [R1].",
-            },
-          }),
-        },
-      }),
-    ),
-  );
+  // Requirements read as one phrase; a one-person tactic does not need to say so.
+  assert.match(html, /data-fact="requirements"><dt>Requirements<\/dt><dd>Zero budget, one-off, 1-2 weeks build<\/dd>/);
+  assert.match(html, /data-fact="time"><dt>Time to results<\/dt><dd>2 weeks to 3 months<\/dd>/);
+  assert.equal(visibleText(html).includes("Solo"), false);
 
-  assert.match(supersededHtml, /data-banner-kind="superseded"/);
-  assert.match(supersededHtml, /Superseded playbook/);
-  assert.match(supersededHtml, /Nov 15, 2026/);
-  assert.match(supersededHtml, /href="\/playbooks\/pb_curated_ecosystems"/);
-  assert.match(supersededHtml, /Replaced by curated marketplace/);
+  // The first step owns its caution and both pieces of material.
+  const stepOne = html.slice(html.indexOf("Ship 20 high-intent routes"), html.indexOf("Instrument first-use completion"));
+  assert.match(stepOne, /<strong>Note<\/strong>Swapping only the H1/);
+  assert.match(stepOne, /data-example-kind="compare"[\s\S]*Better[\s\S]*Avoid/);
+  assert.match(stepOne, /data-example-kind="snippet"[\s\S]*Copy[\s\S]*data-style="code"/);
+  // Wording to copy comes without citation tags.
+  assert.match(stepOne, /<dd>Convert HEIC to PNG in Your Browser \(No Upload\)<\/dd>/);
+  // Backticks become code and [text](R1) links to the source.
+  assert.match(stepOne, /<code class="qw-pb-code">&lt;div data-tool&gt;&lt;\/div&gt;<\/code>/);
+  assert.match(stepOne, /<a[^>]*href="https:\/\/safe-source\.example\/converter-analysis"[^>]*>the indexing guide/);
+
+  // Evidence rows name the site, link to it and lead with the number.
+  assert.match(html, /data-proof-outcome="positive"[\s\S]*href="\/sites\/fastpdf\.example"[\s\S]*\+34% sign-ups/);
+  assert.match(html, /data-proof-outcome="cautionary"[\s\S]*thinclone\.example/);
+  assert.match(html, /data-section-kind="comparison-table"[\s\S]*Browser-local tool/);
+
+  // Sources are listed in full; citation numbers stay hidden up to 10 sources.
+  assert.match(html, /class="qw-pb-marked-list qw-pb-sources" data-numbered="false"/);
+  assert.match(html, /Converter Studio Growth Analysis/);
+  assert.match(html, /Editorial Team<\/span><span>Oct 15, 2026/);
+  assert.equal(html.includes("qw-cite-pill"), false);
+  assert.match(html, /href="\/playbooks\/pb_free_tools_v1"[^>]*>[\s\S]*Free tools that rank/);
+
+  // Bookkeeping for assistants never reaches the reader.
+  const text = visibleText(html);
+  for (const hidden of [
+    "[R1]",
+    "[Inference]",
+    "Indexation and unique value check",
+    "Does a hybrid beat both?",
+    "Added live traffic verification",
+    "Monitor indexation weekly",
+    "Upstream reference tactic",
+    "3-year age",
+    "v2",
+  ]) {
+    assert.equal(text.includes(hidden), false, hidden);
+  }
+  assert.match(html, /data-attribution="unverified"[^>]*>Unverified/);
 });
 
-test("PlaybookCardView editorial v2 layout enforces XSS safety, .qw-ui CSS isolation, and zero em-dashes", () => {
+test("PlaybookCardView pairs a belief with the facts on a claim check and leaves out anything to carry out", () => {
+  const playbook = { ...PLAYBOOK_SUMMARY, entryKind: "claim_check", conditions: null };
+  const html = renderPlaybook({ playbook, detail: { content: buildClaimCheckContent() } });
+  assertOrder(html, [
+    'data-fact="claim"><dt>Common myth</dt>',
+    'data-fact="reality"><dt>What&#x27;s true</dt>',
+    'data-section-kind="claim-evidence"',
+    'data-section-kind="exceptions"',
+    'data-section-kind="sources"',
+  ]);
+  // A bare verdict word would read as a judgment on the entry itself.
+  assert.doesNotMatch(visibleText(html), /contradicted|Doesn&#x27;t hold up/i);
+
+  // Only a contradicted belief is called a myth.
+  const partly = renderPlaybook({
+    playbook,
+    detail: {
+      content: buildClaimCheckContent({
+        claim_verdict: { ...buildClaimCheckContent().claim_verdict, verdict: "partially_supported" },
+      }),
+    },
+  });
+  assert.match(partly, /data-fact="claim"><dt>Claim<\/dt>/);
+
+  // Steps stored on an older claim check are not drawn.
+  const { how_to, first_test } = buildStructuredPlaybookContent();
+  const legacy = renderPlaybook({ playbook, detail: { content: buildClaimCheckContent({ how_to, first_test }) } });
+  assert.equal(legacy.includes('data-section-kind="how-to"'), false);
+  assert.equal(legacy.includes('data-section-kind="first-test"'), false);
+});
+
+test("PlaybookCardView shows a draft's raw note until the body is written", () => {
+  const draft = {
+    entry_kind: "tactic",
+    knowledge_status: "draft",
+    evidence_level: "L4",
+    tags: [],
+    why_it_works: [],
+    proof: [],
+    how_to: { steps: [] },
+    sources: [],
+    notes: "Ask returning readers to add the site.\n\n- Try the footer first",
+  };
+  const playbook = { ...PLAYBOOK_SUMMARY, knowledgeStatus: "draft", tags: [], conditions: null };
+  const html = renderPlaybook({ playbook, detail: { content: draft } });
+  assert.match(html, /data-knowledge-status="draft"[^>]*>Draft/);
+  assert.match(html, /data-section-kind="note"[\s\S]*<li>Try the footer first<\/li>/);
+  assert.equal(html.includes('data-section-kind="sources"'), false);
+  assert.equal(html.includes("data-tag="), false);
+
+  const written = renderPlaybook({
+    playbook,
+    detail: { content: { ...draft, why_it_works: ["Readers who add the site see it again."] } },
+  });
+  assert.equal(written.includes('data-section-kind="note"'), false);
+});
+
+test("PlaybookCardView marks replaced playbooks and links only related entries it can name", () => {
+  const related = [
+    { id: "pb_known", why: "Next step." },
+    { id: "01a282b8-2a38-73b9-967b-799241604230", why: "Deleted entry." },
+  ];
+  const html = renderPlaybook({
+    playbook: { ...PLAYBOOK_SUMMARY, knowledgeStatus: "superseded" },
+    relatedHref: (id) => `/playbooks/${id}`,
+    relatedPlaybook: (id) => (id.startsWith("pb_") ? { title: `Title of ${id}` } : null),
+    detail: {
+      content: buildStructuredPlaybookContent({
+        knowledge_status: "superseded",
+        superseded: {
+          at: "2026-11-15",
+          by: "pb_curated_ecosystems",
+          reason: "Replaced by curated marketplace and integration directory playbook [R1].",
+        },
+        related,
+      }),
+    },
+  });
+  assert.match(html, /data-banner-kind="superseded"[\s\S]*Superseded playbook[\s\S]*Replaced by curated marketplace/);
+  assert.match(html, /href="\/playbooks\/pb_curated_ecosystems"[^>]*>Title of pb_curated_ecosystems/);
+  assert.match(html, /href="\/playbooks\/pb_known"[\s\S]*Title of pb_known/);
+  assert.equal(html.includes("01a282b8"), false, "an id nobody can name must not be shown");
+
+  const unresolved = renderPlaybook({
+    playbook: PLAYBOOK_SUMMARY,
+    relatedHref: (id) => `/playbooks/${id}`,
+    detail: { content: buildStructuredPlaybookContent({ related }) },
+  });
+  assert.equal(unresolved.includes('data-section-kind="related"'), false);
+});
+
+test("PlaybookCardView escapes untrusted text, drops unsafe links, and keeps its styles and wording clean", () => {
   const xss = '<script>alert("xss")</script><img src=x onerror=alert(1)>';
-  const html = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        playbook: {
-          id: "pb_xss",
-          slug: "pb-xss",
-          title: `Safe Title ${xss}`,
-          summary: `Summary ${xss}`,
-          source: "local",
-          knowledgeStatus: "superseded",
-          primaryPhase: "activation_revenue",
-          categories: ["pricing_paywalls"],
+  const content = buildStructuredPlaybookContent({
+    knowledge_status: "superseded",
+    why_it_works: [`Mechanism ${xss} [R1]`],
+    proof: [{ subject: `evil.example ${xss}`, host: "evil.example", outcome: "mixed", metric: xss, takeaway: xss }],
+    how_to: {
+      steps: [
+        {
+          title: xss,
+          detail: `${xss} and \`${xss}\` and [${"click"}](R1)`,
+          caution: xss,
+          examples: [{ kind: "snippet", label: xss, text: xss, style: "code" }],
         },
-        relatedHref: () => "javascript:alert(9)",
-        siteHref: () => "data:text/html,<script>alert(10)</script>",
-        detail: {
-          content: buildStructuredPlaybookContent({
-            knowledge_status: "superseded",
-            thesis: `Thesis ${xss} [R1]`,
-            why_it_works: [`Mechanism ${xss} [R1]`],
-            proof: [
-              {
-                subject: `evil.example ${xss}`,
-                host: "evil.example",
-                outcome: "mixed",
-                metric: xss,
-                takeaway: xss,
-              },
-            ],
-            sources: [
-              {
-                ref: "R1",
-                title: `Untrusted Source ${xss}`,
-                author: xss,
-                url: "javascript:alert(5)",
-                publisher: xss,
-                evidence_level: "L4",
-                origin: "author_claim",
-                published_at: null,
-                date_note: xss,
-                verified_at: "2026-12-01",
-                excerpt: `Excerpt ${xss}`,
-                note: xss,
-              },
-              {
-                ref: "R2",
-                title: "Safe Source",
-                author: "Author",
-                url: "https://trusted.example/article",
-                publisher: "Trusted",
-                evidence_level: "L2",
-                origin: "controlled_test",
-                published_at: "2026-11-01",
-                verified_at: "2026-12-01",
-              },
-            ],
-            superseded: {
-              at: "2026-12-01",
-              by: "pb_next",
-              reason: xss,
-            },
-            related: [{ id: "pb_next", why: xss }],
-          }),
-        },
-      }),
-    ),
-  );
-
+      ],
+    },
+    sources: [
+      {
+        ref: "R1",
+        title: `Untrusted Source ${xss}`,
+        author: xss,
+        url: "javascript:alert(5)",
+        publisher: xss,
+        evidence_level: "L4",
+        origin: "author_claim",
+        published_at: null,
+        date_note: xss,
+        verified_at: "2026-12-01",
+        excerpt: `Excerpt ${xss}`,
+        note: xss,
+      },
+      {
+        ref: "R2",
+        title: "Safe Source",
+        author: "Author",
+        url: "https://trusted.example/article",
+        publisher: "Trusted",
+        evidence_level: "L2",
+        origin: "controlled_test",
+        published_at: "2026-11-01",
+        verified_at: "2026-12-01",
+      },
+    ],
+    superseded: { at: "2026-12-01", by: "pb_next", reason: xss },
+    related: [{ id: "pb_next", why: xss }],
+  });
+  const html = renderPlaybook({
+    playbook: {
+      id: "pb_xss",
+      slug: "pb-xss",
+      title: `Safe Title ${xss}`,
+      summary: `Summary ${xss}`,
+      source: "local",
+      knowledgeStatus: "superseded",
+    },
+    backHref: "javascript:alert(1)",
+    relatedHref: () => "javascript:alert(9)",
+    relatedPlaybook: () => ({ title: xss, summary: xss }),
+    siteHref: () => "data:text/html,<script>alert(10)</script>",
+    detail: {
+      content,
+      examples: [{ period: "2026-12", host: "unsafe-link.example", href: "javascript:alert(2)", role: "benchmark", summary: xss }],
+    },
+  });
   assert.equal(html.includes("<script"), false);
-  assert.equal(html.includes("<img"), false);
+  assert.equal(html.includes("<img src=x"), false);
   assert.equal(/<[^>]*\bonerror\s*=/i.test(html), false);
-  assert.equal(html.includes('href="javascript:'), false);
-  assert.equal(html.includes('href="data:'), false);
-  assert.equal(html.includes('href="vbscript:'), false);
+  assert.equal(/href="(?:javascript|data|vbscript):/.test(html), false);
+  assert.equal(html.includes("qw-pb-back-link"), false, "unsafe backHref must be omitted");
   assert.match(html, /href="https:\/\/trusted\.example\/article"/);
 
-  // Confirm .qw-ui CSS isolation and zero em-dashes across playbook messages
   const wsCss = getWorkspaceCss();
   assert.equal(/:root\b/.test(wsCss), false);
   assert.equal(/\.(?:mt|rq)-[a-z0-9_-]+/i.test(wsCss), false);
@@ -1631,328 +1601,131 @@ test("PlaybookCardView editorial v2 layout enforces XSS safety, .qw-ui CSS isola
   }
 });
 
-test("PlaybookCardView enforces > 10 source threshold for inline citations, handles grouped [R1, R2, R3], partial malformed YAML fields, and pre-sanitizes unsafe hrefs", () => {
-  const buildNumberedSources = (count) =>
+test("PlaybookCardView numbers citations only above 10 sources and closes the gaps it leaves when hiding them", () => {
+  const numberedSources = (count) =>
     Array.from({ length: count }, (_, idx) => ({
       ...buildStructuredPlaybookContent().sources[0],
       ref: `R${idx + 1}`,
       title: `Independent Study ${idx + 1}`,
       url: `https://safe-source.example/study-${idx + 1}`,
     }));
+  const playbook = { ...PLAYBOOK_SUMMARY, source: "local" };
 
-  // Exact threshold boundary: 10 sources still hides inline pills & footnote numbers and cleans whitespace around stripped refs
-  const tenSourceHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        backHref: "javascript:alert(1)",
-        playbook: {
-          id: "pb_ten_sources",
-          slug: "pb-ten-sources",
-          title: "Ten-Source Threshold Boundary",
-          summary: "Verifies <= 10 sources stays clean without inline citation numbers.",
-          source: "local",
-          primaryPhase: "acquisition",
-          categories: ["programmatic_seo"],
-        },
-        detail: {
-          content: buildStructuredPlaybookContent({
-            thesis: "[R1] Leading citation stripped cleanly [R2] [Unverified].",
-            why_it_works: [
-              "Three independent sources agree on route density [R1, R2, R3].",
-              "Mid-sentence refs [R4] [R5] leave one space and trailing refs leave none [R10]",
-              'Quoted "works well [R1]" and curly \u201cworks well [R2]\u201d with brace {ok [R3]} and ellipsis [R4]\u2026',
-              'Opening ([R1] details) and see [R2] "next quote" plus multi-space  [R3]  [Unverified] and [R4][R5] text',
-              "Claim [Unverified] [R1]. Tail [Unverified] [R2]",
-              "Talk [R1 02:08].",
-              'He called it "fast" [R1] and cheap, while Users\' [R2] retention rose and opening "[R3] note" stayed tight.',
-              'It scales [R1] \u2014 unless churn spikes [R2]\u2014really.',
-              '\u4e2d\u6587 [R1] \u540e\u7eed\u3001\u7559\u5b58 [R2]\u3002 [R3] \u65b0\u53e5\u3002\u300c\u8f6c\u5316 [R4]\u300d\u3002"\u6d4b\u8bd5 [R5]"\u3002\u4e2d\u6587 [R6] English.',
-            ],
-            sources: buildNumberedSources(10),
-          }),
-          examples: [
-            {
-              period: "2026-12",
-              host: "unsafe-link.example",
-              href: "javascript:alert(2)",
-              role: "benchmark",
-              summary: "Host link must be stripped when href is unsafe.",
-            },
-          ],
-        },
+  const ten = renderPlaybook({
+    playbook,
+    detail: {
+      content: buildStructuredPlaybookContent({
+        why_it_works: [
+          "[R1] Leading citation stripped cleanly [R2] [Unverified].",
+          "Three independent sources agree on route density [R1, R2, R3].",
+          "Mid-sentence refs [R4] [R5] leave one space and trailing refs leave none [R10]",
+          'Quoted "works well [R1]" and curly \u201cworks well [R2]\u201d with brace {ok [R3]} and ellipsis [R4]\u2026',
+          'Opening ([R1] details) and see [R2] "next quote" plus multi-space  [R3]  [Unverified] and [R4][R5] text',
+          "Claim [Unverified] [R1]. Tail [Unverified] [R2]",
+          "Talk [R1 02:08].",
+          'He called it "fast" [R1] and cheap, while Users\' [R2] retention rose and opening "[R3] note" stayed tight.',
+          "It scales [R1] \u2014 unless churn spikes [R2]\u2014really.",
+          '\u4e2d\u6587 [R1] \u540e\u7eed\u3001\u7559\u5b58 [R2]\u3002 [R3] \u65b0\u53e5\u3002\u300c\u8f6c\u5316 [R4]\u300d\u3002"\u6d4b\u8bd5 [R5]"\u3002\u4e2d\u6587 [R6] English.',
+          "Localized inference [\u63a8\u65ad] and unverified [\u672a\u6838\u5b9e].",
+          "Check lowercase [r1] stays plain text.",
+        ],
+        sources: numberedSources(10),
       }),
-    ),
-  );
-
-  assert.equal(tenSourceHtml.includes("qw-cite-pill"), false, "10 sources must still hide inline citation pills");
-  assert.equal(tenSourceHtml.includes("qw-cite-run"), false, "10 sources must still omit grouped citation runs");
-  assert.equal(tenSourceHtml.includes("qw-pb-fn-num"), false, "10 sources must omit numbered footnote badges");
-  assert.equal(/\[R\d+/.test(tenSourceHtml), false, "10 sources must strip all [R#] tokens cleanly");
-  assert.match(tenSourceHtml, /Leading citation stripped cleanly <span class="qw-pb-unverified-mark"/);
-  assert.match(tenSourceHtml, /Three independent sources agree on route density\./);
-  assert.match(tenSourceHtml, /Mid-sentence refs leave one space and trailing refs leave none<\/p>/);
-  assert.match(
-    tenSourceHtml,
+    },
+  });
+  assert.equal(/qw-cite-pill|qw-cite-run|qw-src-n/.test(ten), false, "10 sources still hide citation numbers");
+  assert.equal(/\[R\d+/.test(ten), false, "10 sources must strip all [R#] tokens cleanly");
+  for (const expected of [
+    /Leading citation stripped cleanly <span class="qw-pb-unverified-mark"/,
+    /Three independent sources agree on route density\./,
+    /Mid-sentence refs leave one space and trailing refs leave none<\/p>/,
     /Quoted &quot;works well&quot; and curly \u201cworks well\u201d with brace \{ok\} and ellipsis\u2026/,
-  );
-  assert.match(
-    tenSourceHtml,
     /Opening \(details\) and see &quot;next quote&quot; plus multi-space <span class="qw-pb-unverified-mark"[^>]*>Unverified<\/span> and text/,
-  );
-  assert.match(
-    tenSourceHtml,
     /Claim <span class="qw-pb-unverified-mark"[^>]*>Unverified<\/span>\. Tail <span class="qw-pb-unverified-mark"[^>]*>Unverified<\/span><\/p>/,
-  );
-  assert.match(tenSourceHtml, /Talk\.<\/p>/);
-  assert.match(
-    tenSourceHtml,
+    /Talk\.<\/p>/,
     /He called it &quot;fast&quot; and cheap, while Users&#x27; retention rose and opening &quot;note&quot; stayed tight\.<\/p>/,
-  );
-  assert.match(tenSourceHtml, /It scales \u2014 unless churn spikes\u2014really\.<\/p>/);
-  assert.match(
-    tenSourceHtml,
+    /It scales \u2014 unless churn spikes\u2014really\.<\/p>/,
     /\u4e2d\u6587\u540e\u7eed\u3001\u7559\u5b58\u3002\u65b0\u53e5\u3002\u300c\u8f6c\u5316\u300d\u3002&quot;\u6d4b\u8bd5&quot;\u3002\u4e2d\u6587 English\.<\/p>/,
-  );
-  assert.match(tenSourceHtml, /class="qw-pb-footnotes qw-pb-footnotes--plain"[^>]*data-numbered="false"/);
-  assert.equal(tenSourceHtml.includes("qw-pb-back-link"), false, "unsafe backHref must be omitted");
-  assert.equal(
-    tenSourceHtml.includes('href="javascript:'),
-    false,
-    "unsafe example href must never be emitted",
-  );
+    /Localized inference and unverified <span class="qw-pb-unverified-mark"/,
+    /Check lowercase \[r1\] stays plain text/,
+  ]) {
+    assert.match(ten, expected);
+  }
 
-  // Above threshold (> 10 sources, i.e. 11+): inline citation pills, grouped runs, compare.why pills, and numbered footnotes turn on
-  const groupedHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        backHref: "javascript:alert(1)",
-        playbook: {
-          id: "pb_grouped_cites",
-          slug: "pb-grouped-cites",
-          title: "Multi-Source Citation Check",
-          summary: "Verifies grouped citation rendering above 10 sources.",
-          source: "local",
-          primaryPhase: "acquisition",
-          categories: ["programmatic_seo"],
-        },
-        detail: {
-          content: buildStructuredPlaybookContent({
-            why_it_works: [
-              "Three independent sources agree on route density [R1, R2, R3].",
-              "Eleventh source extends the cohort [R11] and video timestamp [R1 02:08].",
-            ],
-            how_to: {
-              ...buildStructuredPlaybookContent().how_to,
-              examples: [
-                {
-                  kind: "compare",
-                  label: "Headline",
-                  bad: "Old",
-                  good: "New",
-                  why: "Backed by long-running evidence [R1].",
-                },
-              ],
-            },
-            sources: buildNumberedSources(11),
-          }),
-          examples: [],
-        },
+  const eleven = renderPlaybook({
+    playbook,
+    detail: {
+      content: buildStructuredPlaybookContent({
+        why_it_works: [
+          "Three independent sources agree on route density [R1, R2, R3].",
+          "Eleventh source extends the cohort [R11] and video timestamp [R1 02:08].",
+        ],
+        sources: numberedSources(11),
       }),
-    ),
-  );
+    },
+  });
+  for (const no of [1, 2, 3, 11]) {
+    assert.match(
+      eleven,
+      new RegExp(`class="qw-cite-pill"[^>]*data-cite-no="${no}"[^>]*data-citation-ref="R${no}"[^>]*>${no}</span>`),
+    );
+  }
+  assert.match(eleven, /class="qw-cite-run"/);
+  assert.match(eleven, /class="qw-pb-marked-list qw-pb-sources" data-numbered="true"/);
+  assert.match(eleven, /class="qw-src-n">11<\/span>/);
+});
 
-  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="1"[^>]*data-citation-ref="R1"[^>]*>1<\/span>/);
-  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="2"[^>]*data-citation-ref="R2"[^>]*>2<\/span>/);
-  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="3"[^>]*data-citation-ref="R3"[^>]*>3<\/span>/);
-  assert.match(groupedHtml, /class="qw-cite-pill"[^>]*data-cite-no="11"[^>]*data-citation-ref="R11"[^>]*>11<\/span>/);
-  assert.match(groupedHtml, /class="qw-cite-run"/);
-  assert.match(groupedHtml, /qw-pb-compare-why[\s\S]*class="qw-cite-pill"[^>]*data-citation-ref="R1"/);
-  assert.match(groupedHtml, /<ol class="qw-pb-footnotes"[^>]*data-numbered="true"/);
-  assert.match(groupedHtml, /class="qw-pb-fn-num qw-src-n">11<\/span>/);
-
-  // Partial / hand-edited YAML content missing nested objects/arrays must never throw TypeError
-  const partialHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        playbook: {
-          id: "pb_partial",
-          slug: "pb-partial",
-          title: "Hand-Edited Partial Playbook",
-          summary: "Loaded from audit drawer before validation fixes.",
-          source: "local",
+test("PlaybookCardView renders hand-edited content with missing or malformed parts", () => {
+  const html = renderPlaybook({
+    playbook: {
+      id: "pb_partial",
+      slug: "pb-partial",
+      title: "Hand-Edited Partial Playbook",
+      summary: "Loaded from audit drawer before validation fixes.",
+      source: "local",
+    },
+    detail: {
+      content: {
+        entry_kind: "tactic",
+        knowledge_status: "draft",
+        evidence_level: "L4",
+        tags: [],
+        at_a_glance: { best_for: 7, skip_if: null },
+        why_it_works: ["Partial note without full nested arrays.", { bad: 1 }],
+        proof: [{ subject: "partial.example", outcome: "mixed", takeaway: "Partial proof entry." }, "not-an-object"],
+        comparison_table: { columns: "bad", rows: 3 },
+        first_test: { experiment: undefined, pass_signal: undefined, kill_criteria: undefined },
+        how_to: {
+          prerequisites: undefined,
+          steps: [{ title: "Rough draft step", detail: undefined, examples: [{ kind: "compare", bad: 123 }, "x"] }],
+          checks: [{ what: "Rough check" }],
         },
-        detail: {
-          content: {
-            entry_kind: "tactic",
-            knowledge_status: "draft",
-            evidence_level: "L4",
-            tags: [],
-            thesis: "Partial draft thesis.",
-            why_it_works: ["Partial note without full nested arrays."],
-            proof: [{ subject: "partial.example", outcome: "mixed", takeaway: "Partial proof entry." }],
-            watch_outs: [{ title: "Partial warning", detail: undefined }],
-            first_test: {
-              experiment: undefined,
-              pass_signal: undefined,
-              kill_criteria: undefined,
-            },
-            how_to: {
-              prerequisites: undefined,
-              steps: [{ title: "Rough draft step", detail: undefined }],
-              checks: [{ what: "Rough check" }],
-            },
-            sources: [
-              {
-                title: "Incomplete YAML Source",
-                url: null,
-              },
-            ],
-            claim_verdict: {
-              statement: "Partial claim entry.",
-              verdict: "insufficient_evidence",
-            },
-            conflicts: undefined,
-            related: undefined,
-            history: [{ summary: "Manual edit without date or action." }],
+        sources: [
+          { title: "Source without a ref", url: null },
+          {
+            ref: "R1",
+            title: "Internal Run Log",
+            author: "Owner",
+            url: null,
+            locator: "Project Alpha Q4 log",
+            published_at: null,
           },
-        },
-      }),
-    ),
-  );
-
-  assert.match(partialHtml, /Hand-Edited Partial Playbook/);
-  assert.equal(partialHtml.includes("data-tag="), false, "unclassified draft with empty tags omits tag badge");
-  assert.match(partialHtml, /Incomplete YAML Source/);
-  assert.match(partialHtml, /partial\.example/);
-  assert.match(partialHtml, /Partial claim entry/);
-  assert.match(partialHtml, /Manual edit without date or action/);
-
-  // 3. Edge-case guards: tailored-only first test hides toggle, private draft with onOpenRevisions omits empty Sources,
-  //    offline source shows locator/date_note, compare.why hides [R1] cleanly for <= 10 sources, and lowercase [r1] stays plain text.
-  const edgeHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        onOpenRevisions: () => {},
-        tailoredFirstTest: {
-          projectName: "   ",
-          experiment: "Run a tailored 7-day smoke test [Inference].",
-        },
-        playbook: {
-          id: "pb_edge",
-          slug: "pb-edge",
-          title: "Edge Guard Check",
-          summary: "Summary",
-          source: "local",
-        },
-        detail: {
-          content: {
-            entry_kind: "tactic",
-            knowledge_status: "draft",
-            evidence_level: "L3",
-            tags: ["content_marketing"],
-            thesis: "Check lowercase [r1] stays plain text.",
-            why_it_works: ["Internal run note [R1]."],
-            watch_outs: [],
-            first_test: { experiment: "", pass_signal: "", kill_criteria: "" },
-            how_to: {
-              steps: [],
-              examples: [
-                {
-                  kind: "compare",
-                  label: "Headline",
-                  bad: "Old",
-                  good: "New",
-                  why: "Backed by internal test [R1].",
-                },
-              ],
-            },
-            sources: [
-              {
-                ref: "R1",
-                title: "Internal Run Log",
-                author: "Owner",
-                publisher: "Internal",
-                url: null,
-                locator: "Project Alpha Q4 log",
-                evidence_level: "L3",
-                origin: "first_party_internal",
-                published_at: null,
-                date_note: "Dec 2026 sprint",
-                verified_at: "2026-12-10",
-              },
-            ],
-            conflicts: [],
-            related: [],
-            history: [{ at: "2026-12-10", action: "NEW", summary: "Draft capture." }],
-          },
-        },
-      }),
-    ),
-  );
-  assert.equal(edgeHtml.includes('data-first-test-tab="generic"'), false, "hide toggle when generic first_test is empty");
-  assert.match(edgeHtml, /data-first-test-mode="tailored"[\s\S]*Run a tailored 7-day smoke test/);
-  assert.match(edgeHtml, /Project Alpha Q4 log/);
-  assert.match(edgeHtml, /Dec 2026 sprint/);
-  assert.match(edgeHtml, /qw-pb-compare-why">Backed by internal test\.<\/p>/);
-  assert.equal(edgeHtml.includes("qw-cite-pill"), false);
-  assert.match(edgeHtml, /Check lowercase \[r1\] stays plain text/);
-  assert.equal(edgeHtml.includes("Show [Inference] markers in text"), false);
-  assert.equal(edgeHtml.includes("[Inference]"), false);
-
-  const draftNoSourcesHtml = renderToString(
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        onOpenRevisions: () => {},
-        playbook: {
-          id: "pb_draft_empty_src",
-          slug: "pb-draft-empty-src",
-          title: "Quick Inbox Draft",
-          summary: "Draft note without sources.",
-          source: "local",
-        },
-        detail: {
-          content: {
-            entry_kind: "tactic",
-            knowledge_status: "draft",
-            evidence_level: "L5",
-            tags: [],
-            thesis: "Quick capture note.",
-            why_it_works: ["Quick capture note."],
-            watch_outs: [],
-            first_test: { experiment: "", pass_signal: "", kill_criteria: "" },
-            how_to: { steps: [] },
-            sources: [],
-            conflicts: [],
-            related: [],
-            history: [{ at: "2026-12-10", action: "NEW", summary: "Quick capture." }],
-          },
-        },
-      }),
-    ),
-  );
-  assert.equal(
-    draftNoSourcesHtml.includes('data-section-kind="sources"'),
-    false,
-    "omit empty Sources section when onOpenRevisions handles history",
-  );
-  assert.equal(draftNoSourcesHtml.includes('href="#pb-sec-sources"'), false);
-  assert.equal(draftNoSourcesHtml.includes('class="qw-margin"'), false);
-  assert.equal(draftNoSourcesHtml.includes('class="qw-pb-rail"'), false);
+        ],
+        conflicts: undefined,
+        related: undefined,
+        history: [{ summary: "Manual edit without date or action." }],
+      },
+    },
+  });
+  assert.match(html, /Hand-Edited Partial Playbook/);
+  assert.match(html, /Partial note without full nested arrays/);
+  assert.match(html, /partial\.example/);
+  assert.match(html, /Rough draft step/);
+  assert.equal(html.includes('data-section-kind="first-test"'), false);
+  assert.equal(html.includes('data-section-kind="comparison-table"'), false);
+  // An offline source says where to find it.
+  assert.match(html, /Internal Run Log[\s\S]*Owner<\/span><span>Project Alpha Q4 log/);
+  assert.equal(html.includes("[object Object]"), false);
 });
 
 test("shared citationLayout pure helpers compute phrase lead trim, row fit, excerpt clipping, and margin piles", () => {

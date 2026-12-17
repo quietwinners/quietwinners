@@ -6,11 +6,20 @@ Save, evolve, fork, or archive a private playbook
 
 ## Description
 
-Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data.
+Create, evolve with partial patches, fork from an official playbook, roll back, or soft-archive a structured private Quiet Winners growth playbook in hosted storage or the local playbooks directory. Spends no credits and never hard-deletes data. Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs.
 
-Always ask the user to confirm the exact action and content before calling this tool, and never call it from scheduled or automated runs. Create, evolve, and fork writes run deterministic tiered validation gates (secret detection, dangling [R#] citation checks, open-set tag slugs, structured execution conditions, active completeness, and duplicate source or title checks, with relaxed inbox defaults for private drafts and first-party notes) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with actionable fix paths; archive and rollback preserve existing snapshots without rewriting content.
+Pick the type first. Use `tactic` when the reader carries something out, and `claim_check` when they only stop believing or measuring something; a `claim_check` has no conditions, steps, or test.
 
-Use `action` `create` with `title` and structured `content` (either quick `draft` or complete `active`, up to 32 KB); `action` `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `change_reason`, and partial `patch` to merge updates without losing prior history; `action` `fork` with `source_playbook_id` to copy an official playbook into your private library with back-link; `action` `rollback` with `rollback_to_version`; or `action` `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.
+Write in the user's language for a busy reader who never saw the source or this chat:
+- State each fact once, in the field described for it, within the length given there (two Chinese, Japanese, or Korean characters count as one word).
+- State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.
+- Say what to do instead of opening sentences with "don't", and use the terms people in the trade use.
+- Leave out to-do items and remarks about your own process. Tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.
+- After a number or key fact put its source as [R1]; after your own deduction put [Inference]. Pages hide both tags. Keep them out of `title`, `summary`, and `examples`.
+
+Writes run deterministic checks (secrets, dangling [R#] citations, tag slugs, conditions, completeness for `active`, fields that do not belong to the type, and duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists text that runs too long; fix it by cutting, not by moving it elsewhere.
+
+Use `action` `create` with `title`, `summary`, and `content` (a quick `draft` or a complete `active`); `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id`; `rollback` with `rollback_to_version`; or `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are strictly routed by prefix.
 
 ## Parameters
 
@@ -36,7 +45,7 @@ Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback
 
 ### title
 
-Display title for the private playbook (up to 160 characters). Required for `create`; optional override for `fork` or `evolve`.
+Display title (about 12 words, up to 160 characters): the action and what it brings or, for a `claim_check`, what is actually true. Required for `create`; optional override for `fork` or `evolve`.
 
 ### custom_tags
 
@@ -44,7 +53,7 @@ Optional list of up to 20 personal custom tag labels used only to organize and f
 
 ### summary
 
-Concise summary of the private playbook (up to 400 characters) returned in metadata listings and `search_playbooks` (`include_private` true).
+What the reader does and what it brings, in 1 to 2 plain sentences without citation tags (about 45 words, up to 400 characters). On a `claim_check`, say what to look at or change instead. It opens the page and is the line shown in lists and `search_playbooks` (`include_private` true).
 
 ### applies_to
 
@@ -60,15 +69,15 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### content
 
-Structured editorial playbook body (up to 32 KB serialized JSON) with catalog tags, execution conditions, thesis, at-a-glance fit, why it works, optional flow and comparison table, proof, watch-outs, optional first test, execution guide, and cited sources. Required for `create`; optional customization override for `fork`.
+Structured playbook body (up to 32 KB serialized JSON). Both types use `tags`, `at_a_glance`, `proof`, and `sources`; a `tactic` adds `conditions`, `why_it_works`, `how_to`, and an optional `first_test`; a `claim_check` adds `claim_verdict`. Required for `create`; optional customization override for `fork`.
 
 ### content.entry_kind
 
-Required entry type: `tactic` (default for atomic, product-agnostic levers) or `claim_check` (strictly for reusable market- or platform-wide myths, never single-product audits).
+Required entry type: `tactic` (one atomic, product-agnostic lever to carry out) or `claim_check` (a belief held across a market or platform that needs correcting, never a single-product audit). Never invent steps for a `claim_check`; save a real procedure as its own `tactic` and link the two in `related`. When two candidates would give the reader the same advice, such as one belief told from two sides, save one entry.
 
 ### content.knowledge_status
 
-Maturity status: `draft` (quick capture, relaxed deep fields), `active` (full validation), `contested` (requires `conflicts`), or `superseded` (requires `superseded` reason).
+Maturity status: `draft` (quick capture, relaxed fields), `active` (full validation), `contested` (sources disagree about the tactic as you wrote it; requires `conflicts`), or `superseded` (requires `superseded` reason).
 
 ### content.evidence_level
 
@@ -76,11 +85,11 @@ Strength of the core conclusion: `L1` (official policy or spec), `L2` (controlle
 
 ### content.tags
 
-Ordered list of 1 to 3 catalog tag slugs (first is primary; 0 to 3 allowed on private drafts). Call `search_playbooks` with `mode` `catalog` first to pick live official tags rather than guessing slugs.
+Ordered list of 1 to 3 catalog tag slugs (first is primary; 0 to 3 allowed on private drafts). Use a parent tag only when none of its children fits, and never pair the two. Call `search_playbooks` with `mode` `catalog` first to pick live official tags rather than guessing slugs.
 
 ### content.conditions
 
-What running this tactic takes, as four fields: `budget`, `cadence`, `team_size`, and `time_to_results`. Pick one option for every field: follow the source when it says, otherwise judge by common practice for a small team that uses AI coding and writing tools. Set a field to null only when it cannot be judged at all.
+What running this tactic takes, as four fields: `budget`, `cadence`, `team_size`, and `time_to_results`. Pick one option for every field: follow the source when it says, otherwise judge by common practice for a small team that uses AI coding and writing tools. Set a field to null only when it cannot be judged at all. Not allowed on a `claim_check`.
 
 ### content.conditions.budget
 
@@ -98,37 +107,29 @@ People needed on your own side to run it, not counting outside creators or affil
 
 Time until meaningful results show: `short_term` (within 2 weeks), `mid_term` (2 weeks to 3 months), or `long_term` (more than 3 months).
 
-### content.thesis
-
-Candid 1 to 2 sentence editorial thesis explaining the real lever and who should skip it; required for `active` and `contested` playbooks.
-
 ### content.at_a_glance
 
-Scannable fit guidance (`best_for` and `skip_if`, plus optional `cost_note` and `time_note`) rendered near the top of the card; `best_for` and `skip_if` are required for active tactics.
+Who it is for, shown right under the summary. An active `tactic` needs `best_for` and `skip_if`; a `claim_check` uses only `best_for`.
 
 ### content.at_a_glance.best_for
 
-Short phrase naming the product or founder profile this tactic fits best.
+Short phrase naming the product or team it fits best (about 15 words). On a `claim_check`, who tends to make this mistake.
 
 ### content.at_a_glance.skip_if
 
-Short phrase naming the main condition where a founder should skip this tactic.
+Short phrase naming who should not use this tactic (about 18 words).
 
 ### content.at_a_glance.cost_note
 
-Optional concise free-text cost nuance supplementing `conditions.budget` (for example 20 USD/mo tool + 1 afternoon).
-
-### content.at_a_glance.time_note
-
-Optional concise free-text timing nuance supplementing `conditions.time_to_results` (for example 2 to 4 weeks for first indexed pages).
+Optional note on the work or money it takes (about 8 words, for example one afternoon, or 20 USD a month), shown beside the conditions.
 
 ### content.why_it_works
 
-1 to 2 concise editorial paragraphs explaining why the tactic works, with inline [R#] citations or [Inference] tags.
+One short paragraph (about 80 words) on why the tactic works, in terms the reader can apply to their own product. Start from the cause instead of repeating the benefit in `summary`. Results of a named site go in `proof`. Not allowed on a `claim_check`.
 
 ### content.flow
 
-Optional 2 to 6 step process or funnel flow diagram (3 to 5 steps recommended) rendered only when the tactic has a clear multi-stage sequence.
+Optional 2 to 6 step funnel or loop, only when the tactic has real stages and the diagram says more than `why_it_works` does.
 
 ### content.flow[].label
 
@@ -136,11 +137,11 @@ Short step name for this flow node (up to 80 characters).
 
 ### content.flow[].sub
 
-Optional brief descriptor or metric under the flow node label (up to 120 characters).
+Optional few words under the step name (up to 120 characters).
 
 ### content.proof
 
-Optional real-world site or empirical evidence entries surfaced directly beneath `why_it_works`. Leave empty when the source is community advice with no verified sites.
+What happened on real sites or in studies, good or bad: sites that used this `tactic`, or the evidence of a `claim_check` (at least 1 there unless `comparison_table` holds the evidence). Report what the site actually did, even where your steps differ. Keep the 4 rows that matter most, results before `reference` rows. Leave it empty when the sources name none, without saying so anywhere.
 
 ### content.proof[].subject
 
@@ -148,15 +149,15 @@ Site hostname, product name, or study label observed.
 
 ### content.proof[].outcome
 
-Result polarity: `positive`, `mixed`, or `cautionary`.
+`positive`, `mixed`, or `cautionary` for a reported result, or `reference` for a live example, rule, or page worth opening that reports no result. On a `claim_check`, `cautionary` speaks against the belief and `positive` for it.
 
 ### content.proof[].metric
 
-Optional compact metric callout (for example +38% activation or 120k/mo organic).
+Optional result of this tactic (about 14 words, for example +38% activation). Never put a site's overall traffic here.
 
 ### content.proof[].takeaway
 
-One-sentence factual takeaway explaining what happened and why it matters.
+What was done and what else happened in the same period, in 1 to 2 factual sentences (about 55 words). Do not repeat the number in `metric`.
 
 ### content.proof[].host
 
@@ -168,11 +169,11 @@ Optional YYYY-MM-DD date when this observation was verified.
 
 ### content.proof[].data_sources
 
-Optional Quiet Winners data sources used for verification (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).
+Optional Quiet Winners data sources that back the figure in this row (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).
 
 ### content.comparison_table
 
-Optional 2 to 6 row by 2 to 4 column structured comparison table rendered when real benchmarks, pricing tiers, or channel tradeoffs exist.
+Optional 2 to 6 row by 2 to 4 column table, only for real benchmarks, pricing tiers, or trade-offs found in the sources. Numbers shown here are not repeated in `proof`.
 
 ### content.comparison_table.caption
 
@@ -190,93 +191,77 @@ Optional concise heading above the comparison table.
 
 Ordered cell values matching `columns` one-to-one.
 
-### content.comparison_table.rows[].bar
-
-Optional 0 to 100 numeric emphasis ratio rendered as a subtle inline comparison bar on the row.
-
-### content.watch_outs
-
-Honest caveats, hidden prerequisites, source bias, and real-world risks read before execution; at least 1 required for active tactics.
-
-### content.watch_outs[].title
-
-Short scannable lead-in naming the caveat or failure mode.
-
-### content.watch_outs[].detail
-
-Concise explanation of the caveat, bias, or real-world risk, with inline [R#] or [Inference] attribution.
-
 ### content.first_test
 
-Optional smallest practical validation test holding crisp single strings for `experiment`, optional `pass_signal`, and `kill_criteria`. Recommended for growth experiments; omit for compliance, legal, or architecture rules.
+Optional small trial to run before scaling up: `experiment`, optional `pass_signal`, and `kill_criteria`. Leave it out for compliance, architecture, or one-time setup where a trial makes no sense. Not allowed on a `claim_check`.
 
 ### content.first_test.experiment
 
-Smallest concrete test runnable in days or weeks to validate the lever.
+Smallest concrete test runnable in days or weeks (about 40 words).
 
 ### content.first_test.pass_signal
 
-Observable metric threshold justifying scaling up the tactic.
+Observable threshold that justifies scaling up (about 22 words). Tag a threshold you set yourself with [Inference]; pages hide the tag.
 
 ### content.first_test.kill_criteria
 
-Explicit stop-loss condition (time cap, spend cap, or metric floor) to drop the tactic early.
+Time, spend, or metric line at which to stop (about 22 words). Tag a threshold you set yourself with [Inference]; pages hide the tag.
 
 ### content.how_to
 
-Execution block holding optional `prerequisites`, ordered `steps`, optional concrete tear-out `examples`, and optional collapsible `checks`.
+What to do: optional `prerequisites`, ordered `steps`, and optional `checks`. Not allowed on a `claim_check`.
 
 ### content.how_to.prerequisites
 
-Optional single-line summary of assets, tools, or permissions needed before step 1.
+Optional line naming the tools, accounts, or permissions needed before step 1 (about 20 words). Do not repeat the audience from `best_for`.
 
 ### content.how_to.steps
 
-Ordered execution steps specific enough for a builder or coding agent to run.
+3 to 6 ordered steps a builder or coding agent can carry out. Merge a step that only measures results into `first_test`, or into the last step when there is no `first_test`.
 
 ### content.how_to.steps[].title
 
-Short imperative title for this execution step.
+Short imperative title (about 12 words).
 
 ### content.how_to.steps[].detail
 
-Concrete instruction for this step, with inline [R#] or [Inference] attribution and HTML or code tokens wrapped in backticks.
+The action itself in 1 to 3 sentences (about 55 words), with HTML or code in backticks. What a named site did goes in `proof`, and wording or code to copy goes in `examples`.
 
-### content.how_to.examples
+### content.how_to.steps[].caution
 
-Optional tear-out examples (`compare` bad-vs-good contrasts or copyable `snippet` templates) that make execution concrete.
+Optional trap that breaks this step and how to avoid it (about 40 words). Use it for a real failure, not for a general disclaimer.
 
-### content.how_to.examples[].kind
+### content.how_to.steps[].examples
+
+Optional material for this step: a `snippet` to copy, or a `compare` that sets a common mistake beside the better version.
+
+### content.how_to.steps[].examples[].kind
 
 Example format: `compare` (requires `bad` and `good`) or `snippet` (requires `text`).
 
-### content.how_to.examples[].label
+### content.how_to.steps[].examples[].label
 
-Short heading describing what the example shows.
+Short heading naming what the example is.
 
-### content.how_to.examples[].bad
+### content.how_to.steps[].examples[].bad
 
-Weak or common-mistake version to contrast against (for `compare` examples).
+Common-mistake version to contrast against (for `compare` examples).
 
-### content.how_to.examples[].good
+### content.how_to.steps[].examples[].good
 
-Strong version showing the tactic done well (for `compare` examples).
+Better version of the same thing (for `compare` examples).
 
-### content.how_to.examples[].why
+### content.how_to.steps[].examples[].text
 
-Optional one-line note explaining why the strong version outperforms the weak one (for `compare` examples).
+Template, prompt, script, or wording to copy (for `snippet` examples).
 
-### content.how_to.examples[].text
+### content.how_to.steps[].examples[].style
 
-Copyable template, prompt, script, or copy snippet (for `snippet` examples).
-
-### content.how_to.examples[].style
-
-Optional rendering style for `snippet` examples: `prose` or `code`.
+Optional rendering style for `snippet` examples: `code` for code, commands, and routes, or `prose` for wording and lists. Line breaks are kept in both.
 
 ### content.how_to.checks
 
-Optional compact pre-launch verification checks (collapsed by default on page, exported cleanly to coding agents).
+Optional checks a coding assistant can run after the steps. Not shown on the page.
 
 ### content.how_to.checks[].what
 
@@ -288,7 +273,7 @@ Concrete command, observation, or pass criterion confirming the check passed.
 
 ### content.sources
 
-Grounded source records (`ref`, `title`, `author`, `publisher`, `url` or null with `locator`, `evidence_level`, `origin`, `published_at` with `date_note` when null or month-only, `verified_at`, optional `excerpt`, optional `note`). Every [R#] cited must exist; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.
+Grounded source records. The page lists each `title`, `author`, and date, so copy the real title (or the first line of a post that has none). Every [R#] cited must exist here and every source must be cited at least once; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.
 
 ### content.sources[].ref
 
@@ -340,7 +325,7 @@ Optional verbatim excerpt (up to 400 characters) preserved in the source's exact
 
 ### content.sources[].note
 
-Optional short caveat or bias note specific to this source.
+Optional doubts about this source: commercial interest, missing baseline, other channels running in the same period, conflicting accounts, or changes since publication. Kept for later edits and never shown on the page.
 
 ### content.my_runs
 
@@ -364,23 +349,27 @@ Concise factual note of what was tried and what happened.
 
 ### content.claim_verdict
 
-Verdict record required for active `claim_check` playbooks holding `statement`, `verdict`, and `reasoning`.
+Required for an active `claim_check` and not allowed on a `tactic`: the belief, the verdict, what is true, and where the belief still applies.
 
 ### content.claim_verdict.statement
 
-Specific reusable market or platform claim being evaluated.
+The belief in the words people use, in one sentence (about 22 words).
 
 ### content.claim_verdict.verdict
 
-Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.
+Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`. The page shows `statement` beside `reasoning` instead of this word.
 
 ### content.claim_verdict.reasoning
 
-Concise explanation of why the evidence supports or contradicts the claim, with inline [R#] citations.
+What is actually true and why the belief fails, in one plain sentence shown beside the belief (about 28 words). Say more than the title does; the numbers behind it go in `proof`.
+
+### content.claim_verdict.exceptions
+
+Optional: where the belief or the metric is still useful (about 40 words).
 
 ### content.conflicts
 
-Required when `knowledge_status` is `contested`; list of entries juxtaposing `side_a`, `side_b`, and `open_question`.
+Required when `knowledge_status` is `contested`; entries juxtaposing `side_a`, `side_b`, and `open_question`. If you rewrote the tactic to avoid the disputed part, leave this out and use `active`.
 
 ### content.conflicts[].side_a
 
@@ -412,7 +401,7 @@ Concise explanation of why the tactic was retired or replaced.
 
 ### content.related
 
-Optional links to related official or private playbooks (`id` and `why`).
+Optional links to related official or private playbooks (`id` and `why`), shown as cards on the page. For entries saved in one batch, save them first, then link them with `patch.append_related` and the returned ids.
 
 ### content.related[].id
 
@@ -440,7 +429,7 @@ Brief summary of what changed in this revision.
 
 ### content.notes
 
-Optional brief free-form notes for quick `draft` captures or supplementary context.
+The user's own raw idea on a quick `draft`, shown on the page until `why_it_works` or `claim_verdict` is written. Never put to-do items, missing-data notes, or remarks about your process here.
 
 ### evolution_action
 
@@ -452,7 +441,7 @@ Concise explanation (3 to 500 characters) of why the playbook is evolving; appen
 
 ### patch
 
-Partial structured patch applied deterministically when `action` is `evolve`, either appending (for example `append_steps` or `append_why_it_works`) or replacing individual blocks in place (for example `set_steps` or `set_why_it_works`) without overwriting `sources` or `history` (never pass both a replacement key and an append key for the same field).
+Partial structured patch applied deterministically when `action` is `evolve`, either appending (for example `append_steps` or `append_proof`) or replacing individual blocks in place (for example `set_steps` or `set_why_it_works`) without overwriting `sources` or `history` (never pass both a replacement key and an append key for the same field). The writing rules of `content` apply to every patched field.
 
 ### patch.knowledge_status
 
@@ -486,33 +475,25 @@ Replacement team size condition (`solo`, `small_team`, `large_team`, or null).
 
 Replacement time-to-results horizon (`short_term`, `mid_term`, `long_term`, or null).
 
-### patch.set_thesis
-
-Optional replacement editorial thesis string, or null to clear it.
-
 ### patch.set_at_a_glance
 
-Optional replacement `at_a_glance` object (`best_for`, `skip_if`, optional `cost_note`, optional `time_note`), or null to clear it.
+Optional replacement `at_a_glance` object (`best_for`, `skip_if`, optional `cost_note`), or null to clear it.
 
 ### patch.set_at_a_glance.best_for
 
-Replacement short phrase naming who fits best.
+Replacement short phrase naming who it fits best.
 
 ### patch.set_at_a_glance.skip_if
 
-Replacement short phrase naming who should skip.
+Replacement short phrase naming who should not use it; omit it on a `claim_check`.
 
 ### patch.set_at_a_glance.cost_note
 
-Optional replacement free-text cost nuance, or null to clear it.
-
-### patch.set_at_a_glance.time_note
-
-Optional replacement free-text timing nuance, or null to clear it.
+Optional replacement few words on the work or money it takes, or null to clear it.
 
 ### patch.append_why_it_works
 
-Additional editorial paragraphs to append to `why_it_works`.
+Additional paragraph to append to `why_it_works`; prefer `set_why_it_works` so the section stays one short paragraph.
 
 ### patch.set_why_it_works
 
@@ -540,15 +521,15 @@ Site hostname, product name, or study label observed.
 
 ### patch.append_proof[].outcome
 
-Result polarity: `positive`, `mixed`, or `cautionary`.
+`positive`, `mixed`, `cautionary`, or `reference` (a live example that reports no result).
 
 ### patch.append_proof[].metric
 
-Optional compact metric callout.
+Optional result of this tactic in a few words, never overall site traffic.
 
 ### patch.append_proof[].takeaway
 
-One-sentence factual takeaway explaining what happened.
+What was done and what followed, in 1 to 2 factual sentences.
 
 ### patch.append_proof[].host
 
@@ -572,15 +553,15 @@ Site hostname, product name, or study label observed.
 
 ### patch.set_proof[].outcome
 
-Result polarity: `positive`, `mixed`, or `cautionary`.
+`positive`, `mixed`, `cautionary`, or `reference` (a live example that reports no result).
 
 ### patch.set_proof[].metric
 
-Optional compact metric callout.
+Optional result of this tactic in a few words, never overall site traffic.
 
 ### patch.set_proof[].takeaway
 
-One-sentence factual takeaway explaining what happened.
+What was done and what followed, in 1 to 2 factual sentences.
 
 ### patch.set_proof[].host
 
@@ -614,34 +595,6 @@ Optional concise heading above the comparison table.
 
 Ordered cell values matching `columns`.
 
-### patch.set_comparison_table.rows[].bar
-
-Optional 0 to 100 numeric emphasis ratio for an inline comparison bar.
-
-### patch.append_watch_outs
-
-Additional watch-out items (`title` and `detail`) to append.
-
-### patch.append_watch_outs[].title
-
-Short scannable lead-in naming the caveat or failure mode.
-
-### patch.append_watch_outs[].detail
-
-Concise explanation of the caveat, bias, or real-world risk.
-
-### patch.set_watch_outs
-
-Replacement list of watch-out items (cannot combine with `append_watch_outs`).
-
-### patch.set_watch_outs[].title
-
-Short scannable lead-in naming the caveat or failure mode.
-
-### patch.set_watch_outs[].detail
-
-Concise explanation of the caveat, bias, or real-world risk.
-
 ### patch.set_first_test
 
 Partial or full replacement fields for `first_test` (`experiment`, `pass_signal`, `kill_criteria`), or null to remove `first_test`.
@@ -664,15 +617,47 @@ Optional replacement one-line `prerequisites` string for `how_to`, or null to cl
 
 ### patch.append_steps
 
-Additional execution steps (`title` and `detail`) to append to `content.how_to.steps`.
+Additional execution steps to append to `content.how_to.steps`.
 
 ### patch.append_steps[].title
 
-Short imperative title for the appended execution step.
+Short imperative title for the appended step.
 
 ### patch.append_steps[].detail
 
-Concrete instruction for the appended step, with inline [R#] or [Inference] attribution.
+The action itself in 1 to 3 sentences.
+
+### patch.append_steps[].caution
+
+Optional trap that breaks this step and how to avoid it.
+
+### patch.append_steps[].examples
+
+Optional material for this step: a `snippet` to copy or a `compare` of a common mistake and the better version.
+
+### patch.append_steps[].examples[].kind
+
+Example format: `compare` or `snippet`.
+
+### patch.append_steps[].examples[].label
+
+Short heading naming what the example is.
+
+### patch.append_steps[].examples[].bad
+
+Common-mistake version (for `compare` examples).
+
+### patch.append_steps[].examples[].good
+
+Better version (for `compare` examples).
+
+### patch.append_steps[].examples[].text
+
+Text or code to copy (for `snippet` examples).
+
+### patch.append_steps[].examples[].style
+
+Optional style for `snippet` examples: `prose` or `code`.
 
 ### patch.set_steps
 
@@ -680,73 +665,41 @@ Replacement ordered list of execution steps (cannot combine with `append_steps`)
 
 ### patch.set_steps[].title
 
-Short imperative title for the replacement execution step.
+Short imperative title for the replacement step.
 
 ### patch.set_steps[].detail
 
-Concrete instruction for the replacement step, with inline [R#] or [Inference] attribution.
+The action itself in 1 to 3 sentences.
 
-### patch.append_examples
+### patch.set_steps[].caution
 
-Additional tear-out `compare` or `snippet` examples to append to `content.how_to.examples`.
+Optional trap that breaks this step and how to avoid it.
 
-### patch.append_examples[].kind
+### patch.set_steps[].examples
 
-Example format: `compare` or `snippet`.
+Optional material for this step: a `snippet` to copy or a `compare` of a common mistake and the better version.
 
-### patch.append_examples[].label
-
-Short heading describing what the example shows.
-
-### patch.append_examples[].bad
-
-Weak version for `compare` examples.
-
-### patch.append_examples[].good
-
-Strong version for `compare` examples.
-
-### patch.append_examples[].why
-
-Optional one-line rationale for `compare` examples.
-
-### patch.append_examples[].text
-
-Copyable template or snippet text for `snippet` examples.
-
-### patch.append_examples[].style
-
-Optional style for `snippet` examples: `prose` or `code`.
-
-### patch.set_examples
-
-Replacement list of tear-out examples (cannot combine with `append_examples`).
-
-### patch.set_examples[].kind
+### patch.set_steps[].examples[].kind
 
 Example format: `compare` or `snippet`.
 
-### patch.set_examples[].label
+### patch.set_steps[].examples[].label
 
-Short heading describing what the example shows.
+Short heading naming what the example is.
 
-### patch.set_examples[].bad
+### patch.set_steps[].examples[].bad
 
-Weak version for `compare` examples.
+Common-mistake version (for `compare` examples).
 
-### patch.set_examples[].good
+### patch.set_steps[].examples[].good
 
-Strong version for `compare` examples.
+Better version (for `compare` examples).
 
-### patch.set_examples[].why
+### patch.set_steps[].examples[].text
 
-Optional one-line rationale for `compare` examples.
+Text or code to copy (for `snippet` examples).
 
-### patch.set_examples[].text
-
-Copyable template or snippet text for `snippet` examples.
-
-### patch.set_examples[].style
+### patch.set_steps[].examples[].style
 
 Optional style for `snippet` examples: `prose` or `code`.
 
@@ -872,11 +825,11 @@ Concise factual note of what happened.
 
 ### patch.set_claim_verdict
 
-Optional replacement `claim_verdict` object (`statement`, `verdict`, `reasoning`), or null to clear it.
+Optional replacement `claim_verdict` object (`statement`, `verdict`, `reasoning`, optional `exceptions`), or null to clear it.
 
 ### patch.set_claim_verdict.statement
 
-Specific reusable market or platform claim being evaluated.
+The belief in the words people use.
 
 ### patch.set_claim_verdict.verdict
 
@@ -884,7 +837,11 @@ Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insu
 
 ### patch.set_claim_verdict.reasoning
 
-Concise explanation of why the evidence supports or contradicts the claim.
+What is actually true, in one plain sentence.
+
+### patch.set_claim_verdict.exceptions
+
+Optional: where the belief or the metric is still useful.
 
 ### patch.add_conflicts
 
@@ -932,7 +889,7 @@ Concise explanation of why the tactic was retired or replaced.
 
 ### patch.set_notes
 
-Optional replacement `notes` string, or null to clear notes. Does not bypass hand-edited Markdown body conflict checks on local files.
+Optional replacement `notes` string, or null to clear it once the idea is written into the other sections. Does not bypass hand-edited Markdown body conflict checks on local files.
 
 ### reconcile_markdown_sha256
 
@@ -940,7 +897,7 @@ Optional 64-character SHA-256 hex digest of the current local Markdown body, pas
 
 ### allow_duplicate
 
-Set true during `create` or `fork` to intentionally save a distinct tactic that shares a source URL or similar title with an existing playbook. Defaults to false.
+Set true during `create` or `fork` to save a distinct entry that shares a source URL or similar title with an existing playbook, including when you save several entries from one source. Defaults to false.
 
 ### archived
 

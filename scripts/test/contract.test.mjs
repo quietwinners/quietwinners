@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.7.1');
-  assert.equal(contract.registry_version, '2.7.1');
+  assert.equal(contract.interface_version, '2.8.0');
+  assert.equal(contract.registry_version, '2.8.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.7.1 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.8.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.7.1');
-  assert.equal(contract.registry_version, '2.7.1');
+  assert.equal(contract.interface_version, '2.8.0');
+  assert.equal(contract.registry_version, '2.8.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -490,13 +490,18 @@ test('contract 2.7.1 defines 28 tools, operator graph & monitoring, focus-only t
   assert.equal(contentProps.how_to.additionalProperties, false);
   assert.equal(contentProps.how_to.properties.steps.items.properties.title.type, 'string');
   assert.equal(contentProps.how_to.properties.checks.items.properties.verify.type, 'string');
-  assert.equal(contentProps.watch_outs.items.properties.title.type, 'string');
+  assert.deepEqual(contentProps.how_to.properties.steps.items.properties.caution.type, ['string', 'null']);
+  assert.equal(contentProps.how_to.properties.steps.items.properties.examples.items.properties.label.type, 'string');
+  for (const gone of ['thesis', 'watch_outs']) assert.equal(gone in contentProps, false, gone);
+  assert.equal('examples' in contentProps.how_to.properties, false);
   assert.equal(contentProps.first_test.properties.kill_criteria.type, 'string');
-  assert.equal(contentProps.at_a_glance.properties.skip_if.type, 'string');
+  // A claim check names only who tends to hold the belief.
+  assert.deepEqual(contentProps.at_a_glance.required, ['best_for']);
+  assert.deepEqual(contentProps.claim_verdict.properties.exceptions.type, ['string', 'null']);
   assert.equal('cost_note' in contentProps.at_a_glance.properties, true);
-  assert.equal('time_note' in contentProps.at_a_glance.properties, true);
+  assert.equal('time_note' in contentProps.at_a_glance.properties, false);
   assert.ok(contentProps.sources.items.properties.origin.enum.includes('official_doc'));
-  assert.ok(contentProps.proof.items.properties.outcome.enum.includes('cautionary'));
+  assert.deepEqual(contentProps.proof.items.properties.outcome.enum, ['positive', 'mixed', 'cautionary', 'reference']);
   const patchProps = tools.save_my_playbook.inputSchema.properties.patch.properties;
   assert.equal(patchProps.append_proof.items.properties.outcome.type, 'string');
   assert.deepEqual(patchProps.set_claim_verdict.type, ['object', 'null']);
@@ -504,17 +509,14 @@ test('contract 2.7.1 defines 28 tools, operator graph & monitoring, focus-only t
   for (const key of [
     'set_tags',
     'set_conditions',
-    'set_thesis',
     'set_at_a_glance',
     'set_why_it_works',
     'set_flow',
     'set_proof',
     'set_comparison_table',
-    'set_watch_outs',
     'set_first_test',
     'set_prerequisites',
     'set_steps',
-    'set_examples',
     'set_checks',
     'set_my_runs',
     'set_claim_verdict',

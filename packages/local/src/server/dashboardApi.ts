@@ -471,7 +471,6 @@ export async function buildPlaybooksListPayload(
       knowledgeStatus: p.knowledgeStatus,
       evidenceLevel: p.evidenceLevel,
       stepsCount: p.stepsCount,
-      checksCount: p.checksCount,
       killCriteriaPreview: priv?.firstTestKillCriteria ?? [],
       updatedAt: p.updatedAt,
     };
@@ -520,7 +519,6 @@ export async function buildPlaybookDetailPayload(
       knowledgeStatus: privateLoaded.knowledgeStatus,
       evidenceLevel: privateLoaded.evidenceLevel,
       stepsCount: privateLoaded.content.how_to.steps.length,
-      checksCount: privateLoaded.content.how_to.checks?.length ?? 0,
       killCriteriaPreview: privateLoaded.firstTestKillCriteria,
       updatedAt: privateLoaded.updatedAt,
     };
@@ -575,7 +573,6 @@ export async function buildPlaybookDetailPayload(
     knowledgeStatus: loaded.knowledgeStatus,
     evidenceLevel: loaded.evidenceLevel,
     stepsCount: loaded.stepsCount,
-    checksCount: loaded.checksCount,
     killCriteriaPreview:
       privMeta?.firstTestKillCriteria ??
       (loaded.content.first_test?.kill_criteria ? [loaded.content.first_test.kill_criteria] : []),

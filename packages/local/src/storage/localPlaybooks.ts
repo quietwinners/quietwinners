@@ -55,6 +55,7 @@ import {
   type PlaybookComparisonTableRow,
   type PlaybookConditions,
   type PlaybookContent,
+  type PlaybookExampleArtifact,
   type PlaybookFlowStep,
   type PlaybookQualityReport,
   type PlaybookTeamSizeCondition,
@@ -104,13 +105,11 @@ const KNOWN_CONTENT_KEYS = new Set([
   "evidence_level",
   "tags",
   "conditions",
-  "thesis",
   "at_a_glance",
   "why_it_works",
   "flow",
   "proof",
   "comparison_table",
-  "watch_outs",
   "first_test",
   "how_to",
   "sources",
@@ -125,10 +124,10 @@ const KNOWN_CONTENT_KEYS = new Set([
 
 const KNOWN_APPLIES_TO_KEYS = new Set(["markets", "languages"]);
 const KNOWN_CONDITIONS_KEYS = new Set(["budget", "cadence", "team_size", "time_to_results"]);
-const KNOWN_AT_A_GLANCE_KEYS = new Set(["best_for", "skip_if", "cost_note", "time_note"]);
+const KNOWN_AT_A_GLANCE_KEYS = new Set(["best_for", "skip_if", "cost_note"]);
 const KNOWN_FLOW_STEP_KEYS = new Set(["label", "sub"]);
 const KNOWN_COMPARISON_TABLE_KEYS = new Set(["caption", "columns", "rows"]);
-const KNOWN_COMPARISON_ROW_KEYS = new Set(["cells", "bar"]);
+const KNOWN_COMPARISON_ROW_KEYS = new Set(["cells"]);
 const KNOWN_PROOF_KEYS = new Set([
   "subject",
   "outcome",
@@ -138,11 +137,10 @@ const KNOWN_PROOF_KEYS = new Set([
   "verified_at",
   "data_sources",
 ]);
-const KNOWN_WATCH_OUT_KEYS = new Set(["title", "detail"]);
 const KNOWN_FIRST_TEST_KEYS = new Set(["experiment", "pass_signal", "kill_criteria"]);
-const KNOWN_HOW_TO_KEYS = new Set(["prerequisites", "steps", "examples", "checks"]);
-const KNOWN_STEP_KEYS = new Set(["title", "detail"]);
-const KNOWN_EXAMPLE_KEYS = new Set(["kind", "label", "bad", "good", "why", "text", "style"]);
+const KNOWN_HOW_TO_KEYS = new Set(["prerequisites", "steps", "checks"]);
+const KNOWN_STEP_KEYS = new Set(["title", "detail", "caution", "examples"]);
+const KNOWN_EXAMPLE_KEYS = new Set(["kind", "label", "bad", "good", "text", "style"]);
 const KNOWN_CHECK_KEYS = new Set(["what", "verify"]);
 const KNOWN_SOURCE_KEYS = new Set([
   "ref",
@@ -160,7 +158,7 @@ const KNOWN_SOURCE_KEYS = new Set([
   "note",
 ]);
 const KNOWN_RUN_LOG_KEYS = new Set(["date", "project", "outcome", "summary"]);
-const KNOWN_CLAIM_VERDICT_KEYS = new Set(["statement", "verdict", "reasoning"]);
+const KNOWN_CLAIM_VERDICT_KEYS = new Set(["statement", "verdict", "reasoning", "exceptions"]);
 const KNOWN_CONFLICT_KEYS = new Set(["side_a", "side_b", "open_question"]);
 const KNOWN_SUPERSEDED_KEYS = new Set(["at", "by", "reason"]);
 const KNOWN_RELATED_KEYS = new Set(["id", "why"]);
@@ -1051,8 +1049,6 @@ function coerceStructuredContent(
     return trimmed ? trimmed : undefined;
   };
 
-  const thesis = checkOptionalStr(rawContent.thesis, "content.thesis");
-
   const atAGlanceRaw = asRecord(rawContent.at_a_glance);
   let atAGlance: PlaybookContent["at_a_glance"];
   if (rawContent.at_a_glance !== undefined && rawContent.at_a_glance !== null && !atAGlanceRaw) {
@@ -1065,14 +1061,12 @@ function coerceStructuredContent(
   } else if (atAGlanceRaw) {
     checkUnknownKeys(atAGlanceRaw, KNOWN_AT_A_GLANCE_KEYS, "content.at_a_glance", coercionIssues);
     const bestFor = checkOptionalStr(atAGlanceRaw.best_for, "content.at_a_glance.best_for") ?? "";
-    const skipIf = checkOptionalStr(atAGlanceRaw.skip_if, "content.at_a_glance.skip_if") ?? "";
+    const skipIf = checkOptionalStr(atAGlanceRaw.skip_if, "content.at_a_glance.skip_if");
     const costNote = checkOptionalStr(atAGlanceRaw.cost_note, "content.at_a_glance.cost_note");
-    const timeNote = checkOptionalStr(atAGlanceRaw.time_note, "content.at_a_glance.time_note");
     atAGlance = {
       best_for: bestFor,
-      skip_if: skipIf,
+      ...(skipIf ? { skip_if: skipIf } : {}),
       ...(costNote ? { cost_note: costNote } : {}),
-      ...(timeNote ? { time_note: timeNote } : {}),
     };
   }
 
@@ -1195,60 +1189,10 @@ function coerceStructuredContent(
         }
         checkUnknownKeys(obj, KNOWN_COMPARISON_ROW_KEYS, rp, coercionIssues);
         const cells = strictStrList(obj, "cells", `${rp}.cells`, coercionIssues);
-        let bar: number | undefined;
-        if (obj.bar !== undefined && obj.bar !== null) {
-          if (typeof obj.bar === "number" && Number.isFinite(obj.bar)) {
-            bar = obj.bar;
-          } else {
-            coercionIssues.push({
-              severity: "error",
-              code: "INVALID_TYPE",
-              path: `${rp}.bar`,
-              message: "comparison_table row bar must be a finite number between 0 and 100.",
-            });
-          }
-        }
-        rows.push({ cells, ...(bar !== undefined ? { bar } : {}) });
+        rows.push({ cells });
       });
     }
     comparisonTable = { ...(caption ? { caption } : {}), columns, rows };
-  }
-
-  const watchOuts: PlaybookContent["watch_outs"] = [];
-  if (rawContent.watch_outs !== undefined && rawContent.watch_outs !== null && !Array.isArray(rawContent.watch_outs)) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.watch_outs",
-      message: "content.watch_outs must be an array of { title, detail } objects.",
-    });
-  } else if (Array.isArray(rawContent.watch_outs)) {
-    rawContent.watch_outs.forEach((w, idx) => {
-      const obj = asRecord(w);
-      const itemPath = `content.watch_outs[${idx}]`;
-      if (!obj) {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: itemPath,
-          message: "Each watch_out must be an object with title and detail strings.",
-        });
-        return;
-      }
-      checkUnknownKeys(obj, KNOWN_WATCH_OUT_KEYS, itemPath, coercionIssues);
-      const title = checkOptionalStr(obj.title, `${itemPath}.title`);
-      const detail = checkOptionalStr(obj.detail, `${itemPath}.detail`);
-      if (!title || !detail) {
-        coercionIssues.push({
-          severity: "error",
-          code: "REQUIRED_FIELD",
-          path: itemPath,
-          message: "Each watch_out requires both title and detail strings.",
-        });
-        return;
-      }
-      watchOuts.push({ title, detail });
-    });
   }
 
   const ftRaw = asRecord(rawContent.first_test);
@@ -1290,6 +1234,11 @@ function coerceStructuredContent(
   }
   const prerequisites = checkOptionalStr(howToObj.prerequisites, "content.how_to.prerequisites");
 
+  const collectExamples = (raw: unknown, fieldPath: string) =>
+    collectObjectArray<PlaybookExampleArtifact>(raw, fieldPath, KNOWN_EXAMPLE_KEYS, (obj, itemPath) => {
+      for (const key of KNOWN_EXAMPLE_KEYS) checkOptionalStr(obj[key], `${itemPath}.${key}`);
+    });
+
   const steps: PlaybookContent["how_to"]["steps"] = [];
   if (howToObj.steps !== undefined && howToObj.steps !== null && !Array.isArray(howToObj.steps)) {
     coercionIssues.push({
@@ -1314,6 +1263,8 @@ function coerceStructuredContent(
       checkUnknownKeys(obj, KNOWN_STEP_KEYS, itemPath, coercionIssues);
       const title = checkOptionalStr(obj.title, `${itemPath}.title`);
       const detail = checkOptionalStr(obj.detail, `${itemPath}.detail`);
+      const caution = checkOptionalStr(obj.caution, `${itemPath}.caution`);
+      const examples = collectExamples(obj.examples, `${itemPath}.examples`);
       if (!title || !detail) {
         coercionIssues.push({
           severity: "error",
@@ -1323,24 +1274,14 @@ function coerceStructuredContent(
         });
         return;
       }
-      steps.push({ title, detail });
+      steps.push({
+        title,
+        detail,
+        ...(caution ? { caution } : {}),
+        ...(examples.length > 0 ? { examples } : {}),
+      });
     });
   }
-
-  const examples = collectObjectArray<NonNullable<PlaybookContent["how_to"]["examples"]>[number]>(
-    howToObj.examples,
-    "content.how_to.examples",
-    KNOWN_EXAMPLE_KEYS,
-    (obj, itemPath) => {
-      checkOptionalStr(obj.kind, `${itemPath}.kind`);
-      checkOptionalStr(obj.label, `${itemPath}.label`);
-      checkOptionalStr(obj.bad, `${itemPath}.bad`);
-      checkOptionalStr(obj.good, `${itemPath}.good`);
-      checkOptionalStr(obj.why, `${itemPath}.why`);
-      checkOptionalStr(obj.text, `${itemPath}.text`);
-      checkOptionalStr(obj.style, `${itemPath}.style`);
-    },
-  );
 
   const checks: NonNullable<PlaybookContent["how_to"]["checks"]> = [];
   if (howToObj.checks !== undefined && howToObj.checks !== null && !Array.isArray(howToObj.checks)) {
@@ -1507,18 +1448,15 @@ function coerceStructuredContent(
       evidence_level: evidenceLevel,
       tags,
       ...(conditions ? { conditions } : {}),
-      ...(thesis ? { thesis } : {}),
       ...(atAGlance ? { at_a_glance: atAGlance } : {}),
       why_it_works: whyItWorks,
       ...(flow ? { flow } : {}),
       proof,
       ...(comparisonTable ? { comparison_table: comparisonTable } : {}),
-      watch_outs: watchOuts,
       ...(firstTest ? { first_test: firstTest } : {}),
       how_to: {
         ...(prerequisites ? { prerequisites } : {}),
         steps,
-        ...(examples.length > 0 ? { examples } : {}),
         ...(checks.length > 0 ? { checks } : {}),
       },
       sources,
@@ -1565,10 +1503,7 @@ function buildDraftContentFromLooseFile(
     title: `Step ${idx + 1}`,
     detail,
   }));
-  const watchOuts = strList(meta, "risks").map((detail, idx) => ({
-    title: `Risk ${idx + 1}`,
-    detail,
-  }));
+  const risks = strList(meta, "risks");
 
   const rawParagraph =
     body
@@ -1601,10 +1536,8 @@ function buildDraftContentFromLooseFile(
     evidence_level: "L4",
     tags,
     ...(Object.keys(looseConditions).length > 0 ? { conditions: looseConditions } : {}),
-    ...(firstParagraph ? { thesis: `${firstParagraph} [R1]` } : {}),
-    why_it_works: firstParagraph ? [`${firstParagraph} [R1]`] : ["Captured from local note [R1]."],
+    why_it_works: [],
     proof: [],
-    watch_outs: watchOuts,
     how_to: {
       ...(prereqs.length > 0 ? { prerequisites: prereqs.join("; ") } : {}),
       steps,
@@ -1635,7 +1568,8 @@ function buildDraftContentFromLooseFile(
         summary: "Imported local note as draft.",
       },
     ],
-    ...(body.trim() ? { notes: body.trim() } : {}),
+    // The page shows the note as written until it is distilled into the other sections.
+    notes: [body.trim() || title, ...(risks.length > 0 ? [risks.map((risk) => `- ${risk}`).join("\n")] : [])].join("\n\n"),
   };
 }
 
@@ -1904,7 +1838,7 @@ function parseLocalRecord(
 
   const explicitSummary = strVal(meta, "summary");
   const fallbackBodyForSummary =
-    markdownBody || content.thesis || content.why_it_works[0] || content.notes || title;
+    markdownBody || content.why_it_works[0] || content.notes || title;
   const summary = derivePrivatePlaybookSummary(title, fallbackBodyForSummary, explicitSummary);
   const renderedCanonical = renderPlaybookMarkdown(title, summary, content);
   const hasDiskMarkdownBody = ext === ".md" && markdownBody.length > 0;
@@ -2763,12 +2697,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     const renderedBody = renderPlaybookMarkdown(
       cleanTitle,
-      input.summary ?? normalizedContent.thesis ?? normalizedContent.why_it_works[0] ?? normalizedContent.notes ?? cleanTitle,
+      input.summary ?? normalizedContent.why_it_works[0] ?? normalizedContent.notes ?? cleanTitle,
       normalizedContent,
     );
     const cleanSummary = derivePrivatePlaybookSummary(
       cleanTitle,
-      normalizedContent.thesis ?? normalizedContent.why_it_works[0] ?? normalizedContent.notes ?? renderedBody,
+      normalizedContent.why_it_works[0] ?? normalizedContent.notes ?? renderedBody,
       input.summary,
     );
     const finalBodyMarkdown = renderPlaybookMarkdown(cleanTitle, cleanSummary, normalizedContent);
@@ -2937,7 +2871,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       input.summary !== undefined
         ? derivePrivatePlaybookSummary(
             nextTitle,
-            patched.content.thesis ?? patched.content.why_it_works[0] ?? patched.content.notes ?? nextTitle,
+            patched.content.why_it_works[0] ?? patched.content.notes ?? nextTitle,
             input.summary,
           )
         : record.summary;
@@ -3250,7 +3184,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       input.summary !== undefined
         ? derivePrivatePlaybookSummary(
             nextTitle,
-            nextContentRaw.thesis ?? nextContentRaw.why_it_works[0] ?? nextContentRaw.notes ?? nextTitle,
+            nextContentRaw.why_it_works[0] ?? nextContentRaw.notes ?? nextTitle,
             input.summary,
           )
         : record.summary;

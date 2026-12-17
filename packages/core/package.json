@@ -21,7 +21,7 @@
     "README.md"
   ],
   "dependencies": {
-    "@quietwinners/contract": "2.7.1"
+    "@quietwinners/contract": "2.8.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

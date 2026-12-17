@@ -125,9 +125,9 @@ const methodFiles = new Set(
     .map((u) => normalize(`${TEARDOWN}/${u.method}`)),
 );
 
-// Links in Markdown files: [text](relative/path.md). External links and anchors are skipped.
+// Links in Markdown files: [text](relative/path.md). External links, anchors and inline code are skipped.
 function checkLinks(file, text) {
-  for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+  for (const m of text.replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)\)/g)) {
     const target = m[1].split('#')[0];
     if (!target || /^[a-z]+:/i.test(target)) continue;
     const path = normalize(join(dirname(file), target));

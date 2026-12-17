@@ -192,6 +192,12 @@ export interface PlaybookTagData {
   groupId?: PlaybookTagGroupId | null;
 }
 
+export interface PlaybookRelatedData {
+  title: string;
+  summary?: string | null;
+  tags?: readonly PlaybookTagData[];
+}
+
 export interface PlaybookSummaryData {
   id: string;
   slug: string;
@@ -210,20 +216,12 @@ export interface PlaybookSummaryData {
   evidenceLevel?: PlaybookEvidenceLevel | null;
   isSample?: boolean;
   stepsCount?: number | null;
-  checksCount?: number | null;
   examplesCount?: number | null;
   killCriteriaPreview?: readonly string[];
   /** Optional scannable triage metadata shown in editorial header even before unlock. */
   atAGlance?: PlaybookAtAGlance | null;
   /** Optional ISO date/timestamp of latest update for quiet header trigger. */
   updatedAt?: string | null;
-}
-
-export interface PlaybookTailoredFirstTest {
-  projectName: string;
-  experiment: string;
-  pass_signal?: string | null;
-  kill_criteria?: string | null;
 }
 
 export type PlaybookSummaryItem = PlaybookSummaryData;
@@ -437,6 +435,8 @@ export interface PlaybookCardViewProps {
   /** Right-aligned action slot for list rows (e.g. on-demand fit evaluation buttons). */
   itemActionsSlot?: (item: PlaybookSummaryData) => ReactNode;
   relatedHref?: (playbookId: string) => string | null | undefined;
+  /** Resolves what to show for a related playbook. Entries that resolve to nothing stay hidden. */
+  relatedPlaybook?: (playbookId: string) => PlaybookRelatedData | null | undefined;
   siteHref?: (host: string) => string | null | undefined;
   onSelectPlaybook?: (item: PlaybookSummaryData) => void;
   onInspect?: (payload: WorkspaceInspectPayload) => void;
@@ -456,13 +456,6 @@ export interface PlaybookCardViewProps {
   headingLevel?: 1 | 2;
   /** Optional ISO date/timestamp for the quiet version/updated header line. */
   updatedAt?: string | null;
-  /** Optional tailored first-test experiment bridged from project fit analysis. */
-  tailoredFirstTest?: PlaybookTailoredFirstTest | null;
-  /** Controlled mode for the Generic vs Tailored first-test segmented toggle. */
-  firstTestMode?: "generic" | "tailored";
-  onFirstTestModeChange?: (mode: "generic" | "tailored") => void;
-  /** Optional callback when clicking the quiet version/updated trigger to open a host revision drawer. */
-  onOpenRevisions?: (() => void) | null;
   /** Optional inline action button rendered in the private My Runs header (e.g. Log run). */
   myRunsActionSlot?: ReactNode;
   /** Indicates private playbook detail mode (e.g. shows My Runs strip when slot/runs exist). */

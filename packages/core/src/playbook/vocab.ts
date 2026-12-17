@@ -104,6 +104,7 @@ export const PLAYBOOK_PROOF_OUTCOMES: readonly PlaybookProofOutcome[] = [
   "positive",
   "mixed",
   "cautionary",
+  "reference",
 ];
 
 export const PLAYBOOK_RUN_OUTCOMES: readonly PlaybookRunOutcome[] = [
@@ -120,6 +121,34 @@ export const PLAYBOOK_CLAIM_VERDICTS: readonly PlaybookClaimVerdict[] = [
 ];
 
 export const MAX_PLAYBOOK_CATALOG_TAGS = 3;
+/**
+ * Reading limits in words (two CJK characters count as one word). Longer text still saves but returns a
+ * TRIM_TEXT warning. The rubric and the tool descriptions quote the same numbers.
+ */
+export const PLAYBOOK_TEXT_LIMITS = {
+  title: 12,
+  summary: 45,
+  "at_a_glance.best_for": 15,
+  "at_a_glance.skip_if": 18,
+  "at_a_glance.cost_note": 8,
+  why_it_works: 80,
+  "proof[].metric": 14,
+  "proof[].takeaway": 55,
+  "how_to.prerequisites": 20,
+  "how_to.steps[].title": 12,
+  "how_to.steps[].detail": 55,
+  "how_to.steps[].caution": 40,
+  "first_test.experiment": 40,
+  "first_test.pass_signal": 22,
+  "first_test.kill_criteria": 22,
+  "claim_verdict.statement": 22,
+  "claim_verdict.reasoning": 28,
+  "claim_verdict.exceptions": 40,
+} as const;
+
+/** Longest lists the page reads well with; more entries return a TRIM_LIST warning. */
+export const PLAYBOOK_LIST_LIMITS = { proof: 4, "how_to.steps": 6 } as const;
+
 export const PLAYBOOK_TAG_ID_RE = /^[a-z][a-z0-9_]{1,47}$/;
 
 const TAG_GROUP_ALIASES: Record<string, PlaybookTagGroupId> = {
