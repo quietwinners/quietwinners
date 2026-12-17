@@ -622,6 +622,7 @@ function PlaybookTaxonomyBadges({
           key={tag.key || `${tag.label}-${idx}`}
           className={joinClasses("qw-pb-tag-pill", idx === 0 && "qw-pb-tag-pill--primary")}
           data-tag={tag.key}
+          data-tag-group={tag.groupId ?? undefined}
         >
           {tag.label}
         </span>
@@ -1672,6 +1673,7 @@ function PlaybookDetailBody({
                           idx === 0 && "qw-pb-tag-pill--primary",
                         )}
                         data-tag={tag.key}
+                        data-tag-group={tag.groupId ?? undefined}
                       >
                         {tag.label}
                       </span>

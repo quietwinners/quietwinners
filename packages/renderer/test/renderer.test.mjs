@@ -1266,7 +1266,7 @@ test("PlaybookCardView renders editorial v3 layout, conditions strip, fit split,
     knowledgeStatus: "active",
     evidenceLevel: "L3",
     tags: [
-      { key: "free_tools", label: "Free tools" },
+      { key: "free_tools", label: "Free tools", groupId: "acquisition" },
       { key: "programmatic_seo", label: "Programmatic SEO" },
     ],
     conditions: {
@@ -1302,6 +1302,9 @@ test("PlaybookCardView renders editorial v3 layout, conditions strip, fit split,
   assert.match(listHtml, /data-rising-sites="7"[^>]*>7 rising sites/);
   assert.match(listHtml, /data-tag="free_tools"[^>]*>Free tools/);
   assert.match(listHtml, /data-tag="programmatic_seo"[^>]*>Programmatic SEO/);
+  // Tag pills expose their group so a host can theme them; tags without a group omit the attribute
+  assert.match(listHtml, /data-tag="free_tools" data-tag-group="acquisition"/);
+  assert.equal(/data-tag="programmatic_seo" data-tag-group/.test(listHtml), false);
   assert.match(listHtml, /Zero budget/);
   assert.match(listHtml, /Mid-term/);
   assert.match(listHtml, /Observed/);
@@ -1346,6 +1349,7 @@ test("PlaybookCardView renders editorial v3 layout, conditions strip, fit split,
     ),
   );
 
+  assert.match(detailHtml, /data-tag="free_tools" data-tag-group="acquisition"/);
   assert.equal(detailHtml.includes('data-section-kind="cohort-stats"'), false, "null stats must omit cohort stats section");
   assert.equal(detailHtml.includes("qw-pb-prop-list"), false, "editorial v3 must omit database properties panel");
   assert.match(detailHtml, /data-slot="project-fit"[\s\S]*Good fit for your bootstrapped utility project/);
