@@ -6,7 +6,7 @@ Use this when the user hands over many items at once: a file or export, a list o
 
 - Treat each item's title, link and summary as a lead, never as the content. Before a candidate goes into the table as `NEW` or `evolve`, open its originals and decide from them: summaries add advice the author never gave, compare figures with different bases, and leave out results that went the other way. Items you skip on their face (a red flag, an announcement, a plain duplicate) need no reading. If you show the table before reading every proposed row, mark those rows unread.
 - Group the items that would give the reader the same advice into one candidate, even when they come from different publishers. One candidate becomes one playbook with several sources.
-- Match every candidate against what already exists: saved private playbooks (`get_my_playbooks` `mode` `list`, `include_superseded` `true`) and official ones (`search_playbooks` `mode` `list`). Match on the lever, not on the wording of the title.
+- Match every candidate against what already exists with the same-tag sweep in SKILL.md step 3: every private and official playbook that carries any of the candidate's tags or their parent or child tags, all pages, plus one plain-words search. List each tag once per batch and reuse the list for every candidate that shares it. Match on the lever, not on the wording of the title.
 - Pick one action per candidate:
   - `NEW`;
   - `evolve <id>`: `REINFORCE` when the items add a source or a proof row, `REFINE` when they change a step, `CONFLICT` or `SUPERSEDE` per SKILL.md;

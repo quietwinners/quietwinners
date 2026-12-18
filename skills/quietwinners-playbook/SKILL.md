@@ -61,7 +61,7 @@ Apply [references/playbook-rubric.md](references/playbook-rubric.md) (§1-§2):
 #### Step 3: Live tag catalog, deduplication, and cohort baseline
 
 1. Call `search_playbooks` (`mode` `catalog`) once when connected to inspect live official tags, 8 groups, aliases, and `ai_note` boundaries — never guess slugs.
-2. Call `get_my_playbooks` (`mode` `list`, `include_superseded` `true`) and `search_playbooks` (`mode` `list`, `include_private` `true`). Note `catalog_size` (`0` = empty catalog).
+2. **Same-tag sweep**: pass the candidate's tags, each tag's parent, and the children of any parent tag (from the catalog) as `tags` to `get_my_playbooks` (`mode` `list`, `include_superseded` `true`) and to `search_playbooks` (`mode` `list`). Both return every entry carrying any of those tags, in any position; send at most 10 tags per call and split a longer list. Read every page (`limit` 50, follow `next_cursor` or `has_more`), then run one `query` search that names the lever in plain words. Judge the lever against all of them; the lists hold only titles, summaries and tags. Note `catalog_size` (`0` = empty catalog).
 3. **Private dedup**: on a matching tactic/URL, inspect with `get_my_playbooks` (`private_playbook_id`) and plan `evolve`; use `allow_duplicate` `true` only for a distinct entry from the same URL, including several entries from one source.
 4. **Public cohort baseline**: read matching official playbooks with `get_playbook` (`playbook_id` or batch `playbook_ids`, 1-10) and cite cohort stats strictly as observed correlation. Keep reads targeted; on `PLAYBOOK_READ_LIMIT_REACHED`, share `resets_at` and pause further reads until reset.
 
