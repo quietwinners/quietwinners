@@ -6,11 +6,14 @@ import type {
   PlaybookEvolutionAction,
   PlaybookEvolutionPatch,
   PlaybookFlowStep,
+  PlaybookHistoryAction,
+  PlaybookOfficialRelation,
   PlaybookProofItem,
   PlaybookRunLog,
   PlaybookStep,
   PlaybookValidationIssue,
 } from "./types.js";
+import { parsePlaybookOfficialRelations } from "./validate.js";
 import { normalizePlaybookSourceUrl } from "./vocab.js";
 
 export type EvolveAction = Exclude<PlaybookEvolutionAction, "NEW">;
@@ -171,6 +174,8 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "append_related",
   "set_superseded",
   "set_upstream",
+  "set_official_relations",
+  "mark_official_checked",
   "set_notes",
 ]);
 
@@ -542,6 +547,38 @@ export function applyPlaybookEvolutionPatch(
       next.upstream = { playbook_id: id, version };
     }
   }
+  if (patch.set_official_relations === null) {
+    delete next.official_relations;
+  } else if (patch.set_official_relations !== undefined) {
+    const relations = parsePlaybookOfficialRelations(
+      patch.set_official_relations,
+      "patch.set_official_relations",
+      issues,
+    );
+    if (relations.length > 0) {
+      next.official_relations = relations;
+    } else {
+      delete next.official_relations;
+    }
+  }
+  // The storage layer records the check time; the content only carries the reason in history.
+  if (patch.mark_official_checked !== undefined && patch.mark_official_checked !== true) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "patch.mark_official_checked",
+      message: "patch.mark_official_checked must be true when given.",
+    });
+  }
+  const baseId = next.upstream?.playbook_id;
+  if (baseId && next.official_relations?.some((item) => item.playbook_id === baseId)) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_FIELD",
+      path: "patch.set_official_relations",
+      message: "A copy cannot replace, disprove or duplicate its own official base; drop that relation or clear upstream.",
+    });
+  }
   if (patch.set_notes === null) {
     delete next.notes;
   } else if (patch.set_notes !== undefined) {
@@ -655,6 +692,7 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
   related_ids: string[];
   first_test_kill_criteria: string[];
   upstream: { playbook_id: string; version: number } | null;
+  official_relations: Array<Pick<PlaybookOfficialRelation, "playbook_id" | "version" | "relation">>;
 } {
   const sourceUrls: string[] = [];
   const seenUrls = new Set<string>();
@@ -716,5 +754,24 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
       content?.upstream && typeof content.upstream.playbook_id === "string" && typeof content.upstream.version === "number"
         ? { playbook_id: content.upstream.playbook_id, version: content.upstream.version }
         : null,
+    official_relations: Array.isArray(content?.official_relations)
+      ? content.official_relations
+          .filter((item) => item && typeof item.playbook_id === "string" && typeof item.version === "number")
+          .map((item) => ({ playbook_id: item.playbook_id, version: item.version, relation: item.relation }))
+      : [],
   };
+}
+
+/**
+ * Appends one history item without touching anything else, for changes that are not content edits
+ * (archiving, restoring) but still need their reason on record.
+ */
+export function recordPlaybookHistory(
+  existing: PlaybookContent,
+  item: { action: PlaybookHistoryAction; summary: string; todayIso: string },
+): PlaybookContent {
+  const next = cloneContent(existing);
+  next.history = Array.isArray(next.history) ? next.history : [];
+  next.history.push({ at: item.todayIso.slice(0, 10), action: item.action, summary: item.summary.trim() });
+  return next;
 }

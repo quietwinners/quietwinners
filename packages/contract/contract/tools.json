@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.13.3",
-  "registry_version": "2.13.3",
+  "interface_version": "2.14.0",
+  "registry_version": "2.14.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -375,6 +375,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -879,6 +881,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -1151,6 +1155,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -1603,6 +1609,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -1836,6 +1844,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -2616,6 +2626,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -2900,6 +2912,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -3595,6 +3609,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -4272,6 +4288,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -4815,6 +4833,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -5802,6 +5822,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -6416,6 +6438,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -6993,6 +7017,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -7233,6 +7259,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -7567,6 +7595,8 @@
                               "INSPECT_PRIVATE_PLAYBOOKS",
                               "MERGE_OFFICIAL_UPDATE",
                               "ALIGN_WITH_OFFICIAL",
+                              "OFFICIAL_WITHDRAWN",
+                              "RECHECK_OFFICIAL_RELATION",
                               "INSPECT_PROJECTS",
                               "CONNECT_ACCOUNT",
                               "INSPECT_WATCHLIST",
@@ -7680,7 +7710,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search founder playbooks",
-        "description": "Search Quiet Winners founder playbooks using a three-step progressive workflow: browse the live tag catalog (`mode` `catalog`), filter paginated playbook lists (`mode` `list`), or read a one-page topic summary (`mode` `summary`). Read-only and spends no credits.\n\nCall `mode` `catalog` first when you need to discover the current official two-level tags, group structure, playbook counts, and disambiguation notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or pass `project_id` / `context_override` for project-matched recommendations). Call `mode` `summary` with `tag` to read the one-page summary for a topic before opening individual playbooks.\n\nIn `list` mode, returns `catalog_size`, `total`, `page`, `limit`, `has_more`, and compact summaries (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `updated_at`, and `requires_membership`) so you can shortlist 1 to 5 playbooks before calling `get_playbook`. Free samples (`is_sample` true) work on any tier; other hosted bodies require Pro or Max (`MEMBERSHIP_REQUIRED`). When `include_private` is true, also returns `private_playbooks` metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `source_urls`, `related_ids`, `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body.",
+        "description": "Search Quiet Winners founder playbooks using a three-step progressive workflow: browse the live tag catalog (`mode` `catalog`), filter paginated playbook lists (`mode` `list`), or read a one-page topic summary (`mode` `summary`). Read-only and spends no credits.\n\nCall `mode` `catalog` first when you need to discover the current official two-level tags, group structure, playbook counts, and disambiguation notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or pass `project_id` / `context_override` for project-matched recommendations). Call `mode` `summary` with `tag` to read the one-page summary for a topic before opening individual playbooks.\n\nIn `list` mode, returns `catalog_size`, `total`, `page`, `limit`, `has_more`, and compact summaries (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `updated_at`, and `requires_membership`) so you can shortlist 1 to 5 playbooks before calling `get_playbook`. Free samples (`is_sample` true) work on any tier; other hosted bodies require Pro or Max (`MEMBERSHIP_REQUIRED`). When `include_private` is true, also returns `private_playbooks` metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `source_urls`, `related_ids`, `updated_at`) for local selection and never sends private playbook body content to external models; call `get_my_playbooks` with `private_playbook_id` to read the full body. For a signed-in user each row also carries `my_version` (their own version of that official playbook) and `invalidated_for_me` (one of their playbooks replaces or disproves it): open their version instead, and do not recommend one that is invalid for them.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8322,6 +8352,55 @@
                   },
                   "requires_membership": {
                     "type": "boolean"
+                  },
+                  "my_version": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "private_playbook_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "behind": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "private_playbook_id",
+                      "behind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "invalidated_for_me": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "by_private_playbook_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "relation": {
+                        "type": "string",
+                        "enum": [
+                          "replaces",
+                          "disproves"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "by_private_playbook_id",
+                      "relation"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -8607,6 +8686,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -8718,7 +8799,7 @@
       "definition": {
         "name": "get_playbook",
         "title": "Read one or more founder playbooks",
-        "description": "Read the full Quiet Winners founder playbook for a single `playbook_id`, or read a focused batch of up to 10 shortlisted playbooks using `playbook_ids`, including structured editorial content (tags, who it fits, conditions, why it works, real examples, steps with their cautions, an optional small test or, for a `claim_check`, the corrected belief and its evidence, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.\n\nUse this tool only for the 1 to 5 playbooks you shortlisted with `search_playbooks` for the user's current question so context stays focused and relevant; do not bulk-export or systematically dump the catalog. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.\n\nHosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`).",
+        "description": "Read the full Quiet Winners founder playbook for a single `playbook_id`, or read a focused batch of up to 10 shortlisted playbooks using `playbook_ids`, including structured editorial content (tags, who it fits, conditions, why it works, real examples, steps with their cautions, an optional small test or, for a `claim_check`, the corrected belief and its evidence, and cited sources), monthly cohort statistics, and representative site examples. Read-only and spends no credits.\n\nUse this tool only for the 1 to 5 playbooks you shortlisted with `search_playbooks` for the user's current question so context stays focused and relevant; do not bulk-export or systematically dump the catalog. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.\n\nHosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). For a signed-in user each playbook also carries `my_version` (their own version of it, and whether it is behind) and `invalidated_for_me` (one of their playbooks replaces or disproves it): advise from their version, and do not recommend one that is invalid for them.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8866,6 +8947,11 @@
             },
             "version": {
               "description": "Optional earlier version of the official playbook to read, such as the version a private copy was forked from (its `upstream` in `get_my_playbooks`). Works with `playbook_id` only; the answer carries `latest_version`. The same access rules apply as for the current version.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "changes_since": {
+              "description": "Optional version to list changes from, such as a copy's `upstream.version` or a judged `official_relations[].version`. Works with `playbook_id` only; the answer then carries `changes`: each later official version with its `change_type` (`new`, `wording`, `addition`, `correction`, `scope`, or `withdrawal`) and `note`, which say how to bring the user's version up to date.",
               "type": "integer",
               "minimum": 1
             },
@@ -9080,6 +9166,13 @@
                           ],
                           "additionalProperties": false
                         },
+                        "official_relations": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": true
+                          }
+                        },
                         "related": {
                           "type": "array",
                           "items": {
@@ -9107,6 +9200,55 @@
                     },
                     "body_markdown": {
                       "type": "string"
+                    },
+                    "my_version": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "private_playbook_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "behind": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "private_playbook_id",
+                        "behind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "invalidated_for_me": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "by_private_playbook_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "relation": {
+                          "type": "string",
+                          "enum": [
+                            "replaces",
+                            "disproves"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "by_private_playbook_id",
+                        "relation"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -9310,6 +9452,13 @@
                             ],
                             "additionalProperties": false
                           },
+                          "official_relations": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": true
+                            }
+                          },
                           "related": {
                             "type": "array",
                             "items": {
@@ -9337,6 +9486,55 @@
                       },
                       "body_markdown": {
                         "type": "string"
+                      },
+                      "my_version": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "private_playbook_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "behind": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "private_playbook_id",
+                          "behind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "invalidated_for_me": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "by_private_playbook_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "relation": {
+                            "type": "string",
+                            "enum": [
+                              "replaces",
+                              "disproves"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "by_private_playbook_id",
+                          "relation"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -9590,6 +9788,53 @@
                 "additionalProperties": false
               }
             },
+            "changes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "change_type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "new",
+                          "wording",
+                          "addition",
+                          "correction",
+                          "scope",
+                          "withdrawal"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "version",
+                  "change_type",
+                  "note",
+                  "at"
+                ],
+                "additionalProperties": false
+              }
+            },
             "versions": {
               "type": "object",
               "properties": {
@@ -9695,6 +9940,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -9803,7 +10050,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `tags` (catalog tags), `custom_tags` (personal labels), `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof, or `updated_at` when none, is over 180 days old, and entries with > 50% inference-only statements).\n\nA forked official playbook carries `upstream`. With `edited` false it is an unedited fork that always shows the official playbook's latest version: its `content` is null here, so read it with `get_playbook`. With `edited` true it is the user's own copy based on official `version`, and `behind` true means the official playbook has changed since (`current_version`). The audit also lists copies behind their official playbook (`upstream_behind_ids`) and entries without an official base whose type and main tag match an official playbook (`align_candidate_ids`).",
+        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `tags` (catalog tags), `custom_tags` (personal labels), `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof, or `updated_at` when none, is over 180 days old, and entries with > 50% inference-only statements).\n\nAn entry built on an official playbook carries `upstream`: the user's own version based on official `version`. `behind` true means the official playbook has changed since (`current_version`), and `withdrawn` says the official playbook was withdrawn, why, and which official playbook took over. `official_relations` lists the official playbooks an entry replaces or disproves (both invalid for this user) or duplicates. An archived entry carries its `archive_note` and, after a merge, `merged_into`. The audit lists copies behind their official playbook (`upstream_behind_ids`) or whose official playbook was withdrawn (`upstream_withdrawn_ids`), entries without an official base that may overlap official playbooks published since they were last checked (`align_candidate_ids`), and entries whose judgment about an official playbook predates its latest change (`relation_recheck_ids`).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10157,8 +10404,37 @@
                               "null"
                             ]
                           },
-                          "edited": {
-                            "type": "boolean"
+                          "withdrawn": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "merged",
+                                  "superseded",
+                                  "invalid",
+                                  "other"
+                                ]
+                              },
+                              "into_playbook_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "note": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "into_playbook_id",
+                              "note"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -10166,13 +10442,56 @@
                           "version",
                           "current_version",
                           "behind",
-                          "edited"
+                          "withdrawn"
                         ],
                         "additionalProperties": false
                       },
                       {
                         "type": "null"
                       }
+                    ]
+                  },
+                  "official_relations": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "playbook_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "relation": {
+                          "type": "string",
+                          "enum": [
+                            "replaces",
+                            "disproves",
+                            "duplicates"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "playbook_id",
+                        "version",
+                        "relation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "merged_into": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "archive_note": {
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   },
                   "updated_at": {
@@ -10491,6 +10810,13 @@
                               ],
                               "additionalProperties": false
                             },
+                            "official_relations": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true
+                              }
+                            },
                             "related": {
                               "type": "array",
                               "items": {
@@ -10573,8 +10899,37 @@
                                 "null"
                               ]
                             },
-                            "edited": {
-                              "type": "boolean"
+                            "withdrawn": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "merged",
+                                    "superseded",
+                                    "invalid",
+                                    "other"
+                                  ]
+                                },
+                                "into_playbook_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "note": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "into_playbook_id",
+                                "note"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -10582,13 +10937,56 @@
                             "version",
                             "current_version",
                             "behind",
-                            "edited"
+                            "withdrawn"
                           ],
                           "additionalProperties": false
                         },
                         {
                           "type": "null"
                         }
+                      ]
+                    },
+                    "official_relations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "playbook_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "relation": {
+                            "type": "string",
+                            "enum": [
+                              "replaces",
+                              "disproves",
+                              "duplicates"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "playbook_id",
+                          "version",
+                          "relation"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "merged_into": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "archive_note": {
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "updated_at": {
@@ -10767,6 +11165,13 @@
                                       "version"
                                     ],
                                     "additionalProperties": false
+                                  },
+                                  "official_relations": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": true
+                                    }
                                   },
                                   "related": {
                                     "type": "array",
@@ -10971,7 +11376,19 @@
                         "type": "string"
                       }
                     },
+                    "upstream_withdrawn_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
                     "align_candidate_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "relation_recheck_ids": {
                       "type": "array",
                       "items": {
                         "type": "string"
@@ -11171,6 +11588,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -11274,7 +11693,9 @@
           "INSPECT_PRIVATE_PLAYBOOKS",
           "CONNECT_ACCOUNT",
           "MERGE_OFFICIAL_UPDATE",
-          "ALIGN_WITH_OFFICIAL"
+          "ALIGN_WITH_OFFICIAL",
+          "OFFICIAL_WITHDRAWN",
+          "RECHECK_OFFICIAL_RELATION"
         ]
       }
     },
@@ -11298,13 +11719,13 @@
               ]
             },
             "private_playbook_id": {
-              "description": "Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create`; required for `evolve`, `rollback`, or `archive`. With `fork` in the hosted library, it names an entry to rebuild as a fork of `source_playbook_id` while keeping its id: without `content` or `patch` it becomes an unedited fork, and with them it becomes the user's copy of the latest official version plus those changes, which is how merges and alignment keep the user's additions. Its earlier text stays in its revisions.",
+              "description": "Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create`; required for `evolve`, `rollback`, or `archive`. With `fork` in the hosted library, it names an entry to rebuild on the latest version of `source_playbook_id` while keeping its id: send the entry's own additions as `patch` or the whole rebuilt text as `content`. This is how merges and alignment keep the user's additions. Its earlier text stays in its revisions.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
             },
             "source_playbook_id": {
-              "description": "Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). In the hosted library a plain fork stores only a link that always shows the official playbook's latest version; the first `evolve` makes the user's own copy of that version and records it in `content.upstream`. Passing `title`, `summary`, `applies_to`, `content`, or `patch` with the fork makes the copy at once; send either `content` or `patch`, not both. A self-hosted server copies the local playbook file.",
+              "description": "Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). A fork is the user's own version of the latest official text, so it must carry their changes: `patch` (applied to the official text) or the whole rebuilt `content`, not both. The server records the official version it used in `content.upstream`. To use an official playbook as it is, read it with `get_playbook` or record it in a project with `save_my_project`; nothing needs saving here.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
@@ -12043,7 +12464,7 @@
                   "additionalProperties": false
                 },
                 "upstream": {
-                  "description": "Private copies only: the official playbook and version this copy is based on (`playbook_id` and `version`). The server fills it in when a fork becomes a copy; move it with `patch.set_upstream`. Public playbooks never carry it.",
+                  "description": "Private copies only: the official playbook and version this copy is based on (`playbook_id` and `version`). The server fills it in on a fork; move it with `patch.set_upstream`. Public playbooks never carry it.",
                   "type": [
                     "object",
                     "null"
@@ -12066,6 +12487,49 @@
                     "version"
                   ],
                   "additionalProperties": false
+                },
+                "official_relations": {
+                  "description": "Private playbooks only: judgments about official playbooks, one per official playbook, each made against the official `version` you read. `replaces`: this entry replaces it. `disproves`: the evidence here shows it does not hold as a whole. Either makes that official playbook invalid for this user only. `duplicates`: this entry says what the official one says and adds nothing. A partial disagreement is not a relation: fork the official playbook and remove or contest the parts that do not hold. Public playbooks never carry it.",
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "playbook_id": {
+                        "description": "Official playbook the judgment is about.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "version": {
+                        "description": "Official version the judgment was made against (`latest_version` from `get_playbook`). When the official playbook changes later, the audit asks for a recheck.",
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "relation": {
+                        "description": "`replaces`, `disproves`, or `duplicates`.",
+                        "type": "string",
+                        "enum": [
+                          "replaces",
+                          "disproves",
+                          "duplicates"
+                        ]
+                      },
+                      "reason": {
+                        "description": "Why, with its evidence (3 to 1,000 characters). Cite this entry's sources as [R1].",
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "playbook_id",
+                      "version",
+                      "relation",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  }
                 },
                 "related": {
                   "description": "Optional links to related official or private playbooks (`id` and `why`), shown as cards on the page. For entries saved in one batch, save them first, then link them with `patch.append_related` and the returned ids.",
@@ -12107,7 +12571,10 @@
                           "REINFORCE",
                           "REFINE",
                           "CONFLICT",
-                          "SUPERSEDE"
+                          "SUPERSEDE",
+                          "CHECK",
+                          "ARCHIVE",
+                          "RESTORE"
                         ]
                       },
                       "summary": {
@@ -12136,17 +12603,18 @@
               "additionalProperties": false
             },
             "evolution_action": {
-              "description": "Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`.",
+              "description": "Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONFLICT`, `SUPERSEDE`, or `CHECK` (a check against official playbooks that changes no text, sent with `patch.mark_official_checked` or `patch.set_official_relations`).",
               "type": "string",
               "enum": [
                 "REINFORCE",
                 "REFINE",
                 "CONFLICT",
-                "SUPERSEDE"
+                "SUPERSEDE",
+                "CHECK"
               ]
             },
             "change_reason": {
-              "description": "Concise explanation (3 to 500 characters) of why the playbook is evolving; appended to `content.history`. Required when `action` is `evolve`.",
+              "description": "Concise explanation (3 to 500 characters) of why the playbook is changing; appended to `content.history`. Required when `action` is `evolve` or `archive`: archiving and restoring record their reason too, and a merge names the official playbook that now covers the entry.",
               "type": "string",
               "minLength": 3,
               "maxLength": 500
@@ -13102,6 +13570,56 @@
                   ],
                   "additionalProperties": false
                 },
+                "set_official_relations": {
+                  "description": "Replace all judgments about official playbooks (see `content.official_relations`); null clears them.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "playbook_id": {
+                        "description": "Official playbook the judgment is about.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "version": {
+                        "description": "Official version the judgment was made against (`latest_version` from `get_playbook`).",
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "relation": {
+                        "description": "`replaces`, `disproves`, or `duplicates`.",
+                        "type": "string",
+                        "enum": [
+                          "replaces",
+                          "disproves",
+                          "duplicates"
+                        ]
+                      },
+                      "reason": {
+                        "description": "Why, with its evidence (3 to 1,000 characters). Cite this entry's sources as [R1].",
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "playbook_id",
+                      "version",
+                      "relation",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "mark_official_checked": {
+                  "description": "Set true after checking this entry against the official playbooks published since its last check and keeping it as it is; the audit then compares it only with newer official playbooks. Send it with `evolution_action` `CHECK` and say what was checked in `change_reason`.",
+                  "type": "boolean"
+                },
                 "set_notes": {
                   "description": "Optional replacement `notes` string, or null to clear it once the idea is written into the other sections. Does not bypass hand-edited Markdown body conflict checks on local files.",
                   "type": [
@@ -13128,11 +13646,17 @@
               "default": false
             },
             "archived": {
-              "description": "Set true to soft-archive or false to restore a private playbook when `action` is `archive` or `evolve`. Soft-archived playbooks never hard-delete and remain restorable.",
+              "description": "Set true to soft-archive or false to restore a private playbook when `action` is `archive` or `evolve`. Both need `change_reason`. Soft-archived playbooks never hard-delete and remain restorable.",
               "type": "boolean"
             },
+            "merged_into_playbook_id": {
+              "description": "With `action` `archive` and `archived` true: the official playbook that now covers this entry. The entry is archived with its reason, the projects it was in move to the official playbook, and it shows again on its own if that official playbook is withdrawn or the user can no longer read it.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
             "rollback_to_version": {
-              "description": "Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`. Restoring a version that was an unedited fork makes the entry show the official playbook again.",
+              "description": "Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`.",
               "type": "integer",
               "minimum": 1
             },
@@ -13260,6 +13784,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -13508,8 +14034,37 @@
                             "null"
                           ]
                         },
-                        "edited": {
-                          "type": "boolean"
+                        "withdrawn": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "merged",
+                                "superseded",
+                                "invalid",
+                                "other"
+                              ]
+                            },
+                            "into_playbook_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "into_playbook_id",
+                            "note"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -13517,13 +14072,56 @@
                         "version",
                         "current_version",
                         "behind",
-                        "edited"
+                        "withdrawn"
                       ],
                       "additionalProperties": false
                     },
                     {
                       "type": "null"
                     }
+                  ]
+                },
+                "official_relations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "playbook_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "relation": {
+                        "type": "string",
+                        "enum": [
+                          "replaces",
+                          "disproves",
+                          "duplicates"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "playbook_id",
+                      "version",
+                      "relation"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "merged_into": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "archive_note": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "quality_report": {
@@ -13907,6 +14505,10 @@
         ],
         "local_description": "Create, evolve, fork, roll back, or soft-archive one of the user's own structured Quiet Winners growth playbooks on this self-hosted server, stored as a file in the local playbooks directory (ids of the form `local_pb_<slug>`). Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first (for a batch, one approved triage table covers its rows), and never call it from scheduled or automated runs.\n\nPick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.\n\nWrite in the user's language for a busy reader who never saw the source or this chat:\n- State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).\n- State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.\n- Say what to do instead of opening sentences with \"don't\", in the terms people in the trade use.\n- Leave out to-do items and remarks about your own process: tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.\n- After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.\n\nSaves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.\n\nUse `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id` (another of the user's playbooks; forking official playbooks is part of the cloud version); `rollback` with `rollback_to_version`; or `archive` with `archived`.",
         "local_parameters": {
+          "merged_into_playbook_id": "Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.",
+          "content.official_relations": "Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.",
+          "patch.set_official_relations": "Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.",
+          "patch.mark_official_checked": "Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.",
           "content.tags": "Ordered list of 1 to 3 tag slugs (first is primary; 0 to 3 allowed on private drafts), written as lowercase words joined by underscores. A self-hosted server has no official tag catalog: reuse tags the user's other playbooks already use (`get_my_playbooks`) where they fit.",
           "patch.set_tags": "Optional replacement tag slug list (1 to 3 items for active playbooks; 0 to 3 for private drafts; first is primary), written as lowercase words joined by underscores.",
           "source_playbook_id": "Another of the user's own playbooks to fork when `action` is `fork` (`local_pb_<slug>`); the server copies its file. Forking official playbooks is part of the Quiet Winners cloud version.",
@@ -14435,6 +15037,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -14831,6 +15435,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -15262,6 +15868,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -16112,6 +16720,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -16660,6 +17270,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -17051,6 +17663,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -17365,6 +17979,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -18062,6 +18678,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -18352,6 +18970,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -18602,6 +19222,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -20209,12 +20831,22 @@
     {
       "code": "MERGE_OFFICIAL_UPDATE",
       "tool": "get_playbook",
-      "message": "An official playbook that a private copy was derived from has a newer version. Read the copy's base version with `get_playbook` (`version`) and the current one, merge the official changes into the copy as the playbook skill's merge guide describes, check it with `validate_only`, and save only after the user confirms."
+      "message": "An official playbook that a private copy is based on has changed. Read `get_playbook` with `changes_since` set to the copy's `upstream.version`, merge as the playbook skill's merge guide says, and save only after the user confirms."
     },
     {
       "code": "ALIGN_WITH_OFFICIAL",
       "tool": "search_playbooks",
-      "message": "This user recently gained access to official playbooks, and some private playbooks without an official base match official ones by type and main tag. Offer once to align them: turn an entry that an official playbook already covers into an unedited fork of it (`fork` with its `private_playbook_id`), rebase an entry that adds something on the official version and keep the additions, and leave the rest alone."
+      "message": "Official playbooks published since some private entries were last checked share their type and main tag. Offer once to check them as the playbook skill's guide says: merge, rebuild, or mark them checked."
+    },
+    {
+      "code": "OFFICIAL_WITHDRAWN",
+      "tool": "get_my_playbooks",
+      "message": "An official playbook that a private copy is based on was withdrawn. Read the copy's `upstream.withdrawn` and, after asking the user, follow its `kind` as the playbook skill's guide says."
+    },
+    {
+      "code": "RECHECK_OFFICIAL_RELATION",
+      "tool": "get_playbook",
+      "message": "An official playbook that one of the user's entries replaces, disproves or duplicates has changed since. Read the changes with `get_playbook` and `changes_since`, then confirm or drop the judgment."
     },
     {
       "code": "INSPECT_PROJECTS",
@@ -20378,6 +21010,8 @@
                       "INSPECT_PRIVATE_PLAYBOOKS",
                       "MERGE_OFFICIAL_UPDATE",
                       "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",

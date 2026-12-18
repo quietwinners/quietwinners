@@ -138,11 +138,19 @@ Call `get_my_playbooks` with `private_playbook_id` to read the full Markdown bod
 
 ## MERGE_OFFICIAL_UPDATE
 
-An official playbook that a private copy was derived from has a newer version. Read the copy's base version with `get_playbook` (`version`) and the current one, merge the official changes into the copy as the playbook skill's merge guide describes, check it with `validate_only`, and save only after the user confirms.
+An official playbook that a private copy is based on has changed. Read `get_playbook` with `changes_since` set to the copy's `upstream.version`, merge as the playbook skill's merge guide says, and save only after the user confirms.
 
 ## ALIGN_WITH_OFFICIAL
 
-This user recently gained access to official playbooks, and some private playbooks without an official base match official ones by type and main tag. Offer once to align them: turn an entry that an official playbook already covers into an unedited fork of it (`fork` with its `private_playbook_id`), rebase an entry that adds something on the official version and keep the additions, and leave the rest alone.
+Official playbooks published since some private entries were last checked share their type and main tag. Offer once to check them as the playbook skill's guide says: merge, rebuild, or mark them checked.
+
+## OFFICIAL_WITHDRAWN
+
+An official playbook that a private copy is based on was withdrawn. Read the copy's `upstream.withdrawn` and, after asking the user, follow its `kind` as the playbook skill's guide says.
+
+## RECHECK_OFFICIAL_RELATION
+
+An official playbook that one of the user's entries replaces, disproves or duplicates has changed since. Read the changes with `get_playbook` and `changes_since`, then confirm or drop the judgment.
 
 ## INSPECT_PROJECTS
 

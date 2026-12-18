@@ -95,6 +95,8 @@ const KNOWN_TOP_LEVEL_KEYS = new Set([
   "custom_tags",
   "base_version",
   "archived",
+  "archive_note",
+  "merged_into",
   "import_key",
   "updated_at",
   "applies_to",
@@ -120,6 +122,7 @@ const KNOWN_CONTENT_KEYS = new Set([
   "conflicts",
   "superseded",
   "upstream",
+  "official_relations",
   "related",
   "history",
   "notes",
@@ -165,6 +168,7 @@ const KNOWN_CLAIM_VERDICT_KEYS = new Set(["statement", "verdict", "reasoning", "
 const KNOWN_CONFLICT_KEYS = new Set(["side_a", "side_b", "open_question"]);
 const KNOWN_SUPERSEDED_KEYS = new Set(["at", "by", "reason"]);
 const KNOWN_UPSTREAM_KEYS = new Set(["playbook_id", "version"]);
+const KNOWN_OFFICIAL_RELATION_KEYS = new Set(["playbook_id", "version", "relation", "reason"]);
 const KNOWN_RELATED_KEYS = new Set(["id", "why"]);
 const KNOWN_HISTORY_KEYS = new Set(["at", "action", "summary"]);
 const UTF8_BOM = "\uFEFF";
@@ -583,13 +587,20 @@ function spliceExtraTopLevelLines(yamlText: string, extraLines: readonly string[
   return `${outLines.join("\n")}\n`;
 }
 
+/** Header fields rewritten in place when only the status changes, so a hand-edited body stays as it is. */
+interface YamlStatusUpdates {
+  baseVersion: number;
+  archived: boolean;
+  updatedAt: string;
+  /** Why the entry was archived: a string writes it, null drops it, undefined leaves the line alone. */
+  archiveNote?: string | null;
+  /** Official playbook the entry was merged into: a string writes it, null drops it, undefined leaves it alone. */
+  mergedInto?: string | null;
+}
+
 function patchYamlStatusLines(
   yamlLines: readonly string[],
-  updates: {
-    baseVersion: number;
-    archived: boolean;
-    updatedAt: string;
-  },
+  updates: YamlStatusUpdates,
 ): string[] {
   const rootIndent = detectRootIndent(yamlLines);
   const pad = " ".repeat(rootIndent);
@@ -598,6 +609,8 @@ function patchYamlStatusLines(
   let sawVersion = false;
   let sawArchived = false;
   let sawUpdated = false;
+  let sawArchiveNote = false;
+  let sawMergedInto = false;
   let minInsertIdx = 0;
   let afterDocEnd = false;
   let sawNonHeader = false;
@@ -631,7 +644,13 @@ function patchYamlStatusLines(
         ? splitYamlKeyValue(line.slice(rootIndent))
         : null;
     const key = kv?.key;
-    if (key === "base_version" || key === "archived" || key === "updated_at") {
+    if (
+      key === "base_version" ||
+      key === "archived" ||
+      key === "updated_at" ||
+      (key === "archive_note" && updates.archiveNote !== undefined) ||
+      (key === "merged_into" && updates.mergedInto !== undefined)
+    ) {
       if (key === "base_version" && !sawVersion) {
         out.push(`${pad}base_version: ${updates.baseVersion}`);
         sawVersion = true;
@@ -641,6 +660,16 @@ function patchYamlStatusLines(
       } else if (key === "updated_at" && !sawUpdated) {
         out.push(`${pad}updated_at: ${JSON.stringify(updates.updatedAt)}`);
         sawUpdated = true;
+      } else if (key === "archive_note" && !sawArchiveNote) {
+        if (typeof updates.archiveNote === "string") {
+          out.push(`${pad}archive_note: ${JSON.stringify(updates.archiveNote)}`);
+        }
+        sawArchiveNote = true;
+      } else if (key === "merged_into" && !sawMergedInto) {
+        if (typeof updates.mergedInto === "string") {
+          out.push(`${pad}merged_into: ${JSON.stringify(updates.mergedInto)}`);
+        }
+        sawMergedInto = true;
       }
       while (i + 1 < yamlLines.length) {
         const nextLine = yamlLines[i + 1]!;
@@ -667,6 +696,12 @@ function patchYamlStatusLines(
   if (!sawVersion) missing.push(`${pad}base_version: ${updates.baseVersion}`);
   if (!sawArchived) missing.push(`${pad}archived: ${updates.archived ? "true" : "false"}`);
   if (!sawUpdated) missing.push(`${pad}updated_at: ${JSON.stringify(updates.updatedAt)}`);
+  if (!sawArchiveNote && typeof updates.archiveNote === "string") {
+    missing.push(`${pad}archive_note: ${JSON.stringify(updates.archiveNote)}`);
+  }
+  if (!sawMergedInto && typeof updates.mergedInto === "string") {
+    missing.push(`${pad}merged_into: ${JSON.stringify(updates.mergedInto)}`);
+  }
 
   if (missing.length > 0) {
     const contentIdx = out.findIndex((line, idx) => {
@@ -688,11 +723,7 @@ function patchYamlStatusLines(
 
 function patchYamlDocumentStatus(
   rawYaml: string,
-  updates: {
-    baseVersion: number;
-    archived: boolean;
-    updatedAt: string;
-  },
+  updates: YamlStatusUpdates,
 ): { ok: true; text: string } | { ok: false } {
   const withoutBom = rawYaml.startsWith(UTF8_BOM) ? rawYaml.slice(1) : rawYaml;
   const normalized = withoutBom.replace(/\r\n/g, "\n");
@@ -726,6 +757,17 @@ function patchYamlDocumentStatus(
       enumerable: true,
       configurable: true,
     });
+    for (const [key, value] of [
+      ["archive_note", updates.archiveNote],
+      ["merged_into", updates.mergedInto],
+    ] as const) {
+      if (value === undefined) continue;
+      if (value === null) {
+        delete merged[key];
+      } else {
+        Object.defineProperty(merged, key, { value, writable: true, enumerable: true, configurable: true });
+      }
+    }
     const jsonText = JSON.stringify(merged, null, 2)
       .replace(/\u2028/g, "\\u2028")
       .replace(/\u2029/g, "\\u2029");
@@ -745,11 +787,7 @@ function patchYamlDocumentStatus(
 function patchRawStatusFields(
   rawText: string,
   ext: string,
-  updates: {
-    baseVersion: number;
-    archived: boolean;
-    updatedAt: string;
-  },
+  updates: YamlStatusUpdates,
 ): { ok: true; text: string } | { ok: false } {
   if (ext === ".md") {
     const split = splitMarkdownFrontmatter(rawText);
@@ -1451,6 +1489,22 @@ function coerceStructuredContent(
   } else if (upstreamRaw) {
     checkUnknownKeys(upstreamRaw, KNOWN_UPSTREAM_KEYS, "content.upstream", coercionIssues);
   }
+  const officialRelationsRaw = rawContent.official_relations;
+  if (Array.isArray(officialRelationsRaw)) {
+    officialRelationsRaw.forEach((item, index) => {
+      const rec = asRecord(item);
+      if (rec) {
+        checkUnknownKeys(rec, KNOWN_OFFICIAL_RELATION_KEYS, `content.official_relations[${index}]`, coercionIssues);
+      }
+    });
+  } else if (officialRelationsRaw !== undefined && officialRelationsRaw !== null) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.official_relations",
+      message: "content.official_relations must be a list.",
+    });
+  }
   const notes = checkOptionalStr(rawContent.notes, "content.notes");
 
   const claimVerdict = claimVerdictRaw as PlaybookContent["claim_verdict"] | null;
@@ -1481,6 +1535,9 @@ function coerceStructuredContent(
       conflicts,
       ...(superseded ? { superseded } : {}),
       ...(upstream ? { upstream } : {}),
+      ...(Array.isArray(officialRelationsRaw)
+        ? { official_relations: officialRelationsRaw as NonNullable<PlaybookContent["official_relations"]> }
+        : {}),
       related,
       history:
         history.length > 0
@@ -1603,6 +1660,10 @@ interface ParsedLocalRecord {
   content: PlaybookContent;
   baseVersion: number;
   archived: boolean;
+  /** Why the entry was archived, kept in the file header. */
+  archiveNote: string | null;
+  /** Official playbook the entry was merged into when it was archived. */
+  mergedInto: string | null;
   importKey: string | null;
   updatedAt: string;
   bodyMarkdown: string;
@@ -1724,6 +1785,8 @@ function parseLocalRecord(
   const customTags = normalizePrivateCustomTags(rawCustomTagList);
   const baseVersion = posIntVal(meta, "base_version", 1);
   const archived = boolVal(meta, "archived", false);
+  const archiveNote = strVal(meta, "archive_note");
+  const mergedInto = strVal(meta, "merged_into");
   const importKey = strVal(meta, "import_key");
 
   const appliesToResult = coerceAppliesTo(meta, Boolean(structuredRaw));
@@ -1873,6 +1936,8 @@ function parseLocalRecord(
     content,
     baseVersion,
     archived,
+    archiveNote,
+    mergedInto,
     importKey,
     updatedAt,
     bodyMarkdown,
@@ -1894,6 +1959,8 @@ function serializeRecordForExt(
     customTags: string[];
     baseVersion: number;
     archived: boolean;
+    archiveNote?: string | null;
+    mergedInto?: string | null;
     importKey: string | null;
     updatedAt: string;
     appliesTo: PlaybookAppliesTo;
@@ -1908,6 +1975,8 @@ function serializeRecordForExt(
     custom_tags: record.customTags,
     base_version: record.baseVersion,
     archived: record.archived,
+    ...(record.archiveNote ? { archive_note: record.archiveNote } : {}),
+    ...(record.mergedInto ? { merged_into: record.mergedInto } : {}),
     ...(record.importKey ? { import_key: record.importKey } : {}),
     updated_at: record.updatedAt,
     ...(Object.keys(record.appliesTo).length > 0 ? { applies_to: record.appliesTo } : {}),
@@ -1993,8 +2062,11 @@ function toPrivateSummary(record: ParsedLocalRecord): StoredPrivatePlaybookSumma
     relatedIds: meta.related_ids,
     firstTestKillCriteria: meta.first_test_kill_criteria,
       upstream: meta.upstream,
+      officialRelations: meta.official_relations,
     baseVersion: record.baseVersion,
     archived: record.archived,
+    archiveNote: record.archiveNote,
+    mergedInto: record.mergedInto,
     importKey: record.importKey,
     location: record.fileName,
     updatedAt: record.updatedAt,
@@ -2152,6 +2224,7 @@ function dryRunSaveResult(params: {
       relatedIds: meta.related_ids,
       firstTestKillCriteria: meta.first_test_kill_criteria,
       upstream: meta.upstream,
+      officialRelations: meta.official_relations,
       baseVersion: params.baseVersion,
       archived: params.archived,
       importKey: params.importKey,
@@ -2844,6 +2917,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       relatedIds: meta.related_ids,
       firstTestKillCriteria: meta.first_test_kill_criteria,
       upstream: meta.upstream,
+      officialRelations: meta.official_relations,
       baseVersion: 1,
       archived: false,
       importKey: cleanImportKey,
@@ -3018,6 +3092,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       customTags: nextCustomTags,
       baseVersion: nextVersion,
       archived: nextArchived,
+      archiveNote: nextArchived ? record.archiveNote : null,
+      mergedInto: nextArchived ? record.mergedInto : null,
       importKey: record.importKey,
       updatedAt: input.nowIso,
       appliesTo: normalizedAppliesTo,
@@ -3071,8 +3147,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         relatedIds: meta.related_ids,
         firstTestKillCriteria: meta.first_test_kill_criteria,
       upstream: meta.upstream,
+      officialRelations: meta.official_relations,
         baseVersion: nextVersion,
         archived: nextArchived,
+        archiveNote: nextArchived ? record.archiveNote : null,
+        mergedInto: nextArchived ? record.mergedInto : null,
         importKey: record.importKey,
         location: record.fileName,
         updatedAt: input.nowIso,
@@ -3176,6 +3255,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           customTags: [...targetRev.customTags],
           baseVersion: nextVersion,
           archived: record.archived,
+          archiveNote: record.archiveNote,
+          mergedInto: record.mergedInto,
           importKey: record.importKey,
           updatedAt: input.nowIso,
           appliesTo: targetRev.appliesTo,
@@ -3270,8 +3351,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           relatedIds: meta.related_ids,
           firstTestKillCriteria: meta.first_test_kill_criteria,
       upstream: meta.upstream,
+      officialRelations: meta.official_relations,
           baseVersion: nextVersion,
           archived: record.archived,
+          archiveNote: record.archiveNote,
+          mergedInto: record.mergedInto,
           importKey: record.importKey,
           location: record.fileName,
           updatedAt: input.nowIso,
@@ -3293,6 +3377,17 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         : [...record.customTags];
     const nextAppliesTo = input.appliesTo ?? record.appliesTo;
     const nextArchived = input.archived !== undefined ? input.archived : record.archived;
+    // Archiving records why (and where to, for a merge); restoring clears both.
+    const nextArchiveNote = !nextArchived
+      ? null
+      : input.archived === true
+        ? (input.archiveNote ?? record.archiveNote)
+        : record.archiveNote;
+    const nextMergedInto = !nextArchived
+      ? null
+      : input.archived === true
+        ? (input.mergedInto ?? null)
+        : record.mergedInto;
     const nextContentRaw = input.content ?? record.content;
     const nextSummary =
       input.summary !== undefined
@@ -3418,6 +3513,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         baseVersion: nextVersion,
         archived: nextArchived,
         updatedAt: input.nowIso,
+        archiveNote: nextArchiveNote,
+        mergedInto: nextMergedInto,
       });
       if (!patchedRaw.ok) {
         return {
@@ -3443,6 +3540,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         customTags: nextCustomTags,
         baseVersion: nextVersion,
         archived: nextArchived,
+        archiveNote: nextArchiveNote,
+        mergedInto: nextMergedInto,
         importKey: record.importKey,
         updatedAt: input.nowIso,
         appliesTo: finalAppliesTo,
@@ -3497,8 +3596,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         relatedIds: meta.related_ids,
         firstTestKillCriteria: meta.first_test_kill_criteria,
       upstream: meta.upstream,
+      officialRelations: meta.official_relations,
         baseVersion: nextVersion,
         archived: nextArchived,
+        archiveNote: nextArchiveNote,
+        mergedInto: nextMergedInto,
         importKey: record.importKey,
         location: record.fileName,
         updatedAt: input.nowIso,

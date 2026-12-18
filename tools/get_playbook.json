@@ -21,6 +21,7 @@
       "include_examples": { "type": "boolean", "default": true },
       "include_related": { "type": "boolean", "default": false },
       "version": { "type": "integer", "minimum": 1 },
+      "changes_since": { "type": "integer", "minimum": 1 },
       "fields": {
         "type": "array",
         "maxItems": 20,
@@ -47,7 +48,9 @@
               "is_sample": { "type": "boolean" },
               "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
               "content": { "$ref": "#/$defs/playbook_content_output" },
-              "body_markdown": { "type": "string" }
+              "body_markdown": { "type": "string" },
+              "my_version": { "$ref": "#/$defs/playbook_my_version" },
+              "invalidated_for_me": { "$ref": "#/$defs/playbook_invalidated_for_me" }
             },
             "required": ["playbook_id", "title", "summary", "is_sample", "content", "body_markdown"]
           },
@@ -70,7 +73,9 @@
                 "is_sample": { "type": "boolean" },
                 "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
                 "content": { "$ref": "#/$defs/playbook_content_output" },
-                "body_markdown": { "type": "string" }
+                "body_markdown": { "type": "string" },
+                "my_version": { "$ref": "#/$defs/playbook_my_version" },
+                "invalidated_for_me": { "$ref": "#/$defs/playbook_invalidated_for_me" }
               },
               "required": ["playbook_id", "title", "summary", "is_sample", "content", "body_markdown"]
             },
@@ -121,6 +126,10 @@
       "related_playbooks": {
         "type": "array",
         "items": { "$ref": "#/$defs/playbook_related_summary" }
+      },
+      "changes": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/official_playbook_change" }
       }
     },
     "required": ["source", "examples"]

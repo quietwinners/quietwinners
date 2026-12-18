@@ -6,6 +6,7 @@ import type {
   PlaybookConditions,
   PlaybookContent,
   PlaybookEntryKind,
+  PlaybookOfficialRelationKind,
   PlaybookEvidenceLevel,
   PlaybookKnowledgeStatus,
   PlaybookTeamSizeCondition,
@@ -45,8 +46,14 @@ export interface StoredPrivatePlaybookSummary {
   firstTestKillCriteria: string[];
   /** Official playbook and version this private copy started from or was last aligned to. */
   upstream?: { playbook_id: string; version: number } | null;
+  /** Judgments about official playbooks (replaces, disproves, duplicates), each against one official version. */
+  officialRelations?: Array<{ playbook_id: string; version: number; relation: PlaybookOfficialRelationKind }>;
   baseVersion: number;
   archived: boolean;
+  /** Why the entry was archived. */
+  archiveNote?: string | null;
+  /** Official playbook the entry was merged into when it was archived. */
+  mergedInto?: string | null;
   importKey: string | null;
   location: string | null;
   updatedAt: string;

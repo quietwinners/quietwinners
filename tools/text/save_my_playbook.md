@@ -46,11 +46,11 @@ Mutation to perform: `create`, `evolve`, `fork`, `rollback`, or `archive`. Omit 
 
 ### private_playbook_id
 
-Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create`; required for `evolve`, `rollback`, or `archive`. With `fork` in the hosted library, it names an entry to rebuild as a fork of `source_playbook_id` while keeping its id: without `content` or `patch` it becomes an unedited fork, and with them it becomes the user's copy of the latest official version plus those changes, which is how merges and alignment keep the user's additions. Its earlier text stays in its revisions.
+Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create`; required for `evolve`, `rollback`, or `archive`. With `fork` in the hosted library, it names an entry to rebuild on the latest version of `source_playbook_id` while keeping its id: send the entry's own additions as `patch` or the whole rebuilt text as `content`. This is how merges and alignment keep the user's additions. Its earlier text stays in its revisions.
 
 ### source_playbook_id
 
-Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). In the hosted library a plain fork stores only a link that always shows the official playbook's latest version; the first `evolve` makes the user's own copy of that version and records it in `content.upstream`. Passing `title`, `summary`, `applies_to`, `content`, or `patch` with the fork makes the copy at once; send either `content` or `patch`, not both. A self-hosted server copies the local playbook file.
+Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). A fork is the user's own version of the latest official text, so it must carry their changes: `patch` (applied to the official text) or the whole rebuilt `content`, not both. The server records the official version it used in `content.upstream`. To use an official playbook as it is, read it with `get_playbook` or record it in a project with `save_my_project`; nothing needs saving here.
 
 ### storage
 
@@ -418,7 +418,7 @@ Concise explanation of why the tactic was retired or replaced.
 
 ### content.upstream
 
-Private copies only: the official playbook and version this copy is based on (`playbook_id` and `version`). The server fills it in when a fork becomes a copy; move it with `patch.set_upstream`. Public playbooks never carry it.
+Private copies only: the official playbook and version this copy is based on (`playbook_id` and `version`). The server fills it in on a fork; move it with `patch.set_upstream`. Public playbooks never carry it.
 
 ### content.upstream.playbook_id
 
@@ -427,6 +427,26 @@ Official playbook identifier the copy started from.
 ### content.upstream.version
 
 Official version the copy started from or was last aligned to.
+
+### content.official_relations
+
+Private playbooks only: judgments about official playbooks, one per official playbook, each made against the official `version` you read. `replaces`: this entry replaces it. `disproves`: the evidence here shows it does not hold as a whole. Either makes that official playbook invalid for this user only. `duplicates`: this entry says what the official one says and adds nothing. A partial disagreement is not a relation: fork the official playbook and remove or contest the parts that do not hold. Public playbooks never carry it.
+
+### content.official_relations[].playbook_id
+
+Official playbook the judgment is about.
+
+### content.official_relations[].version
+
+Official version the judgment was made against (`latest_version` from `get_playbook`). When the official playbook changes later, the audit asks for a recheck.
+
+### content.official_relations[].relation
+
+`replaces`, `disproves`, or `duplicates`.
+
+### content.official_relations[].reason
+
+Why, with its evidence (3 to 1,000 characters). Cite this entry's sources as [R1].
 
 ### content.related
 
@@ -462,11 +482,11 @@ The user's own raw idea on a quick `draft`, shown on the page until `why_it_work
 
 ### evolution_action
 
-Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`.
+Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONFLICT`, `SUPERSEDE`, or `CHECK` (a check against official playbooks that changes no text, sent with `patch.mark_official_checked` or `patch.set_official_relations`).
 
 ### change_reason
 
-Concise explanation (3 to 500 characters) of why the playbook is evolving; appended to `content.history`. Required when `action` is `evolve`.
+Concise explanation (3 to 500 characters) of why the playbook is changing; appended to `content.history`. Required when `action` is `evolve` or `archive`: archiving and restoring record their reason too, and a merge names the official playbook that now covers the entry.
 
 ### patch
 
@@ -928,6 +948,30 @@ Official playbook identifier to align the copy with.
 
 Official version the copy now matches.
 
+### patch.set_official_relations
+
+Replace all judgments about official playbooks (see `content.official_relations`); null clears them.
+
+### patch.set_official_relations[].playbook_id
+
+Official playbook the judgment is about.
+
+### patch.set_official_relations[].version
+
+Official version the judgment was made against (`latest_version` from `get_playbook`).
+
+### patch.set_official_relations[].relation
+
+`replaces`, `disproves`, or `duplicates`.
+
+### patch.set_official_relations[].reason
+
+Why, with its evidence (3 to 1,000 characters). Cite this entry's sources as [R1].
+
+### patch.mark_official_checked
+
+Set true after checking this entry against the official playbooks published since its last check and keeping it as it is; the audit then compares it only with newer official playbooks. Send it with `evolution_action` `CHECK` and say what was checked in `change_reason`.
+
 ### patch.set_notes
 
 Optional replacement `notes` string, or null to clear it once the idea is written into the other sections. Does not bypass hand-edited Markdown body conflict checks on local files.
@@ -946,17 +990,37 @@ Set true with `create`, `evolve`, or `fork` to run every check a save runs (vali
 
 ### archived
 
-Set true to soft-archive or false to restore a private playbook when `action` is `archive` or `evolve`. Soft-archived playbooks never hard-delete and remain restorable.
+Set true to soft-archive or false to restore a private playbook when `action` is `archive` or `evolve`. Both need `change_reason`. Soft-archived playbooks never hard-delete and remain restorable.
+
+### merged_into_playbook_id
+
+With `action` `archive` and `archived` true: the official playbook that now covers this entry. The entry is archived with its reason, the projects it was in move to the official playbook, and it shows again on its own if that official playbook is withdrawn or the user can no longer read it.
 
 ### rollback_to_version
 
-Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`. Restoring a version that was an unedited fork makes the entry show the official playbook again.
+Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`.
 
 ### import_key
 
 Optional stable source key (such as `local_pb_<slug>`) for idempotent local-to-hosted import. Re-importing with the same `import_key` updates in place without creating duplicates.
 
 ## Local parameters
+
+### merged_into_playbook_id
+
+Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.
+
+### content.official_relations
+
+Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.
+
+### patch.set_official_relations
+
+Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.
+
+### patch.mark_official_checked
+
+Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.
 
 ### content.tags
 

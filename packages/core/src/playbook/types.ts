@@ -53,7 +53,11 @@ export interface PlaybookTagSummaryPage {
 export type PlaybookEntryKind = "tactic" | "claim_check";
 export type PlaybookKnowledgeStatus = "draft" | "active" | "contested" | "superseded";
 export type PlaybookEvidenceLevel = "L1" | "L2" | "L3" | "L4" | "L5";
-export type PlaybookEvolutionAction = "NEW" | "REINFORCE" | "REFINE" | "CONFLICT" | "SUPERSEDE";
+export type PlaybookEvolutionAction = "NEW" | "REINFORCE" | "REFINE" | "CONFLICT" | "SUPERSEDE" | "CHECK";
+/** History also records archiving and restoring, which are not evolution actions. */
+export type PlaybookHistoryAction = PlaybookEvolutionAction | "ARCHIVE" | "RESTORE";
+/** How a private playbook relates to an official one: it replaces it, disproves it, or says the same thing. */
+export type PlaybookOfficialRelationKind = "replaces" | "disproves" | "duplicates";
 
 export type PlaybookDataOrigin =
   | "official_doc"
@@ -212,7 +216,7 @@ export interface PlaybookRelatedLink {
 
 export interface PlaybookHistoryItem {
   at: string;
-  action: PlaybookEvolutionAction;
+  action: PlaybookHistoryAction;
   summary: string;
 }
 
@@ -227,6 +231,14 @@ export type PlaybookValidationScope = "public" | "private";
 export interface PlaybookUpstream {
   playbook_id: string;
   version: number;
+}
+
+/** Private playbooks only: a judgment about an official playbook, made against one of its versions. */
+export interface PlaybookOfficialRelation {
+  playbook_id: string;
+  version: number;
+  relation: PlaybookOfficialRelationKind;
+  reason: string;
 }
 
 export interface PlaybookContent {
@@ -263,6 +275,8 @@ export interface PlaybookContent {
   superseded?: PlaybookSuperseded;
   /** Private copies only: the official playbook and version this copy was forked from or last aligned to. */
   upstream?: PlaybookUpstream | null;
+  /** Private playbooks only: judgments about official playbooks, each made against one official version. */
+  official_relations?: PlaybookOfficialRelation[];
   /** Linked official or private playbooks. */
   related: PlaybookRelatedLink[];
   /** Append-only evolution history. */
@@ -304,6 +318,10 @@ export interface PlaybookEvolutionPatch {
   set_superseded?: PlaybookSuperseded | null;
   /** Move the official base after aligning or merging an official update, or clear it with null. */
   set_upstream?: PlaybookUpstream | null;
+  /** Replace the judgments about official playbooks, or clear them with null. */
+  set_official_relations?: PlaybookOfficialRelation[] | null;
+  /** Record that the entry was checked against the official playbooks published so far. */
+  mark_official_checked?: boolean;
   set_notes?: string | null;
 }
 
@@ -363,6 +381,14 @@ export interface PlaybookAuditReport {
   stale_ids: string[];
   high_inference_ids: string[];
   superseded_ids: string[];
+  /** Private copies whose official playbook is newer than their base. */
+  upstream_behind_ids?: string[];
+  /** Private copies whose official playbook was withdrawn. */
+  upstream_withdrawn_ids?: string[];
+  /** Entries without an official base that may overlap official playbooks published since they were last checked. */
+  align_candidate_ids?: string[];
+  /** Entries whose official relation was judged against a version the official playbook has since changed. */
+  relation_recheck_ids?: string[];
   issues: PlaybookAuditIssue[];
 }
 

@@ -92,7 +92,9 @@
             "checks_count": { "type": "integer", "minimum": 0 },
             "examples_count": { "type": "integer", "minimum": 0 },
             "updated_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
-            "requires_membership": { "type": "boolean" }
+            "requires_membership": { "type": "boolean" },
+            "my_version": { "$ref": "#/$defs/playbook_my_version" },
+            "invalidated_for_me": { "$ref": "#/$defs/playbook_invalidated_for_me" }
           },
           "required": [
             "playbook_id",

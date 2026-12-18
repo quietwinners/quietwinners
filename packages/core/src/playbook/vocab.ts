@@ -8,7 +8,9 @@ import type {
   PlaybookEntryKind,
   PlaybookEvidenceLevel,
   PlaybookEvolutionAction,
+  PlaybookHistoryAction,
   PlaybookKnowledgeStatus,
+  PlaybookOfficialRelationKind,
   PlaybookProofOutcome,
   PlaybookRunOutcome,
   PlaybookTagGroupId,
@@ -79,6 +81,20 @@ export const PLAYBOOK_EVOLUTION_ACTIONS: readonly PlaybookEvolutionAction[] = [
   "REFINE",
   "CONFLICT",
   "SUPERSEDE",
+  "CHECK",
+];
+
+/** History items also record archiving and restoring. */
+export const PLAYBOOK_HISTORY_ACTIONS: readonly PlaybookHistoryAction[] = [
+  ...PLAYBOOK_EVOLUTION_ACTIONS,
+  "ARCHIVE",
+  "RESTORE",
+];
+
+export const PLAYBOOK_OFFICIAL_RELATIONS: readonly PlaybookOfficialRelationKind[] = [
+  "replaces",
+  "disproves",
+  "duplicates",
 ];
 
 export const PLAYBOOK_DATA_ORIGINS: readonly PlaybookDataOrigin[] = [

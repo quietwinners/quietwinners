@@ -10,7 +10,7 @@ Read the full Quiet Winners founder playbook for a single `playbook_id`, or read
 
 Use this tool only for the 1 to 5 playbooks you shortlisted with `search_playbooks` for the user's current question so context stays focused and relevant; do not bulk-export or systematically dump the catalog. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.
 
-Hosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`).
+Hosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). For a signed-in user each playbook also carries `my_version` (their own version of it, and whether it is behind) and `invalidated_for_me` (one of their playbooks replaces or disproves it): advise from their version, and do not recommend one that is invalid for them.
 
 ## Local description
 
@@ -89,6 +89,10 @@ When true, also returns compact summaries (`related_playbooks`) for one-hop link
 ### version
 
 Optional earlier version of the official playbook to read, such as the version a private copy was forked from (its `upstream` in `get_my_playbooks`). Works with `playbook_id` only; the answer carries `latest_version`. The same access rules apply as for the current version.
+
+### changes_since
+
+Optional version to list changes from, such as a copy's `upstream.version` or a judged `official_relations[].version`. Works with `playbook_id` only; the answer then carries `changes`: each later official version with its `change_type` (`new`, `wording`, `addition`, `correction`, `scope`, or `withdrawal`) and `note`, which say how to bring the user's version up to date.
 
 ### fields
 

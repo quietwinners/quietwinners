@@ -30,6 +30,7 @@
       "allow_duplicate": { "type": "boolean", "default": false },
       "validate_only": { "type": "boolean", "default": false },
       "archived": { "type": "boolean" },
+      "merged_into_playbook_id": { "type": "string", "minLength": 1, "maxLength": 80 },
       "rollback_to_version": { "type": "integer", "minimum": 1 },
       "import_key": { "type": "string", "minLength": 1, "maxLength": 120 }
     },
@@ -58,6 +59,9 @@
           "location": { "type": ["string", "null"] },
           "rolled_back_from_version": { "type": ["integer", "null"], "minimum": 1 },
           "upstream": { "anyOf": [{ "$ref": "#/$defs/playbook_upstream_status" }, { "type": "null" }] },
+          "official_relations": { "type": "array", "items": { "$ref": "#/$defs/playbook_official_relation_summary" } },
+          "merged_into": { "type": ["string", "null"] },
+          "archive_note": { "type": ["string", "null"] },
           "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
           "normalizations": {
             "type": "array",

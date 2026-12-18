@@ -2091,7 +2091,7 @@ function isSafePlaybookId(id: string): boolean {
 // The self-hosted server cannot see the official library, so it reports the base it knows and nothing newer.
 function localUpstreamStatus(upstream: StoredPrivatePlaybookSummary["upstream"]): Record<string, unknown> | null {
   return upstream
-    ? { playbook_id: upstream.playbook_id, version: upstream.version, current_version: null, behind: null, edited: true }
+    ? { playbook_id: upstream.playbook_id, version: upstream.version, current_version: null, behind: null, withdrawn: null }
     : null;
 }
 
@@ -2117,6 +2117,9 @@ function formatPrivatePlaybookSummary(item: StoredPrivatePlaybookSummary): Recor
     import_key: item.importKey,
     location: item.location,
     upstream: localUpstreamStatus(item.upstream),
+    official_relations: (item.officialRelations ?? []).map((rel) => ({ ...rel })),
+    merged_into: item.mergedInto ?? null,
+    archive_note: item.archiveNote ?? null,
     updated_at: item.updatedAt,
   };
 }
@@ -2997,6 +3000,9 @@ function mapSavePrivatePlaybookResult(
     location: pb.location,
     rolled_back_from_version: result.rolledBackFromVersion,
     upstream: localUpstreamStatus(pb.upstream),
+    official_relations: (pb.officialRelations ?? []).map((rel) => ({ ...rel })),
+    merged_into: pb.mergedInto ?? null,
+    archive_note: pb.archiveNote ?? null,
     quality_report: result.qualityReport,
     normalizations: result.normalizations,
     updated_at: pb.updatedAt,
@@ -3115,6 +3121,13 @@ async function handleSaveMyPlaybook(
     }
     if (args.content !== undefined && args.patch !== undefined) {
       problems.push({ path: "patch", problem: "send either content or patch, not both" });
+    }
+    if (args.content === undefined && args.patch === undefined) {
+      problems.push({
+        path: "patch",
+        problem:
+          "a fork carries the user's own changes as patch or content; to use an official playbook as it is, read it with get_playbook or record it in a project with save_my_project",
+      });
     }
     if (problems.length) {
       throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
@@ -3385,6 +3398,21 @@ async function handleSaveMyPlaybook(
         problem: "cannot combine action archive with content edits, evolution patches, or rollback",
       });
     }
+    if (typeof args.change_reason !== "string" || args.change_reason.trim().length < 3) {
+      problems.push({
+        path: "change_reason",
+        problem:
+          "required (at least 3 characters) when archiving or restoring: say why, and for a merge which official playbook now covers it",
+      });
+    }
+    if (args.merged_into_playbook_id !== undefined) {
+      const mergedId = typeof args.merged_into_playbook_id === "string" ? args.merged_into_playbook_id.trim() : "";
+      if (args.archived !== true) {
+        problems.push({ path: "merged_into_playbook_id", problem: "only when archiving (archived true)" });
+      } else if (!mergedId || !isSafePlaybookId(mergedId)) {
+        problems.push({ path: "merged_into_playbook_id", problem: "must name the official playbook that now covers this entry" });
+      }
+    }
   } else {
     // evolve: always requires evolution_action and change_reason (never silent full-body overwrite).
     const evoAction = args.evolution_action;
@@ -3398,11 +3426,12 @@ async function handleSaveMyPlaybook(
       evoAction !== "REINFORCE" &&
       evoAction !== "REFINE" &&
       evoAction !== "CONFLICT" &&
-      evoAction !== "SUPERSEDE"
+      evoAction !== "SUPERSEDE" &&
+      evoAction !== "CHECK"
     ) {
       problems.push({
         path: "evolution_action",
-        problem: "required when action is evolve (REINFORCE, REFINE, CONFLICT, or SUPERSEDE)",
+        problem: "required when action is evolve (REINFORCE, REFINE, CONFLICT, SUPERSEDE, or CHECK)",
       });
     }
     if (typeof args.change_reason !== "string" || args.change_reason.trim().length < 3) {
@@ -3456,6 +3485,12 @@ async function handleSaveMyPlaybook(
         privatePlaybookId: rawId,
         expectedBaseVersion,
         ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
+        ...(action === "archive" && args.archived === true && typeof args.change_reason === "string"
+          ? { archiveNote: args.change_reason.trim() }
+          : {}),
+        ...(action === "archive" && args.archived === true && typeof args.merged_into_playbook_id === "string"
+          ? { mergedInto: args.merged_into_playbook_id.trim() }
+          : {}),
         ...(action === "rollback" ? { rollbackToVersion: Number(args.rollback_to_version) } : {}),
         source: "ai_via_mcp",
         nowIso,
@@ -3503,6 +3538,12 @@ async function handleSaveMyPlaybook(
     privatePlaybookId: rawId,
     expectedBaseVersion,
     ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
+    ...(action === "archive" && args.archived === true && typeof args.change_reason === "string"
+      ? { archiveNote: args.change_reason.trim() }
+      : {}),
+    ...(action === "archive" && args.archived === true && typeof args.merged_into_playbook_id === "string"
+      ? { mergedInto: args.merged_into_playbook_id.trim() }
+      : {}),
     ...(action === "rollback" ? { rollbackToVersion: Number(args.rollback_to_version) } : {}),
     source: "ai_via_mcp",
     nowIso,

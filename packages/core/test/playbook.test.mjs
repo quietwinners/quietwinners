@@ -24,8 +24,10 @@ import {
   normalizePlaybookTagId,
   parsePlaybookYaml,
   parsePlaybookYamlWithError,
+  parsePlaybookOfficialRelations,
   playbookLeadText,
   projectPlaybookContentFields,
+  recordPlaybookHistory,
   renderPlaybookMarkdown,
   resolvePlaybookBudgetCondition,
   resolvePlaybookCadenceCondition,
@@ -1994,6 +1996,84 @@ describe("@quietwinners/core/playbook engine", () => {
     const forked = buildForkedPlaybookContent("pb_free_tools", base, "2026-12-18", 4);
     assert.deepEqual(forked.upstream, { playbook_id: "pb_free_tools", version: 4 });
     assert.equal(buildForkedPlaybookContent("pb_free_tools", withBase, "2026-12-18").upstream, undefined, "no version, no base");
+  });
+
+  test("records judgments about official playbooks on private entries only, with one per official playbook", () => {
+    const base = validActiveContent();
+    const relations = [
+      { playbook_id: "pb_free_tools", version: 3, relation: "replaces", reason: "Our own run replaces it [R1]" },
+      { playbook_id: "pb_old_seo", version: 1, relation: "disproves", reason: "The platform removed the feature" },
+    ];
+    const privateRes = validatePlaybookContent({ ...base, official_relations: relations }, { scope: "private", todayIso: "2026-12-18" });
+    assert.equal(privateRes.ok, true, JSON.stringify(privateRes.issues));
+    assert.deepEqual(privateRes.content.official_relations, relations);
+    assert.deepEqual(extractPlaybookContentMeta(privateRes.content).official_relations, [
+      { playbook_id: "pb_free_tools", version: 3, relation: "replaces" },
+      { playbook_id: "pb_old_seo", version: 1, relation: "disproves" },
+    ]);
+
+    const publicRes = validatePlaybookContent({ ...base, official_relations: relations }, { scope: "public", todayIso: "2026-12-18" });
+    assert.ok(publicRes.issues.some((i) => i.path === "content.official_relations" && i.code === "INVALID_FIELD"));
+
+    // A copy cannot judge its own official base.
+    const ownBase = validatePlaybookContent(
+      { ...base, upstream: { playbook_id: "pb_free_tools", version: 2 }, official_relations: relations },
+      { scope: "private", todayIso: "2026-12-18" },
+    );
+    assert.ok(ownBase.issues.some((i) => i.path === "content.official_relations" && i.code === "INVALID_FIELD"));
+
+    const issues = [];
+    const parsed = parsePlaybookOfficialRelations(
+      [
+        relations[0],
+        { ...relations[0], reason: "Same playbook twice" },
+        { playbook_id: "pb_x", version: 0, relation: "replaces", reason: "Bad version" },
+        { playbook_id: "pb_y", version: 1, relation: "partly", reason: "Bad relation" },
+        { playbook_id: "pb_z", version: 1, relation: "duplicates", reason: "no" },
+      ],
+      "patch.set_official_relations",
+      issues,
+    );
+    assert.deepEqual(parsed.map((item) => item.playbook_id), ["pb_free_tools"]);
+    assert.deepEqual(
+      issues.map((i) => i.code),
+      ["DUPLICATE_ITEM", "INVALID_TYPE", "INVALID_ENUM", "REQUIRED_FIELD"],
+    );
+
+    const set = applyPlaybookEvolutionPatch(privateRes.content, { set_official_relations: [relations[1]], mark_official_checked: true }, {
+      action: "CHECK",
+      changeReason: "Checked against the new official playbooks",
+      todayIso: "2026-12-18",
+    });
+    assert.equal(set.ok, true, JSON.stringify(set.ok ? [] : set.issues));
+    assert.deepEqual(set.content.official_relations, [relations[1]]);
+    assert.equal(set.content.history.at(-1).action, "CHECK");
+    const cleared = applyPlaybookEvolutionPatch(set.content, { set_official_relations: null }, {
+      action: "REFINE",
+      changeReason: "Dropped the judgment",
+      todayIso: "2026-12-18",
+    });
+    assert.equal(cleared.content.official_relations, undefined);
+    const badMark = applyPlaybookEvolutionPatch(set.content, { mark_official_checked: false }, {
+      action: "CHECK",
+      changeReason: "Wrong flag",
+      todayIso: "2026-12-18",
+    });
+    assert.equal(badMark.ok, false);
+    const judgesBase = applyPlaybookEvolutionPatch(
+      set.content,
+      { set_upstream: { playbook_id: "pb_old_seo", version: 1 } },
+      { action: "REFINE", changeReason: "Rebased on the disproved playbook", todayIso: "2026-12-18" },
+    );
+    assert.equal(judgesBase.ok, false);
+
+    // Archiving and restoring leave their reason in the history without touching anything else.
+    const archived = recordPlaybookHistory(set.content, { action: "ARCHIVE", summary: "Merged into pb_free_tools", todayIso: "2026-12-18T10:00:00Z" });
+    assert.deepEqual(archived.history.at(-1), { at: "2026-12-18", action: "ARCHIVE", summary: "Merged into pb_free_tools" });
+    assert.deepEqual(archived.official_relations, set.content.official_relations);
+    assert.equal(set.content.history.at(-1).action, "CHECK", "the input is not changed");
+    const reread = validatePlaybookContent(archived, { scope: "private", todayIso: "2026-12-18" });
+    assert.equal(reread.ok, true, JSON.stringify(reread.issues));
   });
 
   test("checks duplicates on what a playbook was distilled from, not on references many share", () => {

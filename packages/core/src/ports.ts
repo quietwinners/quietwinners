@@ -540,6 +540,10 @@ export interface UpdatePrivatePlaybookInput {
   appliesTo?: PlaybookAppliesTo;
   content?: PlaybookContent;
   archived?: boolean;
+  /** Why the entry is being archived (kept with it); ignored when restoring, which clears it. */
+  archiveNote?: string;
+  /** Official playbook the entry is being merged into when it is archived. */
+  mergedInto?: string;
   rollbackToVersion?: number;
   source: PrivatePlaybookSource;
   nowIso: string;

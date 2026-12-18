@@ -22,6 +22,7 @@ import type {
   PlaybookRunLog,
   PlaybookSource,
   PlaybookStep,
+  PlaybookOfficialRelation,
   PlaybookValidationIssue,
   PlaybookValidationResult,
   PlaybookValidationScope,
@@ -33,7 +34,8 @@ import {
   PLAYBOOK_DATA_ORIGINS,
   PLAYBOOK_ENTRY_KINDS,
   PLAYBOOK_EVIDENCE_LEVELS,
-  PLAYBOOK_EVOLUTION_ACTIONS,
+  PLAYBOOK_HISTORY_ACTIONS,
+  PLAYBOOK_OFFICIAL_RELATIONS,
   PLAYBOOK_KNOWLEDGE_STATUSES,
   PLAYBOOK_LIST_LIMITS,
   PLAYBOOK_PROOF_OUTCOMES,
@@ -175,6 +177,103 @@ export function findUnknownAttributionTags(text: string): string[] {
     if (match[1]) add(match[1]);
   }
   return found;
+}
+
+/** Most judgments about official playbooks one private playbook can carry. */
+export const MAX_PLAYBOOK_OFFICIAL_RELATIONS = 20;
+
+/** Parses judgments about official playbooks, recording each problem under `path`. */
+export function parsePlaybookOfficialRelations(
+  raw: unknown,
+  path: string,
+  issues: PlaybookValidationIssue[],
+): PlaybookOfficialRelation[] {
+  if (!Array.isArray(raw)) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path,
+      message: `${path} must be an array of { playbook_id, version, relation, reason }.`,
+    });
+    return [];
+  }
+  if (raw.length > MAX_PLAYBOOK_OFFICIAL_RELATIONS) {
+    issues.push({
+      severity: "error",
+      code: "TOO_MANY_ITEMS",
+      path,
+      message: `${path} holds at most ${MAX_PLAYBOOK_OFFICIAL_RELATIONS} official playbooks.`,
+    });
+  }
+  const out: PlaybookOfficialRelation[] = [];
+  const seen = new Set<string>();
+  raw.slice(0, MAX_PLAYBOOK_OFFICIAL_RELATIONS).forEach((item, index) => {
+    const p = `${path}[${index}]`;
+    if (!isPlainObject(item)) {
+      issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each official relation must be an object." });
+      return;
+    }
+    const id = typeof item.playbook_id === "string" ? item.playbook_id.trim() : "";
+    const version = item.version;
+    const relation = typeof item.relation === "string" ? item.relation.trim() : "";
+    const reason = typeof item.reason === "string" ? item.reason.trim() : "";
+    let ok = true;
+    if (!id || id.length > 80) {
+      issues.push({
+        severity: "error",
+        code: "REQUIRED_FIELD",
+        path: `${p}.playbook_id`,
+        message: "playbook_id must name the official playbook (up to 80 characters).",
+      });
+      ok = false;
+    }
+    if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: `${p}.version`,
+        message: "version must be the official version the judgment was made against (a positive integer).",
+      });
+      ok = false;
+    }
+    if (!(PLAYBOOK_OFFICIAL_RELATIONS as readonly string[]).includes(relation)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_ENUM",
+        path: `${p}.relation`,
+        message: `relation must be one of: ${PLAYBOOK_OFFICIAL_RELATIONS.join(", ")}.`,
+      });
+      ok = false;
+    }
+    if (reason.length < 3 || reason.length > 1000) {
+      issues.push({
+        severity: "error",
+        code: "REQUIRED_FIELD",
+        path: `${p}.reason`,
+        message: "reason must explain the judgment and its evidence (3 to 1,000 characters).",
+      });
+      ok = false;
+    }
+    if (ok && seen.has(id)) {
+      issues.push({
+        severity: "error",
+        code: "DUPLICATE_ITEM",
+        path: `${p}.playbook_id`,
+        message: "Each official playbook may appear once; keep one judgment per official playbook.",
+      });
+      ok = false;
+    }
+    if (ok) {
+      seen.add(id);
+      out.push({
+        playbook_id: id,
+        version: version as number,
+        relation: relation as PlaybookOfficialRelation["relation"],
+        reason,
+      });
+    }
+  });
+  return out;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -1686,6 +1785,33 @@ export function validatePlaybookContent(
     }
   }
 
+  let official_relations: PlaybookOfficialRelation[] = [];
+  if (rawContent.official_relations !== undefined && rawContent.official_relations !== null) {
+    if (!isPrivateScope) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_FIELD",
+        path: "content.official_relations",
+        message: "Only a private playbook records judgments about official playbooks; remove official_relations before publishing.",
+      });
+    } else {
+      official_relations = parsePlaybookOfficialRelations(
+        rawContent.official_relations,
+        "content.official_relations",
+        issues,
+      );
+      const baseId = upstream?.playbook_id;
+      if (baseId && official_relations.some((item) => item.playbook_id === baseId)) {
+        issues.push({
+          severity: "error",
+          code: "INVALID_FIELD",
+          path: "content.official_relations",
+          message: "A copy cannot replace, disprove or duplicate its own official base; drop that relation or clear upstream.",
+        });
+      }
+    }
+  }
+
   const related: PlaybookRelatedLink[] = [];
   if (
     rawContent.related !== undefined &&
@@ -1740,12 +1866,12 @@ export function validatePlaybookContent(
       if (!DAY_DATE_RE.test(at)) {
         issues.push({ severity: "error", code: "INVALID_DATE", path: `${p}.at`, message: "history.at must be YYYY-MM-DD." });
       }
-      if (!(PLAYBOOK_EVOLUTION_ACTIONS as readonly string[]).includes(action)) {
+      if (!(PLAYBOOK_HISTORY_ACTIONS as readonly string[]).includes(action)) {
         issues.push({
           severity: "error",
           code: "INVALID_ENUM",
           path: `${p}.action`,
-          message: `history.action must be one of: ${PLAYBOOK_EVOLUTION_ACTIONS.join(", ")}.`,
+          message: `history.action must be one of: ${PLAYBOOK_HISTORY_ACTIONS.join(", ")}.`,
         });
       }
       if (!summary) {
@@ -1753,7 +1879,7 @@ export function validatePlaybookContent(
       }
       history.push({
         at,
-        action: (PLAYBOOK_EVOLUTION_ACTIONS as readonly string[]).includes(action)
+        action: (PLAYBOOK_HISTORY_ACTIONS as readonly string[]).includes(action)
           ? (action as PlaybookHistoryItem["action"])
           : "NEW",
         summary,
@@ -1808,6 +1934,7 @@ export function validatePlaybookContent(
     conflicts,
     ...(superseded ? { superseded } : {}),
     ...(upstream ? { upstream } : {}),
+    ...(official_relations.length > 0 ? { official_relations } : {}),
     related,
     history,
     ...(notes ? { notes } : {}),

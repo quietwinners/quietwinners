@@ -529,6 +529,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
         "save_my_playbook",
         {
           action: "archive",
+          change_reason: "Archive in a test",
           private_playbook_id: pbId,
           base_version: 7,
           archived: true,
@@ -564,6 +565,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
         "save_my_playbook",
         {
           action: "archive",
+          change_reason: "Archive in a test",
           private_playbook_id: pbId,
           base_version: 8,
           archived: false,
@@ -617,19 +619,32 @@ ${longLooseTail}
       const legacyArch = await callChecked(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: "local_pb_legacy-notes", base_version: 1, archived: true },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_legacy-notes", base_version: 1, archived: true },
         seq,
       );
       assert.equal(legacyArch.base_version, 2);
       assert.ok(readFileSync(join(playbooksDir, "legacy-notes.md"), "utf8").includes(longLooseTail));
+      // The reason is kept in the file header so the body stays untouched.
+      assert.equal(legacyArch.archive_note, "Archive in a test");
+      assert.match(readFileSync(join(playbooksDir, "legacy-notes.md"), "utf8"), /archive_note: "Archive in a test"/);
+      const noReason = await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: "local_pb_legacy-notes", base_version: 2, archived: false },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+      assert.ok(noReason.data.fields.some((f) => f.path === "change_reason"));
 
       const legacyUnarch = await callChecked(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: "local_pb_legacy-notes", base_version: 2, archived: false },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_legacy-notes", base_version: 2, archived: false },
         seq,
       );
       assert.equal(legacyUnarch.base_version, 3);
+      assert.equal(legacyUnarch.archive_note, null);
+      assert.doesNotMatch(readFileSync(join(playbooksDir, "legacy-notes.md"), "utf8"), /archive_note:/);
 
       const legacyUpdated = await callChecked(
         rt.dispatch,
@@ -814,7 +829,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
           title: "Renamed Elsewhere",
           patch: {},
         },
-        { action: "archive", private_playbook_id: hostedStyleId, base_version: 2, archived: true },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: hostedStyleId, base_version: 2, archived: true },
         { action: "rollback", private_playbook_id: hostedStyleId, base_version: 2, rollback_to_version: 1 },
       ]) {
         const writeMiss = await callExpectError(
@@ -957,6 +972,8 @@ CONFIDENTIAL_LOCAL_BODY_TWO
           action: "fork",
           source_playbook_id: sourceId,
           title: "Calculator Guide (My Fork)",
+          change_reason: "Keep my own angle on the guide",
+          patch: { set_notes: "My own angle on this guide." },
           // The source sits in the same folder, so its source URL is already recorded there.
           allow_duplicate: true,
         },
@@ -979,7 +996,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       const officialFork = await callExpectError(
         rt.dispatch,
         "save_my_playbook",
-        { action: "fork", source_playbook_id: "pb_official_sample" },
+        { action: "fork", source_playbook_id: "pb_official_sample", patch: { set_notes: "x" } },
         "PLAYBOOK_NOT_FOUND",
         seq,
       );
@@ -987,7 +1004,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       const hostedFork = await callExpectError(
         rt.dispatch,
         "save_my_playbook",
-        { action: "fork", source_playbook_id: sourceId, storage: "hosted" },
+        { action: "fork", source_playbook_id: sourceId, storage: "hosted", patch: { set_notes: "x" } },
         "INVALID_ARGUMENTS",
         seq,
       );
@@ -1013,6 +1030,15 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         seq,
       );
       assert.ok(forkBoth.data.fields.some((f) => f.path === "patch"));
+      // A fork is the user's own version, so it must carry their changes.
+      const forkPlain = await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "fork", source_playbook_id: sourceId },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+      assert.ok(forkPlain.data.fields.some((f) => f.path === "patch" && /own changes/.test(f.problem)));
       assert.deepEqual(snapshotTree(playbooksDir), treeBeforeRefusedForks);
 
       // A copy can record its official base; the self-hosted server reports it without a newer version.
@@ -1029,7 +1055,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         },
         seq,
       );
-      const expectedBase = { playbook_id: "pb_official_sample", version: 2, current_version: null, behind: null, edited: true };
+      const expectedBase = { playbook_id: "pb_official_sample", version: 2, current_version: null, behind: null, withdrawn: null };
       assert.deepEqual(rebased.upstream, expectedBase);
       const rebasedDetail = await callChecked(
         rt.dispatch,
@@ -2141,6 +2167,7 @@ Folded body text.
         "save_my_playbook",
         {
           action: "archive",
+          change_reason: "Archive in a test",
           private_playbook_id: "local_pb_structured-obsidian",
           base_version: 2,
           archived: true,
@@ -2157,6 +2184,7 @@ Folded body text.
         "save_my_playbook",
         {
           action: "archive",
+          change_reason: "Archive in a test",
           private_playbook_id: "local_pb_structured-obsidian",
           base_version: 3,
           archived: false,
@@ -2319,6 +2347,7 @@ content:
         "save_my_playbook",
         {
           action: "archive",
+          change_reason: "Archive in a test",
           private_playbook_id: "local_pb_hand-yaml",
           base_version: 1,
           archived: true,
@@ -2341,6 +2370,7 @@ content:
         "save_my_playbook",
         {
           action: "archive",
+          change_reason: "Archive in a test",
           private_playbook_id: "local_pb_hand-yaml",
           base_version: 2,
           archived: false,
@@ -2527,6 +2557,7 @@ content:
         "save_my_playbook",
         {
           action: "archive",
+          change_reason: "Archive in a test",
           private_playbook_id: "local_pb_leading-blank",
           base_version: 1,
           archived: true,
@@ -2670,7 +2701,7 @@ content:
         const archived = await callChecked(
           rt.dispatch,
           "save_my_playbook",
-          { action: "archive", private_playbook_id: id, base_version: 1, archived: true },
+          { action: "archive", change_reason: "Archive in a test", private_playbook_id: id, base_version: 1, archived: true },
           seq,
         );
         assert.equal(archived.base_version, 2);
@@ -2688,7 +2719,7 @@ content:
         const restored = await callChecked(
           rt.dispatch,
           "save_my_playbook",
-          { action: "archive", private_playbook_id: id, base_version: 2, archived: false },
+          { action: "archive", change_reason: "Archive in a test", private_playbook_id: id, base_version: 2, archived: false },
           seq,
         );
         assert.equal(restored.base_version, 3);
@@ -2753,6 +2784,7 @@ content:
         "save_my_playbook",
         {
           action: "archive",
+          change_reason: "Archive in a test",
           private_playbook_id: "local_pb_broken-archive",
           base_version: 1,
           archived: true,
@@ -3262,6 +3294,7 @@ content:
         "save_my_playbook",
         {
           action: "archive",
+          change_reason: "Archive in a test",
           private_playbook_id: id,
           base_version: 3,
           archived: true,
@@ -3275,13 +3308,13 @@ content:
       const archivedHand = await callChecked(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: id, base_version: 3, archived: true },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: id, base_version: 3, archived: true },
         seq,
       );
       const restoredHand = await callChecked(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: id, base_version: archivedHand.base_version, archived: false },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: id, base_version: archivedHand.base_version, archived: false },
         seq,
       );
       const auditAfterRestore = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
@@ -3522,7 +3555,7 @@ content:
       await callChecked(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: "local_pb_loose-ellipsis", base_version: 1, archived: true },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_loose-ellipsis", base_version: 1, archived: true },
         seq,
       );
       const looseReloaded = await callChecked(
@@ -3538,7 +3571,7 @@ content:
       await callChecked(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: "local_pb_struct-ellipsis", base_version: 1, archived: true },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_struct-ellipsis", base_version: 1, archived: true },
         seq,
       );
       const structDiskArchived = readFileSync(structEllipsisPath, "utf8");
@@ -3555,7 +3588,7 @@ content:
       await callChecked(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: "local_pb_struct-ellipsis", base_version: 2, archived: false },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_struct-ellipsis", base_version: 2, archived: false },
         seq,
       );
       await callChecked(
@@ -3580,7 +3613,7 @@ content:
       await callChecked(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: "local_pb_leading-blanks-archive", base_version: 1, archived: true },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_leading-blanks-archive", base_version: 1, archived: true },
         seq,
       );
       const archiveElapsed = Date.now() - archiveStart;
@@ -3624,13 +3657,13 @@ content:
       const arch1 = await callChecked(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: "local_pb_dash-summary", base_version: 2, archived: true },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_dash-summary", base_version: 2, archived: true },
         seq,
       );
       await callChecked(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: "local_pb_dash-summary", base_version: arch1.base_version, archived: false },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_dash-summary", base_version: arch1.base_version, archived: false },
         seq,
       );
       const afterCycleAudit = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
@@ -3921,13 +3954,13 @@ content:
         const a = await callChecked(
           rt.dispatch,
           "save_my_playbook",
-          { action: "archive", private_playbook_id: cycleId, base_version: curVer, archived: true },
+          { action: "archive", change_reason: "Archive in a test", private_playbook_id: cycleId, base_version: curVer, archived: true },
           seq,
         );
         const u = await callChecked(
           rt.dispatch,
           "save_my_playbook",
-          { action: "archive", private_playbook_id: cycleId, base_version: a.base_version, archived: false },
+          { action: "archive", change_reason: "Archive in a test", private_playbook_id: cycleId, base_version: a.base_version, archived: false },
           seq,
         );
         curVer = u.base_version;
@@ -4268,7 +4301,7 @@ content:
       await callExpectError(
         rt.dispatch,
         "save_my_playbook",
-        { action: "archive", private_playbook_id: saved.private_playbook_id, base_version: saved.base_version, archived: true, validate_only: true },
+        { action: "archive", change_reason: "Archive in a test", private_playbook_id: saved.private_playbook_id, base_version: saved.base_version, archived: true, validate_only: true },
         "INVALID_ARGUMENTS",
         seq,
       );
