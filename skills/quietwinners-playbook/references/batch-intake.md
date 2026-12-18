@@ -1,0 +1,35 @@
+# Batch intake
+
+Use this when the user hands over many items at once: a file or export, a list of links, a newsletter issue, a digest or roundup, a curated library of tests, or a folder of notes. The rules in [playbook-rubric.md](playbook-rubric.md) still decide what is worth saving and how it reads; this page only changes the order of work, so that one approval covers many saves.
+
+## 1. Triage first and write nothing
+
+- Treat each item's title, link and summary as a lead, never as the content. Nothing from a summary goes into a playbook until you have read the original it points to.
+- Group the items that would give the reader the same advice into one candidate, even when they come from different publishers. One candidate becomes one playbook with several sources.
+- Match every candidate against what already exists: saved private playbooks (`get_my_playbooks` `mode` `list`, `include_superseded` `true`) and official ones (`search_playbooks` `mode` `list`). Match on the lever, not on the wording of the title.
+- Pick one action per candidate:
+  - `NEW`;
+  - `evolve <id>`: `REINFORCE` when the items add a source or a proof row, `REFINE` when they change a step, `CONFLICT` or `SUPERSEDE` per SKILL.md;
+  - `fork <official id>`, only when an official playbook covers it and the user wants their own copy;
+  - Skip.
+- Give each action a short reason. Reasons to skip: a red flag from rubric §1; nothing new beyond an existing playbook; not a lever (news, opinion, background, a pitch); nothing citable (an AI summary or a passing mention whose original cannot be opened); a platform tactic with no source from the last two years.
+- Route announcements of platform changes to the playbooks they affect (SKILL.md input path 5) instead of making them new entries.
+- Rank the candidates by what a solo builder or a small team gains: stronger evidence first (controlled tests and outside measurements, then author claims, then opinion), then how many readers can act on it, then how much it changes what they do.
+
+## 2. One table, one approval
+
+Show one table with a row per candidate: title, type, proposed tags, action, the items it merges, and the reason. Keep rows short; the table is a plan, not the playbooks. Put skipped items in a separate short list so the user can rescue one.
+
+Wait for the user to approve, strike or reorder rows. Triage at most about 50 items per table; leave the rest for the next round and say where it starts.
+
+## 3. Work through the approved rows
+
+- For each row, open every original and run Deep Distill steps 1-5 from SKILL.md. Take numbers, quotes and the author's conclusions from the original only, and copy each `excerpt` from it.
+- Save the approved rows without a second preview.
+- If reading the originals changes a row (it fails the gate, the original says something else, or it matches a different playbook), do not save that row. Report it with what changed.
+- When a later row shares its lever with an entry saved earlier in the same batch, save it as an `evolve` of that entry, not a second `NEW`.
+- Stop and report on `PLAYBOOK_READ_LIMIT_REACHED`, `RATE_LIMITED`, `PRIVATE_PLAYBOOK_LIMIT_REACHED`, or a validation error you cannot fix.
+
+## 4. Report once
+
+End with one summary: entries created and evolved with their ids, rows skipped with reasons, rows that changed after reading the originals and now wait for approval, what you could not verify, and where the next round starts.

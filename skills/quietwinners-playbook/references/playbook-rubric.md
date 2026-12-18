@@ -174,6 +174,8 @@ Grade the core conclusion, not the best source on the page. A missing named site
 
 Each source needs a unique `ref`, `title`, `author`, `publisher`, `url` (or `null` with `locator`), `published_at` (or `null` with `date_note`) and `verified_at`. Keep a verbatim `excerpt` (up to 400 characters) in the original language. The page lists title, author and date, so copy the real title, or the first line of a post that has none; never make one up from the URL.
 
+**Primary sources.** Cite where the evidence first appeared. An AI summary, a chat export or notes about someone else's article point to that article: open it and cite it, never the summary. A published retelling (a digest, roundup, curated test library or news write-up) points to an original: open it and take the numbers, quotes and the author's own conclusions from there. Where the two differ, the original wins. If the original cannot be opened, cite the retelling at no higher than `L4` and name what it retells in `sources[].note`. The user's own results stay first-party sources.
+
 Check every outside source for these and record what you find in `sources[].note`. If a finding changes what the reader should do, put the action in `skip_if` or a `caution`; if it is a result, put the number in `proof`.
 
 1. Survivorship: one winner shown, failures hidden.
@@ -181,7 +183,7 @@ Check every outside source for these and record what you find in `sources[].note
 3. Mixed attribution: undisclosed ads, seeding or press; other posts by the same author crediting another channel for the same period.
 4. Commercial interest: sells a tool, course, agency or slot.
 5. Missing denominators: relative lifts or gross revenue without baseline, churn, refunds or spend.
-6. Age and drift: open the official page the source cites; when it changed after publication, write the steps to the current version.
+6. Age and drift: open the official page the source cites; when it changed after publication, write the steps to the current version. A tactic that depends on a platform's ranking, ad auction, store review or policy needs a source from the last two years or the platform's current page; with neither, keep it as a `draft` or skip it.
 
 ## 6. What each tier requires
 
@@ -190,7 +192,7 @@ Check every outside source for these and record what you find in `sources[].note
 | Safety and types | No secrets, no dangling `[R#]`, valid values | Same; `contested` needs `conflicts`, `superseded` needs `superseded` | Same |
 | Tactic | Any one body field | `tags`, `best_for` + `skip_if`, `why_it_works`, `how_to.steps`; `first_test` needs `experiment` + `kill_criteria`; missing `conditions` gives a warning | Same |
 | Claim check | Any one body field | `tags`, `claim_verdict` with `statement`, `verdict`, `reasoning`, and at least one `proof` row or a `comparison_table` | Same |
-| `sources` | Optional | Empty gives a warning | At least one, complete |
+| `sources` | Optional | Empty gives a warning | At least one, complete; every outside source with a `url` carries an `excerpt` |
 
 ## 7. Examples
 
@@ -260,7 +262,8 @@ A claim check:
   "sources": [{
     "ref": "R1", "title": "What our redesign did to the numbers", "author": "Author", "publisher": "Example Blog",
     "url": "https://example.com/redesign", "evidence_level": "L2", "origin": "controlled_test",
-    "published_at": "2026-09-12", "verified_at": "2026-12-01"
+    "published_at": "2026-09-12", "verified_at": "2026-12-01",
+    "excerpt": "Verbatim excerpt in the original language."
   }]
 }
 ```

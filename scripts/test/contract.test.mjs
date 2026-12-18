@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.8.0');
-  assert.equal(contract.registry_version, '2.8.0');
+  assert.equal(contract.interface_version, '2.8.1');
+  assert.equal(contract.registry_version, '2.8.1');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.8.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.8.1 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.8.0');
-  assert.equal(contract.registry_version, '2.8.0');
+  assert.equal(contract.interface_version, '2.8.1');
+  assert.equal(contract.registry_version, '2.8.1');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -460,6 +460,13 @@ test('contract 2.8.0 defines 28 tools, operator graph & monitoring, focus-only t
     'evidence_level',
   ]);
   const contentProps = tools.save_my_playbook.inputSchema.properties.content.properties;
+  // Work from originals, quote them on public entries, and approve a batch once.
+  assert.match(contentProps.sources.description, /not from a summary or retelling/);
+  assert.match(tools.save_my_playbook.description, /one approved triage table/);
+  assert.match(
+    contentProps.sources.items.properties.excerpt.description,
+    /Required on public playbooks for every outside source with a url/,
+  );
   assert.equal('primary_phase' in contentProps, false);
   assert.equal('secondary_phases' in contentProps, false);
   assert.equal('categories' in contentProps, false);

@@ -1459,6 +1459,22 @@ export function validatePlaybookContent(
 
       const rawExcerpt = cleanOptionalString(rawSrc.excerpt, `${p}.excerpt`, issues);
       const excerpt = rawExcerpt ? truncateSafe(rawExcerpt, 400) : undefined;
+      // Public entries quote every outside page they cite, so a reviewer can check the claim against the original.
+      if (
+        !isPrivateScope &&
+        url !== null &&
+        !excerpt &&
+        originRaw !== "first_party_internal" &&
+        originRaw !== "synthesis"
+      ) {
+        issues.push({
+          severity: "error",
+          code: "REQUIRED_FIELD",
+          path: `${p}.excerpt`,
+          message:
+            "Public playbooks need a verbatim excerpt (up to 400 characters, in the original language) for every outside source with a url. Open the original page, not a summary of it, and copy the sentence this playbook relies on.",
+        });
+      }
       const note = cleanOptionalString(rawSrc.note, `${p}.note`, issues);
 
       sources.push({

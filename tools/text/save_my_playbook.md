@@ -6,7 +6,7 @@ Save, evolve, fork, or archive a private playbook
 
 ## Description
 
-Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook, hosted or in the local playbooks directory. Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first, and never call it from scheduled or automated runs.
+Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook, hosted or in the local playbooks directory. Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first (for a batch, one approved triage table covers its rows), and never call it from scheduled or automated runs.
 
 Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
@@ -273,7 +273,7 @@ Concrete command, observation, or pass criterion confirming the check passed.
 
 ### content.sources
 
-Grounded source records. The page lists each `title`, `author`, and date, so copy the real title (or the first line of a post that has none). Every [R#] cited must exist here and every source must be cited at least once; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.
+Grounded source records, taken from the original page, not from a summary or retelling of it. The page lists each `title`, `author`, and date, so copy the real title (or the first line of a post that has none). Every [R#] cited must exist here and every source must be cited at least once; private drafts may omit sources, and private first-party or synthesis sources auto-fill omitted metadata defaults.
 
 ### content.sources[].ref
 
@@ -321,7 +321,7 @@ Exact YYYY-MM-DD date when this source was read and verified (auto-filled for pr
 
 ### content.sources[].excerpt
 
-Optional verbatim excerpt (up to 400 characters) preserved in the source's exact original language without translation.
+Verbatim excerpt (up to 400 characters) copied from the original page, in its exact original language without translation. Required on public playbooks for every outside source with a url.
 
 ### content.sources[].note
 

@@ -1947,4 +1947,55 @@ describe("@quietwinners/core/playbook engine", () => {
       "content.how_to.steps[6].caution",
     ]);
   });
+
+  test("asks public entries to quote every outside page they cite", () => {
+    const outside = (extra = {}) => ({
+      ref: "R1",
+      title: "How Free Calculators Drove 120k Monthly Visits",
+      author: "Jamie Founder",
+      publisher: "Indie Growth Notes",
+      url: "https://example.com/posts/free-calculators",
+      evidence_level: "L4",
+      origin: "author_claim",
+      published_at: "2026-09-14",
+      verified_at: "2026-12-12",
+      ...extra,
+    });
+    const run = (source, scope) =>
+      validatePlaybookContent(validActiveContent({ sources: [source] }), {
+        title: "Ship standalone calculators",
+        summary: "Build free calculators that rank for task searches.",
+        scope,
+        todayIso: "2026-12-18",
+      });
+    const excerptIssues = (res) => res.issues.filter((i) => i.path === "content.sources[0].excerpt");
+
+    const publicWithout = run(outside(), "public");
+    assert.equal(publicWithout.ok, false);
+    assert.deepEqual(
+      excerptIssues(publicWithout).map((i) => [i.severity, i.code]),
+      [["error", "REQUIRED_FIELD"]],
+    );
+    assert.deepEqual(
+      excerptIssues(run(outside({ excerpt: "Our mortgage calculator brought in 120,000 visits/month." }), "public")),
+      [],
+    );
+    assert.equal(
+      excerptIssues(run(outside({ origin: "official_doc", evidence_level: "L1" }), "public")).length,
+      1,
+      "official pages are quoted too",
+    );
+
+    assert.deepEqual(excerptIssues(run(outside(), "private")), [], "private entries keep the excerpt optional");
+    assert.deepEqual(
+      excerptIssues(run(outside({ url: null, locator: "Notes from five interviews" }), "public")),
+      [],
+      "nothing to quote without a page",
+    );
+    assert.deepEqual(
+      excerptIssues(run(outside({ origin: "synthesis", evidence_level: "L5" }), "public")),
+      [],
+      "a synthesis is not quoted",
+    );
+  });
 });
