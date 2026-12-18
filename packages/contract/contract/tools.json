@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.10.0",
-  "registry_version": "2.10.0",
+  "interface_version": "2.11.0",
+  "registry_version": "2.11.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -373,6 +373,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -875,6 +877,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -1145,6 +1149,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -1595,6 +1601,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -1826,6 +1834,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -2604,6 +2614,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -2881,6 +2893,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -3563,6 +3577,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -4234,6 +4250,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -4771,6 +4789,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -5752,6 +5772,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -6363,6 +6385,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -6935,6 +6959,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -7173,6 +7199,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -7505,6 +7533,8 @@
                               "ADD_CREDITS",
                               "READ_PLAYBOOK",
                               "INSPECT_PRIVATE_PLAYBOOKS",
+                              "MERGE_OFFICIAL_UPDATE",
+                              "ALIGN_WITH_OFFICIAL",
                               "INSPECT_PROJECTS",
                               "CONNECT_ACCOUNT",
                               "INSPECT_WATCHLIST",
@@ -8542,6 +8572,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -8792,6 +8824,11 @@
               "type": "boolean",
               "default": false
             },
+            "version": {
+              "description": "Optional earlier version of the official playbook to read, such as the version a private copy was forked from (its `upstream` in `get_my_playbooks`). Works with `playbook_id` only; the answer carries `latest_version`. The same access rules apply as for the current version.",
+              "type": "integer",
+              "minimum": 1
+            },
             "fields": {
               "description": "Optional list of top-level `content` section names (such as `at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.",
               "type": "array",
@@ -8832,6 +8869,10 @@
                       "type": "string"
                     },
                     "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "latest_version": {
                       "type": "integer",
                       "minimum": 1
                     },
@@ -8976,6 +9017,28 @@
                         "superseded": {
                           "type": "object",
                           "additionalProperties": true
+                        },
+                        "upstream": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "playbook_id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": 1
+                            }
+                          },
+                          "required": [
+                            "playbook_id",
+                            "version"
+                          ],
+                          "additionalProperties": false
                         },
                         "related": {
                           "type": "array",
@@ -9184,6 +9247,28 @@
                           "superseded": {
                             "type": "object",
                             "additionalProperties": true
+                          },
+                          "upstream": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "playbook_id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 1
+                              }
+                            },
+                            "required": [
+                              "playbook_id",
+                              "version"
+                            ],
+                            "additionalProperties": false
                           },
                           "related": {
                             "type": "array",
@@ -9568,6 +9653,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -9663,7 +9750,8 @@
         "notices": [],
         "hints": [
           "TEARDOWN_THIS_SITE",
-          "CONNECT_ACCOUNT"
+          "CONNECT_ACCOUNT",
+          "MERGE_OFFICIAL_UPDATE"
         ]
       }
     },
@@ -9671,7 +9759,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners playbooks: hosted storage in the cloud version, or the local playbooks directory on a self-hosted server. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `tags` (catalog tags), `custom_tags` (personal labels), `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof, or `updated_at` when none, is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.",
+        "description": "List, read, or audit the user's private Quiet Winners playbooks: hosted storage in the cloud version, or the local playbooks directory on a self-hosted server. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `tags` (catalog tags), `custom_tags` (personal labels), `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof, or `updated_at` when none, is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.\n\nA forked official playbook carries `upstream`. With `edited` false it is an unedited fork that always shows the official playbook's latest version: its `content` is null here, so read it with `get_playbook`. With `edited` true it is the user's own copy based on official `version`, and `behind` true means the official playbook has changed since (`current_version`). The audit also lists copies behind their official playbook (`upstream_behind_ids`) and entries without an official base that share tags with official playbooks (`align_candidate_ids`).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -9998,6 +10086,51 @@
                       "null"
                     ]
                   },
+                  "upstream": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "playbook_id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "current_version": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1
+                          },
+                          "behind": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "edited": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "playbook_id",
+                          "version",
+                          "current_version",
+                          "behind",
+                          "edited"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "updated_at": {
                     "type": "string",
                     "format": "date-time"
@@ -10187,136 +10320,168 @@
                       }
                     },
                     "content": {
-                      "type": "object",
-                      "properties": {
-                        "entry_kind": {
-                          "type": "string",
-                          "enum": [
-                            "tactic",
-                            "claim_check"
-                          ]
-                        },
-                        "knowledge_status": {
-                          "type": "string",
-                          "enum": [
-                            "draft",
-                            "active",
-                            "contested",
-                            "superseded"
-                          ]
-                        },
-                        "evidence_level": {
-                          "type": "string",
-                          "enum": [
-                            "L1",
-                            "L2",
-                            "L3",
-                            "L4",
-                            "L5"
-                          ]
-                        },
-                        "tags": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "conditions": {
+                      "anyOf": [
+                        {
                           "type": "object",
+                          "properties": {
+                            "entry_kind": {
+                              "type": "string",
+                              "enum": [
+                                "tactic",
+                                "claim_check"
+                              ]
+                            },
+                            "knowledge_status": {
+                              "type": "string",
+                              "enum": [
+                                "draft",
+                                "active",
+                                "contested",
+                                "superseded"
+                              ]
+                            },
+                            "evidence_level": {
+                              "type": "string",
+                              "enum": [
+                                "L1",
+                                "L2",
+                                "L3",
+                                "L4",
+                                "L5"
+                              ]
+                            },
+                            "tags": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "conditions": {
+                              "type": "object",
+                              "additionalProperties": true
+                            },
+                            "at_a_glance": {
+                              "type": "object",
+                              "additionalProperties": true
+                            },
+                            "why_it_works": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "flow": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true
+                              }
+                            },
+                            "proof": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true
+                              }
+                            },
+                            "comparison_table": {
+                              "type": "object",
+                              "additionalProperties": true
+                            },
+                            "first_test": {
+                              "type": "object",
+                              "additionalProperties": true
+                            },
+                            "how_to": {
+                              "type": "object",
+                              "additionalProperties": true
+                            },
+                            "sources": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true
+                              }
+                            },
+                            "my_runs": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true
+                              }
+                            },
+                            "claim_verdict": {
+                              "type": "object",
+                              "additionalProperties": true
+                            },
+                            "conflicts": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true
+                              }
+                            },
+                            "superseded": {
+                              "type": "object",
+                              "additionalProperties": true
+                            },
+                            "upstream": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "playbook_id": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "version": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "playbook_id",
+                                "version"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "related": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true
+                              }
+                            },
+                            "history": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "additionalProperties": true
+                              }
+                            },
+                            "notes": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "entry_kind",
+                            "knowledge_status",
+                            "evidence_level"
+                          ],
                           "additionalProperties": true
                         },
-                        "at_a_glance": {
-                          "type": "object",
-                          "additionalProperties": true
-                        },
-                        "why_it_works": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        },
-                        "flow": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
-                        },
-                        "proof": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
-                        },
-                        "comparison_table": {
-                          "type": "object",
-                          "additionalProperties": true
-                        },
-                        "first_test": {
-                          "type": "object",
-                          "additionalProperties": true
-                        },
-                        "how_to": {
-                          "type": "object",
-                          "additionalProperties": true
-                        },
-                        "sources": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
-                        },
-                        "my_runs": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
-                        },
-                        "claim_verdict": {
-                          "type": "object",
-                          "additionalProperties": true
-                        },
-                        "conflicts": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
-                        },
-                        "superseded": {
-                          "type": "object",
-                          "additionalProperties": true
-                        },
-                        "related": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
-                        },
-                        "history": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
-                        },
-                        "notes": {
-                          "type": "string"
+                        {
+                          "type": "null"
                         }
-                      },
-                      "required": [
-                        "entry_kind",
-                        "knowledge_status",
-                        "evidence_level"
-                      ],
-                      "additionalProperties": true
+                      ]
                     },
                     "body_markdown": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "base_version": {
                       "type": "integer",
@@ -10335,6 +10500,51 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "upstream": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "playbook_id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": 1
+                            },
+                            "current_version": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 1
+                            },
+                            "behind": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "edited": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "playbook_id",
+                            "version",
+                            "current_version",
+                            "behind",
+                            "edited"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "updated_at": {
@@ -10387,136 +10597,168 @@
                             "additionalProperties": false
                           },
                           "content": {
-                            "type": "object",
-                            "properties": {
-                              "entry_kind": {
-                                "type": "string",
-                                "enum": [
-                                  "tactic",
-                                  "claim_check"
-                                ]
-                              },
-                              "knowledge_status": {
-                                "type": "string",
-                                "enum": [
-                                  "draft",
-                                  "active",
-                                  "contested",
-                                  "superseded"
-                                ]
-                              },
-                              "evidence_level": {
-                                "type": "string",
-                                "enum": [
-                                  "L1",
-                                  "L2",
-                                  "L3",
-                                  "L4",
-                                  "L5"
-                                ]
-                              },
-                              "tags": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              },
-                              "conditions": {
+                            "anyOf": [
+                              {
                                 "type": "object",
+                                "properties": {
+                                  "entry_kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "tactic",
+                                      "claim_check"
+                                    ]
+                                  },
+                                  "knowledge_status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "draft",
+                                      "active",
+                                      "contested",
+                                      "superseded"
+                                    ]
+                                  },
+                                  "evidence_level": {
+                                    "type": "string",
+                                    "enum": [
+                                      "L1",
+                                      "L2",
+                                      "L3",
+                                      "L4",
+                                      "L5"
+                                    ]
+                                  },
+                                  "tags": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "conditions": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                  },
+                                  "at_a_glance": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                  },
+                                  "why_it_works": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "flow": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": true
+                                    }
+                                  },
+                                  "proof": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": true
+                                    }
+                                  },
+                                  "comparison_table": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                  },
+                                  "first_test": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                  },
+                                  "how_to": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                  },
+                                  "sources": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": true
+                                    }
+                                  },
+                                  "my_runs": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": true
+                                    }
+                                  },
+                                  "claim_verdict": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                  },
+                                  "conflicts": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": true
+                                    }
+                                  },
+                                  "superseded": {
+                                    "type": "object",
+                                    "additionalProperties": true
+                                  },
+                                  "upstream": {
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "playbook_id": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 80
+                                      },
+                                      "version": {
+                                        "type": "integer",
+                                        "minimum": 1
+                                      }
+                                    },
+                                    "required": [
+                                      "playbook_id",
+                                      "version"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "related": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": true
+                                    }
+                                  },
+                                  "history": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": true
+                                    }
+                                  },
+                                  "notes": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "entry_kind",
+                                  "knowledge_status",
+                                  "evidence_level"
+                                ],
                                 "additionalProperties": true
                               },
-                              "at_a_glance": {
-                                "type": "object",
-                                "additionalProperties": true
-                              },
-                              "why_it_works": {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              },
-                              "flow": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": true
-                                }
-                              },
-                              "proof": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": true
-                                }
-                              },
-                              "comparison_table": {
-                                "type": "object",
-                                "additionalProperties": true
-                              },
-                              "first_test": {
-                                "type": "object",
-                                "additionalProperties": true
-                              },
-                              "how_to": {
-                                "type": "object",
-                                "additionalProperties": true
-                              },
-                              "sources": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": true
-                                }
-                              },
-                              "my_runs": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": true
-                                }
-                              },
-                              "claim_verdict": {
-                                "type": "object",
-                                "additionalProperties": true
-                              },
-                              "conflicts": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": true
-                                }
-                              },
-                              "superseded": {
-                                "type": "object",
-                                "additionalProperties": true
-                              },
-                              "related": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": true
-                                }
-                              },
-                              "history": {
-                                "type": "array",
-                                "items": {
-                                  "type": "object",
-                                  "additionalProperties": true
-                                }
-                              },
-                              "notes": {
-                                "type": "string"
+                              {
+                                "type": "null"
                               }
-                            },
-                            "required": [
-                              "entry_kind",
-                              "knowledge_status",
-                              "evidence_level"
-                            ],
-                            "additionalProperties": true
+                            ]
                           },
                           "body_markdown": {
-                            "type": "string"
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "source": {
                             "type": "string",
@@ -10674,6 +10916,18 @@
                       }
                     },
                     "superseded_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "upstream_behind_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "align_candidate_ids": {
                       "type": "array",
                       "items": {
                         "type": "string"
@@ -10871,6 +11125,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -10967,7 +11223,9 @@
         ],
         "hints": [
           "INSPECT_PRIVATE_PLAYBOOKS",
-          "CONNECT_ACCOUNT"
+          "CONNECT_ACCOUNT",
+          "MERGE_OFFICIAL_UPDATE",
+          "ALIGN_WITH_OFFICIAL"
         ]
       }
     },
@@ -10991,13 +11249,13 @@
               ]
             },
             "private_playbook_id": {
-              "description": "Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create` or `fork`; required for `evolve`, `rollback`, or `archive`.",
+              "description": "Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create`; required for `evolve`, `rollback`, or `archive`. With `fork` in the hosted library, it names an entry to turn into an unedited fork of `source_playbook_id`, for example when an official playbook already covers it; its earlier text stays in its revisions.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
             },
             "source_playbook_id": {
-              "description": "Official public playbook identifier (for example pb_programmatic_seo or a slug) to copy into your private library when `action` is `fork`.",
+              "description": "Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). In the hosted library a plain fork stores only a link that always shows the official playbook's latest version; the first `evolve` makes the user's own copy of that version and records it in `content.upstream`. Passing `title`, `summary`, `applies_to`, `content`, or `patch` with the fork makes the copy at once. A self-hosted server copies the local playbook file.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
@@ -11011,7 +11269,7 @@
               ]
             },
             "base_version": {
-              "description": "Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback`, or `archive` (`PRIVATE_PLAYBOOK_VERSION_CONFLICT` if stale); omit for `create` or `fork`.",
+              "description": "Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback`, `archive`, or a `fork` into an existing entry (`PRIVATE_PLAYBOOK_VERSION_CONFLICT` if stale); omit for `create` or a new `fork`.",
               "type": "integer",
               "minimum": 1
             },
@@ -11732,6 +11990,31 @@
                   "required": [
                     "at",
                     "reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "upstream": {
+                  "description": "Private copies only: the official playbook and version this copy is based on (`playbook_id` and `version`). The first edit of a fork fills it in; when you rewrite a copy on a newer official version, set it to the version you read. Public playbooks never carry it.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "playbook_id": {
+                      "description": "Official playbook identifier the copy started from.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "version": {
+                      "description": "Official version the copy started from or was last aligned to.",
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "playbook_id",
+                    "version"
                   ],
                   "additionalProperties": false
                 },
@@ -12745,6 +13028,31 @@
                   ],
                   "additionalProperties": false
                 },
+                "set_upstream": {
+                  "description": "Move the official base to `{ playbook_id, version }` after aligning the copy with an official playbook or merging an official update, or after the user declines that update; null clears it.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "playbook_id": {
+                      "description": "Official playbook identifier to align the copy with.",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "version": {
+                      "description": "Official version the copy now matches.",
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "playbook_id",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                },
                 "set_notes": {
                   "description": "Optional replacement `notes` string, or null to clear it once the idea is written into the other sections. Does not bypass hand-edited Markdown body conflict checks on local files.",
                   "type": [
@@ -12775,7 +13083,7 @@
               "type": "boolean"
             },
             "rollback_to_version": {
-              "description": "Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`.",
+              "description": "Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`. Restoring a version that was an unedited fork makes the entry show the official playbook again.",
               "type": "integer",
               "minimum": 1
             },
@@ -12901,6 +13209,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -13121,6 +13431,51 @@
                     "null"
                   ],
                   "minimum": 1
+                },
+                "upstream": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "playbook_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "current_version": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1
+                        },
+                        "behind": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "edited": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "playbook_id",
+                        "version",
+                        "current_version",
+                        "behind",
+                        "edited"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "quality_report": {
                   "type": "object",
@@ -14017,6 +14372,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -14410,6 +14767,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -14834,6 +15193,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -15682,6 +16043,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -16228,6 +16591,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -16617,6 +16982,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -16929,6 +17296,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -17620,6 +17989,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -17908,6 +18279,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -18156,6 +18529,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",
@@ -19755,6 +20130,16 @@
       "message": "Call `get_my_playbooks` with `private_playbook_id` to read the full Markdown body, `base_version`, or recent revisions before editing."
     },
     {
+      "code": "MERGE_OFFICIAL_UPDATE",
+      "tool": "get_playbook",
+      "message": "An official playbook that a private copy was derived from has a newer version. Read the copy's base version with `get_playbook` (`version`) and the current one, merge the official changes into the copy as the playbook skill's merge guide describes, check it with `validate_only`, and save only after the user confirms."
+    },
+    {
+      "code": "ALIGN_WITH_OFFICIAL",
+      "tool": "search_playbooks",
+      "message": "Some private playbooks have no official base but share tags with official ones. Offer once to align them: turn an entry that an official playbook already covers into an unedited fork of it (`fork` with its `private_playbook_id`), rebase an entry that adds something on the official version and keep the additions, and leave the rest alone."
+    },
+    {
       "code": "INSPECT_PROJECTS",
       "tool": "get_my_projects",
       "message": "Call `get_my_projects` to inspect the latest project profile, `base_version`, `updated_at`, and `updated_via` before updating."
@@ -19914,6 +20299,8 @@
                       "ADD_CREDITS",
                       "READ_PLAYBOOK",
                       "INSPECT_PRIVATE_PLAYBOOKS",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
                       "INSPECT_PROJECTS",
                       "CONNECT_ACCOUNT",
                       "INSPECT_WATCHLIST",

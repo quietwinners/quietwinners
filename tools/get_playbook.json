@@ -20,6 +20,7 @@
       "context_override": { "$ref": "#/$defs/context_override" },
       "include_examples": { "type": "boolean", "default": true },
       "include_related": { "type": "boolean", "default": false },
+      "version": { "type": "integer", "minimum": 1 },
       "fields": {
         "type": "array",
         "maxItems": 20,
@@ -41,6 +42,7 @@
               "title": { "type": "string" },
               "summary": { "type": "string" },
               "version": { "type": "integer", "minimum": 1 },
+              "latest_version": { "type": "integer", "minimum": 1 },
               "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
               "is_sample": { "type": "boolean" },
               "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
@@ -125,5 +127,5 @@
   },
   "errors": ["INVALID_ARGUMENTS", "MEMBERSHIP_REQUIRED", "PLAYBOOK_NOT_FOUND", "PLAYBOOK_READ_LIMIT_REACHED", "PROJECT_NOT_FOUND", "RATE_LIMITED", "SERVICE_UNAVAILABLE", "INTERNAL_ERROR"],
   "notices": [],
-  "hints": ["TEARDOWN_THIS_SITE", "CONNECT_ACCOUNT"]
+  "hints": ["TEARDOWN_THIS_SITE", "CONNECT_ACCOUNT", "MERGE_OFFICIAL_UPDATE"]
 }

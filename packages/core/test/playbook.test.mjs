@@ -1949,6 +1949,53 @@ describe("@quietwinners/core/playbook engine", () => {
     ]);
   });
 
+  test("keeps the official base on private copies only, moves it with set_upstream, and records it on forks", () => {
+    const base = validActiveContent();
+    const withBase = { ...base, upstream: { playbook_id: "pb_free_tools", version: 3 } };
+
+    const privateRes = validatePlaybookContent(withBase, { scope: "private", todayIso: "2026-12-18" });
+    assert.equal(privateRes.ok, true, JSON.stringify(privateRes.issues));
+    assert.deepEqual(privateRes.content.upstream, { playbook_id: "pb_free_tools", version: 3 });
+    assert.deepEqual(extractPlaybookContentMeta(privateRes.content).upstream, { playbook_id: "pb_free_tools", version: 3 });
+
+    const publicRes = validatePlaybookContent(withBase, { scope: "public", todayIso: "2026-12-18" });
+    assert.ok(publicRes.issues.some((i) => i.path === "content.upstream" && i.code === "INVALID_FIELD"));
+
+    const badVersion = validatePlaybookContent({ ...base, upstream: { playbook_id: "pb_free_tools", version: 0 } }, { scope: "private", todayIso: "2026-12-18" });
+    assert.ok(badVersion.issues.some((i) => i.path === "content.upstream.version"));
+    assert.equal(validatePlaybookContent({ ...base, upstream: null }, { scope: "private", todayIso: "2026-12-18" }).content.upstream, undefined);
+
+    const moved = applyPlaybookEvolutionPatch(privateRes.content, { set_upstream: { playbook_id: "pb_free_tools", version: 5 } }, {
+      action: "REFINE",
+      changeReason: "Merged the official update",
+      todayIso: "2026-12-18",
+    });
+    assert.equal(moved.ok, true);
+    assert.deepEqual(moved.content.upstream, { playbook_id: "pb_free_tools", version: 5 });
+    const kept = applyPlaybookEvolutionPatch(moved.content, { set_notes: "still mine" }, {
+      action: "REFINE",
+      changeReason: "Own note",
+      todayIso: "2026-12-18",
+    });
+    assert.deepEqual(kept.content.upstream, { playbook_id: "pb_free_tools", version: 5 }, "other patches keep the base");
+    const cleared = applyPlaybookEvolutionPatch(kept.content, { set_upstream: null }, {
+      action: "REFINE",
+      changeReason: "Detached from the official playbook",
+      todayIso: "2026-12-18",
+    });
+    assert.equal(cleared.content.upstream, undefined);
+    const rejected = applyPlaybookEvolutionPatch(kept.content, { set_upstream: { playbook_id: "pb_free_tools", version: 1.5 } }, {
+      action: "REFINE",
+      changeReason: "Bad version",
+      todayIso: "2026-12-18",
+    });
+    assert.equal(rejected.ok, false);
+
+    const forked = buildForkedPlaybookContent("pb_free_tools", base, "2026-12-18", 4);
+    assert.deepEqual(forked.upstream, { playbook_id: "pb_free_tools", version: 4 });
+    assert.equal(buildForkedPlaybookContent("pb_free_tools", withBase, "2026-12-18").upstream, undefined, "no version, no base");
+  });
+
   test("checks duplicates on what a playbook was distilled from, not on references many share", () => {
     const content = {
       evidence_level: "L2",

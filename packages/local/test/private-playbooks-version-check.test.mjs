@@ -972,6 +972,8 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         seq,
       );
       assert.ok(forkedDetail.playbook.related_ids.includes(sourceId));
+      assert.equal(forked.upstream, null, "a self-hosted fork copies the file and has no official version");
+      assert.equal(forkedDetail.playbook.upstream, null);
 
       const treeBeforeRefusedForks = snapshotTree(playbooksDir);
       const officialFork = await callExpectError(
@@ -990,7 +992,40 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         seq,
       );
       assert.ok(hostedFork.data.fields.some((f) => f.path === "storage"));
+      const forkInto = await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "fork", source_playbook_id: sourceId, private_playbook_id: forked.private_playbook_id, base_version: 1 },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+      assert.ok(forkInto.data.fields.some((f) => f.path === "private_playbook_id"));
       assert.deepEqual(snapshotTree(playbooksDir), treeBeforeRefusedForks);
+
+      // A copy can record its official base; the self-hosted server reports it without a newer version.
+      const rebased = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: forked.private_playbook_id,
+          base_version: forked.base_version,
+          evolution_action: "REFINE",
+          change_reason: "Record the official base",
+          patch: { set_upstream: { playbook_id: "pb_official_sample", version: 2 } },
+        },
+        seq,
+      );
+      const expectedBase = { playbook_id: "pb_official_sample", version: 2, current_version: null, behind: null, edited: true };
+      assert.deepEqual(rebased.upstream, expectedBase);
+      const rebasedDetail = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: forked.private_playbook_id },
+        seq,
+      );
+      assert.deepEqual(rebasedDetail.playbook.upstream, expectedBase);
+      assert.deepEqual(rebasedDetail.playbook.content.upstream, { playbook_id: "pb_official_sample", version: 2 });
 
       // 6. Audit and private search cover only the local folder, and search returns metadata only.
       const playbookFiles = readdirSync(playbooksDir).filter((f) => /\.(md|ya?ml)$/.test(f));

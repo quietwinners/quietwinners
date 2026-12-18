@@ -29,11 +29,11 @@ Mutation to perform: `create`, `evolve`, `fork`, `rollback`, or `archive`. Omit 
 
 ### private_playbook_id
 
-Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create` or `fork`; required for `evolve`, `rollback`, or `archive`.
+Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create`; required for `evolve`, `rollback`, or `archive`. With `fork` in the hosted library, it names an entry to turn into an unedited fork of `source_playbook_id`, for example when an official playbook already covers it; its earlier text stays in its revisions.
 
 ### source_playbook_id
 
-Official public playbook identifier (for example pb_programmatic_seo or a slug) to copy into your private library when `action` is `fork`.
+Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). In the hosted library a plain fork stores only a link that always shows the official playbook's latest version; the first `evolve` makes the user's own copy of that version and records it in `content.upstream`. Passing `title`, `summary`, `applies_to`, `content`, or `patch` with the fork makes the copy at once. A self-hosted server copies the local playbook file.
 
 ### storage
 
@@ -41,7 +41,7 @@ Target storage (`hosted` or `local`) when creating or forking a new private play
 
 ### base_version
 
-Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback`, or `archive` (`PRIVATE_PLAYBOOK_VERSION_CONFLICT` if stale); omit for `create` or `fork`.
+Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback`, `archive`, or a `fork` into an existing entry (`PRIVATE_PLAYBOOK_VERSION_CONFLICT` if stale); omit for `create` or a new `fork`.
 
 ### title
 
@@ -398,6 +398,18 @@ Optional identifier of a replacement playbook, or null if retired without a repl
 ### content.superseded.reason
 
 Concise explanation of why the tactic was retired or replaced.
+
+### content.upstream
+
+Private copies only: the official playbook and version this copy is based on (`playbook_id` and `version`). The first edit of a fork fills it in; when you rewrite a copy on a newer official version, set it to the version you read. Public playbooks never carry it.
+
+### content.upstream.playbook_id
+
+Official playbook identifier the copy started from.
+
+### content.upstream.version
+
+Official version the copy started from or was last aligned to.
 
 ### content.related
 
@@ -887,6 +899,18 @@ Optional identifier of a replacement playbook, or null if retired without a repl
 
 Concise explanation of why the tactic was retired or replaced.
 
+### patch.set_upstream
+
+Move the official base to `{ playbook_id, version }` after aligning the copy with an official playbook or merging an official update, or after the user declines that update; null clears it.
+
+### patch.set_upstream.playbook_id
+
+Official playbook identifier to align the copy with.
+
+### patch.set_upstream.version
+
+Official version the copy now matches.
+
 ### patch.set_notes
 
 Optional replacement `notes` string, or null to clear it once the idea is written into the other sections. Does not bypass hand-edited Markdown body conflict checks on local files.
@@ -909,7 +933,7 @@ Set true to soft-archive or false to restore a private playbook when `action` is
 
 ### rollback_to_version
 
-Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`.
+Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`. Restoring a version that was an unedited fork makes the entry show the official playbook again.
 
 ### import_key
 

@@ -441,6 +441,18 @@
       "required": ["at", "reason"],
       "additionalProperties": false
     },
+    "playbook_upstream_status": {
+      "type": "object",
+      "properties": {
+        "playbook_id": { "$ref": "#/$defs/playbook_id" },
+        "version": { "type": "integer", "minimum": 1 },
+        "current_version": { "type": ["integer", "null"], "minimum": 1 },
+        "behind": { "type": ["boolean", "null"] },
+        "edited": { "type": "boolean" }
+      },
+      "required": ["playbook_id", "version", "current_version", "behind", "edited"],
+      "additionalProperties": false
+    },
     "playbook_related_link": {
       "type": "object",
       "properties": {
@@ -520,6 +532,7 @@
           "items": { "$ref": "#/$defs/playbook_conflict" }
         },
         "superseded": { "$ref": "#/$defs/playbook_superseded" },
+        "upstream": { "type": ["object", "null"], "properties": { "playbook_id": { "$ref": "#/$defs/playbook_id" }, "version": { "type": "integer", "minimum": 1 } }, "required": ["playbook_id", "version"], "additionalProperties": false },
         "related": {
           "type": "array",
           "items": { "$ref": "#/$defs/playbook_related_link" }
@@ -601,6 +614,7 @@
           "type": "object",
           "additionalProperties": true
         },
+        "upstream": { "type": ["object", "null"], "properties": { "playbook_id": { "$ref": "#/$defs/playbook_id" }, "version": { "type": "integer", "minimum": 1 } }, "required": ["playbook_id", "version"], "additionalProperties": false },
         "related": {
           "type": "array",
           "items": { "type": "object", "additionalProperties": true }
@@ -731,6 +745,7 @@
           "required": ["at", "reason"],
           "additionalProperties": false
         },
+        "set_upstream": { "type": ["object", "null"], "properties": { "playbook_id": { "$ref": "#/$defs/playbook_id" }, "version": { "type": "integer", "minimum": 1 } }, "required": ["playbook_id", "version"], "additionalProperties": false },
         "set_notes": { "type": ["string", "null"] }
       },
       "additionalProperties": false
@@ -798,6 +813,8 @@
         "stale_ids": { "type": "array", "items": { "type": "string" } },
         "high_inference_ids": { "type": "array", "items": { "type": "string" } },
         "superseded_ids": { "type": "array", "items": { "type": "string" } },
+        "upstream_behind_ids": { "type": "array", "items": { "type": "string" } },
+        "align_candidate_ids": { "type": "array", "items": { "type": "string" } },
         "issues": {
           "type": "array",
           "items": {
@@ -846,8 +863,8 @@
         "custom_tags": { "type": "array", "items": { "type": "string" } },
         "summary": { "type": "string" },
         "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
-        "content": { "$ref": "#/$defs/playbook_content_output" },
-        "body_markdown": { "type": "string" },
+        "content": { "anyOf": [{ "$ref": "#/$defs/playbook_content_output" }, { "type": "null" }] },
+        "body_markdown": { "type": ["string", "null"] },
         "source": { "$ref": "#/$defs/private_playbook_source" },
         "created_at": { "$ref": "#/$defs/datetime" }
       },
@@ -884,6 +901,7 @@
         "archived": { "type": "boolean" },
         "import_key": { "type": ["string", "null"] },
         "location": { "type": ["string", "null"] },
+        "upstream": { "anyOf": [{ "$ref": "#/$defs/playbook_upstream_status" }, { "type": "null" }] },
         "updated_at": { "$ref": "#/$defs/datetime" }
       },
       "required": [
@@ -922,12 +940,13 @@
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
         "first_test_kill_criteria": { "type": "array", "items": { "type": "string" } },
-        "content": { "$ref": "#/$defs/playbook_content_output" },
-        "body_markdown": { "type": "string" },
+        "content": { "anyOf": [{ "$ref": "#/$defs/playbook_content_output" }, { "type": "null" }] },
+        "body_markdown": { "type": ["string", "null"] },
         "base_version": { "type": "integer", "minimum": 1 },
         "archived": { "type": "boolean" },
         "import_key": { "type": ["string", "null"] },
         "location": { "type": ["string", "null"] },
+        "upstream": { "anyOf": [{ "$ref": "#/$defs/playbook_upstream_status" }, { "type": "null" }] },
         "updated_at": { "$ref": "#/$defs/datetime" },
         "revisions": {
           "type": "array",

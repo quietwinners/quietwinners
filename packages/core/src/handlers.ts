@@ -2009,6 +2009,13 @@ function isSafePlaybookId(id: string): boolean {
   return id.length > 0 && id.length <= 80 && !/[\\/\0]/.test(id) && !id.includes("..");
 }
 
+// The self-hosted server cannot see the official library, so it reports the base it knows and nothing newer.
+function localUpstreamStatus(upstream: StoredPrivatePlaybookSummary["upstream"]): Record<string, unknown> | null {
+  return upstream
+    ? { playbook_id: upstream.playbook_id, version: upstream.version, current_version: null, behind: null, edited: true }
+    : null;
+}
+
 function formatPrivatePlaybookSummary(item: StoredPrivatePlaybookSummary): Record<string, unknown> {
   return {
     private_playbook_id: item.privatePlaybookId,
@@ -2030,6 +2037,7 @@ function formatPrivatePlaybookSummary(item: StoredPrivatePlaybookSummary): Recor
     archived: item.archived,
     import_key: item.importKey,
     location: item.location,
+    upstream: localUpstreamStatus(item.upstream),
     updated_at: item.updatedAt,
   };
 }
@@ -2429,6 +2437,17 @@ async function handleGetPlaybook(
         {
           path: hasSingle ? "playbook_ids" : "playbook_id",
           problem: "provide either playbook_id or playbook_ids (not both, and at least one)",
+        },
+      ],
+    });
+  }
+  if (args.version !== undefined) {
+    // Earlier versions live only in the hosted official library; local playbook files keep no history.
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [
+        {
+          path: "version",
+          problem: "earlier versions are kept only in the hosted official library; omit version for local playbooks",
         },
       ],
     });
@@ -2898,6 +2917,7 @@ function mapSavePrivatePlaybookResult(
     import_key: pb.importKey,
     location: pb.location,
     rolled_back_from_version: result.rolledBackFromVersion,
+    upstream: localUpstreamStatus(pb.upstream),
     quality_report: result.qualityReport,
     normalizations: result.normalizations,
     updated_at: pb.updatedAt,
@@ -3003,10 +3023,13 @@ async function handleSaveMyPlaybook(
       });
     }
     if (args.private_playbook_id !== undefined) {
-      problems.push({ path: "private_playbook_id", problem: "omit private_playbook_id when forking" });
+      problems.push({
+        path: "private_playbook_id",
+        problem: "turning an existing entry into a fork needs the hosted library; omit private_playbook_id here",
+      });
     }
     if (args.base_version !== undefined) {
-      problems.push({ path: "base_version", problem: "omit base_version when forking" });
+      problems.push({ path: "base_version", problem: "omit base_version when forking into a new entry" });
     }
     if (args.archived === true) {
       problems.push({ path: "archived", problem: "cannot fork a playbook as archived" });

@@ -78,6 +78,10 @@ Whether to include representative `examples` alongside the playbook content (`tr
 
 When true, also returns compact summaries (`related_playbooks`) for one-hop linked playbooks listed in `content.related`. Defaults to false.
 
+### version
+
+Optional earlier version of the official playbook to read, such as the version a private copy was forked from (its `upstream` in `get_my_playbooks`). Works with `playbook_id` only; the answer carries `latest_version`. The same access rules apply as for the current version.
+
 ### fields
 
 Optional list of top-level `content` section names (such as `at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.

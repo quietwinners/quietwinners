@@ -223,6 +223,12 @@ export interface PlaybookAppliesTo {
 
 export type PlaybookValidationScope = "public" | "private";
 
+/** The official playbook and version a private copy was forked from or last aligned to. */
+export interface PlaybookUpstream {
+  playbook_id: string;
+  version: number;
+}
+
 export interface PlaybookContent {
   entry_kind: PlaybookEntryKind;
   knowledge_status: PlaybookKnowledgeStatus;
@@ -255,6 +261,8 @@ export interface PlaybookContent {
   conflicts: PlaybookConflict[];
   /** Required retirement record when knowledge_status is superseded. */
   superseded?: PlaybookSuperseded;
+  /** Private copies only: the official playbook and version this copy was forked from or last aligned to. */
+  upstream?: PlaybookUpstream | null;
   /** Linked official or private playbooks. */
   related: PlaybookRelatedLink[];
   /** Append-only evolution history. */
@@ -294,6 +302,8 @@ export interface PlaybookEvolutionPatch {
   add_conflicts?: PlaybookConflict[];
   append_related?: PlaybookRelatedLink[];
   set_superseded?: PlaybookSuperseded | null;
+  /** Move the official base after aligning or merging an official update, or clear it with null. */
+  set_upstream?: PlaybookUpstream | null;
   set_notes?: string | null;
 }
 

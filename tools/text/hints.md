@@ -112,6 +112,14 @@ Call `get_playbook` with a returned `playbook_id` to read the full playbook guid
 
 Call `get_my_playbooks` with `private_playbook_id` to read the full Markdown body, `base_version`, or recent revisions before editing.
 
+## MERGE_OFFICIAL_UPDATE
+
+An official playbook that a private copy was derived from has a newer version. Read the copy's base version with `get_playbook` (`version`) and the current one, merge the official changes into the copy as the playbook skill's merge guide describes, check it with `validate_only`, and save only after the user confirms.
+
+## ALIGN_WITH_OFFICIAL
+
+Some private playbooks have no official base but share tags with official ones. Offer once to align them: turn an entry that an official playbook already covers into an unedited fork of it (`fork` with its `private_playbook_id`), rebase an entry that adds something on the official version and keep the additions, and leave the rest alone.
+
 ## INSPECT_PROJECTS
 
 Call `get_my_projects` to inspect the latest project profile, `base_version`, `updated_at`, and `updated_via` before updating.

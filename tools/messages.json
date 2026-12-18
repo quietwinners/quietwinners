@@ -445,6 +445,8 @@
     "ADD_CREDITS": { "tool": null },
     "READ_PLAYBOOK": { "tool": "get_playbook" },
     "INSPECT_PRIVATE_PLAYBOOKS": { "tool": "get_my_playbooks" },
+    "MERGE_OFFICIAL_UPDATE": { "tool": "get_playbook" },
+    "ALIGN_WITH_OFFICIAL": { "tool": "search_playbooks" },
     "INSPECT_PROJECTS": { "tool": "get_my_projects" },
     "CONNECT_ACCOUNT": { "tool": null },
     "INSPECT_WATCHLIST": { "tool": "get_watchlist" },

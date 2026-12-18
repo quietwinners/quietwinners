@@ -170,6 +170,7 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "add_conflicts",
   "append_related",
   "set_superseded",
+  "set_upstream",
   "set_notes",
 ]);
 
@@ -523,6 +524,24 @@ export function applyPlaybookEvolutionPatch(
       next.superseded = cloneValue(patch.set_superseded);
     }
   }
+  if (patch.set_upstream === null) {
+    delete next.upstream;
+  } else if (patch.set_upstream !== undefined) {
+    const id = isPlainObject(patch.set_upstream) && typeof patch.set_upstream.playbook_id === "string"
+      ? patch.set_upstream.playbook_id.trim()
+      : "";
+    const version = isPlainObject(patch.set_upstream) ? patch.set_upstream.version : undefined;
+    if (!id || typeof version !== "number" || !Number.isInteger(version) || version < 1) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "patch.set_upstream",
+        message: "patch.set_upstream must be { playbook_id, version } with a positive integer version, or null.",
+      });
+    } else {
+      next.upstream = { playbook_id: id, version };
+    }
+  }
   if (patch.set_notes === null) {
     delete next.notes;
   } else if (patch.set_notes !== undefined) {
@@ -586,8 +605,15 @@ export function buildForkedPlaybookContent(
   sourcePublicId: string,
   sourceContent: PlaybookContent,
   todayIso: string,
+  sourceVersion?: number,
 ): PlaybookContent {
   const cloned = cloneContent(sourceContent);
+  // A private copy remembers which official version it started from, so later official updates can be merged.
+  if (typeof sourceVersion === "number" && Number.isInteger(sourceVersion) && sourceVersion >= 1) {
+    cloned.upstream = { playbook_id: sourcePublicId, version: sourceVersion };
+  } else {
+    delete cloned.upstream;
+  }
   const dayIso = todayIso.slice(0, 10);
   const related = Array.isArray(cloned.related) ? cloned.related : [];
   if (!related.some((r) => r && r.id === sourcePublicId)) {
@@ -628,6 +654,7 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
   source_urls: string[];
   related_ids: string[];
   first_test_kill_criteria: string[];
+  upstream: { playbook_id: string; version: number } | null;
 } {
   const sourceUrls: string[] = [];
   const seenUrls = new Set<string>();
@@ -685,5 +712,9 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
     source_urls: sourceUrls,
     related_ids: relatedIds,
     first_test_kill_criteria: firstTestKillCriteria,
+    upstream:
+      content?.upstream && typeof content.upstream.playbook_id === "string" && typeof content.upstream.version === "number"
+        ? { playbook_id: content.upstream.playbook_id, version: content.upstream.version }
+        : null,
   };
 }

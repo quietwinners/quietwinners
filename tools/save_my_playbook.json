@@ -57,6 +57,7 @@
           "import_key": { "type": ["string", "null"] },
           "location": { "type": ["string", "null"] },
           "rolled_back_from_version": { "type": ["integer", "null"], "minimum": 1 },
+          "upstream": { "anyOf": [{ "$ref": "#/$defs/playbook_upstream_status" }, { "type": "null" }] },
           "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
           "normalizations": {
             "type": "array",

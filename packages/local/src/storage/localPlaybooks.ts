@@ -119,6 +119,7 @@ const KNOWN_CONTENT_KEYS = new Set([
   "claim_verdict",
   "conflicts",
   "superseded",
+  "upstream",
   "related",
   "history",
   "notes",
@@ -163,6 +164,7 @@ const KNOWN_RUN_LOG_KEYS = new Set(["date", "project", "outcome", "summary"]);
 const KNOWN_CLAIM_VERDICT_KEYS = new Set(["statement", "verdict", "reasoning", "exceptions"]);
 const KNOWN_CONFLICT_KEYS = new Set(["side_a", "side_b", "open_question"]);
 const KNOWN_SUPERSEDED_KEYS = new Set(["at", "by", "reason"]);
+const KNOWN_UPSTREAM_KEYS = new Set(["playbook_id", "version"]);
 const KNOWN_RELATED_KEYS = new Set(["id", "why"]);
 const KNOWN_HISTORY_KEYS = new Set(["at", "action", "summary"]);
 const UTF8_BOM = "\uFEFF";
@@ -1438,10 +1440,22 @@ function coerceStructuredContent(
       });
     }
   }
+  const upstreamRaw = asRecord(rawContent.upstream);
+  if (rawContent.upstream !== undefined && rawContent.upstream !== null && !upstreamRaw) {
+    coercionIssues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "content.upstream",
+      message: "content.upstream must be an object.",
+    });
+  } else if (upstreamRaw) {
+    checkUnknownKeys(upstreamRaw, KNOWN_UPSTREAM_KEYS, "content.upstream", coercionIssues);
+  }
   const notes = checkOptionalStr(rawContent.notes, "content.notes");
 
   const claimVerdict = claimVerdictRaw as PlaybookContent["claim_verdict"] | null;
   const superseded = supersededRaw as PlaybookContent["superseded"] | null;
+  const upstream = upstreamRaw as PlaybookContent["upstream"] | null;
 
   return {
     content: {
@@ -1466,6 +1480,7 @@ function coerceStructuredContent(
       ...(claimVerdict ? { claim_verdict: claimVerdict } : {}),
       conflicts,
       ...(superseded ? { superseded } : {}),
+      ...(upstream ? { upstream } : {}),
       related,
       history:
         history.length > 0
@@ -1977,6 +1992,7 @@ function toPrivateSummary(record: ParsedLocalRecord): StoredPrivatePlaybookSumma
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
     firstTestKillCriteria: meta.first_test_kill_criteria,
+      upstream: meta.upstream,
     baseVersion: record.baseVersion,
     archived: record.archived,
     importKey: record.importKey,
@@ -2135,6 +2151,7 @@ function dryRunSaveResult(params: {
       sourceUrls: meta.source_urls,
       relatedIds: meta.related_ids,
       firstTestKillCriteria: meta.first_test_kill_criteria,
+      upstream: meta.upstream,
       baseVersion: params.baseVersion,
       archived: params.archived,
       importKey: params.importKey,
@@ -2826,6 +2843,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       sourceUrls: meta.source_urls,
       relatedIds: meta.related_ids,
       firstTestKillCriteria: meta.first_test_kill_criteria,
+      upstream: meta.upstream,
       baseVersion: 1,
       archived: false,
       importKey: cleanImportKey,
@@ -3052,6 +3070,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
         firstTestKillCriteria: meta.first_test_kill_criteria,
+      upstream: meta.upstream,
         baseVersion: nextVersion,
         archived: nextArchived,
         importKey: record.importKey,
@@ -3250,6 +3269,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           sourceUrls: meta.source_urls,
           relatedIds: meta.related_ids,
           firstTestKillCriteria: meta.first_test_kill_criteria,
+      upstream: meta.upstream,
           baseVersion: nextVersion,
           archived: record.archived,
           importKey: record.importKey,
@@ -3476,6 +3496,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
         firstTestKillCriteria: meta.first_test_kill_criteria,
+      upstream: meta.upstream,
         baseVersion: nextVersion,
         archived: nextArchived,
         importKey: record.importKey,

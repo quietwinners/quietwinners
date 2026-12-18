@@ -12,6 +12,8 @@ In `list` mode (default when `private_playbook_id` is omitted), returns compact 
 
 Pass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof, or `updated_at` when none, is over 180 days old, and entries with > 50% inference-only statements). Local playbooks use the `local_pb_<slug>` prefix; hosted playbooks use UUIDs.
 
+A forked official playbook carries `upstream`. With `edited` false it is an unedited fork that always shows the official playbook's latest version: its `content` is null here, so read it with `get_playbook`. With `edited` true it is the user's own copy based on official `version`, and `behind` true means the official playbook has changed since (`current_version`). The audit also lists copies behind their official playbook (`upstream_behind_ids`) and entries without an official base that share tags with official playbooks (`align_candidate_ids`).
+
 ## Parameters
 
 ### mode

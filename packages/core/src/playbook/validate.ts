@@ -1644,6 +1644,48 @@ export function validatePlaybookContent(
     superseded = { at, ...(by ? { by } : {}), reason };
   }
 
+  let upstream: PlaybookContent["upstream"];
+  if (rawContent.upstream !== undefined && rawContent.upstream !== null) {
+    if (!isPlainObject(rawContent.upstream)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "content.upstream",
+        message: "content.upstream must be an object with playbook_id and version, or null.",
+      });
+    } else if (!isPrivateScope) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_FIELD",
+        path: "content.upstream",
+        message: "Only a private copy keeps its official base; remove upstream before publishing.",
+      });
+    } else {
+      const upstreamId =
+        typeof rawContent.upstream.playbook_id === "string" ? rawContent.upstream.playbook_id.trim() : "";
+      const upstreamVersion = rawContent.upstream.version;
+      if (!upstreamId || upstreamId.length > 80) {
+        issues.push({
+          severity: "error",
+          code: "REQUIRED_FIELD",
+          path: "content.upstream.playbook_id",
+          message: "upstream.playbook_id must name the official playbook (up to 80 characters).",
+        });
+      }
+      if (typeof upstreamVersion !== "number" || !Number.isInteger(upstreamVersion) || upstreamVersion < 1) {
+        issues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: "content.upstream.version",
+          message: "upstream.version must be a positive integer.",
+        });
+      }
+      if (upstreamId && upstreamId.length <= 80 && typeof upstreamVersion === "number" && Number.isInteger(upstreamVersion) && upstreamVersion >= 1) {
+        upstream = { playbook_id: upstreamId, version: upstreamVersion };
+      }
+    }
+  }
+
   const related: PlaybookRelatedLink[] = [];
   if (
     rawContent.related !== undefined &&
@@ -1765,6 +1807,7 @@ export function validatePlaybookContent(
     ...(claim_verdict ? { claim_verdict } : {}),
     conflicts,
     ...(superseded ? { superseded } : {}),
+    ...(upstream ? { upstream } : {}),
     related,
     history,
     ...(notes ? { notes } : {}),
