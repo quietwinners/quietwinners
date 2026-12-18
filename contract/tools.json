@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.13.0",
-  "registry_version": "2.13.0",
+  "interface_version": "2.13.1",
+  "registry_version": "2.13.1",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -9784,7 +9784,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `tags` (catalog tags), `custom_tags` (personal labels), `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof, or `updated_at` when none, is over 180 days old, and entries with > 50% inference-only statements).\n\nA forked official playbook carries `upstream`. With `edited` false it is an unedited fork that always shows the official playbook's latest version: its `content` is null here, so read it with `get_playbook`. With `edited` true it is the user's own copy based on official `version`, and `behind` true means the official playbook has changed since (`current_version`). The audit also lists copies behind their official playbook (`upstream_behind_ids`) and entries without an official base that share tags with official playbooks (`align_candidate_ids`).",
+        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `tags` (catalog tags), `custom_tags` (personal labels), `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one private playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all private playbooks (reporting contested entries, entries whose latest verification date across sources or proof, or `updated_at` when none, is over 180 days old, and entries with > 50% inference-only statements).\n\nA forked official playbook carries `upstream`. With `edited` false it is an unedited fork that always shows the official playbook's latest version: its `content` is null here, so read it with `get_playbook`. With `edited` true it is the user's own copy based on official `version`, and `behind` true means the official playbook has changed since (`current_version`). The audit also lists copies behind their official playbook (`upstream_behind_ids`) and entries without an official base whose type and main tag match an official playbook (`align_candidate_ids`).",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -11281,7 +11281,7 @@
               "maxLength": 80
             },
             "source_playbook_id": {
-              "description": "Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). In the hosted library a plain fork stores only a link that always shows the official playbook's latest version; the first `evolve` makes the user's own copy of that version and records it in `content.upstream`. Passing `title`, `summary`, `applies_to`, `content`, or `patch` with the fork makes the copy at once. A self-hosted server copies the local playbook file.",
+              "description": "Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). In the hosted library a plain fork stores only a link that always shows the official playbook's latest version; the first `evolve` makes the user's own copy of that version and records it in `content.upstream`. Passing `title`, `summary`, `applies_to`, `content`, or `patch` with the fork makes the copy at once; send either `content` or `patch`, not both. A self-hosted server copies the local playbook file.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
@@ -20181,7 +20181,7 @@
     {
       "code": "ALIGN_WITH_OFFICIAL",
       "tool": "search_playbooks",
-      "message": "Some private playbooks have no official base but share tags with official ones. Offer once to align them: turn an entry that an official playbook already covers into an unedited fork of it (`fork` with its `private_playbook_id`), rebase an entry that adds something on the official version and keep the additions, and leave the rest alone."
+      "message": "This user recently gained access to official playbooks, and some private playbooks without an official base match official ones by type and main tag. Offer once to align them: turn an entry that an official playbook already covers into an unedited fork of it (`fork` with its `private_playbook_id`), rebase an entry that adds something on the official version and keep the additions, and leave the rest alone."
     },
     {
       "code": "INSPECT_PROJECTS",

@@ -26,7 +26,7 @@ Hand off when another skill fits better: `quietwinners-board` for leaderboard/tr
    - Offer to log outcomes on the user's project via `save_my_project` (confirm first).
 5. **Platform change (a new rule, ranking update, policy, fee, or API change)**: find the playbooks that rely on it (`search_playbooks` `mode` `list` with `include_private` `true`, by tags and `query`) and evolve each affected private entry: `REFINE` the steps to the current rule, `CONFLICT` when results are now disputed, `SUPERSEDE` when the lever stopped working. Name affected official playbooks to the user. Create an entry only when the change opens a new lever; skip an announcement that changes no step.
 6. **Many items at once (a file or export, a list of links, a newsletter issue, a digest, a folder of notes)**: follow [references/batch-intake.md](references/batch-intake.md): triage everything into one table, get one approval, then work through the approved rows.
-7. **Official update or alignment**: when a copy shows `upstream.behind` `true`, or a user who just gained official access has entries in `align_candidate_ids`, follow [references/official-updates.md](references/official-updates.md).
+7. **Official update or alignment**: when a copy shows `upstream.behind` `true`, or the audit carries the `ALIGN_WITH_OFFICIAL` hint, follow [references/official-updates.md](references/official-updates.md).
 
 ## Two capture modes (three-tier gates)
 

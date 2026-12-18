@@ -1000,6 +1000,19 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         seq,
       );
       assert.ok(forkInto.data.fields.some((f) => f.path === "private_playbook_id"));
+      const forkBoth = await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "fork",
+          source_playbook_id: sourceId,
+          content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L5", tags: [] },
+          patch: { set_notes: "x" },
+        },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+      assert.ok(forkBoth.data.fields.some((f) => f.path === "patch"));
       assert.deepEqual(snapshotTree(playbooksDir), treeBeforeRefusedForks);
 
       // A copy can record its official base; the self-hosted server reports it without a newer version.

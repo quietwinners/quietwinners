@@ -138,7 +138,7 @@ An official playbook that a private copy was derived from has a newer version. R
 
 ## ALIGN_WITH_OFFICIAL
 
-Some private playbooks have no official base but share tags with official ones. Offer once to align them: turn an entry that an official playbook already covers into an unedited fork of it (`fork` with its `private_playbook_id`), rebase an entry that adds something on the official version and keep the additions, and leave the rest alone.
+This user recently gained access to official playbooks, and some private playbooks without an official base match official ones by type and main tag. Offer once to align them: turn an entry that an official playbook already covers into an unedited fork of it (`fork` with its `private_playbook_id`), rebase an entry that adds something on the official version and keep the additions, and leave the rest alone.
 
 ## INSPECT_PROJECTS
 
