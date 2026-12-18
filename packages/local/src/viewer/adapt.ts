@@ -107,9 +107,13 @@ function mapKeyFacts(raw: Record<string, unknown>): TeardownKeyFacts | null {
 
   const engine = pick("engine");
   if (engine) {
+    const primary = typeof engine.value === "string" ? engine.value : null;
+    const statement = typeof engine.statement === "string" ? engine.statement : null;
     out.engine = {
-      primary: typeof engine.value === "string" ? engine.value : null,
-      note: typeof engine.statement === "string" ? engine.statement : null,
+      primary,
+      // Without a judged engine (a self-hosted server records it as not judged), the statement is
+      // the answer: show it as the value, the way the revenue tile does, not a bare "not found".
+      ...(primary === null && statement ? { label: statement, note: null } : { note: statement }),
       refs: Array.isArray(engine.evidence) ? engine.evidence.map(String) : undefined,
     };
   }

@@ -9,8 +9,11 @@ import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { teardownKeyFacts } from "@quietwinners/renderer";
+
 import { createLocalRuntime } from "../dist/runtime.js";
 import { viewerCommandFor } from "../dist/viewerCommand.js";
+import { toRendererTeardown } from "../dist/viewer/adapt.js";
 
 const SW_KEY = "sw-test-key-0001";
 const DATA_KEY_VALUE = "fake-data-key-0001";
@@ -621,5 +624,60 @@ describe("saved report links say how they open", () => {
       viewerCommandFor({ script: "/opt/my tools/cli.js", home: "/data/it's here" }),
       "QUIETWINNERS_HOME='/data/it'\\''s here' node '/opt/my tools/cli.js' serve",
     );
+  });
+});
+
+describe("the saved report shows not-judged answers as answers", () => {
+  it("shows the not-judged statement as the growth engine and revenue values, never a bare not found", async () => {
+    const fake = fakeProviders();
+    const { runtime, cleanup } = makeRuntime({ fetchImpl: fake.fetchImpl });
+    try {
+      const plan = await runtime.dispatch("plan_teardown", {
+        site: "example.com",
+        mode: "quick",
+        host: { browser: false, subagents: false },
+      });
+      const confirmed = await runtime.dispatch("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+      const planId = confirmed.value.plan_id;
+      for (const judgment of ["revenue", "engine"]) {
+        const judged = await runtime.dispatch("run_site_judgment", { plan_id: planId, judgment, level: "quick" });
+        assert.equal(judged.type, "ok", JSON.stringify(judged));
+      }
+      const research = await runtime.dispatch("get_site_research", {
+        site: "example.com",
+        plan_id: planId,
+        detail: "findings",
+        limit: 50,
+      });
+      const e = research.value.findings.flatMap((f) => f.evidence ?? f.evidence_ids ?? [])[0];
+      const saved = await runtime.dispatch("save_teardown_report", {
+        plan_id: planId,
+        idempotency_key: "not-judged-tiles",
+        dry_run: false,
+        language: "en",
+        one_pager: {
+          headline: "A small example tool.",
+          why_it_grew: `It answers at its own address [${e}].`,
+          channels: `Traffic is unknown without a traffic key [${e}].`,
+          revenue: `Pricing is listed on the home page [${e}].`,
+          time_to_build: `A single page takes a day [${e}].`,
+          main_risk: `It depends on one page [${e}].`,
+        },
+      });
+      assert.equal(saved.type, "ok", JSON.stringify(saved));
+      const stored = runtime.siteResearch.getTeardownById(saved.value.teardown_id);
+      const evidence = await runtime.siteResearch.getEvidence("example.com");
+      const report = toRendererTeardown(stored, evidence);
+      assert.match(report.key_facts.engine.label, /^Not judged: a self-hosted teardown does not judge the growth engine/);
+      assert.equal(report.key_facts.engine.note, null);
+      const tiles = new Map(teardownKeyFacts(report, (key) => key).map((tile) => [tile.key, tile]));
+      assert.equal(tiles.get("engine").value, report.key_facts.engine.label);
+      assert.match(tiles.get("revenue").value, /^Not judged: a self-hosted teardown does not estimate revenue/);
+      for (const tile of tiles.values()) {
+        if (tile.key === "engine" || tile.key === "revenue") assert.notEqual(tile.value, "common.notFound", tile.key);
+      }
+    } finally {
+      cleanup();
+    }
   });
 });
