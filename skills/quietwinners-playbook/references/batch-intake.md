@@ -10,9 +10,9 @@ Use this when the user hands over many items at once: a file or export, a list o
 - Pick one action per candidate:
   - `NEW`;
   - `evolve <id>`: `REINFORCE` when the items add a source or a proof row, `REFINE` when they change a step, `CONFLICT` or `SUPERSEDE` per SKILL.md;
-  - `fork <official id>`, only when an official playbook covers it and the user wants their own copy;
+  - `fork <official id>`: an official playbook makes the same lever and the items add evidence, steps or limits it lacks. Save the fork with the additions as `patch` in one call, which makes the user's copy. Without access to its body (not `is_sample` on a free account), save the additions as the user's own entry written only from their sources, and name the official playbook in the reason;
   - Skip.
-- Give each action a short reason. Reasons to skip: a red flag from rubric §1; nothing new beyond an existing playbook; not a lever (news, opinion, background, a pitch); nothing citable (an AI summary or a passing mention whose original cannot be opened); a platform tactic with no source from the last two years.
+- Give each action a short reason. Reasons to skip: a red flag from rubric §1; nothing new beyond an existing playbook (when it is an official one, name it so the user can read it or fork it into their library); not a lever (news, opinion, background, a pitch); nothing citable (an AI summary or a passing mention whose original cannot be opened); a platform tactic with no source from the last two years.
 - Route announcements of platform changes to the playbooks they affect (SKILL.md input path 5) instead of making them new entries.
 - Rank the candidates by what a solo builder or a small team gains: stronger evidence first (controlled tests and outside measurements, then author claims, then opinion), then how many readers can act on it, then how much it changes what they do.
 

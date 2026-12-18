@@ -278,3 +278,4 @@ Read the draft top to bottom as someone who never saw the source, and fix every 
 4. Does any sentence only make sense if you saw the source or this chat?
 5. Is there anything to carry out in a claim check?
 6. Did the validator return `TRIM_TEXT` or `TRIM_LIST`?
+7. Read as a whole, does any statement contradict another one, or a source it cites? Check the entire entry, not only what you changed.
