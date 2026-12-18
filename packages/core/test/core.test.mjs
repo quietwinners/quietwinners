@@ -119,7 +119,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.13.1");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.13.2");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -859,7 +859,7 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
         { displayName: "Semrush" },
         { displayName: "Quiet Winners data" },
       ]),
-      "No key is configured for search.overview. Add a key for Ahrefs, Semrush or Quiet Winners data on the Settings page of `quietwinners serve` or in `~/.quietwinners/providers.json`; it applies to the next call.",
+      "No key is configured for search.overview. Add a key for Ahrefs, Semrush or Quiet Winners data in `~/.quietwinners/providers.json` or on the Settings page of `quietwinners serve`; it applies to the next call.",
     );
     // Providers that name their key variable are listed, so the user knows where the key goes
     assert.equal(
@@ -867,12 +867,15 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
         { displayName: "Similarweb", keyEnvVar: "SIMILARWEB_API_KEY" },
         { displayName: "Quiet Winners data", keyEnvVar: "QUIETWINNERS_API_KEY" },
       ]),
-      "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data on the Settings page of `quietwinners serve` or in `~/.quietwinners/providers.json`, which apply to the next call, or as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), which applies once the server restarts.",
+      "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data in `~/.quietwinners/providers.json` or on the Settings page of `quietwinners serve`, which apply to the next call, or as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), which applies once the server restarts.",
     );
     // The file named is the one the server reads, wherever its data folder is.
     assert.match(
-      missingKeyReason(["traffic.visits"], [{ displayName: "Similarweb", keyEnvVar: "SIMILARWEB_API_KEY" }], "/srv/qw/providers.json"),
-      /in `\/srv\/qw\/providers\.json`, which apply/,
+      missingKeyReason(["traffic.visits"], [{ displayName: "Similarweb", keyEnvVar: "SIMILARWEB_API_KEY" }], {
+        keysFile: "/srv/qw/providers.json",
+        settingsPage: "the Settings page of the local viewer (start it with `qw serve`)",
+      }),
+      /in `\/srv\/qw\/providers\.json` or on the Settings page of the local viewer \(start it with `qw serve`\), which apply/,
     );
     const overrideMissing = await routeProviderFetch(
       { host: "example.com", questions: ["traffic.visits"] },

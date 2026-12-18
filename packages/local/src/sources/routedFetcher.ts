@@ -3,6 +3,7 @@
 // data key is only ever asked with max_credits 0 here: it returns data that costs nothing (already
 // paid, or free) or a quote, and teardown collection never spends Quiet Winners credits.
 import {
+  type KeyPlaces,
   missingKeyReason,
   routeProviderFetch,
   type CanonicalParams,
@@ -53,8 +54,8 @@ export interface RoutedDataFetcherOptions {
   /** Reads providers.json and builds the provider chain on every call, so edits apply at once. */
   resolveProviders: () => Promise<ResolvedProviders>;
   now?: () => Date;
-  /** Where this server keeps provider keys, as messages show it. */
-  keysFile?: string;
+  /** Where a user adds a key on this server (its providers.json and Settings page), read at each message. */
+  keyPlaces?: () => KeyPlaces;
 }
 
 type Route =
@@ -128,14 +129,14 @@ export class RoutedDataFetcher implements DataFetcherPort {
   private readonly registry: Registry;
   private readonly resolveProviders: () => Promise<ResolvedProviders>;
   private readonly nowFn: () => Date;
-  private readonly keysFile: string | undefined;
+  private readonly keyPlaces: () => KeyPlaces;
 
   constructor(options: RoutedDataFetcherOptions) {
     this.free = options.free;
     this.registry = options.registry;
     this.resolveProviders = options.resolveProviders;
     this.nowFn = options.now ?? (() => new Date());
-    this.keysFile = options.keysFile;
+    this.keyPlaces = options.keyPlaces ?? (() => ({}));
   }
 
   precheck(site: NormalizedSite) {
@@ -183,7 +184,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
     if (keyed.length === 0) {
       return { kind: "failed", error: `No data provider on this server answers ${question}.` };
     }
-    return { kind: "failed", error: missingKeyReason([question], keyed, this.keysFile), missingKey: true };
+    return { kind: "failed", error: missingKeyReason([question], keyed, this.keyPlaces()), missingKey: true };
   }
 
   /**
@@ -263,7 +264,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
           { host: site.host, questions: groupQuestions, maxCredits: 0 },
           resolved.providers,
           resolved.config,
-          { keysFile: this.keysFile },
+          this.keyPlaces(),
         );
         const provider = byId.get(outcome.providerId) ?? {
           id: String(outcome.providerId),
@@ -391,7 +392,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
       if (!keyed.some((p) => p.isConfigured())) {
         const reason =
           keyed.length > 0
-            ? missingKeyReason([question], keyed, this.keysFile)
+            ? missingKeyReason([question], keyed, this.keyPlaces())
             : `No data provider on this server answers ${question}.`;
         for (const idx of providerIdx) {
           out[idx] = {
@@ -421,7 +422,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
           },
           resolved.providers,
           resolved.config,
-          { keysFile: this.keysFile },
+          this.keyPlaces(),
         );
         const provider = byId.get(outcome.providerId) ?? {
           id: String(outcome.providerId),

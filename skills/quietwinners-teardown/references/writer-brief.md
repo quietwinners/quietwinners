@@ -65,8 +65,8 @@ Present browser hands-on findings in words via a `probe_log` figure; never attac
 - `query_data_source`: researchers only.
 - `record_findings`: researchers and main agent only; report fillable gaps instead.
 - `run_site_judgment`: main agent only.
-- `buy_teardown_report`: main agent only.
-- `request_hosted_teardown`: main agent only.
+- `buy_teardown_report`: main agent only, cloud version.
+- `request_hosted_teardown`: main agent only, cloud version.
 - `save_my_project`: main agent only (requires user confirmation).
 - `save_my_playbook`: main agent only (requires user confirmation).
 - `update_watchlist`: main agent only.

@@ -194,7 +194,7 @@ describe("self-hosted data providers in teardowns", () => {
       assert.equal(auto.get("stack.fingerprint")?.status, "ok");
       // HOME is the test folder, so the providers.json this server reads shows as ~/providers.json.
       const where = (vars) =>
-        `on the Settings page of \`quietwinners serve\` or in \`~/providers\\.json\`, which apply to the next call, or as an environment variable of this server \\(${vars}\\), which applies once the server restarts\\. Then plan the site again to collect it\\.`;
+        `in \`~/providers\\.json\` or on the Settings page of the local viewer \\(start it with \`quietwinners serve\`\\), which apply to the next call, or as an environment variable of this server \\(${vars}\\), which applies once the server restarts\\. Then plan the site again to collect it\\.`;
       const expectations = {
         "traffic.visits": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
         "traffic.channels": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
@@ -499,7 +499,7 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
         assert.equal(judged.type, "ok", JSON.stringify(judged));
         assert.equal(judged.value.status, "done");
         assert.ok(judged.value.findings.length > 0, judgment);
-        for (const f of judged.value.findings) assert.match(f.statement, /^Not judged: a self-hosted teardown does not /);
+        for (const f of judged.value.findings) assert.match(f.statement, /^Not judged: /);
       }
       const open = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
       const missing = new Set(open.value.coverage.missing.map((ref) => String(ref).split("@")[0]));
@@ -588,7 +588,13 @@ async function saveQuickReport(runtime, key) {
     },
   });
   assert.equal(saved.type, "ok", JSON.stringify(saved));
-  return saved;
+  return { ...saved, planId: confirmed.value.plan_id };
+}
+
+/** The note a plan's failed traffic.visits source carries. */
+async function visitsNote(runtime, planId) {
+  const research = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
+  return research.value.auto_data.find((item) => item.question === "traffic.visits")?.note ?? "";
 }
 
 describe("saved report links say how they open", () => {
@@ -601,6 +607,10 @@ describe("saved report links say how they open", () => {
       const stdioLink = stdioSave.next.find((n) => n.hint === "SHARE_LINK");
       assert.ok(stdioLink, JSON.stringify(stdioSave.next));
       assert.ok(stdioLink.message.includes(`start it with \`${command}\``), stdioLink.message);
+      // The missing-key note sends the user to the Settings page of a viewer on this server's data.
+      assert.ok(
+        (await visitsNote(runtime, stdioSave.planId)).includes(`on the Settings page of the local viewer (start it with \`${command}\`)`),
+      );
 
       runtime.serveViewer("http://127.0.0.1:45555");
       const servedSave = await saveQuickReport(runtime, "link-check-served");
@@ -608,6 +618,9 @@ describe("saved report links say how they open", () => {
       const servedLink = servedSave.next.find((n) => n.hint === "SHARE_LINK");
       assert.match(servedLink.message, /opens in the local viewer this server already runs/);
       assert.doesNotMatch(servedLink.message, /start it with/);
+      const servedNote = await visitsNote(runtime, servedSave.planId);
+      assert.match(servedNote, /on the Settings page of the local viewer this server runs,/);
+      assert.doesNotMatch(servedNote, /start it with/);
     } finally {
       cleanup();
     }
@@ -668,11 +681,11 @@ describe("the saved report shows not-judged answers as answers", () => {
       const stored = runtime.siteResearch.getTeardownById(saved.value.teardown_id);
       const evidence = await runtime.siteResearch.getEvidence("example.com");
       const report = toRendererTeardown(stored, evidence);
-      assert.match(report.key_facts.engine.label, /^Not judged: a self-hosted teardown does not judge the growth engine/);
+      assert.match(report.key_facts.engine.label, /^Not judged: the growth engine and site type were not assessed/);
       assert.equal(report.key_facts.engine.note, null);
       const tiles = new Map(teardownKeyFacts(report, (key) => key).map((tile) => [tile.key, tile]));
       assert.equal(tiles.get("engine").value, report.key_facts.engine.label);
-      assert.match(tiles.get("revenue").value, /^Not judged: a self-hosted teardown does not estimate revenue/);
+      assert.match(tiles.get("revenue").value, /^Not judged: revenue was not estimated for this site/);
       for (const tile of tiles.values()) {
         if (tile.key === "engine" || tile.key === "revenue") assert.notEqual(tile.value, "common.notFound", tile.key);
       }

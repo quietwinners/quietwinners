@@ -63,7 +63,7 @@ When the server says it is self-hosted (no leaderboard, report, traffic lookup, 
 
 ## Resume
 
-After a new conversation or compaction, call `get_site_research` with `plan_id` (or find it via `get_account_credits` `active_plans`) and continue from `coverage.missing`. Reread method files and [references/worker-brief.md](references/worker-brief.md) before recording: compaction restores this skill, not its references.
+After a new conversation or compaction, call `get_site_research` with `plan_id` (on the cloud version you can also find it via `get_account_credits` `active_plans`) and continue from `coverage.missing`. Reread method files and [references/worker-brief.md](references/worker-brief.md) before recording: compaction restores this skill, not its references.
 
 ## Updates
 

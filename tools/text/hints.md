@@ -42,7 +42,7 @@ Inspect the target site's homepage and pricing page while automatic data collect
 
 ## DISPATCH_ASSIGNMENTS
 
-Work the finalized `assignments` (dispatch research subagents when available, or run them sequentially) and save each batch with `record_findings`.
+Work the finalized `assignments`: dispatch a research subagent for each one whose `runner` is `subagent`, work the `runner` `main` ones yourself, and save each batch with `record_findings`.
 
 ## CHECK_TASK
 

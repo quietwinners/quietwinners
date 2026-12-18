@@ -87,3 +87,9 @@ Opaque `next_cursor` token to paginate a single item's `records`. Use only when 
 ### limit
 
 Maximum number of `records` to return per page when `items` has one entry. Omit to use the default.
+
+## Local parameters
+
+### cursor
+
+Opaque `next_cursor` token to paginate a single item's `records`. Use only when `items` has one entry.

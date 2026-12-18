@@ -75,3 +75,13 @@ When true together with `private_playbook_id`, returns compact summaries (`relat
 ### fields
 
 Optional list of `content` section names (such as `at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `first_test`, `how_to`, or `sources`) to return in detail mode while omitting unselected sections to save tokens.
+
+## Local parameters
+
+### tags
+
+Optional list of tag slugs used in `list` mode to filter the user's playbooks by their tags.
+
+### private_playbook_id
+
+Optional playbook id (`local_pb_<slug>`). When provided, returns that playbook's structured `content`, derived `body_markdown`, and optional `revisions`.

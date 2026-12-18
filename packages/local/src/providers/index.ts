@@ -3,6 +3,7 @@ import {
   resolveProviderCandidates,
   routeProviderFetch,
   type DataSourceProvider,
+  type KeyPlaces,
   type ProviderFetchOutcome,
   type ProviderFetchRequest,
   type ProviderQuestionResult,
@@ -148,8 +149,8 @@ export interface ProviderGroupFailure {
 }
 
 export interface RouteQuestionsOptions {
-  /** Where this server keeps provider keys, as messages show it. */
-  keysFile?: string;
+  /** Where a user adds a key on this server, as messages name it. */
+  keyPlaces?: KeyPlaces;
   /** Invoked immediately as soon as any independent provider group completes so callers can persist results without waiting for other groups. */
   onGroupDone?: (event: {
     providerId: string;
@@ -250,7 +251,7 @@ export async function routeQuestionsAcrossProviders(
       },
       providers,
       config,
-      { keysFile: options.keysFile },
+      options.keyPlaces ?? {},
     );
 
     if (outcome.status === "done") {

@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.13.1",
-  "registry_version": "2.13.1",
+  "interface_version": "2.13.2",
+  "registry_version": "2.13.2",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -3882,6 +3882,9 @@
           "INTERNAL_ERROR"
         ],
         "local_description": "For research subagents: query on-demand data sources inside a confirmed Quiet Winners teardown plan on this self-hosted server (requires an active `plan_id`). Items go to free public sources and the data providers the user added keys for, and never spend Quiet Winners credits.\n\nUse for `agent_triggered_sources` once inputs are researched (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source when `get_site_research` shows it failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch multiple `items` per call. Only supported `question` values work; do not re-fetch automatic sources that already succeeded for the right entity.\n\nReturns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, and `evidence_id`; slow calls return `pending` with `task_id` for `get_task_result`. Items with `status` `failed` or `rejected` leave other items unaffected and set `error_code`: `SOURCE_UNAVAILABLE` or `INTERNAL_ERROR` (source did not respond; retry later), `INVALID_ARGUMENTS` (parameters do not fit the source), or `SITE_RESTRICTED` (Quiet Winners does not analyze that site). An item no key covers fails with a `summary` that names the keys that would answer it. An item a Quiet Winners data key would charge for fails with the credits it needs: report that number to the main agent instead of spending.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"question\":\"traffic.rivals\",\"items\":[{\"host\":\"rival-one.com\"},{\"host\":\"rival-two.com\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"hacker_news\",\"since\":\"2026-01-01\"}]}\n```",
+        "local_parameters": {
+          "cursor": "Opaque `next_cursor` token to paginate a single item's `records`. Use only when `items` has one entry."
+        },
         "notices": [
           "CACHED_RESULT",
           "PARTIAL_FAILURE"
@@ -6738,6 +6741,9 @@
           "RATE_LIMITED",
           "INTERNAL_ERROR"
         ],
+        "local_parameters": {
+          "figures[].refs": "Evidence ids (such as e12) for `quotes` or `media` figures: verbatim quotes, or media collected with automatic data (a self-hosted server takes no screenshots). List-valued data questions can only be placed on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed."
+        },
         "notices": [
           "SOFT_LIMIT_EXCEEDED",
           "NUMBER_MISMATCH",
@@ -8689,6 +8695,12 @@
           "INTERNAL_ERROR"
         ],
         "local_description": "Search the user's own Quiet Winners playbooks on this self-hosted server: the YAML or Markdown files in the local playbooks directory. Read-only and spends no credits.\n\nCall `mode` `list` with `tags`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `query`, `page`, and `limit` (or pass `project_id` / `context_override` for project-matched results). The official tag catalog (`mode` `catalog`), topic summaries (`mode` `summary`), and the official playbook library are part of the Quiet Winners cloud version; here those modes return no entries, with `local_guidance`.\n\nIn `list` mode, returns `total`, `page`, `limit`, `has_more`, compact summaries of the matching files (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, and `updated_at`), and `local_guidance` naming the directory it reads; call `get_playbook` with a returned `playbook_id` to read one. When `include_private` is true, also returns `private_playbooks` metadata only (`private_playbook_id`, `storage`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `source_urls`, `related_ids`, `updated_at`); call `get_my_playbooks` with `private_playbook_id` to read the full body.",
+        "local_parameters": {
+          "mode": "Lookup mode: `list` (default) searches the user's own playbook files. `catalog` (the official tag directory) and `summary` (official topic overviews) are part of the Quiet Winners cloud version; on a self-hosted server they return no entries.",
+          "tags": "Optional list of up to 10 tag slugs to filter the user's own playbooks by; use tags those playbooks already carry (see `get_my_playbooks`).",
+          "site_only": "Rising site examples are part of the Quiet Winners cloud version, so on a self-hosted server `true` returns no playbooks. Defaults to false.",
+          "sort": "Result ordering in `list` mode: `updated` (recently updated first, default). `sites` orders by rising site examples, which only the cloud version has."
+        },
         "notices": [
           "PARTIAL_FAILURE"
         ],
@@ -9773,6 +9785,10 @@
           "INTERNAL_ERROR"
         ],
         "local_description": "Read one Quiet Winners playbook from the user's own files on this self-hosted server by `playbook_id`, or a focused batch of up to 10 shortlisted ones using `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with their cautions, an optional small test or, for a `claim_check`, the corrected belief and its evidence, and cited sources). Read-only and spends no credits.\n\nUse this tool only for the playbooks you shortlisted with `search_playbooks` for the user's current question, so context stays focused.\n\nIt reads matching Markdown or YAML files from the local playbooks directory and returns `PLAYBOOK_NOT_FOUND` for any other id. Official playbooks, with their monthly cohort statistics and representative site examples, are part of the Quiet Winners cloud version.",
+        "local_parameters": {
+          "include_examples": "Ignored on a self-hosted server: representative site examples and cohort statistics are part of the Quiet Winners cloud version, and a local playbook returns its own content only.",
+          "version": "Not used on a self-hosted server: earlier versions of official playbooks are part of the Quiet Winners cloud version."
+        },
         "notices": [],
         "hints": [
           "TEARDOWN_THIS_SITE",
@@ -11244,6 +11260,10 @@
           "INTERNAL_ERROR"
         ],
         "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server: the YAML or Markdown files in the local playbooks directory, with ids of the form `local_pb_<slug>`. Read-only and spends no credits.\n\nIn `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) to read one playbook's structured `content` and derived `body_markdown`, with optional `fields` trimming, `include_related` one-hop summaries, and `include_revisions` (up to five recent revisions). Pass `mode` `audit` to run deterministic validation and freshness checks across all of them (reporting contested entries, entries whose latest verification date across sources or proof, or `updated_at` when none, is over 180 days old, and entries with > 50% inference-only statements). Official playbooks, and copies forked from them, are part of the Quiet Winners cloud version.",
+        "local_parameters": {
+          "tags": "Optional list of tag slugs used in `list` mode to filter the user's playbooks by their tags.",
+          "private_playbook_id": "Optional playbook id (`local_pb_<slug>`). When provided, returns that playbook's structured `content`, derived `body_markdown`, and optional `revisions`."
+        },
         "notices": [
           "PARTIAL_FAILURE"
         ],
@@ -13884,7 +13904,11 @@
         ],
         "local_description": "Create, evolve, fork, roll back, or soft-archive one of the user's own structured Quiet Winners growth playbooks on this self-hosted server, stored as a file in the local playbooks directory (ids of the form `local_pb_<slug>`). Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first (for a batch, one approved triage table covers its rows), and never call it from scheduled or automated runs.\n\nPick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.\n\nWrite in the user's language for a busy reader who never saw the source or this chat:\n- State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).\n- State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.\n- Say what to do instead of opening sentences with \"don't\", in the terms people in the trade use.\n- Leave out to-do items and remarks about your own process: tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.\n- After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.\n\nSaves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.\n\nUse `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id` (another of the user's playbooks; forking official playbooks is part of the cloud version); `rollback` with `rollback_to_version`; or `archive` with `archived`.",
         "local_parameters": {
-          "content.tags": "Ordered list of 1 to 3 tag slugs (first is primary; 0 to 3 allowed on private drafts), written as lowercase words joined by underscores. A self-hosted server has no official tag catalog: reuse tags the user's other playbooks already use (`get_my_playbooks`) where they fit."
+          "content.tags": "Ordered list of 1 to 3 tag slugs (first is primary; 0 to 3 allowed on private drafts), written as lowercase words joined by underscores. A self-hosted server has no official tag catalog: reuse tags the user's other playbooks already use (`get_my_playbooks`) where they fit.",
+          "patch.set_tags": "Optional replacement tag slug list (1 to 3 items for active playbooks; 0 to 3 for private drafts; first is primary), written as lowercase words joined by underscores.",
+          "source_playbook_id": "Another of the user's own playbooks to fork when `action` is `fork` (`local_pb_<slug>`); the server copies its file. Forking official playbooks is part of the Quiet Winners cloud version.",
+          "import_key": "Not used on a self-hosted server: it keys imports into the cloud version's hosted library.",
+          "private_playbook_id": "Existing playbook id from `get_my_playbooks` (`local_pb_<slug>`). Omit for `create`; required for `evolve`, `rollback`, or `archive`."
         },
         "notices": [],
         "hints": [
@@ -14902,7 +14926,8 @@
         ],
         "local_description": "Create or update a Quiet Winners project on this self-hosted server (name, website domain, short pitch, and comparison columns), site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), or append-only project logs and playbook status entries. Never hard-deletes data (soft-archive with `archived` `true`) and spends no credits.\n\nAlways ask the user for confirmation before calling this tool, and never call it from scheduled or automated runs. Omit `project_id` (and provide `name`) to create a new project; pass `project_id` to update an existing one. Updating profile fields or `archived` requires `base_version` for optimistic locking (`PROJECT_VERSION_CONFLICT` if stale), whereas appending `append_logs` or recording `dispositions` alone does not require `base_version`.\n\nWriting to a frozen project returns `PROJECT_FROZEN`. All project data stays in this server's local database (`storage` `local`) and is never uploaded.",
         "local_parameters": {
-          "archived": "Set `true` to soft-archive an existing project (requires `base_version`), or `false` to restore an archived project."
+          "archived": "Set `true` to soft-archive an existing project (requires `base_version`), or `false` to restore an archived project.",
+          "updated_via": "Optional short label identifying the client surface making this update (for example, local_mcp or web_ui)."
         },
         "notices": [],
         "hints": [
@@ -20077,7 +20102,7 @@
     {
       "code": "DISPATCH_ASSIGNMENTS",
       "tool": "record_findings",
-      "message": "Work the finalized `assignments` (dispatch research subagents when available, or run them sequentially) and save each batch with `record_findings`."
+      "message": "Work the finalized `assignments`: dispatch a research subagent for each one whose `runner` is `subagent`, work the `runner` `main` ones yourself, and save each batch with `record_findings`."
     },
     {
       "code": "CHECK_TASK",

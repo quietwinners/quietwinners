@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.13.1');
-  assert.equal(contract.registry_version, '2.13.1');
+  assert.equal(contract.interface_version, '2.13.2');
+  assert.equal(contract.registry_version, '2.13.2');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.13.1 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.13.2 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.13.1');
-  assert.equal(contract.registry_version, '2.13.1');
+  assert.equal(contract.interface_version, '2.13.2');
+  assert.equal(contract.registry_version, '2.13.2');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -382,7 +382,9 @@ test('contract 2.13.1 defines 28 tools, operator graph & monitoring, focus-only 
   // 2.13.0 self-hosted parameter wording: each local parameter text belongs to a real parameter
   // and never sends the AI to a cloud-only tool
   const withLocalParams = contract.tools.filter((t) => t.contract.local_parameters).map((t) => t.definition.name).sort();
-  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'plan_teardown', 'query_site_data', 'record_findings', 'save_my_playbook', 'save_my_project']);
+  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'get_my_playbooks', 'get_playbook', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'save_my_playbook', 'save_my_project', 'save_teardown_report', 'search_playbooks']);
+  // 2.13.2: search_playbooks no longer points a self-hosted client to the empty tag catalog
+  assert.ok(!/discover live slugs/.test(byName.search_playbooks.contract.local_parameters.tags));
   for (const name of withLocalParams) {
     for (const [path, text] of Object.entries(byName[name].contract.local_parameters)) {
       assert.ok(typeof text === 'string' && text.length > 20, `${name} ${path}`);

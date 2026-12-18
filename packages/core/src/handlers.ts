@@ -958,6 +958,13 @@ async function executeConfirmPlan(
   return okOutcome(responseValue, { next });
 }
 
+/** The gaps named after their count, so the writer knows which ones to mention: ": a, b and 2 more". */
+function gapList(refs: readonly string[], shown = 8): string {
+  if (!refs.length) return "";
+  const head = refs.slice(0, shown).join(", ");
+  return refs.length > shown ? `: ${head} and ${refs.length - shown} more` : `: ${head}`;
+}
+
 /** One automatic source in the finished collection task, as the contract gives it. */
 interface CollectedSource {
   question: string;
@@ -1901,7 +1908,7 @@ async function handleSaveTeardownReport(
     warnings.push({
       code: "COVERAGE_GAPS",
       path: "plan_id",
-      problem: `${missing.length} missing and ${expired.length} expired required question(s)`,
+      problem: `${missing.length} missing and ${expired.length} expired required question(s)${gapList([...missing, ...expired])}`,
     });
   }
 

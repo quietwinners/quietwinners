@@ -2129,7 +2129,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       });
       assert.equal(adsErr.code, "SERVICE_UNAVAILABLE");
       assert.equal(adsErr.data?.provider, "quietwinners");
-      assert.match(adsErr.message, /^No key is configured for ads\.libraries\. Add a key for Quiet Winners data on the Settings page of `quietwinners serve` or in `[^`]+providers\.json`, which apply to the next call, or as an environment variable of this server \(`QUIETWINNERS_API_KEY`\)/);
+      assert.match(adsErr.message, /^No key is configured for ads\.libraries\. Add a key for Quiet Winners data in `[^`]+providers\.json` or on the Settings page of the local viewer \(start it with `quietwinners serve`\), which apply to the next call, or as an environment variable of this server \(`QUIETWINNERS_API_KEY`\)/);
       assert.match(adsErr.message, /QUIETWINNERS_API_KEY/);
 
       const visitsErr = await callExpectError(runtime.dispatch, "query_site_data", {
@@ -2140,7 +2140,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       assert.equal(visitsErr.data?.provider, "similarweb");
       assert.match(
         visitsErr.message,
-        /^No key is configured for traffic\.visits\. Add a key for Similarweb or Quiet Winners data on the Settings page of `quietwinners serve` or in `[^`]+providers\.json`/,
+        /^No key is configured for traffic\.visits\. Add a key for Similarweb or Quiet Winners data in `[^`]+providers\.json` or on the Settings page of the local viewer/,
       );
       assert.match(visitsErr.message, /SIMILARWEB_API_KEY/);
       for (const err of [adsErr, visitsErr]) {
@@ -2224,7 +2224,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
     assert.equal(neither.status, "unconfigured");
     assert.equal(
       neither.reason,
-      "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data on the Settings page of `quietwinners serve` or in `~/.quietwinners/providers.json`, which apply to the next call, or as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), which applies once the server restarts.",
+      "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data in `~/.quietwinners/providers.json` or on the Settings page of `quietwinners serve`, which apply to the next call, or as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), which applies once the server restarts.",
     );
     assert.equal(guardCalls, 0);
   });

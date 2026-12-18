@@ -187,3 +187,9 @@ Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verba
 ### include_scorecard
 
 Set to true to render the five-dimension scorecard from the `scores` findings stored in site research. Omit or leave false if no scorecard was evaluated.
+
+## Local parameters
+
+### figures[].refs
+
+Evidence ids (such as e12) for `quotes` or `media` figures: verbatim quotes, or media collected with automatic data (a self-hosted server takes no screenshots). List-valued data questions can only be placed on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.

@@ -99,3 +99,7 @@ Concise plain-language note describing the decision, launch change, or playbook 
 ### archived
 
 Set `true` to soft-archive an existing project (requires `base_version`), or `false` to restore an archived project.
+
+### updated_via
+
+Optional short label identifying the client surface making this update (for example, local_mcp or web_ui).

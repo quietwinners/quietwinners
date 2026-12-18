@@ -11,6 +11,7 @@ import {
   okOutcome,
   type CorePorts,
   type DataSourceProvider,
+  type KeyPlaces,
   type McpErrorCode,
   type McpToolName,
   type McpToolOutcome,
@@ -261,6 +262,13 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   const keysFile = displayPath(config.providersConfigPath, env.HOME?.trim() || homedir());
   const viewerCommand = options.viewerCommand ?? "quietwinners serve";
   let viewerServedHere = false;
+  // Where a user adds a key: the file this server reads, or the Settings page of a viewer on the same data.
+  const keyPlaces = (): KeyPlaces => ({
+    keysFile,
+    settingsPage: viewerServedHere
+      ? "the Settings page of the local viewer this server runs"
+      : `the Settings page of the local viewer (start it with \`${viewerCommand}\`)`,
+  });
 
   const versionNotifier =
     options.versionNotifier ??
@@ -322,7 +330,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     registry,
     resolveProviders: () => resolveProviders(),
     now: nowFn,
-    keysFile,
+    keyPlaces,
   });
 
   const ports: CorePorts = {
@@ -413,7 +421,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       resolved.providers,
       resolved.config,
       {
-        keysFile,
+        keyPlaces: keyPlaces(),
         // Persist every answered group at once so results are kept even if another group fails.
         onGroupDone: async (groupEvent) => {
           await persistProviderResultsToSiteResearch({

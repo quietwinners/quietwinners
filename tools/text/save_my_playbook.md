@@ -961,3 +961,19 @@ Optional stable source key (such as `local_pb_<slug>`) for idempotent local-to-h
 ### content.tags
 
 Ordered list of 1 to 3 tag slugs (first is primary; 0 to 3 allowed on private drafts), written as lowercase words joined by underscores. A self-hosted server has no official tag catalog: reuse tags the user's other playbooks already use (`get_my_playbooks`) where they fit.
+
+### patch.set_tags
+
+Optional replacement tag slug list (1 to 3 items for active playbooks; 0 to 3 for private drafts; first is primary), written as lowercase words joined by underscores.
+
+### source_playbook_id
+
+Another of the user's own playbooks to fork when `action` is `fork` (`local_pb_<slug>`); the server copies its file. Forking official playbooks is part of the Quiet Winners cloud version.
+
+### import_key
+
+Not used on a self-hosted server: it keys imports into the cloud version's hosted library.
+
+### private_playbook_id
+
+Existing playbook id from `get_my_playbooks` (`local_pb_<slug>`). Omit for `create`; required for `evolve`, `rollback`, or `archive`.

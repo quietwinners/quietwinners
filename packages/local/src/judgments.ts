@@ -13,8 +13,8 @@ const JUDGMENT_QUESTIONS: Record<"revenue" | "engine", readonly string[]> = {
 
 // What a report shows for each unjudged question, written for its reader.
 const UNJUDGED_STATEMENTS: Record<"revenue" | "engine", string> = {
-  revenue: "Not judged: a self-hosted teardown does not estimate revenue.",
-  engine: "Not judged: a self-hosted teardown does not judge the growth engine or site type.",
+  revenue: "Not judged: revenue was not estimated for this site.",
+  engine: "Not judged: the growth engine and site type were not assessed.",
 };
 
 export const LOCAL_UNJUDGED_REASON =

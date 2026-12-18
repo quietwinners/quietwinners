@@ -325,9 +325,9 @@ export async function routeProviderFetch(
   request: ProviderFetchRequest,
   providers: readonly DataSourceProvider[],
   config: Pick<StoredProvidersConfig, "tierOrder" | "questionOverrides"> = {},
-  options: { keysFile?: string } = {},
+  places: KeyPlaces = {},
 ): Promise<ProviderFetchOutcome> {
-  const keysFile = options.keysFile ?? DEFAULT_KEYS_FILE;
+  const keysFile = places.keysFile ?? DEFAULT_KEYS_FILE;
   if (request.questions.length === 0) {
     return {
       status: "error",
@@ -431,7 +431,7 @@ export async function routeProviderFetch(
       status: "unconfigured",
       providerId: first.id,
       tier: first.tier,
-      reason: missingKeyReason(request.questions, candidates, keysFile),
+      reason: missingKeyReason(request.questions, candidates, places),
     };
   }
   return (
@@ -447,6 +447,14 @@ export async function routeProviderFetch(
 /** Where the self-hosted server keeps provider keys unless it is told otherwise. */
 export const DEFAULT_KEYS_FILE = "~/.quietwinners/providers.json";
 
+/** Where a user adds a provider key on this server, as messages name it. */
+export interface KeyPlaces {
+  /** The providers.json the server reads; defaults to `DEFAULT_KEYS_FILE`. */
+  keysFile?: string;
+  /** How to reach the Settings page that writes that file, for example with the command that starts it. */
+  settingsPage?: string;
+}
+
 /**
  * Explains which providers could answer questions that no configured provider covers, where a
  * key goes, and when it applies, so the user knows which key to add and how.
@@ -454,13 +462,15 @@ export const DEFAULT_KEYS_FILE = "~/.quietwinners/providers.json";
 export function missingKeyReason(
   questions: readonly string[],
   candidates: readonly DataSourceProvider[],
-  keysFile: string = DEFAULT_KEYS_FILE,
+  places: KeyPlaces = {},
 ): string {
   const names = [...new Set(candidates.map((p) => p.displayName))];
   const envVars = [
     ...new Set(candidates.map((p) => p.keyEnvVar).filter((v): v is string => !!v)),
   ].map((v) => `\`${v}\``);
-  const saved = `on the Settings page of \`quietwinners serve\` or in \`${keysFile}\``;
+  const keysFile = places.keysFile ?? DEFAULT_KEYS_FILE;
+  const settingsPage = places.settingsPage ?? "the Settings page of `quietwinners serve`";
+  const saved = `in \`${keysFile}\` or on ${settingsPage}`;
   const where = envVars.length
     ? `${saved}, which apply to the next call, or as an environment variable of this server (${orList(envVars)}), which applies once the server restarts`
     : `${saved}; it applies to the next call`;

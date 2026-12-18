@@ -125,3 +125,21 @@ When true, include playbooks marked `superseded` in the returned results. Defaul
 ### page
 
 1-based page number for paginated results in `list` mode. Defaults to 1.
+
+## Local parameters
+
+### mode
+
+Lookup mode: `list` (default) searches the user's own playbook files. `catalog` (the official tag directory) and `summary` (official topic overviews) are part of the Quiet Winners cloud version; on a self-hosted server they return no entries.
+
+### tags
+
+Optional list of up to 10 tag slugs to filter the user's own playbooks by; use tags those playbooks already carry (see `get_my_playbooks`).
+
+### site_only
+
+Rising site examples are part of the Quiet Winners cloud version, so on a self-hosted server `true` returns no playbooks. Defaults to false.
+
+### sort
+
+Result ordering in `list` mode: `updated` (recently updated first, default). `sites` orders by rising site examples, which only the cloud version has.

@@ -93,3 +93,13 @@ Optional earlier version of the official playbook to read, such as the version a
 ### fields
 
 Optional list of top-level `content` section names (such as `at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `first_test`, `how_to`, or `sources`) to keep while trimming unselected sections to save tokens.
+
+## Local parameters
+
+### include_examples
+
+Ignored on a self-hosted server: representative site examples and cohort statistics are part of the Quiet Winners cloud version, and a local playbook returns its own content only.
+
+### version
+
+Not used on a self-hosted server: earlier versions of official playbooks are part of the Quiet Winners cloud version.
