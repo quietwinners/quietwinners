@@ -13,7 +13,7 @@ Send your report privately to:
 We welcome reports covering:
 
 - This repository (skills, research methods, prompt-injection issues in skill instructions, tool schemas, and scripts).
-- The hosted Quiet Winners MCP server (`https://mcp.quietwinners.com/mcp`) and `quietwinners.com` (authentication, access control over private site research or **My Teardowns**, credit handling, and rate limits).
+- The hosted Quiet Winners MCP server (`https://mcp.quietwinners.com/mcp`) and `quietwinners.com` (authentication, access control over private site research or **My reports**, credit handling, and rate limits).
 
 ## What to include
 

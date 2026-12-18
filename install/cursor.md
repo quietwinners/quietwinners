@@ -6,7 +6,7 @@ Install the Quiet Winners plugin in Cursor, which is now called Grok Build. One 
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, site tracking and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory and teardown plans, with site tracking coming soon.
 - The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 - Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
 - The research and writing subagents the teardown skill hands work to.
@@ -18,6 +18,8 @@ Clone the plugin into Cursor's folder for local plugins, then run Developer: Rel
 ```bash
 git clone https://github.com/quietwinners/quietwinners ~/.cursor/plugins/local/quietwinners
 ```
+
+### Other ways to install
 
 Or import this repository as a marketplace: run Open Customize from the command palette, go to Plugins, choose Browse Marketplace, then Add Marketplace and Import from GitHub. Paste https://github.com/quietwinners/quietwinners, keep the scope on User, and add the Quiet Winners plugin for yourself.
 
@@ -51,9 +53,9 @@ rm -r ~/.cursor/plugins/local/quietwinners
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
 
-## Scheduled tracking checks
+## Scheduled tracking checks (coming soon)
 
-For scheduled background runs, use a read-only personal access token from Quiet Winners API Access settings and call only `get_watch_updates` by default:
+For scheduled background runs, use a read-only personal access token from the Quiet Winners Connect AI page and call only `get_watch_updates` by default:
 
 ```text
 Call `get_watch_updates` with the last cursor, summarize material changes, and store `next_cursor`.

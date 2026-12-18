@@ -6,7 +6,7 @@ Add the Quiet Winners MCP server to Antigravity and copy in the three skills. Th
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, site tracking and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory and teardown plans, with site tracking coming soon.
 - The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 
 ## Install
@@ -15,18 +15,6 @@ Add the MCP server from the Antigravity CLI:
 
 ```bash
 agy mcp add --type http quietwinners https://mcp.quietwinners.com/mcp
-```
-
-Or add it to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:
-
-```json
-{
-  "mcpServers": {
-    "quietwinners": {
-      "serverUrl": "https://mcp.quietwinners.com/mcp"
-    }
-  }
-}
 ```
 
 Get the skills from this repository:
@@ -40,6 +28,20 @@ Copy them into ~/.gemini/config/skills for all workspaces, or into .agents/skill
 ```bash
 mkdir -p ~/.gemini/config/skills
 cp -R quietwinners-repo/skills/* ~/.gemini/config/skills/
+```
+
+### Other ways to install
+
+Instead of the CLI, add the server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:
+
+```json
+{
+  "mcpServers": {
+    "quietwinners": {
+      "serverUrl": "https://mcp.quietwinners.com/mcp"
+    }
+  }
+}
 ```
 
 ## Sign in
@@ -67,14 +69,14 @@ rm -r ~/.gemini/config/skills/quietwinners-teardown ~/.gemini/config/skills/quie
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
 
-## Scheduled tracking checks
+## Scheduled tracking checks (coming soon)
 
-When setting up a recurring Antigravity automation, use a read-only personal access token from Quiet Winners API Access settings and default only to `get_watch_updates`:
+When setting up a recurring Antigravity automation, use a read-only personal access token from the Quiet Winners Connect AI page and default only to `get_watch_updates`:
 
 ```text
 Call Quiet Winners `get_watch_updates` using the stored cursor, report material tracked-site updates, and save `next_cursor`.
 Do not call memory-writing or credit-spending tools.
-If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated in API Access settings.
+If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated on the Connect AI page.
 ```
 
 ## Self-hosted server

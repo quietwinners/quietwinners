@@ -6,7 +6,7 @@ Inspect watched sites, operators, limits, and cost previews
 
 ## Description
 
-List your watched sites and operators, monitoring items, active mute rules, slot limits, and monthly credit usage on Quiet Winners. Read-only and spends no credits.
+Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. List your watched sites and operators, monitoring items, active mute rules, slot limits, and monthly credit usage on Quiet Winners. Read-only and spends no credits.
 
 Use this tool before changing watches so you can see which sites and operators are already tracked across projects (shared account-level items never double-charge), how many site slots (`limits`) and operator slots (`operator_slots`, tracked in a separate slot pool; Free accounts have no operator slots) are active or in swap cooldown, and what schedules are running. Operator watches use `target_type` `operator` and return `seed:<host>` in `target_key`, `watch_items[].site`, and `preview_cost.site` so operator merges never break active watches (inputs accept either a plain seed hostname or `seed:<host>`). Pass `project_id` to focus on watches linked to one project, or omit it to inspect the full account watchlist.
 

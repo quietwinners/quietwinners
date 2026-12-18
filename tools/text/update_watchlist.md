@@ -6,7 +6,7 @@ Add, edit, link, or stop watched sites, operators, and items
 
 ## Description
 
-For the main agent: add, update, link, unlink, pause, or stop watched sites, operators, and monitoring items on Quiet Winners. Spends credits over time when paid items are active, so preview costs with `get_watchlist` (`preview_cost`) and get user agreement before passing `confirm_token`.
+Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. For the main agent: add, update, link, unlink, pause, or stop watched sites, operators, and monitoring items on Quiet Winners. Spends credits over time when paid items are active, so preview costs with `get_watchlist` (`preview_cost`) and get user agreement before passing `confirm_token`.
 
 Set `target_type` to `site` (default) or `operator`. For `operator`, pass a seed site hostname or existing `seed:<host>` key in `site` (returned as `seed:<host>` in `site` so operator merges never break active watches) and use `operator_free_monitor` (`event_driven`) or `operator_reverse_lookup`. Operator watches use a separate slot pool (`OPERATOR_SLOT_LIMIT_REACHED`); Free accounts have no operator slots.
 

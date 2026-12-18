@@ -6,13 +6,15 @@ Add the Quiet Winners marketplace to Claude to get the skills and the tools in c
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, site tracking and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory and teardown plans, with site tracking coming soon.
 - The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 - Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
 
 ## Install
 
 Open Customize, then Plugins. Choose Add, then Add marketplace, enter quietwinners/quietwinners, and add the quietwinners plugin from it.
+
+### Other ways to install
 
 For the tools only: open Customize, then Connectors. Choose Add, then Add custom connector, paste https://mcp.quietwinners.com/mcp and choose OAuth as the sign-in method. On the Free plan you can add one custom connector.
 

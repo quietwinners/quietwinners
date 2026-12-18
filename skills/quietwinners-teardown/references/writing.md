@@ -1,6 +1,6 @@
 # Writing method
 
-A teardown report goes to a founder, builder, or operator deciding whether a site's demand is real, how it grew and makes money, and whether to build something adjacent. Saved reports live privately in Quiet Winners **My Teardowns**. Read this file in full before planning figures or drafting prose.
+A teardown report goes to a founder, builder, or operator deciding whether a site's demand is real, how it grew and makes money, and whether to build something adjacent. Saved reports live privately in Quiet Winners **My reports**. Read this file in full before planning figures or drafting prose.
 
 ## Report structure
 

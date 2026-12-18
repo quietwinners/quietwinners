@@ -6,7 +6,7 @@ Archive watch updates, manage mutes, or record feedback
 
 ## Description
 
-For the main agent: record non-destructive watch triage actions on Quiet Winners without spending credits. Supports four actions: `archive` (hide a change across all projects at the account level, or dismiss a radar item for one project), `mute` (add an explicit `account` or `project` mute rule), `unmute` (remove a mute rule by `rule_id`), and `feedback` (flag a factual error or rate relevance).
+Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. For the main agent: record non-destructive watch triage actions on Quiet Winners without spending credits. Supports four actions: `archive` (hide a change across all projects at the account level, or dismiss a radar item for one project), `mute` (add an explicit `account` or `project` mute rule), `unmute` (remove a mute rule by `rule_id`), and `feedback` (flag a factual error or rate relevance).
 
 When creating a mute rule (`action` `mute`), always specify `scope` explicitly as `account` (omit `project_id`) or `project` (provide `project_id`) together with `scope_json`. Account-level mutes veto matching updates across all views; project-level mutes only silence updates for that project.
 

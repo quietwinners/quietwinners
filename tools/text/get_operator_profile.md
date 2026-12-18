@@ -6,7 +6,7 @@ Inspect an operator profile, linked sites, and signals
 
 ## Description
 
-Read an operator profile in Quiet Winners, including its linked websites, confidence tiers, masked technical signals, and any private reverse-lookup overlay saved for your account. Cloud-only, read-only, and spends no credits.
+Coming soon: until operator lookups open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. Read an operator profile in Quiet Winners, including its linked websites, confidence tiers, masked technical signals, and any private reverse-lookup overlay saved for your account. Cloud-only, read-only, and spends no credits.
 
 Provide at least one of `operator_slug` or `host`; when both are provided, `operator_slug` takes precedence. Without a paid membership, only confirmed links and identities are shown. Each returned `operator` summarizes `identity_tier` (`confirmed`, `likely`, `possible`, or `anonymous`), `entity_kind` (`person`, `company`, or `unknown`), `merged_into_slug` when merged into a canonical profile, site counts (`visible_site_count`, `confirmed_site_count`, `hidden_site_count`, `recent_30d_new_sites`), and `combined_monthly_visits`.
 
