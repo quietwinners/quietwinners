@@ -4,7 +4,7 @@ Use this when the user hands over many items at once: a file or export, a list o
 
 ## 1. Triage first and write nothing
 
-- Treat each item's title, link and summary as a lead, never as the content. Nothing from a summary goes into a playbook until you have read the original it points to.
+- Treat each item's title, link and summary as a lead, never as the content. Before a candidate goes into the table as `NEW` or `evolve`, open its originals and decide from them: summaries add advice the author never gave, compare figures with different bases, and leave out results that went the other way. Items you skip on their face (a red flag, an announcement, a plain duplicate) need no reading. If you show the table before reading every proposed row, mark those rows unread.
 - Group the items that would give the reader the same advice into one candidate, even when they come from different publishers. One candidate becomes one playbook with several sources.
 - Match every candidate against what already exists: saved private playbooks (`get_my_playbooks` `mode` `list`, `include_superseded` `true`) and official ones (`search_playbooks` `mode` `list`). Match on the lever, not on the wording of the title.
 - Pick one action per candidate:
@@ -24,10 +24,11 @@ Wait for the user to approve, strike or reorder rows. Triage at most about 50 it
 
 ## 3. Work through the approved rows
 
-- For each row, open every original and run Deep Distill steps 1-5 from SKILL.md. Take numbers, quotes and the author's conclusions from the original only, and copy each `excerpt` from it.
+- For each row, open any original you have not read yet and run Deep Distill steps 1-5 from SKILL.md. Take numbers, quotes and the author's conclusions from the original only, and copy each `excerpt` from it.
 - Save the approved rows without a second preview.
 - If reading the originals changes a row (it fails the gate, the original says something else, or it matches a different playbook), do not save that row. Report it with what changed.
 - When a later row shares its lever with an entry saved earlier in the same batch, save it as an `evolve` of that entry, not a second `NEW`.
+- Pass `allow_duplicate` only for a row whose save came back `PLAYBOOK_DUPLICATE_DETECTED` and whose matching entry you read and found to be a different lever. Never set it in advance.
 - Stop and report on `PLAYBOOK_READ_LIMIT_REACHED`, `RATE_LIMITED`, `PRIVATE_PLAYBOOK_LIMIT_REACHED`, or a validation error you cannot fix.
 
 ## 4. Report once

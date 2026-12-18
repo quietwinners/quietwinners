@@ -897,7 +897,11 @@ Optional 64-character SHA-256 hex digest of the current local Markdown body, pas
 
 ### allow_duplicate
 
-Set true during `create` or `fork` to save a distinct entry that shares a source URL or similar title with an existing playbook, including when you save several entries from one source. Defaults to false.
+Set true during `create` or `fork` only after a save returned `PLAYBOOK_DUPLICATE_DETECTED` and the matching entry turned out to be a different lever, for example a second entry from the same source. The duplicate check compares titles and the sources a playbook was distilled from (articles, tests, studies, and sources at its own evidence level); official docs and live pages cited as references do not count. Defaults to false.
+
+### validate_only
+
+Set true with `create`, `evolve`, or `fork` to run every check a save runs (validation, tags, duplicates, version, and limits) without writing anything. A pass returns `status` `validated` with the would-be fields and `quality_report`; a failure returns the same error the save would. Use it to check a draft before showing it to the user, then save it with the same arguments without `validate_only`. Defaults to false.
 
 ### archived
 

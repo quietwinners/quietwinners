@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.8.1');
-  assert.equal(contract.registry_version, '2.8.1');
+  assert.equal(contract.interface_version, '2.9.0');
+  assert.equal(contract.registry_version, '2.9.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.8.1 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.9.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.8.1');
-  assert.equal(contract.registry_version, '2.8.1');
+  assert.equal(contract.interface_version, '2.9.0');
+  assert.equal(contract.registry_version, '2.9.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -460,6 +460,14 @@ test('contract 2.8.1 defines 28 tools, operator graph & monitoring, focus-only t
     'evidence_level',
   ]);
   const contentProps = tools.save_my_playbook.inputSchema.properties.content.properties;
+  // 2.9.0: check a save without writing, and answer with a saved or validated shape.
+  assert.equal(tools.save_my_playbook.inputSchema.properties.validate_only.type, 'boolean');
+  assert.match(tools.save_my_playbook.inputSchema.properties.validate_only.description, /without writing anything/);
+  assert.deepEqual(tools.save_my_playbook.outputSchema.properties.status.enum, ['saved', 'validated']);
+  const validatedShape = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'validated');
+  assert.deepEqual(validatedShape.properties.action.enum, ['create', 'evolve', 'fork']);
+  assert.ok(!validatedShape.required.includes('private_playbook_id'));
+  assert.match(tools.save_my_playbook.inputSchema.properties.allow_duplicate.description, /only after a save returned/);
   // Work from originals, quote them on public entries, and approve a batch once.
   assert.match(contentProps.sources.description, /not from a summary or retelling/);
   assert.match(tools.save_my_playbook.description, /one approved triage table/);

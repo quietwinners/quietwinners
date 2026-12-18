@@ -34,6 +34,7 @@ import {
   normalizePlaybookTimeToResultsCondition,
   normalizePrivateCustomTags,
   parsePlaybookYamlWithError,
+  playbookDedupeSourceUrls,
   playbookLeadText,
   renderPlaybookMarkdown,
   serializePlaybookYaml,
@@ -2093,6 +2094,58 @@ const EMPTY_QUALITY_REPORT: PlaybookQualityReport = {
   warnings: [],
 };
 
+/** Result of a dry run: every check a save runs has passed, nothing was written. */
+function dryRunSaveResult(params: {
+  privatePlaybookId: string;
+  title: string;
+  summary: string;
+  customTags: string[];
+  appliesTo: PlaybookAppliesTo;
+  content: PlaybookContent;
+  baseVersion: number;
+  archived: boolean;
+  importKey: string | null;
+  location: string | null;
+  nowIso: string;
+  qualityReport: PlaybookQualityReport;
+  normalizations: TermNormalization[];
+}): SavePrivatePlaybookResult {
+  const meta = extractPlaybookContentMeta(params.content);
+  return {
+    ok: true,
+    created: false,
+    dryRun: true,
+    rolledBackFromVersion: null,
+    qualityReport: params.qualityReport,
+    normalizations: params.normalizations,
+    playbook: {
+      privatePlaybookId: params.privatePlaybookId,
+      storage: "local",
+      title: params.title,
+      tags: meta.tags,
+      customTags: params.customTags,
+      summary: params.summary,
+      entryKind: meta.entry_kind,
+      knowledgeStatus: meta.knowledge_status,
+      evidenceLevel: meta.evidence_level,
+      conditions: meta.conditions,
+      bestFor: meta.best_for,
+      skipIf: meta.skip_if,
+      appliesTo: params.appliesTo,
+      sourceUrls: meta.source_urls,
+      relatedIds: meta.related_ids,
+      firstTestKillCriteria: meta.first_test_kill_criteria,
+      baseVersion: params.baseVersion,
+      archived: params.archived,
+      importKey: params.importKey,
+      location: params.location,
+      updatedAt: params.nowIso,
+      content: params.content,
+      bodyMarkdown: renderPlaybookMarkdown(params.title, params.summary, params.content),
+    },
+  };
+}
+
 export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybookStorePort {
   readonly playbooksDir: string;
   readonly storage = "local" as const;
@@ -2637,6 +2690,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           archived: false,
           source: input.source,
           nowIso: input.nowIso,
+          ...(input.dryRun ? { dryRun: true } : {}),
         });
       }
     }
@@ -2653,7 +2707,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       const dup = detectDuplicatePlaybook(
         {
           title: cleanTitle,
-          source_urls: extractPlaybookContentMeta(normalizedContent).source_urls,
+          source_urls: playbookDedupeSourceUrls(normalizedContent),
         },
         activeExisting,
       );
@@ -2692,6 +2746,24 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const privatePlaybookId = `${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${slug}`;
     const fileName = `${slug}.yaml`;
     const filePath = join(rootReal, fileName);
+
+    if (input.dryRun) {
+      return dryRunSaveResult({
+        privatePlaybookId,
+        title: cleanTitle,
+        summary: derivePrivatePlaybookSummary(cleanTitle, playbookLeadText(normalizedContent), input.summary),
+        customTags: cleanCustomTags,
+        appliesTo: normalizedAppliesTo,
+        content: normalizedContent,
+        baseVersion: 1,
+        archived: false,
+        importKey: cleanImportKey,
+        location: null,
+        nowIso: input.nowIso,
+        qualityReport: validation.quality_report,
+        normalizations: validation.normalizations,
+      });
+    }
 
     this.prepareRevisionsWritePath(rootReal, privatePlaybookId);
 
@@ -2898,6 +2970,24 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       };
     }
 
+    if (input.dryRun) {
+      return dryRunSaveResult({
+        privatePlaybookId: record.privatePlaybookId,
+        title: nextTitle,
+        summary: nextSummary,
+        customTags: nextCustomTags,
+        appliesTo: normalizedAppliesTo,
+        content: normalizedContent,
+        baseVersion: record.baseVersion,
+        archived: nextArchived,
+        importKey: record.importKey,
+        location: record.fileName,
+        nowIso: input.nowIso,
+        qualityReport: validation.quality_report,
+        normalizations: validation.normalizations,
+      });
+    }
+
     const revisions = this.snapshotCurrentDiskRevision(rootReal, record);
     this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
 
@@ -2994,6 +3084,15 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         code: "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
         currentVersion: record.baseVersion,
         updatedAt: record.updatedAt,
+      };
+    }
+
+    if (input.dryRun && input.rollbackToVersion !== undefined) {
+      return {
+        ok: false,
+        code: "INVALID_ARGUMENTS",
+        path: "validate_only",
+        problem: "works with create, evolve and fork, not with a rollback",
       };
     }
 
@@ -3267,6 +3366,24 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         path: "content",
         problem: `exceeds maximum serialized size of ${MAX_PRIVATE_PLAYBOOK_BODY_BYTES} bytes`,
       };
+    }
+
+    if (input.dryRun) {
+      return dryRunSaveResult({
+        privatePlaybookId: record.privatePlaybookId,
+        title: nextTitle,
+        summary: nextSummary,
+        customTags: nextCustomTags,
+        appliesTo: finalAppliesTo,
+        content: finalContent,
+        baseVersion: record.baseVersion,
+        archived: nextArchived,
+        importKey: record.importKey,
+        location: record.fileName,
+        nowIso: input.nowIso,
+        qualityReport,
+        normalizations,
+      });
     }
 
     this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);

@@ -82,7 +82,7 @@ Build `content` (< 32 KB JSON) per [references/playbook-rubric.md](references/pl
 - **`tactic`**: all four `conditions`, `at_a_glance.skip_if` and `cost_note`, one-paragraph `why_it_works`, optional `flow`, `how_to` (optional `prerequisites`; 3-6 `steps`, each with its own `caution` and `examples`; optional `checks`), optional `first_test`.
 - **`claim_check`**: `claim_verdict` with the belief (`statement`), `verdict`, what is true (`reasoning`) and where it still applies (`exceptions`). Nothing to carry out.
 - **Sources**: zero dangling `[R#]`; `ORPHAN_SOURCE` warns in private, errors in public; inference-only <= 50% (`HIGH_INFERENCE_RATIO`).
-- **Read it back** with the six questions in §8 and fix every "yes" before showing it.
+- **Read it back** with the six questions in §8 and fix every "yes" before showing it. Then call `save_my_playbook` with the same arguments and `validate_only` `true`: it runs every save check (validator, tags, duplicates) and writes nothing, so the preview you show already passes.
 
 #### Step 6: Optional dynamic project fit (tactics only)
 
@@ -93,7 +93,7 @@ Never hardcode fit ratings in `PlaybookContent`. Call `get_my_projects` (reconci
 1. **Preview and confirm**: show `storage`, `action`, `title`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `tags`, and the body as the page shows it: in the user's words, without field names, enum values or citation tags. For more than two entries, start with one line each (title, type, what it brings). In the same reply, outside the playbook, list briefly what you could not verify, doubts about the sources and what is still missing. Wait for approval. Rows of an approved batch table are saved without a second preview.
 2. **Save and self-heal**: call `save_my_playbook`. To link entries from the same batch, save them all first, then add `patch.append_related` with the returned ids.
    - `PLAYBOOK_VALIDATION_FAILED`: fix reported `path`/`code` (`DANGLING_REFERENCE`, `ORPHAN_SOURCE`, `EVIDENCE_ORIGIN_MISMATCH`, `MISSING_LOCATOR`, `MISSING_DATE_NOTE`, `INCOMPLETE_ACTIVE_PLAYBOOK`, `INVALID_FIELD` (work to carry out inside a claim check), `INVALID_VOCABULARY_TERM`, `SECRET_DETECTED`, `YAML_PARSE_ERROR`, `UNKNOWN_FIELD`, `HAND_EDITED_MARKDOWN_CONFLICT`), re-confirm material edits, and retry. For `HAND_EDITED_MARKDOWN_CONFLICT`, read `body_markdown` via `get_my_playbooks`, fold edits into `patch`, confirm, and retry `evolve` with `reconcile_markdown_sha256`; for `YAML_PARSE_ERROR` / `UNKNOWN_FIELD`, ask the user to fix disk YAML first.
-   - `PLAYBOOK_DUPLICATE_DETECTED`: show `existing_playbook_id`; offer `evolve` or `allow_duplicate` `true`.
+   - `PLAYBOOK_DUPLICATE_DETECTED`: read `existing_playbook_id`, then offer `evolve`, or `allow_duplicate` `true` when it is a different lever. Never set `allow_duplicate` before a save was refused.
    - `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: refetch via `get_my_playbooks` and retry with fresh `base_version`.
    - `PRIVATE_PLAYBOOK_LIMIT_REACHED`: if `max_playbooks` is `0`, offer local storage or upgrading; if > `0`, offer consolidating hosted entries or saving locally.
    - Clear `quality_report.warnings` with one more `evolve`: cut the text on `TRIM_TEXT` / `TRIM_LIST`, fix or move the tag on `MALFORMED_CITATION` / `MISPLACED_CITATION`, fill in `MISSING_CONDITIONS`. Share `private_playbook_id`, `base_version`, and any warnings that remain.

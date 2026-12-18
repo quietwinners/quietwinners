@@ -18,6 +18,7 @@ import {
   buildForkedPlaybookContent,
   derivePrivatePlaybookSummary,
   detectDuplicatePlaybook,
+  playbookDedupeSourceUrls,
   extractPlaybookContentMeta,
   normalizePlaybookSourceUrl,
   normalizePlaybookTagId,
@@ -1946,6 +1947,46 @@ describe("@quietwinners/core/playbook engine", () => {
       "content.how_to.steps",
       "content.how_to.steps[6].caution",
     ]);
+  });
+
+  test("checks duplicates on what a playbook was distilled from, not on references many share", () => {
+    const content = {
+      evidence_level: "L2",
+      sources: [
+        { ref: "R1", url: "https://blog.example.com/trial-test?utm_source=x", origin: "controlled_test", evidence_level: "L2" },
+        { ref: "R2", url: "https://founder.example.com/post", origin: "author_claim", evidence_level: "L4" },
+        { ref: "R3", url: "https://docs.payments.example/trials", origin: "official_doc", evidence_level: "L1" },
+        { ref: "R4", url: "https://app.example.com/pricing", origin: "observed_external", evidence_level: "L3" },
+        { ref: "R5", url: "https://research.example.org/study", origin: "observed_external", evidence_level: "L2" },
+        { ref: "R6", url: null, origin: "first_party_internal", evidence_level: "L3", locator: "Launch notes" },
+      ],
+    };
+    assert.deepEqual(playbookDedupeSourceUrls(content), [
+      "https://blog.example.com/trial-test",
+      "https://founder.example.com/post",
+      "https://research.example.org/study",
+    ]);
+    // An entry graded L1 rests on the official doc, so that doc counts for it.
+    assert.ok(playbookDedupeSourceUrls({ ...content, evidence_level: "L1" }).includes("https://docs.payments.example/trials"));
+    assert.deepEqual(playbookDedupeSourceUrls(null), []);
+
+    const existing = [
+      { id: "p1", title: "Give annual plans the longest trial", source_urls: ["https://founder.example.com/post", "https://docs.payments.example/trials", "https://app.example.com/pricing"] },
+    ];
+    // Sharing only an official doc and a live page is not a duplicate.
+    const other = {
+      evidence_level: "L4",
+      sources: [content.sources[2], content.sources[3], { ref: "R3", url: "https://another.example.com/case", origin: "author_claim", evidence_level: "L4" }],
+    };
+    assert.equal(
+      detectDuplicatePlaybook({ title: "Remind trial users before the first charge", source_urls: playbookDedupeSourceUrls(other) }, existing),
+      null,
+    );
+    // Distilling the same article again still is.
+    assert.equal(
+      detectDuplicatePlaybook({ title: "Something else entirely", source_urls: playbookDedupeSourceUrls(content) }, existing)?.existing_playbook_id,
+      "p1",
+    );
   });
 
   test("asks public entries to quote every outside page they cite", () => {
