@@ -106,6 +106,7 @@ const KNOWN_TOP_LEVEL_KEYS = new Set([
   "archived",
   "archive_note",
   "merged_into",
+  "restore_note",
   "import_key",
   "updated_at",
   "applies_to",
@@ -607,6 +608,8 @@ interface YamlStatusUpdates {
   archiveNote?: string | null;
   /** Official playbook the entry was merged into: a string writes it, null drops it, undefined leaves it alone. */
   mergedInto?: string | null;
+  /** Why the entry was restored: a string writes it, null drops it, undefined leaves the line alone. */
+  restoreNote?: string | null;
 }
 
 function patchYamlStatusLines(
@@ -623,6 +626,7 @@ function patchYamlStatusLines(
   let sawUpdated = false;
   let sawArchiveNote = false;
   let sawMergedInto = false;
+  let sawRestoreNote = false;
   let minInsertIdx = 0;
   let afterDocEnd = false;
   let sawNonHeader = false;
@@ -662,7 +666,8 @@ function patchYamlStatusLines(
       key === "archived" ||
       key === "updated_at" ||
       (key === "archive_note" && updates.archiveNote !== undefined) ||
-      (key === "merged_into" && updates.mergedInto !== undefined)
+      (key === "merged_into" && updates.mergedInto !== undefined) ||
+      (key === "restore_note" && updates.restoreNote !== undefined)
     ) {
       if (key === "base_version" && !sawVersion) {
         out.push(`${pad}base_version: ${updates.baseVersion}`);
@@ -686,6 +691,11 @@ function patchYamlStatusLines(
           out.push(`${pad}merged_into: ${JSON.stringify(updates.mergedInto)}`);
         }
         sawMergedInto = true;
+      } else if (key === "restore_note" && !sawRestoreNote) {
+        if (typeof updates.restoreNote === "string") {
+          out.push(`${pad}restore_note: ${JSON.stringify(updates.restoreNote)}`);
+        }
+        sawRestoreNote = true;
       }
       while (i + 1 < yamlLines.length) {
         const nextLine = yamlLines[i + 1]!;
@@ -718,6 +728,9 @@ function patchYamlStatusLines(
   }
   if (!sawMergedInto && typeof updates.mergedInto === "string") {
     missing.push(`${pad}merged_into: ${JSON.stringify(updates.mergedInto)}`);
+  }
+  if (!sawRestoreNote && typeof updates.restoreNote === "string") {
+    missing.push(`${pad}restore_note: ${JSON.stringify(updates.restoreNote)}`);
   }
 
   if (missing.length > 0) {
@@ -783,6 +796,7 @@ function patchYamlDocumentStatus(
     for (const [key, value] of [
       ["archive_note", updates.archiveNote],
       ["merged_into", updates.mergedInto],
+      ["restore_note", updates.restoreNote],
     ] as const) {
       if (value === undefined) continue;
       if (value === null) {
@@ -1689,6 +1703,8 @@ interface ParsedLocalRecord {
   archiveNote: string | null;
   /** Official playbook the entry was merged into when it was archived. */
   mergedInto: string | null;
+  /** Why the entry was last restored, kept in the file header until it is archived again. */
+  restoreNote: string | null;
   importKey: string | null;
   updatedAt: string;
   bodyMarkdown: string;
@@ -1819,8 +1835,10 @@ function parseLocalRecord(
   // A file written before labels were stored gets the label its version count implies; the next write stores it.
   const versionLabel = storedVersionLabel(meta.version_label) ?? legacyPlaybookVersionLabel(baseVersion);
   const archived = boolVal(meta, "archived", false);
-  const archiveNote = strVal(meta, "archive_note");
-  const mergedInto = strVal(meta, "merged_into");
+  // Only the latest archive or restore reason counts: a note left over from the other state is ignored.
+  const archiveNote = archived ? strVal(meta, "archive_note") : null;
+  const mergedInto = archived ? strVal(meta, "merged_into") : null;
+  const restoreNote = archived ? null : strVal(meta, "restore_note");
   const importKey = strVal(meta, "import_key");
 
   const appliesToResult = coerceAppliesTo(meta, Boolean(structuredRaw));
@@ -1973,6 +1991,7 @@ function parseLocalRecord(
     archived,
     archiveNote,
     mergedInto,
+    restoreNote,
     importKey,
     updatedAt,
     bodyMarkdown,
@@ -1997,12 +2016,15 @@ function serializeRecordForExt(
     archived: boolean;
     archiveNote?: string | null;
     mergedInto?: string | null;
+    restoreNote?: string | null;
     importKey: string | null;
     updatedAt: string;
     appliesTo: PlaybookAppliesTo;
     content: PlaybookContent;
     extraFrontmatterLines?: readonly string[];
   },
+  /** For a Markdown file: the current file text, whose body is kept as it is instead of rendered again. */
+  keepBodyOf?: string,
 ): string {
   const doc = {
     private_playbook_id: record.privatePlaybookId,
@@ -2014,6 +2036,7 @@ function serializeRecordForExt(
     archived: record.archived,
     ...(record.archiveNote ? { archive_note: record.archiveNote } : {}),
     ...(record.mergedInto ? { merged_into: record.mergedInto } : {}),
+    ...(record.restoreNote ? { restore_note: record.restoreNote } : {}),
     ...(record.importKey ? { import_key: record.importKey } : {}),
     updated_at: record.updatedAt,
     ...(Object.keys(record.appliesTo).length > 0 ? { applies_to: record.appliesTo } : {}),
@@ -2022,6 +2045,14 @@ function serializeRecordForExt(
   const extra = record.extraFrontmatterLines ?? [];
   if (ext === ".md") {
     const yamlWithExtras = spliceExtraTopLevelLines(serializePlaybookYaml(doc), extra).trimEnd();
+    if (keepBodyOf !== undefined) {
+      const split = splitMarkdownFrontmatter(keepBodyOf);
+      const bomPrefix = split.hasBom ? UTF8_BOM : "";
+      const suffix = split.bodyRaw.endsWith("\n") ? split.bodyRaw : `${split.bodyRaw}\n`;
+      return split.hasFrontmatter
+        ? `${bomPrefix}---\n${yamlWithExtras}\n---\n${suffix}`
+        : `${bomPrefix}---\n${yamlWithExtras}\n---\n\n${suffix}`;
+    }
     const body = renderPlaybookMarkdown(doc.title, doc.summary, doc.content);
     return `---\n${yamlWithExtras}\n---\n\n${body}`;
   }
@@ -2152,6 +2183,37 @@ function revisionMatchesRecord(
     rev.customTags.length === record.customTags.length &&
     rev.customTags.every((tag, idx) => tag === record.customTags[idx])
   );
+}
+
+/**
+ * The revisions after a bookkeeping write (archiving, restoring, or a check that changes no text): the
+ * current content version's revision follows the file instead of a new one being added, so these writes
+ * take no rollback slot. It keeps that content version's label, change type, source and creation time.
+ */
+function bookkeepingRevisions(
+  revisions: readonly LocalStoredRevision[],
+  currentVersion: number,
+  written: LocalStoredRevision,
+): LocalStoredRevision[] {
+  const current = revisions.find((rev) => rev.version === currentVersion);
+  let entry = written;
+  if (current) {
+    const kept: LocalStoredRevision = { ...current };
+    delete kept.is_loose_markdown;
+    delete kept.preserved_hand_edited_body;
+    entry = {
+      ...kept,
+      ...written,
+      versionLabel: current.versionLabel,
+      changeType: current.changeType,
+      source: current.source,
+      createdAt: current.createdAt,
+    };
+  }
+  return [
+    ...revisions.filter((rev) => rev.version !== currentVersion && rev.version !== entry.version),
+    entry,
+  ].sort((a, b) => a.version - b.version);
 }
 
 function isCanonicalBasenameId(record: ParsedLocalRecord): boolean {
@@ -3042,7 +3104,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         issues: record.coercionIssues,
       };
     }
-    if (this.hasHandEditedMarkdownBody(rootReal, record)) {
+    // A check changes no text: it keeps the label and the rollback slots, and a Markdown file keeps its body
+    // as it is on disk (the page does not show what a check changes), so a hand-edited body is no conflict.
+    const isCheck = input.evolutionAction === "CHECK";
+    const keepDiskBody = isCheck && record.ext === ".md" && input.title === undefined && input.summary === undefined;
+    const wasHandEdited = this.hasHandEditedMarkdownBody(rootReal, record);
+    if (wasHandEdited && !keepDiskBody) {
       const diskSha = sha256Hex(normalizeMarkdownBody(record.diskMarkdownBody));
       const ackSha = input.reconcileMarkdownSha256?.trim().toLowerCase();
       if (ackSha !== diskSha) {
@@ -3061,10 +3128,13 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       }
     }
     const nextArchived = input.archived !== undefined ? input.archived : record.archived;
+    // Archiving or restoring here keeps its reason in the header like the archive action does.
+    const nextArchiveNote = !nextArchived ? null : record.archived ? record.archiveNote : input.changeReason;
+    const nextMergedInto = nextArchived ? record.mergedInto : null;
+    const nextRestoreNote = nextArchived ? null : record.archived ? input.changeReason : record.restoreNote;
     // A CHECK changes no content and keeps the label; any other evolve moves it by its change type, an
     // unrecorded type counting as an addition.
-    const evolveChangeType: PlaybookChangeType | null =
-      input.evolutionAction === "CHECK" ? null : (input.changeType ?? "addition");
+    const evolveChangeType: PlaybookChangeType | null = isCheck ? null : (input.changeType ?? "addition");
     const nextVersionLabel = nextPlaybookVersionLabel(record.versionLabel, evolveChangeType);
 
     const patched = applyPlaybookEvolutionPatch(record.content, input.patch, {
@@ -3142,34 +3212,43 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       });
     }
 
+    const existingRevStore = this.readRevisionStore(rootReal, record.privatePlaybookId);
     const revisions = this.snapshotCurrentDiskRevision(rootReal, record);
     this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
 
     const nextVersion = record.baseVersion + 1;
-    const nextBodyMarkdown = renderPlaybookMarkdown(nextTitle, nextSummary, normalizedContent);
-    const serialized = serializeRecordForExt(record.ext, {
-      privatePlaybookId: record.privatePlaybookId,
-      title: nextTitle,
-      summary: nextSummary,
-      customTags: nextCustomTags,
-      baseVersion: nextVersion,
-      versionLabel: nextVersionLabel,
-      archived: nextArchived,
-      archiveNote: nextArchived ? record.archiveNote : null,
-      mergedInto: nextArchived ? record.mergedInto : null,
-      importKey: record.importKey,
-      updatedAt: input.nowIso,
-      appliesTo: normalizedAppliesTo,
-      content: normalizedContent,
-      extraFrontmatterLines: record.extraFrontmatterLines,
-    });
+    const nextBodyMarkdown = keepDiskBody
+      ? record.bodyMarkdown
+      : renderPlaybookMarkdown(nextTitle, nextSummary, normalizedContent);
+    const serialized = serializeRecordForExt(
+      record.ext,
+      {
+        privatePlaybookId: record.privatePlaybookId,
+        title: nextTitle,
+        summary: nextSummary,
+        customTags: nextCustomTags,
+        baseVersion: nextVersion,
+        versionLabel: nextVersionLabel,
+        archived: nextArchived,
+        archiveNote: nextArchiveNote,
+        mergedInto: nextMergedInto,
+        restoreNote: nextRestoreNote,
+        importKey: record.importKey,
+        updatedAt: input.nowIso,
+        appliesTo: normalizedAppliesTo,
+        content: normalizedContent,
+        extraFrontmatterLines: record.extraFrontmatterLines,
+      },
+      keepDiskBody ? record.rawText : undefined,
+    );
 
     atomicWriteFile(record.realPath, serialized);
 
+    const keptUserBody = keepDiskBody && (wasHandEdited || record.isLooseMarkdown);
     const newRev: LocalStoredRevision = {
       version: nextVersion,
       versionLabel: nextVersionLabel,
-      changeType: input.evolutionAction === "CHECK" ? null : (input.changeType ?? null),
+      changeType: isCheck ? null : (input.changeType ?? null),
       title: nextTitle,
       customTags: [...nextCustomTags],
       summary: nextSummary,
@@ -3179,12 +3258,13 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       source: input.source,
       createdAt: input.nowIso,
       raw_text: serialized,
+      ...(keptUserBody ? { preserved_hand_edited_body: true } : {}),
     };
     this.writeRevisions(
       rootReal,
       record.privatePlaybookId,
-      [...revisions, newRev],
-      sha256Hex(normalizeMarkdownBody(nextBodyMarkdown)),
+      isCheck ? bookkeepingRevisions(revisions, record.baseVersion, newRev) : [...revisions, newRev],
+      keepDiskBody ? existingRevStore.lastStoreBodySha256 : sha256Hex(normalizeMarkdownBody(nextBodyMarkdown)),
     );
 
     const meta = extractPlaybookContentMeta(normalizedContent);
@@ -3216,8 +3296,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         baseVersion: nextVersion,
         versionLabel: nextVersionLabel,
         archived: nextArchived,
-        archiveNote: nextArchived ? record.archiveNote : null,
-        mergedInto: nextArchived ? record.mergedInto : null,
+        archiveNote: nextArchiveNote,
+        mergedInto: nextMergedInto,
         importKey: record.importKey,
         location: record.fileName,
         updatedAt: input.nowIso,
@@ -3294,6 +3374,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       const rollbackType = rollbackChangeType(targetRev.versionLabel, record.versionLabel);
       const nextVersionLabel = nextPlaybookVersionLabel(record.versionLabel, rollbackType);
       const hasRawSnapshot = typeof targetRev.raw_text === "string";
+      // The restored text takes the header notes of the entry as it is now (never archived here), not
+      // those of the old version, so no stale archive reason or merge target comes back with it.
+      const headerNotes = { archiveNote: null, mergedInto: null, restoreNote: record.restoreNote };
       let serialized: string;
       if (hasRawSnapshot) {
         const patchedRaw = patchRawStatusFields(targetRev.raw_text!, record.ext, {
@@ -3301,6 +3384,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           versionLabel: nextVersionLabel,
           archived: record.archived,
           updatedAt: input.nowIso,
+          ...headerNotes,
         });
         if (!patchedRaw.ok) {
           return {
@@ -3327,8 +3411,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           baseVersion: nextVersion,
           versionLabel: nextVersionLabel,
           archived: record.archived,
-          archiveNote: record.archiveNote,
-          mergedInto: record.mergedInto,
+          ...headerNotes,
           importKey: record.importKey,
           updatedAt: input.nowIso,
           appliesTo: targetRev.appliesTo,
@@ -3429,8 +3512,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           baseVersion: nextVersion,
           versionLabel: nextVersionLabel,
           archived: record.archived,
-          archiveNote: record.archiveNote,
-          mergedInto: record.mergedInto,
+          archiveNote: null,
+          mergedInto: null,
           importKey: record.importKey,
           location: record.fileName,
           updatedAt: input.nowIso,
@@ -3463,6 +3546,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       : input.archived === true
         ? (input.mergedInto ?? null)
         : record.mergedInto;
+    // Restoring keeps its reason in the header until the entry is archived again.
+    const nextRestoreNote = nextArchived
+      ? null
+      : input.archived === false
+        ? (input.restoreNote ?? record.restoreNote)
+        : record.restoreNote;
     const nextContentRaw = input.content ?? record.content;
     const nextSummary =
       input.summary !== undefined
@@ -3596,6 +3685,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         updatedAt: input.nowIso,
         archiveNote: nextArchiveNote,
         mergedInto: nextMergedInto,
+        restoreNote: nextRestoreNote,
       });
       if (!patchedRaw.ok) {
         return {
@@ -3624,6 +3714,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         archived: nextArchived,
         archiveNote: nextArchiveNote,
         mergedInto: nextMergedInto,
+        restoreNote: nextRestoreNote,
         importKey: record.importKey,
         updatedAt: input.nowIso,
         appliesTo: finalAppliesTo,
@@ -3653,7 +3744,12 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const nextStoreSha = isArchiveOnly
       ? existingRevStore.lastStoreBodySha256
       : sha256Hex(normalizeMarkdownBody(nextBodyMarkdown));
-    this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev], nextStoreSha);
+    this.writeRevisions(
+      rootReal,
+      record.privatePlaybookId,
+      isArchiveOnly ? bookkeepingRevisions(revisions, record.baseVersion, newRev) : [...revisions, newRev],
+      nextStoreSha,
+    );
 
     const meta = extractPlaybookContentMeta(finalContent);
     return {

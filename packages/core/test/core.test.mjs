@@ -119,7 +119,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.15.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.15.1");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -1457,6 +1457,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     const records = new Map();
     const revisions = new Map();
     const evolveChangeTypes = [];
+    const updateInputs = [];
     let seq = 0;
 
     const emptyQuality = {
@@ -1585,6 +1586,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
         };
       },
       async updatePrivatePlaybook(input) {
+        updateInputs.push(input);
         const rec = records.get(input.privatePlaybookId);
         if (!rec) return { ok: false, code: "PRIVATE_PLAYBOOK_NOT_FOUND" };
         if (rec.baseVersion !== input.expectedBaseVersion) {
@@ -1798,6 +1800,17 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     });
     assert.equal(checked.value.version_label, "1.1", "a check keeps the label");
     assert.deepEqual(evolveChangeTypes.at(-1), ["CHECK", null]);
+
+    // Restoring hands its required reason to the store, as archiving does.
+    await dispatch("save_my_playbook", { action: "archive", private_playbook_id: id, base_version: 4, archived: true, change_reason: "Paused" });
+    await dispatch("save_my_playbook", { action: "archive", private_playbook_id: id, base_version: 5, archived: false, change_reason: "Back in use" });
+    assert.deepEqual(
+      updateInputs.slice(-2).map((input) => [input.archived, input.archiveNote, input.restoreNote]),
+      [
+        [true, "Paused", undefined],
+        [false, undefined, "Back in use"],
+      ],
+    );
 
     // lookup_site_traffic output schema accepts redirect_target + DOMAIN_REDIRECTS + LOOKUP_REDIRECT_TARGET.
     assert.equal(

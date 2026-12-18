@@ -69,6 +69,8 @@ When a copy shows `upstream.withdrawn` (the audit lists these in `upstream_withd
 - `invalid`: tell the user why (`note`). If their own runs show it still works for them, keep it as their own entry by clearing its base (`CHECK` with `patch.set_upstream` `null`); otherwise archive it with the reason.
 - `other` (withdrawn for a reason outside its content): keep it as their own entry by clearing its base the same way.
 
+An entry the user archived into an official playbook (`merged_into`) shows again in their lists, still archived, when that official playbook is withdrawn or they can no longer read it. When the user wants to use or edit it, offer to restore it first: `action` `archive`, `archived` `false`, and a `change_reason` that says why.
+
 ## 4. Recheck a judgment about an official playbook
 
 `content.official_relations` records the official version each judgment was made against. When that official playbook changes later (the audit lists these in `relation_recheck_ids`), read the changes with `get_playbook` and `changes_since` set to that version. If a correction fixed what the user's evidence disproved, drop the judgment; if it still holds, record it again with the new version. Save with `patch.set_official_relations` and `evolution_action` `CHECK`.

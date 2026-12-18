@@ -85,3 +85,7 @@ Optional list of tag slugs used in `list` mode to filter the user's playbooks by
 ### private_playbook_id
 
 Optional playbook id (`local_pb_<slug>`). When provided, returns that playbook's structured `content`, derived `body_markdown`, and optional `revisions`.
+
+### include_revisions
+
+When true together with `private_playbook_id`, includes the five most recent content versions (`revisions`) so the user can review changes or choose a version for `rollback_to_version`. Archiving, restoring and checks change no text, so they renumber the current version's revision instead of adding one. Each revision carries its `version_label` and the `change_type` that produced it (null when none was recorded). Defaults to false.

@@ -509,6 +509,12 @@ export interface PlaybookYamlDocument {
   /** Version label of `base_version`, such as 2.1. */
   version_label?: string;
   archived?: boolean;
+  /** Why an archived entry was archived. */
+  archive_note?: string | null;
+  /** Official playbook an archived entry was merged into. */
+  merged_into?: string | null;
+  /** Why a restored entry was restored. */
+  restore_note?: string | null;
   import_key?: string | null;
   updated_at?: string;
   applies_to?: PlaybookAppliesTo;
@@ -530,6 +536,10 @@ export function serializePlaybookYaml(doc: PlaybookYamlDocument): string {
   if (doc.base_version !== undefined) ordered.base_version = doc.base_version;
   if (doc.version_label !== undefined) ordered.version_label = doc.version_label;
   if (doc.archived !== undefined) ordered.archived = doc.archived;
+  for (const key of ["archive_note", "merged_into", "restore_note"] as const) {
+    const note = doc[key];
+    if (typeof note === "string" && note) ordered[key] = note;
+  }
   if (doc.import_key !== undefined) ordered.import_key = doc.import_key;
   if (doc.updated_at !== undefined) ordered.updated_at = doc.updated_at;
   if (doc.applies_to !== undefined && Object.keys(doc.applies_to).length > 0) {

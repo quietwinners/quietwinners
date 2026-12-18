@@ -553,6 +553,8 @@ export interface UpdatePrivatePlaybookInput {
   archiveNote?: string;
   /** Official playbook the entry is being merged into when it is archived. */
   mergedInto?: string;
+  /** Why the entry is being restored (kept with it until it is archived again); ignored when archiving. */
+  restoreNote?: string;
   rollbackToVersion?: number;
   /**
    * How an edit of title, summary, tags, applies_to or content changes the meaning, which decides the

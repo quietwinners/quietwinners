@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.15.0');
-  assert.equal(contract.registry_version, '2.15.0');
+  assert.equal(contract.interface_version, '2.15.1');
+  assert.equal(contract.registry_version, '2.15.1');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.15.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.15.1 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.15.0');
-  assert.equal(contract.registry_version, '2.15.0');
+  assert.equal(contract.interface_version, '2.15.1');
+  assert.equal(contract.registry_version, '2.15.1');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -831,6 +831,16 @@ test('contract 2.15.0 labels playbook versions major.minor and asks for the chan
   const change = read.changes.items;
   assert.ok(isLabel(change.properties.version_label) && change.required.includes('version_label'));
   assert.match(tools.get_playbook.inputSchema.properties.changes_since.description, /`version_label`/);
+});
+
+test('contract 2.15.1 tells a self-hosted client where archive and restore reasons are kept and why revision numbers move', () => {
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
+  const reason = byName.save_my_playbook.contract.local_parameters.change_reason;
+  for (const word of ['`archive_note: <reason>`', '`restore_note: <reason>`', 'file header', '`content.history`']) assert.ok(reason.includes(word), word);
+  // The cloud wording still says the reason goes into the history.
+  assert.match(byName.save_my_playbook.definition.inputSchema.properties.change_reason.description, /appended to `content.history`/);
+  assert.match(byName.get_my_playbooks.contract.local_parameters.include_revisions, /renumber the current version's revision/);
 });
 
 test('the manifest lists the hash of every contract file', () => {

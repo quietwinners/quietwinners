@@ -3561,6 +3561,9 @@ async function handleSaveMyPlaybook(
         ...(action === "archive" && args.archived === true && typeof args.change_reason === "string"
           ? { archiveNote: args.change_reason.trim() }
           : {}),
+        ...(action === "archive" && args.archived === false && typeof args.change_reason === "string"
+          ? { restoreNote: args.change_reason.trim() }
+          : {}),
         ...(action === "archive" && args.archived === true && typeof args.merged_into_playbook_id === "string"
           ? { mergedInto: args.merged_into_playbook_id.trim() }
           : {}),
@@ -3614,6 +3617,9 @@ async function handleSaveMyPlaybook(
     ...(typeof args.archived === "boolean" ? { archived: args.archived } : {}),
     ...(action === "archive" && args.archived === true && typeof args.change_reason === "string"
       ? { archiveNote: args.change_reason.trim() }
+      : {}),
+    ...(action === "archive" && args.archived === false && typeof args.change_reason === "string"
+      ? { restoreNote: args.change_reason.trim() }
       : {}),
     ...(action === "archive" && args.archived === true && typeof args.merged_into_playbook_id === "string"
       ? { mergedInto: args.merged_into_playbook_id.trim() }

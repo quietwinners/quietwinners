@@ -649,6 +649,16 @@ ${longLooseTail}
       assert.equal(legacyUnarch.base_version, 3);
       assert.equal(legacyUnarch.archive_note, null);
       assert.doesNotMatch(readFileSync(join(playbooksDir, "legacy-notes.md"), "utf8"), /archive_note:/);
+      // Restoring keeps its own reason in the header, and neither write took a rollback slot: the one
+      // revision now carries the restored file.
+      assert.match(readFileSync(join(playbooksDir, "legacy-notes.md"), "utf8"), /restore_note: "Archive in a test"/);
+      const legacyRestoredRead = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_legacy-notes", include_revisions: true },
+        seq,
+      );
+      assert.deepEqual(legacyRestoredRead.playbook.revisions.map((r) => r.version), [3]);
 
       const legacyUpdated = await callChecked(
         rt.dispatch,
@@ -673,7 +683,7 @@ ${longLooseTail}
           action: "rollback",
           private_playbook_id: "local_pb_legacy-notes",
           base_version: 4,
-          rollback_to_version: 1,
+          rollback_to_version: 3,
         },
         seq,
       );
@@ -2395,7 +2405,8 @@ content:
       assert.ok(diskArchived.includes("- Plain string step one"));
       assert.ok(diskArchived.includes("archived: true"));
 
-      // Restore and rollback to v1 keep every hand-written detail intact.
+      // Restore and a rollback to the hand-written text keep every detail intact. Archiving and restoring
+      // took no revision of their own, so the hand-written text is the one revision, now numbered 3.
       const restored = await callChecked(
         rt.dispatch,
         "save_my_playbook",
@@ -2409,6 +2420,13 @@ content:
         seq,
       );
       assert.equal(restored.base_version, 3);
+      const handRevisions = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_hand-yaml", include_revisions: true },
+        seq,
+      );
+      assert.deepEqual(handRevisions.playbook.revisions.map((r) => [r.version, r.source]), [[3, "local_file"]]);
       const rolled = await callChecked(
         rt.dispatch,
         "save_my_playbook",
@@ -2416,7 +2434,7 @@ content:
           action: "rollback",
           private_playbook_id: "local_pb_hand-yaml",
           base_version: 3,
-          rollback_to_version: 1,
+          rollback_to_version: 3,
         },
         seq,
       );
@@ -2756,14 +2774,20 @@ content:
         );
         assert.equal(restored.base_version, 3);
         assert.equal(restored.archived, false);
+        // Each format keeps the latest reason in its header: the restore note replaces the archive note.
+        assert.match(readFileSync(filePath, "utf8"), /restore_note/, id);
+        assert.doesNotMatch(readFileSync(filePath, "utf8"), /archive_note/, id);
 
+        // Archiving and restoring took no revision of their own: the text is the one revision, numbered 3.
         const rolled = await callChecked(
           rt.dispatch,
           "save_my_playbook",
-          { action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 1 },
+          { action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 3 },
           seq,
         );
         assert.equal(rolled.base_version, 4);
+        assert.match(readFileSync(filePath, "utf8"), /restore_note/, id);
+        assert.doesNotMatch(readFileSync(filePath, "utf8"), /archive_note/, id);
         const afterRollback = await callChecked(
           rt.dispatch,
           "get_my_playbooks",
@@ -4423,16 +4447,19 @@ describe("Version labels on self-hosted private playbooks", () => {
       assert.equal(t.headerLabel(created.location), '"2.0"');
       const restored = await t.save({ action: "archive", private_playbook_id: id, base_version: 5, archived: false, change_reason: "Back in use" });
       assert.deepEqual([restored.base_version, restored.version_label], [6, "2.0"]);
+      // Archiving and restoring took no rollback slot: version 4's revision now carries the restored file.
+      const afterRestore = await t.read("get_my_playbooks", { private_playbook_id: id, include_revisions: true });
+      assert.deepEqual(afterRestore.playbook.revisions.map((rev) => rev.version), [6, 3, 2, 1]);
 
       // Back to a version of the same major number: a minor step, and the restored file carries the new label.
-      const sameMajor = await t.save({ action: "rollback", private_playbook_id: id, base_version: 6, rollback_to_version: 4 });
-      assert.deepEqual([sameMajor.base_version, sameMajor.version_label, sameMajor.rolled_back_from_version], [7, "2.1", 4]);
+      const sameMajor = await t.save({ action: "rollback", private_playbook_id: id, base_version: 6, rollback_to_version: 3 });
+      assert.deepEqual([sameMajor.base_version, sameMajor.version_label, sameMajor.rolled_back_from_version], [7, "2.1", 3]);
       assert.equal(t.headerLabel(created.location), '"2.1"');
 
       // Back across major numbers: a major step, so the label never moves backwards.
       const rescoped = await evolve(7, "scope", "Only for sites that already have search demand.");
       assert.deepEqual([rescoped.base_version, rescoped.version_label], [8, "3.0"]);
-      const crossMajor = await t.save({ action: "rollback", private_playbook_id: id, base_version: 8, rollback_to_version: 4 });
+      const crossMajor = await t.save({ action: "rollback", private_playbook_id: id, base_version: 8, rollback_to_version: 2 });
       assert.deepEqual([crossMajor.base_version, crossMajor.version_label], [9, "4.0"]);
       const header = readFileSync(join(t.playbooksDir, created.location), "utf8").split("\ncontent:")[0];
       assert.equal(header.match(/^version_label:/gm)?.length, 1, "rewrites keep a single label line");
@@ -4449,26 +4476,30 @@ describe("Version labels on self-hosted private playbooks", () => {
 
       const detail = await t.read("get_my_playbooks", { private_playbook_id: id, include_revisions: true });
       assert.equal(detail.playbook.version_label, "4.0");
-      assert.equal(detail.playbook.content.notes, "The first step no longer holds as written.", "the rollback restored version 4");
+      assert.equal(detail.playbook.content.notes, "A second run doubled sign-ups.", "the rollback restored version 2");
+      // Bookkeeping writes re-stamp the current revision and keep its label, change type, source and time.
       assert.deepEqual(
         detail.playbook.revisions.map((rev) => [rev.version, rev.version_label, rev.change_type]),
         [
-          [10, "4.0", null],
-          [9, "4.0", "correction"],
+          [10, "4.0", "correction"],
           [8, "3.0", "scope"],
           [7, "2.1", "addition"],
-          [6, "2.0", null],
+          [6, "2.0", "wording"],
+          [3, "2.0", "correction"],
         ],
       );
+      const rewordedRev = detail.playbook.revisions.find((rev) => rev.version === 6);
+      assert.equal(rewordedRev.created_at, reworded.updated_at, "the reworded text keeps the time it was written");
+      assert.equal(rewordedRev.source, "ai_via_mcp");
       const stored = JSON.parse(readFileSync(join(t.playbooksDir, ".revisions", `${id}.json`), "utf8"));
       assert.deepEqual(
         stored.revisions.map((rev) => [rev.version, rev.versionLabel, rev.changeType]),
         [
-          [6, "2.0", null],
+          [3, "2.0", "correction"],
+          [6, "2.0", "wording"],
           [7, "2.1", "addition"],
           [8, "3.0", "scope"],
-          [9, "4.0", "correction"],
-          [10, "4.0", null],
+          [10, "4.0", "correction"],
         ],
       );
 
@@ -4673,6 +4704,212 @@ describe("Version labels on self-hosted private playbooks", () => {
       assert.equal((await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.version_label, "7.2");
       writeFileSync(yamlPath, handLabel.replace('version_label: "07.2"', "version_label: v7"), "utf8");
       assert.equal((await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.version_label, "1.5");
+    } finally {
+      t.rt.close();
+      rmSync(t.tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps archive, restore and check writes out of the rollback window and keeps the latest archive or restore reason in the header", async () => {
+    const t = labelRuntime("qw-private-pb-bookkeeping-");
+    try {
+      const created = await t.save({
+        action: "create",
+        title: "Bookkeeping Window",
+        summary: "Ship one focused calculator per high-intent query.",
+        content: makeActiveContent(),
+      });
+      const id = created.private_playbook_id;
+      const file = join(t.playbooksDir, created.location);
+      for (let base_version = 1; base_version < 5; base_version += 1) {
+        await t.save({
+          action: "evolve",
+          private_playbook_id: id,
+          base_version,
+          evolution_action: "REFINE",
+          change_type: "addition",
+          change_reason: `Edit ${base_version}`,
+          patch: { set_notes: `Edit ${base_version}.` },
+        });
+      }
+      const revisionsOf = async () =>
+        (await t.read("get_my_playbooks", { private_playbook_id: id, include_revisions: true })).playbook.revisions.map((rev) => rev.version);
+      assert.deepEqual(await revisionsOf(), [5, 4, 3, 2, 1]);
+
+      const archived = await t.save({ action: "archive", private_playbook_id: id, base_version: 5, archived: true, change_reason: "Paused for the launch" });
+      assert.equal(archived.archive_note, "Paused for the launch");
+      assert.match(readFileSync(file, "utf8"), /^archive_note: "Paused for the launch"$/m);
+      const restored = await t.save({ action: "archive", private_playbook_id: id, base_version: 6, archived: false, change_reason: "Launch is over" });
+      assert.equal(restored.archive_note, null);
+      let disk = readFileSync(file, "utf8");
+      assert.match(disk, /^restore_note: "Launch is over"$/m, "restoring keeps its reason");
+      assert.doesNotMatch(disk, /archive_note/);
+      const checked = await t.save({
+        action: "evolve",
+        private_playbook_id: id,
+        base_version: 7,
+        evolution_action: "CHECK",
+        change_reason: "Compared with the other entries",
+        patch: { mark_official_checked: true },
+      });
+      assert.equal(checked.version_label, "1.4");
+      // Three bookkeeping writes later the oldest content version is still there to roll back to.
+      assert.deepEqual(await revisionsOf(), [8, 4, 3, 2, 1]);
+      disk = readFileSync(file, "utf8");
+      assert.match(disk, /^restore_note: "?Launch is over"?$/m, "a check keeps the latest reason");
+
+      const rolled = await t.save({ action: "rollback", private_playbook_id: id, base_version: 8, rollback_to_version: 1 });
+      assert.deepEqual([rolled.base_version, rolled.version_label], [9, "1.5"]);
+      disk = readFileSync(file, "utf8");
+      assert.doesNotMatch(disk, /^notes:/m, "version 1 had no notes");
+      assert.match(disk, /^restore_note: "?Launch is over"?$/m, "a rollback keeps the latest reason");
+
+      // Archiving again replaces the restore reason with the new archive reason.
+      await t.save({ action: "archive", private_playbook_id: id, base_version: 9, archived: true, change_reason: "Superseded by a new test" });
+      disk = readFileSync(file, "utf8");
+      assert.match(disk, /^archive_note: "?Superseded by a new test"?$/m);
+      assert.doesNotMatch(disk, /restore_note/);
+
+      // Archiving and restoring through an evolve keep their reason the same way.
+      await t.save({ action: "archive", private_playbook_id: id, base_version: 10, archived: false, change_reason: "Back again" });
+      await t.save({
+        action: "evolve",
+        private_playbook_id: id,
+        base_version: 11,
+        evolution_action: "REFINE",
+        change_type: "wording",
+        change_reason: "Retire it after the rewrite",
+        archived: true,
+        patch: { set_notes: "Retired." },
+      });
+      disk = readFileSync(file, "utf8");
+      assert.match(disk, /^archive_note: "?Retire it after the rewrite"?$/m);
+      assert.doesNotMatch(disk, /restore_note/);
+    } finally {
+      t.rt.close();
+      rmSync(t.tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("drops a stale archive reason and merge target when a rollback restores text that was saved while archived", async () => {
+    const t = labelRuntime("qw-private-pb-stale-note-");
+    try {
+      const created = await t.save({
+        action: "create",
+        title: "Stale Note Card",
+        summary: "Ship one focused calculator per high-intent query.",
+        content: makeActiveContent(),
+      });
+      const id = created.private_playbook_id;
+      const file = join(t.playbooksDir, created.location);
+      const revPath = join(t.playbooksDir, ".revisions", `${id}.json`);
+      await t.save({
+        action: "archive",
+        private_playbook_id: id,
+        base_version: 1,
+        archived: true,
+        change_reason: "Covered by the official playbook",
+        merged_into_playbook_id: "pb_official_calculators",
+      });
+      // Earlier versions of this store kept a revision for each archive; put one back as they left it.
+      const archivedRevision = JSON.parse(readFileSync(revPath, "utf8")).revisions.at(-1);
+      assert.match(archivedRevision.raw_text, /archive_note:/);
+      assert.match(archivedRevision.raw_text, /merged_into:/);
+      await t.save({ action: "archive", private_playbook_id: id, base_version: 2, archived: false, change_reason: "The official one was withdrawn" });
+      const store = JSON.parse(readFileSync(revPath, "utf8"));
+      store.revisions = [archivedRevision, ...store.revisions].sort((a, b) => a.version - b.version);
+      writeFileSync(revPath, `${JSON.stringify(store, null, 2)}\n`, "utf8");
+
+      const rolled = await t.save({ action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 2 });
+      assert.equal(rolled.archived, false);
+      assert.equal(rolled.archive_note, null);
+      assert.equal(rolled.merged_into, null);
+      const disk = readFileSync(file, "utf8");
+      assert.match(disk, /^archived: false$/m);
+      assert.doesNotMatch(disk, /archive_note|merged_into/);
+      assert.match(disk, /^restore_note: "?The official one was withdrawn"?$/m);
+      const listed = await t.read("get_my_playbooks", {});
+      const row = listed.playbooks.find((p) => p.private_playbook_id === id);
+      assert.deepEqual([row.archived, row.archive_note, row.merged_into], [false, null, null]);
+
+      // A note left in the header of an entry that is not archived is not reported as its archive reason.
+      writeFileSync(file, readFileSync(file, "utf8").replace(/^restore_note: .*$/m, 'archive_note: "Left over"\nmerged_into: "pb_old"'), "utf8");
+      const read = await t.read("get_my_playbooks", { private_playbook_id: id });
+      assert.deepEqual([read.playbook.archive_note, read.playbook.merged_into], [null, null]);
+    } finally {
+      t.rt.close();
+      rmSync(t.tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("records a check on a hand-edited Markdown file without touching its body or asking to reconcile it", async () => {
+    const t = labelRuntime("qw-private-pb-check-md-");
+    try {
+      const created = await t.save({
+        action: "create",
+        title: "Hand Edited Check",
+        summary: "Ship one focused calculator per high-intent query.",
+        content: makeActiveContent(),
+      });
+      const exported = await t.rt.ports.privatePlaybooks.exportLocalPlaybook(created.private_playbook_id, "md");
+      const mdPath = join(t.playbooksDir, "my-check-notes.md");
+      const handBody = "# Hand Edited Check\n\nMy own words about this tactic, kept as I wrote them.\n";
+      const frontmatter = exported.content.split("\n---\n")[0].replace(created.private_playbook_id, "local_pb_my-check-notes");
+      writeFileSync(mdPath, `${frontmatter}\n---\n\n${handBody}`, "utf8");
+      const id = "local_pb_my-check-notes";
+
+      const checked = await t.save({
+        action: "evolve",
+        private_playbook_id: id,
+        base_version: 1,
+        evolution_action: "CHECK",
+        change_reason: "Compared with the other entries",
+        patch: { mark_official_checked: true },
+      });
+      assert.deepEqual([checked.base_version, checked.version_label], [2, "1.0"]);
+      const disk = readFileSync(mdPath, "utf8");
+      assert.ok(disk.endsWith(`\n---\n\n${handBody}`), "the hand-edited body is untouched");
+      assert.match(disk.split("\n---\n")[0], /action: CHECK/);
+      const detail = await t.read("get_my_playbooks", { private_playbook_id: id, include_revisions: true });
+      assert.deepEqual(detail.playbook.revisions.map((rev) => [rev.version, rev.source]), [[2, "local_file"]]);
+      assert.equal(detail.playbook.body_markdown.trim(), handBody.trim());
+
+      // An edit that would render the body again still asks to reconcile the hand-written text first.
+      const refused = await callExpectError(
+        t.rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: id,
+          base_version: 2,
+          evolution_action: "REFINE",
+          change_type: "addition",
+          change_reason: "Add a note",
+          patch: { set_notes: "A note." },
+        },
+        "PLAYBOOK_VALIDATION_FAILED",
+        { n: 1000 },
+      );
+      assert.ok(refused.data.issues.some((issue) => issue.code === "HAND_EDITED_MARKDOWN_CONFLICT"));
+
+      // A loose note without a structured header keeps its text too; the check only adds the header.
+      const notePath = join(t.playbooksDir, "loose-idea.md");
+      const noteText = "# Loose idea\n\nTry a pricing page FAQ before the signup form.\n";
+      writeFileSync(notePath, noteText, "utf8");
+      const noteChecked = await t.save({
+        action: "evolve",
+        private_playbook_id: "local_pb_loose-idea",
+        base_version: 1,
+        evolution_action: "CHECK",
+        change_reason: "Compared with the other entries",
+        patch: { mark_official_checked: true },
+      });
+      assert.equal(noteChecked.base_version, 2);
+      const noteDisk = readFileSync(notePath, "utf8");
+      assert.ok(noteDisk.startsWith("---\n"), "the check wrote a header");
+      assert.ok(noteDisk.endsWith(`\n---\n\n${noteText}`), "the note's text is untouched");
+      const noteRead = await t.read("get_my_playbooks", { private_playbook_id: "local_pb_loose-idea" });
+      assert.equal(noteRead.playbook.body_markdown.trim(), noteText.trim());
     } finally {
       t.rt.close();
       rmSync(t.tmpDir, { recursive: true, force: true });

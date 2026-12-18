@@ -1046,7 +1046,6 @@ Not used on a self-hosted server: it keys imports into the cloud version's hoste
 
 Existing playbook id from `get_my_playbooks` (`local_pb_<slug>`). Omit for `create`; required for `evolve`, `rollback`, or `archive`.
 
-
 ### content.proof[].data_sources
 
 Optional Quiet Winners data sources that back the figure in this row. On a self-hosted server use `site_research` or `site_diffs`; the other sources come from the Quiet Winners cloud version.
@@ -1062,3 +1061,7 @@ Optional links to the user's other playbooks (`id` and `why`), shown as cards on
 ### patch.set_upstream
 
 Not used on a self-hosted server: official bases are part of the Quiet Winners cloud version.
+
+### change_reason
+
+Concise explanation (3 to 500 characters) of why the playbook is changing. Required when `action` is `evolve` or `archive`. An `evolve` appends it to `content.history`. Archiving and restoring keep it in the file header instead, so the file's body stays as it is: `archive_note: <reason>` while the entry is archived (returned as `archive_note`) and `restore_note: <reason>` after it is restored. Only the latest of the two is kept.
