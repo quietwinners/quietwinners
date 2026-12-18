@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.8.1');
-  assert.equal(contract.registry_version, '2.8.1');
+  assert.equal(contract.interface_version, '2.9.0');
+  assert.equal(contract.registry_version, '2.9.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,14 +349,22 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.8.1 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.9.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.8.1');
-  assert.equal(contract.registry_version, '2.8.1');
+  assert.equal(contract.interface_version, '2.9.0');
+  assert.equal(contract.registry_version, '2.9.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
+
+  // 2.9.0 self-hosted servers get their own instructions that leave out the cloud-only tools
+  const local = contract.server.local_instructions;
+  assert.ok(typeof local === 'string' && local.length > 200, 'server.local_instructions must be written');
+  for (const cloudOnly of ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'request_hosted_teardown', 'get_watch_updates', 'get_watchlist', 'update_watchlist', 'record_watch_feedback', 'get_operator_profile', 'quote_operator_xray', 'run_operator_xray']) {
+    assert.ok(!local.includes(`\`${cloudOnly}\``), `local instructions must not name ${cloudOnly}`);
+  }
+  assert.ok(!/quietwinners login/.test(JSON.stringify(contract)), 'the contract must not tell anyone to run quietwinners login');
 
   // 2.1.0 focus-only teardown contract updates
   assert.equal('units' in tools.plan_teardown.inputSchema.properties, false);

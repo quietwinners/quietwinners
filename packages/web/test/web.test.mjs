@@ -85,7 +85,9 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         page: "playbooks",
         playbookId: "free-tools",
       });
-      assert.deepEqual(parseWorkspaceRoute("/watchlist", true), { page: "watchlist" });
+      // The local watchlist page is gone; its old path falls back like any unknown path.
+      assert.deepEqual(parseWorkspaceRoute("/watchlist", true), { page: "matrix" });
+      assert.equal(isSpaInternalPath("/watchlist"), false);
       assert.deepEqual(parseWorkspaceRoute("/settings", true), { page: "settings" });
 
       // /teardowns/* and /api/* stay standard server links, not intercepted by SPA router.
@@ -190,15 +192,9 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
           projectColors: { proj_sample1: "#783afb" },
           onSelectProject: () => {},
           onOpenNewProject: () => {},
-          connection: {
-            connected: false,
-            label: "Offline local mode",
-            apiUrl: "https://mcp.quietwinners.com/mcp",
-          },
           sitesCount: 2,
           teardownsCount: 1,
           playbooksCount: 3,
-          watchesCount: 1,
           authRequired: false,
           onLogout: () => {},
         }),
@@ -210,15 +206,17 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
       assert.ok(sidebarHtml.includes("/sites"));
       assert.ok(sidebarHtml.includes("/library"));
       assert.ok(sidebarHtml.includes("/playbooks"));
-      assert.ok(sidebarHtml.includes("/watchlist"));
       assert.ok(sidebarHtml.includes("/settings"));
+      assert.equal(sidebarHtml.includes("/watchlist"), false);
+      assert.equal(/cloud|sign in/i.test(sidebarHtml), false);
 
       // SSR render LoginGate
       const loginHtml = renderToString(
         React.createElement(LoginGate, { onAuthenticated: () => {} }),
       );
       assert.ok(loginHtml.includes("QUIETWINNERS_AUTH_TOKEN"));
-      assert.ok(loginHtml.includes("Sign in"));
+      assert.ok(loginHtml.includes("Unlock this server"));
+      assert.equal(loginHtml.includes("Sign in to Quiet Winners"), false);
 
       // SSR render App shell cleanly inside .qw-ui container
       const appHtml = renderToString(React.createElement(App));

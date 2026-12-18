@@ -19,6 +19,8 @@ Use this skill for:
 
 If the user wants a deeper breakdown of how one website grew, makes money, competes, or can be built, and no official report covers what they need, switch to `quietwinners-teardown` instead of improvising from leaderboard rows.
 
+These tools are part of the Quiet Winners cloud version. A self-hosted server does not offer them: say so, and suggest a teardown or the cloud version instead of guessing.
+
 ## Browse the leaderboard
 
 Use `search_leaderboard` (read-only, no credits):

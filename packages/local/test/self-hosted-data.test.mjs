@@ -1,0 +1,446 @@
+// Self-hosted data routing with fake providers: teardowns use the keys in providers.json, a failing
+// key never falls through to another provider, and Quiet Winners data spends only approved credits.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, before, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { createLocalRuntime } from "../dist/runtime.js";
+
+const SW_KEY = "sw-test-key-0001";
+const DATA_KEY_VALUE = "fake-data-key-0001";
+
+let site;
+
+before(async () => {
+  const server = createServer((req, res) => {
+    if (req.url === "/" || req.url?.startsWith("/?")) {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(
+        "<!doctype html><html><head><title>Example Tool</title>" +
+          '<meta name="description" content="An example tool for testing.">' +
+          "</head><body><h1>Example Tool</h1><p>Pricing from $9 a month.</p></body></html>",
+      );
+      return;
+    }
+    res.writeHead(404, { "content-type": "text/plain" });
+    res.end("not found");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  site = { server, baseUrl: `http://127.0.0.1:${server.address().port}` };
+});
+
+after(async () => {
+  await new Promise((resolve) => site.server.close(resolve));
+});
+
+function jsonResponse(status, body) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+/**
+ * Fake fetch for every keyed provider. `similarweb` and `quietwinners` are handler functions or
+ * undefined (an unexpected call fails the test). Every request is recorded.
+ */
+function fakeProviders({ similarweb, quietwinners } = {}) {
+  const calls = [];
+  const fetchImpl = async (input, init = {}) => {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    if (url.hostname === "api.similarweb.com") {
+      calls.push({ provider: "similarweb", url });
+      assert.ok(similarweb, `unexpected Similarweb call: ${url.pathname}`);
+      return similarweb(url);
+    }
+    if (url.hostname === "mcp.quietwinners.com") {
+      const body = JSON.parse(String(init.body ?? "{}"));
+      const auth = new Headers(init.headers).get("authorization");
+      const call = { provider: "quietwinners", url, auth, name: body.params?.name, args: body.params?.arguments ?? {} };
+      calls.push(call);
+      assert.ok(quietwinners, `unexpected Quiet Winners data call: ${call.name}`);
+      return jsonResponse(200, { jsonrpc: "2.0", id: body.id, result: quietwinners(call) });
+    }
+    throw new Error(`unexpected request to ${url.href}`);
+  };
+  return { calls, fetchImpl };
+}
+
+function swVisitsOk(url) {
+  if (url.pathname.endsWith("/total-traffic-and-engagement/visits")) {
+    assert.equal(url.searchParams.get("api_key"), SW_KEY);
+    return jsonResponse(200, {
+      meta: { last_updated: "2026-11-30" },
+      visits: [
+        { date: "2026-10-01", visits: 41000 },
+        { date: "2026-11-01", visits: 52000 },
+      ],
+    });
+  }
+  if (url.pathname.endsWith("/traffic-sources/overview-share")) {
+    assert.equal(url.searchParams.get("api_key"), SW_KEY);
+    return jsonResponse(200, {
+      meta: { last_updated: "2026-11-30" },
+      overview: [
+        { source_type: "Search", share: 0.55 },
+        { source_type: "Direct", share: 0.35 },
+        { source_type: "Social", share: 0.1 },
+      ],
+    });
+  }
+  return jsonResponse(404, { error: "unknown endpoint" });
+}
+
+/** Quiet Winners data that needs `needed` credits for any question and charges only within max_credits. */
+function qwPriced(needed) {
+  return (call) => {
+    assert.equal(call.name, "query_site_data");
+    assert.equal(call.auth, `Bearer ${DATA_KEY_VALUE}`);
+    const cap = call.args.max_credits;
+    if (typeof cap !== "number" || cap < needed) {
+      return {
+        isError: true,
+        structuredContent: {
+          error: {
+            code: "QUOTE_CHANGED",
+            retryable: false,
+            message: `This query requires ${needed} credits, which exceeds your max_credits limit of ${cap}. No credits were charged.`,
+            data: { quoted_credits: cap ?? 0, new_credits: needed },
+          },
+        },
+      };
+    }
+    return {
+      structuredContent: {
+        status: "done",
+        host: call.args.host,
+        provider: "quietwinners",
+        results: call.args.questions.map((question) => ({
+          question,
+          status: "ok",
+          charged_credits: needed / call.args.questions.length,
+          as_of: "2026-12-01",
+          value: { note: `fake ${question}` },
+          summary: `Fake ${question} for ${call.args.host}.`,
+          error_code: null,
+        })),
+        charged_credits: needed,
+        balance_credits: 100 - needed,
+      },
+    };
+  };
+}
+
+function makeRuntime({ providers, fetchImpl }) {
+  const dir = mkdtempSync(join(tmpdir(), "qw-self-hosted-"));
+  const providersConfigPath = join(dir, "providers.json");
+  if (providers) writeFileSync(providersConfigPath, JSON.stringify(providers, null, 2));
+  const runtime = createLocalRuntime({
+    dbPath: join(dir, "qw.db"),
+    playbooksDir: join(dir, "playbooks"),
+    providersConfigPath,
+    // A clean environment so keys from the machine running the tests never leak in.
+    env: { HOME: dir, QUIETWINNERS_HOME: dir, QUIETWINNERS_NO_UPDATE_CHECK: "1" },
+    fetchOptions: { allowPrivateHosts: true },
+    dataFetcherOptions: { disableExternalApis: true, siteBaseUrl: () => site.baseUrl },
+    byokFetchImpl: fetchImpl,
+    providerSleep: async () => {},
+    releaseVersionProvider: null,
+  });
+  return {
+    runtime,
+    cleanup() {
+      runtime.close();
+      rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+async function teardown(runtime) {
+  const plan = await runtime.dispatch("plan_teardown", {
+    site: "example.com",
+    mode: "find-a-direction",
+    host: { browser: true, subagents: true },
+  });
+  assert.equal(plan.type, "ok", JSON.stringify(plan));
+  assert.equal(plan.value.quote.credits, 0, "a self-hosted plan quotes no credits");
+  const confirmed = await runtime.dispatch("confirm_teardown_plan", {
+    plan_token: plan.value.plan_token,
+  });
+  assert.equal(confirmed.type, "ok", JSON.stringify(confirmed));
+  const research = await runtime.dispatch("get_site_research", { site: "example.com" });
+  assert.equal(research.type, "ok", JSON.stringify(research));
+  return new Map(research.value.auto_data.map((item) => [item.question, item]));
+}
+
+describe("self-hosted data providers in teardowns", () => {
+  it("without any key keeps the free data and names the keys that would answer the rest", async () => {
+    const fake = fakeProviders();
+    const { runtime, cleanup } = makeRuntime({ fetchImpl: fake.fetchImpl });
+    try {
+      const auto = await teardown(runtime);
+      assert.equal(auto.get("admission.alive")?.status, "ok");
+      assert.equal(auto.get("admission.identity")?.status, "ok");
+      assert.equal(auto.get("stack.fingerprint")?.status, "ok");
+      const expectations = {
+        "traffic.visits": /Add a key for Similarweb or Quiet Winners data\./,
+        "traffic.channels": /Add a key for Similarweb or Quiet Winners data\./,
+        "search.overview": /Add a key for Ahrefs, Semrush or Quiet Winners data\./,
+        "ads.libraries": /Add a key for Quiet Winners data\./,
+        "reviews_data.ratings": /Add a key for Tavily or Quiet Winners data\./,
+        "traction.time": /Work it out from those findings\./,
+      };
+      for (const [question, note] of Object.entries(expectations)) {
+        const item = auto.get(question);
+        assert.equal(item?.status, "failed", question);
+        assert.match(item.note ?? "", note, question);
+        assert.doesNotMatch(item.note ?? "", /login|account/i, question);
+      }
+      assert.deepEqual(fake.calls, [], "no provider is called without a key");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("calls the configured third-party key first and asks Quiet Winners data only for a quote", async () => {
+    const fake = fakeProviders({ similarweb: swVisitsOk, quietwinners: qwPriced(4) });
+    const { runtime, cleanup } = makeRuntime({
+      fetchImpl: fake.fetchImpl,
+      providers: {
+        version: 1,
+        byok: {
+          similarweb: { enabled: true, apiKey: SW_KEY },
+          quietwinners: { enabled: true, apiKey: DATA_KEY_VALUE },
+        },
+      },
+    });
+    try {
+      const auto = await teardown(runtime);
+      assert.equal(auto.get("traffic.visits")?.status, "ok");
+      assert.equal(auto.get("traffic.channels")?.status, "ok");
+      const swCalls = fake.calls.filter((c) => c.provider === "similarweb");
+      assert.ok(swCalls.some((c) => c.url.pathname.endsWith("/visits")), "Similarweb answered visits");
+      assert.ok(swCalls.some((c) => c.url.pathname.endsWith("/overview-share")), "Similarweb answered channels");
+
+      const qwCalls = fake.calls.filter((c) => c.provider === "quietwinners");
+      assert.ok(qwCalls.length > 0, "Quiet Winners data was asked for the questions only it answers");
+      for (const call of qwCalls) {
+        assert.equal(call.args.max_credits, 0, "teardown collection never offers credits");
+        assert.ok(!call.args.questions.includes("traffic.visits"), "traffic.visits stays with Similarweb");
+        assert.ok(!call.args.questions.includes("traffic.channels"), "traffic.channels stays with Similarweb");
+      }
+      for (const question of ["search.overview", "ads.libraries", "reviews_data.ratings"]) {
+        const item = auto.get(question);
+        assert.equal(item?.status, "failed", question);
+        assert.match(item.note ?? "", /for 4 credits/, question);
+        assert.match(item.note ?? "", /Nothing was charged/, question);
+        assert.match(item.note ?? "", /max_credits 4/, question);
+      }
+
+      const findings = await runtime.siteResearch.getFindings("example.com");
+      const visits = findings.find((f) => f.question === "traffic.visits" && f.state === "valid");
+      assert.equal(visits?.status, "supported");
+      assert.equal(visits?.value?.low, 52000);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("reports a failing third-party key and never tries Quiet Winners data instead", async () => {
+    const fake = fakeProviders({
+      similarweb: () => jsonResponse(401, { error: "invalid api key" }),
+      quietwinners: qwPriced(4),
+    });
+    const { runtime, cleanup } = makeRuntime({
+      fetchImpl: fake.fetchImpl,
+      providers: {
+        version: 1,
+        byok: {
+          similarweb: { enabled: true, apiKey: SW_KEY },
+          quietwinners: { enabled: true, apiKey: DATA_KEY_VALUE },
+        },
+      },
+    });
+    try {
+      const auto = await teardown(runtime);
+      for (const question of ["traffic.visits", "traffic.channels"]) {
+        const item = auto.get(question);
+        assert.equal(item?.status, "failed", question);
+        assert.match(item.note ?? "", /Similarweb failed \(AUTH_INVALID\)/, question);
+      }
+      const qwQuestions = fake.calls
+        .filter((c) => c.provider === "quietwinners")
+        .flatMap((c) => c.args.questions);
+      assert.ok(!qwQuestions.includes("traffic.visits"));
+      assert.ok(!qwQuestions.includes("traffic.channels"));
+
+      // query_site_data behaves the same: the error comes back, nothing switches provider.
+      const before = fake.calls.length;
+      const direct = await runtime.dispatch("query_site_data", {
+        host: "example.com",
+        questions: ["traffic.visits"],
+        max_credits: 10,
+      });
+      assert.equal(direct.type, "error");
+      assert.equal(direct.data?.provider, "similarweb");
+      assert.deepEqual(
+        fake.calls.slice(before).map((c) => c.provider),
+        ["similarweb"],
+      );
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("Quiet Winners data credits", () => {
+  it("spends only the approved max_credits and stops with QUOTE_CHANGED when more are needed", async () => {
+    const fake = fakeProviders({ quietwinners: qwPriced(6) });
+    const { runtime, cleanup } = makeRuntime({
+      fetchImpl: fake.fetchImpl,
+      providers: { version: 1, byok: { quietwinners: { enabled: true, apiKey: DATA_KEY_VALUE } } },
+    });
+    try {
+      const quoteOnly = await runtime.dispatch("query_site_data", {
+        host: "example.com",
+        questions: ["ads.libraries"],
+      });
+      assert.equal(quoteOnly.type, "error");
+      assert.equal(quoteOnly.code, "QUOTE_CHANGED");
+      assert.deepEqual(quoteOnly.data, { quoted_credits: 0, new_credits: 6 });
+      assert.match(quoteOnly.message ?? "", /for 6 credits/);
+
+      const tooLow = await runtime.dispatch("query_site_data", {
+        host: "example.com",
+        questions: ["ads.libraries"],
+        max_credits: 2,
+      });
+      assert.equal(tooLow.type, "error");
+      assert.equal(tooLow.code, "QUOTE_CHANGED");
+      assert.deepEqual(tooLow.data, { quoted_credits: 2, new_credits: 6 });
+
+      let findings = await runtime.siteResearch.getFindings("example.com");
+      assert.equal(
+        findings.some((f) => f.question === "ads.libraries"),
+        false,
+        "nothing is stored while the cap is too low",
+      );
+
+      const approved = await runtime.dispatch("query_site_data", {
+        host: "example.com",
+        questions: ["ads.libraries"],
+        max_credits: 6,
+      });
+      assert.equal(approved.type, "ok", JSON.stringify(approved));
+      assert.equal(approved.value.status, "done");
+      assert.equal(approved.value.charged_credits, 6);
+      assert.equal(approved.value.results[0].status, "ok");
+
+      assert.deepEqual(
+        fake.calls.map((c) => c.args.max_credits),
+        [0, 2, 6],
+        "each request carried exactly the cap it was given",
+      );
+      findings = await runtime.siteResearch.getFindings("example.com");
+      const stored = findings.find((f) => f.question === "ads.libraries");
+      assert.equal(stored?.status, "supported");
+      assert.equal(stored?.source, "data_service");
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("follows a per-question override to Quiet Winners data even when a third-party key exists", async () => {
+    const fake = fakeProviders({ similarweb: swVisitsOk, quietwinners: qwPriced(3) });
+    const { runtime, cleanup } = makeRuntime({
+      fetchImpl: fake.fetchImpl,
+      providers: {
+        version: 1,
+        byok: {
+          similarweb: { enabled: true, apiKey: SW_KEY },
+          quietwinners: { enabled: true, apiKey: DATA_KEY_VALUE },
+        },
+        questionOverrides: { "traffic.visits": "quietwinners" },
+      },
+    });
+    try {
+      const out = await runtime.dispatch("query_site_data", {
+        host: "example.com",
+        questions: ["traffic.visits"],
+        max_credits: 3,
+      });
+      assert.equal(out.type, "ok", JSON.stringify(out));
+      assert.equal(out.value.provider, "quietwinners");
+      assert.deepEqual(
+        fake.calls.map((c) => c.provider),
+        ["quietwinners"],
+      );
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("never sends the data key anywhere but the official endpoint", async () => {
+    const fake = fakeProviders({ quietwinners: qwPriced(1) });
+    const { runtime, cleanup } = makeRuntime({
+      fetchImpl: fake.fetchImpl,
+      providers: {
+        version: 1,
+        byok: {
+          quietwinners: { enabled: true, apiKey: DATA_KEY_VALUE, baseUrl: "https://data.example.net/mcp" },
+        },
+      },
+    });
+    try {
+      const out = await runtime.dispatch("query_site_data", {
+        host: "example.com",
+        questions: ["ads.libraries"],
+        max_credits: 1,
+      });
+      assert.equal(out.type, "error");
+      assert.equal(out.code, "INVALID_ARGUMENTS");
+      assert.match(out.message ?? "", /must target official host mcp\.quietwinners\.com/);
+      assert.deepEqual(fake.calls, [], "the key is not sent anywhere");
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("CLI without an account", () => {
+  const cli = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "cli.js");
+  const run = (args) => {
+    const home = mkdtempSync(join(tmpdir(), "qw-cli-"));
+    try {
+      return spawnSync(process.execPath, [cli, ...args], {
+        env: { HOME: home, QUIETWINNERS_HOME: home, QUIETWINNERS_NO_UPDATE_CHECK: "1", PATH: process.env.PATH },
+        input: "",
+        encoding: "utf8",
+        timeout: 15_000,
+      });
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  };
+
+  it("answers login and logout with the keys to use instead of starting a server", () => {
+    for (const word of ["login", "logout"]) {
+      const out = run([word]);
+      assert.equal(out.status, 1, word);
+      assert.match(out.stderr, /no sign-in/, word);
+      assert.match(out.stderr, /QUIETWINNERS_API_KEY/, word);
+      assert.equal(out.stdout, "", word);
+    }
+  });
+
+  it("rejects an unknown command instead of starting the stdio server", () => {
+    const out = run(["frobnicate"]);
+    assert.equal(out.status, 1);
+    assert.match(out.stderr, /Unknown command: frobnicate/);
+  });
+});

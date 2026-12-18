@@ -7,9 +7,6 @@ import type {
   ProjectLogType,
   RedactedProvidersStatus,
   SiteDispositionStatus,
-  WatchFrequency,
-  WatchItemKind,
-  WatchTargetType,
 } from "@quietwinners/core/browser";
 import type {
   PlaybookDetailData,
@@ -33,12 +30,6 @@ export interface AuthStatusPayload {
   authRequired: boolean;
   authenticated: boolean;
   mode: "loopback" | "remote";
-}
-
-export interface ConnectionSummary {
-  connected: boolean;
-  label: string;
-  apiUrl: string;
 }
 
 export interface MatrixSnapshotCellPayload {
@@ -129,7 +120,6 @@ export interface SiteReferenceBadge {
 }
 
 export interface BootstrapPayload {
-  connection: ConnectionSummary;
   schemaVersion: number;
   dbPath: string;
   playbooksDir: string;
@@ -141,7 +131,6 @@ export interface BootstrapPayload {
   teardowns: TeardownSummaryItem[];
   referencesByHost: Record<string, SiteReferenceBadge[]>;
   playbooksCount: number;
-  watchesCount: number;
   diffsCount: number;
 }
 
@@ -160,12 +149,6 @@ export interface SiteDetailPayload {
     createdAt: string;
     questionCount: number;
   }>;
-  watch: {
-    watchId: string;
-    status: string;
-    accountPinned: boolean;
-    projectIds: string[];
-  } | null;
   referencedBy: SiteReferenceBadge[];
 }
 
@@ -186,72 +169,6 @@ export interface LocalPlaybookDetailPayload {
   location: string | null;
 }
 
-export interface WatchListRecord {
-  watch_id: string;
-  target_type: WatchTargetType;
-  target_key: string;
-  account_pinned: boolean;
-  project_ids: string[];
-  status: string;
-  stopped_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface WatchItemRecord {
-  watch_item_id: string;
-  watch_id: string;
-  site: string;
-  item_kind: WatchItemKind;
-  question: string;
-  frequency: WatchFrequency;
-  account_pinned: boolean;
-  project_ids: string[];
-  estimated_monthly_credits?: number;
-  status: string;
-}
-
-export interface WatchMuteRuleRecord {
-  rule_id: string;
-  scope: "account" | "project";
-  project_id: string | null;
-  scope_json: {
-    host?: string;
-    diff_type?: string;
-    question?: string;
-    min_impact_score?: number;
-  };
-  created_at: string;
-}
-
-export interface WatchlistPayload {
-  storage: "local" | "hosted";
-  limits: {
-    max_sites: number;
-    active_sites: number;
-    cooldown_sites: number;
-    cooldown_days: number;
-    next_slot_available_at: string | null;
-  };
-  operator_slots?: {
-    max_operators: number;
-    active_operators: number;
-    cooldown_operators: number;
-    cooldown_days: number;
-    next_slot_available_at: string | null;
-  } | null;
-  watches: WatchListRecord[];
-  watch_items: WatchItemRecord[];
-  mute_rules: WatchMuteRuleRecord[];
-  monthly_usage: {
-    estimated_monthly_credits: number;
-    spent_this_month_credits: number;
-  };
-  updates: SiteTimelineItem[];
-  lastVisitedAt: string | null;
-  note: string;
-}
-
 export interface ByokProviderStatusItem {
   id: OfficialByokProviderId;
   displayName: string;
@@ -260,25 +177,11 @@ export interface ByokProviderStatusItem {
   configured: boolean;
   source: "env" | "config" | "disabled" | "none";
   baseUrl: string | null;
+  /** Where to create the key (set for the Quiet Winners data key). */
+  keyUrl?: string;
 }
 
 export interface SettingsPayload {
-  cloud: {
-    connected: boolean;
-    enabled: boolean;
-    apiUrl: string;
-    tokenSource: "env" | "config" | "none";
-    tokenConfigured: boolean;
-    storedTokenConfigured?: boolean;
-    envTokenNotice?: string | null;
-  };
-  monthlyUsage: {
-    estimatedMonthlyCredits: number;
-    spentThisMonthCredits: number;
-    activeWatches: number;
-    activeWatchItems: number;
-    note: string;
-  };
   providers: RedactedProvidersStatus;
   byokDetails: ByokProviderStatusItem[];
   storage: {

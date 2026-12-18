@@ -71,4 +71,6 @@ These shared acceptance rules apply to every research unit and question:
 
 Return a short summary only (never paste raw page text or full quotes; evidence is already in site research): questions recorded with statuses, `not_found` items and why, and blockers.
 
+On a self-hosted server, an item that comes back failed with a Quiet Winners data quote (the credits it needs) is not a gap to fill by spending: never call `query_site_data` yourself; return the question, its parameters, and the quoted credits to the main agent.
+
 If `query_data_source` returns `PLAN_CAP_REACHED`, stop making paid calls immediately and return `confirm_code`, `proposed_max_credits`, `spent_credits`, and `confirm_code_expires_at` verbatim so the main agent can ask the user to raise the cap.

@@ -8,7 +8,6 @@ import {
   type StoredTeardown,
 } from "@quietwinners/core";
 import type {
-  ConnectionStatus,
   DashboardData,
   SiteResearchData,
   SiteResearchEvidence,
@@ -193,12 +192,11 @@ export function toRendererTeardown(
 export function toDashboardData(params: {
   sites: readonly SiteSummaryRow[];
   teardowns: readonly TeardownSummaryRow[];
-  connection: ConnectionStatus;
 }): DashboardData {
   return {
     title: "Quiet Winners - Local Site Research",
     subtitle: "Private site research and saved teardowns stored locally in SQLite.",
-    connection: params.connection,
+    connection: null,
     sites: params.sites.map((s) => ({
       site: s.host,
       host: s.host,
@@ -229,7 +227,6 @@ export function toSiteResearchData(params: {
   evidence: readonly StoredEvidence[];
   plans: readonly StoredPlan[];
   teardowns: readonly TeardownSummaryRow[];
-  connection: ConnectionStatus;
   now?: Date;
 }): SiteResearchData {
   const now = params.now ?? new Date();
@@ -281,7 +278,7 @@ export function toSiteResearchData(params: {
     site: params.host,
     host: params.host,
     title: `${params.host} - Site Research`,
-    connection: params.connection,
+    connection: null,
     findings: mappedFindings,
     evidence: mappedEvidence,
     plans: params.plans.map((p) => ({

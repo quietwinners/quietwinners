@@ -37,7 +37,7 @@ Official public playbook identifier (for example pb_programmatic_seo or a slug) 
 
 ### storage
 
-Target storage (`hosted` or `local`) when creating or forking a new private playbook in hybrid mode. Defaults to `hosted` when connected and `local` offline; must match the ID prefix when `private_playbook_id` is supplied.
+Target storage (`hosted` or `local`) when creating or forking a new private playbook. The cloud version stores playbooks as `hosted`; a self-hosted server stores them as `local` files and rejects `hosted`. Must match the ID prefix when `private_playbook_id` is supplied.
 
 ### base_version
 

@@ -4,7 +4,6 @@ import { dirname } from "node:path";
 
 import {
   defaultProvidersConfig,
-  defaultRegistry,
   OFFICIAL_BYOK_PROVIDERS,
   redactProvidersConfig,
   validateProvidersConfig,
@@ -20,7 +19,6 @@ import {
   OFFICIAL_BYOK_HOSTNAMES,
   OFFICIAL_BYOK_SUPPORTED_QUESTIONS,
   validateByokBaseUrl,
-  validateEndpointUrl,
 } from "./httpHelpers.js";
 
 const OFFICIAL_BYOK_SET = new Set<string>(OFFICIAL_BYOK_PROVIDERS);
@@ -143,13 +141,14 @@ export interface WriteProvidersConfigOptions {
   allowedCustomProviderIds?: readonly string[];
 }
 
-/** Environment variable names for optional user-supplied BYOK backup adapters. */
+/** Environment variable names for the keys of the built-in providers. */
 export const OFFICIAL_BYOK_ENV_VARS: Readonly<Record<OfficialByokProviderId, string>> = {
   similarweb: "SIMILARWEB_API_KEY",
   ahrefs: "AHREFS_API_KEY",
   semrush: "SEMRUSH_API_KEY",
   firecrawl: "FIRECRAWL_API_KEY",
   tavily: "TAVILY_API_KEY",
+  quietwinners: "QUIETWINNERS_API_KEY",
 };
 
 export interface ResolvedByokCredentials {
@@ -220,7 +219,6 @@ export class FileProviderConfigStore implements ProviderConfigStore {
     return {
       version: 1,
       tierOrder: cfg.tierOrder?.length ? [...cfg.tierOrder] : defaultProvidersConfig().tierOrder,
-      cloud: cfg.cloud ? { ...cfg.cloud } : { enabled: true },
       byok: cfg.byok ? { ...cfg.byok } : {},
       custom: cfg.custom ? { ...cfg.custom } : {},
       questionOverrides: cfg.questionOverrides ? { ...cfg.questionOverrides } : {},
@@ -241,16 +239,6 @@ export class FileProviderConfigStore implements ProviderConfigStore {
       );
     }
 
-    if (config.cloud?.apiUrl) {
-      const cloudUrlCheck = validateEndpointUrl(config.cloud.apiUrl);
-      if (!cloudUrlCheck.ok) {
-        throw new ProvidersConfigError(
-          this.filePath,
-          `Invalid providers configuration: cloud.apiUrl: ${cloudUrlCheck.error}`,
-        );
-      }
-    }
-
     const allowLoopback =
       options.allowLoopbackByok ?? process.env.QUIETWINNERS_ALLOW_LOOPBACK_BYOK === "1";
     for (const id of OFFICIAL_BYOK_PROVIDERS) {
@@ -267,7 +255,6 @@ export class FileProviderConfigStore implements ProviderConfigStore {
     }
 
     if (config.questionOverrides) {
-      const registryQuestions = defaultRegistry().questions;
       const customSet = new Set([
         ...Object.keys(config.custom ?? {}),
         ...(options.allowedCustomProviderIds ?? []),
@@ -289,16 +276,6 @@ export class FileProviderConfigStore implements ProviderConfigStore {
             throw new ProvidersConfigError(
               this.filePath,
               `Invalid providers configuration: questionOverrides.${question}: provider "free_public" does not support question "${question}"`,
-            );
-          }
-          continue;
-        }
-        if (providerId === "quietwinners_cloud") {
-          const def = registryQuestions.get(question);
-          if (!def || (def.fetchMode !== "auto_on_confirm" && def.fetchMode !== "on_demand")) {
-            throw new ProvidersConfigError(
-              this.filePath,
-              `Invalid providers configuration: questionOverrides.${question}: provider "quietwinners_cloud" does not support question "${question}"`,
             );
           }
           continue;

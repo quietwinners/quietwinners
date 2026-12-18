@@ -88,6 +88,17 @@ function guide(host) {
     lines.push(`## ${labels.scheduled_tasks}`, '');
     host.scheduled_tasks.forEach((item, i) => lines.push(step(item, `${where} scheduled_tasks[${i}]`), ''));
   }
+  // The self-hosted server: steps when the agent can start it, otherwise one sentence saying why not.
+  lines.push(`## ${labels.self_hosted}`, '');
+  if (typeof host.self_hosted === 'string') {
+    lines.push(fill(host.self_hosted, `${where} self_hosted`), '');
+  } else {
+    lines.push(fill(labels.self_hosted_intro, `${where} self_hosted`), '');
+    const items = host.self_hosted ?? [];
+    if (items.length) items.forEach((item, i) => lines.push(step(item, `${where} self_hosted[${i}]`), ''));
+    else lines.push(fill(labels.self_hosted_fallback, `${where} self_hosted`), '');
+    lines.push(fill(labels.self_hosted_try, `${where} self_hosted`), '');
+  }
   if (host.notes?.length) {
     lines.push(`## ${labels.notes}`, '');
     for (const note of host.notes) lines.push(`- ${fill(note, where)}`);
@@ -112,7 +123,7 @@ function overview(hosts) {
 
 // ---------------------------------------------------------------- checks on the data
 
-for (const key of ['generated', 'gets', 'requirements', 'install', 'sign_in', 'update', 'remove', 'try', 'try_text', 'scheduled_tasks', 'notes', 'docs', 'index_title', 'index_intro', 'host']) {
+for (const key of ['generated', 'gets', 'requirements', 'install', 'sign_in', 'update', 'remove', 'try', 'try_text', 'scheduled_tasks', 'self_hosted', 'self_hosted_intro', 'self_hosted_fallback', 'self_hosted_try', 'notes', 'docs', 'index_title', 'index_intro', 'host']) {
   if (typeof labels[key] !== 'string' || !labels[key]) fail(`install/hosts.json: labels.${key} is missing`);
 }
 for (const key of ['parts', 'short', 'tiers']) if (typeof labels[key] !== 'object') fail(`install/hosts.json: labels.${key} is missing`);
@@ -130,6 +141,9 @@ for (const h of hosts) {
   for (const part of h.gets ?? []) if (!PARTS.includes(part)) fail(`${where}: unknown part "${part}" in gets`);
   if (!h.install?.length) fail(`${where}: needs at least one install step`);
   if (!h.docs?.length) fail(`${where}: needs at least one link to the host's own documentation`);
+  if (h.self_hosted !== undefined && typeof h.self_hosted !== 'string' && !Array.isArray(h.self_hosted)) {
+    fail(`${where}: "self_hosted" must be a list of steps or one sentence`);
+  }
   for (const d of h.docs ?? []) if (!d.title || !/^https:\/\//.test(d.url ?? '')) fail(`${where}: each docs entry needs a title and an https URL`);
 }
 

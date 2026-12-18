@@ -25,7 +25,6 @@ import { MatrixView } from "./views/MatrixView.js";
 import { PlaybooksView } from "./views/PlaybooksView.js";
 import { SettingsView } from "./views/SettingsView.js";
 import { SiteDetailView } from "./views/SiteDetailView.js";
-import { WatchlistView } from "./views/WatchlistView.js";
 
 function readInitialAuthRequired(): boolean {
   if (typeof document === "undefined") return false;
@@ -148,8 +147,6 @@ export function App() {
     () => parseWorkspaceRoute(pathname, projects.length > 0),
     [pathname, projects.length],
   );
-
-  const watchedHosts = useMemo(() => new Set<string>(), []);
 
   const renderLink = useCallback(
     ({ href, children, className, title, target, rel, external, onClick }: RendererLinkProps) => {
@@ -275,9 +272,7 @@ export function App() {
               ? route.playbookId
                 ? `Playbooks / ${route.playbookId}`
                 : "Local Playbooks"
-              : route.page === "watchlist"
-                ? "Watchlist"
-                : "Settings";
+              : "Settings";
 
   return (
     <RendererProvider renderLink={renderLink}>
@@ -294,17 +289,9 @@ export function App() {
           projectColors={projectColors}
           onSelectProject={(id) => void handleSelectProject(id)}
           onOpenNewProject={() => setNewProjOpen(true)}
-          connection={
-            bootstrap?.connection ?? {
-              connected: false,
-              label: "Offline local mode",
-              apiUrl: "https://mcp.quietwinners.com/mcp",
-            }
-          }
           sitesCount={bootstrap?.sites.length ?? 0}
           teardownsCount={bootstrap?.teardowns.length ?? 0}
           playbooksCount={bootstrap?.playbooksCount ?? 0}
-          watchesCount={bootstrap?.watchesCount ?? 0}
           authRequired={bootstrap?.authRequired ?? false}
           onLogout={() => void handleLogout()}
         />
@@ -336,9 +323,7 @@ export function App() {
               </div>
             </div>
             <div className="qw-row">
-              <span className="qw-meta-chip">
-                {bootstrap?.connection.connected ? "Cloud Connected" : "Local SQLite"}
-              </span>
+              <span className="qw-meta-chip">Local SQLite</span>
             </div>
           </header>
 
@@ -355,7 +340,6 @@ export function App() {
                   <MatrixView
                     project={activeProject}
                     teardowns={bootstrap.teardowns}
-                    watchedHosts={watchedHosts}
                     onReload={loadBootstrap}
                     onOpenNewProject={() => setNewProjOpen(true)}
                     onInspect={setInspectPayload}
@@ -378,8 +362,6 @@ export function App() {
                   <SiteDetailView
                     host={route.host}
                     sites={bootstrap.sites}
-                    activeProjectId={activeProjectId}
-                    connected={bootstrap.connection.connected}
                     onNavigate={navigate}
                     onInspect={setInspectPayload}
                     onPeek={setPeekPayload}
@@ -404,15 +386,6 @@ export function App() {
                     onNavigate={navigate}
                     onInspect={setInspectPayload}
                     onPeek={setPeekPayload}
-                  />
-                ) : null}
-
-                {route.page === "watchlist" ? (
-                  <WatchlistView
-                    activeProject={activeProject}
-                    onNavigate={navigate}
-                    onInspect={setInspectPayload}
-                    onReloadBootstrap={loadBootstrap}
                   />
                 ) : null}
 

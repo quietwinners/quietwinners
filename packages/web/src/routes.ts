@@ -4,7 +4,6 @@ export type WorkspaceRoute =
   | { page: "sites"; host: string | null }
   | { page: "library" }
   | { page: "playbooks"; playbookId: string | null }
-  | { page: "watchlist" }
   | { page: "settings" };
 
 export function parseWorkspaceRoute(pathname: string, hasProjects = true): WorkspaceRoute {
@@ -46,9 +45,6 @@ export function parseWorkspaceRoute(pathname: string, hasProjects = true): Works
       return { page: "playbooks", playbookId: null };
     }
   }
-  if (clean === "/watchlist") {
-    return { page: "watchlist" };
-  }
   if (clean === "/settings") {
     return { page: "settings" };
   }
@@ -69,7 +65,6 @@ export function isSpaInternalPath(href: string): boolean {
     href === "/library" ||
     href === "/playbooks" ||
     href.startsWith("/playbooks/") ||
-    href === "/watchlist" ||
     href === "/settings"
   );
 }

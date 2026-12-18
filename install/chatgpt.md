@@ -28,6 +28,10 @@ When Quiet Winners adds or changes tools, open the connection and choose Refresh
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
 
+## Self-hosted server
+
+ChatGPT connects only to remote servers, so it cannot use the self-hosted server. Use an agent that can start a local MCP server.
+
 ## Official documentation
 
 - [Connect to custom MCP servers](https://developers.openai.com/api/docs/guides/custom-mcp-server)

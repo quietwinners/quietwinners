@@ -36,10 +36,10 @@ export function LoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
           </span>
           <div>
             <h1 className="qw-page-title" style={{ fontSize: 17 }}>
-              Sign in to Quiet Winners
+              Unlock this server
             </h1>
             <p className="qw-page-sub">
-              This self-hosted instance requires the server access token.
+              This self-hosted server is protected by its own access token, set when it was started.
             </p>
           </div>
         </div>
@@ -62,7 +62,7 @@ export function LoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
             />
           </div>
           <button type="submit" className="qw-btn-primary" disabled={submitting}>
-            {submitting ? "Signing in..." : "Sign in"}
+            {submitting ? "Unlocking..." : "Unlock"}
           </button>
         </form>
       </div>

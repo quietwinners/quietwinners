@@ -24,7 +24,7 @@ export const TEXT_FILES = {
   hints: 'hints.md',
 };
 
-export const SERVER_SECTIONS = ['Title', 'Instructions', 'Guide without the skill'];
+export const SERVER_SECTIONS = ['Title', 'Instructions', 'Local instructions', 'Guide without the skill'];
 export const TOOL_SECTIONS = ['Title', 'Description', 'Parameters'];
 
 // Verbs a tool name may start with. Each verb has one meaning across the tool set.
@@ -458,6 +458,7 @@ export function buildContract(c) {
       url: c.index.server.url,
       title: wording(sectionBody(c.text.server, 'Title')),
       instructions: wording(sectionBody(c.text.server, 'Instructions')),
+      local_instructions: wording(sectionBody(c.text.server, 'Local instructions')),
       skill_guide: wording(sectionBody(c.text.server, 'Guide without the skill')),
     },
     tools,

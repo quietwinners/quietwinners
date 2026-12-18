@@ -38,7 +38,7 @@ function asIsoDate(raw: unknown, fallback: string): string {
 export class SimilarwebProvider implements DataSourceProvider {
   readonly id = "similarweb" as const;
   readonly tier = "byok" as const;
-  readonly displayName = "Similarweb (BYOK)";
+  readonly displayName = "Similarweb";
 
   private readonly apiKey: string | null;
   private readonly enabled: boolean;

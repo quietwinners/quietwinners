@@ -118,7 +118,7 @@ Call `get_my_projects` to inspect the latest project profile, `base_version`, `u
 
 ## CONNECT_ACCOUNT
 
-Connect a Quiet Winners account with `quietwinners login` (or an account token) to access hosted live playbooks, or store private Markdown or YAML playbooks locally.
+This is part of the Quiet Winners cloud version: use the website or connect your AI to the hosted MCP server. A self-hosted server keeps private playbooks as local Markdown or YAML files.
 
 ## INSPECT_WATCHLIST
 

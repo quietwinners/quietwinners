@@ -1,4 +1,5 @@
-// Free public zero-key data sources with optional Quiet Winners remote fallback for paid sources.
+// Free public zero-key data sources: homepage, sitemap, RDAP, web archive, Hacker News and app stores.
+// Paid data questions are answered by keyed providers through the routing layer instead.
 import type {
   CanonicalParams,
   CollectedSourceItem,
@@ -6,7 +7,6 @@ import type {
   NewEvidenceInput,
   NormalizedSite,
   OnDemandQueryResult,
-  RemoteToolsPort,
 } from "@quietwinners/core";
 
 import {
@@ -512,7 +512,6 @@ export function parseSitemapUrls(xml: string): {
 
 export interface LocalDataFetcherOptions {
   fetchOptions?: SafeFetchOptions;
-  remote?: RemoteToolsPort | null;
   /** Disable external public API lookups (RDAP/Wayback/HN/crt.sh/iTunes) in offline tests. */
   disableExternalApis?: boolean;
   /** Optional base URL override for target site fetches during local tests. */
@@ -521,13 +520,11 @@ export interface LocalDataFetcherOptions {
 
 export class LocalDataFetcher implements DataFetcherPort {
   private readonly fetchOptions: SafeFetchOptions;
-  private readonly remote: RemoteToolsPort | null;
   private readonly disableExternalApis: boolean;
   private readonly siteBaseUrl: (host: string) => string;
 
   constructor(options: LocalDataFetcherOptions = {}) {
     this.fetchOptions = options.fetchOptions ?? {};
-    this.remote = options.remote ?? null;
     this.disableExternalApis = options.disableExternalApis ?? false;
     this.siteBaseUrl = options.siteBaseUrl ?? ((host) => `https://${host}`);
   }
@@ -817,23 +814,6 @@ export class LocalDataFetcher implements DataFetcherPort {
         statement: "No automatic peer similarity index is bundled locally; host research can identify direct competitors.",
         asOf,
       });
-    }
-
-    // Paid data sources: delegate traffic lookup if connected, otherwise report honestly.
-    const paidAutoQuestions = [
-      "traffic.visits",
-      "traffic.channels",
-      "traffic.geo_device",
-      "search.overview",
-      "search.backlinks",
-      "ads.libraries",
-      "team_data.headcount",
-      "team_data.distribution",
-      "reviews_data.ratings",
-    ].filter((q) => qSet.has(q));
-
-    if (paidAutoQuestions.length) {
-      tasks.push(this.collectPaidAuto(site, paidAutoQuestions, asOf));
     }
 
     const settled = await Promise.all(tasks);
@@ -1372,59 +1352,6 @@ export class LocalDataFetcher implements DataFetcherPort {
     return out;
   }
 
-  private async collectPaidAuto(
-    site: NormalizedSite,
-    questions: readonly string[],
-    asOf: string,
-  ): Promise<CollectedSourceItem[]> {
-    const out: CollectedSourceItem[] = [];
-    const remaining = new Set(questions);
-
-    // If a Quiet Winners account is linked and traffic.visits is requested, enrich via lookup_site_traffic
-    // using the exact contract response schema ({ status: "done", months: [{ month, visits }] }).
-    if (this.remote?.isConnected() && remaining.has("traffic.visits")) {
-      const outcome = await this.remote.callTool("lookup_site_traffic", { site: site.host });
-      if (outcome.type === "ok" && outcome.value.status === "done") {
-        const months = Array.isArray(outcome.value.months)
-          ? (outcome.value.months as Array<{ month?: unknown; visits?: unknown }>)
-          : [];
-        const latest = [...months]
-          .reverse()
-          .find((m) => typeof m.month === "string" && typeof m.visits === "number");
-        if (latest && typeof latest.month === "string" && typeof latest.visits === "number") {
-          out.push({
-            question: "traffic.visits",
-            status: "ok",
-            claimType: "estimated",
-            value: {
-              low: latest.visits,
-              high: null,
-              unit: "visits_per_month",
-              qualifier: "about",
-              as_of: latest.month,
-            },
-            statement: `About ${Math.round(latest.visits).toLocaleString("en-US")} monthly visits in ${latest.month} from Quiet Winners traffic lookup.`,
-            asOf,
-          });
-          remaining.delete("traffic.visits");
-        }
-      }
-    }
-
-    for (const q of remaining) {
-      out.push({
-        question: q,
-        status: "failed",
-        error:
-          q === "traffic.visits"
-            ? "Requires a connected Quiet Winners account (run `quietwinners login`) or a hosted teardown."
-            : "Not available in local self-hosted mode; run a hosted teardown or supply findings from host research.",
-        asOf,
-      });
-    }
-    return out;
-  }
-
   async queryOnDemand(
     _site: NormalizedSite,
     question: string,
@@ -1448,13 +1375,13 @@ export class LocalDataFetcher implements DataFetcherPort {
               records: [],
             };
           }
-          // Local self-hosted mode only queries Hacker News Algolia directly; other platforms are not available locally.
+          // The free public source is Hacker News search; other platforms need a keyed provider.
           if (platform && platform !== "hacker_news") {
             return {
               params,
               status: "failed",
               errorCode: "SOURCE_UNAVAILABLE",
-              summary: `Local public mentions support Hacker News only; platform "${platform}" is not supported in local mode (use host research or a hosted teardown).`,
+              summary: `The free public mention search covers Hacker News only; platform "${platform}" needs a provider key (or research it yourself).`,
               records: [],
             };
           }
@@ -1476,7 +1403,7 @@ export class LocalDataFetcher implements DataFetcherPort {
       params,
       status: "failed",
       errorCode: "SOURCE_UNAVAILABLE",
-      summary: `On-demand source "${question}" is not available in local self-hosted mode (use host research or a hosted teardown).`,
+      summary: `On-demand source "${question}" has no free public source; it needs a provider key (or research it yourself).`,
       records: [],
     }));
   }

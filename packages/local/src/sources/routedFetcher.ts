@@ -1,0 +1,460 @@
+// Teardown data collection for the self-hosted server: free public sources answer what they can,
+// every other question goes through the same provider routing as query_site_data. A Quiet Winners
+// data key is only ever asked with max_credits 0 here: it returns data that costs nothing (already
+// paid, or free) or a quote, and teardown collection never spends Quiet Winners credits.
+import {
+  missingKeyReason,
+  routeProviderFetch,
+  type CanonicalParams,
+  type CollectedSourceItem,
+  type DataFetcherPort,
+  type DataSourceProvider,
+  type FindingSource,
+  type NewEvidenceInput,
+  type NormalizedSite,
+  type OnDemandQueryResult,
+  type ProviderFetchOutcome,
+  type ProviderQuestionResult,
+  type Registry,
+  type StoredProvidersConfig,
+} from "@quietwinners/core";
+
+import { FREE_PUBLIC_QUESTIONS } from "../providers/freePublicProvider.js";
+
+import type { LocalDataFetcher } from "./freeSources.js";
+
+/** Questions the free collectors answer from public pages; they never need a key. */
+const FREE_COLLECTOR_QUESTIONS: ReadonlySet<string> = new Set([
+  ...FREE_PUBLIC_QUESTIONS,
+  "social.company_accounts",
+]);
+
+/**
+ * Questions the free collectors can only note as unavailable. A configured provider answers them
+ * first; without one, the free note is kept.
+ */
+const FREE_FALLBACK_QUESTIONS: ReadonlySet<string> = new Set(["peers.similar"]);
+
+const ITEM_ERROR_CODES = new Set<string>([
+  "INVALID_ARGUMENTS",
+  "SITE_RESTRICTED",
+  "SOURCE_UNAVAILABLE",
+  "INTERNAL_ERROR",
+]);
+
+export interface ResolvedProviders {
+  config: StoredProvidersConfig;
+  providers: DataSourceProvider[];
+}
+
+export interface RoutedDataFetcherOptions {
+  free: LocalDataFetcher;
+  registry: Registry;
+  /** Reads providers.json and builds the provider chain on every call, so edits apply at once. */
+  resolveProviders: () => Promise<ResolvedProviders>;
+  now?: () => Date;
+}
+
+type Route =
+  | { kind: "free" }
+  | { kind: "provider"; key: string }
+  | { kind: "failed"; error: string };
+
+function today(now: () => Date): string {
+  return now().toISOString().slice(0, 10);
+}
+
+function overrideFor(config: StoredProvidersConfig, question: string): string | null {
+  const raw = config.questionOverrides?.[question];
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+}
+
+function findingSourceOf(providerId: string): FindingSource {
+  return providerId === "quietwinners" ? "data_service" : "local";
+}
+
+function providerEvidence(
+  host: string,
+  provider: { id: string; displayName: string },
+  summary: string,
+  asOf: string,
+): NewEvidenceInput {
+  const url = `https://${host}`;
+  return {
+    kind: "observation",
+    url,
+    check: "observation",
+    source: findingSourceOf(provider.id),
+    line: {
+      kind: "observation",
+      url,
+      source_name: provider.displayName,
+      steps: [summary],
+      observed_at: asOf,
+      visibility: "public",
+    },
+  };
+}
+
+function stringParams(params: CanonicalParams): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (typeof v === "string") out[k] = v;
+    else if (typeof v === "number" || typeof v === "boolean") out[k] = String(v);
+  }
+  return out;
+}
+
+/** One line explaining why a provider group produced no data, naming the provider. */
+function failureText(
+  outcome: Exclude<ProviderFetchOutcome, { status: "done" }>,
+  displayName: string,
+): string {
+  if (outcome.status === "pending") {
+    return `${displayName} is still working on this (task ${outcome.taskId}); check it later with get_task_result.`;
+  }
+  if (outcome.status === "unconfigured") return outcome.reason;
+  if (outcome.code === "QUOTE_CHANGED") return outcome.message;
+  return `${displayName} failed (${outcome.code}): ${outcome.message}`;
+}
+
+export class RoutedDataFetcher implements DataFetcherPort {
+  private readonly free: LocalDataFetcher;
+  private readonly registry: Registry;
+  private readonly resolveProviders: () => Promise<ResolvedProviders>;
+  private readonly nowFn: () => Date;
+
+  constructor(options: RoutedDataFetcherOptions) {
+    this.free = options.free;
+    this.registry = options.registry;
+    this.resolveProviders = options.resolveProviders;
+    this.nowFn = options.now ?? (() => new Date());
+  }
+
+  precheck(site: NormalizedSite) {
+    return this.free.precheck(site);
+  }
+
+  private async providersOrError(): Promise<ResolvedProviders | string> {
+    try {
+      return await this.resolveProviders();
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  private derivedNote(question: string): string | null {
+    const info = this.registry.questions.get(question);
+    if (info?.fetchMode !== "derived") return null;
+    return `No provider answers ${question} directly: it is estimated from other findings (${info.title}). Work it out from those findings.`;
+  }
+
+  /** Picks where one question is answered: the free collectors, one provider, or nowhere. */
+  private route(question: string, resolved: ResolvedProviders): Route {
+    const override = overrideFor(resolved.config, question);
+    if (override) {
+      if (
+        override === "free_public" &&
+        (FREE_COLLECTOR_QUESTIONS.has(question) || FREE_FALLBACK_QUESTIONS.has(question))
+      ) {
+        return { kind: "free" };
+      }
+      // routeProviderFetch enforces the override strictly: unknown, unsupported or unconfigured fails.
+      return { kind: "provider", key: `override::${override}` };
+    }
+    if (FREE_COLLECTOR_QUESTIONS.has(question)) return { kind: "free" };
+
+    const keyed = resolved.providers.filter(
+      (p) => p.id !== "free_public" && p.supportsQuestion(question),
+    );
+    const chosen = keyed.find((p) => p.isConfigured());
+    if (chosen) return { kind: "provider", key: `provider::${chosen.id}` };
+    if (FREE_FALLBACK_QUESTIONS.has(question)) return { kind: "free" };
+
+    const derived = this.derivedNote(question);
+    if (derived) return { kind: "failed", error: derived };
+    if (keyed.length === 0) {
+      return {
+        kind: "failed",
+        error: `No data provider answers ${question}; research it yourself.`,
+      };
+    }
+    return { kind: "failed", error: missingKeyReason([question], keyed) };
+  }
+
+  async collectAuto(
+    site: NormalizedSite,
+    questions: readonly string[],
+  ): Promise<{ items: CollectedSourceItem[]; admissionRejected?: string }> {
+    const resolved = await this.providersOrError();
+    const freeQuestions: string[] = [];
+    const groups = new Map<string, string[]>();
+    const items: CollectedSourceItem[] = [];
+    const asOf = today(this.nowFn);
+
+    for (const question of questions) {
+      if (typeof resolved === "string") {
+        if (FREE_COLLECTOR_QUESTIONS.has(question) || FREE_FALLBACK_QUESTIONS.has(question)) {
+          freeQuestions.push(question);
+        } else {
+          items.push({ question, status: "failed", error: resolved, asOf });
+        }
+        continue;
+      }
+      const route = this.route(question, resolved);
+      if (route.kind === "free") {
+        freeQuestions.push(question);
+      } else if (route.kind === "failed") {
+        items.push({ question, status: "failed", error: route.error, asOf });
+      } else {
+        const list = groups.get(route.key);
+        if (list) list.push(question);
+        else groups.set(route.key, [question]);
+      }
+    }
+
+    // Free sources run first: an unreachable site stops the plan before any key is used.
+    if (freeQuestions.length > 0) {
+      const freeBatch = await this.free.collectAuto(site, freeQuestions);
+      items.push(...freeBatch.items);
+      if (freeBatch.admissionRejected) {
+        return { items, admissionRejected: freeBatch.admissionRejected };
+      }
+    }
+    if (typeof resolved === "string" || groups.size === 0) return { items };
+
+    const byId = new Map(resolved.providers.map((p) => [p.id, p]));
+    const groupItems = await Promise.all(
+      [...groups.values()].map(async (groupQuestions) => {
+        const outcome = await routeProviderFetch(
+          { host: site.host, questions: groupQuestions, maxCredits: 0 },
+          resolved.providers,
+          resolved.config,
+        );
+        const provider = byId.get(outcome.providerId) ?? {
+          id: String(outcome.providerId),
+          displayName: String(outcome.providerId),
+        };
+        return this.toCollectedItems(site.host, groupQuestions, outcome, provider, asOf);
+      }),
+    );
+    for (const list of groupItems) items.push(...list);
+    return { items };
+  }
+
+  private toCollectedItems(
+    host: string,
+    questions: readonly string[],
+    outcome: ProviderFetchOutcome,
+    provider: { id: string; displayName: string },
+    asOf: string,
+  ): CollectedSourceItem[] {
+    if (outcome.status !== "done") {
+      const error = failureText(outcome, provider.displayName);
+      return questions.map((question) => ({ question, status: "failed", error, asOf }));
+    }
+    const byQuestion = new Map(outcome.results.map((r) => [r.question, r]));
+    return questions.map((question): CollectedSourceItem => {
+      const result = byQuestion.get(question);
+      if (!result) {
+        return {
+          question,
+          status: "failed",
+          error: `${provider.displayName} returned no data for ${question}.`,
+          asOf,
+        };
+      }
+      return this.toCollectedItem(host, result, provider, asOf);
+    });
+  }
+
+  private toCollectedItem(
+    host: string,
+    result: ProviderQuestionResult,
+    provider: { id: string; displayName: string },
+    fallbackAsOf: string,
+  ): CollectedSourceItem {
+    const asOf =
+      result.asOf && /^\d{4}-\d{2}-\d{2}$/.test(result.asOf) ? result.asOf : fallbackAsOf;
+    const summary =
+      result.summary?.trim() ||
+      `${provider.displayName} returned ${result.status} for ${result.question}.`;
+    if (result.status === "failed" || result.status === "rejected") {
+      return {
+        question: result.question,
+        status: "failed",
+        error: `${provider.displayName}: ${result.errorMessage?.trim() || summary}`,
+        asOf,
+      };
+    }
+    const evidence = [providerEvidence(host, provider, summary, asOf)];
+    if (result.status === "not_found" || result.status === "not_applicable") {
+      return { question: result.question, status: result.status, statement: summary, asOf, evidence };
+    }
+    return {
+      question: result.question,
+      status: "ok",
+      value: result.value ?? null,
+      claimType: "estimated",
+      statement: summary,
+      asOf,
+      evidence,
+    };
+  }
+
+  async queryOnDemand(
+    site: NormalizedSite,
+    question: string,
+    items: ReadonlyArray<CanonicalParams>,
+    _planId: string,
+  ): Promise<OnDemandQueryResult[]> {
+    const resolved = await this.providersOrError();
+    const override = typeof resolved === "string" ? null : overrideFor(resolved.config, question);
+    const freeAnswers = (params: CanonicalParams) => {
+      if (question !== "social.mentions") return false;
+      const platform = typeof params.platform === "string" ? params.platform.toLowerCase() : "";
+      return override === "free_public" || (!override && (!platform || platform === "hacker_news"));
+    };
+
+    const out: OnDemandQueryResult[] = new Array(items.length);
+    const freeIdx: number[] = [];
+    const providerIdx: number[] = [];
+    items.forEach((params, idx) => {
+      if (freeAnswers(params)) freeIdx.push(idx);
+      else providerIdx.push(idx);
+    });
+
+    if (freeIdx.length > 0) {
+      const freeResults = await this.free.queryOnDemand(
+        site,
+        question,
+        freeIdx.map((i) => items[i]!),
+      );
+      freeIdx.forEach((itemIdx, k) => {
+        out[itemIdx] = freeResults[k]!;
+      });
+    }
+    if (providerIdx.length === 0) return out;
+
+    if (typeof resolved === "string") {
+      for (const idx of providerIdx) {
+        out[idx] = {
+          params: items[idx]!,
+          status: "failed",
+          errorCode: "SOURCE_UNAVAILABLE",
+          summary: resolved,
+          records: [],
+        };
+      }
+      return out;
+    }
+
+    // Without an override, an on-demand question is answered by its first configured provider.
+    if (!override) {
+      const keyed = resolved.providers.filter(
+        (p) => p.id !== "free_public" && p.supportsQuestion(question),
+      );
+      if (!keyed.some((p) => p.isConfigured())) {
+        const reason =
+          keyed.length > 0
+            ? missingKeyReason([question], keyed)
+            : `No data provider answers ${question}; research it yourself.`;
+        for (const idx of providerIdx) {
+          out[idx] = {
+            params: items[idx]!,
+            status: "failed",
+            errorCode: "SOURCE_UNAVAILABLE",
+            summary: reason,
+            records: [],
+          };
+        }
+        return out;
+      }
+    }
+
+    const byId = new Map(resolved.providers.map((p) => [p.id, p]));
+    const asOf = today(this.nowFn);
+    await Promise.all(
+      providerIdx.map(async (idx) => {
+        const params = items[idx]!;
+        const strParams = stringParams(params);
+        const outcome = await routeProviderFetch(
+          {
+            host: site.host,
+            questions: [question],
+            ...(Object.keys(strParams).length > 0 ? { params: strParams } : {}),
+            maxCredits: 0,
+          },
+          resolved.providers,
+          resolved.config,
+        );
+        const provider = byId.get(outcome.providerId) ?? {
+          id: String(outcome.providerId),
+          displayName: String(outcome.providerId),
+        };
+        out[idx] = this.toOnDemandResult(site.host, question, params, outcome, provider, asOf);
+      }),
+    );
+    return out;
+  }
+
+  private toOnDemandResult(
+    host: string,
+    question: string,
+    params: CanonicalParams,
+    outcome: ProviderFetchOutcome,
+    provider: { id: string; displayName: string },
+    fallbackAsOf: string,
+  ): OnDemandQueryResult {
+    if (outcome.status !== "done") {
+      return {
+        params,
+        status: "failed",
+        errorCode:
+          outcome.status === "error" && outcome.code === "INVALID_ARGUMENTS"
+            ? "INVALID_ARGUMENTS"
+            : "SOURCE_UNAVAILABLE",
+        summary: failureText(outcome, provider.displayName),
+        records: [],
+      };
+    }
+    const result = outcome.results.find((r) => r.question === question);
+    if (!result) {
+      return {
+        params,
+        status: "failed",
+        errorCode: "SOURCE_UNAVAILABLE",
+        summary: `${provider.displayName} returned no data for ${question}.`,
+        records: [],
+      };
+    }
+    const asOf =
+      result.asOf && /^\d{4}-\d{2}-\d{2}$/.test(result.asOf) ? result.asOf : fallbackAsOf;
+    const summary =
+      result.summary?.trim() || `${provider.displayName} returned ${result.status} for ${question}.`;
+    const records = Array.isArray(result.records)
+      ? result.records.filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null)
+      : [];
+    if (result.status === "failed" || result.status === "rejected") {
+      const code = result.errorCode && ITEM_ERROR_CODES.has(result.errorCode) ? result.errorCode : "SOURCE_UNAVAILABLE";
+      return {
+        params,
+        status: result.status,
+        errorCode: code as OnDemandQueryResult["errorCode"],
+        summary: `${provider.displayName}: ${result.errorMessage?.trim() || summary}`,
+        records: [],
+      };
+    }
+    return {
+      params,
+      status: result.status,
+      errorCode: null,
+      summary,
+      records,
+      ...(result.value !== undefined ? { value: result.value } : {}),
+      ...(result.status === "ok" || result.status === "cached" ? { claimType: "estimated" as const } : {}),
+      evidence: [providerEvidence(host, provider, summary, asOf)],
+      chargedUnits: 0,
+    };
+  }
+}

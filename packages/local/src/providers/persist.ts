@@ -18,8 +18,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Normalizes a raw cloud `query_site_data` item into a typed `ProviderQuestionResult`. */
-export function normalizeCloudQuestionResult(raw: unknown): ProviderQuestionResult | null {
+/** Normalizes a raw hosted `query_site_data` item into a typed `ProviderQuestionResult`. */
+export function normalizeRemoteQuestionResult(raw: unknown): ProviderQuestionResult | null {
   if (!isRecord(raw) || typeof raw.question !== "string") return null;
   const status =
     typeof raw.status === "string" &&

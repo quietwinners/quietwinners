@@ -100,6 +100,19 @@ Do not call write tools or credit-spending tools. Save the new `next_cursor` loc
 If the server returns HTTP 401, stop and tell me that my read-only personal access token may have reached its 1-year expiry and needs to be regenerated in API Access settings.
 ```
 
+## Self-hosted server
+
+The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of https://github.com/quietwinners/quietwinners). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.
+
+Install the skills for all projects, then add the self-hosted server for your user. Keep the server name quietwinners so the subagents' tool allowlist matches if you copy them from agents/.
+
+```bash
+npx skills add quietwinners/quietwinners -g -a claude-code
+claude mcp add --scope user quietwinners -- node /path/to/quietwinners/packages/local/dist/cli.js mcp
+```
+
+To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com." The plan should quote 0 credits; data that needs a key you have not added is reported with the keys that would supply it.
+
 ## Good to know
 
 - Plugin commands carry the plugin name: /quietwinners:qw-teardown, /quietwinners:qw-site, /quietwinners:qw-board and /quietwinners:qw-playbook.

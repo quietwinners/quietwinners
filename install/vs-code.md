@@ -57,6 +57,26 @@ rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-boa
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
 
+## Self-hosted server
+
+The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of https://github.com/quietwinners/quietwinners). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.
+
+Copy in the skills as above, then add the self-hosted server to ~/.copilot/mcp-config.json or to .mcp.json at the root of one workspace:
+
+```json
+{
+  "mcpServers": {
+    "quietwinners": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/path/to/quietwinners/packages/local/dist/cli.js", "mcp"]
+    }
+  }
+}
+```
+
+To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com." The plan should quote 0 credits; data that needs a key you have not added is reported with the keys that would supply it.
+
 ## Good to know
 
 - These steps are for the Copilot harness, which new chat sessions in VS Code use by default.

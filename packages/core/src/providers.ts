@@ -1,25 +1,26 @@
-// Pure, browser-safe data source provider interface, 4-tier routing priority, and config schema.
+// Pure, browser-safe data source provider interface, tiered routing priority, and config schema.
 import { type McpFieldProblem, validateSchema } from "./schema.js";
 
-/** Four-tier provider priority: free public -> cloud account -> user BYOK -> custom plugins. */
-export const PROVIDER_TIERS = ["free", "cloud", "byok", "custom"] as const;
+/** Provider priority: free public sources -> keyed providers -> custom adapters. */
+export const PROVIDER_TIERS = ["free", "byok", "custom"] as const;
 export type ProviderTier = (typeof PROVIDER_TIERS)[number];
 
-/** Optional user-supplied official bring-your-own-key (BYOK) provider adapters. */
+/**
+ * Built-in keyed providers, in default routing order. Third-party keys come first; the
+ * Quiet Winners data key comes last, so a question that several keys can answer uses the
+ * user's own third-party key unless `questionOverrides` says otherwise.
+ */
 export const OFFICIAL_BYOK_PROVIDERS = [
   "similarweb",
   "ahrefs",
   "semrush",
   "firecrawl",
   "tavily",
+  "quietwinners",
 ] as const;
 export type OfficialByokProviderId = (typeof OFFICIAL_BYOK_PROVIDERS)[number];
 
-export type ProviderId =
-  | "free_public"
-  | "quietwinners_cloud"
-  | OfficialByokProviderId
-  | (string & {});
+export type ProviderId = "free_public" | OfficialByokProviderId | (string & {});
 
 export interface ProviderFetchRequest {
   host: string;
@@ -70,6 +71,8 @@ export type ProviderFetchOutcome =
       retryable: boolean;
       message: string;
       retryAfterSeconds?: number;
+      /** Structured error data from the provider, such as the credits a quote needs. */
+      details?: Record<string, unknown>;
     };
 
 export interface DataSourceProvider {
@@ -93,11 +96,7 @@ export interface ProviderEntryConfig {
 export interface StoredProvidersConfig {
   version: 1;
   tierOrder?: ProviderTier[];
-  cloud?: {
-    enabled: boolean;
-    apiUrl?: string;
-  };
-  /** User-supplied BYOK adapter credentials (optional backup to Quiet Winners Cloud). */
+  /** Keys for the built-in providers, including the Quiet Winners data key. */
   byok?: Partial<Record<OfficialByokProviderId, ProviderEntryConfig>>;
   /** Custom user-registered data source adapters. */
   custom?: Record<string, ProviderEntryConfig>;
@@ -114,7 +113,6 @@ export interface RedactedProviderEntry {
 export interface RedactedProvidersStatus {
   version: 1;
   tierOrder: ProviderTier[];
-  cloud: { enabled: boolean; apiUrl?: string };
   byok: Partial<Record<OfficialByokProviderId, RedactedProviderEntry>>;
   custom: Record<string, RedactedProviderEntry>;
   questionOverrides: Record<string, string>;
@@ -149,18 +147,9 @@ export const PROVIDER_CONFIG_SCHEMA: Record<string, unknown> = {
     tierOrder: {
       type: "array",
       minItems: 1,
-      maxItems: 4,
+      maxItems: PROVIDER_TIERS.length,
       uniqueItems: true,
       items: { type: "string", enum: [...PROVIDER_TIERS] },
-    },
-    cloud: {
-      type: "object",
-      properties: {
-        enabled: { type: "boolean" },
-        apiUrl: { type: "string", pattern: "^https?://\\S+$", maxLength: 512 },
-      },
-      required: ["enabled"],
-      additionalProperties: false,
     },
     byok: {
       type: "object",
@@ -188,7 +177,6 @@ export function defaultProvidersConfig(): StoredProvidersConfig {
   return {
     version: 1,
     tierOrder: [...PROVIDER_TIERS],
-    cloud: { enabled: true },
     byok: {},
     custom: {},
     questionOverrides: {},
@@ -280,10 +268,6 @@ export function redactProvidersConfig(config: StoredProvidersConfig): RedactedPr
   return {
     version: 1,
     tierOrder,
-    cloud: {
-      enabled: config.cloud?.enabled ?? true,
-      ...(config.cloud?.apiUrl ? { apiUrl: config.cloud.apiUrl } : {}),
-    },
     byok,
     custom,
     questionOverrides: { ...(config.questionOverrides ?? {}) },
@@ -291,8 +275,9 @@ export function redactProvidersConfig(config: StoredProvidersConfig): RedactedPr
 }
 
 /**
- * Resolves ordered candidate providers for a single question according to the 4-tier priority
- * (`free -> cloud -> byok -> custom`) and any per-question override.
+ * Resolves ordered candidate providers for a single question according to the tier priority
+ * (`free -> byok -> custom`, providers keep their registration order inside a tier) and any
+ * per-question override.
  *
  * When a question has an explicit per-question override, candidate selection is restricted
  * strictly to that named provider so an unconfigured, unknown, or unsupported override never
@@ -324,8 +309,8 @@ export function resolveProviderCandidates(
 /**
  * Executes a provider fetch along the resolved tier chain with strict failure semantics:
  * - When a question has an explicit `questionOverrides` target, routing is restricted strictly
- *   to that named provider and NEVER falls through to Cloud or another tier if the provider is
- *   unknown, unsupported for the question, or unconfigured.
+ *   to that named provider and NEVER falls through to another provider if it is unknown,
+ *   unsupported for the question, or unconfigured.
  * - Without an explicit override, only unconfigured providers fall through to the next tier.
  *   A configured provider that fails returns its error immediately instead of silently falling
  *   through to spend on another tier.
@@ -436,12 +421,37 @@ export async function routeProviderFetch(
     return outcome;
   }
 
+  if (candidates.length > 0) {
+    const first = candidates[0]!;
+    return {
+      status: "unconfigured",
+      providerId: first.id,
+      tier: first.tier,
+      reason: missingKeyReason(request.questions, candidates),
+    };
+  }
   return (
     lastUnconfigured ?? {
       status: "unconfigured",
-      providerId: "quietwinners_cloud",
-      tier: "cloud",
-      reason: "No configured provider supports all requested questions.",
+      providerId: "free_public",
+      tier: "free",
+      reason: `No data provider answers ${request.questions.join(", ")}.`,
     }
   );
+}
+
+/**
+ * Explains which providers could answer questions that no configured provider covers, so the
+ * user knows which key to add.
+ */
+export function missingKeyReason(
+  questions: readonly string[],
+  candidates: readonly DataSourceProvider[],
+): string {
+  const names = [...new Set(candidates.map((p) => p.displayName))];
+  const list =
+    names.length <= 1
+      ? (names[0] ?? "a data provider")
+      : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+  return `No key is configured for ${questions.join(", ")}. Add a key for ${list}.`;
 }

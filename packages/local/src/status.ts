@@ -1,4 +1,4 @@
-// Redacted status summary formatting for the CLI without exposing credentials or API keys.
+// Redacted status summary formatting for the CLI without exposing API keys.
 import { OFFICIAL_BYOK_PROVIDERS, type DataSourceProvider, type StoredProvidersConfig } from "@quietwinners/core";
 
 import type { LocalRuntimeConfig } from "./config.js";
@@ -9,16 +9,15 @@ export interface LocalStatusInput {
   schemaVersion: number;
   sitesCount: number;
   teardownsCount: number;
-  cloudConnected: boolean;
   providersConfig: StoredProvidersConfig;
   providers?: readonly DataSourceProvider[];
   env?: NodeJS.ProcessEnv;
 }
 
 /**
- * Formats a human-readable local status report covering SQLite storage, Quiet Winners Cloud
- * connection status, optional BYOK backup adapters, custom providers, and per-question overrides.
- * Plaintext tokens and API keys are never included.
+ * Formats a human-readable local status report covering SQLite storage, the data provider keys
+ * (third-party keys and the Quiet Winners data key), custom providers, and per-question overrides.
+ * API keys are never included.
  */
 export function formatLocalStatus(input: LocalStatusInput): string {
   const env = input.env ?? process.env;
@@ -26,20 +25,9 @@ export function formatLocalStatus(input: LocalStatusInput): string {
 
   lines.push(`Database: ${input.config.dbPath} (schema v${input.schemaVersion})`);
   lines.push(`Sites: ${input.sitesCount} | Saved teardowns: ${input.teardownsCount}`);
-
-  const cloudEnabled = input.providersConfig.cloud?.enabled ?? true;
-  if (input.cloudConnected && cloudEnabled) {
-    lines.push(`Quiet Winners Cloud: connected (${input.config.apiUrl})`);
-  } else if (input.cloudConnected && !cloudEnabled) {
-    lines.push(
-      `Quiet Winners Cloud: token present but disabled in ${input.config.providersConfigPath}`,
-    );
-  } else {
-    lines.push("Quiet Winners Cloud: not connected (offline local mode)");
-  }
-
   lines.push(`Providers config: ${input.config.providersConfigPath}`);
-  lines.push("Optional BYOK providers:");
+  lines.push("Free public sources: always on (no key needed)");
+  lines.push("Data provider keys (your third-party keys are used before the Quiet Winners data key):");
   for (const id of OFFICIAL_BYOK_PROVIDERS) {
     const resolved = resolveByokCredentials(id, input.providersConfig, env);
     const envName = OFFICIAL_BYOK_ENV_VARS[id];
@@ -50,7 +38,7 @@ export function formatLocalStatus(input: LocalStatusInput): string {
       const origin = resolved.source === "env" ? `env ${envName}` : "providers.json";
       state = `configured (${origin})`;
     } else {
-      state = `unconfigured (set ${envName} or add to providers.json)`;
+      state = `not set (set ${envName} or add it to providers.json)`;
     }
     lines.push(`  - ${id}: ${state}`);
   }

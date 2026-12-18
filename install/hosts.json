@@ -30,6 +30,10 @@
     "try": "Check that it works",
     "try_text": "Ask your agent: \"Which sites are growing fastest on Quiet Winners this month?\" It should call the leaderboard tool and list sites.",
     "scheduled_tasks": "Scheduled tracking checks",
+    "self_hosted": "Self-hosted server",
+    "self_hosted_intro": "The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of {{repo_url}}). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.",
+    "self_hosted_fallback": "Steps for this agent are not written yet. If it can start a local MCP server over stdio, use the command `node` with the arguments `/path/to/quietwinners/packages/local/dist/cli.js mcp`, and name the server {{server_name}}.",
+    "self_hosted_try": "To check it, ask your agent: \"Run a quick Quiet Winners teardown of example.com.\" The plan should quote 0 credits; data that needs a key you have not added is reported with the keys that would supply it.",
     "notes": "Good to know",
     "docs": "Official documentation"
   },
@@ -140,6 +144,16 @@
           ]
         }
       ],
+      "self_hosted": [
+        {
+          "text": "Install the skills for all projects, then add the self-hosted server for your user. Keep the server name {{server_name}} so the subagents' tool allowlist matches if you copy them from agents/.",
+          "lang": "bash",
+          "code": [
+            "npx skills add {{repo}} -g -a claude-code",
+            "claude mcp add --scope user {{server_name}} -- node /path/to/quietwinners/packages/local/dist/cli.js mcp"
+          ]
+        }
+      ],
       "notes": [
         "Plugin commands carry the plugin name: /{{plugin}}:qw-teardown, /{{plugin}}:qw-site, /{{plugin}}:qw-board and /{{plugin}}:qw-playbook.",
         "Install either the plugin or the MCP server on its own, not both, so the tools are listed once.",
@@ -235,6 +249,16 @@
           ]
         }
       ],
+      "self_hosted": [
+        {
+          "text": "Install the skills, then add the self-hosted server:",
+          "lang": "bash",
+          "code": [
+            "npx skills add {{repo}} -g -a codex",
+            "codex mcp add {{server_name}} -- node /path/to/quietwinners/packages/local/dist/cli.js mcp"
+          ]
+        }
+      ],
       "notes": [
         "Plugins are available on ChatGPT Plus, Pro, Business and Enterprise plans.",
         "Codex uses a skill when your request matches its description; you can also type $ to pick one."
@@ -317,6 +341,29 @@
           ]
         }
       ],
+      "self_hosted": [
+        {
+          "text": "Install the skills, then add the self-hosted server to ~/.cursor/mcp.json:",
+          "lang": "bash",
+          "code": [
+            "npx skills add {{repo}} -g -a cursor"
+          ]
+        },
+        {
+          "text": "The server entry:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"mcpServers\": {",
+            "    \"{{server_name}}\": {",
+            "      \"command\": \"node\",",
+            "      \"args\": [\"/path/to/quietwinners/packages/local/dist/cli.js\", \"mcp\"]",
+            "    }",
+            "  }",
+            "}"
+          ]
+        }
+      ],
       "notes": [
         "Cursor is now called Grok Build. The plugin files, the marketplace and the install links still use the Cursor name.",
         "Plugin commands appear while Settings > Agents > Third-Party Imports > Include Third-Party Plugins, Skills, and Other Configs is on, which is the default.",
@@ -354,6 +401,22 @@
       "sign_in": [
         {
           "text": "Connect the connector when Claude asks you to sign in. In a chat, turn it on from the + menu under Connectors."
+        }
+      ],
+      "self_hosted": [
+        {
+          "text": "Only the Claude desktop app can start a server on your machine; Claude on the web cannot reach it. In the desktop app, open Settings, then Developer, choose Edit Config and add the server to claude_desktop_config.json, then restart the app:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"mcpServers\": {",
+            "    \"{{server_name}}\": {",
+            "      \"command\": \"node\",",
+            "      \"args\": [\"/path/to/quietwinners/packages/local/dist/cli.js\", \"mcp\"]",
+            "    }",
+            "  }",
+            "}"
+          ]
         }
       ],
       "notes": [
@@ -449,6 +512,22 @@
             "Call Quiet Winners `get_watch_updates` using the stored cursor, report material tracked-site updates, and save `next_cursor`.",
             "Do not call memory-writing or credit-spending tools.",
             "If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated in API Access settings."
+          ]
+        }
+      ],
+      "self_hosted": [
+        {
+          "text": "Copy in the skills as above, then add the self-hosted server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"mcpServers\": {",
+            "    \"{{server_name}}\": {",
+            "      \"command\": \"node\",",
+            "      \"args\": [\"/path/to/quietwinners/packages/local/dist/cli.js\", \"mcp\"]",
+            "    }",
+            "  }",
+            "}"
           ]
         }
       ],
@@ -597,6 +676,23 @@
           ]
         }
       ],
+      "self_hosted": [
+        {
+          "text": "Install the skills as above, then add the self-hosted server to opencode.json:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"$schema\": \"https://opencode.ai/config.json\",",
+            "  \"mcp\": {",
+            "    \"{{server_name}}\": {",
+            "      \"type\": \"local\",",
+            "      \"command\": [\"node\", \"/path/to/quietwinners/packages/local/dist/cli.js\", \"mcp\"]",
+            "    }",
+            "  }",
+            "}"
+          ]
+        }
+      ],
       "docs": [
         {
           "title": "MCP servers",
@@ -660,6 +756,15 @@
           "lang": "bash",
           "code": [
             "npx skills remove --global {{repo}}"
+          ]
+        }
+      ],
+      "self_hosted": [
+        {
+          "text": "Install the skills as above, then add the self-hosted server for all your projects:",
+          "lang": "bash",
+          "code": [
+            "gemini mcp add --scope user {{server_name}} node /path/to/quietwinners/packages/local/dist/cli.js mcp"
           ]
         }
       ],
@@ -732,6 +837,23 @@
           "lang": "bash",
           "code": [
             "rm -r ~/.copilot/skills/quietwinners-teardown ~/.copilot/skills/quietwinners-board ~/.copilot/skills/quietwinners-playbook"
+          ]
+        }
+      ],
+      "self_hosted": [
+        {
+          "text": "Copy in the skills as above, then add the self-hosted server to ~/.copilot/mcp-config.json or to .mcp.json at the root of one workspace:",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"mcpServers\": {",
+            "    \"{{server_name}}\": {",
+            "      \"type\": \"stdio\",",
+            "      \"command\": \"node\",",
+            "      \"args\": [\"/path/to/quietwinners/packages/local/dist/cli.js\", \"mcp\"]",
+            "    }",
+            "  }",
+            "}"
           ]
         }
       ],
@@ -814,6 +936,18 @@
           ]
         }
       ],
+      "self_hosted": [
+        {
+          "text": "Install the skills as above, then add a local MCP server in your agent's settings with these values:",
+          "lang": "text",
+          "code": [
+            "name: {{server_name}}",
+            "transport: stdio",
+            "command: node",
+            "arguments: /path/to/quietwinners/packages/local/dist/cli.js mcp"
+          ]
+        }
+      ],
       "docs": [
         {
           "title": "The skills installer",
@@ -851,6 +985,7 @@
           "text": "When Quiet Winners adds or changes tools, open the connection and choose Refresh."
         }
       ],
+      "self_hosted": "ChatGPT connects only to remote servers, so it cannot use the self-hosted server. Use an agent that can start a local MCP server.",
       "docs": [
         {
           "title": "Connect to custom MCP servers",

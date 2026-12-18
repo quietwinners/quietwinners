@@ -62,7 +62,7 @@ function pickCol(row: Record<string, string>, candidates: readonly string[]): st
 export class SemrushProvider implements DataSourceProvider {
   readonly id = "semrush" as const;
   readonly tier = "byok" as const;
-  readonly displayName = "Semrush (BYOK)";
+  readonly displayName = "Semrush";
 
   private readonly apiKey: string | null;
   private readonly enabled: boolean;

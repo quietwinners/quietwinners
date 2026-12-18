@@ -1,7 +1,6 @@
-import { Download, ExternalLink, Eye, GitCompare, Search } from "lucide-react";
+import { Download, ExternalLink, GitCompare, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { isLocalProjectId } from "@quietwinners/core/browser";
 import {
   SiteLiveCardGrid,
   SiteTimelineFeed,
@@ -16,8 +15,6 @@ import type { SiteDetailPayload, SiteSummaryItem } from "../types.js";
 export function SiteDetailView({
   host,
   sites,
-  activeProjectId,
-  connected,
   onNavigate,
   onInspect,
   onPeek,
@@ -25,8 +22,6 @@ export function SiteDetailView({
 }: {
   host: string | null;
   sites: readonly SiteSummaryItem[];
-  activeProjectId: string | null;
-  connected: boolean;
   onNavigate: (href: string) => void;
   onInspect: (payload: WorkspaceInspectPayload) => void;
   onPeek: (payload: WorkspacePeekPayload) => void;
@@ -183,37 +178,11 @@ export function SiteDetailView({
     }
   }
 
-  async function handleToggleWatch() {
-    if (!host) return;
-    setError(null);
-    try {
-      const isWatched = detail?.watch && detail.watch.status === "active";
-      const canLinkProject =
-        Boolean(activeProjectId) && (!connected || !isLocalProjectId(activeProjectId!));
-      await apiPost("/api/watchlist", {
-        action: isWatched ? "stop" : "upsert",
-        site: host,
-        ...(!isWatched && canLinkProject ? { link_project_ids: [activeProjectId] } : {}),
-        ...(!isWatched && !canLinkProject ? { account_pinned: true } : {}),
-      });
-      const refreshed = await apiGet<SiteDetailPayload>(`/api/sites/${encodeURIComponent(host)}`);
-      setDetail(refreshed);
-      await onReloadBootstrap();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update watchlist.");
-    }
-  }
-
   async function handleArchiveDiff(diffId: string, archived: boolean) {
     if (!host) return;
     setError(null);
     try {
-      await apiPost("/api/watch-feedback", {
-        action: "archive",
-        diff_source: "site_diffs",
-        diff_id: diffId,
-        archived,
-      });
+      await apiPost("/api/site-diffs/archive", { diff_id: diffId, archived });
       const refreshed = await apiGet<SiteDetailPayload>(`/api/sites/${encodeURIComponent(host)}`);
       setDetail(refreshed);
     } catch (err) {
@@ -231,11 +200,8 @@ export function SiteDetailView({
           </p>
         </div>
         <div className="qw-row">
-          <button type="button" className="qw-btn-subtle" onClick={() => void handleRunCompare()}>
+          <button type="button" className="qw-btn-primary" onClick={() => void handleRunCompare()}>
             <GitCompare size={13} /> Compare &amp; Record Diffs
-          </button>
-          <button type="button" className="qw-btn-primary" onClick={() => void handleToggleWatch()}>
-            <Eye size={13} /> {detail?.watch?.status === "active" ? "Stop Watching" : "Watch Site"}
           </button>
         </div>
       </div>
@@ -261,11 +227,6 @@ export function SiteDetailView({
             recentChanges={detail.diffs}
             onInspect={onInspect}
             onPeek={onPeek}
-            sharedWatchBadgeSlot={
-              detail.watch?.status === "active" ? (
-                <span className="qw-meta-chip">Watched locally</span>
-              ) : null
-            }
           />
 
           <div className="qw-stack">

@@ -52,6 +52,14 @@ Read only `method_files` for each assignment. On rejection, reread `method_ref` 
 - **Saving**: save only to private **My Teardowns**; never offer to publish. Ask before `save_my_project` or `save_my_playbook` ([references/projects.md](references/projects.md)).
 - **Retries**: repeat a failed call only when `retryable` is `true`. While pending, wait `retry_after_seconds` and call `get_task_result` instead of re-calling. On a `TASK_NOT_STARTED` notice, stop polling and tell the user; the plan and queued tasks stay valid.
 
+## Self-hosted server
+
+When the server says it is self-hosted (no leaderboard, report, traffic lookup, hosted teardown, or account tools):
+
+- Name the site from the user's message; resume from `get_site_research` with `plan_id`.
+- Plans quote 0 credits, so confirm without asking. `run_site_judgment` records revenue and growth-engine judgments as unjudged; host judgments still run.
+- Failed `auto_data` items carry a `note`. If it names keys to add, research the question yourself where you can and tell the user which key would supply it. If it quotes Quiet Winners data credits, share that number; only after the user agrees, call `query_site_data` with the same `host`, `questions`, `params` and `max_credits` set to the approved amount. On `QUOTE_CHANGED`, ask again; never raise `max_credits` on your own.
+
 ## Resume
 
 After a new conversation or compaction, call `get_site_research` with `plan_id` (or find it via `get_account_credits` `active_plans`) and continue from `coverage.missing`. Reread method files and [references/worker-brief.md](references/worker-brief.md) before recording: compaction restores this skill, not its references.

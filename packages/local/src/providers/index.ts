@@ -1,4 +1,4 @@
-// 4-tier DataSourceProvider assembly, registry, and multi-question routing helper.
+// DataSourceProvider assembly (free public sources, keyed providers, custom adapters) and multi-question routing.
 import {
   resolveProviderCandidates,
   routeProviderFetch,
@@ -11,7 +11,6 @@ import {
   type StoredProvidersConfig,
 } from "@quietwinners/core";
 
-import type { RemoteMcpClient } from "../remote/client.js";
 import type { LocalDataFetcher } from "../sources/freeSources.js";
 import type { RemoteTaskStore, SqliteSiteResearchStore } from "../storage/sqlite.js";
 
@@ -20,24 +19,23 @@ import { FirecrawlProvider } from "./byok/firecrawl.js";
 import { SemrushProvider } from "./byok/semrush.js";
 import { SimilarwebProvider } from "./byok/similarweb.js";
 import { TavilyProvider } from "./byok/tavily.js";
-import { QuietWinnersCloudProvider } from "./cloudProvider.js";
 import { resolveByokCredentials } from "./configStore.js";
 import { FreePublicProvider } from "./freePublicProvider.js";
+import { QuietWinnersDataProvider } from "./quietwinners.js";
 
 export * from "./byok/ahrefs.js";
 export * from "./byok/firecrawl.js";
 export * from "./byok/semrush.js";
 export * from "./byok/similarweb.js";
 export * from "./byok/tavily.js";
-export * from "./cloudProvider.js";
 export * from "./configStore.js";
 export * from "./freePublicProvider.js";
 export * from "./httpHelpers.js";
 export * from "./persist.js";
+export * from "./quietwinners.js";
 
 export interface BuildProvidersOptions {
   dataFetcher: LocalDataFetcher;
-  remote: RemoteMcpClient;
   registry: Registry;
   siteResearch?: SqliteSiteResearchStore | null;
   taskStore?: RemoteTaskStore | null;
@@ -46,8 +44,10 @@ export interface BuildProvidersOptions {
   byokFetchImpl?: typeof fetch;
   allowLoopbackByokBaseUrl?: boolean;
   now?: () => Date;
+  sleep?: (ms: number) => Promise<void>;
   maxPollDurationMs?: number;
   waitForCompletion?: boolean;
+  onRemoteContractVersion?: (version: string) => void;
   customProviders?: readonly DataSourceProvider[];
 }
 
@@ -56,22 +56,13 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
   const now = options.now;
 
   const freeProvider = new FreePublicProvider(options.dataFetcher);
-  const cloudProvider = new QuietWinnersCloudProvider({
-    remote: options.remote,
-    enabled: options.config.cloud?.enabled ?? true,
-    registry: options.registry,
-    siteResearch: options.siteResearch,
-    taskStore: options.taskStore ?? options.siteResearch,
-    maxPollDurationMs: options.maxPollDurationMs,
-    waitForCompletion: options.waitForCompletion,
-    now,
-  });
 
   const swCreds = resolveByokCredentials("similarweb", options.config, env);
   const ahrefsCreds = resolveByokCredentials("ahrefs", options.config, env);
   const semrushCreds = resolveByokCredentials("semrush", options.config, env);
   const firecrawlCreds = resolveByokCredentials("firecrawl", options.config, env);
   const tavilyCreds = resolveByokCredentials("tavily", options.config, env);
+  const quietWinnersCreds = resolveByokCredentials("quietwinners", options.config, env);
 
   const allowLoopbackBaseUrl =
     options.allowLoopbackByokBaseUrl ?? env.QUIETWINNERS_ALLOW_LOOPBACK_BYOK === "1";
@@ -117,10 +108,25 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
       fetchImpl: options.byokFetchImpl,
       now,
     }),
+    // Last among the keyed providers: the user's own third-party keys answer first by default.
+    new QuietWinnersDataProvider({
+      apiKey: quietWinnersCreds.apiKey,
+      enabled: quietWinnersCreds.enabled,
+      baseUrl: quietWinnersCreds.baseUrl,
+      allowLoopbackBaseUrl,
+      fetchImpl: options.byokFetchImpl,
+      registry: options.registry,
+      taskStore: options.taskStore ?? options.siteResearch ?? null,
+      sleep: options.sleep,
+      now,
+      maxPollDurationMs: options.maxPollDurationMs,
+      waitForCompletion: options.waitForCompletion,
+      onRemoteContractVersion: options.onRemoteContractVersion,
+    }),
   ];
 
   const customProviders = options.customProviders ? [...options.customProviders] : [];
-  return [freeProvider, cloudProvider, ...byokProviders, ...customProviders];
+  return [freeProvider, ...byokProviders, ...customProviders];
 }
 
 export interface ProviderGroupFailure {
@@ -173,7 +179,7 @@ function mapGroupFailureToItemErrorCode(code: string): string {
 /**
  * Routes a multi-question request through `@quietwinners/core`'s `routeProviderFetch`.
  * - Questions with explicit `questionOverrides` are grouped strictly by their override target so
- *   unconfigured, unknown, or unsupported overrides never silently fall through to Cloud.
+ *   unconfigured, unknown, or unsupported overrides never silently fall through to another provider.
  * - Independent provider groups all run to completion without dropping succeeded BYOK/free results
  *   if another group fails or returns `pending`. `options.onGroupDone` fires immediately per group.
  */
@@ -195,7 +201,7 @@ export async function routeQuestionsAcrossProviders(
   }
 
   // Group questions by explicit override (strict) or top resolved configured provider so batches
-  // spanning multiple tiers (e.g. free + BYOK + cloud) execute independently and cleanly.
+  // spanning several providers (e.g. free + a third-party key + Quiet Winners data) run independently.
   const groups = new Map<string, string[]>();
   const overrides = config.questionOverrides ?? {};
 

@@ -262,6 +262,7 @@ for (const f of c.text.strayFiles) fail(`tools/text/${f}: no tool or message lis
   for (const k of doc.sections.keys()) if (!SERVER_SECTIONS.includes(k)) fail(`${file}: unknown section "${k}"`);
   checkText(doc.sections.get('Title')?.body, `${file} Title`, { hard: LIMITS.title, file, label: 'Title' });
   checkText(doc.sections.get('Instructions')?.body, `${file} Instructions`, { hard: LIMITS.instructions, file, label: 'Instructions' });
+  checkText(doc.sections.get('Local instructions')?.body, `${file} Local instructions`, { hard: LIMITS.instructions, file, label: 'Local instructions' });
   checkText(doc.sections.get('Guide without the skill')?.body, `${file} Guide without the skill`, { hard: LIMITS.guide, file, label: 'Guide without the skill' });
 }
 

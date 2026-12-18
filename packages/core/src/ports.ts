@@ -1,9 +1,7 @@
 // Six pluggable port interfaces separating pure teardown orchestration from storage, network, and billing.
-import type { McpToolName } from "./contract.js";
 import type { DraftChapter, OnePager, ResolvedFigure } from "./draft.js";
 import type { NormalizedSite } from "./host.js";
 import type { JudgmentUnit } from "./judgments.js";
-import type { McpToolOutcome } from "./outcome.js";
 import type { CanonicalParams } from "./params.js";
 import type { Assignment, HostCaps, PlanScope, PriceList } from "./planner.js";
 import type { PlanStatus } from "./planStatus.js";
@@ -383,13 +381,6 @@ export interface ClockPort {
   now(): Date;
 }
 
-/** Optional bridge to hosted Quiet Winners MCP tools when an account token is configured. */
-export interface RemoteToolsPort {
-  isConnected(): boolean;
-  callTool(name: McpToolName, args: Record<string, unknown>): Promise<McpToolOutcome>;
-  getKnownContractVersion?(): string | null;
-}
-
 export interface CreateProjectInput {
   name: string;
   myDomain: string | null;
@@ -634,7 +625,6 @@ export interface CorePorts {
   judgmentRunner: JudgmentRunnerPort;
   billing: BillingPort;
   clock: ClockPort;
-  remote?: RemoteToolsPort;
   projects?: ProjectStorePort;
   playbooks?: LocalPlaybookStorePort;
   privatePlaybooks?: PrivatePlaybookStorePort;

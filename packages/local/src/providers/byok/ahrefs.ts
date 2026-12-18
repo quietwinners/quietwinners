@@ -32,7 +32,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export class AhrefsProvider implements DataSourceProvider {
   readonly id = "ahrefs" as const;
   readonly tier = "byok" as const;
-  readonly displayName = "Ahrefs (BYOK)";
+  readonly displayName = "Ahrefs";
 
   private readonly apiKey: string | null;
   private readonly enabled: boolean;

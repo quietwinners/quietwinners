@@ -90,9 +90,11 @@ npx skills add quietwinners/quietwinners
 
 Then add the MCP server in your client's settings. Guides for OpenCode, Gemini CLI, VS Code, Antigravity, and other clients: [install/README.md](install/README.md).
 
-### Local and self-hosted mode
+### Self-hosted mode
 
-Run the same Quiet Winners MCP tools locally with your own SQLite site research store, free public sources (homepage metadata, `/llms.txt`, technology and payment-processor fingerprinting, XML sitemap clusters, public RDAP, archive/CT timelines, Hacker News mentions, and public App Store lookup), live verbatim quote verification, a localhost-only web viewer, and standalone offline HTML report export.
+Run the teardown, playbook, and project tools on your own machine with no Quiet Winners account: a local MCP server over stdio (or a localhost-only Streamable HTTP endpoint), a single-file SQLite site research store, free public sources (homepage metadata, `/llms.txt`, technology and payment-processor fingerprints, XML sitemap clusters, public RDAP, archive and certificate timelines, Hacker News mentions, and public App Store lookups), live verbatim quote verification, a localhost-only web viewer, and standalone offline HTML report export. Paid data comes from the API keys you add, and a Quiet Winners data key is one of them.
+
+The self-hosted server offers 15 tools: teardowns (`plan_teardown`, `confirm_teardown_plan`, `query_data_source`, `record_findings`, `run_site_judgment`, `get_site_research`, `save_teardown_report`, `get_task_result`), direct data (`query_site_data`), playbooks (`search_playbooks`, `get_playbook`, `get_my_playbooks`, `save_my_playbook`), and projects (`get_my_projects`, `save_my_project`). Leaderboards, official reports, monitoring, operator lookups, and hosted teardowns are only in the Quiet Winners cloud version.
 
 Requires Node.js 22.13 or later (for built-in `node:sqlite`).
 
@@ -117,10 +119,7 @@ node packages/local/dist/cli.js serve --mcp
 # Export a saved teardown as a single offline HTML file
 node packages/local/dist/cli.js export example.com --out example-teardown.html
 
-# Recommended for paid data: connect Quiet Winners Cloud with a single token
-node packages/local/dist/cli.js login
-
-# Inspect local storage and provider status (never prints secret keys)
+# See local storage and which data provider keys are set (never prints the keys)
 node packages/local/dist/cli.js status
 ```
 
@@ -137,28 +136,29 @@ Point any stdio-capable MCP client at your local checkout:
 }
 ```
 
-Local data is stored in `~/.quietwinners/quietwinners.db` (configurable via `QUIETWINNERS_DB` or `--db`).
+Per-client steps for connecting to the self-hosted server are in each guide under [install/](install/README.md). Local data is stored in `~/.quietwinners/quietwinners.db` (configurable via `QUIETWINNERS_DB` or `--db`).
 
-#### Data providers in local mode
+#### Data providers in self-hosted mode
 
-`query_site_data` routes requests across four provider tiers in order:
+Free public sources need no key. Paid data questions (traffic, search, ads, reviews, team, and similar) use the keys you set as environment variables or in `~/.quietwinners/providers.json` (permissions `0600`):
 
-1. **Free public sources** (zero keys required): homepage metadata, `/llms.txt`, technology and payment-processor fingerprints, XML sitemap clusters, RDAP, archive/CT timelines, Hacker News mentions, and App Store lookups.
-2. **Quiet Winners Cloud** (recommended single-key default for paid data): run `quietwinners login` or set `QUIETWINNERS_TOKEN` to access Quiet Winners' hosted data service through one token, with automatic slow-task polling and 24-hour local resume in SQLite.
-3. **Optional bring-your-own-key (BYOK) backup adapters**: if you prefer to query third-party vendor APIs directly with your own subscriptions, configure keys via environment variables or `~/.quietwinners/providers.json` (permissions `0600`), with optional per-question `questionOverrides`.
-4. **Custom providers**: register your own `DataSourceProvider` plugins programmatically on the local runtime.
-
-Only unconfigured tiers fall through to the next tier. If a configured provider returns an error (such as an expired token, invalid key, insufficient credits, or a rate limit), the local runtime stops and returns that error with next-step guidance instead of silently spending money on another tier.
-
-| Optional BYOK adapter | Environment variable | Official API docs | Verification status |
+| Provider | Environment variable | Docs | Verification status |
 |---|---|---|---|
 | Firecrawl | `FIRECRAWL_API_KEY` | [docs.firecrawl.dev](https://docs.firecrawl.dev/) | Free-tier verifiable |
 | Tavily | `TAVILY_API_KEY` | [docs.tavily.com](https://docs.tavily.com/) | Free-tier verifiable |
 | Similarweb | `SIMILARWEB_API_KEY` | [docs.similarweb.com](https://docs.similarweb.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
 | Ahrefs | `AHREFS_API_KEY` | [docs.ahrefs.com](https://docs.ahrefs.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
 | Semrush | `SEMRUSH_API_KEY` | [developer.semrush.com](https://developer.semrush.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
+| Quiet Winners data | `QUIETWINNERS_API_KEY` | [`query_site_data`](docs/tools.md#query_site_data) | Same data tool as the cloud version; spends Quiet Winners credits |
 
-Without a connected Quiet Winners Cloud account or an optional BYOK key for the requested question, paid data queries report as unconfigured and server-side judgments are honestly recorded as unjudged. See [packages/local/README.md](packages/local/README.md) for provider configuration details.
+- When several keys can answer the same question, your own third-party keys answer first and the Quiet Winners data key last. Choose a provider for any question with `questionOverrides` in `providers.json`.
+- A provider you configured that fails returns its error. Nothing switches to another provider, so nothing spends money with a provider you did not pick.
+- Teardowns use the same routing for automatic and on-demand data. A question no key covers is reported with the keys that would answer it, so your AI can research it itself or tell you which key to add.
+- A Quiet Winners data key is a token you create on [quietwinners.com](https://quietwinners.com) that can only fetch data. It spends credits only through `query_site_data` with a `max_credits` you approved: teardown collection never spends them and reports the price of any answer that would.
+- Revenue and growth-engine judgments are recorded as unjudged in self-hosted mode.
+- Custom providers: register your own `DataSourceProvider` plugins programmatically on the local runtime.
+
+See [packages/local/README.md](packages/local/README.md) for the `providers.json` format and every option.
 
 ### Manual MCP configuration (and ChatGPT)
 
@@ -238,12 +238,12 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 Quiet Winners follows an open-core model:
 
 - Open source (this repository): the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, research methods, the core teardown engine (`@quietwinners/core`), the React report renderer (`@quietwinners/renderer`), and the local self-hosted MCP server, SQLite site research store, free public collectors, web viewer, and HTML exporter (`quietwinners`).
-- Hosted service (closed source): hosted growth data, monthly leaderboard, official teardown reports, server-side revenue and growth-engine judgments, and the [quietwinners.com](https://quietwinners.com) web app.
+- Hosted service (closed source): hosted growth data, monthly leaderboard, official teardown reports, server-side revenue and growth-engine judgments, site monitoring and change alerts, operator lookups, hosted teardowns, and the [quietwinners.com](https://quietwinners.com) web app.
 
 Roadmap:
 
-- Current (`v0.1`): open-source client skills, local self-hosted MCP server and viewer, plus the hosted Quiet Winners MCP service; private site research updates on demand across initial and follow-up teardowns.
-- Planned (post-launch): ongoing site monitoring and change alerts.
+- Current (`v0.1`): open-source client skills, the self-hosted MCP server and viewer, plus the hosted Quiet Winners MCP service; private site research updates on demand across initial and follow-up teardowns.
+- Site monitoring and change alerts are currently only in the cloud version.
 
 ## Packages on npm
 

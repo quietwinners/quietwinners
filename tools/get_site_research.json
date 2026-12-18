@@ -72,7 +72,8 @@
           "properties": {
             "question": { "$ref": "#/$defs/question_id" },
             "status": { "type": "string", "enum": ["ok", "failed", "pending", "not_applicable"] },
-            "as_of": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] }
+            "as_of": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+            "note": { "type": ["string", "null"] }
           },
           "required": ["question", "status"]
         }

@@ -1,7 +1,12 @@
 // Concurrent line-delimited JSON-RPC 2.0 MCP server over standard input and output.
 import { createInterface } from "node:readline";
 
-import { handleMcpMessage, type ToolDispatcher } from "@quietwinners/core";
+import {
+  handleMcpMessage,
+  MCP_CONTRACT,
+  SELF_HOSTED_TOOL_NAMES,
+  type ToolDispatcher,
+} from "@quietwinners/core";
 
 export interface StdioServerOptions {
   input?: NodeJS.ReadableStream;
@@ -41,8 +46,10 @@ export function startStdioMcpServer(
         const line = pendingLines.shift()!;
         const task = (async () => {
           try {
+            // A self-hosted server lists only its own tools, with instructions written for them.
             const reply = await handleMcpMessage(line, dispatch, {
-              instructions: options.instructions,
+              instructions: options.instructions ?? MCP_CONTRACT.localInstructions,
+              tools: SELF_HOSTED_TOOL_NAMES,
             });
             if (reply.body !== null) {
               output.write(`${JSON.stringify(reply.body)}\n`);

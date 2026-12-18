@@ -55,6 +55,18 @@ npx skills remove --global quietwinners/quietwinners
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
 
+## Self-hosted server
+
+The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of https://github.com/quietwinners/quietwinners). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.
+
+Install the skills as above, then add the self-hosted server for all your projects:
+
+```bash
+gemini mcp add --scope user quietwinners node /path/to/quietwinners/packages/local/dist/cli.js mcp
+```
+
+To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com." The plan should quote 0 credits; data that needs a key you have not added is reported with the keys that would supply it.
+
 ## Good to know
 
 - Signing in opens a browser on the same machine, so it does not work in a terminal without one, such as over SSH.

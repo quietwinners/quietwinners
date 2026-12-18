@@ -24,6 +24,25 @@ Connect the connector when Claude asks you to sign in. In a chat, turn it on fro
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
 
+## Self-hosted server
+
+The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of https://github.com/quietwinners/quietwinners). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.
+
+Only the Claude desktop app can start a server on your machine; Claude on the web cannot reach it. In the desktop app, open Settings, then Developer, choose Edit Config and add the server to claude_desktop_config.json, then restart the app:
+
+```json
+{
+  "mcpServers": {
+    "quietwinners": {
+      "command": "node",
+      "args": ["/path/to/quietwinners/packages/local/dist/cli.js", "mcp"]
+    }
+  }
+}
+```
+
+To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com." The plan should quote 0 credits; data that needs a key you have not added is reported with the keys that would supply it.
+
 ## Good to know
 
 - Chat does not run subagents, so a teardown runs in one conversation.

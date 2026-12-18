@@ -75,6 +75,19 @@ Keep this run read-only; do not edit project memory or spend credits.
 On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated in API Access settings.
 ```
 
+## Self-hosted server
+
+The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of https://github.com/quietwinners/quietwinners). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.
+
+Install the skills, then add the self-hosted server:
+
+```bash
+npx skills add quietwinners/quietwinners -g -a codex
+codex mcp add quietwinners -- node /path/to/quietwinners/packages/local/dist/cli.js mcp
+```
+
+To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com." The plan should quote 0 credits; data that needs a key you have not added is reported with the keys that would supply it.
+
 ## Good to know
 
 - Plugins are available on ChatGPT Plus, Pro, Business and Enterprise plans.

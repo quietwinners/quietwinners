@@ -55,6 +55,7 @@ interface McpContractFile {
     url: string;
     title: string;
     instructions: string;
+    local_instructions: string;
     skill_guide?: string;
   };
   tools: { definition: McpToolDefinition; contract: McpToolTerms }[];
@@ -187,6 +188,8 @@ export const MCP_CONTRACT = {
   serverUrl: contract.server.url,
   serverTitle: contract.server.title,
   instructions: contract.server.instructions,
+  /** Server instructions for a self-hosted server, which offers only `SELF_HOSTED_TOOL_NAMES`. */
+  localInstructions: contract.server.local_instructions,
   tools: contract.tools.map((entry) => entry.definition),
 } as const;
 

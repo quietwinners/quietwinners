@@ -310,17 +310,28 @@ export function initializeResult(
   };
 }
 
-export function toolsListResult(era: McpEra): Record<string, unknown> {
+/**
+ * Lists the contract tools. A server that offers only some of them (a self-hosted server leaves
+ * out the cloud-only tools) passes `toolNames`; the listing keeps the contract order.
+ */
+export function toolsListResult(
+  era: McpEra,
+  toolNames?: readonly McpToolName[],
+): Record<string, unknown> {
+  const offered = toolNames ? new Set<string>(toolNames) : null;
+  const tools = offered
+    ? MCP_CONTRACT.tools.filter((tool) => offered.has(tool.name))
+    : MCP_CONTRACT.tools;
   if (era === "modern") {
     return {
       resultType: "complete",
-      tools: MCP_CONTRACT.tools,
+      tools,
       ttlMs: DISCOVERY_TTL_MS,
       cacheScope: "public",
       _meta: { [META_SERVER_INFO]: mcpServerInfo() },
     };
   }
-  return { tools: MCP_CONTRACT.tools };
+  return { tools };
 }
 
 export type ToolDispatcher = (
@@ -332,7 +343,13 @@ export type ToolDispatcher = (
 export async function handleMcpMessage(
   raw: string,
   dispatch: ToolDispatcher,
-  options: { headers?: McpHeaderReader; instructions?: string; minSkillVersion?: string | null } = {},
+  options: {
+    headers?: McpHeaderReader;
+    instructions?: string;
+    minSkillVersion?: string | null;
+    /** Tools this server offers; other tool names are answered as unknown tools. Defaults to all. */
+    tools?: readonly McpToolName[];
+  } = {},
 ): Promise<McpHttpReply> {
   const classified = classifyMcpRequest(raw, options.headers ?? EMPTY_HEADERS);
   if (classified.kind === "reply") return classified.reply;
@@ -352,11 +369,15 @@ export async function handleMcpMessage(
     return { status: 200, body: rpcResult(id, {}) };
   }
   if (method === "tools/list") {
-    return { status: 200, body: rpcResult(id, toolsListResult(era)) };
+    return { status: 200, body: rpcResult(id, toolsListResult(era, options.tools)) };
   }
   if (method === "tools/call") {
     const toolName = params.name;
-    if (typeof toolName !== "string" || !isMcpToolName(toolName)) {
+    if (
+      typeof toolName !== "string" ||
+      !isMcpToolName(toolName) ||
+      (options.tools !== undefined && !options.tools.includes(toolName))
+    ) {
       return {
         status: era === "modern" ? 400 : 200,
         body: rpcError(id, RPC_ERROR.INVALID_PARAMS, `Unknown tool: ${String(toolName)}`),

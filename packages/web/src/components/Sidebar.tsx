@@ -1,7 +1,6 @@
 import {
   BookOpen,
   ChevronDown,
-  Eye,
   FileText,
   Globe,
   Grid2x2,
@@ -15,11 +14,7 @@ import {
 import { useState } from "react";
 
 import type { WorkspaceRoute } from "../routes.js";
-import {
-  PROJECT_ACCENT_COLORS,
-  type ConnectionSummary,
-  type ProjectRecord,
-} from "../types.js";
+import { PROJECT_ACCENT_COLORS, type ProjectRecord } from "../types.js";
 
 export interface SidebarProps {
   collapsed: boolean;
@@ -33,11 +28,9 @@ export interface SidebarProps {
   projectColors: Readonly<Record<string, string>>;
   onSelectProject: (projectId: string | null) => void;
   onOpenNewProject: () => void;
-  connection: ConnectionSummary;
   sitesCount: number;
   teardownsCount: number;
   playbooksCount: number;
-  watchesCount: number;
   authRequired: boolean;
   onLogout: () => void;
 }
@@ -64,11 +57,9 @@ export function Sidebar({
   projectColors,
   onSelectProject,
   onOpenNewProject,
-  connection,
   sitesCount,
   teardownsCount,
   playbooksCount,
-  watchesCount,
   authRequired,
   onLogout,
 }: SidebarProps) {
@@ -312,22 +303,6 @@ export function Sidebar({
             </a>
 
             <a
-              href="/watchlist"
-              title="Watchlist"
-              className={`qw-nav-item ${route.page === "watchlist" ? "is-active" : ""}`}
-              onClick={(e) => {
-                e.preventDefault();
-                go("/watchlist");
-              }}
-            >
-              <span className="qw-nav-item-left">
-                <Eye size={15} aria-hidden="true" />
-                {!collapsed ? <span>Watchlist</span> : null}
-              </span>
-              {!collapsed ? <span className="qw-nav-badge">{watchesCount}</span> : null}
-            </a>
-
-            <a
               href="/settings"
               title="Settings"
               className={`qw-nav-item ${route.page === "settings" ? "is-active" : ""}`}
@@ -346,36 +321,16 @@ export function Sidebar({
       </nav>
 
       <div className="qw-sidebar-footer">
-        <a
-          href="/settings"
-          className="qw-status-pill"
-          title={connection.label}
-          onClick={(e) => {
-            e.preventDefault();
-            go("/settings");
-          }}
-        >
-          <span
-            className={`qw-status-dot ${connection.connected ? "qw-status-dot--online" : "qw-status-dot--offline"}`}
-            aria-hidden="true"
-          />
-          {!collapsed ? (
-            <span className="qw-project-name">
-              {connection.connected ? "Cloud connected" : "Offline local mode"}
-            </span>
-          ) : null}
-        </a>
-
         {authRequired ? (
           <button
             type="button"
             className="qw-nav-item"
             onClick={onLogout}
-            title="Sign out"
+            title="Lock this server"
           >
             <span className="qw-nav-item-left">
               <LogOut size={15} aria-hidden="true" />
-              {!collapsed ? <span>Sign out</span> : null}
+              {!collapsed ? <span>Lock</span> : null}
             </span>
           </button>
         ) : null}

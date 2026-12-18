@@ -16,7 +16,6 @@ import type { ProjectRecord, TeardownSummaryItem } from "../types.js";
 export function MatrixView({
   project,
   teardowns,
-  watchedHosts,
   onReload,
   onOpenNewProject,
   onInspect,
@@ -25,7 +24,6 @@ export function MatrixView({
 }: {
   project: ProjectRecord | null;
   teardowns: readonly TeardownSummaryItem[];
-  watchedHosts: ReadonlySet<string>;
   onReload: () => Promise<void>;
   onOpenNewProject: () => void;
   onInspect: (payload: WorkspaceInspectPayload) => void;
@@ -62,7 +60,6 @@ export function MatrixView({
     activeDisposition,
     activePresetId,
     cellStatuses,
-    watchedHosts,
   });
 
   const matchingTeardowns = teardowns.filter((t) =>

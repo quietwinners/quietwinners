@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,7 +18,8 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { encodeWatchCursor, handleMcpMessage, validateToolResult } from "@quietwinners/core";
+import { CLOUD_ONLY_TOOL_NAMES, MCP_CONTRACT, SELF_HOSTED_TOOL_NAMES } from "@quietwinners/core";
+import * as localPackage from "../dist/index.js";
 import {
   createLocalRuntime,
   getSqliteUserVersion,
@@ -19,7 +29,6 @@ import {
   SQLITE_MIGRATIONS,
   SqliteSiteResearchStore,
   startLocalHttpServer,
-  writeStoredConfig,
 } from "../dist/index.js";
 import {
   IpRateLimiter,
@@ -32,56 +41,15 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST_INDEX_PATH = join(HERE, "..", "dist", "index.js");
+const CLI_PATH = join(HERE, "..", "dist", "cli.js");
 
-function mcpOkResponse(id, structuredContent) {
-  return new Response(
-    JSON.stringify({
-      jsonrpc: "2.0",
-      id,
-      result: {
-        structuredContent,
-        content: [{ type: "text", text: JSON.stringify(structuredContent) }],
-      },
-    }),
-    { status: 200, headers: { "content-type": "application/json" } },
-  );
-}
-
-async function callChecked(dispatch, name, args) {
-  const reply = await handleMcpMessage(
-    JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name, arguments: args },
-    }),
-    dispatch,
-  );
-  assert.equal(reply.status, 200);
-  const res = reply.body.result;
-  assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-  const problems = validateToolResult(name, res.structuredContent);
-  assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
-  return res.structuredContent;
-}
-
-async function callExpectError(dispatch, name, args, expectedCode) {
-  const reply = await handleMcpMessage(
-    JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name, arguments: args },
-    }),
-    dispatch,
-  );
-  assert.equal(reply.status, 200);
-  const res = reply.body.result;
-  assert.equal(res.isError, true, `Expected error ${expectedCode} from ${name}`);
-  const err = JSON.parse(res.content[0].text).error;
-  assert.equal(err.code, expectedCode);
-  return err;
-}
+const WATCH_TOOL_NAMES = [
+  "get_watch_updates",
+  "get_watchlist",
+  "update_watchlist",
+  "record_watch_feedback",
+];
+const LOCAL_CONFIG_KEYS = ["dataDir", "dbPath", "playbooksDir", "providersConfigPath", "viewerOrigin"];
 
 function rawHttpRequest(options, body = null) {
   return new Promise((resolve, reject) => {
@@ -104,11 +72,113 @@ function rawHttpRequest(options, body = null) {
   });
 }
 
-describe("SQLite v2 graph tables, forward migration, and local diff comparisons", () => {
-  it("migrates a v1 database to v2 non-destructively preserving all v1 rows and remote_tasks", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-v2-"));
+/** POSTs a JSON body to the dashboard API with a same-origin Origin header unless another origin is given. */
+function postJson(baseUrl, path, body, origin = baseUrl) {
+  return fetch(`${baseUrl}${path}`, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+function privateFinding(question, findingId, value, statement, asOf) {
+  return {
+    layer: "private",
+    findingId,
+    question,
+    param: null,
+    level: "quick",
+    status: "supported",
+    state: "valid",
+    claimType: "verified",
+    value,
+    statement,
+    subItems: null,
+    extra: null,
+    evidenceNos: [],
+    source: "local",
+    planId: null,
+    assignmentId: null,
+    asOf,
+    registryVersion: "1.4.0",
+  };
+}
+
+/**
+ * Stands in for the hosted data endpoint: records where each key was sent and rejects it,
+ * so nothing ever leaves the machine.
+ */
+function recordingDataFetch() {
+  const calls = [];
+  return {
+    calls,
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), authorization: init?.headers?.authorization ?? null });
+      return new Response("Unauthorized", { status: 401 });
+    },
+  };
+}
+
+/** Waits for `quietwinners serve --mcp` to print its MCP endpoint and loopback Bearer token. */
+function waitForServeMcp(child, timeoutMs = 15_000) {
+  return new Promise((resolveReady, rejectReady) => {
+    let stdout = "";
+    let stderr = "";
+    let timer = null;
+    const onStderr = (chunk) => {
+      stderr += chunk.toString("utf8");
+    };
+    const finish = (error, value) => {
+      clearTimeout(timer);
+      child.stdout.off("data", onStdout);
+      child.stderr.off("data", onStderr);
+      child.off("exit", onExit);
+      if (error) rejectReady(error);
+      else resolveReady(value);
+    };
+    // Require the trailing newline so a token split across two chunks is never read half-way.
+    const onStdout = (chunk) => {
+      stdout += chunk.toString("utf8");
+      const mcpUrl = /Local Streamable HTTP MCP endpoint enabled at (\S+)\n/.exec(stdout)?.[1];
+      const token = /MCP Authorization header: Bearer (\S+)\n/.exec(stdout)?.[1];
+      if (mcpUrl && token) finish(null, { mcpUrl, token });
+    };
+    const onExit = (code) =>
+      finish(new Error(`serve --mcp exited early with code ${code}: ${stdout}${stderr}`));
+    timer = setTimeout(
+      () => finish(new Error(`serve --mcp did not start in ${timeoutMs} ms: ${stdout}${stderr}`)),
+      timeoutMs,
+    );
+    child.stdout.on("data", onStdout);
+    child.stderr.on("data", onStderr);
+    child.on("exit", onExit);
+  });
+}
+
+async function stopChild(child, timeoutMs = 5_000) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise((resolveExit) => child.once("exit", resolveExit));
+  child.kill("SIGTERM");
+  const killTimer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
+  await exited;
+  clearTimeout(killTimer);
+}
+
+describe("SQLite schema migrations and local comparison diffs", () => {
+  it("migrates a v1 database to the latest schema (v3) without data loss, creates no local watch tables, and adds remote_tasks.max_credits", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-v3-"));
     const dbPath = join(tmpDir, "quietwinners.db");
     try {
+      assert.equal(LATEST_SCHEMA_VERSION, 3);
+      assert.deepEqual(
+        SQLITE_MIGRATIONS.map((m) => [m.version, m.name]),
+        [
+          [1, "baseline_and_remote_tasks"],
+          [2, "graph_and_site_diffs"],
+          [3, "remote_tasks_max_credits"],
+        ],
+      );
+
       // Create a genuine v1 database using only migration v1.
       const v1Db = new DatabaseSync(dbPath);
       const v1Only = SQLITE_MIGRATIONS.filter((m) => m.version === 1);
@@ -134,32 +204,64 @@ describe("SQLite v2 graph tables, forward migration, and local diff comparisons"
         )
         .run();
       assert.equal(getSqliteUserVersion(v1Db), 1);
+      assert.equal(
+        v1Db
+          .prepare("PRAGMA table_info(remote_tasks)")
+          .all()
+          .some((c) => c.name === "max_credits"),
+        false,
+      );
       v1Db.close();
 
-      // Open with current store: migrates v1 -> v2 and creates the 5 empty graph/watch tables.
+      // Opening with the current store applies v2 (graph tables and site diffs) and v3 (max_credits).
       const store = new SqliteSiteResearchStore({ dbPath });
       try {
-        assert.equal(LATEST_SCHEMA_VERSION, 2);
-        assert.equal(store.getSchemaVersion(), 2);
+        assert.equal(store.getSchemaVersion(), 3);
         assert.equal(store.getOrCreateSecret("billing_hmac_secret"), "v1-secret-preserved");
         assert.equal((await store.getProjectById("proj_v1keep"))?.name, "V1 Project");
-        assert.equal(store.getRemoteTask("task_v1_keep")?.host, "v1.example");
+        const keptTask = store.getRemoteTask("task_v1_keep");
+        assert.equal(keptTask?.host, "v1.example");
+        assert.equal(keptTask?.status, "pending");
+        assert.deepEqual(keptTask?.questions, ["traffic.visits"]);
+        assert.equal(keptTask?.maxCredits, null, "Rows from before v3 have no recorded credit cap");
+        assert.ok(
+          store.db
+            .prepare("PRAGMA table_info(remote_tasks)")
+            .all()
+            .some((c) => c.name === "max_credits"),
+          "Migration v3 must add remote_tasks.max_credits",
+        );
 
-        const tables = store.db
-          .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
-          .all()
-          .map((r) => String(r.name));
-        for (const t of [
-          "site_observations",
-          "site_diffs",
-          "site_aliases",
-          "local_watches",
-          "local_project_watches",
-        ]) {
+        const schemaObjects = store.db
+          .prepare("SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index')")
+          .all();
+        const tables = schemaObjects.filter((r) => r.type === "table").map((r) => String(r.name));
+        for (const t of ["site_observations", "site_diffs", "site_aliases"]) {
           assert.ok(tables.includes(t), `Expected v2 table ${t} to exist`);
           const count = store.db.prepare(`SELECT COUNT(*) AS cnt FROM ${t}`).get().cnt;
           assert.equal(Number(count), 0, `Table ${t} must be empty after fresh migration`);
         }
+        assert.deepEqual(
+          schemaObjects.map((r) => String(r.name)).filter((name) => /watch/i.test(name)),
+          [],
+          "No migration may create local watch tables or indexes",
+        );
+
+        // The new column is usable on the migrated table.
+        store.saveRemoteTask({
+          taskId: "task_v3_capped",
+          toolName: "query_site_data",
+          host: "v1.example",
+          questions: ["traffic.visits"],
+          params: {},
+          maxCredits: 25,
+          status: "pending",
+          retryAfterSeconds: 15,
+          result: null,
+          createdAt: "2026-12-12T09:00:00.000Z",
+          updatedAt: "2026-12-12T09:00:00.000Z",
+        });
+        assert.equal(store.getRemoteTask("task_v3_capped")?.maxCredits, 25);
 
         // Verify site_aliases canonical resolution.
         store.upsertSiteAlias("app.acme.example", "acme.example", "subdomain_alias");
@@ -167,29 +269,19 @@ describe("SQLite v2 graph tables, forward migration, and local diff comparisons"
         assert.equal(store.listSiteAliases("acme.example").length, 1);
 
         // Verify local comparison diff recording writes clean site_diffs only on change.
-        await store.writeFinding("acme.example", {
-          layer: "private",
-          findingId: "d-pricing-plans",
-          question: "pricing.plans",
-          param: null,
-          level: "quick",
-          status: "supported",
-          state: "valid",
-          claimType: "verified",
-          value: [
-            { plan: "Free", price: 0, currency: "USD", period: "month" },
-            { plan: "Pro", price: 29, currency: "USD", period: "month" },
-          ],
-          statement: "Free $0/mo and Pro $29/mo.",
-          subItems: null,
-          extra: null,
-          evidenceNos: ["e1"],
-          source: "local",
-          planId: null,
-          assignmentId: null,
-          asOf: "2026-11-15",
-          registryVersion: "1.4.0",
-        });
+        await store.writeFinding(
+          "acme.example",
+          privateFinding(
+            "pricing.plans",
+            "d-pricing-plans",
+            [
+              { plan: "Free", price: 0, currency: "USD", period: "month" },
+              { plan: "Pro", price: 29, currency: "USD", period: "month" },
+            ],
+            "Free $0/mo and Pro $29/mo.",
+            "2026-11-15",
+          ),
+        );
 
         // First comparison establishes baseline observation only (0 diffs).
         const firstDiffs = store.recordLocalComparisonDiffs("acme.example", {
@@ -199,26 +291,16 @@ describe("SQLite v2 graph tables, forward migration, and local diff comparisons"
         assert.equal(store.listSiteObservations("acme.example").length, 1);
 
         // Re-run with updated pricing -> records structured pricing_changed diff.
-        await store.writeFinding("acme.example", {
-          layer: "private",
-          findingId: "d-pricing-plans",
-          question: "pricing.plans",
-          param: null,
-          level: "quick",
-          status: "supported",
-          state: "valid",
-          claimType: "verified",
-          value: [{ plan: "Pro", price: 49, currency: "USD", period: "month" }],
-          statement: "Pro increased to $49/mo and Free tier removed.",
-          subItems: null,
-          extra: null,
-          evidenceNos: ["e2"],
-          source: "local",
-          planId: null,
-          assignmentId: null,
-          asOf: "2026-12-11",
-          registryVersion: "1.4.0",
-        });
+        await store.writeFinding(
+          "acme.example",
+          privateFinding(
+            "pricing.plans",
+            "d-pricing-plans",
+            [{ plan: "Pro", price: 49, currency: "USD", period: "month" }],
+            "Pro increased to $49/mo and Free tier removed.",
+            "2026-12-11",
+          ),
+        );
         const secondDiffs = store.recordLocalComparisonDiffs("acme.example", {
           now: new Date("2026-12-11T12:00:00.000Z"),
         });
@@ -240,345 +322,177 @@ describe("SQLite v2 graph tables, forward migration, and local diff comparisons"
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("migrates a v2 database to v3 keeping remote tasks and recorded diffs", () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-v2-"));
+    const dbPath = join(tmpDir, "quietwinners.db");
+    try {
+      const v2Db = new DatabaseSync(dbPath);
+      assert.equal(
+        runSqliteMigrations(
+          v2Db,
+          SQLITE_MIGRATIONS.filter((m) => m.version <= 2),
+        ),
+        2,
+      );
+      v2Db
+        .prepare(
+          `INSERT INTO remote_tasks VALUES (
+            'task_v2_keep', 'query_site_data', 'v2.example', '["search.overview"]', '{}',
+            'done', NULL, '{"status":"done"}', '2026-12-11T09:00:00.000Z', '2026-12-11T09:05:00.000Z'
+          )`,
+        )
+        .run();
+      v2Db
+        .prepare(
+          `INSERT INTO site_diffs (id, host, diff_type, question, data_month, summary, created_at)
+           VALUES ('ldiff_v2_keep', 'v2.example', 'pricing_changed', 'pricing.plans', '2026-12',
+                   'Pro went from $29 to $49.', '2026-12-11T09:00:00.000Z')`,
+        )
+        .run();
+      v2Db.close();
+
+      const store = new SqliteSiteResearchStore({ dbPath });
+      try {
+        assert.equal(store.getSchemaVersion(), 3);
+        const kept = store.getRemoteTask("task_v2_keep");
+        assert.equal(kept?.status, "done");
+        assert.deepEqual(kept?.result, { status: "done" });
+        assert.equal(kept?.maxCredits, null);
+        assert.deepEqual(
+          store.listSiteDiffs({ host: "v2.example" }).map((d) => [d.id, d.summary]),
+          [["ldiff_v2_keep", "Pro went from $29 to $49."]],
+        );
+      } finally {
+        store.close();
+      }
+    } finally {
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });
 
-describe("Offline vs connected cloud watch boundaries for 1.4.0 tools", () => {
-  it("supports full offline watchlist, on_last_unlink, mute/archive/feedback, and local diffs without billing", async () => {
-    const rt = createLocalRuntime({
-      dbPath: ":memory:",
-      token: null,
-      now: () => new Date("2026-12-11T10:00:00.000Z"),
-    });
+describe("Self-hosted MCP boundary: watch tools are part of the cloud version", () => {
+  it("serve --mcp lists only the self-hosted tools with local instructions and answers watch tool calls as unknown tools", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-serve-mcp-"));
+    // A clean environment keeps any keys from the developer's shell out of the child process.
+    const child = spawn(
+      process.execPath,
+      [CLI_PATH, "serve", "--mcp", "--port", "0", "--db", join(tmpDir, "quietwinners.db")],
+      {
+        env: {
+          PATH: process.env.PATH ?? "",
+          ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+          QUIETWINNERS_HOME: tmpDir,
+          QUIETWINNERS_NO_UPDATE_CHECK: "1",
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
     try {
-      const p1 = await callChecked(rt.dispatch, "save_my_project", {
-        name: "Analytics App",
-        my_domain: "myanalytics.example",
-      });
-      const p2 = await callChecked(rt.dispatch, "save_my_project", {
-        name: "Forms App",
-      });
+      const { mcpUrl, token } = await waitForServeMcp(child);
+      const rpc = async (id, method, params) => {
+        const res = await fetch(mcpUrl, {
+          method: "POST",
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) }),
+        });
+        assert.equal(res.status, 200, `${method} must answer 200`);
+        return res.json();
+      };
 
-      // Upsert local watch linked to p1.
-      const w1 = await callChecked(rt.dispatch, "update_watchlist", {
-        action: "upsert",
-        site: "https://rival.example/pricing",
-        link_project_ids: [p1.project_id],
-        items: [{ item_kind: "page_check", question: "pricing", frequency: "weekly" }],
+      const init = await rpc(1, "initialize", {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "self-host-test", version: "0.0.0" },
       });
-      assert.equal(w1.storage, "local");
-      assert.equal(w1.site, "rival.example");
-      assert.equal(w1.estimated_monthly_credits, 0);
-      assert.deepEqual(w1.project_ids, [p1.project_id]);
-      assert.equal(w1.account_pinned, false);
+      assert.equal(init.result.instructions, MCP_CONTRACT.localInstructions);
 
-      // Incrementally link p2 without removing p1.
-      const w2 = await callChecked(rt.dispatch, "update_watchlist", {
-        action: "upsert",
-        site: "rival.example",
-        link_project_ids: [p2.project_id],
-      });
-      assert.deepEqual([...w2.project_ids].sort(), [p1.project_id, p2.project_id].sort());
+      const listed = (await rpc(2, "tools/list")).result.tools.map((t) => t.name);
+      assert.equal(listed.length, 15);
+      assert.deepEqual([...listed].sort(), [...SELF_HOSTED_TOOL_NAMES].sort());
+      for (const name of CLOUD_ONLY_TOOL_NAMES) {
+        assert.equal(listed.includes(name), false, `serve --mcp must not list cloud-only tool ${name}`);
+      }
+      for (const name of WATCH_TOOL_NAMES) {
+        assert.ok(CLOUD_ONLY_TOOL_NAMES.has(name), `${name} must be a cloud-only tool`);
+      }
 
-      // Unlink p1 while p2 remains linked (no on_last_unlink needed).
-      const w3 = await callChecked(rt.dispatch, "update_watchlist", {
-        action: "upsert",
-        site: "rival.example",
-        unlink_project_ids: [p1.project_id],
-      });
-      assert.deepEqual(w3.project_ids, [p2.project_id]);
-      assert.equal(w3.watch_status, "active");
-
-      // Unlinking the last linked project without on_last_unlink returns WATCH_LAST_UNLINK_ACTION_REQUIRED.
-      const lastErr = await callExpectError(
-        rt.dispatch,
-        "update_watchlist",
-        {
-          action: "upsert",
-          site: "rival.example",
-          unlink_project_ids: [p2.project_id],
-        },
-        "WATCH_LAST_UNLINK_ACTION_REQUIRED",
-      );
-      assert.equal(lastErr.data.site, "rival.example");
-
-      // Explicit on_last_unlink: "keep_account_level" converts to account_pinned.
-      const wPinned = await callChecked(rt.dispatch, "update_watchlist", {
-        action: "upsert",
-        site: "rival.example",
-        unlink_project_ids: [p2.project_id],
-        on_last_unlink: "keep_account_level",
-      });
-      assert.equal(wPinned.account_pinned, true);
-      assert.deepEqual(wPinned.project_ids, []);
-      assert.equal(wPinned.watch_status, "active");
-
-      // Re-link p1 for update filtering and verify get_watchlist + zero-credit preview_cost.
-      await callChecked(rt.dispatch, "update_watchlist", {
-        action: "upsert",
-        site: "rival.example",
-        link_project_ids: [p1.project_id],
-      });
-      const listOut = await callChecked(rt.dispatch, "get_watchlist", {
-        preview_cost: {
-          target_type: "site",
-          site: "rival.example",
-          items: [{ item_kind: "page_check", question: "pricing", frequency: "weekly" }],
-        },
-      });
-      assert.equal(listOut.storage, "local");
-      assert.equal(listOut.watches.length, 1);
-      assert.equal(listOut.preview_cost.estimated_monthly_credits, 0);
-      assert.equal(listOut.preview_cost.items[0].already_shared, true);
-      assert.equal(listOut.preview_cost.items[0].runs_per_month, 4);
-
-      // Record local diffs and verify get_watch_updates + archive + mute + feedback.
-      const d1 = rt.siteResearch.recordSiteDiff({
-        host: "rival.example",
-        diffType: "pricing_changed",
-        question: "pricing.plans",
-        dataMonth: "2026-12",
-        summary: "Pro tier changed from $29 to $49.",
-        createdAt: "2026-12-11T10:00:00.000Z",
-      });
-      const d2 = rt.siteResearch.recordSiteDiff({
-        host: "rival.example",
-        diffType: "traffic_surge",
-        question: "traffic.visits",
-        dataMonth: "2026-12",
-        summary: "Traffic jumped from 50k to 120k.",
-        createdAt: "2026-12-11T10:05:00.000Z",
-      });
-
-      const updates1 = await callChecked(rt.dispatch, "get_watch_updates", { limit: 1 });
-      assert.equal(updates1.storage, "local");
-      assert.equal(updates1.items.length, 1);
-      assert.equal(updates1.items[0].id, d2.id);
-      assert.ok(updates1.next_cursor);
-      assert.ok(updates1.next.some((n) => n.hint === "CONNECT_ACCOUNT"));
-
-      const updatesPage2 = await callChecked(rt.dispatch, "get_watch_updates", {
-        limit: 5,
-        cursor: updates1.next_cursor,
-      });
-      assert.equal(updatesPage2.items.length, 1);
-      assert.equal(updatesPage2.items[0].id, d1.id);
-      assert.equal(updatesPage2.next_cursor, null);
-
-      // Archive d2 locally.
-      const archOut = await callChecked(rt.dispatch, "record_watch_feedback", {
-        action: "archive",
-        diff_source: "site_diffs",
-        diff_id: d2.id,
-        archived: true,
-      });
-      assert.equal(archOut.storage, "local");
-      assert.equal(archOut.recorded, true);
-
-      const afterArchive = await callChecked(rt.dispatch, "get_watch_updates", {});
-      assert.deepEqual(
-        afterArchive.items.map((i) => i.id),
-        [d1.id],
-      );
-
-      // Account-level mute hides pricing_changed across views.
-      const muteOut = await callChecked(rt.dispatch, "record_watch_feedback", {
-        action: "mute",
-        scope: "account",
-        scope_json: { host: "rival.example", diff_type: "pricing_changed" },
-      });
-      assert.ok(muteOut.rule_id);
-      const afterMute = await callChecked(rt.dispatch, "get_watch_updates", {});
-      assert.equal(afterMute.items.length, 0);
-
-      // Unmute restores visibility.
-      await callChecked(rt.dispatch, "record_watch_feedback", {
-        action: "unmute",
-        rule_id: muteOut.rule_id,
-      });
-      const afterUnmute = await callChecked(rt.dispatch, "get_watch_updates", {});
-      assert.equal(afterUnmute.items.length, 1);
-
-      // Feedback validation: wrong_fact rejects project_id; useful requires project_id.
-      await callExpectError(
-        rt.dispatch,
-        "record_watch_feedback",
-        {
-          action: "feedback",
-          verdict: "wrong_fact",
-          project_id: p1.project_id,
-          target_type: "site_diff",
-          target_id: d1.id,
-        },
-        "INVALID_ARGUMENTS",
-      );
-      const fb = await callChecked(rt.dispatch, "record_watch_feedback", {
-        action: "feedback",
-        verdict: "useful",
-        project_id: p1.project_id,
-        target_type: "site_diff",
-        target_id: d1.id,
-        note: "Confirmed pricing hike.",
-      });
-      assert.ok(fb.feedback_id);
+      let id = 3;
+      for (const name of WATCH_TOOL_NAMES) {
+        const args = name === "update_watchlist" ? { action: "upsert", site: "rival.example" } : {};
+        const reply = await rpc(id, "tools/call", { name, arguments: args });
+        id += 1;
+        assert.equal(reply.result, undefined, `${name} must not run on a self-hosted server`);
+        assert.equal(reply.error?.code, -32602);
+        assert.equal(reply.error?.message, `Unknown tool: ${name}`);
+      }
     } finally {
-      rt.close();
+      await stopChild(child);
+      rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 
-  it("enforces strict ID prefix routing and WATCH_LOCAL_PROJECT_NOT_ALLOWED in connected mode", async () => {
-    const hostedCalls = [];
-    const cloudProjectUuid = "01950000-0000-7000-8000-000000000042";
-
+  it("refuses watch tools at the runtime with WATCHES_NOT_AVAILABLE and keeps no hosted-account or local watchlist surface", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-no-watch-"));
+    const dataFetch = recordingDataFetch();
+    const ambientEnv = {
+      QUIETWINNERS_TOKEN: "fake-ambient-token-0001",
+      QUIETWINNERS_API_URL: "https://mcp.quietwinners.com/mcp",
+    };
     const rt = createLocalRuntime({
-      dbPath: ":memory:",
-      token: "tok-connected-watch",
-      apiUrl: "https://mcp.quietwinners.test/mcp",
-      remoteFetchImpl: async (_url, init) => {
-        const req = JSON.parse(String(init?.body ?? "{}"));
-        hostedCalls.push({ name: req.params.name, args: req.params.arguments });
-        if (req.params.name === "get_watch_updates") {
-          return mcpOkResponse(req.id, {
-            storage: "hosted",
-            items: [
-              {
-                id: "01950000-0000-7000-8000-000000000099",
-                diff_source: "site_diffs",
-                diff_type: "traffic_surge",
-                host: "cloudsite.example",
-                project_ids: [cloudProjectUuid],
-                account_level: false,
-                data_month: "2026-12",
-                summary: "Hosted cloud diff",
-                created_at: "2026-12-11T12:00:00.000Z",
-              },
-            ],
-            next_cursor: null,
-          });
-        }
-        if (req.params.name === "get_watchlist") {
-          return mcpOkResponse(req.id, {
-            storage: "hosted",
-            limits: { max_sites: 10, active_sites: 1, cooldown_sites: 0, cooldown_days: 7 },
-            watches: [],
-            watch_items: [],
-            mute_rules: [],
-            monthly_usage: { estimated_monthly_credits: 4, spent_this_month_credits: 2 },
-            preview_cost: null,
-          });
-        }
-        return mcpOkResponse(req.id, {
-          storage: "hosted",
-          action: "feedback",
-          recorded: true,
-          rule_id: null,
-          feedback_id: "fb_cloud_1",
-        });
-      },
+      dbPath: join(tmpDir, "quietwinners.db"),
+      providersConfigPath: join(tmpDir, "providers.json"),
+      playbooksDir: join(tmpDir, "playbooks"),
+      env: ambientEnv,
+      byokFetchImpl: dataFetch.fetchImpl,
     });
-
     try {
-      const localProj = await callChecked(rt.dispatch, "save_my_project", {
-        name: "Local Only Project",
-      });
-      rt.siteResearch.upsertLocalWatch({
-        action: "upsert",
-        site: "localsite.example",
-        linkProjectIds: [localProj.project_id],
-      });
-      const localDiff = rt.siteResearch.recordSiteDiff({
-        host: "localsite.example",
-        diffType: "pricing_changed",
-        question: "pricing.plans",
-        dataMonth: "2026-12",
-        summary: "Local teardown comparison diff",
-        createdAt: "2026-12-11T11:00:00.000Z",
-      });
+      for (const name of WATCH_TOOL_NAMES) {
+        await assert.rejects(
+          () => rt.dispatch(name, {}),
+          (err) => {
+            assert.equal(err.code, "WATCHES_NOT_AVAILABLE");
+            assert.match(err.message, new RegExp(`^${name} is part of the Quiet Winners cloud version`));
+            return true;
+          },
+        );
+      }
 
-      // 1. Connected get_watch_updates with local proj_ stays 100% local (0 cloud calls!).
-      const localOnlyUpdates = await callChecked(rt.dispatch, "get_watch_updates", {
-        project_id: localProj.project_id,
-      });
-      assert.equal(localOnlyUpdates.storage, "local");
-      assert.equal(localOnlyUpdates.items.length, 1);
-      assert.equal(localOnlyUpdates.items[0].id, localDiff.id);
-      assert.equal(hostedCalls.length, 0, "Local proj_ must never be sent to cloud");
+      // No hosted-account connection: no token or endpoint in the config and no cloud client.
+      assert.deepEqual(Object.keys(rt.config).sort(), LOCAL_CONFIG_KEYS);
+      assert.deepEqual(Object.keys(loadLocalConfig({}, ambientEnv)).sort(), LOCAL_CONFIG_KEYS);
+      assert.equal(rt.remote, undefined);
+      assert.equal(rt.updateCloudCredentials, undefined);
+      for (const removed of [
+        "writeStoredConfig",
+        "RemoteMcpClient",
+        "applyCloudSettingsUpdate",
+        "buildWatchlistPayload",
+      ]) {
+        assert.equal(localPackage[removed], undefined, `${removed} must no longer be exported`);
+      }
+      for (const removed of [
+        "upsertLocalWatch",
+        "listLocalWatches",
+        "getLocalWatchByHost",
+        "getLocalWatchById",
+        "getLinkedProjectIdsForHost",
+      ]) {
+        assert.equal(rt.siteResearch[removed], undefined, `${removed} must no longer exist`);
+      }
 
-      // 2. Connected get_watch_updates with cloud UUID routes to cloud only.
-      const cloudOnlyUpdates = await callChecked(rt.dispatch, "get_watch_updates", {
-        project_id: cloudProjectUuid,
+      // A paid question without a data key is refused and nothing is sent anywhere.
+      const out = await rt.dispatch("query_site_data", {
+        host: "rival.example",
+        questions: ["team_data.headcount"],
       });
-      assert.equal(cloudOnlyUpdates.storage, "hosted");
-      assert.equal(cloudOnlyUpdates.items.length, 1);
-      assert.equal(cloudOnlyUpdates.items[0].host, "cloudsite.example");
-      assert.equal(hostedCalls.length, 1);
-
-      // 3. Connected get_watch_updates without project_id merges hosted + local site_diffs.
-      const merged = await callChecked(rt.dispatch, "get_watch_updates", {});
-      assert.equal(merged.storage, "hosted");
-      assert.equal(merged.items.length, 2);
-      assert.deepEqual(
-        merged.items.map((i) => i.host),
-        ["cloudsite.example", "localsite.example"],
-      );
-      assert.equal(hostedCalls.length, 2);
-
-      // 4. Connected update_watchlist rejects proj_ in link_project_ids, unlink_project_ids, and raw project_id.
-      const callsBefore = hostedCalls.length;
-      await callExpectError(
-        rt.dispatch,
-        "update_watchlist",
-        { action: "upsert", site: "example.com", link_project_ids: [localProj.project_id] },
-        "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
-      );
-      await callExpectError(
-        rt.dispatch,
-        "update_watchlist",
-        { action: "upsert", site: "example.com", unlink_project_ids: [localProj.project_id] },
-        "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
-      );
-      const rawProjErr = await rt.dispatch("update_watchlist", {
-        action: "upsert",
-        site: "example.com",
-        project_id: localProj.project_id,
-      });
-      assert.equal(rawProjErr.type, "error");
-      assert.equal(rawProjErr.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
-
-      // 5. Connected record_watch_feedback & get_watchlist reject local proj_ with WATCH_LOCAL_PROJECT_NOT_ALLOWED.
-      await callExpectError(
-        rt.dispatch,
-        "record_watch_feedback",
-        {
-          action: "mute",
-          scope: "project",
-          project_id: localProj.project_id,
-          scope_json: { host: "example.com" },
-        },
-        "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
-      );
-      await callExpectError(
-        rt.dispatch,
-        "get_watchlist",
-        { project_id: localProj.project_id },
-        "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
-      );
-      assert.equal(hostedCalls.length, callsBefore, "Rejected proj_ calls must never touch cloud");
-
-      // 6. Valid cloud UUID calls forward cleanly.
-      const cloudWl = await callChecked(rt.dispatch, "get_watchlist", {
-        project_id: cloudProjectUuid,
-      });
-      assert.equal(cloudWl.storage, "hosted");
-      const cloudFb = await callChecked(rt.dispatch, "record_watch_feedback", {
-        action: "feedback",
-        verdict: "useful",
-        project_id: cloudProjectUuid,
-        target_type: "site_diff",
-        target_id: "01950000-0000-7000-8000-000000000099",
-      });
-      assert.equal(cloudFb.storage, "hosted");
+      assert.equal(out.type, "error");
+      assert.equal(out.code, "SERVICE_UNAVAILABLE");
+      assert.equal(dataFetch.calls.length, 0);
     } finally {
       rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });
@@ -587,7 +501,6 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
   it("enforces strict /health payload, POST+Origin on all mutations, secret redaction, and SPA serving in loopback mode", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-web-api-"));
     const dbPath = join(tmpDir, "quietwinners.db");
-    const configPath = join(tmpDir, "config.json");
     const providersPath = join(tmpDir, "providers.json");
     const playbooksDir = join(tmpDir, "playbooks");
     mkdirSync(playbooksDir, { recursive: true });
@@ -599,10 +512,8 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
 
     const rt = createLocalRuntime({
       dbPath,
-      configPath,
       providersConfigPath: providersPath,
       playbooksDir,
-      token: null,
       env: {},
     });
     const srv = await startLocalHttpServer(rt, {
@@ -619,7 +530,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       assert.deepEqual(await healthRes.json(), { ok: true });
 
       // 2. SPA routes return 200 HTML referencing built /assets/ bundle.
-      for (const path of ["/", "/matrix", "/brief", "/library", "/playbooks", "/watchlist", "/settings"]) {
+      for (const path of ["/", "/matrix", "/brief", "/sites", "/library", "/playbooks", "/settings"]) {
         const res = await fetch(`${srv.url}${path}`);
         assert.equal(res.status, 200, `Expected 200 on ${path}`);
         const html = await res.text();
@@ -630,18 +541,32 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
           const assetRes = await fetch(`${srv.url}${jsMatch[1]}`);
           assert.equal(assetRes.status, 200);
           assert.match(assetRes.headers.get("content-type") ?? "", /javascript/);
+          // The shipped dashboard only calls API routes that still exist.
+          const bundle = await assetRes.text();
+          for (const removedRoute of ["/api/watchlist", "/api/watch-feedback", "/api/settings/cloud"]) {
+            assert.equal(bundle.includes(removedRoute), false, `Bundle must not call ${removedRoute}`);
+          }
+          assert.ok(bundle.includes("/api/site-diffs/archive"));
         }
       }
 
+      // The watchlist page is gone: /watchlist falls through like any unknown path.
+      const unknownPage = await fetch(`${srv.url}/no-such-page`);
+      const watchlistPage = await fetch(`${srv.url}/watchlist`);
+      assert.equal(unknownPage.status, 404);
+      assert.equal(watchlistPage.status, unknownPage.status);
+      assert.equal(await watchlistPage.text(), await unknownPage.text());
+
       // 3. State-mutating and config-writing endpoints reject GET/PUT with 405 and missing/bad Origin with 403.
       for (const mutPath of [
-        "/api/settings/cloud",
         "/api/settings/providers",
-        "/api/watch-feedback",
+        "/api/site-diffs/archive",
         "/api/preferences",
         "/api/sites/example.com/query",
         "/api/sites/example.com/compare",
         "/api/projects/proj_1/update",
+        "/api/projects/proj_1/dispositions",
+        "/api/projects/proj_1/logs",
       ]) {
         const getRes = await fetch(`${srv.url}${mutPath}`, { method: "GET" });
         assert.equal(getRes.status, 405, `GET ${mutPath} must return 405`);
@@ -666,8 +591,15 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         });
         assert.equal(badOrigin.status, 403, `POST ${mutPath} with bad Origin must return 403`);
       }
+      // Creating a project (the GET side lists them) needs a same-origin Origin too.
+      const noOriginProject = await fetch(`${srv.url}/api/projects`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "No Origin Project" }),
+      });
+      assert.equal(noOriginProject.status, 403);
 
-      // 4. Create project, list local playbooks, and update cloud + BYOK secrets without echoing plaintext.
+      // 4. Create project, list local playbooks, and update provider keys without echoing plaintext.
       const createProj = await fetch(`${srv.url}/api/projects`, {
         method: "POST",
         headers: { origin: srv.url, "content-type": "application/json" },
@@ -676,6 +608,14 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       assert.equal(createProj.status, 200);
       const createdJson = await createProj.json();
       assert.ok(createdJson.project_id.startsWith("proj_"));
+
+      // The bootstrap payload carries no hosted-account connection and no watchlist count.
+      const boot = await (await fetch(`${srv.url}/api/bootstrap`)).json();
+      assert.equal(boot.schemaVersion, LATEST_SCHEMA_VERSION);
+      assert.equal("connection" in boot, false);
+      assert.equal("watchesCount" in boot, false);
+      assert.equal(boot.diffsCount, 0);
+      assert.ok(boot.projects.some((p) => p.project_id === createdJson.project_id));
 
       const pbList = await (await fetch(`${srv.url}/api/playbooks`)).json();
       assert.equal(pbList.items.length, 1);
@@ -757,43 +697,46 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       });
       assert.equal(postExportRes.status, 405);
 
-      const secretCloudToken = "qwpat_super_secret_cloud_token_987654321";
-      const saveCloudRes = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "save",
-          token: secretCloudToken,
-          apiUrl: "https://mcp.quietwinners.com/mcp",
-        }),
-      });
-      assert.equal(saveCloudRes.status, 200);
-      const saveCloudText = await saveCloudRes.text();
-      assert.equal(saveCloudText.includes(secretCloudToken), false, "Cloud token must never be echoed");
-      assert.equal(JSON.parse(saveCloudText).cloud.connected, true);
-
-      const secretByokKey = "similarweb_live_secret_key_xyz123456";
-      const saveByokRes = await fetch(`${srv.url}/api/settings/providers`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({
-          providerId: "similarweb",
-          enabled: true,
-          apiKey: secretByokKey,
-        }),
+      const secretByokKey = "similarweb_fake_secret_key_xyz123456";
+      const saveByokRes = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "similarweb",
+        enabled: true,
+        apiKey: secretByokKey,
       });
       assert.equal(saveByokRes.status, 200);
       const saveByokText = await saveByokRes.text();
       assert.equal(saveByokText.includes(secretByokKey), false, "BYOK API key must never be echoed");
+
+      const secretDataKey = "data_key_fake_secret_key_abc987654";
+      const saveDataKeyRes = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "quietwinners",
+        enabled: true,
+        apiKey: secretDataKey,
+      });
+      assert.equal(saveDataKeyRes.status, 200);
+      const saveDataKeyText = await saveDataKeyRes.text();
+      assert.equal(saveDataKeyText.includes(secretDataKey), false, "Quiet Winners data key must never be echoed");
+
       const settingsReadText = await (await fetch(`${srv.url}/api/settings`)).text();
-      assert.equal(settingsReadText.includes(secretCloudToken), false);
       assert.equal(settingsReadText.includes(secretByokKey), false);
+      assert.equal(settingsReadText.includes(secretDataKey), false);
       const parsedSettings = JSON.parse(settingsReadText);
+      assert.deepEqual(Object.keys(parsedSettings).sort(), ["byokDetails", "providers", "storage"]);
+      assert.equal("cloud" in parsedSettings.providers, false);
       assert.equal(parsedSettings.byokDetails.find((b) => b.id === "similarweb")?.configured, true);
+      const dataDetail = parsedSettings.byokDetails.find((b) => b.id === "quietwinners");
+      assert.equal(dataDetail?.displayName, "Quiet Winners data");
+      assert.equal(dataDetail?.envVar, "QUIETWINNERS_API_KEY");
+      assert.equal(dataDetail?.keyUrl, "https://quietwinners.com/settings/api-access");
+      assert.equal(dataDetail?.configured, true);
+      assert.equal(dataDetail?.source, "config");
+      assert.equal(parsedSettings.providers.byok.quietwinners?.configured, true);
+      assert.equal(parsedSettings.storage.schemaVersion, LATEST_SCHEMA_VERSION);
       if (process.platform !== "win32") {
         assert.equal(statSync(providersPath).mode & 0o777, 0o600);
-        assert.equal(statSync(configPath).mode & 0o777, 0o600);
       }
+      // Nothing writes a hosted-account config file any more.
+      assert.equal(existsSync(join(tmpDir, "config.json")), false);
     } finally {
       await srv.close();
       rt.close();
@@ -802,7 +745,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
   });
 
   it("enforces non-loopback startup requirements, Host/Origin validation, Secure cookies, login rate limits, and Bearer /mcp", async () => {
-    const rt = createLocalRuntime({ dbPath: ":memory:", token: null, env: {} });
+    const rt = createLocalRuntime({ dbPath: ":memory:", env: {} });
     const strongToken = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0";
 
     try {
@@ -1035,32 +978,42 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
 
         // /mcp requires constant-time Authorization: Bearer <QUIETWINNERS_AUTH_TOKEN>.
         // Test /mcp valid Bearer before exhausting the shared auth failure bucket for this IP.
+        const mcpRequest = (headers) => ({
+          hostname: "127.0.0.1",
+          port: srv.port,
+          path: "/mcp",
+          method: "POST",
+          headers: { Host: "qw.example.com", "Content-Type": "application/json", ...headers },
+        });
         const authedMcp = await rawHttpRequest(
-          {
-            hostname: "127.0.0.1",
-            port: srv.port,
-            path: "/mcp",
-            method: "POST",
-            headers: {
-              Host: "qw.example.com",
-              Authorization: `Bearer ${strongToken}`,
-              "Content-Type": "application/json",
-            },
-          },
+          mcpRequest({ Authorization: `Bearer ${strongToken}` }),
           { jsonrpc: "2.0", id: 1, method: "ping" },
         );
         assert.equal(authedMcp.status, 200);
 
-        const unauthMcp = await rawHttpRequest(
-          {
-            hostname: "127.0.0.1",
-            port: srv.port,
-            path: "/mcp",
-            method: "POST",
-            headers: { Host: "qw.example.com", "Content-Type": "application/json" },
-          },
-          { jsonrpc: "2.0", id: 1, method: "ping" },
+        // The container's /mcp lists only the self-hosted tools and treats watch tools as unknown.
+        const remoteToolsList = await rawHttpRequest(
+          mcpRequest({ Authorization: `Bearer ${strongToken}` }),
+          { jsonrpc: "2.0", id: 2, method: "tools/list" },
         );
+        assert.equal(remoteToolsList.status, 200);
+        assert.deepEqual(
+          JSON.parse(remoteToolsList.text).result.tools.map((t) => t.name).sort(),
+          [...SELF_HOSTED_TOOL_NAMES].sort(),
+        );
+        const remoteWatchCall = await rawHttpRequest(
+          mcpRequest({ Authorization: `Bearer ${strongToken}` }),
+          {
+            jsonrpc: "2.0",
+            id: 3,
+            method: "tools/call",
+            params: { name: "update_watchlist", arguments: { action: "upsert", site: "rival.example" } },
+          },
+        );
+        assert.equal(remoteWatchCall.status, 200);
+        assert.equal(JSON.parse(remoteWatchCall.text).error?.message, "Unknown tool: update_watchlist");
+
+        const unauthMcp = await rawHttpRequest(mcpRequest({}), { jsonrpc: "2.0", id: 1, method: "ping" });
         assert.equal(unauthMcp.status, 401);
 
         // Unified auth failure rate limit (limit=3; 1 failure from unauthApi + 1 from unauthMcp -> 1 more failure allowed, next returns 429 across login, /api, and /mcp).
@@ -1111,17 +1064,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
         assert.equal(rateLimitedApi.status, 429);
 
         const rateLimitedMcp = await rawHttpRequest(
-          {
-            hostname: "127.0.0.1",
-            port: srv.port,
-            path: "/mcp",
-            method: "POST",
-            headers: {
-              Host: "qw.example.com",
-              Authorization: "Bearer wrong-bearer-guess",
-              "Content-Type": "application/json",
-            },
-          },
+          mcpRequest({ Authorization: "Bearer wrong-bearer-guess" }),
           { jsonrpc: "2.0", id: 2, method: "ping" },
         );
         assert.equal(rateLimitedMcp.status, 429);
@@ -1171,10 +1114,8 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
     mkdirSync(playbooksDir, { recursive: true });
     const rt = createLocalRuntime({
       dbPath: join(tmpDir, "quietwinners.db"),
-      configPath: join(tmpDir, "config.json"),
       providersConfigPath: join(tmpDir, "providers.json"),
       playbooksDir,
-      token: null,
       env: {},
     });
     const strongToken = "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0";
@@ -1320,6 +1261,210 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("archives and restores a recorded comparison diff with POST /api/site-diffs/archive under the same Origin and auth checks as other mutations", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-diff-archive-"));
+    const rt = createLocalRuntime({
+      dbPath: join(tmpDir, "quietwinners.db"),
+      providersConfigPath: join(tmpDir, "providers.json"),
+      playbooksDir: join(tmpDir, "playbooks"),
+      env: {},
+    });
+    const host = "archive-rival.example";
+    const strongToken = "m3n8b1v6c4x9z2l7k5j0h3g8f1d6s4a9q2w7e5r0t3y8";
+
+    try {
+      const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: {} });
+      let diffId;
+      try {
+        const siteDiffStates = async () =>
+          (await (await fetch(`${srv.url}/api/sites/${host}`)).json()).diffs.map((d) => [d.id, d.archived]);
+        const openDiffsCount = async () =>
+          (await (await fetch(`${srv.url}/api/bootstrap`)).json()).diffsCount;
+        const archive = (body, origin) => postJson(srv.url, "/api/site-diffs/archive", body, origin);
+
+        // Record one diff with the dashboard's "Compare & Record Diffs" action.
+        await rt.siteResearch.writeFinding(
+          host,
+          privateFinding(
+            "pricing.plans",
+            "f-archive-pricing",
+            [{ plan: "Pro", price: 29, currency: "USD", period: "month" }],
+            "Pro $29/mo.",
+            "2026-11-15",
+          ),
+        );
+        const baseline = await postJson(srv.url, `/api/sites/${host}/compare`, {});
+        assert.equal(baseline.status, 200);
+        assert.equal((await baseline.json()).recordedDiffs, 0);
+        await rt.siteResearch.writeFinding(
+          host,
+          privateFinding(
+            "pricing.plans",
+            "f-archive-pricing",
+            [{ plan: "Pro", price: 49, currency: "USD", period: "month" }],
+            "Pro $49/mo.",
+            "2026-12-11",
+          ),
+        );
+        const compared = await postJson(srv.url, `/api/sites/${host}/compare`, {});
+        assert.equal(compared.status, 200);
+        const comparedJson = await compared.json();
+        assert.equal(comparedJson.recordedDiffs, 1);
+        diffId = comparedJson.diffs[0].id;
+        assert.ok(typeof diffId === "string" && diffId.length > 0);
+
+        const detail = await (await fetch(`${srv.url}/api/sites/${host}`)).json();
+        assert.equal("watch" in detail, false, "Site detail no longer carries a watch entry");
+        assert.deepEqual(detail.diffs.map((d) => [d.id, d.archived]), [[diffId, false]]);
+        assert.equal(await openDiffsCount(), 1);
+
+        // Only POST is accepted.
+        const getRes = await fetch(`${srv.url}/api/site-diffs/archive`);
+        assert.equal(getRes.status, 405);
+        assert.equal(getRes.headers.get("allow"), "POST");
+
+        // A cross-origin POST is refused and changes nothing.
+        const crossOrigin = await archive({ diff_id: diffId }, "https://evil.example");
+        assert.equal(crossOrigin.status, 403);
+        assert.deepEqual(await siteDiffStates(), [[diffId, false]]);
+
+        // Malformed bodies are rejected and change nothing.
+        for (const badBody of [
+          {},
+          { diff_id: "" },
+          { diff_id: 42 },
+          { diff_id: "x".repeat(129) },
+          { diff_id: diffId, archived: "yes" },
+          { diff_id: diffId, archived: null },
+        ]) {
+          const res = await archive(badBody);
+          assert.equal(res.status, 400, `Expected 400 for ${JSON.stringify(badBody).slice(0, 60)}`);
+        }
+        assert.deepEqual(await siteDiffStates(), [[diffId, false]]);
+
+        // An unknown diff is 404.
+        const unknown = await archive({ diff_id: "ldiff_does_not_exist" });
+        assert.equal(unknown.status, 404);
+        assert.deepEqual(await unknown.json(), { error: "Comparison diff not found." });
+
+        // archived defaults to true: the diff stays on the site page, marked archived, and leaves the open count.
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          const archivedRes = await archive({ diff_id: diffId });
+          assert.equal(archivedRes.status, 200, "Archiving is repeatable");
+          assert.deepEqual(await archivedRes.json(), { diff_id: diffId, archived: true });
+        }
+        assert.deepEqual(await siteDiffStates(), [[diffId, true]]);
+        assert.equal(await openDiffsCount(), 0);
+
+        // archived: false restores it.
+        const restoredRes = await archive({ diff_id: diffId, archived: false });
+        assert.equal(restoredRes.status, 200);
+        assert.deepEqual(await restoredRes.json(), { diff_id: diffId, archived: false });
+        assert.deepEqual(await siteDiffStates(), [[diffId, false]]);
+        assert.equal(await openDiffsCount(), 1);
+      } finally {
+        await srv.close();
+      }
+
+      // On a non-loopback server the route needs authentication like every other mutation.
+      const remote = await startLocalHttpServer(rt, {
+        host: "0.0.0.0",
+        port: 0,
+        authToken: strongToken,
+        publicUrl: "https://qw.example.com",
+        env: {},
+      });
+      try {
+        const archiveRequest = (headers) => ({
+          hostname: "127.0.0.1",
+          port: remote.port,
+          path: "/api/site-diffs/archive",
+          method: "POST",
+          headers: {
+            Host: "qw.example.com",
+            Origin: "https://qw.example.com",
+            "Content-Type": "application/json",
+            ...headers,
+          },
+        });
+        const unauth = await rawHttpRequest(archiveRequest({}), { diff_id: diffId });
+        assert.equal(unauth.status, 401);
+        assert.equal(rt.siteResearch.listSiteDiffs({ host, includeArchived: true })[0].archivedAt, null);
+
+        const authed = await rawHttpRequest(
+          archiveRequest({ Authorization: `Bearer ${strongToken}` }),
+          { diff_id: diffId },
+        );
+        assert.equal(authed.status, 200);
+        assert.deepEqual(JSON.parse(authed.text), { diff_id: diffId, archived: true });
+        assert.notEqual(rt.siteResearch.listSiteDiffs({ host, includeArchived: true })[0].archivedAt, null);
+      } finally {
+        await remote.close();
+      }
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("answers GET on the removed watchlist and cloud settings routes with 404 API route not found", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-removed-routes-"));
+    const rt = createLocalRuntime({
+      dbPath: join(tmpDir, "quietwinners.db"),
+      providersConfigPath: join(tmpDir, "providers.json"),
+      playbooksDir: join(tmpDir, "playbooks"),
+      env: {},
+    });
+    const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: {} });
+    try {
+      for (const removed of ["/api/watchlist", "/api/watch-feedback", "/api/settings/cloud"]) {
+        const res = await fetch(`${srv.url}${removed}`);
+        assert.equal(res.status, 404, `GET ${removed} must be 404`);
+        assert.deepEqual(await res.json(), { error: "API route not found." });
+      }
+    } finally {
+      await srv.close();
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it(
+    "answers POST on the removed watchlist and cloud settings routes with 404 API route not found",
+    async () => {
+      const tmpDir = mkdtempSync(join(tmpdir(), "qw-removed-posts-"));
+      const rt = createLocalRuntime({
+        dbPath: join(tmpDir, "quietwinners.db"),
+        providersConfigPath: join(tmpDir, "providers.json"),
+        playbooksDir: join(tmpDir, "playbooks"),
+        env: {},
+      });
+      const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: {} });
+      try {
+        for (const removed of ["/api/settings/cloud", "/api/watchlist", "/api/watch-feedback"]) {
+          const res = await postJson(srv.url, removed, { action: "save" });
+          assert.equal(res.status, 404, `POST ${removed} must be 404, got ${res.status}`);
+          assert.deepEqual(await res.json(), { error: "API route not found." });
+        }
+
+        // A providers.json that still carries the old cloud key is reported as a 400 the user can act on.
+        writeFileSync(
+          join(tmpDir, "providers.json"),
+          JSON.stringify({ version: 1, cloud: { enabled: true }, byok: {} }),
+        );
+        const settings = await fetch(`${srv.url}/api/settings`);
+        assert.equal(settings.status, 400);
+        const settingsBody = await settings.json();
+        assert.match(settingsBody.error, /Invalid providers configuration/);
+        assert.match(settingsBody.error, /Fix or remove the file/);
+      } finally {
+        await srv.close();
+        rt.close();
+        rmSync(tmpDir, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 function sendRawTcpRequest(port, rawRequest) {
@@ -1391,9 +1536,7 @@ describe("Security and correctness regressions", () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-sec-regress-"));
     const rt = createLocalRuntime({
       dbPath: join(tmpDir, "quietwinners.db"),
-      configPath: join(tmpDir, "config.json"),
       providersConfigPath: join(tmpDir, "providers.json"),
-      token: null,
       env: {},
     });
     const strongToken = "x9k2m7p4q1w8e5r3t6y0u2i4o7p9a1s3d5f7g9h2j4k6l8z0";
@@ -1507,6 +1650,19 @@ describe("Security and correctness regressions", () => {
         });
         assert.equal(authedRoot.status, 200);
         assert.ok(authedRoot.text.includes("private-rival.example"));
+        // The server-rendered fallback pages show no connection badge.
+        assert.equal(authedRoot.text.includes('class="qw-viewer-conn'), false);
+
+        const authedSite = await rawHttpRequest({
+          hostname: "127.0.0.1",
+          port: remoteNoSpa.port,
+          path: "/sites/private-rival.example",
+          method: "GET",
+          headers: { Host: "qw.example.com", Authorization: `Bearer ${strongToken}` },
+        });
+        assert.equal(authedSite.status, 200);
+        assert.ok(authedSite.text.includes("private-rival.example"));
+        assert.equal(authedSite.text.includes('class="qw-viewer-conn'), false);
       } finally {
         await remoteNoSpa.close();
       }
@@ -1518,14 +1674,13 @@ describe("Security and correctness regressions", () => {
 
   it("validates /api/* POST args, maps McpToolError and ProvidersConfigError cleanly, and guards decodeURIComponent", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-api-errors-"));
-    const envWithToken = { QUIETWINNERS_TOKEN: "env-secret-token-value" };
     const rt = createLocalRuntime({
       dbPath: join(tmpDir, "quietwinners.db"),
-      configPath: join(tmpDir, "config.json"),
       providersConfigPath: join(tmpDir, "providers.json"),
-      env: envWithToken,
+      playbooksDir: join(tmpDir, "playbooks"),
+      env: {},
     });
-    const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: envWithToken });
+    const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: {} });
 
     try {
       // Removed/unknown project field -> 400 INVALID_ARGUMENTS (not 500).
@@ -1537,14 +1692,6 @@ describe("Security and correctness regressions", () => {
       assert.equal(badStage.status, 400);
       const badStageBody = await badStage.json();
       assert.equal(badStageBody.code, "INVALID_ARGUMENTS");
-
-      const badFeedback = await fetch(`${srv.url}/api/watch-feedback`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ action: "bogus_action" }),
-      });
-      assert.equal(badFeedback.status, 400);
-      assert.equal((await badFeedback.json()).code, "INVALID_ARGUMENTS");
 
       // Valid project + stale base_version -> 409 PROJECT_VERSION_CONFLICT; unknown project -> 404.
       const createdRes = await fetch(`${srv.url}/api/projects`, {
@@ -1590,7 +1737,7 @@ describe("Security and correctness regressions", () => {
         assert.equal(res.status, 400, `Expected 400 for malformed path ${badPath}`);
       }
 
-      // Overlong BYOK key and cloud URL -> ProvidersConfigError mapped to 400 (not 500).
+      // Overlong BYOK key and Quiet Winners data baseUrl -> ProvidersConfigError mapped to 400 (not 500).
       const overlongByok = await fetch(`${srv.url}/api/settings/providers`, {
         method: "POST",
         headers: { origin: srv.url, "content-type": "application/json" },
@@ -1598,15 +1745,16 @@ describe("Security and correctness regressions", () => {
       });
       assert.equal(overlongByok.status, 400);
 
-      const overlongCloud = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "save",
-          apiUrl: `https://mcp.quietwinners.com/${"a".repeat(600)}`,
-        }),
+      const overlongDataUrl = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "quietwinners",
+        enabled: true,
+        apiKey: "data-key-fake-key-overlong",
+        baseUrl: `https://mcp.quietwinners.com/${"a".repeat(600)}`,
       });
-      assert.equal(overlongCloud.status, 400);
+      assert.equal(overlongDataUrl.status, 400);
+      assert.match((await overlongDataUrl.json()).error, /baseUrl/);
+      const afterOverlong = await (await fetch(`${srv.url}/api/settings`)).json();
+      assert.equal(afterOverlong.byokDetails.find((b) => b.id === "quietwinners")?.configured, false);
 
       // Disposition-only and aliased /sites/:host refresh routes return 200; export sets cache-control: no-store.
       const addDisp = await fetch(
@@ -1656,36 +1804,6 @@ describe("Security and correctness regressions", () => {
       const exportRes = await fetch(`${srv.url}/teardowns/${encodeURIComponent(td.id)}/export`);
       assert.equal(exportRes.status, 200);
       assert.equal(exportRes.headers.get("cache-control"), "no-store");
-
-      // Cloud token precedence alignment: saving a config token while env token exists reports accurate source + notice and allows disconnect.
-      const initialSettings = await (await fetch(`${srv.url}/api/settings`)).json();
-      assert.equal(initialSettings.cloud.tokenSource, "env");
-      assert.equal(initialSettings.cloud.storedTokenConfigured, false);
-
-      const savedSettingsRes = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ action: "save", token: "ui-config-token-secret" }),
-      });
-      assert.equal(savedSettingsRes.status, 200);
-      const savedSettingsText = await savedSettingsRes.text();
-      assert.equal(savedSettingsText.includes("ui-config-token-secret"), false);
-      assert.equal(savedSettingsText.includes("env-secret-token-value"), false);
-      const savedSettings = JSON.parse(savedSettingsText);
-      assert.equal(savedSettings.cloud.tokenSource, "config");
-      assert.equal(savedSettings.cloud.storedTokenConfigured, true);
-      assert.match(savedSettings.cloud.envTokenNotice ?? "", /QUIETWINNERS_TOKEN/);
-
-      const disconnectedRes = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ action: "disconnect" }),
-      });
-      assert.equal(disconnectedRes.status, 200);
-      const disconnected = await disconnectedRes.json();
-      assert.equal(disconnected.cloud.tokenSource, "env");
-      assert.equal(disconnected.cloud.storedTokenConfigured, false);
-      assert.equal(disconnected.cloud.envTokenNotice, null);
     } finally {
       await srv.close();
       rt.close();
@@ -1693,364 +1811,233 @@ describe("Security and correctness regressions", () => {
     }
   });
 
-  it("blocks leading-whitespace local proj_ bypasses in connected mode and handles stableSerialize/unknown watchId cleanly", async () => {
-    const hostedCalls = [];
+  it("prefers an environment QUIETWINNERS_API_KEY over a saved data key, never echoes either, and stops sending it once the provider is disabled", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "data-key-key-env-"));
+    const envDataKey = "env_fake_data_key_value_1234";
+    const envWithDataKey = { QUIETWINNERS_API_KEY: envDataKey };
+    const dataFetch = recordingDataFetch();
     const rt = createLocalRuntime({
-      dbPath: ":memory:",
-      token: "cloud-pat-whitespace-test",
-      remoteFetchImpl: async (_url, init) => {
-        const req = JSON.parse(String(init.body));
-        hostedCalls.push(req);
-        return mcpOkResponse(req.id, { ok: true });
-      },
+      dbPath: join(tmpDir, "quietwinners.db"),
+      providersConfigPath: join(tmpDir, "providers.json"),
+      playbooksDir: join(tmpDir, "playbooks"),
+      env: envWithDataKey,
+      byokFetchImpl: dataFetch.fetchImpl,
     });
+    const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: envWithDataKey });
+    const dataDetail = (settings) => settings.byokDetails.find((b) => b.id === "quietwinners");
+    const queryHeadcount = () =>
+      postJson(srv.url, "/api/sites/rival.example/query", { questions: ["team_data.headcount"] });
 
     try {
-      // 1. Leading/trailing whitespace on proj_ IDs must still return WATCH_LOCAL_PROJECT_NOT_ALLOWED with 0 cloud calls.
-      const wsLink = await rt.dispatch("update_watchlist", {
-        action: "upsert",
-        site: "example.com",
-        link_project_ids: [" proj_123"],
-      });
-      assert.equal(wsLink.type, "error");
-      assert.equal(wsLink.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
+      const initialText = await (await fetch(`${srv.url}/api/settings`)).text();
+      assert.equal(initialText.includes(envDataKey), false);
+      assert.equal(dataDetail(JSON.parse(initialText)).configured, true);
+      assert.equal(dataDetail(JSON.parse(initialText)).source, "env");
 
-      const wsUnlink = await rt.dispatch("update_watchlist", {
-        action: "upsert",
-        site: "example.com",
-        unlink_project_ids: ["\tproj_123 "],
+      const savedDataKey = "ui_fake_data_key_value_5678";
+      const savedRes = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "quietwinners",
+        enabled: true,
+        apiKey: savedDataKey,
       });
-      assert.equal(wsUnlink.type, "error");
-      assert.equal(wsUnlink.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
+      assert.equal(savedRes.status, 200);
+      const savedText = await savedRes.text();
+      assert.equal(savedText.includes(savedDataKey), false);
+      assert.equal(savedText.includes(envDataKey), false);
+      assert.equal(dataDetail(JSON.parse(savedText)).source, "env");
 
-      const wsProj = await rt.dispatch("update_watchlist", {
-        action: "upsert",
-        site: "example.com",
-        project_id: " proj_123",
-      });
-      assert.equal(wsProj.type, "error");
-      assert.equal(wsProj.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
+      // The environment key wins on the official endpoint, and the response never repeats it.
+      const queryText = await (await queryHeadcount()).text();
+      assert.equal(queryText.includes(envDataKey), false);
+      assert.equal(queryText.includes(savedDataKey), false);
+      assert.deepEqual(dataFetch.calls, [
+        { url: "https://mcp.quietwinners.com/mcp", authorization: `Bearer ${envDataKey}` },
+      ]);
 
-      const wsFb = await rt.dispatch("record_watch_feedback", {
-        action: "mute",
-        scope: "project",
-        project_id: " proj_123",
-        scope_json: { host: "example.com" },
+      // Disabling the provider turns the environment key off too.
+      const disabledRes = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "quietwinners",
+        enabled: false,
       });
-      assert.equal(wsFb.type, "error");
-      assert.equal(wsFb.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
-
-      const wsList = await rt.dispatch("get_watchlist", { project_id: " proj_123" });
-      assert.equal(wsList.type, "error");
-      assert.equal(wsList.code, "WATCH_LOCAL_PROJECT_NOT_ALLOWED");
-      assert.equal(hostedCalls.length, 0);
-
-      // 2. stableSerialize omits undefined keys so JSON round-tripping produces zero spurious diffs.
-      await rt.siteResearch.writeFinding("stable.example", {
-        layer: "private",
-        findingId: "f-pricing-1",
-        question: "pricing.plans",
-        param: null,
-        level: "quick",
-        status: "supported",
-        state: "valid",
-        claimType: "verified",
-        value: { plan: "Starter", price: 10 },
-        statement: "Starter $10/mo",
-        subItems: null,
-        extra: null,
-        evidenceNos: [],
-        source: "local",
-        planId: null,
-        assignmentId: null,
-        asOf: "2026-12-01",
-        registryVersion: "1.4.0",
-      });
-      assert.equal(rt.siteResearch.recordLocalComparisonDiffs("stable.example").length, 0);
-
-      await rt.siteResearch.writeFinding("stable.example", {
-        layer: "private",
-        findingId: "f-pricing-1",
-        question: "pricing.plans",
-        param: null,
-        level: "quick",
-        status: "supported",
-        state: "valid",
-        claimType: "verified",
-        value: { plan: "Starter", price: 10, unused: undefined },
-        statement: "Starter $10/mo",
-        subItems: null,
-        extra: null,
-        evidenceNos: [],
-        source: "local",
-        planId: null,
-        assignmentId: null,
-        asOf: "2026-12-02",
-        registryVersion: "1.4.0",
-      });
-      assert.equal(rt.siteResearch.recordLocalComparisonDiffs("stable.example").length, 0);
-
-      // 3. upsertLocalWatch with an unknown watchId for an already-watched site falls back cleanly instead of throwing UNIQUE constraint.
-      const firstWatch = rt.siteResearch.upsertLocalWatch({
-        action: "upsert",
-        site: "stable.example",
-        accountPinned: true,
-      });
-      assert.equal(firstWatch.ok, true);
-      const updatedWatch = rt.siteResearch.upsertLocalWatch({
-        action: "upsert",
-        site: "stable.example",
-        watchId: "watch_unknown_id_999",
-        accountPinned: true,
-        items: [{ itemKind: "page_check", question: "pricing", frequency: "weekly" }],
-      });
-      assert.equal(updatedWatch.ok, true);
-      assert.equal(updatedWatch.watch.watchId, firstWatch.watch.watchId);
-      assert.equal(updatedWatch.watch.items.length, 1);
+      assert.equal(disabledRes.status, 200);
+      const disabled = dataDetail(await disabledRes.json());
+      assert.equal(disabled.configured, false);
+      assert.equal(disabled.source, "disabled");
+      const disabledQuery = await queryHeadcount();
+      assert.equal((await disabledQuery.json()).code, "SERVICE_UNAVAILABLE");
+      assert.equal(dataFetch.calls.length, 1, "A disabled provider must send no key");
     } finally {
+      await srv.close();
       rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 
-  it("paginates 25 cloud + 6 interleaved local watch updates at page size 20 returning all 31 unique items without drops", async () => {
-    // Generate 25 cloud items (timestamps 2026-12-11T10:25:00Z down to 10:01:00Z)
-    // and 6 local items interleaved across pages (10:24:30Z, 10:20:30Z, 10:15:30Z, 10:10:30Z, 10:05:30Z, 10:00:30Z).
-    const allCloudItems = Array.from({ length: 25 }, (_, i) => {
-      const minute = 25 - i;
-      const mm = String(minute).padStart(2, "0");
-      const seq = String(25 - i).padStart(2, "0");
-      return {
-        id: `01950000-0000-7000-8000-0000000000${seq}`,
-        diff_source: "site_diffs",
-        diff_type: "traffic_surge",
-        host: `cloud-${seq}.example`,
-        project_ids: [],
-        account_level: true,
-        data_month: "2026-12",
-        summary: `Cloud diff #${seq}`,
-        created_at: `2026-12-11T10:${mm}:00.000Z`,
-      };
-    });
-
-    const rt = createLocalRuntime({
-      dbPath: ":memory:",
-      token: "tok-merged-pagination",
-      apiUrl: "https://mcp.quietwinners.test/mcp",
-      remoteFetchImpl: async (_url, init) => {
-        const req = JSON.parse(String(init?.body ?? "{}"));
-        assert.equal(req.params.name, "get_watch_updates");
-        const args = req.params.arguments ?? {};
-        const reqLimit = typeof args.limit === "number" ? args.limit : 20;
-        const rawCur = typeof args.cursor === "string" ? args.cursor : null;
-        let startIdx = 0;
-        if (rawCur) {
-          const m = /^cloud_offset_(\d+)$/.exec(rawCur);
-          assert.ok(m, `Unexpected cloud cursor received: ${rawCur}`);
-          startIdx = Number(m[1]);
-        }
-        const slice = allCloudItems.slice(startIdx, startIdx + reqLimit);
-        const nextIdx = startIdx + slice.length;
-        return mcpOkResponse(req.id, {
-          storage: "hosted",
-          items: slice,
-          next_cursor: nextIdx < allCloudItems.length ? `cloud_offset_${nextIdx}` : null,
-        });
-      },
-    });
-
+  it("records no spurious comparison diff when a re-run finding only differs by undefined keys", async () => {
+    const store = new SqliteSiteResearchStore({ dbPath: ":memory:" });
     try {
-      const localMinutes = [24, 20, 15, 10, 5, 0];
-      const localIds = [];
-      for (const minute of localMinutes) {
-        const mm = String(minute).padStart(2, "0");
-        const diff = rt.siteResearch.recordSiteDiff({
-          host: `local-${mm}.example`,
-          diffType: "pricing_changed",
-          question: "pricing.plans",
-          dataMonth: "2026-12",
-          summary: `Local diff at 10:${mm}:30`,
-          createdAt: `2026-12-11T10:${mm}:30.000Z`,
-        });
-        localIds.push(diff.id);
-      }
+      // stableSerialize omits undefined keys so JSON round-tripping produces zero spurious diffs.
+      await store.writeFinding(
+        "stable.example",
+        privateFinding("pricing.plans", "f-pricing-1", { plan: "Starter", price: 10 }, "Starter $10/mo", "2026-12-01"),
+      );
+      assert.equal(store.recordLocalComparisonDiffs("stable.example").length, 0);
 
-      const collected = [];
-      let cursor = undefined;
-      let pages = 0;
-      do {
-        pages += 1;
-        assert.ok(pages <= 5, "Pagination must converge without looping");
-        const pageOut = await callChecked(rt.dispatch, "get_watch_updates", {
-          limit: 20,
-          ...(cursor ? { cursor } : {}),
-        });
-        assert.equal(pageOut.storage, "hosted");
-        assert.ok(pageOut.items.length <= 20);
-        collected.push(...pageOut.items);
-        cursor = pageOut.next_cursor;
-      } while (cursor);
-
-      assert.equal(collected.length, 31, `Expected all 31 items (25 cloud + 6 local), got ${collected.length}`);
-      const uniqueIds = new Set(collected.map((item) => item.id));
-      assert.equal(uniqueIds.size, 31, "All 31 returned items must be unique");
-
-      for (const c of allCloudItems) {
-        assert.ok(uniqueIds.has(c.id), `Missing cloud item ${c.id}`);
-      }
-      for (const lid of localIds) {
-        assert.ok(uniqueIds.has(lid), `Missing local item ${lid}`);
-      }
-
-      // Verify strict descending (created_at DESC, id DESC) ordering across pages.
-      for (let i = 1; i < collected.length; i += 1) {
-        const prev = collected[i - 1];
-        const curr = collected[i];
-        const cmp =
-          prev.created_at.localeCompare(curr.created_at) || prev.id.localeCompare(curr.id);
-        assert.ok(cmp > 0, `Expected descending order at index ${i}: ${prev.created_at} vs ${curr.created_at}`);
-      }
+      await store.writeFinding(
+        "stable.example",
+        privateFinding(
+          "pricing.plans",
+          "f-pricing-1",
+          { plan: "Starter", price: 10, unused: undefined },
+          "Starter $10/mo",
+          "2026-12-02",
+        ),
+      );
+      assert.equal(store.recordLocalComparisonDiffs("stable.example").length, 0);
+      assert.equal(store.listSiteDiffs({ host: "stable.example", includeArchived: true }).length, 0);
     } finally {
-      rt.close();
+      store.close();
     }
   });
 
-  it("wipes credentials on Cloud apiUrl or BYOK baseUrl changes, enforces https/official hosts, and rejects invalid dashboard questionOverrides", async () => {
+  it("wipes stored keys when a BYOK baseUrl changes, accepts only official https hosts (Quiet Winners data included), and rejects invalid dashboard questionOverrides", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-endpoint-wipe-"));
-    const dbPath = join(tmpDir, "quietwinners.db");
-    const configPath = join(tmpDir, "config.json");
     const providersPath = join(tmpDir, "providers.json");
-
-    const receivedRequests = [];
+    const dataFetch = recordingDataFetch();
     const rt = createLocalRuntime({
-      dbPath,
-      configPath,
+      dbPath: join(tmpDir, "quietwinners.db"),
       providersConfigPath: providersPath,
-      token: null,
+      playbooksDir: join(tmpDir, "playbooks"),
       env: {},
-      remoteFetchImpl: async (url, init) => {
-        receivedRequests.push({
-          url: String(url),
-          auth: init?.headers?.authorization ?? null,
-        });
-        return mcpOkResponse(1, {
-          storage: "hosted",
-          limits: { max_sites: 10, active_sites: 0, cooldown_sites: 0, cooldown_days: 7 },
-          watches: [],
-          watch_items: [],
-          mute_rules: [],
-          monthly_usage: { estimated_monthly_credits: 0, spent_this_month_credits: 0 },
-          preview_cost: null,
-        });
-      },
+      byokFetchImpl: dataFetch.fetchImpl,
     });
     const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: {} });
+    const storedByok = () => JSON.parse(readFileSync(providersPath, "utf8")).byok ?? {};
+    const byokDetail = async (id) =>
+      (await (await fetch(`${srv.url}/api/settings`)).json()).byokDetails.find((b) => b.id === id);
+    const queryHeadcount = () =>
+      postJson(srv.url, "/api/sites/rival.example/query", { questions: ["team_data.headcount"] });
 
     try {
-      const originalCloudToken = "test-cloud-tok-alpha";
-      const freshCloudToken = "test-cloud-tok-beta";
-      const save1 = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "save",
-          token: originalCloudToken,
-          apiUrl: "https://mcp.quietwinners.com/mcp",
-        }),
-      });
-      assert.equal(save1.status, 200);
-      receivedRequests.length = 0;
-
-      // 1. Non-loopback plain http:// Cloud endpoint is rejected with 400.
-      const httpCloud = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "save",
-          token: freshCloudToken,
-          apiUrl: "http://evil.example/mcp",
-        }),
-      });
-      assert.equal(httpCloud.status, 400);
-
-      // 2. Changing Cloud apiUrl WITHOUT supplying a token in the same request returns 400,
-      // wipes the stored token, and NEVER sends the old token to the new URL!
-      const urlChangeNoToken = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "save",
-          apiUrl: "http://127.0.0.1:19999/mcp",
-        }),
-      });
-      assert.equal(urlChangeNoToken.status, 400);
-      assert.equal(receivedRequests.length, 0, "Old cloud token must NEVER be sent to changed apiUrl");
-      assert.equal(rt.remote.isConnected(), false, "Stored cloud token must be wiped on rejected endpoint switch");
-
-      // 3. Changing Cloud apiUrl WITH a new token in the same request succeeds and uses ONLY the new token.
-      const newCloudToken = "test-cloud-tok-gamma";
-      const urlChangeWithToken = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({
-          action: "save",
-          apiUrl: "https://staging.quietwinners.example/mcp",
-          token: newCloudToken,
-        }),
-      });
-      assert.equal(urlChangeWithToken.status, 200);
-      assert.ok(receivedRequests.length >= 1);
-      assert.equal(receivedRequests[0].url, "https://staging.quietwinners.example/mcp");
-      assert.equal(receivedRequests[0].auth, `Bearer ${newCloudToken}`);
-
-      // 4. BYOK: save valid Similarweb key on default host, then reject arbitrary third-party baseUrl and default loopback baseUrl.
-      const saveSw = await fetch(`${srv.url}/api/settings/providers`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ providerId: "similarweb", enabled: true, apiKey: "sw-orig-secret" }),
+      // 1. BYOK: save valid Similarweb key on default host, then reject arbitrary third-party baseUrl and default loopback baseUrl.
+      const saveSw = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "similarweb",
+        enabled: true,
+        apiKey: "sw-orig-secret",
       });
       assert.equal(saveSw.status, 200);
 
       for (const badByokUrl of ["https://attacker.example", "http://api.similarweb.com", "http://127.0.0.1:18888"]) {
-        const res = await fetch(`${srv.url}/api/settings/providers`, {
-          method: "POST",
-          headers: { origin: srv.url, "content-type": "application/json" },
-          body: JSON.stringify({ providerId: "similarweb", enabled: true, baseUrl: badByokUrl, apiKey: "sw-new" }),
+        const res = await postJson(srv.url, "/api/settings/providers", {
+          providerId: "similarweb",
+          enabled: true,
+          baseUrl: badByokUrl,
+          apiKey: "sw-new",
         });
         assert.equal(res.status, 400, `Expected 400 for BYOK baseUrl ${badByokUrl}`);
       }
+      assert.equal(storedByok().similarweb?.apiKey, "sw-orig-secret", "Rejected endpoints must not replace the key");
 
       // Changing BYOK baseUrl to an official path override without apiKey wipes stored key and returns 400.
-      const byokChangeNoKey = await fetch(`${srv.url}/api/settings/providers`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({
-          providerId: "similarweb",
-          enabled: true,
-          baseUrl: "https://api.similarweb.com/custom-proxy",
-        }),
+      const byokChangeNoKey = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "similarweb",
+        enabled: true,
+        baseUrl: "https://api.similarweb.com/custom-proxy",
       });
       assert.equal(byokChangeNoKey.status, 400);
-      const settingsAfterWipe = await (await fetch(`${srv.url}/api/settings`)).json();
       assert.equal(
-        settingsAfterWipe.byokDetails.find((b) => b.id === "similarweb")?.configured,
+        (await byokDetail("similarweb"))?.configured,
         false,
         "Stored BYOK API key must be wiped when changing baseUrl without a new key",
       );
 
-      // 5. Dashboard rejects unsupported or typo questionOverrides with 400.
-      const badOverrideRes = await fetch(`${srv.url}/api/settings/providers`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ questionOverrides: { "traffic.visits": "ahrefs" } }),
+      // 2. The Quiet Winners data key follows the same rules: its key goes only to the official host.
+      const firstDataKey = "data-key-fake-key-alpha";
+      const saveData = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "quietwinners",
+        enabled: true,
+        apiKey: firstDataKey,
+      });
+      assert.equal(saveData.status, 200);
+      const firstQueryText = await (await queryHeadcount()).text();
+      assert.equal(firstQueryText.includes(firstDataKey), false, "Provider errors must not echo the key");
+      assert.deepEqual(dataFetch.calls, [
+        { url: "https://mcp.quietwinners.com/mcp", authorization: `Bearer ${firstDataKey}` },
+      ]);
+
+      for (const badDataUrl of [
+        "https://attacker.example/mcp",
+        "http://mcp.quietwinners.com/mcp",
+        "http://127.0.0.1:18888/mcp",
+        "https://quietwinners.com/mcp",
+        "https://mcp.quietwinners.com.attacker.example/mcp",
+      ]) {
+        const res = await postJson(srv.url, "/api/settings/providers", {
+          providerId: "quietwinners",
+          enabled: true,
+          baseUrl: badDataUrl,
+          apiKey: "data-key-fake-key-rejected",
+        });
+        assert.equal(res.status, 400, `Expected 400 for Quiet Winners data baseUrl ${badDataUrl}`);
+      }
+      assert.deepEqual(
+        storedByok().quietwinners,
+        { enabled: true, apiKey: firstDataKey },
+        "Rejected endpoints must leave the saved data key and endpoint untouched",
+      );
+
+      // Changing the baseUrl without a key wipes the saved key, so it is never sent to the new endpoint.
+      const dataUrlNoKey = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "quietwinners",
+        enabled: true,
+        baseUrl: "https://mcp.quietwinners.com/v2/mcp",
+      });
+      assert.equal(dataUrlNoKey.status, 400);
+      assert.match((await dataUrlNoKey.json()).error, /clears any stored API key/);
+      assert.equal(storedByok().quietwinners?.apiKey, undefined);
+      assert.equal((await byokDetail("quietwinners"))?.configured, false);
+      const afterWipe = await queryHeadcount();
+      assert.equal((await afterWipe.json()).code, "SERVICE_UNAVAILABLE");
+      assert.equal(dataFetch.calls.length, 1, "A wiped data key must never be sent again");
+
+      // Changing the baseUrl with a new key sends only the new key, and only to the new official endpoint.
+      const secondDataKey = "data-key-fake-key-beta";
+      const dataUrlWithKey = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "quietwinners",
+        enabled: true,
+        baseUrl: "https://mcp.quietwinners.com/v2/mcp",
+        apiKey: secondDataKey,
+      });
+      assert.equal(dataUrlWithKey.status, 200);
+      await (await queryHeadcount()).text();
+      assert.deepEqual(dataFetch.calls.slice(1), [
+        { url: "https://mcp.quietwinners.com/v2/mcp", authorization: `Bearer ${secondDataKey}` },
+      ]);
+
+      // 3. Dashboard rejects unsupported or typo questionOverrides with 400.
+      const badOverrideRes = await postJson(srv.url, "/api/settings/providers", {
+        questionOverrides: { "traffic.visits": "ahrefs" },
       });
       assert.equal(badOverrideRes.status, 400);
 
-      const typoOverrideRes = await fetch(`${srv.url}/api/settings/providers`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ questionOverrides: { "traffic.visits": "similar_web" } }),
+      const typoOverrideRes = await postJson(srv.url, "/api/settings/providers", {
+        questionOverrides: { "traffic.visits": "similar_web" },
       });
       assert.equal(typoOverrideRes.status, 400);
+
+      const unsupportedDataOverride = await postJson(srv.url, "/api/settings/providers", {
+        questionOverrides: { "admission.identity": "quietwinners" },
+      });
+      assert.equal(unsupportedDataOverride.status, 400);
+      assert.equal(JSON.stringify(storedByok()).includes("admission.identity"), false);
+
+      const dataOverride = await postJson(srv.url, "/api/settings/providers", {
+        questionOverrides: { "traffic.visits": "quietwinners" },
+      });
+      assert.equal(dataOverride.status, 200);
+      assert.deepEqual((await dataOverride.json()).providers.questionOverrides, {
+        "traffic.visits": "quietwinners",
+      });
     } finally {
       await srv.close();
       rt.close();
@@ -2082,7 +2069,7 @@ describe("Security and correctness regressions", () => {
     const proxyCfg = parseTrustedProxyConfig({ trustedProxyHeader: "x-forwarded-for" }, {});
     assert.equal(resolveClientIp(fakeReq, proxyCfg), "203.0.113.10");
 
-    const rt = createLocalRuntime({ dbPath: ":memory:", token: null, env: {} });
+    const rt = createLocalRuntime({ dbPath: ":memory:", env: {} });
     try {
       // Weak token refused on non-loopback startup.
       await assert.rejects(
@@ -2207,7 +2194,7 @@ describe("Security and correctness regressions", () => {
                  const v = store.getSchemaVersion();
                  const s = store.getOrCreateSecret("concurrent_secret");
                  store.close();
-                 if (v < 2 || !s) process.exit(2);`,
+                 if (v !== ${LATEST_SCHEMA_VERSION} || !s) process.exit(2);`,
               ],
               { stdio: ["ignore", "pipe", "pipe"] },
             );
@@ -2270,139 +2257,85 @@ describe("Security and correctness regressions", () => {
     }
   });
 
-  it("blocks ambient QUIETWINNERS_TOKEN from leaking to changed Cloud apiUrl across save, disconnect, and restart, and handles pre-existing BYOK loopback wipe cleanly", async () => {
+  it("never sends an ambient QUIETWINNERS_API_KEY to a non-official baseUrl, refuses a leftover cloud key, and answers a key wipe on a stored loopback baseUrl with 400 (never 500)", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-env-noleak-"));
-    const dbPath = join(tmpDir, "quietwinners.db");
-    const configPath = join(tmpDir, "config.json");
     const providersPath = join(tmpDir, "providers.json");
-
-    const ambientEnvCred = "env-ambient-cred-do-not-leak";
-    const customCred = "custom-endpoint-cred-explicit";
-    const envWithAmbient = { QUIETWINNERS_TOKEN: ambientEnvCred };
-    const receivedRequests = [];
-
+    const ambientDataKey = "env_ambient_fake_data_key_do_not_leak";
+    const envWithAmbient = { QUIETWINNERS_API_KEY: ambientDataKey };
+    const dataFetch = recordingDataFetch();
     const rt = createLocalRuntime({
-      dbPath,
-      configPath,
+      dbPath: join(tmpDir, "quietwinners.db"),
       providersConfigPath: providersPath,
+      playbooksDir: join(tmpDir, "playbooks"),
       env: envWithAmbient,
-      remoteFetchImpl: async (url, init) => {
-        receivedRequests.push({
-          url: String(url),
-          auth: init?.headers?.authorization ?? null,
-        });
-        return mcpOkResponse(1, {
-          storage: "hosted",
-          limits: { max_sites: 10, active_sites: 0, cooldown_sites: 0, cooldown_days: 7 },
-          watches: [],
-          watch_items: [],
-          mute_rules: [],
-          monthly_usage: { estimated_monthly_credits: 0, spent_this_month_credits: 0 },
-          preview_cost: null,
-        });
-      },
+      // The provider may use a loopback endpoint here, so only the key rules decide what is sent.
+      allowLoopbackByokBaseUrl: true,
+      byokFetchImpl: dataFetch.fetchImpl,
     });
     const srv = await startLocalHttpServer(rt, { host: "127.0.0.1", port: 0, env: envWithAmbient });
+    const writeProviders = (config) =>
+      writeFileSync(providersPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+    const queryHeadcount = () =>
+      postJson(srv.url, "/api/sites/rival.example/query", { questions: ["team_data.headcount"] });
 
     try {
-      const customApiUrl = "https://custom.endpoint.example/mcp";
-
-      // 1. Switch to custom apiUrl with an explicit token -> only customCred is sent.
-      const step1 = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ action: "save", apiUrl: customApiUrl, token: customCred }),
+      // 1. A providers.json that still carries the removed cloud key is refused, not silently ignored.
+      writeProviders({ version: 1, cloud: { enabled: true }, byok: {} });
+      const leftoverSave = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "similarweb",
+        enabled: true,
+        apiKey: "sw-fake-leftover",
       });
-      assert.equal(step1.status, 200);
-      const step1Body = await step1.json();
-      assert.equal(step1Body.cloud.tokenSource, "config");
-      assert.equal(step1Body.cloud.envTokenNotice, null);
-      assert.ok(receivedRequests.every((r) => r.auth !== `Bearer ${ambientEnvCred}`));
-      receivedRequests.length = 0;
+      assert.equal(leftoverSave.status, 400);
+      assert.match((await leftoverSave.json()).error, /cloud/);
+      const leftoverSettings = await fetch(`${srv.url}/api/settings`);
+      assert.notEqual(leftoverSettings.status, 200);
+      assert.match((await leftoverSettings.json()).error, /cloud/);
 
-      // 2. Second save on customApiUrl WITHOUT a token must NOT promote ambientEnvCred.
-      const step2 = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ action: "save", apiUrl: customApiUrl }),
+      // 2. A hand-written loopback baseUrl without a stored key: the ambient key is neither applied nor sent.
+      writeProviders({
+        version: 1,
+        byok: { quietwinners: { enabled: true, baseUrl: "http://127.0.0.1:18766/mcp" } },
       });
-      assert.equal(step2.status, 200);
-      assert.equal(rt.config.token, customCred);
-      assert.ok(receivedRequests.every((r) => r.auth === `Bearer ${customCred}`));
-      receivedRequests.length = 0;
+      const settingsText = await (await fetch(`${srv.url}/api/settings`)).text();
+      assert.equal(settingsText.includes(ambientDataKey), false);
+      const dataDetail = JSON.parse(settingsText).byokDetails.find((b) => b.id === "quietwinners");
+      assert.equal(dataDetail.configured, false);
+      assert.equal(dataDetail.source, "none");
+      assert.equal(dataDetail.baseUrl, "http://127.0.0.1:18766/mcp");
+      const unconfiguredQuery = await queryHeadcount();
+      const unconfiguredText = await unconfiguredQuery.text();
+      assert.equal(unconfiguredText.includes(ambientDataKey), false);
+      assert.equal(JSON.parse(unconfiguredText).code, "SERVICE_UNAVAILABLE");
+      assert.equal(dataFetch.calls.length, 0, "The ambient data key must never go to a non-official baseUrl");
 
-      // 3. Disconnect while on customApiUrl must NOT fall back to ambientEnvCred.
-      const step3 = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ action: "disconnect" }),
+      // With a key stored for that endpoint, only the stored key is sent there.
+      const storedLoopbackKey = "data-key-fake-key-stored-loopback";
+      writeProviders({
+        version: 1,
+        byok: {
+          quietwinners: { enabled: true, apiKey: storedLoopbackKey, baseUrl: "http://127.0.0.1:18766/mcp" },
+        },
       });
-      assert.equal(step3.status, 200);
-      const step3Body = await step3.json();
-      assert.equal(rt.remote.isConnected(), false);
-      assert.equal(rt.config.token, null);
-      assert.equal(step3Body.cloud.connected, false);
-      assert.equal(step3Body.cloud.tokenSource, "none");
-      assert.equal(receivedRequests.length, 0);
+      await (await queryHeadcount()).text();
+      assert.deepEqual(dataFetch.calls, [
+        { url: "http://127.0.0.1:18766/mcp", authorization: `Bearer ${storedLoopbackKey}` },
+      ]);
 
-      // 4. Subsequent save on customApiUrl without a token after disconnect stays disconnected (0 leaks).
-      const step4 = await fetch(`${srv.url}/api/settings/cloud`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ action: "save", apiUrl: customApiUrl }),
-      });
-      assert.equal(step4.status, 200);
-      assert.equal(rt.remote.isConnected(), false);
-      assert.equal(rt.config.token, null);
-      assert.equal(receivedRequests.length, 0);
-
-      // 5. Simulated restart via loadLocalConfig must NEVER bind ambientEnvCred to stored customApiUrl.
-      const restartedNoStoredToken = loadLocalConfig(
-        { configPath, providersConfigPath: providersPath },
-        envWithAmbient,
-      );
-      assert.equal(restartedNoStoredToken.apiUrl, customApiUrl);
-      assert.equal(restartedNoStoredToken.token, null);
-
-      writeStoredConfig({ apiUrl: customApiUrl, token: customCred }, configPath);
-      const restartedWithStoredToken = loadLocalConfig(
-        { configPath, providersConfigPath: providersPath },
-        envWithAmbient,
-      );
-      assert.equal(restartedWithStoredToken.apiUrl, customApiUrl);
-      assert.equal(restartedWithStoredToken.token, customCred);
-
-      // Matching QUIETWINNERS_API_URL still picks up ambientEnvCred.
-      const matchingEnvCfg = loadLocalConfig(
-        { configPath, providersConfigPath: providersPath },
-        { QUIETWINNERS_TOKEN: ambientEnvCred, QUIETWINNERS_API_URL: customApiUrl },
-      );
-      assert.equal(matchingEnvCfg.token, ambientEnvCred);
-
-      // 6. Pre-existing loopback BYOK baseUrl with QUIETWINNERS_ALLOW_LOOPBACK_BYOK unset returns 400 (never 500) on key wipe.
-      writeFileSync(
-        providersPath,
-        `${JSON.stringify(
-          {
-            version: 1,
-            cloud: { enabled: true },
-            byok: {
-              similarweb: {
-                enabled: true,
-                apiKey: "sw-loopback-existing",
-                baseUrl: "http://127.0.0.1:18765",
-              },
-            },
+      // 3. Pre-existing loopback BYOK baseUrl with QUIETWINNERS_ALLOW_LOOPBACK_BYOK unset returns 400 (never 500) on key wipe.
+      writeProviders({
+        version: 1,
+        byok: {
+          similarweb: {
+            enabled: true,
+            apiKey: "sw-loopback-existing",
+            baseUrl: "http://127.0.0.1:18765",
           },
-          null,
-          2,
-        )}\n`,
-        "utf8",
-      );
-      const wipeLoopbackRes = await fetch(`${srv.url}/api/settings/providers`, {
-        method: "POST",
-        headers: { origin: srv.url, "content-type": "application/json" },
-        body: JSON.stringify({ providerId: "similarweb", baseUrl: null }),
+        },
+      });
+      const wipeLoopbackRes = await postJson(srv.url, "/api/settings/providers", {
+        providerId: "similarweb",
+        baseUrl: null,
       });
       assert.equal(wipeLoopbackRes.status, 400);
       const wipeBody = await wipeLoopbackRes.json();
@@ -2411,169 +2344,6 @@ describe("Security and correctness regressions", () => {
       await srv.close();
       rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
-    }
-  });
-
-  it("advances merged watch pagination watermark monotonically across duplicate Cloud+Local IDs and empty-stream edge cases", async () => {
-    const mkCloudItem = (id, createdAt) => ({
-      id,
-      diff_source: "site_diffs",
-      diff_type: "pricing_changed",
-      host: "dup.example",
-      project_ids: [],
-      account_level: true,
-      data_month: null,
-      summary: `Cloud update ${id}`,
-      variant_kind: null,
-      question: "pricing.plans",
-      insight: null,
-      detail: null,
-      archived: false,
-      created_at: createdAt,
-    });
-
-    const createPagedCloudMock = (cloudItems) => {
-      let calls = 0;
-      return {
-        getCalls: () => calls,
-        fetchImpl: async (_url, init) => {
-          calls += 1;
-          const req = JSON.parse(String(init?.body ?? "{}"));
-          assert.equal(req.params.name, "get_watch_updates");
-          const limit = req.params.arguments?.limit ?? 20;
-          const cursor = req.params.arguments?.cursor ?? null;
-          const start = cursor ? Number(String(cursor).replace("cloud_page_", "")) : 0;
-          const slice = cloudItems.slice(start, start + limit);
-          const nextIdx = start + slice.length;
-          return mcpOkResponse(req.id, {
-            storage: "hosted",
-            items: slice,
-            next_cursor: nextIdx < cloudItems.length ? `cloud_page_${nextIdx}` : null,
-          });
-        },
-      };
-    };
-
-    // Case A: 21 cloud items + 2 local items sharing dup_shared_diff_01 on page 1 -> emitted once in strict descending order.
-    const dupId = "dup_shared_diff_01";
-    const cloud21 = [];
-    for (let i = 21; i >= 1; i -= 1) {
-      const id = i === 15 ? dupId : `cloud_dup_${String(i).padStart(2, "0")}`;
-      const ts = `2026-12-11T00:${String(i).padStart(2, "0")}:00.000Z`;
-      cloud21.push(mkCloudItem(id, ts));
-    }
-    const mockA = createPagedCloudMock(cloud21);
-    const rtA = createLocalRuntime({
-      dbPath: ":memory:",
-      token: "tok-dup-page",
-      apiUrl: "https://mcp.quietwinners.test/mcp",
-      env: {},
-      remoteFetchImpl: mockA.fetchImpl,
-    });
-    try {
-      rtA.siteResearch.recordSiteDiff({
-        id: dupId,
-        host: "dup.example",
-        diffType: "pricing_changed",
-        question: "pricing.plans",
-        dataMonth: "2026-12",
-        summary: "Local duplicate copy",
-        createdAt: "2026-12-11T00:15:00.000Z",
-      });
-      rtA.siteResearch.recordSiteDiff({
-        id: "local_tail_oldest",
-        host: "dup.example",
-        diffType: "pricing_changed",
-        question: "pricing.plans",
-        dataMonth: "2026-12",
-        summary: "Oldest local update",
-        createdAt: "2026-12-10T23:59:00.000Z",
-      });
-
-      const allA = [];
-      let cursorA = null;
-      for (let p = 0; p < 5; p += 1) {
-        const res = await callChecked(rtA.dispatch, "get_watch_updates", {
-          limit: 20,
-          ...(cursorA ? { cursor: cursorA } : {}),
-        });
-        allA.push(...res.items);
-        cursorA = res.next_cursor;
-        if (!cursorA) break;
-      }
-      assert.equal(cursorA, null);
-      assert.equal(allA.length, 22, "Expected 21 cloud + 1 unique local = 22 items");
-      assert.equal(allA.filter((x) => x.id === dupId).length, 1, "Shared ID must be emitted exactly once");
-      assert.equal(new Set(allA.map((x) => x.id)).size, 22);
-      for (let i = 1; i < allA.length; i += 1) {
-        const prev = allA[i - 1];
-        const curr = allA[i];
-        const ordered =
-          prev.created_at > curr.created_at ||
-          (prev.created_at === curr.created_at && prev.id > curr.id);
-        assert.ok(ordered, `Expected strict descending order at index ${i}`);
-      }
-    } finally {
-      rtA.close();
-    }
-
-    // Case B: Empty local (25 cloud + 0 local) paginates cleanly across 2 pages.
-    const cloud25 = Array.from({ length: 25 }, (_, idx) => {
-      const n = 25 - idx;
-      return mkCloudItem(`cloud_only_${String(n).padStart(2, "0")}`, `2026-12-11T01:${String(n).padStart(2, "0")}:00.000Z`);
-    });
-    const mockB = createPagedCloudMock(cloud25);
-    const rtB = createLocalRuntime({
-      dbPath: ":memory:",
-      token: "tok-empty-local",
-      apiUrl: "https://mcp.quietwinners.test/mcp",
-      env: {},
-      remoteFetchImpl: mockB.fetchImpl,
-    });
-    try {
-      const p1 = await callChecked(rtB.dispatch, "get_watch_updates", { limit: 20 });
-      assert.equal(p1.items.length, 20);
-      assert.ok(p1.next_cursor);
-      const p2 = await callChecked(rtB.dispatch, "get_watch_updates", { limit: 20, cursor: p1.next_cursor });
-      assert.equal(p2.items.length, 5);
-      assert.equal(p2.next_cursor, null);
-      assert.equal(new Set([...p1.items, ...p2.items].map((i) => i.id)).size, 25);
-    } finally {
-      rtB.close();
-    }
-
-    // Case C: Empty cloud (0 cloud + 25 local) paginates cleanly without re-querying exhausted cloud stream.
-    const mockC = createPagedCloudMock([]);
-    const rtC = createLocalRuntime({
-      dbPath: ":memory:",
-      token: "tok-empty-cloud",
-      apiUrl: "https://mcp.quietwinners.test/mcp",
-      env: {},
-      remoteFetchImpl: mockC.fetchImpl,
-    });
-    try {
-      for (let n = 1; n <= 25; n += 1) {
-        rtC.siteResearch.recordSiteDiff({
-          id: `local_only_${String(n).padStart(2, "0")}`,
-          host: "localonly.example",
-          diffType: "pricing_changed",
-          question: "pricing.plans",
-          dataMonth: "2026-12",
-          summary: `Local only #${n}`,
-          createdAt: `2026-12-11T02:${String(n).padStart(2, "0")}:00.000Z`,
-        });
-      }
-      const p1 = await callChecked(rtC.dispatch, "get_watch_updates", { limit: 20 });
-      assert.equal(p1.items.length, 20);
-      assert.ok(p1.next_cursor);
-      const callsAfterP1 = mockC.getCalls();
-      const p2 = await callChecked(rtC.dispatch, "get_watch_updates", { limit: 20, cursor: p1.next_cursor });
-      assert.equal(p2.items.length, 5);
-      assert.equal(p2.next_cursor, null);
-      assert.equal(mockC.getCalls(), callsAfterP1, "Exhausted cloud stream must not be re-queried on page 2");
-      assert.equal(new Set([...p1.items, ...p2.items].map((i) => i.id)).size, 25);
-    } finally {
-      rtC.close();
     }
   });
 

@@ -102,7 +102,6 @@ export function buildMatrixViewModel(
     activeDisposition: string;
     activePresetId: string;
     cellStatuses?: Readonly<Record<string, MatrixCellAsyncStatus>>;
-    watchedHosts?: ReadonlySet<string>;
   },
 ): {
   columns: ComparisonMatrixColumn[];
@@ -193,9 +192,7 @@ export function buildMatrixViewModel(
       href: `/sites/${encodeURIComponent(row.site)}`,
       isOwnSite: row.is_self,
       disposition: row.disposition,
-      riskIndicator: options.watchedHosts?.has(row.site)
-        ? { tone: "info", label: "Watched locally" }
-        : null,
+      riskIndicator: null,
       cells: cellMap,
     };
   });

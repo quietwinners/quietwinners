@@ -77,6 +77,25 @@ Do not call memory-writing or credit-spending tools.
 If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated in API Access settings.
 ```
 
+## Self-hosted server
+
+The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of https://github.com/quietwinners/quietwinners). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.
+
+Copy in the skills as above, then add the self-hosted server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:
+
+```json
+{
+  "mcpServers": {
+    "quietwinners": {
+      "command": "node",
+      "args": ["/path/to/quietwinners/packages/local/dist/cli.js", "mcp"]
+    }
+  }
+}
+```
+
+To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com." The plan should quote 0 credits; data that needs a key you have not added is reported with the keys that would supply it.
+
 ## Good to know
 
 - Antigravity asks you before each MCP tool call unless you change that setting.

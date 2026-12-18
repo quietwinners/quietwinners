@@ -1,21 +1,12 @@
 #!/usr/bin/env node
-// Quiet Winners local CLI: stdio MCP server, loopback web viewer, HTML export, and account login.
+// Quiet Winners local CLI: stdio MCP server, loopback web viewer, HTML export, and local status.
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createInterface } from "node:readline/promises";
 
 import { exportTeardownHtml } from "@quietwinners/renderer/ssr";
 
-import {
-  clearStoredToken,
-  DEFAULT_REMOTE_API_URL,
-  DEFAULT_VIEWER_HOST,
-  DEFAULT_VIEWER_PORT,
-  loadLocalConfig,
-  writeStoredConfig,
-} from "./config.js";
+import { DEFAULT_VIEWER_HOST, DEFAULT_VIEWER_PORT } from "./config.js";
 import { ProvidersConfigError } from "./providers/configStore.js";
-import { RemoteMcpClient, validateEndpointUrl } from "./remote/client.js";
 import { createLocalRuntime } from "./runtime.js";
 import { startLocalHttpServer } from "./server/http.js";
 import { sanitizeExportFilename } from "./server/security.js";
@@ -40,14 +31,12 @@ Usage:
   quietwinners list [host] [--db <path>]
       List sites and saved teardowns in the local SQLite database.
 
-  quietwinners login [--token <pat>] [--api-url <url>]
-      Connect an optional Quiet Winners account for hosted data and leaderboards.
-
   quietwinners status [--db <path>]
-      Show local SQLite path, record counts, and Quiet Winners connection status.
+      Show the local SQLite path, record counts, and which data provider keys are set.
 
-  quietwinners logout
-      Remove the locally stored Quiet Winners account token.
+Paid data questions use the keys in ~/.quietwinners/providers.json or environment variables
+(SIMILARWEB_API_KEY, AHREFS_API_KEY, SEMRUSH_API_KEY, FIRECRAWL_API_KEY, TAVILY_API_KEY,
+QUIETWINNERS_API_KEY). Free public sources need no key.
 `;
 
 function parseFlags(argv: readonly string[]): {
@@ -85,8 +74,19 @@ function stringFlag(flags: Record<string, string | boolean>, name: string): stri
 
 async function runCli(argv: readonly string[]): Promise<number> {
   const first = argv[0];
-  const knownCommands = new Set(["mcp", "serve", "export", "list", "login", "status", "logout"]);
+  const knownCommands = new Set(["mcp", "serve", "export", "list", "status"]);
   const hasCommand = first !== undefined && knownCommands.has(first);
+  // A bare word that is not a command is a mistake, not the default stdio server waiting on input.
+  if (first !== undefined && !hasCommand && !first.startsWith("-")) {
+    if (first === "login" || first === "logout") {
+      process.stderr.write(
+        "This self-hosted server has no sign-in. Paid data uses the keys in ~/.quietwinners/providers.json or environment variables such as QUIETWINNERS_API_KEY; run `quietwinners status` to see them.\n",
+      );
+      return 1;
+    }
+    process.stderr.write(`Unknown command: ${first}\n\n${HELP_TEXT}`);
+    return 1;
+  }
   const command = hasCommand ? first : "mcp";
   const rest = hasCommand ? argv.slice(1) : argv;
   const { flags, positionals } = parseFlags(rest);
@@ -210,56 +210,6 @@ async function runCli(argv: readonly string[]): Promise<number> {
     }
   }
 
-  if (command === "login") {
-    let token = stringFlag(flags, "token");
-    const rawApiUrl = stringFlag(flags, "api-url") ?? DEFAULT_REMOTE_API_URL;
-    const urlCheck = validateEndpointUrl(rawApiUrl);
-    if (!urlCheck.ok) {
-      process.stderr.write(`Invalid --api-url: ${urlCheck.error}\n`);
-      return 1;
-    }
-    const apiUrl = urlCheck.url;
-    if (token) {
-      process.stderr.write(
-        "Warning: passing --token on the command line can record credentials in shell history. Prefer interactive prompt or QUIETWINNERS_TOKEN.\n",
-      );
-    } else if (process.env.QUIETWINNERS_TOKEN?.trim()) {
-      token = process.env.QUIETWINNERS_TOKEN.trim();
-    } else {
-      const rl = createInterface({ input: process.stdin, output: process.stdout });
-      try {
-        token = (await rl.question("Enter your Quiet Winners personal access token: ")).trim();
-      } finally {
-        rl.close();
-      }
-    }
-    if (!token) {
-      process.stderr.write("No token provided.\n");
-      return 1;
-    }
-    const client = new RemoteMcpClient({ apiUrl, token });
-    const check = await client.verifyConnection();
-    if (!check.ok) {
-      process.stderr.write(`Token verification failed: ${check.message}\n`);
-      return 1;
-    }
-    const cfg = loadLocalConfig();
-    writeStoredConfig({ token, apiUrl }, cfg.configPath);
-    process.stdout.write(`Connected to Quiet Winners (${apiUrl}). Saved token to ${cfg.configPath}\n`);
-    return 0;
-  }
-
-  if (command === "logout") {
-    const cfg = loadLocalConfig();
-    const removed = clearStoredToken(cfg.configPath);
-    process.stdout.write(
-      removed
-        ? `Removed stored token from ${cfg.configPath}\n`
-        : "No stored Quiet Winners token was found.\n",
-    );
-    return 0;
-  }
-
   if (command === "status") {
     const runtime = createLocalRuntime({ dbPath, onUpdateNotice: writeUpdateNotice });
     try {
@@ -281,7 +231,6 @@ async function runCli(argv: readonly string[]): Promise<number> {
         schemaVersion: runtime.siteResearch.getSchemaVersion(),
         sitesCount: sites.length,
         teardownsCount: teardowns.length,
-        cloudConnected: runtime.remote.isConnected(),
         providersConfig,
         providers,
       });

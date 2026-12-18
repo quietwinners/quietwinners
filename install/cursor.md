@@ -60,6 +60,31 @@ Call `get_watch_updates` with the last cursor, summarize material changes, and s
 Never call write or credit-spending tools. On HTTP 401, alert me that the read-only token may have expired (tokens expire after up to 1 year) and needs to be regenerated.
 ```
 
+## Self-hosted server
+
+The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of https://github.com/quietwinners/quietwinners). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.
+
+Install the skills, then add the self-hosted server to ~/.cursor/mcp.json:
+
+```bash
+npx skills add quietwinners/quietwinners -g -a cursor
+```
+
+The server entry:
+
+```json
+{
+  "mcpServers": {
+    "quietwinners": {
+      "command": "node",
+      "args": ["/path/to/quietwinners/packages/local/dist/cli.js", "mcp"]
+    }
+  }
+}
+```
+
+To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com." The plan should quote 0 credits; data that needs a key you have not added is reported with the keys that would supply it.
+
 ## Good to know
 
 - Cursor is now called Grok Build. The plugin files, the marketplace and the install links still use the Cursor name.

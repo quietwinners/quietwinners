@@ -8,14 +8,15 @@ import { fileURLToPath } from "node:url";
 import {
   errorOutcome,
   handleMcpMessage,
+  MCP_CONTRACT,
   McpToolError,
   normalizeHost,
+  SELF_HOSTED_TOOL_NAMES,
   validateToolArguments,
   type McpHeaderReader,
   type McpToolName,
   type McpToolOutcome,
 } from "@quietwinners/core";
-import type { ConnectionStatus } from "@quietwinners/renderer";
 import {
   escapeHtml,
   exportTeardownHtml,
@@ -26,17 +27,17 @@ import {
 } from "@quietwinners/renderer/ssr";
 
 import { DEFAULT_VIEWER_HOST, DEFAULT_VIEWER_PORT } from "../config.js";
+import { ProvidersConfigError } from "../providers/configStore.js";
 import type { LocalRuntime } from "../runtime.js";
 import { toDashboardData, toRendererTeardown, toSiteResearchData } from "../viewer/adapt.js";
 import {
   applyByokProviderUpdate,
-  applyCloudSettingsUpdate,
+  applySiteDiffArchive,
   buildBootstrapPayload,
   buildPlaybookDetailPayload,
   buildPlaybooksListPayload,
   buildSettingsPayload,
   buildSiteDetailPayload,
-  buildWatchlistPayload,
   exportLocalPlaybookPayload,
   isValidPlaybookPathId,
   updateUiPreferences,
@@ -95,16 +96,16 @@ const SPA_ROOT_ROUTES = new Set([
   "/sites",
   "/library",
   "/playbooks",
-  "/watchlist",
   "/settings",
 ]);
+
+const GET_API_PATHS = new Set(["/api/bootstrap", "/api/sites", "/api/playbooks", "/api/settings"]);
 
 const POST_ONLY_API_PATHS = new Set([
   "/api/auth/login",
   "/api/auth/logout",
   "/api/preferences",
-  "/api/watch-feedback",
-  "/api/settings/cloud",
+  "/api/site-diffs/archive",
   "/api/settings/providers",
 ]);
 
@@ -252,15 +253,6 @@ function headerReader(req: IncomingMessage): McpHeaderReader {
       if (Array.isArray(value)) return value.join(", ");
       return typeof value === "string" ? value : null;
     },
-  };
-}
-
-function connectionStatusOf(runtime: LocalRuntime): ConnectionStatus {
-  const connected = runtime.remote.isConnected();
-  return {
-    connected,
-    label: connected ? "Quiet Winners connected" : "Offline local mode",
-    serverUrl: connected ? runtime.config.apiUrl : null,
   };
 }
 
@@ -520,7 +512,6 @@ export async function startLocalHttpServer(
           toDashboardData({
             sites: runtime.siteResearch.listSites(),
             teardowns: runtime.siteResearch.listTeardowns(),
-            connection: connectionStatusOf(runtime),
           }),
         ),
         VIEWER_CSP,
@@ -645,8 +636,11 @@ export async function startLocalHttpServer(
           }
           throw err;
         }
+        // A self-hosted server lists only its own tools, with instructions written for them.
         const reply = await handleMcpMessage(body, runtime.dispatch, {
           headers: headerReader(req),
+          instructions: MCP_CONTRACT.localInstructions,
+          tools: SELF_HOSTED_TOOL_NAMES,
         });
         if (reply.body === null) {
           res.writeHead(reply.status);
@@ -743,9 +737,19 @@ export async function startLocalHttpServer(
           return;
         }
 
-        const isDualMethodRoute = pathname === "/api/projects" || pathname === "/api/watchlist";
+        const isDualMethodRoute = pathname === "/api/projects";
         if (isDualMethodRoute && method !== "GET" && method !== "POST") {
           sendMethodNotAllowed(res, "GET, POST");
+          return;
+        }
+
+        // Unknown /api paths are 404 for every method, so a removed route never looks like a wrong method.
+        const isGetRoute =
+          GET_API_PATHS.has(pathname) ||
+          /^\/api\/sites\/[^/]+$/.test(pathname) ||
+          /^\/api\/playbooks\/[^/]+(\/export)?$/.test(pathname);
+        if (!isPostOnlyRoute && !isDualMethodRoute && !isGetRoute) {
+          sendJson(res, 404, { error: "API route not found." });
           return;
         }
 
@@ -869,17 +873,18 @@ export async function startLocalHttpServer(
           return;
         }
 
-        if (method === "GET" && pathname === "/api/watchlist") {
-          const projectId = parsedUrl.searchParams.get("project_id") ?? undefined;
-          const includeArchived = parsedUrl.searchParams.get("include_archived") === "1";
-          const payload = await buildWatchlistPayload(runtime, { projectId, includeArchived });
-          sendJson(res, 200, payload);
-          return;
-        }
-
         if (method === "GET" && pathname === "/api/settings") {
-          const payload = await buildSettingsPayload(runtime, env);
-          sendJson(res, 200, payload);
+          try {
+            const payload = await buildSettingsPayload(runtime, env);
+            sendJson(res, 200, payload);
+          } catch (err) {
+            // A providers.json that fails validation is the user's to fix: say what is wrong.
+            if (err instanceof ProvidersConfigError) {
+              sendJson(res, 400, { error: err.message });
+              return;
+            }
+            throw err;
+          }
           return;
         }
 
@@ -1016,25 +1021,13 @@ export async function startLocalHttpServer(
             return;
           }
 
-          if (pathname === "/api/watchlist") {
-            const out = await dispatchHttpTool(runtime, "update_watchlist", body);
-            sendToolOutcomeAsHttpJson(res, out);
-            return;
-          }
-
-          if (pathname === "/api/watch-feedback") {
-            const out = await dispatchHttpTool(runtime, "record_watch_feedback", body);
-            sendToolOutcomeAsHttpJson(res, out);
-            return;
-          }
-
-          if (pathname === "/api/settings/cloud") {
-            const updated = await applyCloudSettingsUpdate(runtime, body, env);
-            if (!updated.ok) {
-              sendJson(res, updated.status, { error: updated.error });
+          if (pathname === "/api/site-diffs/archive") {
+            const archived = applySiteDiffArchive(runtime, body);
+            if (!archived.ok) {
+              sendJson(res, archived.status, { error: archived.error });
               return;
             }
-            sendJson(res, 200, updated.settings);
+            sendJson(res, 200, archived.result);
             return;
           }
 
@@ -1152,7 +1145,6 @@ export async function startLocalHttpServer(
           includeArchived: true,
           limit: 1,
         });
-        const watch = runtime.siteResearch.getLocalWatchByHost(canonicalHost);
         const hasDisposition = runtime.siteResearch
           .listAllProjectDispositions()
           .some((d) => d.host === canonicalHost);
@@ -1162,7 +1154,6 @@ export async function startLocalHttpServer(
           !plans.length &&
           !teardowns.length &&
           !diffs.length &&
-          !watch &&
           !hasDisposition
         ) {
           sendHtml(
@@ -1184,14 +1175,13 @@ export async function startLocalHttpServer(
             evidence,
             plans,
             teardowns,
-            connection: connectionStatusOf(runtime),
           }),
         );
         sendHtml(res, 200, html);
         return;
       }
 
-      // 8. SPA routes (/, /matrix, /brief, /sites, /library, /playbooks[/id], /watchlist, /settings).
+      // 8. SPA routes (/, /matrix, /brief, /sites, /library, /playbooks[/id], /settings).
       const cleanPath = pathname.replace(/\/+$/, "") || "/";
       if (
         method === "GET" &&

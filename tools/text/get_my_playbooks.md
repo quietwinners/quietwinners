@@ -6,7 +6,7 @@ Read, list, or audit private playbooks
 
 ## Description
 
-List, read, or audit the user's private Quiet Winners playbooks across hosted cloud storage and the local playbooks directory. Read-only and spends no credits.
+List, read, or audit the user's private Quiet Winners playbooks: hosted storage in the cloud version, or the local playbooks directory on a self-hosted server. Read-only and spends no credits.
 
 In `list` mode (default when `private_playbook_id` is omitted), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, and `first_test_kill_criteria`) without returning full bodies. Filter by `query`, `tags` (catalog tags), `custom_tags` (personal labels), `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 

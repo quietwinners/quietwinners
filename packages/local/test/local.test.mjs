@@ -8,7 +8,13 @@ import { PassThrough } from "node:stream";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { handleMcpMessage, validateToolResult } from "@quietwinners/core";
+import {
+  CLOUD_ONLY_TOOL_NAMES,
+  handleMcpMessage,
+  MCP_CONTRACT,
+  SELF_HOSTED_TOOL_NAMES,
+  validateToolResult,
+} from "@quietwinners/core";
 import {
   createLocalRuntime,
   decodeHtmlEntities,
@@ -22,7 +28,6 @@ import {
   isPrivateOrReservedIp,
   LocalQuoteVerifier,
   parseSitemapUrls,
-  RemoteMcpClient,
   resolveDbPath,
   safeFetch,
   SafeFetchError,
@@ -32,6 +37,59 @@ import {
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI_PATH = join(HERE, "..", "dist", "cli.js");
+
+const FAKE_DATA_KEY = "qw_test_fake_data_key";
+const WATCH_TOOL_NAMES = new Set([
+  "get_watch_updates",
+  "get_watchlist",
+  "update_watchlist",
+  "record_watch_feedback",
+]);
+
+/** Runtime environment with no provider keys and a data directory inside the test's temp folder. */
+function keylessEnv(home) {
+  return { QUIETWINNERS_HOME: home, QUIETWINNERS_NO_UPDATE_CHECK: "1" };
+}
+
+/** Environment for a spawned CLI: the parent's, minus provider keys and Quiet Winners settings. */
+function cliEnv(home) {
+  const env = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (name.startsWith("QUIETWINNERS_") || name.endsWith("_API_KEY")) continue;
+    env[name] = value;
+  }
+  return { ...env, ...keylessEnv(home) };
+}
+
+/** A fetch for keyed providers that records every request and never reaches the network. */
+function keyedRequestRecorder() {
+  const urls = [];
+  return {
+    urls,
+    fetchImpl: async (url) => {
+      urls.push(String(url));
+      throw new Error("Keyed provider requests are not expected in this test.");
+    },
+  };
+}
+
+function cloudOnlyCode(name) {
+  if (name === "request_hosted_teardown") return "HOSTED_UNAVAILABLE";
+  return WATCH_TOOL_NAMES.has(name) ? "WATCHES_NOT_AVAILABLE" : "SERVICE_UNAVAILABLE";
+}
+
+function cloudOnlyMessage(name) {
+  return `${name} is part of the Quiet Winners cloud version and is not available on a self-hosted server.`;
+}
+
+/** A self-hosted server cannot sign in to an account, so nothing it says may point at one. */
+function assertNoAccountSignIn(text, where) {
+  assert.doesNotMatch(
+    text,
+    /quietwinners log(in|out)|QUIETWINNERS_TOKEN|CONNECT_ACCOUNT|requires a connected|connected Quiet Winners account/i,
+    `${where} must not point at an account sign-in`,
+  );
+}
 
 function makeMockSiteServer() {
   const html = `<!doctype html>
@@ -390,111 +448,19 @@ describe("SSRF, timeout, ReDoS, and duplicate-ref safety", () => {
   });
 });
 
-describe("Remote bridge error propagation and task forwarding", () => {
-  it("preserves hosted content-text error codes and forwards pending get_task_result", async () => {
-    const hostedErr = {
-      jsonrpc: "2.0",
-      id: "x",
-      result: {
-        isError: true,
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({
-              error: {
-                code: "INSUFFICIENT_CREDITS",
-                retryable: false,
-                message: "Not enough credits",
-                data: { balance_credits: 0, required_credits: 5 },
-              },
-            }),
-          },
-        ],
-      },
-    };
-    const client = new RemoteMcpClient({
-      apiUrl: "https://example.invalid/mcp",
-      token: "tok",
-      fetchImpl: async () =>
-        new Response(JSON.stringify(hostedErr), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-    });
-    const errOut = await client.callTool("buy_teardown_report", {
-      site: "acme.example",
-      confirm_code: "abc",
-    });
-    assert.equal(errOut.type, "error");
-    assert.equal(errOut.code, "INSUFFICIENT_CREDITS");
-    assert.deepEqual(errOut.data, { balance_credits: 0, required_credits: 5 });
-
-    // Hosted pending task forwarding on get_task_result
-    const rt = createLocalRuntime({
-      dbPath: ":memory:",
-      token: "tok",
-      apiUrl: "https://example.invalid/mcp",
-      remoteFetchImpl: async (_url, init) => {
-        const req = JSON.parse(String(init?.body ?? "{}"));
-        if (req.params?.name === "lookup_site_traffic") {
-          return new Response(
-            JSON.stringify({
-              jsonrpc: "2.0",
-              id: req.id,
-              result: {
-                structuredContent: {
-                  status: "pending",
-                  task_id: "task_hosted123",
-                  retry_after_seconds: 15,
-                },
-                content: [],
-              },
-            }),
-            { status: 200, headers: { "content-type": "application/json" } },
-          );
-        }
-        return new Response(
-          JSON.stringify({
-            jsonrpc: "2.0",
-            id: req.id,
-            result: {
-              structuredContent: {
-                status: "done",
-                task_id: "task_hosted123",
-                tool: "lookup_site_traffic",
-                result: { site: "acme.example" },
-              },
-              content: [],
-            },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      },
-    });
-    try {
-      const r1 = await rt.dispatch("lookup_site_traffic", { site: "acme.example" });
-      assert.equal(r1.type, "ok");
-      assert.equal(r1.value.status, "pending");
-      const r2 = await rt.dispatch("get_task_result", { task_id: "task_hosted123" });
-      assert.equal(r2.type, "ok");
-      assert.equal(r2.value.status, "done");
-      assert.equal(r2.value.task_id, "task_hosted123");
-    } finally {
-      rt.close();
-    }
-  });
-});
-
 describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and stdio CLI", () => {
   it("passes strict outputSchema checks across quick/full teardowns, viewer XSS/CSP/auth, and concurrent stdio", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-e2e-"));
     assert.equal(resolveDbPath(undefined, { QUIETWINNERS_HOME: tmpDir }), join(tmpDir, "quietwinners.db"));
     const dbPath = join(tmpDir, "quietwinners.db");
     const mockSite = await makeMockSiteServer();
+    const keyed = keyedRequestRecorder();
 
+    // No provider keys: free public sources answer, paid questions name the keys that would.
     const runtime = createLocalRuntime({
       dbPath,
-      token: null,
+      env: keylessEnv(tmpDir),
+      byokFetchImpl: keyed.fetchImpl,
       fetchOptions: { allowPrivateHosts: true },
       dataFetcherOptions: {
         disableExternalApis: true,
@@ -566,6 +532,24 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       const autoQuestions = new Set(researchAuto.findings.map((f) => f.question));
       assert.ok(autoQuestions.has("admission.alive"));
       assert.ok(autoQuestions.has("admission.identity"));
+
+      // Free sources need no key. A paid question with no key fails with a note naming the keys
+      // that would answer it (the user's own third-party keys first); a derived question says to
+      // work it out from other findings.
+      const autoData = new Map(researchAuto.auto_data.map((a) => [a.question, a]));
+      assert.equal(autoData.get("admission.alive")?.status, "ok");
+      assert.equal("note" in autoData.get("admission.alive"), false);
+      assert.equal(autoData.get("traffic.visits")?.status, "failed");
+      assert.equal(
+        autoData.get("traffic.visits").note,
+        "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data.",
+      );
+      assert.equal(autoData.get("traction.time")?.status, "failed");
+      assert.match(autoData.get("traction.time").note, /Work it out from those findings\.$/);
+      for (const item of researchAuto.auto_data.filter((a) => a.status === "failed")) {
+        assert.equal(typeof item.note, "string", `${item.question} must say why it has no data`);
+        assertNoAccountSignIn(item.note, `auto_data note for ${item.question}`);
+      }
 
       // 2. Reject duplicate ref in record_findings
       const pricingAssign =
@@ -734,7 +718,49 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         assert.equal(authMcp.status, 200);
         const toolsJson = await authMcp.json();
-        assert.equal(toolsJson.result.tools.length, 28);
+        // A self-hosted server lists only its own 15 tools, never the cloud-only ones.
+        const listedNames = toolsJson.result.tools.map((t) => t.name);
+        assert.equal(listedNames.length, 15);
+        assert.deepEqual(listedNames, [...SELF_HOSTED_TOOL_NAMES]);
+        assert.ok(listedNames.every((name) => !CLOUD_ONLY_TOOL_NAMES.has(name)));
+
+        const postMcp = (payload) =>
+          fetch(`${httpSrv.url}/mcp`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              authorization: `Bearer ${httpSrv.mcpToken}`,
+            },
+            body: JSON.stringify(payload),
+          });
+
+        // Calling a cloud-only tool over HTTP is an unknown tool, not a call that needs an account.
+        let httpRpcId = 100;
+        for (const name of CLOUD_ONLY_TOOL_NAMES) {
+          const cloudReply = await postMcp({
+            jsonrpc: "2.0",
+            id: ++httpRpcId,
+            method: "tools/call",
+            params: { name, arguments: {} },
+          });
+          assert.equal(cloudReply.status, 200);
+          const cloudJson = await cloudReply.json();
+          assert.equal(cloudJson.result, undefined, `${name} must not run over HTTP`);
+          assert.deepEqual(cloudJson.error, { code: -32602, message: `Unknown tool: ${name}` });
+        }
+
+        // initialize answers with the self-hosted instructions, not the cloud server's.
+        const httpInit = await (
+          await postMcp({
+            jsonrpc: "2.0",
+            id: ++httpRpcId,
+            method: "initialize",
+            params: { protocolVersion: "2025-11-25" },
+          })
+        ).json();
+        assert.equal(httpInit.result.instructions, MCP_CONTRACT.localInstructions);
+        assert.notEqual(httpInit.result.instructions, MCP_CONTRACT.instructions);
+        assertNoAccountSignIn(httpInit.result.instructions, "HTTP MCP instructions");
 
         // Non-loopback Host header -> 403
         const badHostStatus = await new Promise((resolve, reject) => {
@@ -800,26 +826,23 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         const fullPlanId = String(fullConf.plan_id);
 
-        // social.mentions uses contract parameter `query` (platforms: reddit / x -> honest SOURCE_UNAVAILABLE offline)
-        const redditQuery = await callToolChecked("query_data_source", {
-          plan_id: fullPlanId,
-          question: "social.mentions",
-          items: [{ query: "acmemetrics", platform: "reddit", since: "2026-01-01" }],
-        });
-        assert.equal(redditQuery.results[0].status, "failed");
-        assert.equal(redditQuery.results[0].error_code, "SOURCE_UNAVAILABLE");
-        assert.ok(
-          !redditQuery.results[0].summary.toLowerCase().includes("requires a connected"),
-          `social.mentions summary must not falsely claim login unlocks reddit: ${redditQuery.results[0].summary}`,
-        );
-
-        const xQuery = await callToolChecked("query_data_source", {
-          plan_id: fullPlanId,
-          question: "social.mentions",
-          items: [{ query: "acmemetrics", platform: "x", since: "2026-01-01" }],
-        });
-        assert.equal(xQuery.results[0].status, "failed");
-        assert.equal(xQuery.results[0].error_code, "SOURCE_UNAVAILABLE");
+        // social.mentions uses contract parameter `query`. Reddit and X mentions need a key, so
+        // without one they fail with SOURCE_UNAVAILABLE and a summary naming the keys to add.
+        const missingMentionsKey =
+          /^No key is configured for social\.mentions\. Add a key for (?:.+ or )?Quiet Winners data\.$/;
+        for (const platform of ["reddit", "x"]) {
+          const mentionsQuery = await callToolChecked("query_data_source", {
+            plan_id: fullPlanId,
+            question: "social.mentions",
+            items: [{ query: "acmemetrics", platform, since: "2026-01-01" }],
+          });
+          const mentions = mentionsQuery.results[0];
+          assert.equal(mentions.status, "failed");
+          assert.equal(mentions.error_code, "SOURCE_UNAVAILABLE");
+          assert.equal(mentions.charged_credits, 0);
+          assert.match(mentions.summary, missingMentionsKey, `${platform}: ${mentions.summary}`);
+          assertNoAccountSignIn(mentions.summary, `social.mentions summary for ${platform}`);
+        }
 
         const fullSave = await callToolChecked("save_teardown_report", {
           plan_id: fullPlanId,
@@ -858,6 +881,28 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         await httpSrv.close();
       }
 
+      // 6b. The server-rendered dashboard (used without the built web app) shows no account
+      // connection badge. Its stylesheet still defines the badge classes, so look for an element.
+      const fallbackSrv = await startLocalHttpServer(runtime, {
+        host: "127.0.0.1",
+        port: 0,
+        webDistDir: null,
+      });
+      try {
+        for (const path of ["/", "/sites/acmemetrics.example"]) {
+          const res = await fetch(`${fallbackSrv.url}${path}`);
+          assert.equal(res.status, 200, path);
+          assert.ok((res.headers.get("content-security-policy") ?? "").includes("default-src 'none'"));
+          const html = await res.text();
+          assert.ok(html.includes("acmemetrics.example"), path);
+          assert.doesNotMatch(html, /class="[^"]*qw-viewer-conn/, `${path} must not render a connection badge`);
+          assert.doesNotMatch(html, /Offline local mode|Quiet Winners connected/);
+          assertNoAccountSignIn(html, path);
+        }
+      } finally {
+        await fallbackSrv.close();
+      }
+
       // 7. Concurrent stdio test: fast ping completes before slow tool call finishes
       const inStream = new PassThrough();
       const outStream = new PassThrough();
@@ -888,10 +933,21 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       await stdioDone;
       assert.deepEqual(order, ["fast", "slow"], "Fast stdio ping must not block behind a slow call");
 
-      // 8. Real spawned stdio CLI + list/status/export commands
+      // 8. Real spawned stdio CLI (self-hosted instructions and tools) + help/status/export commands
+      const cliRequests = [
+        { jsonrpc: "2.0", id: "i1", method: "initialize", params: { protocolVersion: "2025-11-25" } },
+        { jsonrpc: "2.0", id: "l1", method: "tools/list", params: {} },
+        ...[...CLOUD_ONLY_TOOL_NAMES].map((name) => ({
+          jsonrpc: "2.0",
+          id: `cloud-${name}`,
+          method: "tools/call",
+          params: { name, arguments: {} },
+        })),
+      ];
       const stdioOutput = await new Promise((resolve, reject) => {
         const child = spawn(process.execPath, [CLI_PATH, "mcp", "--db", dbPath], {
           stdio: ["pipe", "pipe", "pipe"],
+          env: cliEnv(tmpDir),
         });
         let stdout = "";
         let stderr = "";
@@ -903,19 +959,62 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         child.on("error", reject);
         child.on("close", (code) => resolve({ code, stdout, stderr }));
-        child.stdin.write(
-          `${JSON.stringify({ jsonrpc: "2.0", id: "i1", method: "initialize", params: { protocolVersion: "2025-11-25" } })}\n`,
-        );
+        for (const request of cliRequests) {
+          child.stdin.write(`${JSON.stringify(request)}\n`);
+        }
         child.stdin.end();
       });
       assert.equal(stdioOutput.code, 0, stdioOutput.stderr);
-      assert.equal(JSON.parse(stdioOutput.stdout.trim()).id, "i1");
+      // Replies may arrive in any order: the server handles lines concurrently.
+      const cliReplies = new Map(
+        stdioOutput.stdout
+          .split("\n")
+          .filter((line) => line.trim())
+          .map((line) => {
+            const message = JSON.parse(line);
+            return [message.id, message];
+          }),
+      );
+      assert.equal(cliReplies.size, cliRequests.length);
+      const cliInstructions = cliReplies.get("i1").result.instructions;
+      assert.equal(cliInstructions, MCP_CONTRACT.localInstructions);
+      assertNoAccountSignIn(cliInstructions, "stdio MCP instructions");
+      assert.deepEqual(
+        cliReplies.get("l1").result.tools.map((t) => t.name),
+        [...SELF_HOSTED_TOOL_NAMES],
+      );
+      for (const name of CLOUD_ONLY_TOOL_NAMES) {
+        const reply = cliReplies.get(`cloud-${name}`);
+        assert.equal(reply.result, undefined, `${name} must not run over stdio`);
+        assert.deepEqual(reply.error, { code: -32602, message: `Unknown tool: ${name}` });
+      }
+
+      // The CLI has no account commands: its help never mentions logging in or out.
+      for (const args of [["--help"], ["mcp", "--help"], ["serve", "--help"], ["status", "--help"]]) {
+        const help = execFileSync(process.execPath, [CLI_PATH, ...args], {
+          encoding: "utf8",
+          env: cliEnv(tmpDir),
+        });
+        const command = `quietwinners ${args.join(" ")}`;
+        assert.match(help, /Usage:/, command);
+        assert.doesNotMatch(help, /\blog ?(in|out)\b/i, `${command} must not mention login`);
+        assertNoAccountSignIn(help, command);
+        assert.ok(help.includes("QUIETWINNERS_API_KEY"), `${command} must name the data key variable`);
+      }
+
+      // status lists the Quiet Winners data key with the other keys instead of a connection state.
+      const statusOut = execFileSync(process.execPath, [CLI_PATH, "status", "--db", dbPath], {
+        encoding: "utf8",
+        env: cliEnv(tmpDir),
+      });
+      assert.match(statusOut, /^ {2}- quietwinners: not set \(set QUIETWINNERS_API_KEY\b/m);
+      assert.doesNotMatch(statusOut, /\blog ?(in|out)\b|connected|Quiet Winners Cloud/i);
 
       const exportedFile = join(tmpDir, "exported.html");
       execFileSync(
         process.execPath,
         [CLI_PATH, "export", "acmemetrics.example", "--db", dbPath, "--out", exportedFile],
-        { encoding: "utf8" },
+        { encoding: "utf8", env: cliEnv(tmpDir) },
       );
       assert.ok(existsSync(exportedFile));
       const diskHtml = readFileSync(exportedFile, "utf8");
@@ -1069,6 +1168,9 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           (n) => n.code === "CACHED_RESULT",
         ),
       );
+
+      // With no key configured, no keyed provider was ever asked for anything.
+      assert.deepEqual(keyed.urls, []);
     } finally {
       runtime.close();
       await mockSite.close();
@@ -1077,83 +1179,20 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
   });
 });
 
-describe("Local projects SQLite boundary and offline playbooks guidance", () => {
+describe("Local projects SQLite boundary and local playbooks guidance", () => {
   it("stores projects 100% locally in SQLite with optimistic locking, append-only logs, matrix snapshot, and PROJECT_FROZEN", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-projects-"));
     const dbPath = join(tmpDir, "projects.db");
     const playbooksDir = join(tmpDir, "playbooks");
-    let remoteCalls = 0;
+    const keyed = keyedRequestRecorder();
 
-    // Even when a remote token is configured, get_my_projects and save_my_project must stay 100% local (zero upload).
+    // Even when a Quiet Winners data key is configured, get_my_projects and save_my_project must stay 100% local (zero upload).
     const runtime = createLocalRuntime({
       dbPath,
       playbooksDir,
-      token: "tok-connected-test",
-      apiUrl: "https://example.invalid/mcp",
+      env: { ...keylessEnv(tmpDir), QUIETWINNERS_API_KEY: FAKE_DATA_KEY },
+      byokFetchImpl: keyed.fetchImpl,
       now: () => new Date("2026-12-10T18:00:00.000Z"),
-      remoteFetchImpl: async (_url, init) => {
-        remoteCalls += 1;
-        const req = JSON.parse(String(init?.body ?? "{}"));
-        if (req.params?.name === "search_playbooks") {
-          return new Response(
-            JSON.stringify({
-              jsonrpc: "2.0",
-              id: req.id,
-              result: {
-                structuredContent: {
-                  mode: "list",
-                  as_of_month: "2026-11",
-                  source: "hosted",
-                  playbooks: [
-                    {
-                      playbook_id: "pb_cloud_1",
-                      title: "Free Utility Tool Cluster",
-                      summary: "Build free single-purpose tools targeting long-tail search queries.",
-                      entry_kind: "tactic",
-                      knowledge_status: "active",
-                      evidence_level: "L3",
-                      tags: ["free_tools", "programmatic_seo"],
-                      conditions: { budget: "zero_budget", cadence: "one_off", time_to_results: "mid_term" },
-                      best_for: "Domains with existing topical authority",
-                      skip_if: "Thin cloned tool without unique UX",
-                      rising_sites_count: 3,
-                      updated_at: "2026-11-01T00:00:00.000Z",
-                      is_sample: false,
-                      requires_membership: true,
-                    },
-                  ],
-                  local_guidance: null,
-                },
-                content: [],
-              },
-            }),
-            { status: 200, headers: { "content-type": "application/json" } },
-          );
-        }
-        return new Response(
-          JSON.stringify({
-            jsonrpc: "2.0",
-            id: req.id,
-            result: {
-              isError: true,
-              content: [
-                {
-                  type: "text",
-                  text: JSON.stringify({
-                    error: {
-                      code: "PLAYBOOK_NOT_FOUND",
-                      retryable: false,
-                      message: "Not found",
-                      data: { playbook_id: String(req.params?.arguments?.playbook_id ?? "") },
-                    },
-                  }),
-                },
-              ],
-            },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      },
     });
 
     let seq = 0;
@@ -1194,6 +1233,10 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
     }
 
     try {
+      // The fake data key is picked up, so the zero-request checks below mean something.
+      const dataProvider = (await runtime.listProviders()).find((p) => p.id === "quietwinners");
+      assert.equal(dataProvider?.isConfigured(), true, "The fake Quiet Winners data key must be configured");
+
       // Seed a local finding for rival.example so matrix_snapshot populates from local SQLite.
       await runtime.siteResearch.writeFinding("rival.example", {
         layer: "private",
@@ -1406,176 +1449,32 @@ describe("Local projects SQLite boundary and offline playbooks guidance", () => 
       );
       assert.equal(frozenUnarchiveErr.data.project_id, projectId);
 
-      // Confirm ZERO remote HTTP calls were made by project tools despite remote token being set.
-      assert.equal(remoteCalls, 0, "Project tools must stay 100% local in SQLite with zero upload");
+      // Confirm ZERO keyed HTTP requests were made by project tools despite the data key being set.
+      assert.deepEqual(keyed.urls, [], "Project tools must stay 100% local in SQLite with zero upload");
 
-      // Connected search_playbooks forwards to remote
-      const remotePlaybooks = await callChecked("search_playbooks", { query: "utility tools" });
-      assert.equal(remotePlaybooks.source, "hosted");
-      assert.equal(remotePlaybooks.playbooks[0].playbook_id, "pb_cloud_1");
-      assert.equal(remoteCalls, 1);
+      // search_playbooks reads only local playbook files, even with a data key; the official
+      // library is part of the cloud version.
+      const localPlaybooks = await callChecked("search_playbooks", { query: "utility tools" });
+      assert.equal(localPlaybooks.source, "local");
+      assert.deepEqual(localPlaybooks.playbooks, []);
+      assert.match(localPlaybooks.local_guidance, /part of the Quiet Winners cloud version/);
+      assertNoAccountSignIn(localPlaybooks.local_guidance, "search_playbooks guidance");
+      assert.deepEqual(keyed.urls, [], "search_playbooks must not send anything with the data key");
     } finally {
       runtime.close();
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 
-  it("keeps local projects out of hosted playbook calls and forwards the caller's context unchanged", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-playbook-forward-"));
+  it("says official playbooks are in the cloud version and reads local playbook files safely", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-playbooks-"));
     const playbooksDir = join(tmpDir, "playbooks");
-    mkdirSync(playbooksDir, { recursive: true });
-    writeFileSync(
-      join(playbooksDir, "private-notes.md"),
-      `---
-title: Private Launch Notes
-summary: Launch checklist kept on this machine.
----
 
-# Private Launch Notes
-
-Publish the changelog before the announcement.
-`,
-      "utf8",
-    );
-
-    const hostedSummary = {
-      playbook_id: "pb_cloud_1",
-      title: "Free Utility Tool Cluster",
-      summary: "Build free single-purpose tools targeting long-tail search queries.",
-      entry_kind: "tactic",
-      knowledge_status: "active",
-      evidence_level: "L3",
-      tags: ["free_tools", "programmatic_seo"],
-      conditions: { budget: "zero_budget", cadence: "one_off", time_to_results: "mid_term" },
-      best_for: "Domains with existing topical authority",
-      skip_if: "Thin cloned tool without unique UX",
-      rising_sites_count: 3,
-      updated_at: "2026-11-01T00:00:00.000Z",
-      is_sample: false,
-    };
-    const hostedContent = {
-      entry_kind: "tactic",
-      knowledge_status: "active",
-      evidence_level: "L3",
-      tags: ["free_tools", "programmatic_seo"],
-      conditions: {
-        budget: "zero_budget",
-        cadence: "one_off",
-        team_size: "solo",
-        time_to_results: "mid_term",
-      },
-      at_a_glance: {
-        best_for: "Domains with existing topical authority",
-        skip_if: "Thin cloned tool without unique UX",
-        cost_note: "1-2 days per tool",
-      },
-      why_it_works: ["Free single-purpose tools attract recurring search traffic [R1]."],
-      proof: [],
-      first_test: {
-        experiment: "Launch one tool page [Inference].",
-        pass_signal: "50 clicks in 30 days [Inference].",
-        kill_criteria: "Zero impressions after 45 days [Inference].",
-      },
-      how_to: {
-        prerequisites: "Long-tail tool queries [R1].",
-        steps: [
-          {
-            title: "Ship tool",
-            detail: "Start with one tool per query [R1].",
-            caution: "Thin cloned tools with no unique UX get filtered out [R1].",
-          },
-        ],
-      },
-      sources: [
-        {
-          ref: "R1",
-          title: "Free Tool Growth Case",
-          author: "Quiet Winners",
-          publisher: "Quiet Winners",
-          url: "https://example.com/free-tools",
-          evidence_level: "L3",
-          origin: "observed_external",
-          published_at: "2026-10-01",
-          verified_at: "2026-11-01",
-          excerpt: "Single-purpose utility pages captured steady long-tail traffic.",
-        },
-      ],
-      conflicts: [],
-      related: [],
-      history: [{ at: "2026-11-01", action: "NEW", summary: "Published official playbook." }],
-    };
-    const jsonReply = (id, result) =>
-      new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    const errorReply = (id, code, data) =>
-      jsonReply(id, {
-        isError: true,
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({ error: { code, retryable: false, message: "Not found", data } }),
-          },
-        ],
-      });
-
-    // The hosted side has never seen a project saved on this machine, so it answers any
-    // project_id with PROJECT_NOT_FOUND.
-    const hostedCalls = [];
-    const runtime = createLocalRuntime({
+    const localRuntime = createLocalRuntime({
       dbPath: ":memory:",
       playbooksDir,
-      token: "tok-connected-test",
-      apiUrl: "https://example.invalid/mcp",
-      remoteFetchImpl: async (_url, init) => {
-        const body = String(init?.body ?? "{}");
-        const req = JSON.parse(body);
-        const name = req.params?.name;
-        const args = req.params?.arguments ?? {};
-        hostedCalls.push({ name, args, body });
-        if ("project_id" in args) {
-          return errorReply(req.id, "PROJECT_NOT_FOUND", { project_id: String(args.project_id) });
-        }
-        if (name === "search_playbooks") {
-          return jsonReply(req.id, {
-            structuredContent: {
-              mode: "list",
-              as_of_month: "2026-11",
-              source: "hosted",
-              playbooks: [{ ...hostedSummary, requires_membership: true }],
-              local_guidance: null,
-            },
-            content: [],
-          });
-        }
-        if (name === "get_playbook" && args.playbook_id === hostedSummary.playbook_id) {
-          return jsonReply(req.id, {
-            structuredContent: {
-              source: "hosted",
-              playbook: {
-                playbook_id: hostedSummary.playbook_id,
-                title: hostedSummary.title,
-                summary: hostedSummary.summary,
-                is_sample: false,
-                content: hostedContent,
-                body_markdown: "# Free Utility Tool Cluster\n\nStart with one tool per query.",
-              },
-              stats: null,
-              examples: [],
-            },
-            content: [],
-          });
-        }
-        return errorReply(req.id, "PLAYBOOK_NOT_FOUND", {
-          playbook_id: String(args.playbook_id ?? ""),
-        });
-      },
+      env: keylessEnv(tmpDir),
     });
-    const lastHostedCall = () => {
-      const { name, args } = hostedCalls.at(-1);
-      return { name, args };
-    };
 
     let seq = 0;
     async function call(name, args) {
@@ -1586,7 +1485,7 @@ Publish the changelog before the announcement.
           method: "tools/call",
           params: { name, arguments: args },
         }),
-        runtime.dispatch,
+        localRuntime.dispatch,
       );
       assert.equal(reply.status, 200);
       return reply.body.result;
@@ -1609,193 +1508,29 @@ Publish the changelog before the announcement.
     }
 
     try {
-      const saved = await callChecked("save_my_project", {
-        name: "Indie Metrics",
-        my_domain: "indiemetrics.example",
-        pitch: "Zero-cookie analytics for solo SaaS builders.",
-      });
-      const projectId = saved.project_id;
-      assert.equal(hostedCalls.length, 0);
-
-      // 1. search_playbooks: project_id stays local; every other argument is forwarded as given
-      const contextOverride = {
-        pitch: "Usage-based billing dashboards for API startups.",
-        stage: "scaling",
-        markets: ["DE"],
-        languages: ["de"],
-        budget_tier: "medium",
-        channels: ["newsletter"],
-        exclusions: { channels: ["cold email"], notes: ["no sponsored communities"] },
-      };
-      const searched = await callChecked("search_playbooks", {
-        project_id: projectId,
-        query: "utility tools",
-        context_override: contextOverride,
-        tag: "programmatic_seo",
-        limit: 5,
-      });
-      assert.equal(searched.source, "hosted");
-      assert.equal(searched.playbooks[0].playbook_id, "pb_cloud_1");
-      assert.equal(hostedCalls.length, 1);
-      assert.deepEqual(lastHostedCall(), {
-        name: "search_playbooks",
-        args: {
-          query: "utility tools",
-          context_override: contextOverride,
-          tag: "programmatic_seo",
-          limit: 5,
-        },
-      });
-
-      // 2. With project_id alone, nothing from the saved profile is sent in its place
-      const searchedByProject = await callChecked("search_playbooks", { project_id: projectId });
-      assert.equal(searchedByProject.source, "hosted");
-      assert.deepEqual(lastHostedCall(), { name: "search_playbooks", args: {} });
-
-      // 3. A context_override with only a pitch is not filled in from the saved profile
-      const pitchOnly = { pitch: "Usage-based billing dashboards for API startups." };
-      await callChecked("search_playbooks", { project_id: projectId, context_override: pitchOnly });
-      assert.deepEqual(lastHostedCall(), {
-        name: "search_playbooks",
-        args: { context_override: { pitch: pitchOnly.pitch } },
-      });
-      await callChecked("get_playbook", {
-        playbook_id: "pb_cloud_1",
-        project_id: projectId,
-        context_override: pitchOnly,
-      });
-      assert.deepEqual(lastHostedCall(), {
-        name: "get_playbook",
-        args: { playbook_id: "pb_cloud_1", context_override: { pitch: pitchOnly.pitch } },
-      });
-
-      // 4. get_playbook forwards the same way and returns the hosted playbook
-      const hostedRead = await callChecked("get_playbook", {
-        playbook_id: "pb_cloud_1",
-        project_id: projectId,
-        context_override: contextOverride,
-        include_examples: false,
-      });
-      assert.equal(hostedRead.source, "hosted");
-      assert.equal(hostedRead.playbook.playbook_id, "pb_cloud_1");
-      assert.deepEqual(lastHostedCall(), {
-        name: "get_playbook",
-        args: {
-          playbook_id: "pb_cloud_1",
-          context_override: contextOverride,
-          include_examples: false,
-        },
-      });
-
-      // 5. A playbook the hosted side does not have still falls back to the local file
-      const localRead = await callChecked("get_playbook", {
-        playbook_id: "private-notes",
-        project_id: projectId,
-      });
-      assert.equal(localRead.source, "local");
-      assert.equal(localRead.playbook.title, "Private Launch Notes");
-      assert.deepEqual(lastHostedCall(), {
-        name: "get_playbook",
-        args: { playbook_id: "private-notes" },
-      });
-
-      // 6. An unknown project_id is rejected locally, before anything is sent
-      const callsBeforeUnknown = hostedCalls.length;
-      const searchErr = await callExpectError(
-        "search_playbooks",
-        { project_id: "proj_missing", query: "utility tools" },
-        "PROJECT_NOT_FOUND",
-      );
-      assert.deepEqual(searchErr.data, { project_id: "proj_missing" });
-      const readErr = await callExpectError(
-        "get_playbook",
-        { playbook_id: "pb_cloud_1", project_id: "proj_missing" },
-        "PROJECT_NOT_FOUND",
-      );
-      assert.deepEqual(readErr.data, { project_id: "proj_missing" });
-      assert.equal(hostedCalls.length, callsBeforeUnknown);
-
-      // 7. The caller's own arguments object is left untouched
-      const directArgs = { project_id: projectId, query: "utility tools" };
-      const direct = await runtime.dispatch("search_playbooks", directArgs);
-      assert.equal(direct.type, "ok");
-      assert.deepEqual(directArgs, { project_id: projectId, query: "utility tools" });
-      assert.deepEqual(lastHostedCall(), {
-        name: "search_playbooks",
-        args: { query: "utility tools" },
-      });
-
-      // 8. Neither the project id nor any saved profile text left the machine
-      const sent = hostedCalls.map((c) => c.body).join("\n");
-      for (const localOnly of [
-        projectId,
-        "Indie Metrics",
-        "indiemetrics.example",
-        "Zero-cookie analytics",
-        "launched",
-        "bootstrapped",
-        "reddit",
-        "paid ads",
-      ]) {
-        assert.ok(!sent.includes(localOnly), `Hosted requests must not carry "${localOnly}"`);
-      }
-    } finally {
-      runtime.close();
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
-  });
-
-  it("provides clear public guidance offline and reads local private playbooks safely", async () => {
-    const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-playbooks-"));
-    const playbooksDir = join(tmpDir, "playbooks");
-
-    const offlineRuntime = createLocalRuntime({
-      dbPath: ":memory:",
-      playbooksDir,
-      token: null,
-    });
-
-    let seq = 0;
-    async function callChecked(name, args) {
-      const reply = await handleMcpMessage(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: ++seq,
-          method: "tools/call",
-          params: { name, arguments: args },
-        }),
-        offlineRuntime.dispatch,
-      );
-      assert.equal(reply.status, 200);
-      const res = reply.body.result;
-      assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-      const problems = validateToolResult(name, res.structuredContent);
-      assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
-      return res.structuredContent;
-    }
-
-    try {
-      // 1. Offline without any local playbook files -> returns clear guidance + CONNECT_ACCOUNT hint
+      // 1. Without any local playbook files -> clear guidance that the official library is the
+      // cloud version's, and nothing that points at an account.
       const emptySearch = await callChecked("search_playbooks", { query: "seo" });
       assert.equal(emptySearch.source, "local");
       assert.deepEqual(emptySearch.playbooks, []);
-      assert.ok(emptySearch.local_guidance.includes("quietwinners login"));
       assert.ok(emptySearch.local_guidance.includes("QUIETWINNERS_PLAYBOOKS_DIR"));
-      assert.ok(emptySearch.next.some((n) => n.hint === "CONNECT_ACCOUNT"));
-
-      const missingGet = await handleMcpMessage(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: ++seq,
-          method: "tools/call",
-          params: { name: "get_playbook", arguments: { playbook_id: "pb-live-only" } },
-        }),
-        offlineRuntime.dispatch,
+      assert.match(
+        emptySearch.local_guidance,
+        /official playbook library .* is part of the Quiet Winners cloud version\.$/,
       );
-      assert.equal(missingGet.body.result.isError, true);
-      const missingErr = JSON.parse(missingGet.body.result.content[0].text).error;
-      assert.equal(missingErr.code, "SERVICE_UNAVAILABLE");
-      assert.ok(missingErr.message.includes("quietwinners login"));
+      assertNoAccountSignIn(JSON.stringify(emptySearch), "search_playbooks without playbook files");
+
+      // A playbook that is not in the local folder is simply not found: there is no hosted fallback.
+      const missingErr = await callExpectError(
+        "get_playbook",
+        { playbook_id: "pb-live-only" },
+        "PLAYBOOK_NOT_FOUND",
+      );
+      assert.deepEqual(missingErr.data, { playbook_id: "pb-live-only" });
+      assert.match(missingErr.message, /^No playbook "pb-live-only" was found in /);
+      assert.match(missingErr.message, /Official Quiet Winners playbooks are part of the cloud version/);
+      assert.equal("next" in missingErr, false);
+      assertNoAccountSignIn(missingErr.message, "get_playbook not-found message");
 
       // 2. Reject path traversal playbook_id
       const traversal = await handleMcpMessage(
@@ -1805,12 +1540,12 @@ Publish the changelog before the announcement.
           method: "tools/call",
           params: { name: "get_playbook", arguments: { playbook_id: "../etc/passwd" } },
         }),
-        offlineRuntime.dispatch,
+        localRuntime.dispatch,
       );
       assert.equal(traversal.body.result.isError, true);
       assert.equal(JSON.parse(traversal.body.result.content[0].text).error.code, "INVALID_ARGUMENTS");
 
-      // 3. Add a local private Markdown playbook and verify offline search + read
+      // 3. Add a local private Markdown playbook and verify local search + read
       mkdirSync(playbooksDir, { recursive: true });
       writeFileSync(
         join(playbooksDir, "free-calculators.md"),
@@ -1845,7 +1580,8 @@ Ship clean, fast calculators paired with a contextual CTA to your core product.
       assert.equal(found.playbooks.length, 1);
       assert.equal(found.playbooks[0].playbook_id, "free-calculators");
       assert.equal(found.playbooks[0].requires_membership, false);
-      assert.ok(found.local_guidance.includes("quietwinners login"));
+      assert.match(found.local_guidance, /part of the Quiet Winners cloud version/);
+      assertNoAccountSignIn(found.local_guidance, "search_playbooks guidance");
 
       const detail = await callChecked("get_playbook", { playbook_id: "free-calculators" });
       assert.equal(detail.source, "local");
@@ -1883,24 +1619,20 @@ Audit crawl budget and internal links.
       const upperDetail = await callChecked("get_playbook", { playbook_id: "UPPER-SEO" });
       assert.equal(upperDetail.playbook.title, "Uppercase SEO Checklist");
 
-      const allOffline = await callChecked("search_playbooks", {});
-      const allIds = allOffline.playbooks.map((p) => p.playbook_id);
+      const allLocal = await callChecked("search_playbooks", {});
+      const allIds = allLocal.playbooks.map((p) => p.playbook_id);
       assert.ok(!allIds.includes("bad..id"), "Filenames containing .. must be ignored");
       assert.ok(!allIds.includes("escape-link"), "Symlinks escaping playbooksDir must be ignored");
 
-      const escapeGet = await handleMcpMessage(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: ++seq,
-          method: "tools/call",
-          params: { name: "get_playbook", arguments: { playbook_id: "escape-link" } },
-        }),
-        offlineRuntime.dispatch,
+      // A symlink escaping the folder is not a playbook at all.
+      const escapeErr = await callExpectError(
+        "get_playbook",
+        { playbook_id: "escape-link" },
+        "PLAYBOOK_NOT_FOUND",
       );
-      assert.equal(escapeGet.body.result.isError, true);
-      assert.equal(JSON.parse(escapeGet.body.result.content[0].text).error.code, "SERVICE_UNAVAILABLE");
+      assert.ok(!escapeErr.message.includes("SECRET OUTSIDE PLAYBOOKS DIR"));
 
-      // 5. Offline search_playbooks uses saved project pitch when not overridden
+      // 5. search_playbooks uses the saved project pitch when not overridden
       const savedProj = await callChecked("save_my_project", {
         name: "Calc Studio",
         pitch: "Single-purpose calculators",
@@ -1922,6 +1654,34 @@ Audit crawl budget and internal links.
         overriddenByArgs.playbooks.map((p) => p.playbook_id),
         ["UPPER-SEO"],
       );
+      // A context_override pitch is searched instead of the saved project pitch.
+      const overriddenByPitch = await callChecked("search_playbooks", {
+        project_id: savedProj.project_id,
+        context_override: { pitch: "Checklist" },
+      });
+      assert.deepEqual(
+        overriddenByPitch.playbooks.map((p) => p.playbook_id),
+        ["UPPER-SEO"],
+      );
+      const readForProject = await callChecked("get_playbook", {
+        playbook_id: "free-calculators",
+        project_id: savedProj.project_id,
+      });
+      assert.equal(readForProject.playbook.title, "Free Calculator Micro-Tools");
+
+      // An unknown project_id is rejected before any playbook is read.
+      const searchErr = await callExpectError(
+        "search_playbooks",
+        { project_id: "proj_missing", query: "calculators" },
+        "PROJECT_NOT_FOUND",
+      );
+      assert.deepEqual(searchErr.data, { project_id: "proj_missing" });
+      const readErr = await callExpectError(
+        "get_playbook",
+        { playbook_id: "free-calculators", project_id: "proj_missing" },
+        "PROJECT_NOT_FOUND",
+      );
+      assert.deepEqual(readErr.data, { project_id: "proj_missing" });
 
       // 6. Symlinked playbooksDir root itself still works while blocking escaping child symlinks
       const linkedDir = join(tmpDir, "playbooks-symlink");
@@ -1929,7 +1689,7 @@ Audit crawl budget and internal links.
       const symlinkRootRuntime = createLocalRuntime({
         dbPath: ":memory:",
         playbooksDir: linkedDir,
-        token: null,
+        env: keylessEnv(tmpDir),
       });
       try {
         const res = await symlinkRootRuntime.dispatch("search_playbooks", {});
@@ -1940,332 +1700,86 @@ Audit crawl budget and internal links.
         symlinkRootRuntime.close();
       }
     } finally {
-      offlineRuntime.close();
+      localRuntime.close();
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+});
 
-  it("rejects local proj_ ids on hosted watch calls with WATCH_LOCAL_PROJECT_NOT_ALLOWED", async () => {
-    let remoteCalls = 0;
-    const connectedRuntime = createLocalRuntime({
+describe("Self-hosted runtime boundary for cloud-only tools", () => {
+  it("refuses every cloud-only tool with the cloud-version message and never sends it with a data key", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-local-cloud-only-"));
+    const keyed = keyedRequestRecorder();
+    const runtime = createLocalRuntime({
       dbPath: ":memory:",
-      token: "qwpat_test_token",
-      apiUrl: "https://mcp.quietwinners.test/mcp",
-      remoteFetchImpl: async () => {
-        remoteCalls += 1;
-        return new Response(
+      env: { ...keylessEnv(tmpDir), QUIETWINNERS_API_KEY: FAKE_DATA_KEY },
+      byokFetchImpl: keyed.fetchImpl,
+    });
+    try {
+      const dataProvider = (await runtime.listProviders()).find((p) => p.id === "quietwinners");
+      assert.equal(dataProvider?.isConfigured(), true, "The fake Quiet Winners data key must be configured");
+
+      assert.equal(CLOUD_ONLY_TOOL_NAMES.size, 13);
+      assert.equal(SELF_HOSTED_TOOL_NAMES.length, 15);
+      let seq = 0;
+      for (const name of CLOUD_ONLY_TOOL_NAMES) {
+        assert.ok(!SELF_HOSTED_TOOL_NAMES.includes(name), `${name} must not be a self-hosted tool`);
+
+        // Called directly, the runtime refuses the tool instead of forwarding it anywhere.
+        await assert.rejects(
+          () => runtime.dispatch(name, {}),
+          (err) => {
+            assert.equal(err.code, cloudOnlyCode(name), name);
+            assert.equal(err.message, cloudOnlyMessage(name));
+            assert.equal(err.next, undefined, `${name} must not suggest connecting an account`);
+            return true;
+          },
+        );
+
+        // A server offering only the self-hosted tools answers the name as an unknown tool.
+        const reply = await handleMcpMessage(
           JSON.stringify({
             jsonrpc: "2.0",
-            id: 1,
-            result: {
-              structuredContent: {
-                storage: "hosted",
-                items: [],
-                next_cursor: null,
-                versions: { registry: "1.4.0", interface: "1.4.0" },
-              },
-            },
+            id: ++seq,
+            method: "tools/call",
+            params: { name, arguments: {} },
           }),
-          { status: 200, headers: { "content-type": "application/json" } },
+          runtime.dispatch,
+          { tools: SELF_HOSTED_TOOL_NAMES },
         );
-      },
-    });
-    const offlineRuntime = createLocalRuntime({ dbPath: ":memory:", token: null });
-    try {
-      const blockedUpdate = await handleMcpMessage(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "tools/call",
-          params: {
-            name: "update_watchlist",
-            arguments: {
-              action: "upsert",
-              site: "example.com",
-              link_project_ids: ["proj_local_123"],
-            },
-          },
-        }),
-        connectedRuntime.dispatch,
-      );
-      assert.equal(blockedUpdate.body.result.isError, true);
-      assert.equal(
-        JSON.parse(blockedUpdate.body.result.content[0].text).error.code,
-        "WATCH_LOCAL_PROJECT_NOT_ALLOWED",
-      );
-      assert.equal(remoteCalls, 0);
+        assert.equal(reply.body.result, undefined);
+        assert.deepEqual(reply.body.error, { code: -32602, message: `Unknown tool: ${name}` });
+      }
 
-      const allowedHosted = await handleMcpMessage(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: 2,
-          method: "tools/call",
-          params: {
-            name: "get_watch_updates",
-            arguments: { project_id: "01950000-0000-7000-8000-000000000001" },
-          },
-        }),
-        connectedRuntime.dispatch,
-      );
-      assert.equal(allowedHosted.body.result.isError, undefined);
-      assert.equal(remoteCalls, 1);
-
-      const offlineWatch = await handleMcpMessage(
-        JSON.stringify({
-          jsonrpc: "2.0",
-          id: 3,
-          method: "tools/call",
-          params: { name: "get_watch_updates", arguments: {} },
-        }),
-        offlineRuntime.dispatch,
-      );
-      assert.equal(offlineWatch.body.result.isError, undefined);
-      assert.equal(offlineWatch.body.result.structuredContent.storage, "local");
-      assert.deepEqual(offlineWatch.body.result.structuredContent.items, []);
-      assert.ok(
-        offlineWatch.body.result.structuredContent.next.some((n) => n.hint === "CONNECT_ACCOUNT"),
-      );
-    } finally {
-      connectedRuntime.close();
-      offlineRuntime.close();
-    }
-  });
-
-  it("handles 2.2.0 operator tools in offline vs connected mode and filters get_watch_updates by host", async () => {
-    const forwarded = [];
-    const connectedRuntime = createLocalRuntime({
-      dbPath: ":memory:",
-      token: "qwpat_operator_test",
-      apiUrl: "https://mcp.quietwinners.test/mcp",
-      remoteFetchImpl: async (_url, init) => {
-        const req = JSON.parse(String(init?.body ?? "{}"));
-        forwarded.push({ name: req.params?.name, args: req.params?.arguments });
-        if (req.params?.name === "get_watch_updates") {
-          const reqHost = req.params?.arguments?.host ?? null;
-          const cloudItems = [
-            {
-              id: "01950000-0000-7000-8000-000000000901",
-              diff_source: "user_watch_diffs",
-              diff_type: "operator_new_site_discovered",
-              host: "alpha.example",
-              operator_slug: "acme-labs",
-              seed_host: "seed-root.example",
-              project_ids: [],
-              account_level: true,
-              data_month: "2026-12",
-              summary: "Cloud operator event for alpha.example",
-              question: null,
-              created_at: "2026-12-14T12:00:00Z",
-            },
-            {
-              id: "01950000-0000-7000-8000-000000000902",
-              diff_source: "site_diffs",
-              diff_type: "pricing_changed",
-              host: "beta.example",
-              operator_slug: null,
-              seed_host: null,
-              project_ids: [],
-              account_level: true,
-              data_month: "2026-12",
-              summary: "Cloud pricing event for beta.example",
-              question: "pricing",
-              created_at: "2026-12-14T11:30:00Z",
-            },
-          ];
-          const filteredCloud = reqHost
-            ? cloudItems.filter((item) => item.host === reqHost)
-            : cloudItems;
-          return new Response(
-            JSON.stringify({
-              jsonrpc: "2.0",
-              id: req.id,
-              result: {
-                structuredContent: {
-                  storage: "hosted",
-                  items: filteredCloud,
-                  next_cursor: null,
-                  versions: { registry: "2.2.0", interface: "2.2.0" },
-                },
-              },
-            }),
-            { status: 200, headers: { "content-type": "application/json" } },
-          );
-        }
-        return new Response(
-          JSON.stringify({
-            jsonrpc: "2.0",
-            id: req.id,
-            result: {
-              structuredContent: {
-                ok: true,
-                tool: req.params?.name,
-                versions: { registry: "2.2.0", interface: "2.2.0" },
-              },
-            },
-          }),
-          { status: 200, headers: { "content-type": "application/json" } },
-        );
-      },
-    });
-    const offlineRuntime = createLocalRuntime({ dbPath: ":memory:", token: null });
-    try {
-      // Offline mode: cloud-only operator tools return SERVICE_UNAVAILABLE + CONNECT_ACCOUNT
-      for (const [toolName, args] of [
+      // Through the full contract listing, the refusal reaches the agent as a tool error with the
+      // documented code and no account hint.
+      for (const [name, args] of [
+        ["get_watch_updates", {}],
         ["get_operator_profile", { host: "example.com" }],
         ["quote_operator_xray", { host: "example.com" }],
         ["run_operator_xray", { quote_token: "xray_tok_1", confirm: true }],
       ]) {
-        const res = await handleMcpMessage(
+        const reply = await handleMcpMessage(
           JSON.stringify({
             jsonrpc: "2.0",
-            id: 1,
+            id: ++seq,
             method: "tools/call",
-            params: { name: toolName, arguments: args },
+            params: { name, arguments: args },
           }),
-          offlineRuntime.dispatch,
+          runtime.dispatch,
         );
-        assert.equal(res.body.result.isError, true, `${toolName} should fail offline`);
-        const errBody = JSON.parse(res.body.result.content[0].text).error;
-        assert.equal(errBody.code, "SERVICE_UNAVAILABLE");
-        assert.ok(errBody.next?.some((n) => n.hint === "CONNECT_ACCOUNT"));
+        assert.equal(reply.body.result.isError, true, `${name} must fail on a self-hosted server`);
+        const err = JSON.parse(reply.body.result.content[0].text).error;
+        assert.equal(err.code, cloudOnlyCode(name));
+        assert.equal(err.message, cloudOnlyMessage(name));
+        assert.equal("next" in err, false);
+        assertNoAccountSignIn(reply.body.result.content[0].text, name);
       }
 
-      // Offline mode: operator target_type on update_watchlist / get_watchlist returns WATCHES_NOT_AVAILABLE
-      const offlineOpWatch = await offlineRuntime.dispatch("update_watchlist", {
-        action: "upsert",
-        target_type: "operator",
-        site: "example.com",
-        items: [
-          {
-            item_kind: "operator_free_monitor",
-            question: "operator_free_monitor",
-            frequency: "event_driven",
-          },
-        ],
-      });
-      assert.equal(offlineOpWatch.type, "error");
-      assert.equal(offlineOpWatch.code, "WATCHES_NOT_AVAILABLE");
-
-      const offlineOpPreview = await offlineRuntime.dispatch("get_watchlist", {
-        preview_cost: {
-          target_type: "operator",
-          site: "example.com",
-          items: [
-            {
-              item_kind: "operator_free_monitor",
-              question: "operator_free_monitor",
-              frequency: "event_driven",
-            },
-          ],
-        },
-      });
-      assert.equal(offlineOpPreview.type, "error");
-      assert.equal(offlineOpPreview.code, "WATCHES_NOT_AVAILABLE");
-      assert.ok(offlineOpPreview.next?.some((n) => n.hint === "CONNECT_ACCOUNT"));
-
-      const offlineOpItemPreview = await offlineRuntime.dispatch("get_watchlist", {
-        preview_cost: {
-          site: "example.com",
-          items: [
-            {
-              item_kind: "operator_reverse_lookup",
-              question: "operator_reverse_lookup",
-              frequency: "monthly",
-            },
-          ],
-        },
-      });
-      assert.equal(offlineOpItemPreview.type, "error");
-      assert.equal(offlineOpItemPreview.code, "WATCHES_NOT_AVAILABLE");
-
-      // Offline mode: invalid host in get_watch_updates returns INVALID_ARGUMENTS
-      const invalidHostUpdates = await offlineRuntime.dispatch("get_watch_updates", {
-        host: "not a host!!!",
-      });
-      assert.equal(invalidHostUpdates.type, "error");
-      assert.equal(invalidHostUpdates.code, "INVALID_ARGUMENTS");
-      assert.ok(
-        invalidHostUpdates.data?.fields?.some((f) => f.path === "host"),
-        "expected invalid host field error",
-      );
-
-      // Offline mode: get_watch_updates filters local diffs by host
-      offlineRuntime.siteResearch.recordSiteDiff({
-        host: "alpha.example",
-        diffType: "pricing_changed",
-        question: "pricing",
-        summary: "Alpha pricing updated",
-        dataMonth: "2026-12",
-      });
-      offlineRuntime.siteResearch.recordSiteDiff({
-        host: "beta.example",
-        diffType: "pricing_changed",
-        question: "pricing",
-        summary: "Beta pricing updated",
-        dataMonth: "2026-12",
-      });
-      const filteredLocal = await offlineRuntime.dispatch("get_watch_updates", {
-        host: "https://www.Alpha.Example/pricing",
-      });
-      assert.equal(filteredLocal.type, "ok");
-      assert.equal(filteredLocal.value.items.length, 1);
-      assert.equal(filteredLocal.value.items[0].host, "alpha.example");
-
-      // Connected mode: operator tools & host-filtered updates merge cloud + local diffs cleanly
-      connectedRuntime.siteResearch.recordSiteDiff({
-        host: "alpha.example",
-        diffType: "pricing_changed",
-        question: "pricing",
-        summary: "Local pricing event for alpha.example",
-        dataMonth: "2026-12",
-        createdAt: "2026-12-14T10:00:00Z",
-      });
-      connectedRuntime.siteResearch.recordSiteDiff({
-        host: "beta.example",
-        diffType: "pricing_changed",
-        question: "pricing",
-        summary: "Local pricing event for beta.example",
-        dataMonth: "2026-12",
-        createdAt: "2026-12-14T11:00:00Z",
-      });
-      await connectedRuntime.dispatch("get_operator_profile", { operator_slug: "acme-labs" });
-      await connectedRuntime.dispatch("quote_operator_xray", { host: "example.com" });
-      await connectedRuntime.dispatch("run_operator_xray", {
-        quote_token: "xray_tok_1",
-        confirm: true,
-      });
-      const mergedHostRes = await connectedRuntime.dispatch("get_watch_updates", {
-        host: "https://www.Alpha.Example/pricing",
-      });
-      assert.equal(mergedHostRes.type, "ok");
-      assert.equal(mergedHostRes.value.storage, "hosted");
-      assert.deepEqual(
-        mergedHostRes.value.items.map((item) => ({
-          host: item.host,
-          diff_type: item.diff_type,
-          summary: item.summary,
-        })),
-        [
-          {
-            host: "alpha.example",
-            diff_type: "operator_new_site_discovered",
-            summary: "Cloud operator event for alpha.example",
-          },
-          {
-            host: "alpha.example",
-            diff_type: "pricing_changed",
-            summary: "Local pricing event for alpha.example",
-          },
-        ],
-      );
-      assert.deepEqual(
-        forwarded.map((f) => f.name),
-        ["get_operator_profile", "quote_operator_xray", "run_operator_xray", "get_watch_updates"],
-      );
-      assert.equal(forwarded[3].args.host, "alpha.example");
+      assert.deepEqual(keyed.urls, [], "Cloud-only tools must never be sent with the data key");
     } finally {
-      connectedRuntime.close();
-      offlineRuntime.close();
+      runtime.close();
+      rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 });

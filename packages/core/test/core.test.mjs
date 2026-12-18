@@ -11,6 +11,7 @@ import {
   canonicalMuteScopeJson,
   canonicalOperatorTargetKey,
   capRangeUnits,
+  CLOUD_ONLY_TOOL_NAMES,
   checkAnalyzableHost,
   checkFinding,
   checkLengths,
@@ -48,12 +49,14 @@ import {
   MCP_ERROR_CODES,
   MCP_TOOL_NAMES,
   mergeRequirements,
+  missingKeyReason,
   MODERN_PROTOCOL_VERSION,
   monthlyRunsForFrequency,
   muteRuleHash,
   nextPlanStatus,
   normalizeHost,
   normalizeScope,
+  OFFICIAL_BYOK_PROVIDERS,
   okOutcome,
   PLAN_EVENT_TYPES,
   PLAN_STATUSES,
@@ -70,6 +73,7 @@ import {
   resolveProviderCandidates,
   routeProviderFetch,
   scopeRequirement,
+  SELF_HOSTED_TOOL_NAMES,
   textProblems,
   trimContextPackToBudget,
   ttlDays,
@@ -111,7 +115,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.8.1");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.9.0");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -733,25 +737,32 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
     assert.ok(trimmed.endsWith("..."));
   });
 
-  test("providers routing follows 4-tier priority, strict failure semantics, and schema validation", async () => {
-    assert.deepEqual(PROVIDER_TIERS, ["free", "cloud", "byok", "custom"]);
+  test("providers routing tries free sources, then third-party keys, then Quiet Winners data, and never falls through on error", async () => {
+    assert.deepEqual(PROVIDER_TIERS, ["free", "byok", "custom"]);
+    assert.equal(OFFICIAL_BYOK_PROVIDERS[OFFICIAL_BYOK_PROVIDERS.length - 1], "quietwinners");
+    assert.equal("cloud" in defaultProvidersConfig(), false);
 
     const validCfg = {
       ...defaultProvidersConfig(),
       byok: {
         firecrawl: { enabled: true, apiKey: "fc-secret-value" },
+        quietwinners: { enabled: true, apiKey: "data-key-secret-value" },
       },
       questionOverrides: { "search.overview": "ahrefs" },
     };
     assert.deepEqual(validateProvidersConfig(validCfg), []);
     assert.ok(validateProvidersConfig({ version: 2 }).length > 0);
     assert.ok(validateProvidersConfig({ version: 1, byok: { unknown_vendor: { enabled: true } } }).length > 0);
+    assert.ok(validateProvidersConfig({ version: 1, cloud: { enabled: true } }).length > 0);
+    assert.ok(validateProvidersConfig({ version: 1, tierOrder: ["free", "cloud"] }).length > 0);
 
     const redacted = redactProvidersConfig(validCfg);
     assert.equal(redacted.byok.firecrawl?.configured, true);
+    assert.equal(redacted.byok.quietwinners?.configured, true);
     assert.equal(JSON.stringify(redacted).includes("fc-secret-value"), false);
+    assert.equal(JSON.stringify(redacted).includes("data-key-secret-value"), false);
 
-    let byokCalled = false;
+    let qwCalled = false;
     const freeUnconfigured = {
       id: "free_public",
       tier: "free",
@@ -760,69 +771,91 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
       isConfigured: () => false,
       fetch: async () => ({ status: "unconfigured", providerId: "free_public", tier: "free", reason: "off" }),
     };
-    const cloudFailing = {
-      id: "quietwinners_cloud",
-      tier: "cloud",
-      displayName: "Quiet Winners Cloud",
+    const similarwebFailing = {
+      id: "similarweb",
+      tier: "byok",
+      displayName: "Similarweb",
       supportsQuestion: () => true,
       isConfigured: () => true,
       fetch: async () => ({
         status: "error",
-        providerId: "quietwinners_cloud",
-        tier: "cloud",
-        code: "INSUFFICIENT_CREDITS",
+        providerId: "similarweb",
+        tier: "byok",
+        code: "AUTH_INVALID",
         retryable: false,
-        message: "Balance too low.",
+        message: "Key rejected.",
       }),
     };
-    const byokBackup = {
-      id: "ahrefs",
+    const qwData = {
+      id: "quietwinners",
       tier: "byok",
-      displayName: "Ahrefs BYOK",
+      displayName: "Quiet Winners data",
       supportsQuestion: () => true,
       isConfigured: () => true,
       fetch: async () => {
-        byokCalled = true;
-        return { status: "done", providerId: "ahrefs", tier: "byok", results: [] };
+        qwCalled = true;
+        return { status: "done", providerId: "quietwinners", tier: "byok", results: [] };
       },
     };
 
+    // Inside the keyed tier, registration order decides: third-party keys are registered first.
     const ordered = resolveProviderCandidates(
-      "search.overview",
-      [byokBackup, cloudFailing, freeUnconfigured],
+      "traffic.visits",
+      [freeUnconfigured, similarwebFailing, qwData],
       {},
     );
     assert.deepEqual(
       ordered.map((p) => p.id),
-      ["free_public", "quietwinners_cloud", "ahrefs"],
+      ["free_public", "similarweb", "quietwinners"],
     );
 
-    // Configured cloud error MUST NOT silently fall through to spend on BYOK backup
+    // A configured third-party key that fails MUST NOT fall through to spend Quiet Winners credits
     const routed = await routeProviderFetch(
-      { host: "example.com", questions: ["search.overview"] },
-      [byokBackup, cloudFailing, freeUnconfigured],
+      { host: "example.com", questions: ["traffic.visits"] },
+      [freeUnconfigured, similarwebFailing, qwData],
     );
     assert.equal(routed.status, "error");
-    assert.equal(routed.providerId, "quietwinners_cloud");
-    assert.equal(byokCalled, false, "must never silently fall through to another paid provider on error");
+    assert.equal(routed.providerId, "similarweb");
+    assert.equal(qwCalled, false, "must never silently fall through to another provider on error");
 
     // Per-question override restricts candidates strictly to the named provider
-    const overridden = resolveProviderCandidates(
-      "search.overview",
-      [byokBackup, cloudFailing, freeUnconfigured],
-      { questionOverrides: { "search.overview": "ahrefs" } },
+    assert.deepEqual(
+      resolveProviderCandidates("traffic.visits", [freeUnconfigured, similarwebFailing, qwData], {
+        questionOverrides: { "traffic.visits": "quietwinners" },
+      }).map((p) => p.id),
+      ["quietwinners"],
     );
     assert.deepEqual(
-      overridden.map((p) => p.id),
-      ["ahrefs"],
-    );
-    assert.deepEqual(
-      resolveProviderCandidates(
-        "search.overview",
-        [byokBackup, cloudFailing, freeUnconfigured],
-        { questionOverrides: { "search.overview": "similar_web_typo" } },
-      ),
+      resolveProviderCandidates("traffic.visits", [freeUnconfigured, similarwebFailing, qwData], {
+        questionOverrides: { "traffic.visits": "similar_web_typo" },
+      }),
       [],
+    );
+    const overriddenToQw = await routeProviderFetch(
+      { host: "example.com", questions: ["traffic.visits"] },
+      [freeUnconfigured, similarwebFailing, qwData],
+      { questionOverrides: { "traffic.visits": "quietwinners" } },
+    );
+    assert.equal(overriddenToQw.status, "done");
+    assert.equal(overriddenToQw.providerId, "quietwinners");
+
+    // With no key at all, the answer names every provider that could answer the question
+    const unconfiguredSimilarweb = { ...similarwebFailing, isConfigured: () => false };
+    const unconfiguredQw = { ...qwData, isConfigured: () => false };
+    const noKeys = await routeProviderFetch(
+      { host: "example.com", questions: ["traffic.visits"] },
+      [unconfiguredSimilarweb, unconfiguredQw],
+    );
+    assert.equal(noKeys.status, "unconfigured");
+    assert.equal(noKeys.providerId, "similarweb");
+    assert.match(noKeys.reason, /Add a key for Similarweb or Quiet Winners data/);
+    assert.equal(
+      missingKeyReason(["search.overview"], [
+        { displayName: "Ahrefs" },
+        { displayName: "Semrush" },
+        { displayName: "Quiet Winners data" },
+      ]),
+      "No key is configured for search.overview. Add a key for Ahrefs, Semrush or Quiet Winners data.",
     );
 
     // Multi-question batch skips providers with partial support and routes to a provider supporting all questions
@@ -838,23 +871,23 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
         return { status: "done", providerId: "free_public", tier: "free", results: [] };
       },
     };
-    const cloudAll = {
-      id: "quietwinners_cloud",
-      tier: "cloud",
-      displayName: "Quiet Winners Cloud",
+    const qwAll = {
+      id: "quietwinners",
+      tier: "byok",
+      displayName: "Quiet Winners data",
       supportsQuestion: () => true,
       isConfigured: () => true,
       fetch: async (req) => ({
         status: "done",
-        providerId: "quietwinners_cloud",
-        tier: "cloud",
+        providerId: "quietwinners",
+        tier: "byok",
         results: req.questions.map((question) => ({ question, ok: true })),
       }),
     };
     const ahrefsSearch = {
       id: "ahrefs",
       tier: "byok",
-      displayName: "Ahrefs BYOK",
+      displayName: "Ahrefs",
       supportsQuestion: (q) => q.startsWith("search."),
       isConfigured: () => true,
       fetch: async (req) => ({
@@ -867,16 +900,24 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
 
     const batchOutcome = await routeProviderFetch(
       { host: "example.com", questions: ["admission.alive", "traffic.visits"] },
-      [freePartial, cloudAll, ahrefsSearch],
+      [freePartial, ahrefsSearch, qwAll],
     );
     assert.equal(batchOutcome.status, "done");
-    assert.equal(batchOutcome.providerId, "quietwinners_cloud");
+    assert.equal(batchOutcome.providerId, "quietwinners");
     assert.equal(freeBatchCalled, false);
+
+    // A third-party key that supports every question answers before Quiet Winners data
+    const searchBatch = await routeProviderFetch(
+      { host: "example.com", questions: ["search.overview", "search.backlinks"] },
+      [freePartial, ahrefsSearch, qwAll],
+    );
+    assert.equal(searchBatch.status, "done");
+    assert.equal(searchBatch.providerId, "ahrefs");
 
     // Non-index-0 questionOverrides mismatch returns INVALID_ARGUMENTS instead of silently ignoring index >= 1
     const mixedOverrideOutcome = await routeProviderFetch(
       { host: "example.com", questions: ["admission.alive", "traffic.visits"] },
-      [freePartial, cloudAll, ahrefsSearch],
+      [freePartial, ahrefsSearch, qwAll],
       { questionOverrides: { "traffic.visits": "ahrefs" } },
     );
     assert.equal(mixedOverrideOutcome.status, "error");
@@ -886,7 +927,7 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
     // Conflicting overrides across questions in a batch also return INVALID_ARGUMENTS
     const conflictOverrideOutcome = await routeProviderFetch(
       { host: "example.com", questions: ["search.overview", "search.backlinks"] },
-      [cloudAll, ahrefsSearch],
+      [ahrefsSearch, qwAll],
       { questionOverrides: { "search.overview": "ahrefs", "search.backlinks": "semrush" } },
     );
     assert.equal(conflictOverrideOutcome.status, "error");
@@ -895,19 +936,19 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
     // Identical override across all questions in a batch applies when the provider supports every question
     const sharedOverrideOutcome = await routeProviderFetch(
       { host: "example.com", questions: ["search.overview", "search.backlinks"] },
-      [cloudAll, ahrefsSearch],
+      [ahrefsSearch, qwAll],
       { questionOverrides: { "search.overview": "ahrefs", "search.backlinks": "ahrefs" } },
     );
     assert.equal(sharedOverrideOutcome.status, "done");
     assert.equal(sharedOverrideOutcome.providerId, "ahrefs");
 
-    // Explicit override NEVER silently falls back to Cloud when unsupported, typo'd, or unconfigured
-    let cloudCallsOnOverrideError = 0;
-    const cloudTracked = {
-      ...cloudAll,
+    // Explicit override NEVER silently falls back to Quiet Winners data when unsupported, typo'd, or unconfigured
+    let qwCallsOnOverrideError = 0;
+    const qwTracked = {
+      ...qwAll,
       fetch: async (req) => {
-        cloudCallsOnOverrideError += 1;
-        return cloudAll.fetch(req);
+        qwCallsOnOverrideError += 1;
+        return qwAll.fetch(req);
       },
     };
     const unconfiguredAhrefs = {
@@ -915,55 +956,55 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
       isConfigured: () => false,
     };
 
-    // 1. Unsupported question override returns INVALID_ARGUMENTS with 0 cloud calls
+    // 1. Unsupported question override returns INVALID_ARGUMENTS with no Quiet Winners data call
     const unsupportedOverrideOutcome = await routeProviderFetch(
       { host: "example.com", questions: ["search.overview", "traffic.visits"] },
-      [cloudTracked, ahrefsSearch],
+      [ahrefsSearch, qwTracked],
       { questionOverrides: { "search.overview": "ahrefs", "traffic.visits": "ahrefs" } },
     );
     assert.equal(unsupportedOverrideOutcome.status, "error");
     assert.equal(unsupportedOverrideOutcome.code, "INVALID_ARGUMENTS");
     assert.match(unsupportedOverrideOutcome.message, /traffic\.visits/);
-    assert.equal(cloudCallsOnOverrideError, 0);
+    assert.equal(qwCallsOnOverrideError, 0);
 
-    // 2. Typo / unknown provider ID override returns INVALID_ARGUMENTS with 0 cloud calls
+    // 2. Typo / unknown provider ID override returns INVALID_ARGUMENTS with no Quiet Winners data call
     const typoOverrideOutcome = await routeProviderFetch(
       { host: "example.com", questions: ["traffic.visits"] },
-      [cloudTracked, ahrefsSearch],
+      [ahrefsSearch, qwTracked],
       { questionOverrides: { "traffic.visits": "similar_web" } },
     );
     assert.equal(typoOverrideOutcome.status, "error");
     assert.equal(typoOverrideOutcome.code, "INVALID_ARGUMENTS");
     assert.match(typoOverrideOutcome.message, /similar_web/);
-    assert.equal(cloudCallsOnOverrideError, 0);
+    assert.equal(qwCallsOnOverrideError, 0);
 
-    // 3. Unconfigured (missing API key) override returns unconfigured with 0 cloud calls
+    // 3. Unconfigured (missing API key) override returns unconfigured with no Quiet Winners data call
     const unconfiguredOverrideOutcome = await routeProviderFetch(
       { host: "example.com", questions: ["search.overview"] },
-      [cloudTracked, unconfiguredAhrefs],
+      [unconfiguredAhrefs, qwTracked],
       { questionOverrides: { "search.overview": "ahrefs" } },
     );
     assert.equal(unconfiguredOverrideOutcome.status, "unconfigured");
     assert.equal(unconfiguredOverrideOutcome.providerId, "ahrefs");
-    assert.equal(cloudCallsOnOverrideError, 0);
+    assert.equal(qwCallsOnOverrideError, 0);
 
     // 4. validateProvidersConfig with providers rejects unsupported and unknown questionOverrides
     assert.ok(
       validateProvidersConfig(
         { version: 1, questionOverrides: { "traffic.visits": "ahrefs" } },
-        { providers: [cloudTracked, ahrefsSearch] },
+        { providers: [ahrefsSearch, qwTracked] },
       ).length > 0,
     );
     assert.ok(
       validateProvidersConfig(
         { version: 1, questionOverrides: { "traffic.visits": "similar_web" } },
-        { providers: [cloudTracked, ahrefsSearch] },
+        { providers: [ahrefsSearch, qwTracked] },
       ).length > 0,
     );
     assert.deepEqual(
       validateProvidersConfig(
         { version: 1, questionOverrides: { "search.overview": "ahrefs" } },
-        { providers: [cloudTracked, ahrefsSearch] },
+        { providers: [ahrefsSearch, qwTracked] },
       ),
       [],
     );
@@ -2351,7 +2392,26 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
     assert.equal(eventEstimate.totalMonthlyUnits, 0);
   });
 
-  test("createToolDispatcher gates cloud-only operator tools offline and forwards when connected", async () => {
+  test("a self-hosted server leaves out the 13 cloud-only tools and refuses them if called", async () => {
+    const cloudOnly = [
+      "search_leaderboard",
+      "get_teardown_report",
+      "buy_teardown_report",
+      "get_account_credits",
+      "lookup_site_traffic",
+      "request_hosted_teardown",
+      "get_watch_updates",
+      "get_watchlist",
+      "update_watchlist",
+      "record_watch_feedback",
+      "get_operator_profile",
+      "quote_operator_xray",
+      "run_operator_xray",
+    ];
+    assert.deepEqual([...CLOUD_ONLY_TOOL_NAMES].sort(), [...cloudOnly].sort());
+    assert.equal(SELF_HOSTED_TOOL_NAMES.length, MCP_TOOL_NAMES.length - cloudOnly.length);
+    for (const name of cloudOnly) assert.equal(SELF_HOSTED_TOOL_NAMES.includes(name), false);
+
     const basePorts = {
       siteResearch: {},
       quoteVerifier: {},
@@ -2360,50 +2420,42 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
       billing: {},
       clock: { now: () => new Date("2026-12-14T12:00:00Z") },
     };
-
-    const offlineDispatch = createToolDispatcher(basePorts);
-    await assert.rejects(
-      () => offlineDispatch("get_operator_profile", {}),
-      (err) => err.code === "INVALID_ARGUMENTS",
-    );
-    await assert.rejects(
-      () => offlineDispatch("quote_operator_xray", {}),
-      (err) => err.code === "INVALID_ARGUMENTS",
-    );
-    for (const [name, args] of [
-      ["get_operator_profile", { host: "example.com" }],
-      ["quote_operator_xray", { host: "example.com" }],
-      ["run_operator_xray", { quote_token: "tok_1", confirm: true }],
-    ]) {
+    const dispatch = createToolDispatcher(basePorts);
+    for (const name of cloudOnly) {
       await assert.rejects(
-        () => offlineDispatch(name, args),
+        () => dispatch(name, { host: "example.com" }),
         (err) =>
-          err.code === "SERVICE_UNAVAILABLE" &&
-          err.next?.some((n) => n.hint === "CONNECT_ACCOUNT"),
+          ["SERVICE_UNAVAILABLE", "WATCHES_NOT_AVAILABLE", "HOSTED_UNAVAILABLE"].includes(err.code) &&
+          /cloud version/.test(err.message) &&
+          !/login/i.test(err.message) &&
+          !(err.next ?? []).some((n) => n.hint === "CONNECT_ACCOUNT"),
       );
     }
 
-    const calls = [];
-    const connectedDispatch = createToolDispatcher({
-      ...basePorts,
-      remote: {
-        isConnected: () => true,
-        callTool: async (name, args) => {
-          calls.push({ name, args });
-          return okOutcome({ forwarded: name });
-        },
-      },
-    });
-    const res1 = await connectedDispatch("get_operator_profile", { operator_slug: "acme-labs" });
-    const res2 = await connectedDispatch("quote_operator_xray", { host: "example.com" });
-    const res3 = await connectedDispatch("run_operator_xray", { quote_token: "tok_1", confirm: true });
-    assert.equal(res1.type, "ok");
-    assert.equal(res2.type, "ok");
-    assert.equal(res3.type, "ok");
-    assert.deepEqual(
-      calls.map((c) => c.name),
-      ["get_operator_profile", "quote_operator_xray", "run_operator_xray"],
+    // The protocol layer lists only the offered tools and answers the others as unknown tools.
+    const listed = await handleMcpMessage(
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+      dispatch,
+      { headers: { get: (n) => (n.toLowerCase() === "mcp-protocol-version" ? "2025-11-25" : null) }, tools: SELF_HOSTED_TOOL_NAMES },
     );
+    const names = listed.body.result.tools.map((t) => t.name);
+    assert.deepEqual(names, MCP_TOOL_NAMES.filter((n) => !cloudOnly.includes(n)));
+    const refused = await handleMcpMessage(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: { name: "search_leaderboard", arguments: {} },
+      }),
+      dispatch,
+      { headers: { get: (n) => (n.toLowerCase() === "mcp-protocol-version" ? "2025-11-25" : null) }, tools: SELF_HOSTED_TOOL_NAMES },
+    );
+    assert.match(refused.body.error.message, /Unknown tool: search_leaderboard/);
+
+    // The self-hosted instructions name none of the cloud-only tools
+    for (const name of cloudOnly) {
+      assert.equal(MCP_CONTRACT.localInstructions.includes(`\`${name}\``), false, name);
+    }
   });
 
   test("save_teardown_report returns actual spent_credits on fresh save and idempotent replay", async () => {

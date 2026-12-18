@@ -1,5 +1,5 @@
 // Read and mutation helpers backing the local web dashboard JSON API (/api/*).
-// Secrets (cloud tokens and BYOK API keys) are strictly write-only and never echoed back.
+// Provider API keys are strictly write-only and never echoed back.
 import {
   McpToolError,
   OFFICIAL_BYOK_PROVIDERS,
@@ -28,20 +28,14 @@ import type {
   WorkspaceEvidenceRef,
 } from "@quietwinners/renderer";
 
-import {
-  clearStoredToken,
-  normalizeEndpointForComparison,
-  readStoredConfig,
-  resolveExpectedEnvApiUrl,
-  writeStoredConfig,
-} from "../config.js";
+import { normalizeEndpointForComparison } from "../config.js";
 import {
   buildEffectiveRedactedProvidersStatus,
   OFFICIAL_BYOK_ENV_VARS,
   ProvidersConfigError,
   resolveByokCredentials,
 } from "../providers/configStore.js";
-import { validateByokBaseUrl, validateEndpointUrl } from "../providers/httpHelpers.js";
+import { validateByokBaseUrl } from "../providers/httpHelpers.js";
 import type { LocalRuntime } from "../runtime.js";
 import { LocalPlaybookStore } from "../storage/localPlaybooks.js";
 import type { StoredSiteDiff } from "../storage/sqlite.js";
@@ -52,7 +46,11 @@ const BYOK_DISPLAY_NAMES: Readonly<Record<OfficialByokProviderId, string>> = {
   semrush: "Semrush",
   firecrawl: "Firecrawl",
   tavily: "Tavily",
+  quietwinners: "Quiet Winners data",
 };
+
+/** Where a user creates a Quiet Winners data key (an access token limited to data requests). */
+export const QUIETWINNERS_DATA_KEY_URL = "https://quietwinners.com/settings/api-access";
 
 const VALID_BYOK_SET = new Set<string>(OFFICIAL_BYOK_PROVIDERS);
 
@@ -257,17 +255,10 @@ export async function buildBootstrapPayload(
         includeSuperseded: true,
       })
     : [];
-  const watches = runtime.siteResearch.listLocalWatches({ includeStopped: false });
   const diffs = runtime.siteResearch.listSiteDiffs({ includeArchived: false, limit: 200 });
   const prefs = readUiPreferences(runtime);
-  const connected = runtime.remote.isConnected();
 
   return {
-    connection: {
-      connected,
-      label: connected ? "Quiet Winners connected" : "Offline local mode",
-      apiUrl: runtime.config.apiUrl,
-    },
     schemaVersion: runtime.siteResearch.getSchemaVersion(),
     dbPath: runtime.config.dbPath,
     playbooksDir: runtime.config.playbooksDir,
@@ -279,7 +270,6 @@ export async function buildBootstrapPayload(
     teardowns,
     referencesByHost,
     playbooksCount: localPlaybooks.length,
-    watchesCount: watches.length,
     diffsCount: diffs.length,
   };
 }
@@ -301,7 +291,6 @@ export async function buildSiteDetailPayload(
     includeArchived: true,
     limit: 100,
   });
-  const watch = runtime.siteResearch.getLocalWatchByHost(canonicalHost);
   const referencedBy = runtime.siteResearch
     .listAllProjectDispositions()
     .filter((d) => d.host === canonicalHost)
@@ -317,7 +306,6 @@ export async function buildSiteDetailPayload(
     !plans.length &&
     !teardowns.length &&
     !diffs.length &&
-    !watch &&
     !referencedBy.length
   ) {
     return null;
@@ -375,14 +363,6 @@ export async function buildSiteDetailPayload(
       createdAt: p.createdAt,
       questionCount: Object.keys(p.scope.required).length,
     })),
-    watch: watch
-      ? {
-          watchId: watch.watchId,
-          status: watch.status,
-          accountPinned: watch.accountPinned,
-          projectIds: watch.projectIds,
-        }
-      : null,
     referencedBy,
   };
 }
@@ -631,156 +611,12 @@ export async function exportLocalPlaybookPayload(
   return store.exportLocalPlaybook(playbookId, format);
 }
 
-export async function buildWatchlistPayload(
-  runtime: LocalRuntime,
-  options: { projectId?: string; includeArchived?: boolean } = {},
-): Promise<Record<string, unknown>> {
-  const watchListArgs: Record<string, unknown> = {};
-  if (options.projectId && !runtime.remote.isConnected()) {
-    watchListArgs.project_id = options.projectId;
-  }
-  const updatesArgs: Record<string, unknown> = {
-    limit: 50,
-    include_archived: options.includeArchived === true,
-  };
-  if (options.projectId) {
-    updatesArgs.project_id = options.projectId;
-  }
-
-  const [listOutcome, updatesOutcome] = await Promise.all([
-    safeDispatch(runtime, "get_watchlist", watchListArgs),
-    safeDispatch(runtime, "get_watch_updates", updatesArgs),
-  ]);
-
-  const listVal =
-    listOutcome.type === "ok"
-      ? listOutcome.value
-      : {
-          storage: "local",
-          limits: { max_sites: 0, active_sites: 0, cooldown_sites: 0, cooldown_days: 0, next_slot_available_at: null },
-          watches: [],
-          watch_items: [],
-          mute_rules: [],
-          monthly_usage: { estimated_monthly_credits: 0, spent_this_month_credits: 0 },
-        };
-
-  const rawItems =
-    updatesOutcome.type === "ok" && Array.isArray(updatesOutcome.value.items)
-      ? (updatesOutcome.value.items as Array<Record<string, unknown>>)
-      : [];
-
-  const updates: SiteTimelineItem[] = rawItems.map((item) => {
-    const detail = isRecord(item.detail) ? item.detail : null;
-    const structuredDiff =
-      detail && isRecord(detail.structured_diff) && Array.isArray(detail.structured_diff.rows)
-        ? (detail.structured_diff as unknown as SiteTimelineItem["structuredDiff"])
-        : null;
-    const host = typeof item.host === "string" ? item.host : "unknown";
-    const insightObj = isRecord(item.insight) ? item.insight : null;
-    return {
-      id: String(item.id),
-      host,
-      siteHref: host !== "unknown" ? `/sites/${encodeURIComponent(host)}` : null,
-      diffType: String(item.diff_type ?? "research_updated"),
-      questionOrMetric: typeof item.question === "string" ? item.question : null,
-      period:
-        typeof item.data_month === "string"
-          ? item.data_month
-          : String(item.created_at ?? "").slice(0, 7) || "2026-12",
-      occurredAt: typeof item.created_at === "string" ? item.created_at : null,
-      summary: String(item.summary ?? ""),
-      beforeText:
-        detail && typeof detail.before_statement === "string" ? detail.before_statement : null,
-      afterText:
-        detail && typeof detail.after_statement === "string" ? detail.after_statement : null,
-      variantKind:
-        item.variant_kind === "suspected_ab_test" ||
-        item.variant_kind === "regional_or_variant_pricing"
-          ? item.variant_kind
-          : null,
-      structuredDiff,
-      objectiveInsight:
-        insightObj && typeof insightObj.note === "string" ? insightObj.note : null,
-      source: listVal.storage === "hosted" && item.diff_source !== "site_diffs" ? "official" : "local",
-      archived: item.archived === true,
-    };
-  });
-
-  const prefs = readUiPreferences(runtime);
-  const note =
-    listVal.storage === "hosted"
-      ? "Connected to Quiet Winners Cloud. Hosted watch alerts are merged with local comparison diffs."
-      : "Offline local mode: site_diffs update only when you re-run local teardown comparisons (no background daemon). Connect Quiet Winners Cloud in Settings for scheduled monitoring.";
-
-  return {
-    ...listVal,
-    updates,
-    lastVisitedAt: prefs.lastVisitedAt,
-    note,
-  };
-}
-
 export async function buildSettingsPayload(
   runtime: LocalRuntime,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Record<string, unknown>> {
   const providersConfig = await runtime.providersConfigStore.read();
   const redacted = buildEffectiveRedactedProvidersStatus(providersConfig, env);
-  const storedCfg = readStoredConfig(runtime.config.configPath);
-  const expectedEnvApiUrl = resolveExpectedEnvApiUrl(env);
-  const envTokenApplies =
-    normalizeEndpointForComparison(runtime.config.apiUrl) === expectedEnvApiUrl;
-  const envToken = envTokenApplies ? (env.QUIETWINNERS_TOKEN?.trim() || null) : null;
-  const storedToken = storedCfg.token?.trim() || null;
-  const activeToken = runtime.config.token?.trim() || null;
-  const connected = runtime.remote.isConnected();
-  const tokenSource: "env" | "config" | "none" =
-    !connected || !activeToken
-      ? "none"
-      : storedToken && activeToken === storedToken && activeToken !== envToken
-        ? "config"
-        : envToken && activeToken === envToken
-          ? "env"
-          : "config";
-  const storedTokenConfigured = Boolean(storedToken);
-  const envTokenNotice =
-    envToken && storedToken
-      ? tokenSource === "config"
-        ? "QUIETWINNERS_TOKEN is set in the environment and will take precedence over the saved config token on restart."
-        : "QUIETWINNERS_TOKEN is set in the environment and currently overrides the saved config token."
-      : null;
-
-  const localWatches = runtime.siteResearch.listLocalWatches({ includeStopped: false });
-  const localActiveItems = localWatches.reduce(
-    (sum, w) => sum + w.items.filter((i) => i.status === "active").length,
-    0,
-  );
-
-  let estimatedMonthlyCredits = 0;
-  let spentThisMonthCredits = 0;
-  let activeWatches = localWatches.length;
-  let activeWatchItems = localActiveItems;
-  let usageNote = "Offline local mode uses 0 cloud credits.";
-
-  if (runtime.remote.isConnected()) {
-    usageNote = "Quiet Winners Cloud connected; check your hosted watchlist for recurring credit usage.";
-    try {
-      const wl = await runtime.dispatch("get_watchlist", {});
-      if (wl.type === "ok") {
-        const usage = isRecord(wl.value.monthly_usage) ? wl.value.monthly_usage : null;
-        if (usage && typeof usage.estimated_monthly_credits === "number") {
-          estimatedMonthlyCredits = usage.estimated_monthly_credits;
-        }
-        if (usage && typeof usage.spent_this_month_credits === "number") {
-          spentThisMonthCredits = usage.spent_this_month_credits;
-        }
-        if (Array.isArray(wl.value.watches)) activeWatches = wl.value.watches.length;
-        if (Array.isArray(wl.value.watch_items)) activeWatchItems = wl.value.watch_items.length;
-      }
-    } catch {
-      // Keep zero fallback if remote endpoint is temporarily unreachable.
-    }
-  }
 
   const byokDetails = OFFICIAL_BYOK_PROVIDERS.map((id) => {
     const resolved = resolveByokCredentials(id, providersConfig, env);
@@ -792,26 +628,11 @@ export async function buildSettingsPayload(
       configured: Boolean(resolved.enabled && resolved.apiKey),
       source: resolved.source,
       baseUrl: resolved.baseUrl ?? null,
+      ...(id === "quietwinners" ? { keyUrl: QUIETWINNERS_DATA_KEY_URL } : {}),
     };
   });
 
   return {
-    cloud: {
-      connected,
-      enabled: providersConfig.cloud?.enabled ?? true,
-      apiUrl: runtime.config.apiUrl,
-      tokenSource,
-      tokenConfigured: connected,
-      storedTokenConfigured,
-      envTokenNotice,
-    },
-    monthlyUsage: {
-      estimatedMonthlyCredits,
-      spentThisMonthCredits,
-      activeWatches,
-      activeWatchItems,
-      note: usageNote,
-    },
     providers: redacted,
     byokDetails,
     storage: {
@@ -823,124 +644,24 @@ export async function buildSettingsPayload(
   };
 }
 
-export async function applyCloudSettingsUpdate(
+/** Archives or restores one comparison diff shown on a site page. */
+export function applySiteDiffArchive(
   runtime: LocalRuntime,
   body: Record<string, unknown>,
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<{ ok: true; settings: Record<string, unknown> } | { ok: false; status: number; error: string }> {
-  const action = typeof body.action === "string" ? body.action : "save";
-  let providersConfig: StoredProvidersConfig;
-  try {
-    providersConfig = await runtime.providersConfigStore.read();
-  } catch (err) {
-    if (err instanceof ProvidersConfigError) {
-      return { ok: false, status: 400, error: err.message };
-    }
-    throw err;
+): { ok: true; result: Record<string, unknown> } | { ok: false; status: number; error: string } {
+  const diffId = typeof body.diff_id === "string" ? body.diff_id.trim() : "";
+  if (!diffId || diffId.length > 128) {
+    return { ok: false, status: 400, error: "diff_id is required." };
   }
-
-  const expectedEnvApiUrl = resolveExpectedEnvApiUrl(env);
-
-  if (action === "disconnect") {
-    clearStoredToken(runtime.config.configPath);
-    const envToken =
-      normalizeEndpointForComparison(runtime.config.apiUrl) === expectedEnvApiUrl
-        ? (env.QUIETWINNERS_TOKEN?.trim() || null)
-        : null;
-    runtime.updateCloudCredentials(envToken, runtime.config.apiUrl);
-    return { ok: true, settings: await buildSettingsPayload(runtime, env) };
+  if (body.archived !== undefined && typeof body.archived !== "boolean") {
+    return { ok: false, status: 400, error: "archived must be true or false." };
   }
-
-  if (action === "toggle") {
-    const enabled = body.enabled !== false;
-    const nextCfg: StoredProvidersConfig = {
-      ...providersConfig,
-      cloud: {
-        ...(providersConfig.cloud ?? { enabled: true }),
-        enabled,
-      },
-    };
-    try {
-      await runtime.providersConfigStore.write(nextCfg);
-    } catch (err) {
-      if (err instanceof ProvidersConfigError) {
-        return { ok: false, status: 400, error: err.message };
-      }
-      throw err;
-    }
-    return { ok: true, settings: await buildSettingsPayload(runtime, env) };
+  const archived = body.archived !== false;
+  const changed = runtime.siteResearch.archiveSiteDiff(diffId, archived);
+  if (!changed) {
+    return { ok: false, status: 404, error: "Comparison diff not found." };
   }
-
-  const rawApiUrl =
-    typeof body.apiUrl === "string" && body.apiUrl.trim()
-      ? body.apiUrl.trim().replace(/\/+$/, "")
-      : runtime.config.apiUrl.replace(/\/+$/, "");
-  const endpointCheck = validateEndpointUrl(rawApiUrl);
-  if (!endpointCheck.ok) {
-    return { ok: false, status: 400, error: endpointCheck.error };
-  }
-  const normalizedApiUrl = endpointCheck.url;
-  const normalizedApiUrlKey = normalizeEndpointForComparison(normalizedApiUrl);
-
-  const newToken = typeof body.token === "string" && body.token.trim() ? body.token.trim() : null;
-  const currentStored = readStoredConfig(runtime.config.configPath);
-  const prevRuntimeApiUrl = normalizeEndpointForComparison(runtime.config.apiUrl);
-  const prevStoredApiUrl = normalizeEndpointForComparison(currentStored.apiUrl);
-  const prevProvidersApiUrl = normalizeEndpointForComparison(providersConfig.cloud?.apiUrl);
-  const apiUrlChanged =
-    normalizedApiUrlKey !== prevRuntimeApiUrl ||
-    (prevStoredApiUrl !== undefined && normalizedApiUrlKey !== prevStoredApiUrl) ||
-    (prevProvidersApiUrl !== undefined && normalizedApiUrlKey !== prevProvidersApiUrl);
-
-  if (apiUrlChanged && !newToken) {
-    // Wipe any previously stored credential when refusing to reuse it across a changed endpoint.
-    if (currentStored.token) {
-      clearStoredToken(runtime.config.configPath);
-      runtime.updateCloudCredentials(null, runtime.config.apiUrl);
-    }
-    return {
-      ok: false,
-      status: 400,
-      error:
-        "Changing the Quiet Winners Cloud endpoint URL clears any stored token and requires providing a token in the same request.",
-    };
-  }
-
-  const enabled = typeof body.enabled === "boolean" ? body.enabled : (providersConfig.cloud?.enabled ?? true);
-  try {
-    await runtime.providersConfigStore.write({
-      ...providersConfig,
-      cloud: {
-        ...(providersConfig.cloud ?? { enabled: true }),
-        enabled,
-        apiUrl: normalizedApiUrl,
-      },
-    });
-  } catch (err) {
-    if (err instanceof ProvidersConfigError) {
-      return { ok: false, status: 400, error: err.message };
-    }
-    throw err;
-  }
-
-  if (apiUrlChanged) {
-    clearStoredToken(runtime.config.configPath);
-    writeStoredConfig({ token: newToken!, apiUrl: normalizedApiUrl }, runtime.config.configPath);
-    runtime.updateCloudCredentials(newToken!, normalizedApiUrl);
-  } else {
-    const tokenToStore = newToken ?? currentStored.token;
-    if (tokenToStore) {
-      writeStoredConfig({ token: tokenToStore, apiUrl: normalizedApiUrl }, runtime.config.configPath);
-    } else {
-      writeStoredConfig({ apiUrl: normalizedApiUrl }, runtime.config.configPath);
-    }
-    const envToken =
-      normalizedApiUrlKey === expectedEnvApiUrl ? (env.QUIETWINNERS_TOKEN?.trim() || null) : null;
-    const effectiveToken = newToken ?? envToken ?? currentStored.token ?? null;
-    runtime.updateCloudCredentials(effectiveToken, normalizedApiUrl);
-  }
-
-  return { ok: true, settings: await buildSettingsPayload(runtime, env) };
+  return { ok: true, result: { diff_id: diffId, archived } };
 }
 
 export async function applyByokProviderUpdate(

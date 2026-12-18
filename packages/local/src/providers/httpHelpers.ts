@@ -1,4 +1,4 @@
-// Shared HTTP transport, Retry-After handling, host/URL validation, and secret redaction for optional BYOK adapters.
+// Shared HTTP transport, Retry-After handling, host/URL validation, and secret redaction for keyed providers.
 import {
   normalizeHost,
   type OfficialByokProviderId,
@@ -9,7 +9,13 @@ import {
   isLoopbackEndpointHost,
   parseRetryAfterSeconds,
   validateEndpointUrl,
-} from "../remote/client.js";
+} from "../net/endpoints.js";
+
+import {
+  DEFAULT_QUIETWINNERS_DATA_URL,
+  QUIETWINNERS_DATA_HOST,
+  quietWinnersDataQuestions,
+} from "./quietwinners.js";
 
 export { isLoopbackEndpointHost, validateEndpointUrl };
 
@@ -21,6 +27,7 @@ export const OFFICIAL_BYOK_BASE_URLS: Readonly<Record<OfficialByokProviderId, st
   semrush: "https://api.semrush.com",
   firecrawl: "https://api.firecrawl.dev",
   tavily: "https://api.tavily.com",
+  quietwinners: DEFAULT_QUIETWINNERS_DATA_URL,
 };
 
 export const OFFICIAL_BYOK_HOSTNAMES: Readonly<Record<OfficialByokProviderId, string>> = {
@@ -29,6 +36,7 @@ export const OFFICIAL_BYOK_HOSTNAMES: Readonly<Record<OfficialByokProviderId, st
   semrush: "api.semrush.com",
   firecrawl: "api.firecrawl.dev",
   tavily: "api.tavily.com",
+  quietwinners: QUIETWINNERS_DATA_HOST,
 };
 
 export const OFFICIAL_BYOK_SUPPORTED_QUESTIONS: Readonly<
@@ -58,6 +66,7 @@ export const OFFICIAL_BYOK_SUPPORTED_QUESTIONS: Readonly<
     "reviews_data.ratings",
     "founder.identity",
   ]),
+  quietwinners: quietWinnersDataQuestions(),
 };
 
 export interface ByokAdapterOptions {
@@ -219,7 +228,7 @@ export async function performByokHttpRequest(
           ctx.providerId,
           "AUTH_INVALID",
           false,
-          `${ctx.displayName} rejected your API key (HTTP 401). Check ${ctx.envVarName} or ~/.quietwinners/providers.json, or connect Quiet Winners Cloud with \`quietwinners login\`.`,
+          `${ctx.displayName} rejected your API key (HTTP 401). Check ${ctx.envVarName} or ~/.quietwinners/providers.json.`,
         ),
       };
     }

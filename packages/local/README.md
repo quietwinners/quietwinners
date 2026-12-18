@@ -1,6 +1,8 @@
 # quietwinners
 
-Local self-hosted MCP server, SQLite site research store, four-tier data provider router, web report viewer, and standalone HTML exporter for Quiet Winners.
+Self-hosted Quiet Winners MCP server, SQLite site research store, data provider router, web report viewer, and standalone HTML exporter. It runs entirely on your machine and needs no Quiet Winners account: free public sources work without keys, and paid data comes from the API keys you add, including an optional Quiet Winners data key.
+
+The server offers the teardown, direct data, playbook, and project tools (15 of the 28 contract tools). Leaderboards, official reports, monitoring, operator lookups, and hosted teardowns are only in the Quiet Winners cloud version.
 
 ## Requirements
 
@@ -26,67 +28,70 @@ quietwinners list
 # Export a saved teardown report as a standalone offline HTML file
 quietwinners export <teardown-id-or-host> --out report.html
 
-# Connect Quiet Winners Cloud (recommended single-key path for paid data and leaderboards)
-quietwinners login
-
-# Show local database info, Cloud connection state, BYOK adapter status, and overrides (redacted)
+# Show local database info, which data provider keys are set, and overrides (keys are never printed)
 quietwinners status
-
-# Remove the stored Quiet Winners Cloud token
-quietwinners logout
 ```
 
 ## Data Provider Routing
 
-The local runtime resolves `query_site_data` across four provider tiers in priority order:
+`query_site_data` and teardown data collection (automatic sources on `confirm_teardown_plan` and on-demand `query_data_source` items) resolve each question in this order:
 
-1. **Free public sources** (`free_public`): runs locally with zero keys. Covers homepage metadata, `/llms.txt`, technology and payment-processor HTML fingerprints, XML sitemap clusters, public RDAP, archive/CT timelines, Hacker News mentions, and public App Store lookups.
-2. **Quiet Winners Cloud** (`quietwinners_cloud`, recommended single-key default for paid data): active when `QUIETWINNERS_TOKEN` is set or saved via `quietwinners login`. Calls the hosted Quiet Winners MCP service, polls slow background tasks via `get_task_result` respecting `retry_after_seconds`, persists pending `task_id` records in local SQLite for 24-hour cross-restart resume, and stores normalized answers in `quietwinners.db`.
-3. **Optional user-supplied BYOK backup adapters**: direct third-party vendor adapters for self-hosted users who supply their own API keys via environment variables or `~/.quietwinners/providers.json`.
-4. **Custom providers** (`custom`): extensible `DataSourceProvider` hook via `runtime.registerProvider(provider)`.
+1. **Free public sources** (`free_public`): run locally with zero keys. Homepage metadata, `/llms.txt`, technology and payment-processor HTML fingerprints, XML sitemap clusters, public RDAP, archive and certificate timelines, Hacker News mentions, and public App Store lookups.
+2. **Keyed providers** (`byok`), in this order: `similarweb`, `ahrefs`, `semrush`, `firecrawl`, `tavily`, then `quietwinners`. Your own third-party keys answer before the Quiet Winners data key.
+3. **Custom providers** (`custom`): your own `DataSourceProvider` plugins registered with `runtime.registerProvider(provider)`.
+
+A question no configured provider covers is reported with the providers whose key would answer it (in `get_site_research`, each failed `auto_data` item carries a `note`). Derived questions such as `traction.time` are not fetched; your AI works them out from the related findings. Revenue and growth-engine judgments are recorded as unjudged.
 
 ### Failure Semantics
 
-Only unconfigured providers fall through to the next tier. If a configured provider fails (for example due to an expired token, invalid API key, insufficient credits, HTTP 429 rate limit, or upstream error), the runtime returns an explicit error with next-step guidance and never silently falls through to spend money on another paid tier.
+Only unconfigured providers are skipped. If a configured provider fails (an invalid key, insufficient credits, HTTP 429, or an upstream error), the runtime returns that error with next-step guidance and never falls through to another provider. A per-question override in `questionOverrides` is strict: an unknown, unsupported, or unconfigured override is an error, never a silent switch.
 
-### Optional BYOK Adapters
+### Keyed Providers
 
-These adapters talk directly to each third-party vendor's official API using your own API key:
-
-| Adapter | Environment variable | Scope | Official API docs | Status |
+| Provider | Environment variable | Scope | Docs | Status |
 |---|---|---|---|---|
 | `firecrawl` | `FIRECRAWL_API_KEY` | JS-rendered page scraping to markdown | [docs.firecrawl.dev](https://docs.firecrawl.dev/) | Free-tier verifiable |
 | `tavily` | `TAVILY_API_KEY` | Web search evidence and mentions | [docs.tavily.com](https://docs.tavily.com/) | Free-tier verifiable |
 | `similarweb` | `SIMILARWEB_API_KEY` | Traffic visits, channels, geography, rivals | [docs.similarweb.com](https://docs.similarweb.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
 | `ahrefs` | `AHREFS_API_KEY` | Site explorer overview, backlinks, rankings | [docs.ahrefs.com](https://docs.ahrefs.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
 | `semrush` | `SEMRUSH_API_KEY` | Domain overview, organic rankings, keyword volume | [developer.semrush.com](https://developer.semrush.com/) | `experimental` (implemented against official docs, pending paid-plan live verification) |
+| `quietwinners` | `QUIETWINNERS_API_KEY` | Every paid data question the hosted `query_site_data` tool answers | [`query_site_data`](../../docs/tools.md#query_site_data) | Spends Quiet Winners credits |
+
+### Quiet Winners Data Key
+
+A Quiet Winners data key is a token you create in your account settings on [quietwinners.com](https://quietwinners.com) with data access only; it cannot read or change anything else in the account. The runtime sends it only to `https://mcp.quietwinners.com/mcp` (a custom `baseUrl` must use that host, or a loopback address when `QUIETWINNERS_ALLOW_LOOPBACK_BYOK=1` is set for testing) and calls only `query_site_data` and `get_task_result`.
+
+Credits are spent only with your approval:
+
+- Teardown collection and `query_data_source` always ask with `max_credits` 0. Data that costs nothing comes back as usual; anything that would cost credits comes back failed with the number of credits it needs, and nothing is charged.
+- `query_site_data` spends up to the `max_credits` you pass (0 when omitted). If the answer needs more, nothing is charged and the tool returns `QUOTE_CHANGED` with `quoted_credits` and `new_credits`.
+- Slow answers return a `task_id`; the runtime keeps it in SQLite for 24 hours, polls it with `get_task_result`, and resumes a pending request after a restart only when the host, questions, parameters and `max_credits` all match.
 
 ### Provider Configuration File
 
-Store optional BYOK keys and per-question routing overrides in `~/.quietwinners/providers.json` (written with `0600` permissions; override path with `QUIETWINNERS_PROVIDERS_CONFIG`):
+Store keys and per-question routing overrides in `~/.quietwinners/providers.json` (written with `0600` permissions; override the path with `QUIETWINNERS_PROVIDERS_CONFIG`):
 
 ```json
 {
   "version": 1,
-  "cloud": { "enabled": true },
   "byok": {
-    "firecrawl": { "enabled": true, "apiKey": "<your-firecrawl-api-key>" },
-    "tavily": { "enabled": true, "apiKey": "<your-tavily-api-key>" }
+    "similarweb": { "enabled": true, "apiKey": "<your-similarweb-api-key>" },
+    "tavily": { "enabled": true, "apiKey": "<your-tavily-api-key>" },
+    "quietwinners": { "enabled": true, "apiKey": "<your-quiet-winners-data-key>" }
   },
   "questionOverrides": {
-    "pricing.plans": "firecrawl",
+    "search.overview": "quietwinners",
     "social.mentions": "tavily"
   }
 }
 ```
 
-Run `quietwinners status` to inspect which providers are configured and which overrides are active. Secret tokens and API keys are never printed by `status` or logs.
+Keys set as environment variables take precedence over the file and are never sent to a custom `baseUrl`. You can also enter keys on the Settings page of `quietwinners serve`. Run `quietwinners status` to see which providers are configured and which overrides are active; keys are never printed by `status`, the web viewer, or logs.
 
 ## Storage and Configuration
 
 - Local SQLite database file: `~/.quietwinners/quietwinners.db` (override with `QUIETWINNERS_DB` or `--db`). Schema upgrades run automatically via `PRAGMA user_version` migrations.
 - Local playbooks directory: `~/.quietwinners/playbooks` (override with `QUIETWINNERS_PLAYBOOKS_DIR`).
-- Stored Quiet Winners Cloud token: `~/.quietwinners/config.json` (permissions `0600`).
 - Stored provider configuration: `~/.quietwinners/providers.json` (permissions `0600`).
 - Environment variables:
   - `QUIETWINNERS_DB`: custom SQLite file path.
@@ -96,15 +101,13 @@ Run `quietwinners status` to inspect which providers are configured and which ov
   - `QUIETWINNERS_HOST`: HTTP server bind address (default `127.0.0.1`; set `0.0.0.0` for container or LAN deployment).
   - `QUIETWINNERS_PORT`: HTTP server port (default `3478`).
   - `QUIETWINNERS_ENABLE_MCP`: set `true` or `1` to enable the `/mcp` Streamable HTTP endpoint alongside the dashboard.
-  - `QUIETWINNERS_AUTH_TOKEN`: required high-entropy access token (at least 32 non-whitespace characters) protecting dashboard login and `/mcp` Bearer auth when binding to a non-loopback address.
+  - `QUIETWINNERS_AUTH_TOKEN`: required high-entropy access token (at least 32 non-whitespace characters) that unlocks this server's dashboard and `/mcp` Bearer auth when binding to a non-loopback address. It belongs to your server only, not to any account.
   - `QUIETWINNERS_PUBLIC_URL`: required exact `http://` or `https://` origin (no path, query, or fragment) enforced against `Host` and `Origin` headers in non-loopback mode.
   - `QUIETWINNERS_TRUSTED_PROXY_HEADER`: optional client IP header name (such as `x-forwarded-for` or `x-real-ip`) read only from trusted reverse proxies so auth rate limiting tracks each client IP independently.
   - `QUIETWINNERS_TRUSTED_PROXY_IPS`: optional comma-separated allowlist of trusted proxy peer IP addresses (defaults to loopback and private network addresses when `QUIETWINNERS_TRUSTED_PROXY_HEADER` is set).
-  - `QUIETWINNERS_TOKEN`: personal access token for Quiet Winners Cloud.
-  - `QUIETWINNERS_API_URL`: optional Quiet Winners Cloud MCP endpoint override (default `https://mcp.quietwinners.com/mcp`; non-loopback URLs require `https://`).
   - `QUIETWINNERS_VIEWER_URL`: optional base URL used when formatting saved teardown links.
   - `QUIETWINNERS_NO_UPDATE_CHECK`: set `1`, `true`, or `yes` to suppress the one-time notice when a newer Quiet Winners contract version is available.
-  - `SIMILARWEB_API_KEY`, `AHREFS_API_KEY`, `SEMRUSH_API_KEY`, `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`: optional keys for user-supplied BYOK backup adapters.
+  - `SIMILARWEB_API_KEY`, `AHREFS_API_KEY`, `SEMRUSH_API_KEY`, `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`, `QUIETWINNERS_API_KEY`: data provider keys.
 
 ### Local Playbook Markdown Format
 
@@ -153,6 +156,6 @@ When exposing the container behind a reverse proxy (such as nginx, Caddy, or Tra
 ## Security
 
 - By default, `quietwinners serve` binds to loopback (`127.0.0.1` or `::1`), rejects non-loopback `Host` headers to prevent DNS rebinding, and enforces exact loopback `Origin` headers on state-changing requests.
-- When bound to a non-loopback address (for example `--host 0.0.0.0` or Docker), the server refuses to start unless both a high-entropy `QUIETWINNERS_AUTH_TOKEN` (at least 32 characters) and an exact `QUIETWINNERS_PUBLIC_URL` are set. Failed authentication attempts across login, `/api/*`, and `/mcp` share a unified per-client rate limiter.
+- When bound to a non-loopback address (for example `--host 0.0.0.0` or Docker), the server refuses to start unless both a high-entropy `QUIETWINNERS_AUTH_TOKEN` (at least 32 characters) and an exact `QUIETWINNERS_PUBLIC_URL` are set. Failed attempts to unlock the dashboard, `/api/*`, and `/mcp` share a unified per-client rate limiter.
 - Live quote verification and public data fetchers resolve DNS on every redirect hop and block loopback, private RFC1918, link-local, CGNAT, and cloud metadata IP ranges.
-- Data directories are hardened to `0700` and credential files (`config.json`, `providers.json`) plus the local SQLite database are hardened to `0600` POSIX permissions; `quietwinners status` and API responses redact all secret values.
+- Data directories are hardened to `0700` and the key file (`providers.json`) plus the local SQLite database are hardened to `0600` POSIX permissions; `quietwinners status` and API responses redact all secret values.

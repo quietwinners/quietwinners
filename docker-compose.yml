@@ -13,7 +13,7 @@ services:
       QUIETWINNERS_HOST: 0.0.0.0
       QUIETWINNERS_PORT: "3478"
       QUIETWINNERS_ENABLE_MCP: "${QUIETWINNERS_ENABLE_MCP:-true}"
-      # Required: strong access token (32+ characters) protecting dashboard login and /mcp Bearer auth.
+      # Required: strong access token (32+ characters) that unlocks this server's dashboard and /mcp Bearer auth.
       QUIETWINNERS_AUTH_TOKEN: "${QUIETWINNERS_AUTH_TOKEN:?Set a 32+ character QUIETWINNERS_AUTH_TOKEN}"
       # Required: exact public http:// or https:// origin (no trailing path) enforced against Host and Origin headers.
       # Defaults to http://localhost:3478 so opening localhost in a local browser works out of the box.
@@ -22,9 +22,13 @@ services:
       QUIETWINNERS_PUBLIC_URL: "${QUIETWINNERS_PUBLIC_URL:-http://localhost:3478}"
       QUIETWINNERS_TRUSTED_PROXY_HEADER: "${QUIETWINNERS_TRUSTED_PROXY_HEADER:-}"
       QUIETWINNERS_TRUSTED_PROXY_IPS: "${QUIETWINNERS_TRUSTED_PROXY_IPS:-}"
-      # Optional: connect a Quiet Winners Cloud personal access token for hosted leaderboards, watchlists, and data.
-      QUIETWINNERS_TOKEN: "${QUIETWINNERS_TOKEN:-}"
-      QUIETWINNERS_API_URL: "${QUIETWINNERS_API_URL:-https://mcp.quietwinners.com/mcp}"
+      # Optional data provider keys for paid data questions (free public sources need none).
+      SIMILARWEB_API_KEY: "${SIMILARWEB_API_KEY:-}"
+      AHREFS_API_KEY: "${AHREFS_API_KEY:-}"
+      SEMRUSH_API_KEY: "${SEMRUSH_API_KEY:-}"
+      FIRECRAWL_API_KEY: "${FIRECRAWL_API_KEY:-}"
+      TAVILY_API_KEY: "${TAVILY_API_KEY:-}"
+      QUIETWINNERS_API_KEY: "${QUIETWINNERS_API_KEY:-}"
     volumes:
       - quietwinners_data:/data
     healthcheck:

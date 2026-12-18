@@ -32,15 +32,8 @@ import type {
   StoredTask,
   StoredTeardown,
   UpsertDispositionInput,
-  WatchFeedbackTargetType,
-  WatchFeedbackVerdict,
-  WatchFrequency,
-  WatchItemKind,
-  WatchItemStatus,
-  WatchStatus,
-  WatchTargetType,
 } from "@quietwinners/core";
-import { DEFAULT_PROJECT_LOGS_RETENTION, muteRuleHash, normalizeHost } from "@quietwinners/core";
+import { DEFAULT_PROJECT_LOGS_RETENTION, normalizeHost } from "@quietwinners/core";
 
 export interface SiteSummaryRow {
   host: string;
@@ -76,6 +69,8 @@ export interface StoredRemoteTask {
   host: string;
   questions: string[];
   params?: Record<string, string> | null;
+  /** The `max_credits` the request was sent with; a pending task is resumed only by a request with the same cap. */
+  maxCredits?: number | null;
   status: RemoteTaskStatus;
   retryAfterSeconds: number | null;
   result: Record<string, unknown> | null;
@@ -93,6 +88,7 @@ export interface RemoteTaskStore {
     params?: Readonly<Record<string, string>> | null,
     nowIso?: string,
     maxAgeHours?: number,
+    maxCredits?: number | null,
   ): StoredRemoteTask | null;
   updateRemoteTask(
     taskId: string,
@@ -185,90 +181,6 @@ export interface StoredSiteAlias {
   aliasHost: string;
   canonicalHost: string;
   reason: string | null;
-  createdAt: string;
-}
-
-export interface StoredLocalWatchItem {
-  watchItemId: string;
-  itemKind: WatchItemKind;
-  question: string;
-  paramsJson: Record<string, string> | null;
-  frequency: WatchFrequency;
-  accountPinned: boolean;
-  monthlyCreditCap: number | null;
-  status: WatchItemStatus;
-  pausedReason: string | null;
-  nextRunAt: string | null;
-  lastRunAt: string | null;
-}
-
-export interface StoredLocalWatch {
-  watchId: string;
-  targetType: WatchTargetType;
-  targetKey: string;
-  accountPinned: boolean;
-  projectIds: string[];
-  status: WatchStatus;
-  items: StoredLocalWatchItem[];
-  notes: string | null;
-  stoppedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface LocalWatchItemMutationInput {
-  itemKind: WatchItemKind;
-  question: string;
-  paramsJson?: Record<string, string> | null;
-  frequency?: WatchFrequency;
-  accountPinned?: boolean;
-  monthlyCreditCap?: number | null;
-  stop?: boolean;
-}
-
-export interface UpsertLocalWatchInput {
-  action: "upsert" | "stop" | "resume";
-  targetType?: WatchTargetType;
-  site: string;
-  watchId?: string;
-  accountPinned?: boolean;
-  linkProjectIds?: readonly string[];
-  unlinkProjectIds?: readonly string[];
-  onLastUnlink?: "stop" | "keep_account_level";
-  items?: readonly LocalWatchItemMutationInput[];
-  notes?: string | null;
-  nowIso?: string;
-}
-
-export type UpsertLocalWatchResult =
-  | { ok: true; watch: StoredLocalWatch; partialItemsStopped?: boolean }
-  | { ok: false; code: "WATCH_LAST_UNLINK_ACTION_REQUIRED"; watchId: string; site: string }
-  | { ok: false; code: "PROJECT_NOT_FOUND"; projectId: string }
-  | { ok: false; code: "PROJECT_FROZEN"; projectId: string };
-
-export interface StoredLocalMuteScope {
-  host?: string;
-  diff_type?: string;
-  question?: string;
-  min_impact_score?: number;
-}
-
-export interface StoredLocalMuteRule {
-  ruleId: string;
-  scope: "account" | "project";
-  projectId: string | null;
-  scopeJson: StoredLocalMuteScope;
-  ruleHash: string;
-  createdAt: string;
-}
-
-export interface StoredLocalFeedback {
-  feedbackId: string;
-  verdict: WatchFeedbackVerdict;
-  projectId: string | null;
-  targetType: WatchFeedbackTargetType;
-  targetId: string;
-  note: string | null;
   createdAt: string;
 }
 
@@ -487,8 +399,8 @@ CREATE INDEX IF NOT EXISTS idx_remote_tasks_lookup
   ON remote_tasks(tool_name, host, questions_json, params_json, status, created_at DESC);
 `;
 
-const GRAPH_AND_LOCAL_WATCHES_V2_SQL = `
--- Local graph observations, teardown comparison diffs, host aliases, and local watchlists.
+const GRAPH_AND_SITE_DIFFS_V2_SQL = `
+-- Local graph observations, teardown comparison diffs, and host aliases.
 -- Note: site_diffs is populated only when local teardown or site research comparisons are
 -- re-run on this machine; local mode runs no background polling daemon.
 
@@ -539,34 +451,12 @@ CREATE TABLE IF NOT EXISTS site_aliases (
 
 CREATE INDEX IF NOT EXISTS idx_site_aliases_canonical
   ON site_aliases(canonical_host);
+`;
 
-CREATE TABLE IF NOT EXISTS local_watches (
-  id TEXT PRIMARY KEY,
-  target_type TEXT NOT NULL DEFAULT 'site',
-  target_key TEXT NOT NULL UNIQUE,
-  account_pinned INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'active',
-  items_json TEXT NOT NULL DEFAULT '[]',
-  notes TEXT,
-  stopped_at TEXT,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_local_watches_status
-  ON local_watches(status, updated_at DESC);
-
-CREATE TABLE IF NOT EXISTS local_project_watches (
-  project_id TEXT NOT NULL,
-  watch_id TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  PRIMARY KEY (project_id, watch_id),
-  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
-  FOREIGN KEY (watch_id) REFERENCES local_watches(id) ON DELETE CASCADE
-);
-
-CREATE INDEX IF NOT EXISTS idx_local_project_watches_watch
-  ON local_project_watches(watch_id);
+const REMOTE_TASKS_MAX_CREDITS_V3_SQL = `
+-- The credit cap a remote data request was sent with, so a pending quote-only request is never
+-- resumed by a later request the user approved with a higher cap.
+ALTER TABLE remote_tasks ADD COLUMN max_credits REAL;
 `;
 
 export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
@@ -577,8 +467,13 @@ export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
   },
   {
     version: 2,
-    name: "graph_and_local_watches",
-    sql: GRAPH_AND_LOCAL_WATCHES_V2_SQL,
+    name: "graph_and_site_diffs",
+    sql: GRAPH_AND_SITE_DIFFS_V2_SQL,
+  },
+  {
+    version: 3,
+    name: "remote_tasks_max_credits",
+    sql: REMOTE_TASKS_MAX_CREDITS_V3_SQL,
   },
 ];
 
@@ -750,6 +645,8 @@ function rowToRemoteTask(row: Record<string, unknown>): StoredRemoteTask {
       row.retry_after_seconds === null || row.retry_after_seconds === undefined
         ? null
         : Number(row.retry_after_seconds),
+    maxCredits:
+      row.max_credits === null || row.max_credits === undefined ? null : Number(row.max_credits),
     result:
       row.result_json === null || row.result_json === undefined
         ? null
@@ -1876,8 +1773,8 @@ export class SqliteSiteResearchStore
       .prepare(
         `INSERT INTO remote_tasks (
           task_id, tool_name, host, questions_json, params_json, status, retry_after_seconds,
-          result_json, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          result_json, created_at, updated_at, max_credits
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(task_id) DO UPDATE SET
           params_json = excluded.params_json,
           status = excluded.status,
@@ -1896,6 +1793,9 @@ export class SqliteSiteResearchStore
         task.result ? JSON.stringify(task.result) : null,
         task.createdAt,
         task.updatedAt,
+        typeof task.maxCredits === "number" && Number.isFinite(task.maxCredits)
+          ? task.maxCredits
+          : null,
       );
   }
 
@@ -1913,17 +1813,20 @@ export class SqliteSiteResearchStore
     params: Readonly<Record<string, string>> | null = null,
     nowIso = new Date().toISOString(),
     maxAgeHours = 24,
+    maxCredits: number | null = null,
   ): StoredRemoteTask | null {
     const questionsJson = canonicalQuestionsJson(questions);
     const paramsJson = canonicalParamsJson(params);
     const normalizedHost = host.toLowerCase();
+    const cap = typeof maxCredits === "number" && Number.isFinite(maxCredits) ? maxCredits : null;
     const row = this.db
       .prepare(
         `SELECT * FROM remote_tasks
-         WHERE tool_name = ? AND host = ? AND questions_json = ? AND params_json = ? AND status = 'pending'
+         WHERE tool_name = ? AND host = ? AND questions_json = ? AND params_json = ?
+           AND max_credits IS ? AND status = 'pending'
          ORDER BY created_at DESC LIMIT 1`,
       )
-      .get(toolName, normalizedHost, questionsJson, paramsJson) as
+      .get(toolName, normalizedHost, questionsJson, paramsJson, cap) as
       | Record<string, unknown>
       | undefined;
     if (!row) return null;
@@ -2409,462 +2312,6 @@ export class SqliteSiteResearchStore
     }
   }
 
-  // ---- Local watches (v2: local_watches + local_project_watches) ----
-
-  private loadProjectIdsForWatch(watchId: string): string[] {
-    const rows = this.db
-      .prepare(
-        `SELECT pw.project_id FROM local_project_watches pw
-         JOIN projects p ON p.id = pw.project_id
-         WHERE pw.watch_id = ? AND p.status != 'archived'
-         ORDER BY pw.created_at ASC, pw.project_id ASC`,
-      )
-      .all(watchId) as Array<{ project_id: string }>;
-    return rows.map((r) => String(r.project_id));
-  }
-
-  private hydrateLocalWatch(row: Record<string, unknown>): StoredLocalWatch {
-    const watchId = String(row.id);
-    const items = parseJson<StoredLocalWatchItem[]>(row.items_json, []);
-    return {
-      watchId,
-      targetType: (String(row.target_type) as WatchTargetType) || "site",
-      targetKey: String(row.target_key),
-      accountPinned: Number(row.account_pinned) === 1,
-      projectIds: this.loadProjectIdsForWatch(watchId),
-      status: String(row.status) as WatchStatus,
-      items,
-      notes: row.notes === null ? null : String(row.notes),
-      stoppedAt: row.stopped_at === null ? null : String(row.stopped_at),
-      createdAt: String(row.created_at),
-      updatedAt: String(row.updated_at),
-    };
-  }
-
-  getLocalWatchById(watchId: string): StoredLocalWatch | null {
-    const row = this.db
-      .prepare("SELECT * FROM local_watches WHERE id = ?")
-      .get(watchId) as Record<string, unknown> | undefined;
-    return row ? this.hydrateLocalWatch(row) : null;
-  }
-
-  getLocalWatchByHost(host: string): StoredLocalWatch | null {
-    const canonical = this.resolveCanonicalHost(host);
-    const row = this.db
-      .prepare("SELECT * FROM local_watches WHERE target_key = ?")
-      .get(canonical) as Record<string, unknown> | undefined;
-    return row ? this.hydrateLocalWatch(row) : null;
-  }
-
-  listLocalWatches(
-    options: { projectId?: string; includeStopped?: boolean } = {},
-  ): StoredLocalWatch[] {
-    const includeStopped = options.includeStopped === true;
-    const rows = options.projectId
-      ? (this.db
-          .prepare(
-            `SELECT w.* FROM local_watches w
-             JOIN local_project_watches pw ON pw.watch_id = w.id
-             WHERE pw.project_id = ? ${includeStopped ? "" : "AND w.status != 'stopped'"}
-             ORDER BY w.updated_at DESC, w.id DESC`,
-          )
-          .all(options.projectId) as Record<string, unknown>[])
-      : (this.db
-          .prepare(
-            `SELECT * FROM local_watches
-             ${includeStopped ? "" : "WHERE status != 'stopped'"}
-             ORDER BY updated_at DESC, id DESC`,
-          )
-          .all() as Record<string, unknown>[]);
-    return rows.map((row) => this.hydrateLocalWatch(row));
-  }
-
-  getLinkedProjectIdsForHost(host: string): {
-    projectIds: string[];
-    accountPinned: boolean;
-    hasWatch: boolean;
-  } {
-    const canonical = this.resolveCanonicalHost(host);
-    const watch = this.getLocalWatchByHost(canonical);
-    const projectIds = new Set<string>(watch?.status === "active" ? watch.projectIds : []);
-    const dispRows = this.db
-      .prepare(
-        `SELECT d.project_id FROM project_dispositions d
-         JOIN projects p ON p.id = d.project_id
-         WHERE d.host = ? AND p.status != 'archived'`,
-      )
-      .all(canonical) as Array<{ project_id: string }>;
-    for (const r of dispRows) {
-      projectIds.add(String(r.project_id));
-    }
-    return {
-      projectIds: [...projectIds],
-      accountPinned: watch ? watch.accountPinned : false,
-      hasWatch: Boolean(watch && watch.status !== "stopped"),
-    };
-  }
-
-  upsertLocalWatch(input: UpsertLocalWatchInput): UpsertLocalWatchResult {
-    const nowIso = input.nowIso ?? new Date().toISOString();
-    const canonical = this.resolveCanonicalHost(input.site);
-    const targetType: WatchTargetType = input.targetType ?? "site";
-
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
-      const checkProjectIds = [
-        ...(input.linkProjectIds ?? []),
-        ...(input.unlinkProjectIds ?? []),
-      ];
-      for (const pid of checkProjectIds) {
-        const projRow = this.db
-          .prepare("SELECT id, status FROM projects WHERE id = ?")
-          .get(pid) as { id?: string; status?: string } | undefined;
-        if (!projRow?.id) {
-          this.db.exec("ROLLBACK");
-          return { ok: false, code: "PROJECT_NOT_FOUND", projectId: pid };
-        }
-        if (projRow.status === "frozen") {
-          this.db.exec("ROLLBACK");
-          return { ok: false, code: "PROJECT_FROZEN", projectId: pid };
-        }
-      }
-
-      const byIdRow = input.watchId
-        ? (this.db.prepare("SELECT * FROM local_watches WHERE id = ?").get(input.watchId) as
-            | Record<string, unknown>
-            | undefined)
-        : undefined;
-      const matchingIdRow =
-        byIdRow && String(byIdRow.target_key) === canonical ? byIdRow : undefined;
-      const existingRow =
-        matchingIdRow ??
-        (this.db.prepare("SELECT * FROM local_watches WHERE target_key = ?").get(canonical) as
-          | Record<string, unknown>
-          | undefined);
-
-      let watchId: string;
-      let accountPinned: boolean;
-      let status: WatchStatus;
-      let items: StoredLocalWatchItem[];
-      let notes: string | null;
-      let stoppedAt: string | null;
-      let createdAt: string;
-
-      if (existingRow) {
-        watchId = String(existingRow.id);
-        accountPinned = Number(existingRow.account_pinned) === 1;
-        status = String(existingRow.status) as WatchStatus;
-        items = parseJson<StoredLocalWatchItem[]>(existingRow.items_json, []);
-        notes = existingRow.notes === null ? null : String(existingRow.notes);
-        stoppedAt = existingRow.stopped_at === null ? null : String(existingRow.stopped_at);
-        createdAt = String(existingRow.created_at);
-      } else {
-        watchId = `lwatch_${randomUUID().replace(/-/g, "").slice(0, 20)}`;
-        const hasLink = (input.linkProjectIds?.length ?? 0) > 0;
-        accountPinned = input.accountPinned ?? !hasLink;
-        status = input.action === "stop" ? "stopped" : "active";
-        items = [];
-        notes = input.notes ?? null;
-        stoppedAt = input.action === "stop" ? nowIso : null;
-        createdAt = nowIso;
-        this.db
-          .prepare(
-            `INSERT INTO local_watches (
-              id, target_type, target_key, account_pinned, status, items_json,
-              notes, stopped_at, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          )
-          .run(
-            watchId,
-            targetType,
-            canonical,
-            accountPinned ? 1 : 0,
-            status,
-            JSON.stringify(items),
-            notes,
-            stoppedAt,
-            createdAt,
-            nowIso,
-          );
-      }
-
-      if (input.accountPinned !== undefined) {
-        accountPinned = input.accountPinned;
-      }
-      if (input.notes !== undefined) {
-        notes = input.notes;
-      }
-
-      const currentLinks = new Set(this.loadProjectIdsForWatch(watchId));
-      for (const pid of input.linkProjectIds ?? []) {
-        this.db
-          .prepare(
-            `INSERT OR IGNORE INTO local_project_watches (project_id, watch_id, created_at)
-             VALUES (?, ?, ?)`,
-          )
-          .run(pid, watchId, nowIso);
-        currentLinks.add(pid);
-      }
-
-      let partialItemsStopped = false;
-      const unlinks = input.unlinkProjectIds ?? [];
-      if (unlinks.length > 0) {
-        const remainingAfterUnlink = [...currentLinks].filter((pid) => !unlinks.includes(pid));
-        const wasLinked = currentLinks.size > 0;
-        if (wasLinked && remainingAfterUnlink.length === 0 && !accountPinned) {
-          if (!input.onLastUnlink) {
-            this.db.exec("ROLLBACK");
-            return {
-              ok: false,
-              code: "WATCH_LAST_UNLINK_ACTION_REQUIRED",
-              watchId,
-              site: canonical,
-            };
-          }
-          if (input.onLastUnlink === "stop") {
-            const hasPinnedActiveItems = items.some(
-              (item) => item.accountPinned && item.status === "active",
-            );
-            if (hasPinnedActiveItems) {
-              let stoppedCount = 0;
-              items = items.map((item) => {
-                if (!item.accountPinned && item.status === "active") {
-                  stoppedCount += 1;
-                  return { ...item, status: "stopped" as WatchItemStatus };
-                }
-                return item;
-              });
-              partialItemsStopped = stoppedCount > 0;
-              status = "active";
-              stoppedAt = null;
-            } else {
-              status = "stopped";
-              stoppedAt = nowIso;
-              items = items.map((item) => ({ ...item, status: "stopped" as WatchItemStatus }));
-            }
-          } else if (input.onLastUnlink === "keep_account_level") {
-            accountPinned = true;
-            status = "active";
-            stoppedAt = null;
-          }
-        }
-        const delStmt = this.db.prepare(
-          "DELETE FROM local_project_watches WHERE project_id = ? AND watch_id = ?",
-        );
-        for (const pid of unlinks) {
-          delStmt.run(pid, watchId);
-          currentLinks.delete(pid);
-        }
-      }
-
-      if (input.action === "stop") {
-        partialItemsStopped = false;
-        status = "stopped";
-        stoppedAt = nowIso;
-        items = items.map((item) => ({ ...item, status: "stopped" as WatchItemStatus }));
-      } else if (input.action === "resume") {
-        status = "active";
-        stoppedAt = null;
-        items = items.map((item) =>
-          item.status === "stopped" ? { ...item, status: "active" as WatchItemStatus } : item,
-        );
-      } else if (input.action === "upsert" && status === "stopped" && input.onLastUnlink !== "stop") {
-        status = "active";
-        stoppedAt = null;
-      }
-
-      if (input.items?.length) {
-        for (const patch of input.items) {
-          const pKey = canonicalParamsJson(patch.paramsJson);
-          const idx = items.findIndex(
-            (existing) =>
-              existing.itemKind === patch.itemKind &&
-              existing.question === patch.question &&
-              canonicalParamsJson(existing.paramsJson) === pKey,
-          );
-          if (idx >= 0) {
-            const prev = items[idx]!;
-            items[idx] = {
-              ...prev,
-              frequency: patch.frequency ?? prev.frequency,
-              accountPinned:
-                patch.accountPinned !== undefined ? patch.accountPinned : prev.accountPinned,
-              monthlyCreditCap:
-                patch.monthlyCreditCap !== undefined
-                  ? patch.monthlyCreditCap
-                  : prev.monthlyCreditCap,
-              status: patch.stop ? "stopped" : status === "stopped" ? "stopped" : "active",
-            };
-          } else {
-            items.push({
-              watchItemId: `lwitem_${randomUUID().replace(/-/g, "").slice(0, 18)}`,
-              itemKind: patch.itemKind,
-              question: patch.question,
-              paramsJson: patch.paramsJson && Object.keys(patch.paramsJson).length > 0 ? { ...patch.paramsJson } : null,
-              frequency: patch.frequency ?? "weekly",
-              accountPinned: patch.accountPinned ?? accountPinned,
-              monthlyCreditCap: patch.monthlyCreditCap ?? null,
-              status: patch.stop ? "stopped" : status === "stopped" ? "stopped" : "active",
-              pausedReason: null,
-              nextRunAt: null,
-              lastRunAt: null,
-            });
-          }
-        }
-      }
-
-      this.db
-        .prepare(
-          `UPDATE local_watches SET
-            account_pinned = ?,
-            status = ?,
-            items_json = ?,
-            notes = ?,
-            stopped_at = ?,
-            updated_at = ?
-           WHERE id = ?`,
-        )
-        .run(
-          accountPinned ? 1 : 0,
-          status,
-          JSON.stringify(items),
-          notes,
-          stoppedAt,
-          nowIso,
-          watchId,
-        );
-
-      const savedRow = this.db
-        .prepare("SELECT * FROM local_watches WHERE id = ?")
-        .get(watchId) as Record<string, unknown>;
-      const hydrated = this.hydrateLocalWatch(savedRow);
-      this.db.exec("COMMIT");
-      return { ok: true, watch: hydrated, partialItemsStopped };
-    } catch (error) {
-      safeRollback(this.db);
-      throw error;
-    }
-  }
-
-  // ---- Local mute rules and feedback (persisted locally in SQLite meta) ----
-
-  listLocalMuteRules(projectId?: string): StoredLocalMuteRule[] {
-    const all = this.getMetaJson<StoredLocalMuteRule[]>("local_watch_mute_rules", []);
-    if (!projectId) return all;
-    return all.filter((r) => r.scope === "account" || r.projectId === projectId);
-  }
-
-  addLocalMuteRule(input: {
-    scope: "account" | "project";
-    projectId: string | null;
-    scopeJson: StoredLocalMuteScope;
-    nowIso?: string;
-  }): StoredLocalMuteRule {
-    const nowIso = input.nowIso ?? new Date().toISOString();
-    const hash = muteRuleHash({
-      host: input.scopeJson.host,
-      diffType: input.scopeJson.diff_type,
-      question: input.scopeJson.question,
-      minImpactScore: input.scopeJson.min_impact_score,
-    });
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
-      const current = this.getMetaJson<StoredLocalMuteRule[]>("local_watch_mute_rules", []);
-      const existing = current.find(
-        (r) =>
-          r.scope === input.scope &&
-          r.projectId === input.projectId &&
-          r.ruleHash === hash,
-      );
-      if (existing) {
-        this.db.exec("COMMIT");
-        return existing;
-      }
-      const created: StoredLocalMuteRule = {
-        ruleId: `lmute_${randomUUID().replace(/-/g, "").slice(0, 16)}`,
-        scope: input.scope,
-        projectId: input.projectId,
-        scopeJson: {
-          ...(input.scopeJson.host ? { host: this.resolveCanonicalHost(input.scopeJson.host) } : {}),
-          ...(input.scopeJson.diff_type ? { diff_type: input.scopeJson.diff_type } : {}),
-          ...(input.scopeJson.question ? { question: input.scopeJson.question } : {}),
-          ...(input.scopeJson.min_impact_score !== undefined
-            ? { min_impact_score: input.scopeJson.min_impact_score }
-            : {}),
-        },
-        ruleHash: hash,
-        createdAt: nowIso,
-      };
-      this.setMetaJson("local_watch_mute_rules", [...current, created]);
-      this.db.exec("COMMIT");
-      return created;
-    } catch (error) {
-      safeRollback(this.db);
-      throw error;
-    }
-  }
-
-  removeLocalMuteRule(ruleId: string): boolean {
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
-      const current = this.getMetaJson<StoredLocalMuteRule[]>("local_watch_mute_rules", []);
-      const next = current.filter((r) => r.ruleId !== ruleId);
-      const removed = next.length !== current.length;
-      if (removed) {
-        this.setMetaJson("local_watch_mute_rules", next);
-      }
-      this.db.exec("COMMIT");
-      return removed;
-    } catch (error) {
-      safeRollback(this.db);
-      throw error;
-    }
-  }
-
-  listLocalFeedback(projectId?: string): StoredLocalFeedback[] {
-    const all = this.getMetaJson<StoredLocalFeedback[]>("local_watch_feedback", []);
-    if (!projectId) return all;
-    return all.filter((f) => f.projectId === projectId || f.projectId === null);
-  }
-
-  addLocalFeedback(input: {
-    verdict: WatchFeedbackVerdict;
-    projectId: string | null;
-    targetType: WatchFeedbackTargetType;
-    targetId: string;
-    note?: string | null;
-    nowIso?: string;
-  }): StoredLocalFeedback {
-    const nowIso = input.nowIso ?? new Date().toISOString();
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
-      const current = this.getMetaJson<StoredLocalFeedback[]>("local_watch_feedback", []);
-      const feedback: StoredLocalFeedback = {
-        feedbackId: `lfb_${randomUUID().replace(/-/g, "").slice(0, 16)}`,
-        verdict: input.verdict,
-        projectId: input.projectId,
-        targetType: input.targetType,
-        targetId: input.targetId,
-        note: input.note?.trim() || null,
-        createdAt: nowIso,
-      };
-      const deduped = current.filter(
-        (item) =>
-          !(
-            item.verdict === feedback.verdict &&
-            item.projectId === feedback.projectId &&
-            item.targetType === feedback.targetType &&
-            item.targetId === feedback.targetId
-          ),
-      );
-      this.setMetaJson("local_watch_feedback", [...deduped, feedback]);
-      this.db.exec("COMMIT");
-      return feedback;
-    } catch (error) {
-      safeRollback(this.db);
-      throw error;
-    }
-  }
 }
 
 function stableValueSignature(value: unknown, statement: string | null): string {
