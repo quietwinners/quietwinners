@@ -119,7 +119,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.12.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.13.0");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -859,7 +859,7 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
         { displayName: "Semrush" },
         { displayName: "Quiet Winners data" },
       ]),
-      "No key is configured for search.overview. Add a key for Ahrefs, Semrush or Quiet Winners data on the Settings page of `quietwinners serve` or in `~/.quietwinners/providers.json`.",
+      "No key is configured for search.overview. Add a key for Ahrefs, Semrush or Quiet Winners data on the Settings page of `quietwinners serve` or in `~/.quietwinners/providers.json`; it applies to the next call.",
     );
     // Providers that name their key variable are listed, so the user knows where the key goes
     assert.equal(
@@ -867,8 +867,21 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
         { displayName: "Similarweb", keyEnvVar: "SIMILARWEB_API_KEY" },
         { displayName: "Quiet Winners data", keyEnvVar: "QUIETWINNERS_API_KEY" },
       ]),
-      "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), on the Settings page of `quietwinners serve`, or in `~/.quietwinners/providers.json`.",
+      "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data on the Settings page of `quietwinners serve` or in `~/.quietwinners/providers.json`, which apply to the next call, or as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), which applies once the server restarts.",
     );
+    // The file named is the one the server reads, wherever its data folder is.
+    assert.match(
+      missingKeyReason(["traffic.visits"], [{ displayName: "Similarweb", keyEnvVar: "SIMILARWEB_API_KEY" }], "/srv/qw/providers.json"),
+      /in `\/srv\/qw\/providers\.json`, which apply/,
+    );
+    const overrideMissing = await routeProviderFetch(
+      { host: "example.com", questions: ["traffic.visits"] },
+      [unconfiguredSimilarweb, unconfiguredQw],
+      { questionOverrides: { "traffic.visits": "similarweb" } },
+      { keysFile: "/srv/qw/providers.json" },
+    );
+    assert.equal(overrideMissing.status, "unconfigured");
+    assert.match(overrideMissing.reason, /remove the override in \/srv\/qw\/providers\.json\./);
 
     // Multi-question batch skips providers with partial support and routes to a provider supporting all questions
     let freeBatchCalled = false;
@@ -2486,6 +2499,26 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
         assert.equal(tool.description.includes(`\`${name}\``), false, `${tool.name} names ${name}`);
       }
     }
+    // Parameter descriptions take their local text too, and none names a cloud-only tool.
+    const paramDescriptions = (schema, out = []) => {
+      for (const child of Object.values(schema?.properties ?? {})) {
+        if (typeof child.description === "string") out.push(child.description);
+        paramDescriptions(child, out);
+        if (child.items) paramDescriptions(child.items, out);
+      }
+      return out;
+    };
+    for (const tool of localTools) {
+      for (const text of paramDescriptions(tool.inputSchema)) {
+        for (const name of cloudOnly) {
+          assert.equal(text.includes(`\`${name}\``), false, `${tool.name} parameter names ${name}: ${text.slice(0, 80)}`);
+        }
+      }
+    }
+    const archivedLocal = localTools.find((t) => t.name === "save_my_project").inputSchema.properties.archived.description;
+    assert.equal(archivedLocal, mcpToolTerms("save_my_project").local_parameters.archived);
+    const archivedCloud = listed.body.result.tools.find((t) => t.name === "save_my_project").inputSchema.properties.archived.description;
+    assert.match(archivedCloud, /get_watchlist/);
     const planLocal = localTools.find((t) => t.name === "plan_teardown").description;
     const planCloud = names.length && listed.body.result.tools.find((t) => t.name === "plan_teardown").description;
     assert.notEqual(planLocal, planCloud);

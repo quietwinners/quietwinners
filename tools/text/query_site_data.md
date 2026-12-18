@@ -89,3 +89,9 @@ Earliest YYYY-MM-DD date to include in the requested question.
 ### max_credits
 
 Optional maximum credits willing to spend on this single-site batch fetch. Required for paid cloud requests; if the actual quote exceeds `max_credits`, the request is rejected with no charge.
+
+## Local parameters
+
+### max_credits
+
+Most Quiet Winners credits this call may spend: the amount the user approved. Only a Quiet Winners data key spends credits; without `max_credits` nothing is spent, and a question that would cost credits comes back failed with the credits it needs.

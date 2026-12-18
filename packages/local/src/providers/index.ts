@@ -49,6 +49,8 @@ export interface BuildProvidersOptions {
   waitForCompletion?: boolean;
   onRemoteContractVersion?: (version: string) => void;
   customProviders?: readonly DataSourceProvider[];
+  /** Where this server keeps provider keys, as messages show it. */
+  keysFile?: string;
 }
 
 export function buildProviderChain(options: BuildProvidersOptions): DataSourceProvider[] {
@@ -75,6 +77,7 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
       allowLoopbackBaseUrl,
       fetchImpl: options.byokFetchImpl,
       now,
+      keysFile: options.keysFile,
     }),
     new AhrefsProvider({
       apiKey: ahrefsCreds.apiKey,
@@ -83,6 +86,7 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
       allowLoopbackBaseUrl,
       fetchImpl: options.byokFetchImpl,
       now,
+      keysFile: options.keysFile,
     }),
     new SemrushProvider({
       apiKey: semrushCreds.apiKey,
@@ -91,6 +95,7 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
       allowLoopbackBaseUrl,
       fetchImpl: options.byokFetchImpl,
       now,
+      keysFile: options.keysFile,
     }),
     new FirecrawlProvider({
       apiKey: firecrawlCreds.apiKey,
@@ -99,6 +104,7 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
       allowLoopbackBaseUrl,
       fetchImpl: options.byokFetchImpl,
       now,
+      keysFile: options.keysFile,
     }),
     new TavilyProvider({
       apiKey: tavilyCreds.apiKey,
@@ -107,6 +113,7 @@ export function buildProviderChain(options: BuildProvidersOptions): DataSourcePr
       allowLoopbackBaseUrl,
       fetchImpl: options.byokFetchImpl,
       now,
+      keysFile: options.keysFile,
     }),
     // Last among the keyed providers: the user's own third-party keys answer first by default.
     new QuietWinnersDataProvider({
@@ -141,6 +148,8 @@ export interface ProviderGroupFailure {
 }
 
 export interface RouteQuestionsOptions {
+  /** Where this server keeps provider keys, as messages show it. */
+  keysFile?: string;
   /** Invoked immediately as soon as any independent provider group completes so callers can persist results without waiting for other groups. */
   onGroupDone?: (event: {
     providerId: string;
@@ -241,6 +250,7 @@ export async function routeQuestionsAcrossProviders(
       },
       providers,
       config,
+      { keysFile: options.keysFile },
     );
 
     if (outcome.status === "done") {

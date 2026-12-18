@@ -26,8 +26,9 @@ export const TEXT_FILES = {
 
 export const SERVER_SECTIONS = ['Title', 'Instructions', 'Local instructions', 'Guide without the skill'];
 export const TOOL_SECTIONS = ['Title', 'Description', 'Parameters'];
-// Sections a tool's text may add. "Local description" replaces the description on a self-hosted server.
-export const OPTIONAL_TOOL_SECTIONS = ['Local description'];
+// Sections a tool's text may add. On a self-hosted server, "Local description" replaces the
+// description and each "### <path>" under "Local parameters" replaces that parameter's description.
+export const OPTIONAL_TOOL_SECTIONS = ['Local description', 'Local parameters'];
 // Subsections a next-step message may add. "Local" replaces the message on a self-hosted server.
 export const OPTIONAL_HINT_SUBSECTIONS = ['Local'];
 
@@ -410,6 +411,9 @@ export function buildContract(c) {
     const outputSchema = composeOutput(src, toolCtx, problems, where);
     const title = wording(sectionBody(doc, 'Title'));
     const localDescription = sectionBody(doc, 'Local description');
+    const localParameters = Object.fromEntries(
+      [...(doc?.sections.get('Local parameters')?.subs ?? new Map())].filter(([, body]) => !isPlaceholder(body)),
+    );
     const definition = {
       name,
       title,
@@ -432,6 +436,7 @@ export function buildContract(c) {
           : {}),
         ...(src.background_errors ? { background_errors: src.background_errors } : {}),
         ...(isPlaceholder(localDescription) ? {} : { local_description: localDescription }),
+        ...(Object.keys(localParameters).length ? { local_parameters: localParameters } : {}),
         notices: src.notices ?? [],
         hints: src.hints ?? [],
       },
@@ -558,6 +563,12 @@ export function renderReference(contract) {
       out('No parameters.');
     }
     out();
+    if (k.local_parameters) {
+      out('On a self-hosted server these parameters read:');
+      out();
+      for (const [p, text] of Object.entries(k.local_parameters)) out(`- \`${p}\`: ${cell(text)}`);
+      out();
+    }
     const status = d.outputSchema.properties.status?.enum;
     if (status) {
       out(`Returns one of: ${status.map((s) => `\`${s}\``).join(', ')}.`);
@@ -679,6 +690,10 @@ export function scaffoldText(c) {
         { name: 'Description', body: keep(parsed, 'Description') },
         ...(isPlaceholder(keep(parsed, 'Local description')) ? [] : [{ name: 'Local description', body: keep(parsed, 'Local description') }]),
         { name: 'Parameters', body: keep(parsed, 'Parameters'), subs },
+        ...(() => {
+          const local = [...(parsed.sections.get('Local parameters')?.subs ?? new Map())].filter(([, body]) => !isPlaceholder(body));
+          return local.length ? [{ name: 'Local parameters', body: keep(parsed, 'Local parameters'), subs: local.map(([name, body]) => ({ name, body })) }] : [];
+        })(),
         ...extraSections(parsed, [...TOOL_SECTIONS, ...OPTIONAL_TOOL_SECTIONS]),
       ]),
     );

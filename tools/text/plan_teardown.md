@@ -27,7 +27,7 @@ For the main agent: calculate the scope, task preview, and data lists for a Quie
 
 Use this tool when the user asks to tear down a site, learn how it grew or makes money, or decide whether to build something like it.
 
-Returns `scope` (questions to research vs. findings reused from this server's site research, plus `hands_on` status), `assignments_preview` (preview only; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (collected after confirm by free public sources and the data providers the user added keys for; do not query manually), `agent_triggered_sources` (on-demand sources queried via `query_data_source`), `usage_charges`, `judgments`, `quote`, `host_effort` (`questions` plus `tokens_low`-`tokens_high`: rough cumulative host input tokens across turns, mostly prompt-cached reads), and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`).
+Returns `scope` (questions to research vs. findings reused from this server's site research, plus `hands_on` status), `assignments_preview` (preview only; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (collected after confirm by free public sources and the data providers the user added keys for; do not query manually), `agent_triggered_sources` (on-demand sources queried via `query_data_source`), `judgments`, `quote`, `host_effort` (`questions` plus `tokens_low`-`tokens_high`: rough cumulative host input tokens across turns, mostly prompt-cached reads), and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`). `official_report` is always empty and `on_board` always false here.
 
 Call `confirm_teardown_plan` with `plan_token` right away: there is nothing to approve. An automatic source that no key covers fails after confirming and names the keys that would answer it.
 
@@ -71,3 +71,13 @@ Whether your environment can dispatch parallel research subagents. Guides the re
 ### skill_version
 
 Installed Quiet Winners skill version in semver format. Pass whenever the Quiet Winners skill is installed; omit if not installed (the server returns a setup notice).
+
+## Local parameters
+
+### max_credits
+
+Ignored on a self-hosted server: its plans never spend credits, so the cap stays 0.
+
+### force_refresh_questions
+
+Optional list of question ids to fetch fresh instead of reusing recent findings from site research; free questions cannot be force-refreshed.

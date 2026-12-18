@@ -105,6 +105,7 @@ export class TavilyProvider implements DataSourceProvider {
       providerId: this.id,
       displayName: this.displayName,
       envVarName: "TAVILY_API_KEY",
+      keysFile: options.keysFile,
       apiKey: this.apiKey,
       fetchImpl: options.fetchImpl ?? fetch,
       timeoutMs: options.timeoutMs ?? 15_000,

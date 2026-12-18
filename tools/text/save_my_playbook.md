@@ -955,3 +955,9 @@ Prior version number from the five most recent stored revisions to restore when 
 ### import_key
 
 Optional stable source key (such as `local_pb_<slug>`) for idempotent local-to-hosted import. Re-importing with the same `import_key` updates in place without creating duplicates.
+
+## Local parameters
+
+### content.tags
+
+Ordered list of 1 to 3 tag slugs (first is primary; 0 to 3 allowed on private drafts), written as lowercase words joined by underscores. A self-hosted server has no official tag catalog: reuse tags the user's other playbooks already use (`get_my_playbooks`) where they fit.

@@ -540,9 +540,10 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(autoData.get("admission.alive")?.status, "ok");
       assert.equal("note" in autoData.get("admission.alive"), false);
       assert.equal(autoData.get("traffic.visits")?.status, "failed");
+      // The note names the providers.json this server reads (under QUIETWINNERS_HOME here).
       assert.equal(
         autoData.get("traffic.visits").note,
-        "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), on the Settings page of `quietwinners serve`, or in `~/.quietwinners/providers.json`.",
+        `No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data on the Settings page of \`quietwinners serve\` or in \`${join(tmpDir, "providers.json")}\`, which apply to the next call, or as an environment variable of this server (\`SIMILARWEB_API_KEY\` or \`QUIETWINNERS_API_KEY\`), which applies once the server restarts. Then plan the site again to collect it.`,
       );
       assert.equal(autoData.get("traction.time")?.status, "failed");
       assert.match(autoData.get("traction.time").note, /does not estimate traction\.time .*, so it stays a gap\.$/);
@@ -830,7 +831,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         // without one they fail with SOURCE_UNAVAILABLE and a summary naming the keys to add and
         // where a key goes.
         const missingMentionsKey =
-          /^No key is configured for social\.mentions\. Add a key for (?:.+ or )?Quiet Winners data as an environment variable of this server \(.*`QUIETWINNERS_API_KEY`\), on the Settings page of `quietwinners serve`, or in `~\/\.quietwinners\/providers\.json`\.$/;
+          /^No key is configured for social\.mentions\. Add a key for (?:.+ or )?Quiet Winners data on the Settings page of `quietwinners serve` or in `[^`]+providers\.json`, which apply to the next call, or as an environment variable of this server \(.*`QUIETWINNERS_API_KEY`\), which applies once the server restarts\.$/;
         for (const platform of ["reddit", "x"]) {
           const mentionsQuery = await callToolChecked("query_data_source", {
             plan_id: fullPlanId,

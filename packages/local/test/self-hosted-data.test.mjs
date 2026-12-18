@@ -10,6 +10,7 @@ import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { createLocalRuntime } from "../dist/runtime.js";
+import { viewerCommandFor } from "../dist/viewerCommand.js";
 
 const SW_KEY = "sw-test-key-0001";
 const DATA_KEY_VALUE = "fake-data-key-0001";
@@ -136,7 +137,7 @@ function qwPriced(needed) {
   };
 }
 
-function makeRuntime({ providers, fetchImpl }) {
+function makeRuntime({ providers, fetchImpl, viewerCommand }) {
   const dir = mkdtempSync(join(tmpdir(), "qw-self-hosted-"));
   const providersConfigPath = join(dir, "providers.json");
   if (providers) writeFileSync(providersConfigPath, JSON.stringify(providers, null, 2));
@@ -151,6 +152,7 @@ function makeRuntime({ providers, fetchImpl }) {
     byokFetchImpl: fetchImpl,
     providerSleep: async () => {},
     releaseVersionProvider: null,
+    viewerCommand,
   });
   return {
     runtime,
@@ -187,8 +189,9 @@ describe("self-hosted data providers in teardowns", () => {
       assert.equal(auto.get("admission.alive")?.status, "ok");
       assert.equal(auto.get("admission.identity")?.status, "ok");
       assert.equal(auto.get("stack.fingerprint")?.status, "ok");
+      // HOME is the test folder, so the providers.json this server reads shows as ~/providers.json.
       const where = (vars) =>
-        `as an environment variable of this server \\(${vars}\\), on the Settings page of \`quietwinners serve\`, or in \`~/\\.quietwinners/providers\\.json\`\\.`;
+        `on the Settings page of \`quietwinners serve\` or in \`~/providers\\.json\`, which apply to the next call, or as an environment variable of this server \\(${vars}\\), which applies once the server restarts\\. Then plan the site again to collect it\\.`;
       const expectations = {
         "traffic.visits": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
         "traffic.channels": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
@@ -493,7 +496,7 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
         assert.equal(judged.type, "ok", JSON.stringify(judged));
         assert.equal(judged.value.status, "done");
         assert.ok(judged.value.findings.length > 0, judgment);
-        for (const f of judged.value.findings) assert.match(f.statement, /recorded as unjudged/);
+        for (const f of judged.value.findings) assert.match(f.statement, /^Not judged: a self-hosted teardown does not /);
       }
       const open = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
       const missing = new Set(open.value.coverage.missing.map((ref) => String(ref).split("@")[0]));
@@ -546,5 +549,77 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
     } finally {
       cleanup();
     }
+  });
+});
+
+/** A quick plan of example.com saved with a one-page summary, returning the save outcome. */
+async function saveQuickReport(runtime, key) {
+  const plan = await runtime.dispatch("plan_teardown", {
+    site: "example.com",
+    mode: "quick",
+    host: { browser: false, subagents: false },
+  });
+  const confirmed = await runtime.dispatch("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+  assert.equal(confirmed.type, "ok", JSON.stringify(confirmed));
+  const research = await runtime.dispatch("get_site_research", {
+    site: "example.com",
+    plan_id: confirmed.value.plan_id,
+    detail: "findings",
+    limit: 50,
+  });
+  const evidence = research.value.findings.flatMap((f) => f.evidence ?? f.evidence_ids ?? []);
+  assert.ok(evidence.length > 0, "automatic data left evidence to cite");
+  const e = evidence[0];
+  const saved = await runtime.dispatch("save_teardown_report", {
+    plan_id: confirmed.value.plan_id,
+    idempotency_key: key,
+    dry_run: false,
+    language: "en",
+    one_pager: {
+      headline: "A small example tool.",
+      why_it_grew: `It answers at its own address [${e}].`,
+      channels: `Traffic is unknown without a traffic key [${e}].`,
+      revenue: `Pricing is listed on the home page [${e}].`,
+      time_to_build: `A single page takes a day [${e}].`,
+      main_risk: `It depends on one page [${e}].`,
+    },
+  });
+  assert.equal(saved.type, "ok", JSON.stringify(saved));
+  return saved;
+}
+
+describe("saved report links say how they open", () => {
+  it("names the viewer start command on a stdio server, and says it runs when this server serves it", async () => {
+    const fake = fakeProviders();
+    const command = "QUIETWINNERS_HOME=/data/qw node /opt/qw/dist/cli.js serve";
+    const { runtime, cleanup } = makeRuntime({ fetchImpl: fake.fetchImpl, viewerCommand: command });
+    try {
+      const stdioSave = await saveQuickReport(runtime, "link-check-stdio");
+      const stdioLink = stdioSave.next.find((n) => n.hint === "SHARE_LINK");
+      assert.ok(stdioLink, JSON.stringify(stdioSave.next));
+      assert.ok(stdioLink.message.includes(`start it with \`${command}\``), stdioLink.message);
+
+      runtime.serveViewer("http://127.0.0.1:45555");
+      const servedSave = await saveQuickReport(runtime, "link-check-served");
+      assert.ok(servedSave.value.url.startsWith("http://127.0.0.1:45555/teardowns/"), servedSave.value.url);
+      const servedLink = servedSave.next.find((n) => n.hint === "SHARE_LINK");
+      assert.match(servedLink.message, /opens in the local viewer this server already runs/);
+      assert.doesNotMatch(servedLink.message, /start it with/);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("builds the start command from this script, QUIETWINNERS_HOME and --db, quoting what a shell would split", () => {
+    assert.equal(viewerCommandFor({}), "quietwinners serve");
+    assert.equal(viewerCommandFor({ script: "/opt/qw/dist/cli.js" }), "node /opt/qw/dist/cli.js serve");
+    assert.equal(
+      viewerCommandFor({ script: "/opt/qw/dist/cli.js", home: "/data/qw", dbPath: "/data/qw/other.db" }),
+      "QUIETWINNERS_HOME=/data/qw node /opt/qw/dist/cli.js serve --db /data/qw/other.db",
+    );
+    assert.equal(
+      viewerCommandFor({ script: "/opt/my tools/cli.js", home: "/data/it's here" }),
+      "QUIETWINNERS_HOME='/data/it'\\''s here' node '/opt/my tools/cli.js' serve",
+    );
   });
 });

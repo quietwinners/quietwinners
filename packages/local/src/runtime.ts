@@ -20,6 +20,8 @@ import {
   type StoredProvidersConfig,
   type ToolDispatcher,
 } from "@quietwinners/core";
+import { homedir } from "node:os";
+import { sep } from "node:path";
 
 import { LocalBillingPort } from "./billing/localBilling.js";
 import { loadLocalConfig, type LocalRuntimeConfig } from "./config.js";
@@ -74,6 +76,11 @@ export interface LocalRuntimeOptions {
   releaseVersionProvider?: ReleaseVersionProvider | null;
   /** Optional pre-configured version notifier instance. */
   versionNotifier?: ContractVersionNotifier;
+  /**
+   * Command that starts the local viewer on this server's data, given with a saved report's link
+   * while this server does not run the viewer itself. Defaults to `quietwinners serve`.
+   */
+  viewerCommand?: string;
 }
 
 export interface LocalRuntime {
@@ -86,7 +93,17 @@ export interface LocalRuntime {
   listProviders(): Promise<DataSourceProvider[]>;
   ports: CorePorts;
   dispatch: ToolDispatcher;
+  /** Called by the web server once it serves the viewer at `origin`: saved report links point there. */
+  serveViewer(origin: string): void;
   close(): void;
+}
+
+/** A path as messages show it: under the home directory it starts with `~`. */
+function displayPath(path: string, home: string | undefined): string {
+  if (!home) return path;
+  const base = home.endsWith(sep) ? home.slice(0, -1) : home;
+  if (path === base) return "~";
+  return path.startsWith(base + sep) ? `~${path.slice(base.length)}` : path;
 }
 
 const KNOWN_MCP_ERROR_CODES = new Set<string>(MCP_ERROR_CODES);
@@ -240,6 +257,10 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
 
   const providersConfigStore: ProviderConfigStore =
     options.providersConfigStore ?? new FileProviderConfigStore(config.providersConfigPath);
+  // Messages about keys name the file this server actually reads.
+  const keysFile = displayPath(config.providersConfigPath, env.HOME?.trim() || homedir());
+  const viewerCommand = options.viewerCommand ?? "quietwinners serve";
+  let viewerServedHere = false;
 
   const versionNotifier =
     options.versionNotifier ??
@@ -291,6 +312,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         versionNotifier.observeRemoteVersion(remoteVersion);
       },
       customProviders,
+      keysFile,
     });
     return { config: providerCfg, providers };
   }
@@ -300,6 +322,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     registry,
     resolveProviders: () => resolveProviders(),
     now: nowFn,
+    keysFile,
   });
 
   const ports: CorePorts = {
@@ -390,6 +413,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       resolved.providers,
       resolved.config,
       {
+        keysFile,
         // Persist every answered group at once so results are kept even if another group fails.
         onGroupDone: async (groupEvent) => {
           await persistProviderResultsToSiteResearch({
@@ -614,8 +638,20 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         siteResearch.recordLocalComparisonDiffs(savedTeardown.host, { now: nowFn() });
       }
     }
-    return baseOutcome;
+    return withViewerHelp(baseOutcome);
   };
+
+  /** A saved report's link says how it opens on this server: in the viewer it runs, or with the command that starts one. */
+  function withViewerHelp(outcome: McpToolOutcome): McpToolOutcome {
+    if (outcome.type !== "ok" || !outcome.next?.some((step) => step.hint === "SHARE_LINK")) return outcome;
+    const message = viewerServedHere
+      ? "Share the returned `url` with the user; it opens in the local viewer this server already runs."
+      : `Share the returned \`url\` with the user. It opens while the local viewer runs on this machine; if it is not running, tell the user to start it with \`${viewerCommand}\`, which reads the same data as this server.`;
+    return {
+      ...outcome,
+      next: outcome.next.map((step) => (step.hint === "SHARE_LINK" ? { ...step, message } : step)),
+    };
+  }
 
   return {
     config,
@@ -630,6 +666,10 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     },
     ports,
     dispatch,
+    serveViewer(origin: string) {
+      siteResearch.setViewerOrigin(origin);
+      viewerServedHere = true;
+    },
     close() {
       siteResearch.close();
     },

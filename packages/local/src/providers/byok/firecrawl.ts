@@ -65,6 +65,7 @@ export class FirecrawlProvider implements DataSourceProvider {
       providerId: this.id,
       displayName: this.displayName,
       envVarName: "FIRECRAWL_API_KEY",
+      keysFile: options.keysFile,
       apiKey: this.apiKey,
       fetchImpl: options.fetchImpl ?? fetch,
       timeoutMs: options.timeoutMs ?? 25_000,

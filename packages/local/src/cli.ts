@@ -12,6 +12,7 @@ import { startLocalHttpServer } from "./server/http.js";
 import { sanitizeExportFilename } from "./server/security.js";
 import { startStdioMcpServer } from "./server/stdio.js";
 import { formatLocalStatus } from "./status.js";
+import { viewerCommandFor } from "./viewerCommand.js";
 import { toRendererTeardown } from "./viewer/adapt.js";
 
 const VERSION = "0.1.0";
@@ -108,7 +109,15 @@ async function runCli(argv: readonly string[]): Promise<number> {
   };
 
   if (command === "mcp") {
-    const runtime = createLocalRuntime({ dbPath, onUpdateNotice: writeUpdateNotice });
+    const runtime = createLocalRuntime({
+      dbPath,
+      onUpdateNotice: writeUpdateNotice,
+      viewerCommand: viewerCommandFor({
+        script: process.argv[1],
+        home: process.env.QUIETWINNERS_HOME,
+        dbPath,
+      }),
+    });
     try {
       await startStdioMcpServer(runtime.dispatch);
       return 0;

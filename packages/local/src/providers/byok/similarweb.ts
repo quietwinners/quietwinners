@@ -60,6 +60,7 @@ export class SimilarwebProvider implements DataSourceProvider {
       providerId: this.id,
       displayName: this.displayName,
       envVarName: "SIMILARWEB_API_KEY",
+      keysFile: options.keysFile,
       apiKey: this.apiKey,
       fetchImpl: options.fetchImpl ?? fetch,
       timeoutMs: options.timeoutMs ?? 15_000,

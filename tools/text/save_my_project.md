@@ -93,3 +93,9 @@ Optional related website hostname referenced by this log entry.
 ### append_logs[].note
 
 Concise plain-language note describing the decision, launch change, or playbook update (up to 500 characters).
+
+## Local parameters
+
+### archived
+
+Set `true` to soft-archive an existing project (requires `base_version`), or `false` to restore an archived project.

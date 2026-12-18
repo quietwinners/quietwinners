@@ -325,7 +325,9 @@ export async function routeProviderFetch(
   request: ProviderFetchRequest,
   providers: readonly DataSourceProvider[],
   config: Pick<StoredProvidersConfig, "tierOrder" | "questionOverrides"> = {},
+  options: { keysFile?: string } = {},
 ): Promise<ProviderFetchOutcome> {
+  const keysFile = options.keysFile ?? DEFAULT_KEYS_FILE;
   if (request.questions.length === 0) {
     return {
       status: "error",
@@ -366,7 +368,7 @@ export async function routeProviderFetch(
         tier: "custom",
         code: "INVALID_ARGUMENTS",
         retryable: false,
-        message: `Explicit question override points to unknown provider "${sharedOverrideId}". Check the provider ID or remove the override in ~/.quietwinners/providers.json.`,
+        message: `Explicit question override points to unknown provider "${sharedOverrideId}". Check the provider ID or remove the override in ${keysFile}.`,
       };
     }
     const unsupported = request.questions.filter((q) => !target.supportsQuestion(q));
@@ -377,7 +379,7 @@ export async function routeProviderFetch(
         tier: target.tier,
         code: "INVALID_ARGUMENTS",
         retryable: false,
-        message: `Explicit question override "${target.id}" (${target.displayName}) does not support question(s): ${unsupported.join(", ")}. Update or remove the override in ~/.quietwinners/providers.json.`,
+        message: `Explicit question override "${target.id}" (${target.displayName}) does not support question(s): ${unsupported.join(", ")}. Update or remove the override in ${keysFile}.`,
       };
     }
     if (!target.isConfigured()) {
@@ -385,7 +387,7 @@ export async function routeProviderFetch(
         status: "unconfigured",
         providerId: target.id,
         tier: target.tier,
-        reason: `Explicit override provider "${target.id}" (${target.displayName}) is not configured. Set its API key or remove the override in ~/.quietwinners/providers.json.`,
+        reason: `Explicit override provider "${target.id}" (${target.displayName}) is not configured. Set its API key or remove the override in ${keysFile}.`,
       };
     }
     // Never fall through from an explicit override to any other tier.
@@ -429,7 +431,7 @@ export async function routeProviderFetch(
       status: "unconfigured",
       providerId: first.id,
       tier: first.tier,
-      reason: missingKeyReason(request.questions, candidates),
+      reason: missingKeyReason(request.questions, candidates, keysFile),
     };
   }
   return (
@@ -442,26 +444,27 @@ export async function routeProviderFetch(
   );
 }
 
+/** Where the self-hosted server keeps provider keys unless it is told otherwise. */
+export const DEFAULT_KEYS_FILE = "~/.quietwinners/providers.json";
+
 /**
- * Explains which providers could answer questions that no configured provider covers, and where
- * a key goes, so the user knows which key to add and how.
+ * Explains which providers could answer questions that no configured provider covers, where a
+ * key goes, and when it applies, so the user knows which key to add and how.
  */
 export function missingKeyReason(
   questions: readonly string[],
   candidates: readonly DataSourceProvider[],
+  keysFile: string = DEFAULT_KEYS_FILE,
 ): string {
   const names = [...new Set(candidates.map((p) => p.displayName))];
   const envVars = [
     ...new Set(candidates.map((p) => p.keyEnvVar).filter((v): v is string => !!v)),
   ].map((v) => `\`${v}\``);
-  const where = [
-    ...(envVars.length ? [`as an environment variable of this server (${orList(envVars)})`] : []),
-    "on the Settings page of `quietwinners serve`",
-    "in `~/.quietwinners/providers.json`",
-  ];
-  const whereText =
-    where.length > 2 ? `${where.slice(0, -1).join(", ")}, or ${where[where.length - 1]}` : where.join(" or ");
-  return `No key is configured for ${questions.join(", ")}. Add a key for ${orList(names, "a data provider")} ${whereText}.`;
+  const saved = `on the Settings page of \`quietwinners serve\` or in \`${keysFile}\``;
+  const where = envVars.length
+    ? `${saved}, which apply to the next call, or as an environment variable of this server (${orList(envVars)}), which applies once the server restarts`
+    : `${saved}; it applies to the next call`;
+  return `No key is configured for ${questions.join(", ")}. Add a key for ${orList(names, "a data provider")} ${where}.`;
 }
 
 /** "a", "a or b", "a, b or c". */

@@ -1224,7 +1224,7 @@ export async function startLocalHttpServer(
 
   const displayHost = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
   const url = publicOrigin ? publicOrigin.origin : `http://${displayHost}:${boundPort}`;
-  runtime.siteResearch.setViewerOrigin(url);
+  runtime.serveViewer(url);
 
   return {
     server,

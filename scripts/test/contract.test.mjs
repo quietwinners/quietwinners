@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.12.0');
-  assert.equal(contract.registry_version, '2.12.0');
+  assert.equal(contract.interface_version, '2.13.0');
+  assert.equal(contract.registry_version, '2.13.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.12.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.13.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.12.0');
-  assert.equal(contract.registry_version, '2.12.0');
+  assert.equal(contract.interface_version, '2.13.0');
+  assert.equal(contract.registry_version, '2.13.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -378,6 +378,18 @@ test('contract 2.12.0 defines 28 tools, operator graph & monitoring, focus-only 
     for (const cloudOnly of cloudOnlyNames) assert.ok(!text.includes(`\`${cloudOnly}\``), `local wording names ${cloudOnly}: ${text.slice(0, 60)}`);
   }
   assert.deepEqual(byName.confirm_teardown_plan.contract.background_result.properties.collected.items.properties.note, { type: ['string', 'null'] });
+
+  // 2.13.0 self-hosted parameter wording: each local parameter text belongs to a real parameter
+  // and never sends the AI to a cloud-only tool
+  const withLocalParams = contract.tools.filter((t) => t.contract.local_parameters).map((t) => t.definition.name).sort();
+  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'plan_teardown', 'query_site_data', 'record_findings', 'save_my_playbook', 'save_my_project']);
+  for (const name of withLocalParams) {
+    for (const [path, text] of Object.entries(byName[name].contract.local_parameters)) {
+      assert.ok(typeof text === 'string' && text.length > 20, `${name} ${path}`);
+      for (const cloudOnly of cloudOnlyNames) assert.ok(!text.includes(`\`${cloudOnly}\``), `${name} ${path} names ${cloudOnly}`);
+    }
+  }
+  assert.ok(!byName.save_my_project.contract.local_parameters.archived.includes('billing'));
 
   // 2.1.0 focus-only teardown contract updates
   assert.equal('units' in tools.plan_teardown.inputSchema.properties, false);

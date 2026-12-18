@@ -11,8 +11,14 @@ const JUDGMENT_QUESTIONS: Record<"revenue" | "engine", readonly string[]> = {
   engine: ["engine.primary", "engine.site_type"],
 };
 
+// What a report shows for each unjudged question, written for its reader.
+const UNJUDGED_STATEMENTS: Record<"revenue" | "engine", string> = {
+  revenue: "Not judged: a self-hosted teardown does not estimate revenue.",
+  engine: "Not judged: a self-hosted teardown does not judge the growth engine or site type.",
+};
+
 export const LOCAL_UNJUDGED_REASON =
-  "Revenue and growth-engine judgments are not available on a self-hosted server; recorded as unjudged.";
+  "A self-hosted server does not run revenue and growth-engine judgments; they are recorded as not judged.";
 
 export class LocalJudgmentRunner implements JudgmentRunnerPort {
   /** It never judges, so a plan's missing prerequisite findings do not block it. */
@@ -27,7 +33,7 @@ export class LocalJudgmentRunner implements JudgmentRunnerPort {
       status: "uncertain",
       claimType: null,
       value: null,
-      statement: LOCAL_UNJUDGED_REASON,
+      statement: UNJUDGED_STATEMENTS[request.judgment] ?? LOCAL_UNJUDGED_REASON,
       evidenceNos: [],
       extra: { unjudged: true, mode: "local" },
     }));

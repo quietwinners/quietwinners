@@ -153,3 +153,9 @@ Brief explanation of why this question does not apply to the target site. Requir
 ### findings[].event_date
 
 Optional date in YYYY-MM-DD format when the underlying event, claim, or metric occurred. Omit if unknown or not applicable.
+
+## Local parameters
+
+### evidence[].screenshot
+
+Ignored on a self-hosted server, which takes no screenshots: register the quote or observation as text.

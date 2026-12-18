@@ -53,12 +53,17 @@ export interface RoutedDataFetcherOptions {
   /** Reads providers.json and builds the provider chain on every call, so edits apply at once. */
   resolveProviders: () => Promise<ResolvedProviders>;
   now?: () => Date;
+  /** Where this server keeps provider keys, as messages show it. */
+  keysFile?: string;
 }
 
 type Route =
   | { kind: "free" }
   | { kind: "provider"; key: string }
-  | { kind: "failed"; error: string };
+  | { kind: "failed"; error: string; missingKey?: true };
+
+/** Added to a missing-key note on automatic data, which a plan collects only when it is confirmed. */
+const REPLAN_AFTER_KEY = " Then plan the site again to collect it.";
 
 function today(now: () => Date): string {
   return now().toISOString().slice(0, 10);
@@ -123,12 +128,14 @@ export class RoutedDataFetcher implements DataFetcherPort {
   private readonly registry: Registry;
   private readonly resolveProviders: () => Promise<ResolvedProviders>;
   private readonly nowFn: () => Date;
+  private readonly keysFile: string | undefined;
 
   constructor(options: RoutedDataFetcherOptions) {
     this.free = options.free;
     this.registry = options.registry;
     this.resolveProviders = options.resolveProviders;
     this.nowFn = options.now ?? (() => new Date());
+    this.keysFile = options.keysFile;
   }
 
   precheck(site: NormalizedSite) {
@@ -176,7 +183,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
     if (keyed.length === 0) {
       return { kind: "failed", error: `No data provider on this server answers ${question}.` };
     }
-    return { kind: "failed", error: missingKeyReason([question], keyed) };
+    return { kind: "failed", error: missingKeyReason([question], keyed, this.keysFile), missingKey: true };
   }
 
   /**
@@ -230,7 +237,8 @@ export class RoutedDataFetcher implements DataFetcherPort {
       if (route.kind === "free") {
         freeQuestions.push(question);
       } else if (route.kind === "failed") {
-        items.push({ question, status: "failed", error: route.error, asOf });
+        const error = route.missingKey ? `${route.error}${REPLAN_AFTER_KEY}` : route.error;
+        items.push({ question, status: "failed", error, asOf });
       } else {
         const list = groups.get(route.key);
         if (list) list.push(question);
@@ -255,6 +263,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
           { host: site.host, questions: groupQuestions, maxCredits: 0 },
           resolved.providers,
           resolved.config,
+          { keysFile: this.keysFile },
         );
         const provider = byId.get(outcome.providerId) ?? {
           id: String(outcome.providerId),
@@ -382,7 +391,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
       if (!keyed.some((p) => p.isConfigured())) {
         const reason =
           keyed.length > 0
-            ? missingKeyReason([question], keyed)
+            ? missingKeyReason([question], keyed, this.keysFile)
             : `No data provider on this server answers ${question}.`;
         for (const idx of providerIdx) {
           out[idx] = {
@@ -412,6 +421,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
           },
           resolved.providers,
           resolved.config,
+          { keysFile: this.keysFile },
         );
         const provider = byId.get(outcome.providerId) ?? {
           id: String(outcome.providerId),

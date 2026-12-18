@@ -56,3 +56,13 @@ Plan id returned by an earlier `confirm` call. Required when `action` is `comple
 ### confirm_code
 
 One-time confirmation code returned by `PLAN_CAP_REACHED`. Required when `action` is `raise_cap` after the user agrees to the proposed cap; omit otherwise.
+
+## Local parameters
+
+### action
+
+Operation to perform: `confirm` (default; creates the plan and starts data collection using `plan_token`), `complete` (closes an active `plan_id` after automatic collection finishes, without saving a report), or `cancel` (stops an active `plan_id`). `raise_cap` does not apply on a self-hosted server, whose plans never spend credits.
+
+### confirm_code
+
+Not used on a self-hosted server, where `raise_cap` does not apply.

@@ -309,6 +309,10 @@ for (const { definition: d } of contract.tools) {
     }
   }
   const paths = paramPaths.get(name);
+  for (const [p, body] of doc.sections.get('Local parameters')?.subs ?? []) {
+    if (!paths.includes(p)) fail(`${file} Local parameters: "${p}" is not a parameter of ${name}`);
+    else checkText(body, `${file} Local parameters ${p}`, { hard: LIMITS.paramHard, soft: LIMITS.paramWarn, file, label: `Local parameters ${p}` });
+  }
   const own = doc.sections.get('Parameters')?.subs ?? new Map();
   for (const p of own.keys()) if (!paths.includes(p)) fail(`${file}: "${p}" is not a parameter of ${name}`);
   for (const p of paths) {

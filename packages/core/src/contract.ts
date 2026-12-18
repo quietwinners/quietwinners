@@ -28,6 +28,8 @@ export interface McpToolTerms {
   background_errors?: string[];
   /** The description a self-hosted server lists instead of `definition.description`. */
   local_description?: string;
+  /** Parameter descriptions a self-hosted server lists instead, by parameter path (`content.tags`, `evidence[].screenshot`). */
+  local_parameters?: Record<string, string>;
 }
 
 export interface CatalogError {
@@ -238,10 +240,41 @@ export function mcpNoticeMessage(code: string): string {
   return entry.message;
 }
 
-/** A tool as a self-hosted server lists it: with its local description where the contract has one. */
+const selfHostedDefinitions = new Map<string, McpToolDefinition>();
+
+/**
+ * A tool as a self-hosted server lists it: with its local description and local parameter
+ * descriptions where the contract has them.
+ */
 export function selfHostedToolDefinition(definition: McpToolDefinition): McpToolDefinition {
-  const local = toolsByName.get(definition.name)?.contract.local_description;
-  return local ? { ...definition, description: local } : definition;
+  const cached = selfHostedDefinitions.get(definition.name);
+  if (cached) return cached;
+  const terms = toolsByName.get(definition.name)?.contract;
+  let out = definition;
+  if (terms?.local_description) out = { ...out, description: terms.local_description };
+  if (terms?.local_parameters) {
+    const inputSchema = structuredClone(definition.inputSchema);
+    for (const [path, text] of Object.entries(terms.local_parameters)) {
+      const node = schemaNodeAt(inputSchema, path);
+      if (node) node.description = text;
+    }
+    out = { ...out, inputSchema };
+  }
+  selfHostedDefinitions.set(definition.name, out);
+  return out;
+}
+
+/** The schema node at a parameter path: dots between properties, `[]` for an array's items. */
+function schemaNodeAt(schema: Record<string, unknown>, path: string): Record<string, unknown> | null {
+  let node: Record<string, unknown> | undefined = schema;
+  for (const part of path.split(".")) {
+    const arrays = (part.match(/\[\]/g) ?? []).length;
+    const properties = node?.properties as Record<string, Record<string, unknown>> | undefined;
+    node = properties?.[part.replace(/\[\]/g, "")];
+    for (let i = 0; i < arrays; i += 1) node = node?.items as Record<string, unknown> | undefined;
+    if (!node) return null;
+  }
+  return node ?? null;
 }
 
 /** The message a self-hosted server gives for a next step, or null when it keeps the shared one. */

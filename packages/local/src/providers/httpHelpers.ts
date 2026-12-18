@@ -1,5 +1,6 @@
 // Shared HTTP transport, Retry-After handling, host/URL validation, and secret redaction for keyed providers.
 import {
+  DEFAULT_KEYS_FILE,
   normalizeHost,
   type OfficialByokProviderId,
   type ProviderFetchOutcome,
@@ -78,12 +79,15 @@ export interface ByokAdapterOptions {
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   now?: () => Date;
+  /** Where this server keeps provider keys, as messages show it. */
+  keysFile?: string;
 }
 
 export interface ByokRequestContext {
   providerId: OfficialByokProviderId;
   displayName: string;
   envVarName: string;
+  keysFile?: string;
   apiKey?: string | null;
   fetchImpl: typeof fetch;
   timeoutMs: number;
@@ -228,7 +232,7 @@ export async function performByokHttpRequest(
           ctx.providerId,
           "AUTH_INVALID",
           false,
-          `${ctx.displayName} rejected your API key (HTTP 401). Check ${ctx.envVarName} or ~/.quietwinners/providers.json.`,
+          `${ctx.displayName} rejected your API key (HTTP 401). Check ${ctx.envVarName} or ${ctx.keysFile ?? DEFAULT_KEYS_FILE}.`,
         ),
       };
     }
@@ -240,7 +244,7 @@ export async function performByokHttpRequest(
           ctx.providerId,
           "AUTH_FORBIDDEN",
           false,
-          `${ctx.displayName} denied access to this endpoint (HTTP 403). Verify your ${ctx.displayName} plan permissions or remove the per-question override in ~/.quietwinners/providers.json.`,
+          `${ctx.displayName} denied access to this endpoint (HTTP 403). Verify your ${ctx.displayName} plan permissions or remove the per-question override in ${ctx.keysFile ?? DEFAULT_KEYS_FILE}.`,
         ),
       };
     }
@@ -270,7 +274,7 @@ export async function performByokHttpRequest(
           ctx.providerId,
           "UPSTREAM_ERROR",
           true,
-          `${ctx.displayName} returned HTTP ${res.status}. Try again later or switch providers explicitly in ~/.quietwinners/providers.json.`,
+          `${ctx.displayName} returned HTTP ${res.status}. Try again later or switch providers explicitly in ${ctx.keysFile ?? DEFAULT_KEYS_FILE}.`,
         ),
       };
     }
