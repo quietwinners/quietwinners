@@ -977,3 +977,19 @@ Not used on a self-hosted server: it keys imports into the cloud version's hoste
 ### private_playbook_id
 
 Existing playbook id from `get_my_playbooks` (`local_pb_<slug>`). Omit for `create`; required for `evolve`, `rollback`, or `archive`.
+
+### content.proof[].data_sources
+
+Optional Quiet Winners data sources that back the figure in this row. On a self-hosted server use `site_research` or `site_diffs`; the other sources come from the Quiet Winners cloud version.
+
+### content.upstream
+
+Not used on a self-hosted server: the official base of a copy is part of the Quiet Winners cloud version.
+
+### content.related
+
+Optional links to the user's other playbooks (`id` and `why`), shown as cards on the page. For entries saved in one batch, save them first, then link them with `patch.append_related` and the returned ids.
+
+### patch.set_upstream
+
+Not used on a self-hosted server: official bases are part of the Quiet Winners cloud version.

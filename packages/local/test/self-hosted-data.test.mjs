@@ -193,14 +193,15 @@ describe("self-hosted data providers in teardowns", () => {
       assert.equal(auto.get("admission.identity")?.status, "ok");
       assert.equal(auto.get("stack.fingerprint")?.status, "ok");
       // HOME is the test folder, so the providers.json this server reads shows as ~/providers.json.
-      const where = (vars) =>
-        `in \`~/providers\\.json\` or on the Settings page of the local viewer \\(start it with \`quietwinners serve\`\\), which apply to the next call, or as an environment variable of this server \\(${vars}\\), which applies once the server restarts\\. Then plan the site again to collect it\\.`;
+      // The example entry names the first built-in provider that would answer.
+      const where = (vars, id) =>
+        `in \`~/providers\\.json\` \\(for example \`\\{"version": 1, "byok": \\{"${id}": \\{"enabled": true, "apiKey": "\\.\\.\\."\\}\\}\\}\`\\) or on the Settings page of the local viewer \\(start it with \`quietwinners serve\`\\), which apply to the next call, or as an environment variable of this server \\(${vars}\\), which applies once the server restarts\\. Then plan the site again to collect it\\.`;
       const expectations = {
-        "traffic.visits": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
-        "traffic.channels": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
-        "search.overview": new RegExp(`Add a key for Ahrefs, Semrush or Quiet Winners data ${where("`AHREFS_API_KEY`, `SEMRUSH_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
-        "ads.libraries": new RegExp(`Add a key for Quiet Winners data ${where("`QUIETWINNERS_API_KEY`")}`),
-        "reviews_data.ratings": new RegExp(`Add a key for Tavily or Quiet Winners data ${where("`TAVILY_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
+        "traffic.visits": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`", "similarweb")}`),
+        "traffic.channels": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`", "similarweb")}`),
+        "search.overview": new RegExp(`Add a key for Ahrefs, Semrush or Quiet Winners data ${where("`AHREFS_API_KEY`, `SEMRUSH_API_KEY` or `QUIETWINNERS_API_KEY`", "ahrefs")}`),
+        "ads.libraries": new RegExp(`Add a key for Quiet Winners data ${where("`QUIETWINNERS_API_KEY`", "quietwinners")}`),
+        "reviews_data.ratings": new RegExp(`Add a key for Tavily or Quiet Winners data ${where("`TAVILY_API_KEY` or `QUIETWINNERS_API_KEY`", "tavily")}`),
         "traction.time": /^This self-hosted server does not estimate traction\.time \(time from launch to clear traction, .*\), so it stays a gap\.$/,
       };
       for (const [question, note] of Object.entries(expectations)) {
@@ -493,6 +494,10 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
         assert.equal(c.status === "failed", typeof c.note === "string" && c.note.length > 0, c.question);
       }
 
+      // While research questions are open, the server does not suggest running the judgments yet.
+      const early = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
+      assert.equal((early.next ?? []).some((n) => n.hint === "RUN_JUDGMENT"), false, JSON.stringify(early.next));
+
       // Without traffic data the revenue and growth-engine judgments still record, as unjudged.
       for (const judgment of ["revenue", "engine"]) {
         const judged = await runtime.dispatch("run_site_judgment", { plan_id: planId, judgment, level: "quick" });
@@ -630,6 +635,10 @@ describe("saved report links say how they open", () => {
     assert.equal(viewerCommandFor({}), "quietwinners serve");
     assert.equal(viewerCommandFor({ script: "/opt/qw/dist/cli.js" }), "node /opt/qw/dist/cli.js serve");
     assert.equal(
+      viewerCommandFor({ script: "/opt/qw/dist/cli.js", node: "/usr/local/n v/bin/node" }),
+      "'/usr/local/n v/bin/node' /opt/qw/dist/cli.js serve",
+    );
+    assert.equal(
       viewerCommandFor({ script: "/opt/qw/dist/cli.js", home: "/data/qw", dbPath: "/data/qw/other.db" }),
       "QUIETWINNERS_HOME=/data/qw node /opt/qw/dist/cli.js serve --db /data/qw/other.db",
     );
@@ -641,7 +650,7 @@ describe("saved report links say how they open", () => {
 });
 
 describe("the saved report shows not-judged answers as answers", () => {
-  it("shows the not-judged statement as the growth engine and revenue values, never a bare not found", async () => {
+  it("shows a not-judged revenue and growth engine as a short status, never a bare not found or the finding's sentence", async () => {
     const fake = fakeProviders();
     const { runtime, cleanup } = makeRuntime({ fetchImpl: fake.fetchImpl });
     try {
@@ -681,14 +690,66 @@ describe("the saved report shows not-judged answers as answers", () => {
       const stored = runtime.siteResearch.getTeardownById(saved.value.teardown_id);
       const evidence = await runtime.siteResearch.getEvidence("example.com");
       const report = toRendererTeardown(stored, evidence);
-      assert.match(report.key_facts.engine.label, /^Not judged: the growth engine and site type were not assessed/);
+      assert.equal(report.key_facts.engine.label, "Not judged");
       assert.equal(report.key_facts.engine.note, null);
+      assert.equal(report.key_facts.revenue.as_of, null);
       const tiles = new Map(teardownKeyFacts(report, (key) => key).map((tile) => [tile.key, tile]));
-      assert.equal(tiles.get("engine").value, report.key_facts.engine.label);
-      assert.match(tiles.get("revenue").value, /^Not judged: revenue was not estimated for this site/);
+      assert.equal(tiles.get("engine").value, "Not judged");
+      assert.equal(tiles.get("revenue").value, "Not judged");
       for (const tile of tiles.values()) {
         if (tile.key === "engine" || tile.key === "revenue") assert.notEqual(tile.value, "common.notFound", tile.key);
       }
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("judgment hints follow the research", () => {
+  it("suggests the judgments only once the plan's research and hands-on questions are recorded", async () => {
+    const fake = fakeProviders();
+    const { runtime, cleanup } = makeRuntime({ fetchImpl: fake.fetchImpl });
+    try {
+      const plan = await runtime.dispatch("plan_teardown", {
+        site: "example.com",
+        mode: "quick",
+        host: { browser: false, subagents: false },
+      });
+      const confirmed = await runtime.dispatch("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+      const planId = confirmed.value.plan_id;
+      const before = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
+      assert.equal((before.next ?? []).some((n) => n.hint === "RUN_JUDGMENT"), false);
+
+      // Record every open research and hands-on question, as the researchers would.
+      const today = new Date().toISOString().slice(0, 10);
+      for (const ref of before.value.coverage.missing) {
+        const [question, level] = String(ref).split("@");
+        const kind = runtime.registry.questions.get(question)?.kind;
+        if (kind !== "research" && kind !== "hands-on") continue;
+        await runtime.siteResearch.writeFinding("example.com", {
+          layer: "private",
+          findingId: `test-${question}`,
+          question,
+          param: null,
+          level,
+          status: "not_found",
+          state: "valid",
+          claimType: null,
+          value: null,
+          statement: `${question}: nothing found.`,
+          subItems: null,
+          extra: null,
+          evidenceNos: [],
+          source: "local",
+          planId,
+          assignmentId: null,
+          asOf: today,
+          registryVersion: runtime.registry.version,
+        });
+      }
+      const after = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
+      const suggested = (after.next ?? []).filter((n) => n.hint === "RUN_JUDGMENT").map((n) => n.args.judgment).sort();
+      assert.deepEqual(suggested, ["engine", "revenue"], JSON.stringify(after.next));
     } finally {
       cleanup();
     }

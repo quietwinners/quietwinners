@@ -114,6 +114,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
       onUpdateNotice: writeUpdateNotice,
       viewerCommand: viewerCommandFor({
         script: process.argv[1],
+        node: process.execPath,
         home: process.env.QUIETWINNERS_HOME,
         dbPath,
       }),

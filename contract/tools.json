@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.13.2",
-  "registry_version": "2.13.2",
+  "interface_version": "2.13.3",
+  "registry_version": "2.13.3",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -2722,7 +2722,7 @@
         "local_description": "For the main agent: calculate the scope, task preview, and data lists for a Quiet Winners website teardown on this self-hosted server, returning a signed `plan_token`. Read-only: creates no plan. A self-hosted server never spends Quiet Winners credits, so `quote.credits` is always 0 and the balance fields do not apply.\n\nUse this tool when the user asks to tear down a site, learn how it grew or makes money, or decide whether to build something like it.\n\nReturns `scope` (questions to research vs. findings reused from this server's site research, plus `hands_on` status), `assignments_preview` (preview only; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (collected after confirm by free public sources and the data providers the user added keys for; do not query manually), `agent_triggered_sources` (on-demand sources queried via `query_data_source`), `judgments`, `quote`, `host_effort` (`questions` plus `tokens_low`-`tokens_high`: rough cumulative host input tokens across turns, mostly prompt-cached reads), and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`). `official_report` is always empty and `on_board` always false here.\n\nCall `confirm_teardown_plan` with `plan_token` right away: there is nothing to approve. An automatic source that no key covers fails after confirming and names the keys that would answer it.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host\":{\"browser\":false,\"subagents\":false}}\n{\"site\":\"example.com\",\"mode\":\"quick\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n```",
         "local_parameters": {
           "max_credits": "Ignored on a self-hosted server: its plans never spend credits, so the cap stays 0.",
-          "force_refresh_questions": "Optional list of question ids to fetch fresh instead of reusing recent findings from site research; free questions cannot be force-refreshed."
+          "force_refresh_questions": "Optional list of question ids to fetch fresh instead of reusing recent findings from site research. Any question can be refreshed, and nothing here costs credits."
         },
         "notices": [
           "SKILL_NOT_INSTALLED",
@@ -5124,6 +5124,9 @@
           "INTERNAL_ERROR"
         ],
         "local_description": "For the main agent: record the Quiet Winners `revenue` estimate and `engine` (growth engine) judgment of a confirmed teardown plan on this self-hosted server. A self-hosted server does not run these judgments: each call records the judgment's questions as unjudged, spends nothing, and needs no prerequisite findings.\n\nThis tool covers ONLY `revenue` and `engine`. Evaluate `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and record them with `record_findings`.\n\nCall it once for each judgment in the plan's `judgments` list, at the listed `level` and inside the confirmed plan (requires an active `plan_id`), so the report shows the judgment as unjudged rather than missing. Repeating a call returns the recorded result.",
+        "local_parameters": {
+          "judgment": "Which judgment to record: `revenue` (revenue estimate and headline revenue fact) or `engine` (primary growth engine and site type). A self-hosted server records it as not judged. All other judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) are evaluated by the host and recorded via `record_findings`."
+        },
         "notices": [
           "CACHED_RESULT"
         ],
@@ -13908,7 +13911,11 @@
           "patch.set_tags": "Optional replacement tag slug list (1 to 3 items for active playbooks; 0 to 3 for private drafts; first is primary), written as lowercase words joined by underscores.",
           "source_playbook_id": "Another of the user's own playbooks to fork when `action` is `fork` (`local_pb_<slug>`); the server copies its file. Forking official playbooks is part of the Quiet Winners cloud version.",
           "import_key": "Not used on a self-hosted server: it keys imports into the cloud version's hosted library.",
-          "private_playbook_id": "Existing playbook id from `get_my_playbooks` (`local_pb_<slug>`). Omit for `create`; required for `evolve`, `rollback`, or `archive`."
+          "private_playbook_id": "Existing playbook id from `get_my_playbooks` (`local_pb_<slug>`). Omit for `create`; required for `evolve`, `rollback`, or `archive`.",
+          "content.proof[].data_sources": "Optional Quiet Winners data sources that back the figure in this row. On a self-hosted server use `site_research` or `site_diffs`; the other sources come from the Quiet Winners cloud version.",
+          "content.upstream": "Not used on a self-hosted server: the official base of a copy is part of the Quiet Winners cloud version.",
+          "content.related": "Optional links to the user's other playbooks (`id` and `why`), shown as cards on the page. For entries saved in one batch, save them first, then link them with `patch.append_related` and the returned ids.",
+          "patch.set_upstream": "Not used on a self-hosted server: official bases are part of the Quiet Winners cloud version."
         },
         "notices": [],
         "hints": [
@@ -20133,7 +20140,8 @@
     {
       "code": "RUN_JUDGMENT",
       "tool": "run_site_judgment",
-      "message": "Call `run_site_judgment` now that all prerequisite findings for this judgment are recorded."
+      "message": "Call `run_site_judgment` now that all prerequisite findings for this judgment are recorded.",
+      "local_message": "Call `run_site_judgment` for this judgment now that the plan's research is recorded; a self-hosted server records it as not judged."
     },
     {
       "code": "RAISE_CAP_AFTER_USER_AGREES",

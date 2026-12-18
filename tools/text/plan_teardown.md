@@ -80,4 +80,4 @@ Ignored on a self-hosted server: its plans never spend credits, so the cap stays
 
 ### force_refresh_questions
 
-Optional list of question ids to fetch fresh instead of reusing recent findings from site research; free questions cannot be force-refreshed.
+Optional list of question ids to fetch fresh instead of reusing recent findings from site research. Any question can be refreshed, and nothing here costs credits.

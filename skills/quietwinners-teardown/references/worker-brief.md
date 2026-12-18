@@ -49,7 +49,7 @@ Read every file above before researching. They define required sources, `value` 
 - `update_watchlist`: main agent only, cloud version (manages recurring watches and requires user approval).
 - `record_watch_feedback`: main agent only, cloud version (triage outside this teardown plan).
 - `query_site_data`: outside this teardown plan (use `query_data_source` inside the active plan).
-- `run_operator_xray`: main agent only (requires a quote and explicit user confirmation).
+- `run_operator_xray`: main agent only, cloud version (requires a quote and explicit user confirmation).
 
 ## How to record
 

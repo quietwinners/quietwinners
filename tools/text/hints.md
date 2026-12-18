@@ -72,6 +72,10 @@ Read the section named in `method_ref` from the unit method file, fix the reject
 
 Call `run_site_judgment` now that all prerequisite findings for this judgment are recorded.
 
+### Local
+
+Call `run_site_judgment` for this judgment now that the plan's research is recorded; a self-hosted server records it as not judged.
+
 ## RAISE_CAP_AFTER_USER_AGREES
 
 Tell the user the plan reached its credit cap and proposed new cap, and call `confirm_teardown_plan` with `action` `raise_cap` and `confirm_code` only after they agree.

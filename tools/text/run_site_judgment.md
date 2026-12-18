@@ -31,3 +31,9 @@ Server-side judgment to run: `revenue` (revenue estimate and headline revenue fa
 ### level
 
 Judgment depth: `quick` (coarse initial assessment) or `deep` (final assessment after deep research inputs are recorded).
+
+## Local parameters
+
+### judgment
+
+Which judgment to record: `revenue` (revenue estimate and headline revenue fact) or `engine` (primary growth engine and site type). A self-hosted server records it as not judged. All other judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) are evaluated by the host and recorded via `record_findings`.

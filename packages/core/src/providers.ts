@@ -470,7 +470,12 @@ export function missingKeyReason(
   ].map((v) => `\`${v}\``);
   const keysFile = places.keysFile ?? DEFAULT_KEYS_FILE;
   const settingsPage = places.settingsPage ?? "the Settings page of `quietwinners serve`";
-  const saved = `in \`${keysFile}\` or on ${settingsPage}`;
+  // How an entry in that file looks, for the first built-in provider that could answer.
+  const builtIn = candidates.find((p) => p.tier === "byok");
+  const example = builtIn
+    ? ` (for example \`{"version": 1, "byok": {"${builtIn.id}": {"enabled": true, "apiKey": "..."}}}\`)`
+    : "";
+  const saved = `in \`${keysFile}\`${example} or on ${settingsPage}`;
   const where = envVars.length
     ? `${saved}, which apply to the next call, or as an environment variable of this server (${orList(envVars)}), which applies once the server restarts`
     : `${saved}; it applies to the next call`;

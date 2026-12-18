@@ -245,6 +245,8 @@ function buildKeyFacts(findings: readonly StoredFinding[]): Record<string, unkno
       statement: f.statement,
       evidence: f.evidenceNos,
       as_of: f.asOf,
+      // A judgment a self-hosted server records as not judged: the report shows it as such.
+      ...(f.extra?.unjudged === true ? { unjudged: true } : {}),
     };
   };
   return {
@@ -1113,19 +1115,29 @@ async function handleGetSiteResearch(
         next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
       }
       const inputsRequired = !ports.judgmentRunner.unjudgedOnly;
+      const planOpen = [...planGaps.missing.keys(), ...planGaps.expired.keys()];
+      // A runner that reads no inputs could run at once; it is suggested once the plan's research
+      // and hands-on questions are recorded, the order the skill follows.
+      const researchOpen = planOpen.some((id) => {
+        const kind = reg.questions.get(id)?.kind;
+        return kind === "research" || kind === "hands-on";
+      });
+      const suggestJudgments = inputsRequired || !researchOpen;
       const readyJ = judgmentsReadyToRun(reg, plan.scope.required, coverage, only, inputsRequired);
       const runnableReady: typeof readyJ = [];
       for (const item of readyJ) {
         const runs = await ports.siteResearch.countJudgmentRuns(plan.id, item.unit);
         if (runs.succeeded < JUDGMENT_RUNS_LIMIT && runs.failed < JUDGMENT_FAILURES_LIMIT) {
           runnableReady.push(item);
-          next.push(
-            nextStep("RUN_JUDGMENT", {
-              plan_id: plan.id,
-              judgment: item.unit,
-              level: LEVEL_NAME[item.level],
-            }),
-          );
+          if (suggestJudgments) {
+            next.push(
+              nextStep("RUN_JUDGMENT", {
+                plan_id: plan.id,
+                judgment: item.unit,
+                level: LEVEL_NAME[item.level],
+              }),
+            );
+          }
         }
       }
       let hasPlanReadyJudgments = runnableReady.length > 0;
@@ -1138,7 +1150,6 @@ async function handleGetSiteResearch(
           }
         }
       }
-      const planOpen = [...planGaps.missing.keys(), ...planGaps.expired.keys()];
       const answerable = await answerableData(ports, reg, planOpen);
       const hasPending =
         hasPlanReadyJudgments ||

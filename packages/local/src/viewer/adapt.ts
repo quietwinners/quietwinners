@@ -66,6 +66,9 @@ function mapScorecard(raw: Record<string, unknown> | null): TeardownScorecard | 
   return { composite, scores, notes };
 }
 
+/** What the revenue and growth-engine tiles show for a judgment recorded as not judged. */
+const NOT_JUDGED = "Not judged";
+
 function mapKeyFacts(raw: Record<string, unknown>): TeardownKeyFacts | null {
   const out: TeardownKeyFacts = {};
   const pick = (k: string) => {
@@ -90,7 +93,15 @@ function mapKeyFacts(raw: Record<string, unknown>): TeardownKeyFacts | null {
   }
 
   const revenue = pick("revenue");
-  if (revenue) {
+  if (revenue?.unjudged === true) {
+    // Recorded as not judged: a short status like "Not found", not the finding's English sentence.
+    out.revenue = {
+      value: null,
+      text: NOT_JUDGED,
+      as_of: null,
+      refs: Array.isArray(revenue.evidence) ? revenue.evidence.map(String) : undefined,
+    };
+  } else if (revenue) {
     const val = revenue.value;
     const range = val && typeof val === "object" ? (val as Record<string, unknown>) : null;
     out.revenue = {
@@ -106,7 +117,14 @@ function mapKeyFacts(raw: Record<string, unknown>): TeardownKeyFacts | null {
   }
 
   const engine = pick("engine");
-  if (engine) {
+  if (engine?.unjudged === true) {
+    out.engine = {
+      primary: null,
+      label: NOT_JUDGED,
+      note: null,
+      refs: Array.isArray(engine.evidence) ? engine.evidence.map(String) : undefined,
+    };
+  } else if (engine) {
     const primary = typeof engine.value === "string" ? engine.value : null;
     const statement = typeof engine.statement === "string" ? engine.statement : null;
     out.engine = {

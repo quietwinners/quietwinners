@@ -69,10 +69,10 @@ Present browser hands-on findings in words via a `probe_log` figure; never attac
 - `request_hosted_teardown`: main agent only, cloud version.
 - `save_my_project`: main agent only (requires user confirmation).
 - `save_my_playbook`: main agent only (requires user confirmation).
-- `update_watchlist`: main agent only.
-- `record_watch_feedback`: main agent only.
+- `update_watchlist`: main agent only, cloud version.
+- `record_watch_feedback`: main agent only, cloud version.
 - `query_site_data`: outside this teardown plan.
-- `run_operator_xray`: main agent only.
+- `run_operator_xray`: main agent only, cloud version.
 
 ## What to report back
 
