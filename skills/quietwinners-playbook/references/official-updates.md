@@ -18,7 +18,7 @@ Run it when an entry shows `behind` `true` (the audit lists these in `upstream_b
 
    Note the three numbers: the base, the official version now, and the copy now.
 2. List what each side changed since the base, with its reason. Take the official side from the newer version's `history`, and the user's side from the copy's `history` and revisions. A change means a change of meaning, not of wording.
-3. Rebuild on the current official version. Start from it, then re-apply each of the user's changes that still holds. Drop the changes that the update already made or made obsolete. When both sides changed the same point, keep the user's version only if their own evidence supports it (a run, or a source the official version lacks); otherwise take the official one and say so.
+3. Rebuild on the current official version. Start from it, then re-apply each of the user's changes that still holds (`evolve` takes only a `patch`, so the rebuild goes through `fork`, step 5). Drop the changes that the update already made or made obsolete. When both sides changed the same point, keep the user's version only if their own evidence supports it (a run, or a source the official version lacks); otherwise take the official one and say so.
 4. Read the whole result for contradictions, not only the places that changed:
    - two statements that clash;
    - a step that relies on something removed;
@@ -27,10 +27,11 @@ Run it when an entry shows `behind` `true` (the audit lists these in `upstream_b
 
    Fix each one, then read it back with rubric §8.
 5. Check it with `save_my_playbook` and `validate_only` `true`, using:
-   - `action` `evolve`;
-   - full `content`, with `upstream.version` set to the official version you rebuilt on;
-   - `evolution_action` `REFINE`;
+   - `action` `fork`, `source_playbook_id`, and the copy's `private_playbook_id` and `base_version`;
+   - the user's kept changes as `patch`, which the server applies to the latest official version, or the whole rebuilt text as `content`;
    - a `change_reason` that names both versions.
+
+   The server records the official version it used in `content.upstream`. Re-read the official playbook right before saving if time has passed.
 6. Show the user two short lists in their own words:
    - what the official update changes in their copy;
    - which of their own changes were kept, adjusted or dropped, and why.
@@ -47,7 +48,7 @@ Offer this once, when a user gains access to official bodies or when the audit l
 1. For each candidate, find the official playbooks that make the same lever with the same-tag sweep (SKILL.md step 3), and read them.
 2. Put each candidate in one row:
    - **Covered**: the official playbook says everything the entry says, and the entry has no run, source, step or limit that the official one lacks. Turn it into an unedited fork in place: `save_my_playbook` with `action` `fork`, `source_playbook_id`, `private_playbook_id` and `base_version`. Its id and labels stay the same, and its old text stays in its revisions.
-   - **Adds something**: the entry has its own runs, sources, steps or limits. Rebuild it on the current official version and keep the additions (`action` `evolve`, full `content` with `upstream` set to that version), following steps 3-6 of the merge above.
+   - **Adds something**: the entry has its own runs, sources, steps or limits. Rebuild it on the current official version and keep the additions: `fork` with `source_playbook_id`, its `private_playbook_id` and `base_version`, and the additions as `patch` (or the whole rebuilt text as `content`), following steps 3-6 of the merge above.
    - **Unsure**: the lever turns out to be different on closer reading, or the match is only partial. Leave it as it is.
    - **No official counterpart**: keep it as it is.
 3. Show one table (entry, official match, row, what is kept) and get one approval for it. Then work through the approved rows and report once.

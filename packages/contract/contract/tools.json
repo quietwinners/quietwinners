@@ -9765,8 +9765,7 @@
         "notices": [],
         "hints": [
           "TEARDOWN_THIS_SITE",
-          "CONNECT_ACCOUNT",
-          "MERGE_OFFICIAL_UPDATE"
+          "CONNECT_ACCOUNT"
         ]
       }
     },
@@ -11265,7 +11264,7 @@
               ]
             },
             "private_playbook_id": {
-              "description": "Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create`; required for `evolve`, `rollback`, or `archive`. With `fork` in the hosted library, it names an entry to turn into an unedited fork of `source_playbook_id`, for example when an official playbook already covers it; its earlier text stays in its revisions.",
+              "description": "Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` for local files or a hosted UUID). Omit for `create`; required for `evolve`, `rollback`, or `archive`. With `fork` in the hosted library, it names an entry to rebuild as a fork of `source_playbook_id` while keeping its id: without `content` or `patch` it becomes an unedited fork, and with them it becomes the user's copy of the latest official version plus those changes, which is how merges and alignment keep the user's additions. Its earlier text stays in its revisions.",
               "type": "string",
               "minLength": 1,
               "maxLength": 80
@@ -12010,7 +12009,7 @@
                   "additionalProperties": false
                 },
                 "upstream": {
-                  "description": "Private copies only: the official playbook and version this copy is based on (`playbook_id` and `version`). The first edit of a fork fills it in; when you rewrite a copy on a newer official version, set it to the version you read. Public playbooks never carry it.",
+                  "description": "Private copies only: the official playbook and version this copy is based on (`playbook_id` and `version`). The server fills it in when a fork becomes a copy; move it with `patch.set_upstream`. Public playbooks never carry it.",
                   "type": [
                     "object",
                     "null"
