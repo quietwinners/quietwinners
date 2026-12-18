@@ -119,7 +119,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.14.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.15.0");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -1113,6 +1113,15 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
     assert.equal(typeof browserEntry.validateProvidersConfig, "function");
     assert.equal(typeof browserEntry.quotePlan, "function");
     assert.equal(typeof browserEntry.readRegistry, "function");
+    for (const name of [
+      "parsePlaybookVersionLabel",
+      "formatPlaybookVersionLabel",
+      "nextPlaybookVersionLabel",
+      "rollbackChangeType",
+      "legacyPlaybookVersionLabel",
+    ]) {
+      assert.equal(typeof browserEntry[name], "function", name);
+    }
     assert.equal("createToolDispatcher" in browserEntry, false);
 
     const distDir = resolve(HERE, "..", "dist");
@@ -1347,6 +1356,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
             best_for: "B2B SaaS with known incumbent competitors",
             source_urls: ["https://example.com/blog/comparison-pages"],
             related_ids: [],
+            version_label: "1.0",
             updated_at: "2026-12-12T08:00:00.000Z",
           },
         ],
@@ -1446,6 +1456,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
   test("createToolDispatcher routes structured private playbooks cleanly and enforces limits, evolve, audit, and rollback validation", async () => {
     const records = new Map();
     const revisions = new Map();
+    const evolveChangeTypes = [];
     let seq = 0;
 
     const emptyQuality = {
@@ -1502,6 +1513,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
           content: input.content,
           bodyMarkdown: bodyMd,
           baseVersion: 1,
+          versionLabel: browserEntry.nextPlaybookVersionLabel(null, null),
           archived: false,
           importKey: input.importKey ?? null,
           location: null,
@@ -1510,6 +1522,8 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
         records.set(id, rec);
         revisions.set(id, [{
           version: 1,
+          versionLabel: rec.versionLabel,
+          changeType: input.changeType ?? null,
           title: rec.title,
           tags: rec.tags,
           customTags: rec.customTags,
@@ -1546,6 +1560,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
           todayIso: input.nowIso,
         });
         if (!patched.ok) return { ok: false, code: "PLAYBOOK_VALIDATION_FAILED", issues: patched.issues };
+        evolveChangeTypes.push([input.evolutionAction, input.changeType]);
         const meta = browserEntry.extractPlaybookContentMeta(patched.content);
         const nextVersion = rec.baseVersion + 1;
         const updated = {
@@ -1556,6 +1571,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
           evidenceLevel: meta.evidence_level,
           bodyMarkdown: browserEntry.renderPlaybookMarkdown(input.title ?? rec.title, rec.summary, patched.content),
           baseVersion: nextVersion,
+          versionLabel: browserEntry.nextPlaybookVersionLabel(rec.versionLabel, input.changeType),
           updatedAt: input.nowIso,
         };
         records.set(rec.privatePlaybookId, updated);
@@ -1655,6 +1671,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       private_playbook_id: created.value.private_playbook_id,
       base_version: 1,
       evolution_action: "REINFORCE",
+      change_type: "addition",
       change_reason: "Validated in own B2B launch test",
       patch: {
         set_first_test: { experiment: "Tested 2 pages with 3.8% trial conversion [Inference]." },
@@ -1662,6 +1679,8 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     });
     assert.equal(evolved.type, "ok");
     assert.equal(evolved.value.base_version, 2);
+    assert.equal(created.value.version_label, "1.0");
+    assert.equal(evolved.value.version_label, "1.1");
 
     // Block-level set_* replacement succeeds in place while rejecting set_sources via inputSchema.
     const replaced = await dispatch("save_my_playbook", {
@@ -1669,6 +1688,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       private_playbook_id: created.value.private_playbook_id,
       base_version: 2,
       evolution_action: "REFINE",
+      change_type: "wording",
       change_reason: "Fix step wording in place",
       patch: {
         set_steps: [{ title: "Wrap code in backticks", detail: "Use inline backticks for HTML snippets [R1]." }],
@@ -1676,6 +1696,8 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     });
     assert.equal(replaced.type, "ok");
     assert.equal(replaced.value.base_version, 3);
+    assert.equal(replaced.value.version_label, "1.1", "a wording change keeps the label");
+    assert.deepEqual(evolveChangeTypes, [["REINFORCE", "addition"], ["REFINE", "wording"]], "hosted stores receive the change type");
     assert.equal(records.get(created.value.private_playbook_id).content.how_to.steps.length, 1);
     assert.equal(
       records.get(created.value.private_playbook_id).content.how_to.steps[0].title,
@@ -1699,11 +1721,83 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
           private_playbook_id: created.value.private_playbook_id,
           base_version: 3,
           evolution_action: "REFINE",
+          change_type: "correction",
           change_reason: "Attempt forbidden source wipe",
           patch: { set_sources: [] },
         }),
       (err) => err.code === "PLAYBOOK_VALIDATION_FAILED",
     );
+
+    // change_type: required for content changes and forks, refused where the action sets the label itself.
+    const id = created.value.private_playbook_id;
+    const changeTypeProblem = (err) =>
+      err.code === "INVALID_ARGUMENTS" && err.data.fields.some((f) => f.path === "change_type");
+    const evolveArgs = {
+      action: "evolve",
+      private_playbook_id: id,
+      base_version: 3,
+      change_reason: "Tighten the first step",
+      patch: { set_prerequisites: "A keyword list with calculation intent [R1]." },
+    };
+    for (const evolution_action of ["REINFORCE", "REFINE", "CONFLICT", "SUPERSEDE"]) {
+      await assert.rejects(() => dispatch("save_my_playbook", { ...evolveArgs, evolution_action }), changeTypeProblem, evolution_action);
+    }
+    await assert.rejects(
+      () => dispatch("save_my_playbook", { ...evolveArgs, evolution_action: "REFINE", change_type: "major" }),
+      (err) => changeTypeProblem(err) && err.data.fields.find((f) => f.path === "change_type").problem.startsWith("must be one of"),
+    );
+    await assert.rejects(
+      () =>
+        dispatch("save_my_playbook", {
+          ...evolveArgs,
+          evolution_action: "CHECK",
+          change_type: "wording",
+          patch: { mark_official_checked: true },
+        }),
+      changeTypeProblem,
+    );
+    await assert.rejects(
+      () => dispatch("save_my_playbook", { ...evolveArgs, evolution_action: "CHECK" }),
+      (err) =>
+        err.code === "INVALID_ARGUMENTS" &&
+        err.data.fields.some((f) => f.path === "evolution_action" && f.problem.includes("patch.set_prerequisites")),
+      "a CHECK cannot carry a content edit",
+    );
+    await assert.rejects(
+      () =>
+        dispatch("save_my_playbook", {
+          ...evolveArgs,
+          patch: { mark_official_checked: true },
+          evolution_action: "CHECK",
+          title: "Renamed in a check",
+        }),
+      (err) => err.code === "INVALID_ARGUMENTS" && err.data.fields.some((f) => f.problem.includes("title")),
+    );
+    await assert.rejects(
+      () => dispatch("save_my_playbook", { action: "create", title: "Typed create", change_type: "addition", content: makeSampleActiveContent() }),
+      changeTypeProblem,
+    );
+    await assert.rejects(
+      () => dispatch("save_my_playbook", { action: "archive", private_playbook_id: id, base_version: 3, archived: true, change_reason: "Retired", change_type: "wording" }),
+      changeTypeProblem,
+    );
+    await assert.rejects(
+      () => dispatch("save_my_playbook", { action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 1, change_type: "addition" }),
+      changeTypeProblem,
+    );
+    await assert.rejects(
+      () => dispatch("save_my_playbook", { action: "fork", source_playbook_id: "pb_programmatic_seo", patch: { set_prerequisites: "Own keyword list [R1]." } }),
+      changeTypeProblem,
+      "a fork carries changes, so it says their type",
+    );
+    assert.equal(records.get(id).baseVersion, 3, "refused saves wrote nothing");
+    const checked = await dispatch("save_my_playbook", {
+      ...evolveArgs,
+      evolution_action: "CHECK",
+      patch: { mark_official_checked: true },
+    });
+    assert.equal(checked.value.version_label, "1.1", "a check keeps the label");
+    assert.deepEqual(evolveChangeTypes.at(-1), ["CHECK", null]);
 
     // lookup_site_traffic output schema accepts redirect_target + DOMAIN_REDIRECTS + LOOKUP_REDIRECT_TARGET.
     assert.equal(

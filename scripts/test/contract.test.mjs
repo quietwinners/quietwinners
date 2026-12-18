@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.14.0');
-  assert.equal(contract.registry_version, '2.14.0');
+  assert.equal(contract.interface_version, '2.15.0');
+  assert.equal(contract.registry_version, '2.15.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.14.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.15.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.14.0');
-  assert.equal(contract.registry_version, '2.14.0');
+  assert.equal(contract.interface_version, '2.15.0');
+  assert.equal(contract.registry_version, '2.15.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -776,6 +776,61 @@ test('contract 2.14.0 defines 28 tools, operator graph & monitoring, focus-only 
   assert.ok(contract.hints.some((h) => h.code === 'INSPECT_OPERATOR_PROFILE' && h.tool === 'get_operator_profile'));
   assert.ok(contract.hints.some((h) => h.code === 'QUOTE_OPERATOR_XRAY' && h.tool === 'quote_operator_xray'));
   assert.ok(contract.hints.some((h) => h.code === 'CONFIRM_OPERATOR_XRAY_AFTER_USER_AGREES' && h.tool === 'run_operator_xray'));
+});
+
+test('contract 2.15.0 labels playbook versions major.minor and asks for the change type of content edits', () => {
+  const defs = json(join(ROOT, 'tools', 'shared.json')).$defs;
+  assert.deepEqual(defs.playbook_change_type.enum, ['wording', 'addition', 'correction', 'scope']);
+  const label = new RegExp(defs.playbook_version_label.pattern);
+  for (const ok of ['1.0', '2.1', '10.12']) assert.ok(label.test(ok), ok);
+  for (const bad of ['1', 'v2.1', '2.1.0', '2.', '.1', ' 2.1']) assert.ok(!label.test(bad), bad);
+
+  const tools = builtTools();
+  const isLabel = (schema) => schema?.type === 'string' && schema.pattern === defs.playbook_version_label.pattern;
+  const isNullableLabel = (schema) => schema?.anyOf?.length === 2 && isLabel(schema.anyOf[0]) && schema.anyOf[1].type === 'null';
+
+  // Input: an optional change type, a plain enum with no anyOf.
+  const save = tools.save_my_playbook;
+  assert.deepEqual(save.inputSchema.properties.change_type.enum, ['wording', 'addition', 'correction', 'scope']);
+  assert.ok(!save.inputSchema.required?.includes('change_type'));
+  assert.ok(!JSON.stringify(save.inputSchema.properties.change_type).includes('anyOf'));
+  const ctText = save.inputSchema.properties.change_type.description;
+  for (const word of ['wording', 'addition', 'correction', 'scope', '`evolve`', '`CHECK`', '`fork`', '`create`', '`archive`', '`rollback`', '1.0']) {
+    assert.ok(ctText.includes(word), `change_type wording names ${word}`);
+  }
+  assert.match(save.description, /`change_type`/);
+  assert.match(save.inputSchema.properties.rollback_to_version.description, /2\.4 back to 2\.1 gives 2\.5/);
+  assert.match(save.inputSchema.properties.evolution_action.description, /keeps the version label/);
+
+  // Outputs.
+  const saved = save.outputSchema.oneOf.find((v) => v.properties.status.const === 'saved');
+  assert.ok(isLabel(saved.properties.version_label) && saved.required.includes('version_label'));
+  const upstream = saved.properties.upstream.anyOf[0];
+  assert.ok(isNullableLabel(upstream.properties.version_label) && isNullableLabel(upstream.properties.current_version_label));
+  for (const field of ['version_label', 'current_version_label']) assert.ok(upstream.required.includes(field), field);
+
+  const mine = tools.get_my_playbooks.outputSchema.properties;
+  const summary = mine.playbooks.items;
+  const detail = mine.playbook.anyOf[0];
+  for (const shape of [summary, detail]) assert.ok(isLabel(shape.properties.version_label) && shape.required.includes('version_label'));
+  const revision = detail.properties.revisions.items;
+  assert.ok(isLabel(revision.properties.version_label));
+  assert.deepEqual(revision.properties.change_type.anyOf.map((b) => b.enum ?? b.type), [['wording', 'addition', 'correction', 'scope'], 'null']);
+  for (const field of ['version_label', 'change_type']) assert.ok(revision.required.includes(field), field);
+  assert.match(tools.get_my_playbooks.inputSchema.properties.include_revisions.description, /`version_label` and the `change_type`/);
+
+  const search = tools.search_playbooks.outputSchema.properties;
+  assert.ok(isLabel(search.playbooks.items.properties.version_label) && search.playbooks.items.required.includes('version_label'));
+  const hit = search.private_playbooks.items;
+  assert.ok(isLabel(hit.properties.version_label) && hit.required.includes('version_label'));
+
+  const read = tools.get_playbook.outputSchema.properties;
+  const single = read.playbook.anyOf[0].properties;
+  assert.ok(isLabel(single.version_label) && isLabel(single.latest_version_label));
+  assert.ok(isLabel(read.playbooks.items.properties.playbook.properties.version_label));
+  const change = read.changes.items;
+  assert.ok(isLabel(change.properties.version_label) && change.required.includes('version_label'));
+  assert.match(tools.get_playbook.inputSchema.properties.changes_since.description, /`version_label`/);
 });
 
 test('the manifest lists the hash of every contract file', () => {

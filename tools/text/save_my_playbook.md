@@ -19,7 +19,7 @@ Write in the user's language for a busy reader who never saw the source or this 
 
 Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.
 
-Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id`; `rollback` with `rollback_to_version`; or `archive` with `archived`.
+Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.
 
 ## Local description
 
@@ -36,7 +36,7 @@ Write in the user's language for a busy reader who never saw the source or this 
 
 Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.
 
-Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id` (another of the user's playbooks; forking official playbooks is part of the cloud version); `rollback` with `rollback_to_version`; or `archive` with `archived`.
+Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` (another of the user's playbooks; forking official playbooks is part of the cloud version) and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.
 
 ## Parameters
 
@@ -482,7 +482,11 @@ The user's own raw idea on a quick `draft`, shown on the page until `why_it_work
 
 ### evolution_action
 
-Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONFLICT`, `SUPERSEDE`, or `CHECK` (a check against official playbooks that changes no text, sent with `patch.mark_official_checked` or `patch.set_official_relations`).
+Evolution classification when `action` is `evolve`: `REINFORCE`, `REFINE`, `CONFLICT`, `SUPERSEDE`, or `CHECK` (a check against official playbooks that changes no text and keeps the version label: it takes only `patch.mark_official_checked`, `patch.set_official_relations`, or `patch.set_upstream`). The other four change content and need `change_type`.
+
+### change_type
+
+How the change alters the meaning, which sets the version label (`version_label`): `wording` (same meaning) keeps it; `addition` (new evidence, examples, steps, or runs) raises the minor number, 2.1 to 2.2; `correction` (an earlier point no longer holds) and `scope` (who it fits changed) raise the major number, 2.1 to 3.0. Pick the largest change in the save. Required for an `evolve` other than `CHECK` and for a `fork` (a new copy starts at 1.0). Not used with `create`, `CHECK`, `archive`, or `rollback`, which set the label themselves.
 
 ### change_reason
 
@@ -998,7 +1002,7 @@ With `action` `archive` and `archived` true: the official playbook that now cove
 
 ### rollback_to_version
 
-Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`.
+Prior version number from the five most recent stored revisions to restore when `action` is `rollback`. Requires `private_playbook_id` and `base_version`. The rollback is a new version and its label only moves forward: a minor step when the restored version has the same major number (2.4 back to 2.1 gives 2.5), a major step otherwise (3.2 back to 2.1 gives 4.0).
 
 ### import_key
 
@@ -1041,6 +1045,7 @@ Not used on a self-hosted server: it keys imports into the cloud version's hoste
 ### private_playbook_id
 
 Existing playbook id from `get_my_playbooks` (`local_pb_<slug>`). Omit for `create`; required for `evolve`, `rollback`, or `archive`.
+
 
 ### content.proof[].data_sources
 

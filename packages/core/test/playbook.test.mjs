@@ -6,8 +6,10 @@ import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  FIRST_PLAYBOOK_VERSION_LABEL,
   PLAYBOOK_BUDGET_CONDITIONS,
   PLAYBOOK_CADENCE_CONDITIONS,
+  PLAYBOOK_CHANGE_TYPES,
   PLAYBOOK_LIST_LIMITS,
   PLAYBOOK_TAG_GROUPS,
   PLAYBOOK_TEAM_SIZE_CONDITIONS,
@@ -20,8 +22,13 @@ import {
   detectDuplicatePlaybook,
   playbookDedupeSourceUrls,
   extractPlaybookContentMeta,
+  formatPlaybookVersionLabel,
+  isPlaybookChangeType,
+  legacyPlaybookVersionLabel,
+  nextPlaybookVersionLabel,
   normalizePlaybookSourceUrl,
   normalizePlaybookTagId,
+  parsePlaybookVersionLabel,
   parsePlaybookYaml,
   parsePlaybookYamlWithError,
   parsePlaybookOfficialRelations,
@@ -34,6 +41,7 @@ import {
   resolvePlaybookTagGroup,
   resolvePlaybookTeamSizeCondition,
   resolvePlaybookTimeToResultsCondition,
+  rollbackChangeType,
   serializePlaybookDocumentMarkdown,
   serializePlaybookYaml,
   serializeYamlObject,
@@ -2165,5 +2173,104 @@ describe("@quietwinners/core/playbook engine", () => {
       [],
       "a synthesis is not quoted",
     );
+  });
+});
+
+describe("@quietwinners/core/playbook version labels", () => {
+  test("reads and writes major.minor labels and rejects anything else", () => {
+    assert.deepEqual(parsePlaybookVersionLabel("1.0"), { major: 1, minor: 0 });
+    assert.deepEqual(parsePlaybookVersionLabel("2.10"), { major: 2, minor: 10 });
+    assert.deepEqual(parsePlaybookVersionLabel("02.3"), { major: 2, minor: 3 });
+    assert.deepEqual(parsePlaybookVersionLabel("0.0"), { major: 0, minor: 0 });
+    for (const bad of [
+      "",
+      "1",
+      "1.",
+      ".1",
+      "1.0.0",
+      "v2.1",
+      " 2.1",
+      "2.1 ",
+      "2,1",
+      "-1.0",
+      "1.-1",
+      "+1.0",
+      "1e3.0",
+      "2.1a",
+      "99999999999999999999.1",
+      null,
+      undefined,
+      2.1,
+      {},
+    ]) {
+      assert.equal(parsePlaybookVersionLabel(bad), null, String(bad));
+    }
+    assert.equal(FIRST_PLAYBOOK_VERSION_LABEL, "1.0");
+    assert.equal(formatPlaybookVersionLabel({ major: 3, minor: 0 }), "3.0");
+    assert.equal(formatPlaybookVersionLabel(parsePlaybookVersionLabel("02.30")), "2.30");
+    for (const bad of [
+      { major: -1, minor: 0 },
+      { major: 1, minor: 0.5 },
+      { major: Number.NaN, minor: 0 },
+      { major: 1, minor: Number.POSITIVE_INFINITY },
+      { major: 2 ** 60, minor: 0 },
+    ]) {
+      assert.throws(() => formatPlaybookVersionLabel(bad), RangeError, JSON.stringify(bad));
+    }
+  });
+
+  test("raises the major number for corrections and scope changes, the minor number for additions, and nothing for wording", () => {
+    assert.equal(nextPlaybookVersionLabel(null, null), "1.0");
+    assert.equal(nextPlaybookVersionLabel(null, "correction"), "1.0", "a first version is 1.0 whatever the type");
+    assert.equal(nextPlaybookVersionLabel("2.1", "addition"), "2.2");
+    assert.equal(nextPlaybookVersionLabel("2.9", "addition"), "2.10");
+    assert.equal(nextPlaybookVersionLabel("2.1", "correction"), "3.0");
+    assert.equal(nextPlaybookVersionLabel("2.1", "scope"), "3.0");
+    assert.equal(nextPlaybookVersionLabel("2.1", "wording"), "2.1");
+    assert.equal(nextPlaybookVersionLabel("2.1", null), "2.1", "no content change keeps the label");
+    assert.equal(nextPlaybookVersionLabel("02.01", null), "2.1", "a kept label comes back in its plain form");
+    assert.throws(() => nextPlaybookVersionLabel("v2", "addition"), RangeError);
+    assert.throws(() => nextPlaybookVersionLabel("", null), RangeError);
+    assert.throws(() => nextPlaybookVersionLabel("2.1", "major"), RangeError);
+    assert.throws(() => nextPlaybookVersionLabel("2.1", "new"), RangeError, "official-only change types do not apply");
+
+    let label = nextPlaybookVersionLabel(null, null);
+    const seen = [label];
+    for (const change of ["addition", "addition", "correction", "wording", "addition", "scope", null]) {
+      label = nextPlaybookVersionLabel(label, change);
+      seen.push(label);
+    }
+    assert.deepEqual(seen, ["1.0", "1.1", "1.2", "2.0", "2.0", "2.1", "3.0", "3.0"]);
+  });
+
+  test("rolls back with a minor step inside the same major version and a major step across major versions", () => {
+    assert.equal(rollbackChangeType("2.1", "2.4"), "addition");
+    assert.equal(nextPlaybookVersionLabel("2.4", rollbackChangeType("2.1", "2.4")), "2.5");
+    assert.equal(rollbackChangeType("2.1", "3.2"), "correction");
+    assert.equal(nextPlaybookVersionLabel("3.2", rollbackChangeType("2.1", "3.2")), "4.0");
+    assert.equal(rollbackChangeType("1.3", "1.3"), "addition", "returning to the same label still makes a new version");
+    assert.equal(nextPlaybookVersionLabel("1.3", rollbackChangeType("1.3", "1.3")), "1.4");
+    assert.equal(rollbackChangeType("3.0", "2.5"), "correction", "a hand-edited label above the current one still moves forward");
+    assert.equal(nextPlaybookVersionLabel("2.5", rollbackChangeType("3.0", "2.5")), "3.0");
+    assert.equal(rollbackChangeType("02.1", "2.4"), "addition", "labels compare by number");
+    assert.throws(() => rollbackChangeType("x", "2.1"), RangeError);
+    assert.throws(() => rollbackChangeType("2.1", ""), RangeError);
+  });
+
+  test("works out the labels of versions written before labels were stored", () => {
+    assert.equal(legacyPlaybookVersionLabel(1), "1.0");
+    assert.equal(legacyPlaybookVersionLabel(2), "1.1");
+    assert.equal(legacyPlaybookVersionLabel(7), "1.6");
+    for (const odd of [0, -3, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "4"]) {
+      assert.equal(legacyPlaybookVersionLabel(odd), "1.0", String(odd));
+    }
+  });
+
+  test("names the four change types", () => {
+    assert.deepEqual([...PLAYBOOK_CHANGE_TYPES], ["wording", "addition", "correction", "scope"]);
+    for (const type of PLAYBOOK_CHANGE_TYPES) assert.equal(isPlaybookChangeType(type), true, type);
+    for (const bad of ["new", "withdrawal", "Addition", "", null, undefined, 1]) {
+      assert.equal(isPlaybookChangeType(bad), false, String(bad));
+    }
   });
 });

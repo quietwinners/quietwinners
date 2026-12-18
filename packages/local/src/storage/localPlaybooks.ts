@@ -21,22 +21,29 @@ import {
   derivePrivatePlaybookSummary,
   detectDuplicatePlaybook,
   extractPlaybookContentMeta,
+  FIRST_PLAYBOOK_VERSION_LABEL,
+  formatPlaybookVersionLabel,
+  isPlaybookChangeType,
   isSafeLocalPrivatePlaybookId,
+  legacyPlaybookVersionLabel,
   LOCAL_PRIVATE_PLAYBOOK_PREFIX,
   matchesPrivatePlaybookMetadata,
   MAX_PRIVATE_PLAYBOOK_BODY_BYTES,
   MAX_PRIVATE_PLAYBOOK_REVISIONS,
   MAX_PRIVATE_PLAYBOOK_CUSTOM_TAGS,
+  nextPlaybookVersionLabel,
   normalizePlaybookBudgetCondition,
   normalizePlaybookCadenceCondition,
   normalizePlaybookTagId,
   normalizePlaybookTeamSizeCondition,
   normalizePlaybookTimeToResultsCondition,
   normalizePrivateCustomTags,
+  parsePlaybookVersionLabel,
   parsePlaybookYamlWithError,
   playbookDedupeSourceUrls,
   playbookLeadText,
   renderPlaybookMarkdown,
+  rollbackChangeType,
   serializePlaybookYaml,
   serializeYamlObject,
   slugifyPrivatePlaybookTitle,
@@ -53,6 +60,7 @@ import {
   type PlaybookAuditReport,
   type PlaybookBudgetCondition,
   type PlaybookCadenceCondition,
+  type PlaybookChangeType,
   type PlaybookComparisonTable,
   type PlaybookComparisonTableRow,
   type PlaybookConditions,
@@ -94,6 +102,7 @@ const KNOWN_TOP_LEVEL_KEYS = new Set([
   "summary",
   "custom_tags",
   "base_version",
+  "version_label",
   "archived",
   "archive_note",
   "merged_into",
@@ -590,6 +599,8 @@ function spliceExtraTopLevelLines(yamlText: string, extraLines: readonly string[
 /** Header fields rewritten in place when only the status changes, so a hand-edited body stays as it is. */
 interface YamlStatusUpdates {
   baseVersion: number;
+  /** Version label of `baseVersion`, always written so a later read never has to work it out again. */
+  versionLabel: string;
   archived: boolean;
   updatedAt: string;
   /** Why the entry was archived: a string writes it, null drops it, undefined leaves the line alone. */
@@ -607,6 +618,7 @@ function patchYamlStatusLines(
   const { nextNonBlank } = precomputeNextLineLookups(yamlLines);
   const out: string[] = [];
   let sawVersion = false;
+  let sawVersionLabel = false;
   let sawArchived = false;
   let sawUpdated = false;
   let sawArchiveNote = false;
@@ -646,6 +658,7 @@ function patchYamlStatusLines(
     const key = kv?.key;
     if (
       key === "base_version" ||
+      key === "version_label" ||
       key === "archived" ||
       key === "updated_at" ||
       (key === "archive_note" && updates.archiveNote !== undefined) ||
@@ -654,6 +667,9 @@ function patchYamlStatusLines(
       if (key === "base_version" && !sawVersion) {
         out.push(`${pad}base_version: ${updates.baseVersion}`);
         sawVersion = true;
+      } else if (key === "version_label" && !sawVersionLabel) {
+        out.push(`${pad}version_label: ${JSON.stringify(updates.versionLabel)}`);
+        sawVersionLabel = true;
       } else if (key === "archived" && !sawArchived) {
         out.push(`${pad}archived: ${updates.archived ? "true" : "false"}`);
         sawArchived = true;
@@ -694,6 +710,7 @@ function patchYamlStatusLines(
 
   const missing: string[] = [];
   if (!sawVersion) missing.push(`${pad}base_version: ${updates.baseVersion}`);
+  if (!sawVersionLabel) missing.push(`${pad}version_label: ${JSON.stringify(updates.versionLabel)}`);
   if (!sawArchived) missing.push(`${pad}archived: ${updates.archived ? "true" : "false"}`);
   if (!sawUpdated) missing.push(`${pad}updated_at: ${JSON.stringify(updates.updatedAt)}`);
   if (!sawArchiveNote && typeof updates.archiveNote === "string") {
@@ -741,6 +758,12 @@ function patchYamlDocumentStatus(
     }
     Object.defineProperty(merged, "base_version", {
       value: updates.baseVersion,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
+    Object.defineProperty(merged, "version_label", {
+      value: updates.versionLabel,
       writable: true,
       enumerable: true,
       configurable: true,
@@ -1659,6 +1682,8 @@ interface ParsedLocalRecord {
   appliesTo: PlaybookAppliesTo;
   content: PlaybookContent;
   baseVersion: number;
+  /** Version label from the file header, or the label worked out for a file written before labels were stored. */
+  versionLabel: string;
   archived: boolean;
   /** Why the entry was archived, kept in the file header. */
   archiveNote: string | null;
@@ -1679,6 +1704,13 @@ interface LocalStoredRevision extends StoredPrivatePlaybookRevision {
   raw_text?: string;
   is_loose_markdown?: boolean;
   preserved_hand_edited_body?: boolean;
+}
+
+/** A stored version label in its canonical form, or null when it is missing or not a label. */
+function storedVersionLabel(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const parts = parsePlaybookVersionLabel(value.trim());
+  return parts ? formatPlaybookVersionLabel(parts) : null;
 }
 
 function normalizeMarkdownBody(md: string): string {
@@ -1784,6 +1816,8 @@ function parseLocalRecord(
         : [];
   const customTags = normalizePrivateCustomTags(rawCustomTagList);
   const baseVersion = posIntVal(meta, "base_version", 1);
+  // A file written before labels were stored gets the label its version count implies; the next write stores it.
+  const versionLabel = storedVersionLabel(meta.version_label) ?? legacyPlaybookVersionLabel(baseVersion);
   const archived = boolVal(meta, "archived", false);
   const archiveNote = strVal(meta, "archive_note");
   const mergedInto = strVal(meta, "merged_into");
@@ -1935,6 +1969,7 @@ function parseLocalRecord(
     appliesTo,
     content,
     baseVersion,
+    versionLabel,
     archived,
     archiveNote,
     mergedInto,
@@ -1958,6 +1993,7 @@ function serializeRecordForExt(
     summary: string;
     customTags: string[];
     baseVersion: number;
+    versionLabel: string;
     archived: boolean;
     archiveNote?: string | null;
     mergedInto?: string | null;
@@ -1974,6 +2010,7 @@ function serializeRecordForExt(
     summary: record.summary,
     custom_tags: record.customTags,
     base_version: record.baseVersion,
+    version_label: record.versionLabel,
     archived: record.archived,
     ...(record.archiveNote ? { archive_note: record.archiveNote } : {}),
     ...(record.mergedInto ? { merged_into: record.mergedInto } : {}),
@@ -2030,6 +2067,7 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
     relatedIds: meta.related_ids,
     stepsCount: record.content.how_to.steps.length,
     checksCount: record.content.how_to.checks?.length ?? 0,
+    versionLabel: record.versionLabel,
     updatedAt: record.updatedAt,
   };
 }
@@ -2064,6 +2102,7 @@ function toPrivateSummary(record: ParsedLocalRecord): StoredPrivatePlaybookSumma
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
     baseVersion: record.baseVersion,
+    versionLabel: record.versionLabel,
     archived: record.archived,
     archiveNote: record.archiveNote,
     mergedInto: record.mergedInto,
@@ -2088,6 +2127,8 @@ function toPrivateDetail(
 function toPublicRevision(rev: LocalStoredRevision): StoredPrivatePlaybookRevision {
   return {
     version: rev.version,
+    versionLabel: rev.versionLabel,
+    changeType: rev.changeType,
     title: rev.title,
     customTags: [...rev.customTags],
     summary: rev.summary,
@@ -2191,6 +2232,8 @@ function dryRunSaveResult(params: {
   appliesTo: PlaybookAppliesTo;
   content: PlaybookContent;
   baseVersion: number;
+  /** The label the save would write. */
+  versionLabel: string;
   archived: boolean;
   importKey: string | null;
   location: string | null;
@@ -2226,6 +2269,7 @@ function dryRunSaveResult(params: {
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
       baseVersion: params.baseVersion,
+      versionLabel: params.versionLabel,
       archived: params.archived,
       importKey: params.importKey,
       location: params.location,
@@ -2342,6 +2386,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         .map((rev) => ({
           ...rev,
           appliesTo: rev.appliesTo ?? {},
+          // Revisions written before labels were stored get the label their version implies and no type.
+          versionLabel: storedVersionLabel(rev.versionLabel) ?? legacyPlaybookVersionLabel(rev.version),
+          changeType: isPlaybookChangeType(rev.changeType) ? rev.changeType : null,
         }))
         .sort((a, b) => a.version - b.version)
         .slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
@@ -2526,6 +2573,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     if (!latestStoredRev || !revisionMatchesRecord(latestStoredRev, record)) {
       const diskSnapshot: LocalStoredRevision = {
         version: record.baseVersion,
+        versionLabel: record.versionLabel,
+        changeType: null,
         title: record.title,
         customTags: [...record.customTags],
         summary: record.summary,
@@ -2778,6 +2827,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           appliesTo: normalizedAppliesTo,
           content: normalizedContent,
           archived: false,
+          changeType: input.changeType ?? null,
           source: input.source,
           nowIso: input.nowIso,
           ...(input.dryRun ? { dryRun: true } : {}),
@@ -2846,6 +2896,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: normalizedAppliesTo,
         content: normalizedContent,
         baseVersion: 1,
+        versionLabel: FIRST_PLAYBOOK_VERSION_LABEL,
         archived: false,
         importKey: cleanImportKey,
         location: null,
@@ -2870,6 +2921,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       summary: cleanSummary,
       customTags: cleanCustomTags,
       baseVersion: 1,
+      versionLabel: FIRST_PLAYBOOK_VERSION_LABEL,
       archived: false,
       importKey: cleanImportKey,
       updatedAt: input.nowIso,
@@ -2879,8 +2931,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     atomicWriteFile(filePath, serialized);
 
+    // A new entry starts at 1.0; a fork keeps how it departs from its source with its first revision.
     const rev1: LocalStoredRevision = {
       version: 1,
+      versionLabel: FIRST_PLAYBOOK_VERSION_LABEL,
+      changeType: input.changeType ?? null,
       title: cleanTitle,
       customTags: cleanCustomTags,
       summary: cleanSummary,
@@ -2919,6 +2974,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
       baseVersion: 1,
+      versionLabel: FIRST_PLAYBOOK_VERSION_LABEL,
       archived: false,
       importKey: cleanImportKey,
       location: fileName,
@@ -3005,6 +3061,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       }
     }
     const nextArchived = input.archived !== undefined ? input.archived : record.archived;
+    // A CHECK changes no content and keeps the label; any other evolve moves it by its change type, an
+    // unrecorded type counting as an addition.
+    const evolveChangeType: PlaybookChangeType | null =
+      input.evolutionAction === "CHECK" ? null : (input.changeType ?? "addition");
+    const nextVersionLabel = nextPlaybookVersionLabel(record.versionLabel, evolveChangeType);
 
     const patched = applyPlaybookEvolutionPatch(record.content, input.patch, {
       action: input.evolutionAction,
@@ -3071,6 +3132,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: normalizedAppliesTo,
         content: normalizedContent,
         baseVersion: record.baseVersion,
+        versionLabel: nextVersionLabel,
         archived: nextArchived,
         importKey: record.importKey,
         location: record.fileName,
@@ -3091,6 +3153,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       summary: nextSummary,
       customTags: nextCustomTags,
       baseVersion: nextVersion,
+      versionLabel: nextVersionLabel,
       archived: nextArchived,
       archiveNote: nextArchived ? record.archiveNote : null,
       mergedInto: nextArchived ? record.mergedInto : null,
@@ -3105,6 +3168,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     const newRev: LocalStoredRevision = {
       version: nextVersion,
+      versionLabel: nextVersionLabel,
+      changeType: input.evolutionAction === "CHECK" ? null : (input.changeType ?? null),
       title: nextTitle,
       customTags: [...nextCustomTags],
       summary: nextSummary,
@@ -3149,6 +3214,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
         baseVersion: nextVersion,
+        versionLabel: nextVersionLabel,
         archived: nextArchived,
         archiveNote: nextArchived ? record.archiveNote : null,
         mergedInto: nextArchived ? record.mergedInto : null,
@@ -3223,11 +3289,16 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
 
       const nextVersion = record.baseVersion + 1;
+      // A rollback is a new version and its label only moves forward: a minor step when it returns to
+      // the current major version, a major step otherwise.
+      const rollbackType = rollbackChangeType(targetRev.versionLabel, record.versionLabel);
+      const nextVersionLabel = nextPlaybookVersionLabel(record.versionLabel, rollbackType);
       const hasRawSnapshot = typeof targetRev.raw_text === "string";
       let serialized: string;
       if (hasRawSnapshot) {
         const patchedRaw = patchRawStatusFields(targetRev.raw_text!, record.ext, {
           baseVersion: nextVersion,
+          versionLabel: nextVersionLabel,
           archived: record.archived,
           updatedAt: input.nowIso,
         });
@@ -3254,6 +3325,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           summary: targetRev.summary,
           customTags: [...targetRev.customTags],
           baseVersion: nextVersion,
+          versionLabel: nextVersionLabel,
           archived: record.archived,
           archiveNote: record.archiveNote,
           mergedInto: record.mergedInto,
@@ -3297,6 +3369,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
       const newRev: LocalStoredRevision = {
         version: nextVersion,
+        versionLabel: nextVersionLabel,
+        changeType: rollbackType,
         title: restoredTitle,
         customTags: [...restoredCustomTags],
         summary: restoredSummary,
@@ -3353,6 +3427,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
           baseVersion: nextVersion,
+          versionLabel: nextVersionLabel,
           archived: record.archived,
           archiveNote: record.archiveNote,
           mergedInto: record.mergedInto,
@@ -3405,6 +3480,10 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       input.summary === undefined &&
       input.appliesTo === undefined &&
       input.content === undefined;
+    // Archiving and restoring keep the label; an edit moves it by its change type, an unrecorded type
+    // counting as an addition.
+    const updateChangeType: PlaybookChangeType | null = isArchiveOnly ? null : (input.changeType ?? "addition");
+    const nextVersionLabel = nextPlaybookVersionLabel(record.versionLabel, updateChangeType);
 
     if (record.parseError && (isArchiveOnly || input.content === undefined)) {
       return {
@@ -3492,6 +3571,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: finalAppliesTo,
         content: finalContent,
         baseVersion: record.baseVersion,
+        versionLabel: nextVersionLabel,
         archived: nextArchived,
         importKey: record.importKey,
         location: record.fileName,
@@ -3511,6 +3591,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     if (isArchiveOnly) {
       const patchedRaw = patchRawStatusFields(record.rawText, record.ext, {
         baseVersion: nextVersion,
+        versionLabel: nextVersionLabel,
         archived: nextArchived,
         updatedAt: input.nowIso,
         archiveNote: nextArchiveNote,
@@ -3539,6 +3620,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         summary: nextSummary,
         customTags: nextCustomTags,
         baseVersion: nextVersion,
+        versionLabel: nextVersionLabel,
         archived: nextArchived,
         archiveNote: nextArchiveNote,
         mergedInto: nextMergedInto,
@@ -3554,6 +3636,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
     const newRev: LocalStoredRevision = {
       version: nextVersion,
+      versionLabel: nextVersionLabel,
+      changeType: isArchiveOnly ? null : (input.changeType ?? null),
       title: nextTitle,
       customTags: [...nextCustomTags],
       summary: nextSummary,
@@ -3598,6 +3682,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
         baseVersion: nextVersion,
+        versionLabel: nextVersionLabel,
         archived: nextArchived,
         archiveNote: nextArchiveNote,
         mergedInto: nextMergedInto,

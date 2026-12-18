@@ -91,6 +91,7 @@
             "steps_count": { "type": "integer", "minimum": 0 },
             "checks_count": { "type": "integer", "minimum": 0 },
             "examples_count": { "type": "integer", "minimum": 0 },
+            "version_label": { "$ref": "#/$defs/playbook_version_label" },
             "updated_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },
             "requires_membership": { "type": "boolean" },
             "my_version": { "$ref": "#/$defs/playbook_my_version" },
@@ -107,6 +108,7 @@
             "conditions",
             "is_sample",
             "rising_sites_count",
+            "version_label",
             "requires_membership"
           ]
         }

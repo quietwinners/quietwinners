@@ -506,6 +506,8 @@ export interface PlaybookYamlDocument {
   summary: string;
   custom_tags?: string[];
   base_version?: number;
+  /** Version label of `base_version`, such as 2.1. */
+  version_label?: string;
   archived?: boolean;
   import_key?: string | null;
   updated_at?: string;
@@ -526,6 +528,7 @@ export function serializePlaybookYaml(doc: PlaybookYamlDocument): string {
   ordered.summary = doc.summary;
   if (doc.custom_tags !== undefined) ordered.custom_tags = doc.custom_tags;
   if (doc.base_version !== undefined) ordered.base_version = doc.base_version;
+  if (doc.version_label !== undefined) ordered.version_label = doc.version_label;
   if (doc.archived !== undefined) ordered.archived = doc.archived;
   if (doc.import_key !== undefined) ordered.import_key = doc.import_key;
   if (doc.updated_at !== undefined) ordered.updated_at = doc.updated_at;

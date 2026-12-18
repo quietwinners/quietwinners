@@ -24,6 +24,7 @@
       "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
       "content": { "$ref": "#/$defs/playbook_content" },
       "evolution_action": { "$ref": "#/$defs/playbook_evolution_action" },
+      "change_type": { "$ref": "#/$defs/playbook_change_type" },
       "change_reason": { "type": "string", "minLength": 3, "maxLength": 500 },
       "patch": { "$ref": "#/$defs/playbook_evolution_patch" },
       "reconcile_markdown_sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
@@ -54,6 +55,7 @@
           "conditions": { "$ref": "#/$defs/playbook_conditions" },
           "best_for": { "type": ["string", "null"] },
           "base_version": { "type": "integer", "minimum": 1 },
+          "version_label": { "$ref": "#/$defs/playbook_version_label" },
           "archived": { "type": "boolean" },
           "import_key": { "type": ["string", "null"] },
           "location": { "type": ["string", "null"] },
@@ -91,6 +93,7 @@
           "evidence_level",
           "conditions",
           "base_version",
+          "version_label",
           "archived",
           "quality_report",
           "updated_at"

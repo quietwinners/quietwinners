@@ -20,6 +20,7 @@ import type {
   PlaybookAuditReport,
   PlaybookBudgetCondition,
   PlaybookCadenceCondition,
+  PlaybookChangeType,
   PlaybookConditions,
   PlaybookContent,
   PlaybookEntryKind,
@@ -491,6 +492,8 @@ export interface LocalPlaybookSummary {
   relatedIds: string[];
   stepsCount: number;
   checksCount: number;
+  /** Version label of the file's current version, such as 2.1. */
+  versionLabel: string;
   updatedAt: string;
 }
 
@@ -525,6 +528,12 @@ export interface CreatePrivatePlaybookInput {
   content: PlaybookContent;
   allowDuplicate?: boolean;
   importKey?: string | null;
+  /**
+   * How a fork departs from the playbook it copies, kept with its first revision. A new entry starts at
+   * version 1.0 whatever the type; a re-import into an existing entry raises its label by this type, an
+   * unrecorded type counting as an addition.
+   */
+  changeType?: PlaybookChangeType | null;
   source: PrivatePlaybookSource;
   nowIso: string;
   /** Run every check a save runs and return the would-be result without writing anything. */
@@ -545,6 +554,12 @@ export interface UpdatePrivatePlaybookInput {
   /** Official playbook the entry is being merged into when it is archived. */
   mergedInto?: string;
   rollbackToVersion?: number;
+  /**
+   * How an edit of title, summary, tags, applies_to or content changes the meaning, which decides the
+   * label bump; an unrecorded type counts as an addition. Archiving, restoring and rolling back set the
+   * label themselves and ignore it.
+   */
+  changeType?: PlaybookChangeType | null;
   source: PrivatePlaybookSource;
   nowIso: string;
   /** Run every check a save runs and return the would-be result without writing anything. */
@@ -556,6 +571,8 @@ export interface EvolvePrivatePlaybookInput {
   expectedBaseVersion: number;
   evolutionAction: EvolveAction;
   changeReason: string;
+  /** How the change alters the meaning, which decides the version label; null for a `CHECK`, which changes no content. */
+  changeType: PlaybookChangeType | null;
   patch: PlaybookEvolutionPatch;
   title?: string;
   customTags?: string[];

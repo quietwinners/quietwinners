@@ -1,6 +1,6 @@
 # Official updates, withdrawals, overlaps and conflicts
 
-A private entry built on an official playbook carries `upstream` in `get_my_playbooks`: it is the user's own version, based on official `version`.
+A private entry built on an official playbook carries `upstream` in `get_my_playbooks`: it is the user's own version, based on official `version` (`version_label`). Talk about versions by their labels (v2.1), never by the integers.
 
 - `behind` `true`: the official playbook has changed in substance since (`current_version`). Wording-only changes do not count.
 - `withdrawn`: the official playbook was withdrawn, with its reason and the official playbook that took over.
@@ -11,7 +11,7 @@ Sections 1 to 4 need access to official bodies. A free account sees only titles 
 
 Run it when an entry shows `behind` `true` (the audit lists these in `upstream_behind_ids`) or when the user asks. Do one entry at a time, and ask before starting several.
 
-1. Read what changed: `get_playbook` with `playbook_id` and `changes_since` set to `upstream.version`. Each version's `change_type` says how to sync, and its `note` says why:
+1. Read what changed: `get_playbook` with `playbook_id` and `changes_since` set to `upstream.version`. Each item of `changes` carries the official `version_label`, a `change_type` that says how to sync, and a `note` that says why:
    - `wording`: nothing to merge.
    - `addition`: new evidence, examples or steps. Bring them in; they rarely conflict.
    - `correction`: an earlier point no longer holds. First find every part of the copy that relies on it, and fix or remove it.
@@ -21,7 +21,7 @@ Run it when an entry shows `behind` `true` (the audit lists these in `upstream_b
    - the current official version: `get_playbook` without `version`;
    - the copy: `get_my_playbooks` with `private_playbook_id` and `include_revisions` `true`, for its change reasons.
 
-   Note the three numbers: the base, the official version now, and the copy now.
+   Note the three labels: the official base (`upstream.version_label`), the official version now (`latest_version_label`), and the copy now (its own `version_label`).
 3. List what each side changed since the base, with its reason: the official side from `changes` and its `history`, the user's side from the copy's `history` and revisions. A change means a change of meaning, not of wording.
 4. Rebuild on the current official version. Start from it, then re-apply each of the user's changes that still holds (through `fork`, step 6). Drop the changes that the update already made or made obsolete. When both sides changed the same point, keep the user's version only if their own evidence supports it (a run, or a source the official version lacks); otherwise take the official one and say so.
 5. Read the whole result for contradictions, not only the places that changed:
@@ -34,15 +34,16 @@ Run it when an entry shows `behind` `true` (the audit lists these in `upstream_b
 6. Check it with `save_my_playbook` and `validate_only` `true`, using:
    - `action` `fork`, `source_playbook_id`, and the copy's `private_playbook_id` and `base_version`;
    - the user's kept changes as `patch`, which the server applies to the latest official version, or the whole rebuilt text as `content`;
-   - a `change_reason` that names both versions.
+   - a `change_type` for what the rebuild does to the copy's meaning, usually the largest official `change_type` it takes in (a `wording`-only update is `wording`); the copy's label moves by it;
+   - a `change_reason` that names both official versions by their labels.
 
    Re-read the official playbook right before saving if time has passed.
 7. Show the user two short lists in their own words:
    - what the official update changes in their copy;
    - which of their own changes were kept, adjusted or dropped, and why.
 
-   Name the three version numbers once. Save only after they confirm.
-8. If the user declines the update, leave the copy as it is and move its base to the current official version with `patch.set_upstream`, saying so in `change_reason`. The reminder then stops until the next official change.
+   Name the three versions once by their labels. Save only after they confirm.
+8. If the user declines the update, leave the copy as it is and move its base to the current official version: `evolve` with `evolution_action` `CHECK` and `patch.set_upstream`, saying so in `change_reason`. The copy keeps its label, and the reminder stops until the next official change.
 
 Never merge field by field or line by line. Two edits in different places can still contradict each other.
 
@@ -65,8 +66,8 @@ Offer this once when the audit carries the `ALIGN_WITH_OFFICIAL` hint, or when t
 When a copy shows `upstream.withdrawn` (the audit lists these in `upstream_withdrawn_ids`), follow its `kind`, and ask before each change:
 
 - `merged` or `superseded`: rebuild the copy on `into_playbook_id` as in section 1, keeping the user's changes that still hold.
-- `invalid`: tell the user why (`note`). If their own runs show it still works for them, keep it as their own entry by clearing its base with `patch.set_upstream` `null`; otherwise archive it with the reason.
-- `other` (withdrawn for a reason outside its content): keep it as their own entry by clearing its base.
+- `invalid`: tell the user why (`note`). If their own runs show it still works for them, keep it as their own entry by clearing its base (`CHECK` with `patch.set_upstream` `null`); otherwise archive it with the reason.
+- `other` (withdrawn for a reason outside its content): keep it as their own entry by clearing its base the same way.
 
 ## 4. Recheck a judgment about an official playbook
 

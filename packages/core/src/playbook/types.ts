@@ -56,6 +56,12 @@ export type PlaybookEvidenceLevel = "L1" | "L2" | "L3" | "L4" | "L5";
 export type PlaybookEvolutionAction = "NEW" | "REINFORCE" | "REFINE" | "CONFLICT" | "SUPERSEDE" | "CHECK";
 /** History also records archiving and restoring, which are not evolution actions. */
 export type PlaybookHistoryAction = PlaybookEvolutionAction | "ARCHIVE" | "RESTORE";
+/**
+ * How a content change alters a playbook's meaning, which decides its version label: `wording` keeps
+ * the meaning, `addition` brings new evidence, examples or steps, `correction` says an earlier point
+ * no longer holds, and `scope` changes who it fits.
+ */
+export type PlaybookChangeType = "wording" | "addition" | "correction" | "scope";
 /** How a private playbook relates to an official one: it replaces it, disproves it, or says the same thing. */
 export type PlaybookOfficialRelationKind = "replaces" | "disproves" | "duplicates";
 

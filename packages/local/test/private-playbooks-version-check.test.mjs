@@ -425,6 +425,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
           private_playbook_id: pbId,
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Version 2 corroborated in production launch",
           patch: { set_first_test: { experiment: "Version 2 experiment note [Inference]." } },
         },
@@ -440,6 +441,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
           private_playbook_id: pbId,
           base_version: 1,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Stale overwrite attempt",
           patch: { set_notes: "Stale" },
         },
@@ -460,6 +462,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
             private_playbook_id: pbId,
             base_version: current,
             evolution_action: "REFINE",
+            change_type: "addition",
             change_reason: `Refined version ${current + 1}`,
             patch: { set_notes: `Version ${current + 1} notes.` },
           },
@@ -553,6 +556,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
           private_playbook_id: pbId,
           base_version: 8,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Cannot edit archived",
           patch: { set_notes: "Nope" },
         },
@@ -654,6 +658,7 @@ ${longLooseTail}
           private_playbook_id: "local_pb_legacy-notes",
           base_version: 3,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Added refined note",
           patch: { set_notes: "Updated legacy notes." },
         },
@@ -825,6 +830,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
           private_playbook_id: hostedStyleId,
           base_version: 2,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Edit a playbook that is not a local file",
           title: "Renamed Elsewhere",
           patch: {},
@@ -852,6 +858,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
           storage: "hosted",
           base_version: 1,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Cross-write local to hosted",
           patch: {},
         },
@@ -869,6 +876,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
           storage: "local",
           base_version: 2,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Cross-write hosted to local",
           patch: {},
         },
@@ -905,6 +913,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
           private_playbook_id: "local_pb_local-one",
           base_version: 1,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Edited title locally",
           title: "Local SEO Playbook One (Edited)",
           patch: {},
@@ -970,6 +979,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         "save_my_playbook",
         {
           action: "fork",
+          change_type: "addition",
           source_playbook_id: sourceId,
           title: "Calculator Guide (My Fork)",
           change_reason: "Keep my own angle on the guide",
@@ -996,7 +1006,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       const officialFork = await callExpectError(
         rt.dispatch,
         "save_my_playbook",
-        { action: "fork", source_playbook_id: "pb_official_sample", patch: { set_notes: "x" } },
+        { action: "fork", source_playbook_id: "pb_official_sample", change_type: "addition", patch: { set_notes: "x" } },
         "PLAYBOOK_NOT_FOUND",
         seq,
       );
@@ -1004,7 +1014,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       const hostedFork = await callExpectError(
         rt.dispatch,
         "save_my_playbook",
-        { action: "fork", source_playbook_id: sourceId, storage: "hosted", patch: { set_notes: "x" } },
+        { action: "fork", source_playbook_id: sourceId, storage: "hosted", change_type: "addition", patch: { set_notes: "x" } },
         "INVALID_ARGUMENTS",
         seq,
       );
@@ -1022,6 +1032,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         "save_my_playbook",
         {
           action: "fork",
+          change_type: "addition",
           source_playbook_id: sourceId,
           content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L5", tags: [] },
           patch: { set_notes: "x" },
@@ -1049,14 +1060,25 @@ CONFIDENTIAL_LOCAL_BODY_TWO
           action: "evolve",
           private_playbook_id: forked.private_playbook_id,
           base_version: forked.base_version,
-          evolution_action: "REFINE",
+          evolution_action: "CHECK",
           change_reason: "Record the official base",
           patch: { set_upstream: { playbook_id: "pb_official_sample", version: 2 } },
         },
         seq,
       );
-      const expectedBase = { playbook_id: "pb_official_sample", version: 2, current_version: null, behind: null, withdrawn: null };
+      // The official labels stay unknown here: this server cannot see the official library.
+      const expectedBase = {
+        playbook_id: "pb_official_sample",
+        version: 2,
+        version_label: null,
+        current_version: null,
+        current_version_label: null,
+        behind: null,
+        withdrawn: null,
+      };
       assert.deepEqual(rebased.upstream, expectedBase);
+      assert.equal(forked.version_label, "1.0", "a fork starts at 1.0");
+      assert.equal(rebased.version_label, "1.0", "moving the official base with a CHECK keeps the label");
       const rebasedDetail = await callChecked(
         rt.dispatch,
         "get_my_playbooks",
@@ -1530,6 +1552,7 @@ Copied SEO body.
           private_playbook_id: "local_pb_seo-guide",
           base_version: 1,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Updated canonical notes",
           patch: { set_notes: "Updated canonical SEO body." },
         },
@@ -1721,6 +1744,7 @@ Local body.
           private_playbook_id: created.private_playbook_id,
           base_version: 1,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Second AI overwrite",
           patch: { set_notes: "Second AI overwrite." },
         },
@@ -1882,6 +1906,7 @@ Long filename body.
           private_playbook_id: guardPb.private_playbook_id,
           base_version: 1,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Should fail before write",
           patch: { set_notes: "Should never overwrite disk." },
         }),
@@ -1898,6 +1923,7 @@ Long filename body.
           private_playbook_id: guardPb.private_playbook_id,
           base_version: 1,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Should fail on symlink",
           patch: { set_notes: "Should never overwrite disk via symlink." },
         }),
@@ -2034,6 +2060,7 @@ Folded body text.
           private_playbook_id: "local_pb_obsidian-growth",
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Add refined takeaway while keeping custom frontmatter",
           patch: {
             append_why_it_works: ["AI refined mechanism takeaway [R1]."],
@@ -2139,6 +2166,7 @@ Folded body text.
           private_playbook_id: "local_pb_structured-obsidian",
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Add extra point before hand edit",
           patch: { append_why_it_works: ["Second mechanism bullet [R1]."] },
         },
@@ -2201,6 +2229,7 @@ Folded body text.
             private_playbook_id: "local_pb_structured-obsidian",
             base_version: 4,
             evolution_action: "REFINE",
+            change_type: "addition",
             change_reason: "Should refuse overwriting hand-edited body",
             patch: { append_why_it_works: ["Should not wipe Obsidian note [R1]."] },
           }),
@@ -2323,6 +2352,7 @@ content:
             private_playbook_id: "local_pb_hand-yaml",
             base_version: 1,
             evolution_action: "REINFORCE",
+            change_type: "addition",
             change_reason: "Must not silently mutate testing or drop string steps",
             patch: { append_why_it_works: ["Extra [R1]"] },
           }),
@@ -2335,6 +2365,7 @@ content:
             private_playbook_id: "local_pb_broken-syntax",
             base_version: 1,
             evolution_action: "REINFORCE",
+            change_type: "addition",
             change_reason: "Must not overwrite unparseable YAML",
             patch: { append_why_it_works: ["Extra [R1]"] },
           }),
@@ -2534,6 +2565,7 @@ content:
           private_playbook_id: "local_pb_tricky-comments",
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Add extra point",
           patch: { append_why_it_works: ["Second bullet [R1]"] },
         },
@@ -2756,6 +2788,7 @@ content:
           private_playbook_id: "local_pb_flow-root",
           base_version: 4,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Confirm custom key survives flow evolve",
           patch: { append_why_it_works: ["Confirmed flow [R1]"] },
         },
@@ -2771,6 +2804,7 @@ content:
           private_playbook_id: "local_pb_indented-doc",
           base_version: 4,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Confirm custom key survives indented evolve",
           patch: { append_why_it_works: ["Confirmed indented [R1]"] },
         },
@@ -2859,6 +2893,7 @@ content:
           private_playbook_id: id,
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Add second bullet with separator",
           patch: { append_why_it_works: ["Second\u2029bullet [R1]."] },
         },
@@ -3051,6 +3086,7 @@ content:
             private_playbook_id: badId,
             base_version: 1,
             evolution_action: "REINFORCE",
+            change_type: "addition",
             change_reason: "Should block silent loss",
             patch: { append_why_it_works: ["More [R1]"] },
           },
@@ -3069,6 +3105,7 @@ content:
           private_playbook_id: "local_pb_obsidian-props",
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Add extra insight while keeping Obsidian properties",
           patch: { append_why_it_works: ["Obsidian-safe evolution [R1]"] },
         },
@@ -3143,6 +3180,7 @@ content:
           private_playbook_id: id,
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Evolve after Obsidian frontmatter edit",
           patch: { append_why_it_works: ["Confirmed mechanism [R1]."] },
         },
@@ -3177,6 +3215,7 @@ content:
           private_playbook_id: id,
           base_version: 2,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Evolve untouched older-renderer .md",
           patch: { append_why_it_works: ["Upgraded cleanly [R1]."] },
         },
@@ -3227,6 +3266,7 @@ content:
           private_playbook_id: id,
           base_version: 3,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Attempt evolve without reconciling hand edits",
           patch: { append_why_it_works: ["Should block [R1]."] },
         },
@@ -3258,6 +3298,7 @@ content:
             private_playbook_id: id,
             base_version: 3,
             evolution_action: "REFINE",
+            change_type: "addition",
             change_reason: "Blind set_notes must not overwrite hand-edited body",
             patch: { set_notes: blindNotes },
           },
@@ -3280,6 +3321,7 @@ content:
           private_playbook_id: id,
           base_version: 3,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Stale hash must not unlock conflict",
           reconcile_markdown_sha256: "0".repeat(64),
           patch: { set_notes: "Should still fail" },
@@ -3334,6 +3376,7 @@ content:
           private_playbook_id: id,
           base_version: restoredHand.base_version,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Fold personal field notes into structured content.notes",
           reconcile_markdown_sha256: diskBodySha,
           patch: {
@@ -3599,6 +3642,7 @@ content:
           private_playbook_id: "local_pb_struct-ellipsis",
           base_version: 3,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Verify trailing custom key and U+2028 custom list survive",
           patch: { append_why_it_works: ["Confirmed [R1]"] },
         },
@@ -3633,6 +3677,7 @@ content:
           private_playbook_id: "local_pb_dash-summary",
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Evolve dash-summary card cleanly",
           patch: { append_why_it_works: ["Confirmed referral lift [R1]"] },
         },
@@ -3702,6 +3747,7 @@ content:
           private_playbook_id: "local_pb_numeric-optionals",
           base_version: 1,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Must block silent deletion of numeric optional fields",
           patch: { append_why_it_works: ["More [R1]"] },
         },
@@ -3819,6 +3865,7 @@ content:
           private_playbook_id: "local_pb_obsidian-benign",
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Evolve benign scalar YAML",
           patch: { append_why_it_works: ["Second bullet [R1]"] },
         },
@@ -3838,6 +3885,7 @@ content:
           private_playbook_id: "local_pb_numeric-tags",
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Keep numeric tag cleanly",
           patch: { append_why_it_works: ["Still works [R1]"] },
         },
@@ -3887,6 +3935,7 @@ content:
           private_playbook_id: emojiCreated.private_playbook_id,
           base_version: 1,
           evolution_action: "REINFORCE",
+          change_type: "addition",
           change_reason: "Evolve emoji-titled card cleanly",
           patch: { append_why_it_works: ["Confirmed emoji code points [R1]."] },
         },
@@ -3987,6 +4036,7 @@ content:
           private_playbook_id: cycleId,
           base_version: curVer,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Must stay blocked even after 6 versions and second body edit",
           patch: { set_notes: "Attempt overwrite" },
         },
@@ -4093,6 +4143,7 @@ content:
           private_playbook_id: createdDraft.private_playbook_id,
           base_version: 1,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Graduate launch moderation guardrail to active",
           patch: {
             knowledge_status: "active",
@@ -4285,6 +4336,7 @@ content:
           private_playbook_id: saved.private_playbook_id,
           base_version: saved.base_version,
           evolution_action: "REFINE",
+          change_type: "addition",
           change_reason: "Tighten the summary",
           summary: "Give annual plans the longest trial and monthly plans a short one.",
           validate_only: true,
@@ -4308,6 +4360,350 @@ content:
     } finally {
       rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("Version labels on self-hosted private playbooks", () => {
+  function labelRuntime(prefix) {
+    const tmpDir = makeTempDir(prefix);
+    const playbooksDir = join(tmpDir, "playbooks");
+    mkdirSync(playbooksDir, { recursive: true });
+    let tick = 0;
+    const baseMs = Date.parse("2026-12-19T08:00:00.000Z");
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      now: () => new Date(baseMs + ++tick * 1000),
+    });
+    const seq = { n: 0 };
+    return {
+      tmpDir,
+      playbooksDir,
+      rt,
+      save: (args) => callChecked(rt.dispatch, "save_my_playbook", args, seq),
+      read: (tool, args) => callChecked(rt.dispatch, tool, args, seq),
+      refuse: (args) => callExpectError(rt.dispatch, "save_my_playbook", args, "INVALID_ARGUMENTS", seq),
+      headerLabel: (fileName) => /^version_label: (.*)$/m.exec(readFileSync(join(playbooksDir, fileName), "utf8"))?.[1] ?? null,
+    };
+  }
+
+  it("moves the label by change type through create, evolve, archive, restore, rollback and check, and stores it in the file and its revisions", async () => {
+    const t = labelRuntime("qw-private-pb-labels-");
+    try {
+      const created = await t.save({
+        action: "create",
+        title: "Label Ladder Calculator",
+        summary: "Ship one focused calculator per high-intent query.",
+        content: makeActiveContent(),
+      });
+      assert.deepEqual([created.base_version, created.version_label], [1, "1.0"]);
+      assert.equal(t.headerLabel(created.location), '"1.0"', "written quoted so YAML keeps it a string");
+      const id = created.private_playbook_id;
+      const evolve = (base_version, change_type, note) =>
+        t.save({
+          action: "evolve",
+          private_playbook_id: id,
+          base_version,
+          evolution_action: "REFINE",
+          change_type,
+          change_reason: `A ${change_type} change`,
+          patch: { set_notes: note },
+        });
+
+      const added = await evolve(1, "addition", "A second run doubled sign-ups.");
+      assert.deepEqual([added.base_version, added.version_label], [2, "1.1"]);
+      const corrected = await evolve(2, "correction", "The first step no longer holds.");
+      assert.deepEqual([corrected.base_version, corrected.version_label], [3, "2.0"]);
+      const reworded = await evolve(3, "wording", "The first step no longer holds as written.");
+      assert.deepEqual([reworded.base_version, reworded.version_label], [4, "2.0"]);
+
+      const archived = await t.save({ action: "archive", private_playbook_id: id, base_version: 4, archived: true, change_reason: "Paused for now" });
+      assert.deepEqual([archived.base_version, archived.version_label], [5, "2.0"]);
+      assert.equal(t.headerLabel(created.location), '"2.0"');
+      const restored = await t.save({ action: "archive", private_playbook_id: id, base_version: 5, archived: false, change_reason: "Back in use" });
+      assert.deepEqual([restored.base_version, restored.version_label], [6, "2.0"]);
+
+      // Back to a version of the same major number: a minor step, and the restored file carries the new label.
+      const sameMajor = await t.save({ action: "rollback", private_playbook_id: id, base_version: 6, rollback_to_version: 4 });
+      assert.deepEqual([sameMajor.base_version, sameMajor.version_label, sameMajor.rolled_back_from_version], [7, "2.1", 4]);
+      assert.equal(t.headerLabel(created.location), '"2.1"');
+
+      // Back across major numbers: a major step, so the label never moves backwards.
+      const rescoped = await evolve(7, "scope", "Only for sites that already have search demand.");
+      assert.deepEqual([rescoped.base_version, rescoped.version_label], [8, "3.0"]);
+      const crossMajor = await t.save({ action: "rollback", private_playbook_id: id, base_version: 8, rollback_to_version: 4 });
+      assert.deepEqual([crossMajor.base_version, crossMajor.version_label], [9, "4.0"]);
+      const header = readFileSync(join(t.playbooksDir, created.location), "utf8").split("\ncontent:")[0];
+      assert.equal(header.match(/^version_label:/gm)?.length, 1, "rewrites keep a single label line");
+
+      const checked = await t.save({
+        action: "evolve",
+        private_playbook_id: id,
+        base_version: 9,
+        evolution_action: "CHECK",
+        change_reason: "Compared with the other entries",
+        patch: { mark_official_checked: true },
+      });
+      assert.deepEqual([checked.base_version, checked.version_label], [10, "4.0"], "a check keeps the label");
+
+      const detail = await t.read("get_my_playbooks", { private_playbook_id: id, include_revisions: true });
+      assert.equal(detail.playbook.version_label, "4.0");
+      assert.equal(detail.playbook.content.notes, "The first step no longer holds as written.", "the rollback restored version 4");
+      assert.deepEqual(
+        detail.playbook.revisions.map((rev) => [rev.version, rev.version_label, rev.change_type]),
+        [
+          [10, "4.0", null],
+          [9, "4.0", "correction"],
+          [8, "3.0", "scope"],
+          [7, "2.1", "addition"],
+          [6, "2.0", null],
+        ],
+      );
+      const stored = JSON.parse(readFileSync(join(t.playbooksDir, ".revisions", `${id}.json`), "utf8"));
+      assert.deepEqual(
+        stored.revisions.map((rev) => [rev.version, rev.versionLabel, rev.changeType]),
+        [
+          [6, "2.0", null],
+          [7, "2.1", "addition"],
+          [8, "3.0", "scope"],
+          [9, "4.0", "correction"],
+          [10, "4.0", null],
+        ],
+      );
+
+      // Every read shows the same label.
+      const listed = await t.read("get_my_playbooks", {});
+      assert.equal(listed.playbooks.find((p) => p.private_playbook_id === id).version_label, "4.0");
+      const privateHits = await t.read("search_playbooks", { query: "Label Ladder", include_private: true });
+      assert.equal(privateHits.private_playbooks.find((p) => p.private_playbook_id === id).version_label, "4.0");
+      const fileRows = await t.read("search_playbooks", { query: "Label Ladder" });
+      assert.deepEqual(fileRows.playbooks.map((p) => p.version_label), ["4.0"]);
+      const fileRead = await t.read("get_playbook", { playbook_id: fileRows.playbooks[0].playbook_id });
+      assert.equal(fileRead.playbook.version_label, "4.0");
+      const batchRead = await t.read("get_playbook", { playbook_ids: [fileRows.playbooks[0].playbook_id] });
+      assert.equal(batchRead.playbooks[0].playbook.version_label, "4.0");
+
+      // A fork starts its own count at 1.0 and keeps its change type with its first revision.
+      const forked = await t.save({
+        action: "fork",
+        source_playbook_id: fileRows.playbooks[0].playbook_id,
+        change_type: "scope",
+        change_reason: "Narrow it to marketplaces",
+        title: "Label Ladder for Marketplaces",
+        patch: { set_notes: "Marketplace angle." },
+        allow_duplicate: true,
+      });
+      assert.equal(forked.version_label, "1.0");
+      const forkDetail = await t.read("get_my_playbooks", { private_playbook_id: forked.private_playbook_id, include_revisions: true });
+      assert.deepEqual(forkDetail.playbook.revisions.map((rev) => [rev.version, rev.version_label, rev.change_type]), [[1, "1.0", "scope"]]);
+
+      // A dry run reports nothing new and writes nothing; the label moves only on the real save.
+      const before = readFileSync(join(t.playbooksDir, created.location), "utf8");
+      await t.save({
+        action: "evolve",
+        private_playbook_id: id,
+        base_version: 10,
+        evolution_action: "REINFORCE",
+        change_type: "addition",
+        change_reason: "Check before saving",
+        patch: { set_notes: "Dry run note." },
+        validate_only: true,
+      });
+      assert.equal(readFileSync(join(t.playbooksDir, created.location), "utf8"), before);
+    } finally {
+      t.rt.close();
+      rmSync(t.tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("requires change_type for content edits and forks, refuses it where the action sets the label itself, and writes nothing when refused", async () => {
+    const t = labelRuntime("qw-private-pb-change-type-");
+    try {
+      const created = await t.save({
+        action: "create",
+        title: "Change Type Gate",
+        summary: "Ship one focused calculator per high-intent query.",
+        content: makeActiveContent(),
+      });
+      const id = created.private_playbook_id;
+      const sourceId = created.location.replace(/\.yaml$/, "");
+      const tree = snapshotTree(t.playbooksDir);
+      const refusedAt = async (args, path, pattern) => {
+        const error = await t.refuse(args);
+        const field = error.data.fields.find((f) => f.path === path);
+        assert.ok(field, `expected a problem at ${path}: ${JSON.stringify(error.data.fields)}`);
+        if (pattern) assert.match(field.problem, pattern);
+        return error;
+      };
+      const edit = {
+        action: "evolve",
+        private_playbook_id: id,
+        base_version: 1,
+        change_reason: "Tighten the first step",
+        patch: { set_notes: "Tighter." },
+      };
+
+      for (const evolution_action of ["REINFORCE", "REFINE", "CONFLICT", "SUPERSEDE"]) {
+        await refusedAt({ ...edit, evolution_action }, "change_type", /required when an evolve changes content: wording/);
+      }
+      await refusedAt({ ...edit, evolution_action: "REFINE", validate_only: true }, "change_type", /required/);
+      await refusedAt({ ...edit, evolution_action: "REFINE", change_type: "major" }, "change_type");
+      await refusedAt(
+        { ...edit, evolution_action: "CHECK", change_type: "wording", patch: { mark_official_checked: true } },
+        "change_type",
+        /not used with CHECK/,
+      );
+      await refusedAt({ ...edit, evolution_action: "CHECK" }, "evolution_action", /patch\.set_notes/);
+      await refusedAt(
+        { ...edit, evolution_action: "CHECK", patch: { mark_official_checked: true }, summary: "A new summary in a check." },
+        "evolution_action",
+        /summary/,
+      );
+      await refusedAt(
+        { action: "create", title: "Typed Create", content: makeActiveContent(), change_type: "addition" },
+        "change_type",
+        /not used with create/,
+      );
+      await refusedAt(
+        { action: "archive", private_playbook_id: id, base_version: 1, archived: true, change_reason: "Paused", change_type: "wording" },
+        "change_type",
+        /not used with archive/,
+      );
+      await refusedAt(
+        { action: "rollback", private_playbook_id: id, base_version: 1, rollback_to_version: 1, change_type: "addition" },
+        "change_type",
+        /not used with rollback/,
+      );
+      await refusedAt(
+        { action: "fork", source_playbook_id: sourceId, patch: { set_notes: "Mine." }, allow_duplicate: true },
+        "change_type",
+        /required with a fork/,
+      );
+      // A fork without changes is refused for that; no type is asked for.
+      const plainFork = await t.refuse({ action: "fork", source_playbook_id: sourceId });
+      assert.deepEqual(plainFork.data.fields.map((f) => f.path), ["patch"]);
+      assert.deepEqual(snapshotTree(t.playbooksDir), tree, "refused saves write nothing");
+    } finally {
+      t.rt.close();
+      rmSync(t.tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("labels files and revisions written before labels were stored by their version count, stores that label on the next write, and keeps hand-edited Markdown bodies on header-only writes", async () => {
+    const t = labelRuntime("qw-private-pb-legacy-labels-");
+    const stripLabel = (text) => text.replace(/^version_label: .*\n/m, "");
+    try {
+      // An entry saved three times before labels existed: no label in its header or its revisions.
+      const created = await t.save({
+        action: "create",
+        title: "Legacy Ladder",
+        summary: "Ship one focused calculator per high-intent query.",
+        content: makeActiveContent(),
+      });
+      const id = created.private_playbook_id;
+      for (const base_version of [1, 2]) {
+        await t.save({
+          action: "evolve",
+          private_playbook_id: id,
+          base_version,
+          evolution_action: "REFINE",
+          change_type: "correction",
+          change_reason: `Edit ${base_version}`,
+          patch: { set_notes: `Edit ${base_version}.` },
+        });
+      }
+      const yamlPath = join(t.playbooksDir, created.location);
+      writeFileSync(yamlPath, stripLabel(readFileSync(yamlPath, "utf8")), "utf8");
+      const revPath = join(t.playbooksDir, ".revisions", `${id}.json`);
+      const revStore = JSON.parse(readFileSync(revPath, "utf8"));
+      for (const rev of revStore.revisions) {
+        delete rev.versionLabel;
+        delete rev.changeType;
+        rev.raw_text = stripLabel(rev.raw_text);
+      }
+      writeFileSync(revPath, `${JSON.stringify(revStore, null, 2)}\n`, "utf8");
+
+      const legacy = await t.read("get_my_playbooks", { private_playbook_id: id, include_revisions: true });
+      assert.equal(legacy.playbook.version_label, "1.2", "three content versions: 1.0, 1.1, 1.2");
+      assert.deepEqual(
+        legacy.playbook.revisions.map((rev) => [rev.version, rev.version_label, rev.change_type]),
+        [
+          [3, "1.2", null],
+          [2, "1.1", null],
+          [1, "1.0", null],
+        ],
+      );
+
+      // Archiving keeps the label and writes it down, so the extra integer version does not shift it.
+      const archived = await t.save({ action: "archive", private_playbook_id: id, base_version: 3, archived: true, change_reason: "Paused" });
+      assert.deepEqual([archived.base_version, archived.version_label], [4, "1.2"]);
+      assert.equal(t.headerLabel(created.location), '"1.2"');
+      const restored = await t.save({ action: "archive", private_playbook_id: id, base_version: 4, archived: false, change_reason: "Back" });
+      assert.deepEqual([restored.base_version, restored.version_label], [5, "1.2"]);
+      const rolled = await t.save({ action: "rollback", private_playbook_id: id, base_version: 5, rollback_to_version: 2 });
+      assert.deepEqual([rolled.base_version, rolled.version_label], [6, "1.3"], "back to legacy 1.1 from 1.2 is a minor step");
+
+      // A hand-written Markdown file from before labels: header-only writes add the label and keep the body.
+      const exported = await t.rt.ports.privatePlaybooks.exportLocalPlaybook(id, "md");
+      const handBody = "# Legacy Markdown\n\nMy own notes, written by hand.\n";
+      const frontmatter = stripLabel(exported.content.split("\n---\n")[0])
+        .replace(id, "local_pb_legacy-markdown")
+        .replace(/^base_version: \d+$/m, "base_version: 2");
+      const mdPath = join(t.playbooksDir, "legacy-markdown.md");
+      writeFileSync(mdPath, `${frontmatter}\n---\n\n${handBody}`, "utf8");
+      const mdListed = await t.read("get_my_playbooks", { include_archived: true });
+      assert.equal(mdListed.playbooks.find((p) => p.private_playbook_id === "local_pb_legacy-markdown").version_label, "1.1");
+      const mdArchived = await t.save({
+        action: "archive",
+        private_playbook_id: "local_pb_legacy-markdown",
+        base_version: 2,
+        archived: true,
+        change_reason: "Paused",
+      });
+      assert.deepEqual([mdArchived.base_version, mdArchived.version_label], [3, "1.1"]);
+      const mdDisk = readFileSync(mdPath, "utf8");
+      assert.ok(mdDisk.endsWith(`\n---\n\n${handBody}`), "the hand-written body is untouched");
+      assert.match(mdDisk.split("\n---\n")[0], /^version_label: "1\.1"$/m);
+      assert.equal(mdDisk.match(/^version_label:/gm)?.length, 1);
+
+      // A label written by hand is read as it is; one that is not a label falls back to the version count.
+      const handLabel = readFileSync(yamlPath, "utf8").replace(/^version_label: .*$/m, 'version_label: "07.2"');
+      writeFileSync(yamlPath, handLabel, "utf8");
+      assert.equal((await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.version_label, "7.2");
+      writeFileSync(yamlPath, handLabel.replace('version_label: "07.2"', "version_label: v7"), "utf8");
+      assert.equal((await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.version_label, "1.5");
+    } finally {
+      t.rt.close();
+      rmSync(t.tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("raises the label of an entry re-imported under the same import key as an addition", async () => {
+    const t = labelRuntime("qw-private-pb-reimport-");
+    try {
+      const store = t.rt.ports.privatePlaybooks;
+      const input = (summary) => ({
+        title: "Imported Ladder",
+        customTags: [],
+        summary,
+        content: makeActiveContent(),
+        importKey: "import-ladder",
+        source: "import",
+        nowIso: "2026-12-19T09:00:00.000Z",
+      });
+      const first = await store.createPrivatePlaybook(input("First import of the ladder."));
+      assert.equal(first.ok, true);
+      assert.equal(first.playbook.versionLabel, "1.0");
+      const second = await store.createPrivatePlaybook(input("Second import of the ladder."));
+      assert.equal(second.ok, true);
+      assert.equal(second.playbook.privatePlaybookId, first.playbook.privatePlaybookId);
+      assert.deepEqual([second.playbook.baseVersion, second.playbook.versionLabel], [2, "1.1"]);
+      const typed = await store.createPrivatePlaybook({ ...input("Third import, reworded."), changeType: "wording" });
+      assert.deepEqual([typed.playbook.baseVersion, typed.playbook.versionLabel], [3, "1.1"]);
+    } finally {
+      t.rt.close();
+      rmSync(t.tmpDir, { recursive: true, force: true });
     }
   });
 });

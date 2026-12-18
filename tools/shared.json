@@ -217,6 +217,14 @@
         "RESTORE"
       ]
     },
+    "playbook_change_type": {
+      "type": "string",
+      "enum": ["wording", "addition", "correction", "scope"]
+    },
+    "playbook_version_label": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$"
+    },
     "playbook_official_relation_kind": {
       "type": "string",
       "enum": ["replaces", "disproves", "duplicates"]
@@ -250,11 +258,12 @@
       "type": "object",
       "properties": {
         "version": { "type": "integer", "minimum": 1 },
+        "version_label": { "$ref": "#/$defs/playbook_version_label" },
         "change_type": { "anyOf": [{ "$ref": "#/$defs/official_change_type" }, { "type": "null" }] },
         "note": { "type": ["string", "null"] },
         "at": { "$ref": "#/$defs/datetime" }
       },
-      "required": ["version", "change_type", "note", "at"],
+      "required": ["version", "version_label", "change_type", "note", "at"],
       "additionalProperties": false
     },
     "playbook_my_version": {
@@ -508,7 +517,9 @@
       "properties": {
         "playbook_id": { "$ref": "#/$defs/playbook_id" },
         "version": { "type": "integer", "minimum": 1 },
+        "version_label": { "anyOf": [{ "$ref": "#/$defs/playbook_version_label" }, { "type": "null" }] },
         "current_version": { "type": ["integer", "null"], "minimum": 1 },
+        "current_version_label": { "anyOf": [{ "$ref": "#/$defs/playbook_version_label" }, { "type": "null" }] },
         "behind": { "type": ["boolean", "null"] },
         "withdrawn": {
           "type": ["object", "null"],
@@ -521,7 +532,7 @@
           "additionalProperties": false
         }
       },
-      "required": ["playbook_id", "version", "current_version", "behind", "withdrawn"],
+      "required": ["playbook_id", "version", "version_label", "current_version", "current_version_label", "behind", "withdrawn"],
       "additionalProperties": false
     },
     "playbook_related_link": {
@@ -947,6 +958,8 @@
       "type": "object",
       "properties": {
         "version": { "type": "integer", "minimum": 1 },
+        "version_label": { "$ref": "#/$defs/playbook_version_label" },
+        "change_type": { "anyOf": [{ "$ref": "#/$defs/playbook_change_type" }, { "type": "null" }] },
         "title": { "type": "string" },
         "custom_tags": { "type": "array", "items": { "type": "string" } },
         "summary": { "type": "string" },
@@ -958,6 +971,8 @@
       },
       "required": [
         "version",
+        "version_label",
+        "change_type",
         "title",
         "custom_tags",
         "summary",
@@ -986,6 +1001,7 @@
         "related_ids": { "type": "array", "items": { "type": "string" } },
         "first_test_kill_criteria": { "type": "array", "items": { "type": "string" } },
         "base_version": { "type": "integer", "minimum": 1 },
+        "version_label": { "$ref": "#/$defs/playbook_version_label" },
         "archived": { "type": "boolean" },
         "import_key": { "type": ["string", "null"] },
         "location": { "type": ["string", "null"] },
@@ -1009,6 +1025,7 @@
         "source_urls",
         "related_ids",
         "base_version",
+        "version_label",
         "archived",
         "updated_at"
       ]
@@ -1034,6 +1051,7 @@
         "content": { "anyOf": [{ "$ref": "#/$defs/playbook_content_output" }, { "type": "null" }] },
         "body_markdown": { "type": ["string", "null"] },
         "base_version": { "type": "integer", "minimum": 1 },
+        "version_label": { "$ref": "#/$defs/playbook_version_label" },
         "archived": { "type": "boolean" },
         "import_key": { "type": ["string", "null"] },
         "location": { "type": ["string", "null"] },
@@ -1063,6 +1081,7 @@
         "content",
         "body_markdown",
         "base_version",
+        "version_label",
         "archived",
         "updated_at"
       ]
@@ -1083,6 +1102,7 @@
         "best_for": { "type": ["string", "null"] },
         "source_urls": { "type": "array", "items": { "type": "string" } },
         "related_ids": { "type": "array", "items": { "type": "string" } },
+        "version_label": { "$ref": "#/$defs/playbook_version_label" },
         "updated_at": { "$ref": "#/$defs/datetime" }
       },
       "required": [
@@ -1098,6 +1118,7 @@
         "conditions",
         "source_urls",
         "related_ids",
+        "version_label",
         "updated_at"
       ],
       "additionalProperties": false

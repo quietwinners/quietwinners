@@ -3,6 +3,7 @@ import type {
   PlaybookAppliesTo,
   PlaybookBudgetCondition,
   PlaybookCadenceCondition,
+  PlaybookChangeType,
   PlaybookConditions,
   PlaybookContent,
   PlaybookEntryKind,
@@ -49,6 +50,8 @@ export interface StoredPrivatePlaybookSummary {
   /** Judgments about official playbooks (replaces, disproves, duplicates), each against one official version. */
   officialRelations?: Array<{ playbook_id: string; version: number; relation: PlaybookOfficialRelationKind }>;
   baseVersion: number;
+  /** Version label of the current version, such as 2.1 (stored when the version was written). */
+  versionLabel: string;
   archived: boolean;
   /** Why the entry was archived. */
   archiveNote?: string | null;
@@ -61,6 +64,10 @@ export interface StoredPrivatePlaybookSummary {
 
 export interface StoredPrivatePlaybookRevision {
   version: number;
+  /** Version label of this revision, such as 2.1. */
+  versionLabel: string;
+  /** How this revision changed the meaning; null when it changed no content or its type was not recorded. */
+  changeType: PlaybookChangeType | null;
   title: string;
   customTags: string[];
   summary: string;
@@ -91,6 +98,7 @@ export interface PrivatePlaybookSearchHit {
   best_for: string | null;
   source_urls: string[];
   related_ids: string[];
+  version_label: string;
   updated_at: string;
 }
 
@@ -283,6 +291,7 @@ export function toPrivatePlaybookSearchHit(
     | "bestFor"
     | "sourceUrls"
     | "relatedIds"
+    | "versionLabel"
     | "updatedAt"
   >,
 ): PrivatePlaybookSearchHit {
@@ -300,6 +309,7 @@ export function toPrivatePlaybookSearchHit(
     best_for: item.bestFor,
     source_urls: [...item.sourceUrls],
     related_ids: [...item.relatedIds],
+    version_label: item.versionLabel,
     updated_at: item.updatedAt,
   };
 }

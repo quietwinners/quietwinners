@@ -51,6 +51,7 @@ import {
   applyPlaybookEvolutionPatch,
   buildForkedPlaybookContent,
   type EvolveAction,
+  isPlaybookChangeType,
   normalizePlaybookBudgetCondition,
   normalizePlaybookCadenceCondition,
   normalizePlaybookTagGroup,
@@ -61,6 +62,7 @@ import {
   type PlaybookAuditReport,
   type PlaybookBudgetCondition,
   type PlaybookCadenceCondition,
+  type PlaybookChangeType,
   type PlaybookContent,
   type PlaybookEvolutionPatch,
   type PlaybookTeamSizeCondition,
@@ -2088,10 +2090,19 @@ function isSafePlaybookId(id: string): boolean {
   return id.length > 0 && id.length <= 80 && !/[\\/\0]/.test(id) && !id.includes("..");
 }
 
-// The self-hosted server cannot see the official library, so it reports the base it knows and nothing newer.
+// The self-hosted server cannot see the official library, so it reports the base it knows and nothing
+// newer, and leaves the official labels unknown.
 function localUpstreamStatus(upstream: StoredPrivatePlaybookSummary["upstream"]): Record<string, unknown> | null {
   return upstream
-    ? { playbook_id: upstream.playbook_id, version: upstream.version, current_version: null, behind: null, withdrawn: null }
+    ? {
+        playbook_id: upstream.playbook_id,
+        version: upstream.version,
+        version_label: null,
+        current_version: null,
+        current_version_label: null,
+        behind: null,
+        withdrawn: null,
+      }
     : null;
 }
 
@@ -2113,6 +2124,7 @@ function formatPrivatePlaybookSummary(item: StoredPrivatePlaybookSummary): Recor
     related_ids: [...item.relatedIds],
     first_test_kill_criteria: [...item.firstTestKillCriteria],
     base_version: item.baseVersion,
+    version_label: item.versionLabel,
     archived: item.archived,
     import_key: item.importKey,
     location: item.location,
@@ -2142,6 +2154,8 @@ function formatPrivatePlaybookDetail(
       ? {
           revisions: (item.revisions ?? []).map((rev) => ({
             version: rev.version,
+            version_label: rev.versionLabel,
+            change_type: rev.changeType,
             title: rev.title,
             custom_tags: [...rev.customTags],
             summary: rev.summary,
@@ -2497,6 +2511,7 @@ async function handleSearchPlaybooks(
         steps_count: item.stepsCount,
         checks_count: item.checksCount,
         examples_count: 0,
+        version_label: item.versionLabel,
         updated_at: item.updatedAt,
         requires_membership: false,
       })),
@@ -2562,6 +2577,7 @@ async function handleGetPlaybook(
         title: localMatch.title,
         summary: localMatch.summary,
         version: 1,
+        version_label: localMatch.versionLabel,
         published_at: null,
         is_sample: false,
         applies_to: localMatch.appliesTo,
@@ -2995,6 +3011,7 @@ function mapSavePrivatePlaybookResult(
     conditions: { ...(pb.conditions ?? {}) },
     best_for: pb.bestFor ?? null,
     base_version: pb.baseVersion,
+    version_label: pb.versionLabel,
     archived: pb.archived,
     import_key: pb.importKey,
     location: pb.location,
@@ -3010,6 +3027,12 @@ function mapSavePrivatePlaybookResult(
 }
 
 type SavePlaybookAction = "create" | "evolve" | "fork" | "rollback" | "archive";
+
+const CHANGE_TYPE_CHOICES =
+  "wording (same meaning), addition (new evidence, examples or steps), correction (an earlier point no longer holds), or scope (who it fits changed)";
+const CHANGE_TYPE_PROBLEM = `must be one of ${CHANGE_TYPE_CHOICES}`;
+// The only patch keys a CHECK takes: judgments about official playbooks and the official base.
+const CHECK_PATCH_KEYS = new Set(["mark_official_checked", "set_official_relations", "set_upstream"]);
 
 function resolveSavePlaybookAction(args: Record<string, unknown>): SavePlaybookAction {
   if (
@@ -3098,6 +3121,22 @@ async function handleSaveMyPlaybook(
     }
   }
 
+  // How a content change alters the meaning decides the version label, so content edits must say it
+  // and the actions that set the label themselves must not.
+  const changeType: PlaybookChangeType | null = isPlaybookChangeType(args.change_type) ? args.change_type : null;
+  const checkChangeTypeValue = () => {
+    if (args.change_type !== undefined && changeType === null) {
+      problems.push({ path: "change_type", problem: CHANGE_TYPE_PROBLEM });
+    }
+  };
+  const requireChangeType = (problem: string) => {
+    if (args.change_type === undefined) problems.push({ path: "change_type", problem });
+    else checkChangeTypeValue();
+  };
+  const changeTypeNotUsed = (problem: string) => {
+    if (args.change_type !== undefined) problems.push({ path: "change_type", problem });
+  };
+
   // ---- Action: fork ----
   if (action === "fork") {
     const sourceId = typeof args.source_playbook_id === "string" ? args.source_playbook_id.trim() : "";
@@ -3128,6 +3167,11 @@ async function handleSaveMyPlaybook(
         problem:
           "a fork carries the user's own changes as patch or content; to use an official playbook as it is, read it with get_playbook or record it in a project with save_my_project",
       });
+      checkChangeTypeValue();
+    } else {
+      requireChangeType(
+        `required with a fork: say how the user's changes alter the playbook it copies, as ${CHANGE_TYPE_CHOICES}; the new copy starts at version 1.0`,
+      );
     }
     if (problems.length) {
       throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
@@ -3225,6 +3269,7 @@ async function handleSaveMyPlaybook(
       content: finalContent,
       allowDuplicate: args.allow_duplicate === true,
       importKey: typeof args.import_key === "string" ? args.import_key.trim() : null,
+      changeType,
       source: "ai_via_mcp",
       nowIso,
       ...dryRun,
@@ -3261,6 +3306,7 @@ async function handleSaveMyPlaybook(
     if (typeof args.title !== "string" || !args.title.trim()) {
       problems.push({ path: "title", problem: "required when creating a new private playbook" });
     }
+    changeTypeNotUsed("not used with create: a new playbook starts at version 1.0");
     if (!args.content || typeof args.content !== "object" || Array.isArray(args.content)) {
       problems.push({
         path: "content",
@@ -3376,6 +3422,9 @@ async function handleSaveMyPlaybook(
         problem: "cannot combine rollback with direct edits or evolution patches in the same call",
       });
     }
+    changeTypeNotUsed(
+      "not used with rollback: a rollback is a new version whose label rises a minor step when it returns to the same major version and a major step otherwise",
+    );
   } else if (action === "archive") {
     if (typeof args.archived !== "boolean") {
       problems.push({
@@ -3405,6 +3454,7 @@ async function handleSaveMyPlaybook(
           "required (at least 3 characters) when archiving or restoring: say why, and for a merge which official playbook now covers it",
       });
     }
+    changeTypeNotUsed("not used with archive: archiving and restoring keep the version label");
     if (args.merged_into_playbook_id !== undefined) {
       const mergedId = typeof args.merged_into_playbook_id === "string" ? args.merged_into_playbook_id.trim() : "";
       if (args.archived !== true) {
@@ -3446,6 +3496,28 @@ async function handleSaveMyPlaybook(
         problem: "must be an object when provided",
       });
     }
+    if (evoAction === "CHECK") {
+      changeTypeNotUsed("not used with CHECK, which changes no content and keeps the version label");
+      // A check records a judgment about official playbooks; editing the text under it would leave the label behind.
+      const patchKeys =
+        args.patch && typeof args.patch === "object" && !Array.isArray(args.patch)
+          ? Object.keys(args.patch).filter((key) => (args.patch as Record<string, unknown>)[key] !== undefined)
+          : [];
+      const edits = [
+        ...patchKeys.filter((key) => !CHECK_PATCH_KEYS.has(key)).map((key) => `patch.${key}`),
+        ...["title", "custom_tags", "summary", "applies_to"].filter((key) => args[key] !== undefined),
+      ];
+      if (edits.length > 0) {
+        problems.push({
+          path: "evolution_action",
+          problem: `CHECK changes no content and takes only patch.mark_official_checked, patch.set_official_relations or patch.set_upstream; to change ${edits.join(", ")} use REINFORCE, REFINE, CONFLICT or SUPERSEDE with change_type`,
+        });
+      }
+    } else if (evoAction === "REINFORCE" || evoAction === "REFINE" || evoAction === "CONFLICT" || evoAction === "SUPERSEDE") {
+      requireChangeType(`required when an evolve changes content: ${CHANGE_TYPE_CHOICES}`);
+    } else {
+      checkChangeTypeValue();
+    }
   }
 
   if (problems.length) {
@@ -3463,6 +3535,7 @@ async function handleSaveMyPlaybook(
           expectedBaseVersion,
           evolutionAction: args.evolution_action as EvolveAction,
           changeReason: String(args.change_reason).trim(),
+          changeType: args.evolution_action === "CHECK" ? null : changeType,
           patch: (args.patch as PlaybookEvolutionPatch | undefined) ?? {},
           ...(typeof args.title === "string" ? { title: args.title.trim() } : {}),
           ...(Array.isArray(args.custom_tags)
@@ -3515,6 +3588,7 @@ async function handleSaveMyPlaybook(
       expectedBaseVersion,
       evolutionAction: args.evolution_action as EvolveAction,
       changeReason: String(args.change_reason).trim(),
+      changeType: args.evolution_action === "CHECK" ? null : changeType,
       patch: (args.patch as PlaybookEvolutionPatch | undefined) ?? {},
       ...(typeof args.title === "string" ? { title: args.title.trim() } : {}),
       ...(Array.isArray(args.custom_tags)
