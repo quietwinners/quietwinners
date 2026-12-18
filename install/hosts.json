@@ -11,7 +11,7 @@
     },
     "gets": "What you get",
     "parts": {
-      "tools": "The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, site tracking and teardown plans.",
+      "tools": "The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory and teardown plans, with site tracking coming soon.",
       "skills": "The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.",
       "commands": "Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.",
       "subagents": "The research and writing subagents the teardown skill hands work to."
@@ -24,12 +24,13 @@
     },
     "requirements": "Before you start",
     "install": "Install",
+    "install_more": "Other ways to install",
     "sign_in": "Sign in",
     "update": "Update",
     "remove": "Remove",
     "try": "Check that it works",
     "try_text": "Ask your agent: \"Which sites are growing fastest on Quiet Winners this month?\" It should call the leaderboard tool and list sites.",
-    "scheduled_tasks": "Scheduled tracking checks",
+    "scheduled_tasks": "Scheduled tracking checks (coming soon)",
     "self_hosted": "Self-hosted server",
     "self_hosted_intro": "The self-hosted server runs on your own machine with no Quiet Winners account; paid data comes from the API keys you add (see the README of {{repo_url}}). Build it once from a checkout of the repository with `npm ci` and then `npm run build:packages`, and connect your agent to it instead of the hosted server. Install the skills on their own rather than through a plugin, because a plugin also adds the hosted server.",
     "self_hosted_fallback": "Steps for this agent are not written yet. If it can start a local MCP server over stdio, use the command `node` with the arguments `/path/to/quietwinners/packages/local/dist/cli.js mcp`, and name the server {{server_name}}.",
@@ -62,6 +63,7 @@
         },
         {
           "text": "Or from your shell (Claude Code 2.1.292 or later):",
+          "more": true,
           "lang": "bash",
           "code": [
             "claude plugin install {{plugin}} --marketplace {{repo}}"
@@ -69,6 +71,7 @@
         },
         {
           "text": "On older versions, add the marketplace first, then install the plugin:",
+          "more": true,
           "lang": "text",
           "code": [
             "/plugin marketplace add {{repo}}",
@@ -77,6 +80,7 @@
         },
         {
           "text": "To load from a local checkout without the GitHub marketplace (for local development or testing), pass the folder for one session:",
+          "more": true,
           "lang": "bash",
           "code": [
             "claude --plugin-dir /path/to/{{plugin}}"
@@ -84,6 +88,7 @@
         },
         {
           "text": "Or register a local checkout as a marketplace and install from it:",
+          "more": true,
           "lang": "text",
           "code": [
             "/plugin marketplace add /path/to/{{plugin}}",
@@ -92,6 +97,7 @@
         },
         {
           "text": "To use only the tools, without the skills, add the MCP server on its own:",
+          "more": true,
           "lang": "bash",
           "code": [
             "claude mcp add --transport http --scope user {{server_name}} {{server_url}}"
@@ -135,12 +141,12 @@
       ],
       "scheduled_tasks": [
         {
-          "text": "Create a read-only personal access token in Quiet Winners API Access settings so unattended runs cannot write project memory or spend credits. Point your scheduled job at a prompt that calls only `get_watch_updates`:",
+          "text": "Create a read-only personal access token on the Quiet Winners Connect AI page so unattended runs cannot write project memory or spend credits. Point your scheduled job at a prompt that calls only `get_watch_updates`:",
           "lang": "text",
           "code": [
             "Call Quiet Winners `get_watch_updates` using the saved cursor (omit cursor on the first run) and summarize any material rival changes for this repo.",
             "Do not call write tools or credit-spending tools. Save the new `next_cursor` locally.",
-            "If the server returns HTTP 401, stop and tell me that my read-only personal access token may have reached its 1-year expiry and needs to be regenerated in API Access settings."
+            "If the server returns HTTP 401, stop and tell me that my read-only personal access token may have reached its 1-year expiry and needs to be regenerated on the Connect AI page."
           ]
         }
       ],
@@ -190,6 +196,7 @@
         },
         {
           "text": "Or, in a Codex session, run /plugins and install it from the plugin browser.",
+          "more": true,
           "lang": "text",
           "code": [
             "/plugins"
@@ -197,6 +204,7 @@
         },
         {
           "text": "The IDE extension does not support plugins. It shares its settings with the CLI and the ChatGPT desktop app, so add the MCP server on its own there:",
+          "more": true,
           "lang": "bash",
           "code": [
             "codex mcp add {{server_name}} --url {{server_url}}"
@@ -240,12 +248,12 @@
       ],
       "scheduled_tasks": [
         {
-          "text": "For recurring Codex automations, authenticate with a read-only personal access token from Quiet Winners API Access settings and restrict the task prompt to `get_watch_updates`:",
+          "text": "For recurring Codex automations, authenticate with a read-only personal access token from the Quiet Winners Connect AI page and restrict the task prompt to `get_watch_updates`:",
           "lang": "text",
           "code": [
             "Run `get_watch_updates` with the last stored cursor and report new tracked-site changes concisely.",
             "Keep this run read-only; do not edit project memory or spend credits.",
-            "On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated in API Access settings."
+            "On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated on the Connect AI page."
           ]
         }
       ],
@@ -298,10 +306,12 @@
           ]
         },
         {
-          "text": "Or import this repository as a marketplace: run Open Customize from the command palette, go to Plugins, choose Browse Marketplace, then Add Marketplace and Import from GitHub. Paste {{repo_url}}, keep the scope on User, and add the Quiet Winners plugin for yourself."
+          "text": "Or import this repository as a marketplace: run Open Customize from the command palette, go to Plugins, choose Browse Marketplace, then Add Marketplace and Import from GitHub. Paste {{repo_url}}, keep the scope on User, and add the Quiet Winners plugin for yourself.",
+          "more": true
         },
         {
           "text": "To use only the tools, open this link to add the MCP server:",
+          "more": true,
           "lang": "text",
           "code": [
             "https://cursor.com/link/mcp/install?name={{server_name}}&config={{server_config_base64}}"
@@ -333,7 +343,7 @@
       ],
       "scheduled_tasks": [
         {
-          "text": "For scheduled background runs, use a read-only personal access token from Quiet Winners API Access settings and call only `get_watch_updates` by default:",
+          "text": "For scheduled background runs, use a read-only personal access token from the Quiet Winners Connect AI page and call only `get_watch_updates` by default:",
           "lang": "text",
           "code": [
             "Call `get_watch_updates` with the last cursor, summarize material changes, and store `next_cursor`.",
@@ -395,7 +405,8 @@
           "text": "Open Customize, then Plugins. Choose Add, then Add marketplace, enter {{repo}}, and add the {{plugin}} plugin from it."
         },
         {
-          "text": "For the tools only: open Customize, then Connectors. Choose Add, then Add custom connector, paste {{server_url}} and choose OAuth as the sign-in method. On the Free plan you can add one custom connector."
+          "text": "For the tools only: open Customize, then Connectors. Choose Add, then Add custom connector, paste {{server_url}} and choose OAuth as the sign-in method. On the Free plan you can add one custom connector.",
+          "more": true
         }
       ],
       "sign_in": [
@@ -452,7 +463,8 @@
           ]
         },
         {
-          "text": "Or add it to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:",
+          "text": "Instead of the CLI, add the server to ~/.gemini/config/mcp_config.json (all workspaces) or .agents/mcp_config.json in a workspace:",
+          "more": true,
           "lang": "json",
           "code": [
             "{",
@@ -506,12 +518,12 @@
       ],
       "scheduled_tasks": [
         {
-          "text": "When setting up a recurring Antigravity automation, use a read-only personal access token from Quiet Winners API Access settings and default only to `get_watch_updates`:",
+          "text": "When setting up a recurring Antigravity automation, use a read-only personal access token from the Quiet Winners Connect AI page and default only to `get_watch_updates`:",
           "lang": "text",
           "code": [
             "Call Quiet Winners `get_watch_updates` using the stored cursor, report material tracked-site updates, and save `next_cursor`.",
             "Do not call memory-writing or credit-spending tools.",
-            "If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated in API Access settings."
+            "If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated on the Connect AI page."
           ]
         }
       ],
@@ -927,12 +939,12 @@
       ],
       "scheduled_tasks": [
         {
-          "text": "For headless or cron-driven agents, configure a read-only personal access token from Quiet Winners API Access settings and limit scheduled prompts to `get_watch_updates`:",
+          "text": "For headless or cron-driven agents, configure a read-only personal access token from the Quiet Winners Connect AI page and limit scheduled prompts to `get_watch_updates`:",
           "lang": "text",
           "code": [
             "Poll Quiet Winners `get_watch_updates` with the previous cursor, summarize material updates, and save `next_cursor`.",
             "Keep scheduled runs strictly read-only; do not call write tools or credit-spending tools.",
-            "On HTTP 401, report that the read-only personal access token may have expired (up to 1 year lifetime) and needs to be regenerated in API Access settings."
+            "On HTTP 401, report that the read-only personal access token may have expired (up to 1 year lifetime) and needs to be regenerated on the Connect AI page."
           ]
         }
       ],

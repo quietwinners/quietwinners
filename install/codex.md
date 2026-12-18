@@ -6,7 +6,7 @@ Install the Quiet Winners plugin from this repository. Codex reads the same mark
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, site tracking and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory and teardown plans, with site tracking coming soon.
 - The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
 
 ## Install
@@ -17,6 +17,8 @@ In your shell, add the marketplace and install the plugin, then start a new sess
 codex plugin marketplace add quietwinners/quietwinners
 codex plugin add quietwinners@quietwinners
 ```
+
+### Other ways to install
 
 Or, in a Codex session, run /plugins and install it from the plugin browser.
 
@@ -65,14 +67,14 @@ codex mcp remove quietwinners
 
 Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" It should call the leaderboard tool and list sites.
 
-## Scheduled tracking checks
+## Scheduled tracking checks (coming soon)
 
-For recurring Codex automations, authenticate with a read-only personal access token from Quiet Winners API Access settings and restrict the task prompt to `get_watch_updates`:
+For recurring Codex automations, authenticate with a read-only personal access token from the Quiet Winners Connect AI page and restrict the task prompt to `get_watch_updates`:
 
 ```text
 Run `get_watch_updates` with the last stored cursor and report new tracked-site changes concisely.
 Keep this run read-only; do not edit project memory or spend credits.
-On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated in API Access settings.
+On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated on the Connect AI page.
 ```
 
 ## Self-hosted server

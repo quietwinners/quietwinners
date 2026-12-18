@@ -6,7 +6,7 @@ Quote a deep operator reverse lookup before spending
 
 ## Description
 
-Estimate the credit cost and preview reusable identifiers for a deep operator reverse lookup on Quiet Winners before spending any credits. Cloud-only, read-only, spends no credits, and requires a Pro or Max membership (`MEMBERSHIP_REQUIRED`).
+Coming soon: until operator lookups open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. Estimate the credit cost and preview reusable identifiers for a deep operator reverse lookup on Quiet Winners before spending any credits. Cloud-only, read-only, spends no credits, and requires a Pro or Max membership (`MEMBERSHIP_REQUIRED`).
 
 Provide at least one of `host` or `operator_slug`; when both are provided, `operator_slug` takes precedence or resolves consistently with `host`. The server collects reusable identifiers for the target (fetching the live site when needed) and checks whether a deep lookup can run now, returning `signal_count`, masked `signals_preview`, `estimated_credits`, `balance_credits`, `sufficient_credits`, and a short-lived `quote_token` with `expires_at`.
 

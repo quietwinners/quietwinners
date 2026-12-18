@@ -345,7 +345,7 @@ For research subagents (or main agent working directly or recording host-run jud
 
 **Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence before citing (or inline via `ref`). Per call: up to 40 evidence items and 25 findings (split bigger batches); every finding needs a `statement` (300 characters max); sub-item answers run to 500 characters. Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
-Evidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress`, `suggested_queries` for `query_data_source`, and `charged_credits` for this call.
+Evidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in the saved report), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress`, `suggested_queries` for `query_data_source`, and `charged_credits` for this call.
 
 Examples:
 ```json
@@ -359,7 +359,7 @@ For research subagents (or main agent working directly or recording host-run jud
 
 **Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence before citing (or inline via `ref`). Per call: up to 40 evidence items and 25 findings (split bigger batches); every finding needs a `statement` (300 characters max); sub-item answers run to 500 characters. Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, automatic data, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 
-Evidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
+Evidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in the saved report), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
 
 Examples:
 ```json
@@ -489,7 +489,7 @@ Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 **Validate or save a teardown report**
 
-For the main agent or writing subagent (not research subagents): validate or save a draft to private Quiet Winners My Teardowns. Applies to plans created with a `mode` (`quick`, `find-a-direction`, or `full`); `focus`-only plans without a `mode` cannot be saved as a teardown report (`INVALID_ARGUMENTS`) and should close via `confirm_teardown_plan` with `action` `complete` (or replan with a `mode` to save a full report reusing existing findings). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan; record findings and judgments first. Unaccepted plans cannot save (`PLAN_CLOSED`); other `mode` plan states (including completed) can.
+For the main agent or writing subagent (not research subagents): validate or save a draft to the user's private My reports on Quiet Winners. Applies to plans created with a `mode` (`quick`, `find-a-direction`, or `full`); `focus`-only plans without a `mode` cannot be saved as a teardown report (`INVALID_ARGUMENTS`) and should close via `confirm_teardown_plan` with `action` `complete` (or replan with a `mode` to save a full report reusing existing findings). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan; record findings and judgments first. Unaccepted plans cannot save (`PLAN_CLOSED`); other `mode` plan states (including completed) can.
 
 Four passes: (1) `dry_run` true with `figures` only to check refs and read `shows`; (2) `one_pager`-only `dry_run` to check its length; (3) full `dry_run` true to fix `errors` and review `warnings`; (4) `dry_run` false to save and get `url` and `spent_credits`. Note unfillable gaps (failed auto-data, unrunnable judgments, admission gaps) in reader terms where needed and save; they stay in `coverage.missing` and `warnings`. Use `record_findings` for research.
 
@@ -1127,7 +1127,7 @@ Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PROJECT_NOT_FOUND`, `PROJECT
 
 **Read recent watchlist changes and radar updates**
 
-Read recent changes for sites and operators you watch on Quiet Winners, along with project radar alerts and private watch diffs. Read-only and spends no credits; delivery cursors stay completely stateless on the client, so polling here never marks items read on the web or suppresses weekly digests.
+Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. Read recent changes for sites and operators you watch on Quiet Winners, along with project radar alerts and private watch diffs. Read-only and spends no credits; delivery cursors stay completely stateless on the client, so polling here never marks items read on the web or suppresses weekly digests.
 
 Pass `project_id` to filter updates for one project, pass `host` to filter updates whose affected `host` matches that hostname (not `seed_host`), or omit both for an all-projects summary feed. Each returned item includes `diff_source` (`site_diffs`, `user_watch_diffs`, or `project_radar_items`), `diff_type` (such as `pricing_changed`, `pricing_variants_detected`, `pricing_promo_detected`, `traffic_surge`, `traffic_drop`, `new_entrant`, `rank_jump`, `crash_watch_entered`, `site_down`, `sitemap_surge`, `blindspot`, `playbook_alert`, `operator_new_site_discovered`, `operator_site_traffic_event`, or `operator_site_status_changed`, forward-extensible for future event kinds), `host`, `project_ids`, `account_level`, `data_month`, `summary`, and `created_at`.
 
@@ -1159,7 +1159,7 @@ Errors: `INVALID_ARGUMENTS`, `WATCHES_NOT_AVAILABLE`, `PROJECT_NOT_FOUND`, `WATC
 
 **Inspect watched sites, operators, limits, and cost previews**
 
-List your watched sites and operators, monitoring items, active mute rules, slot limits, and monthly credit usage on Quiet Winners. Read-only and spends no credits.
+Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. List your watched sites and operators, monitoring items, active mute rules, slot limits, and monthly credit usage on Quiet Winners. Read-only and spends no credits.
 
 Use this tool before changing watches so you can see which sites and operators are already tracked across projects (shared account-level items never double-charge), how many site slots (`limits`) and operator slots (`operator_slots`, tracked in a separate slot pool; Free accounts have no operator slots) are active or in swap cooldown, and what schedules are running. Operator watches use `target_type` `operator` and return `seed:<host>` in `target_key`, `watch_items[].site`, and `preview_cost.site` so operator merges never break active watches (inputs accept either a plain seed hostname or `seed:<host>`). Pass `project_id` to focus on watches linked to one project, or omit it to inspect the full account watchlist.
 
@@ -1207,7 +1207,7 @@ Errors: `INVALID_ARGUMENTS`, `WATCHES_NOT_AVAILABLE`, `PROJECT_NOT_FOUND`, `WATC
 
 **Add, edit, link, or stop watched sites, operators, and items**
 
-For the main agent: add, update, link, unlink, pause, or stop watched sites, operators, and monitoring items on Quiet Winners. Spends credits over time when paid items are active, so preview costs with `get_watchlist` (`preview_cost`) and get user agreement before passing `confirm_token`.
+Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. For the main agent: add, update, link, unlink, pause, or stop watched sites, operators, and monitoring items on Quiet Winners. Spends credits over time when paid items are active, so preview costs with `get_watchlist` (`preview_cost`) and get user agreement before passing `confirm_token`.
 
 Set `target_type` to `site` (default) or `operator`. For `operator`, pass a seed site hostname or existing `seed:<host>` key in `site` (returned as `seed:<host>` in `site` so operator merges never break active watches) and use `operator_free_monitor` (`event_driven`) or `operator_reverse_lookup`. Operator watches use a separate slot pool (`OPERATOR_SLOT_LIMIT_REACHED`); Free accounts have no operator slots.
 
@@ -1262,7 +1262,7 @@ Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `MEMBERSHIP_REQUIRED`, `WATCH
 
 **Archive watch updates, manage mutes, or record feedback**
 
-For the main agent: record non-destructive watch triage actions on Quiet Winners without spending credits. Supports four actions: `archive` (hide a change across all projects at the account level, or dismiss a radar item for one project), `mute` (add an explicit `account` or `project` mute rule), `unmute` (remove a mute rule by `rule_id`), and `feedback` (flag a factual error or rate relevance).
+Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. For the main agent: record non-destructive watch triage actions on Quiet Winners without spending credits. Supports four actions: `archive` (hide a change across all projects at the account level, or dismiss a radar item for one project), `mute` (add an explicit `account` or `project` mute rule), `unmute` (remove a mute rule by `rule_id`), and `feedback` (flag a factual error or rate relevance).
 
 When creating a mute rule (`action` `mute`), always specify `scope` explicitly as `account` (omit `project_id`) or `project` (provide `project_id`) together with `scope_json`. Account-level mutes veto matching updates across all views; project-level mutes only silence updates for that project.
 
@@ -1369,7 +1369,7 @@ Per-item error codes: `INVALID_ARGUMENTS`, `SITE_RESTRICTED`, `SOURCE_UNAVAILABL
 
 **Inspect an operator profile, linked sites, and signals**
 
-Read an operator profile in Quiet Winners, including its linked websites, confidence tiers, masked technical signals, and any private reverse-lookup overlay saved for your account. Cloud-only, read-only, and spends no credits.
+Coming soon: until operator lookups open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. Read an operator profile in Quiet Winners, including its linked websites, confidence tiers, masked technical signals, and any private reverse-lookup overlay saved for your account. Cloud-only, read-only, and spends no credits.
 
 Provide at least one of `operator_slug` or `host`; when both are provided, `operator_slug` takes precedence. Without a paid membership, only confirmed links and identities are shown. Each returned `operator` summarizes `identity_tier` (`confirmed`, `likely`, `possible`, or `anonymous`), `entity_kind` (`person`, `company`, or `unknown`), `merged_into_slug` when merged into a canonical profile, site counts (`visible_site_count`, `confirmed_site_count`, `hidden_site_count`, `recent_30d_new_sites`), and `combined_monthly_visits`.
 
@@ -1397,7 +1397,7 @@ Errors: `INVALID_ARGUMENTS`, `OPERATOR_NOT_FOUND`, `MEMBERSHIP_REQUIRED`, `SITE_
 
 **Quote a deep operator reverse lookup before spending**
 
-Estimate the credit cost and preview reusable identifiers for a deep operator reverse lookup on Quiet Winners before spending any credits. Cloud-only, read-only, spends no credits, and requires a Pro or Max membership (`MEMBERSHIP_REQUIRED`).
+Coming soon: until operator lookups open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. Estimate the credit cost and preview reusable identifiers for a deep operator reverse lookup on Quiet Winners before spending any credits. Cloud-only, read-only, spends no credits, and requires a Pro or Max membership (`MEMBERSHIP_REQUIRED`).
 
 Provide at least one of `host` or `operator_slug`; when both are provided, `operator_slug` takes precedence or resolves consistently with `host`. The server collects reusable identifiers for the target (fetching the live site when needed) and checks whether a deep lookup can run now, returning `signal_count`, masked `signals_preview`, `estimated_credits`, `balance_credits`, `sufficient_credits`, and a short-lived `quote_token` with `expires_at`.
 
@@ -1425,7 +1425,7 @@ Errors: `INVALID_ARGUMENTS`, `OPERATOR_NOT_FOUND`, `MEMBERSHIP_REQUIRED`, `SITE_
 
 **Run a confirmed deep operator reverse lookup**
 
-For the main agent: execute a quoted deep reverse lookup on Quiet Winners for other live sites that share the operator's identifiers using a `quote_token` from `quote_operator_xray`. Cloud-only, requires a Pro or Max membership (`MEMBERSHIP_REQUIRED`), and spends credits, so always obtain a quote first, share `estimated_credits` and `balance_credits` with the user, and call this tool only after explicit user confirmation with `confirm` set to true.
+Coming soon: until operator lookups open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. For the main agent: execute a quoted deep reverse lookup on Quiet Winners for other live sites that share the operator's identifiers using a `quote_token` from `quote_operator_xray`. Cloud-only, requires a Pro or Max membership (`MEMBERSHIP_REQUIRED`), and spends credits, so always obtain a quote first, share `estimated_credits` and `balance_credits` with the user, and call this tool only after explicit user confirmation with `confirm` set to true.
 
 This is a slow tool. It returns `status` `done` with `run_id`, `charged_credits`, `refunded_credits` (credits for any part of the lookup that could not run are returned automatically), `coverage` (`full` or `partial`; `partial` accompanies `PARTIAL_FAILURE`), and verified `candidate_sites` (`tier` `confirmed`, `likely`, or `possible`, `matched_signals`, `verified_reachable`, and `rationale`), or `status` `pending` with `task_id` and `retry_after_seconds`. When `pending`, wait at least `retry_after_seconds` and call `get_task_result` with `task_id` instead of calling again. Replaying the same `quote_token` returns the completed result with `CACHED_RESULT` (or the in-progress `pending` task status) without charging credits again.
 
@@ -1498,14 +1498,14 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `PROJECT_FROZEN` | no | `project_id` | This project is frozen in read-only mode because your account exceeds the active project limit for its current tier; switch active projects or upgrade before writing. |
 | `PROJECT_VERSION_CONFLICT` | no | `project_id`, `expected_version`, `current_version`, `updated_at`, `updated_via` | This project changed since `base_version` (now at `current_version` via `updated_via`); call `get_my_projects`, reconcile differences with the user, and retry. |
 | `PROJECT_LIMIT_REACHED` | no | `max_projects`, `active_projects` | You reached the active project limit (`max_projects`) for your current tier; archive an existing project or upgrade your membership to create another. |
-| `INSUFFICIENT_SCOPE` | no | `required_scope` | This access token lacks the required scope (`required_scope`) for write or credit-spending tools. Use an OAuth session or create a read-and-write personal access token in API Access settings. |
+| `INSUFFICIENT_SCOPE` | no | `required_scope` | This access token lacks the required scope (`required_scope`) for write or credit-spending tools. Use an OAuth session or create a read-and-write personal access token on the Quiet Winners Connect AI page. |
 | `WATCHES_NOT_AVAILABLE` | no |  | Watchlist monitoring is not enabled on this server right now. Check back later or run an on-demand teardown with `plan_teardown`. |
 | `WATCH_LIMIT_REACHED` | no | `max_sites`, `active_sites`, `cooldown_sites`, `next_slot_available_at`, `plans_url` | Your account reached its watched site limit (`active_sites` active plus `cooldown_sites` in cooldown out of `max_sites`). Stop an existing watch, wait until `next_slot_available_at`, or upgrade your plan at `plans_url`. |
 | `WATCH_SWAP_COOLDOWN` | no | `cooldown_days`, `next_slot_available_at` | All watched site slots are occupied by active watches or recently stopped sites still inside the `cooldown_days`-day swap cooldown. Add a new site after `next_slot_available_at` or resume a recently stopped site. |
 | `WATCH_LAST_UNLINK_ACTION_REQUIRED` | no | `watch_id`, `site` | Unlinking the last project on a non-pinned watch needs an explicit choice. Ask the user to pick `on_last_unlink` `stop` or `keep_account_level`, then retry `update_watchlist`. |
 | `WATCH_QUESTION_FREQUENCY_NOT_ALLOWED` | no | `question`, `watch_detect`, `max_frequency` | This question cannot run on the requested watch schedule. Inspect `watch_detect` and `max_frequency` in the error data; `host_ai_only` questions are followed up by your own AI rather than recurring cloud schedules. |
 | `WATCH_LOCAL_PROJECT_NOT_ALLOWED` | no | `project_id` | Local project `project_id` cannot be linked to hosted cloud watches or feedback. Select or create a hosted project via `get_my_projects`, or manage an account-level watch without a local project id. |
-| `PAT_DAILY_LIMIT_REACHED` | no | `daily_limit_credits`, `spent_today_credits`, `resets_at` | This personal access token reached its daily credit cap (`spent_today_credits` of `daily_limit_credits` credits used). Wait until `resets_at` (00:00 UTC) or adjust the daily cap in API Access settings. |
+| `PAT_DAILY_LIMIT_REACHED` | no | `daily_limit_credits`, `spent_today_credits`, `resets_at` | This personal access token reached its daily credit cap (`spent_today_credits` of `daily_limit_credits` credits used). Wait until `resets_at` (00:00 UTC) or adjust the daily cap on the Quiet Winners Connect AI page. |
 | `PAT_CANNOT_CREATE_PAID_WATCH` | no |  | Personal access tokens with a daily credit cap cannot create recurring paid watches. Confirm recurring paid monitoring on the web Watchlist page or with an uncapped authorization. |
 | `PRIVATE_PLAYBOOK_NOT_FOUND` | no | `private_playbook_id` | No private playbook with this `private_playbook_id` was found; call `get_my_playbooks` to list available private playbooks or omit `private_playbook_id` to create a new one. |
 | `PRIVATE_PLAYBOOK_VERSION_CONFLICT` | no | `private_playbook_id`, `expected_version`, `current_version`, `updated_at` | This private playbook changed since `base_version` (now at `current_version`, updated at `updated_at`); call `get_my_playbooks`, reconcile the differences with the user, and retry. |
@@ -1533,7 +1533,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `BACKGROUND_QUESTIONS_ADDED` | Additional background context questions were included for this preset; you may record them, though they are not required to complete the plan. |
 | `CACHED_RESULT` | This repeated call returned the saved result from an earlier call without charging credits again. |
 | `PARTIAL_FAILURE` | Part of this request failed or was unavailable without charging credits, and the remaining results were returned normally. |
-| `QUOTE_UNVERIFIED` | One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in My Teardowns. |
+| `QUOTE_UNVERIFIED` | One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in the saved report. |
 | `SOFT_LIMIT_EXCEEDED` | One or more chapter lengths exceed the soft guideline; you can still save, or tighten them before saving. |
 | `NUMBER_MISMATCH` | A number in the draft prose may not match its cited evidence; double-check the flagged passage before saving. |
 | `PARTIAL_ITEMS_STOPPED` | Only the unlinked monitoring items were stopped; the watched site slot remains active with its other linked items or account-level pin and did not enter swap cooldown. |
@@ -1565,8 +1565,8 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `CHECK_SITE_RESEARCH` | `get_site_research` | Call `get_site_research` to check remaining coverage gaps and plan status before moving to the next step. |  |
 | `WRITE_FIGURES_FIRST` | `save_teardown_report` | Write the report: for `find-a-direction` and `full`, first check all figures with `save_teardown_report` (`dry_run` true, `figures` only), then the prose; `quick` has no figures, so check `one_pager` with `dry_run` true. |  |
 | `FIX_AND_RECHECK` | `save_teardown_report` | Fix the issues reported in `errors` (and review `warnings`), then call `save_teardown_report` with `dry_run` true again. |  |
-| `SAVE_AFTER_CHECK` | `save_teardown_report` | Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the checked draft to My Teardowns. |  |
-| `SHARE_LINK` |  | Share the returned My Teardowns `url` with the user in your reply. | Share the returned `url` with the user. It opens while the local viewer runs on this machine: it already does when this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder. |
+| `SAVE_AFTER_CHECK` | `save_teardown_report` | Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the checked draft to My reports. |  |
+| `SHARE_LINK` |  | Share the returned `url` with the user in your reply; the report is saved in their My reports. | Share the returned `url` with the user. It opens while the local viewer runs on this machine: it already does when this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder. |
 | `OPEN_CONFIRM_PAGE` |  | Give `confirm_url` to the user so they can review options and confirm the hosted teardown on the web page. |  |
 | `REPLAN` | `plan_teardown` | Call `plan_teardown` to open a new teardown plan for the remaining work (fresh findings in the site's research are reused at no extra charge). | Call `plan_teardown` to open a new teardown plan for the remaining work; fresh findings in the site's research are reused. |
 | `ADD_CREDITS` |  | Tell the user their balance is too low for this step, and share the links in `args`: `top_up_url` to buy credits and `plans_url` to compare memberships, which come with monthly credits. |  |

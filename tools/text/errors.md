@@ -170,7 +170,7 @@ You reached the active project limit (`max_projects`) for your current tier; arc
 
 ## INSUFFICIENT_SCOPE
 
-This access token lacks the required scope (`required_scope`) for write or credit-spending tools. Use an OAuth session or create a read-and-write personal access token in API Access settings.
+This access token lacks the required scope (`required_scope`) for write or credit-spending tools. Use an OAuth session or create a read-and-write personal access token on the Quiet Winners Connect AI page.
 
 ## WATCHES_NOT_AVAILABLE
 
@@ -198,7 +198,7 @@ Local project `project_id` cannot be linked to hosted cloud watches or feedback.
 
 ## PAT_DAILY_LIMIT_REACHED
 
-This personal access token reached its daily credit cap (`spent_today_credits` of `daily_limit_credits` credits used). Wait until `resets_at` (00:00 UTC) or adjust the daily cap in API Access settings.
+This personal access token reached its daily credit cap (`spent_today_credits` of `daily_limit_credits` credits used). Wait until `resets_at` (00:00 UTC) or adjust the daily cap on the Quiet Winners Connect AI page.
 
 ## PAT_CANNOT_CREATE_PAID_WATCH
 

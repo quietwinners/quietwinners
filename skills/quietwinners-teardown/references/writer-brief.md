@@ -6,7 +6,7 @@ For the main agent: fill every `{placeholder}` once all research and judgments a
 - Generate a fresh `{idempotency_key}` (8-64 chars) per draft.
 - Set `{views}` by `mode` (only `mode` plans save reports; `focus`-only plans close via `confirm_teardown_plan` `complete` instead): `one-pager` for `quick`; `one-pager`, `chapter-demand`, `chapter-growth`, `chapter-entry`, `chapter-playbook`, `chapter-build` (plus chapters expanded by `focus`) for `find-a-direction`; and `one-pager`, all six `chapter-*` views, and `scorecard` for `full`.
 - If the writer stops in Step 1 for fillable missing research or host-judgment questions in `coverage.missing`, resolve them and re-dispatch with the same `{idempotency_key}` (`dry_run` does not consume it; only `dry_run: false` does). Unfillable gaps are noted briefly in reader terms only where they change a conclusion and saved normally.
-- Final save (`dry_run: false`) marks the plan completed and cannot be edited in place; a completed plan can still save a separate copy in **My Teardowns** with a fresh `{idempotency_key}`, while recording new findings requires a new plan.
+- Final save (`dry_run: false`) marks the plan completed and cannot be edited in place; a completed plan can still save a separate copy in **My reports** with a fresh `{idempotency_key}`, while recording new findings requires a new plan.
 
 ## Your assignment
 
@@ -17,7 +17,7 @@ For the main agent: fill every `{placeholder}` once all research and judgments a
 - Views to cover: {views}
 - Save key: `{idempotency_key}`
 
-Draft a reader-ready teardown report for `{site}` in `{language}` covering `{views}` strictly from site research, validate and save it with `save_teardown_report`, and return the **My Teardowns** link.
+Draft a reader-ready teardown report for `{site}` in `{language}` covering `{views}` strictly from site research, validate and save it with `save_teardown_report`, and return the **My reports** link.
 
 ## Read first
 
@@ -76,4 +76,4 @@ Present browser hands-on findings in words via a `probe_log` figure; never attac
 
 ## What to report back
 
-If stopped in Step 1 for fillable missing questions in `coverage.missing`, return only those question IDs so the main agent can resolve them and re-dispatch with the same `{idempotency_key}`. Otherwise, return a short summary only: the **My Teardowns** `url`, actual `spent_credits`, chapters written, warnings left intentionally (and why), and any unfillable or recorded `not_found` gaps that limited coverage.
+If stopped in Step 1 for fillable missing questions in `coverage.missing`, return only those question IDs so the main agent can resolve them and re-dispatch with the same `{idempotency_key}`. Otherwise, return a short summary only: the **My reports** `url`, actual `spent_credits`, chapters written, warnings left intentionally (and why), and any unfillable or recorded `not_found` gaps that limited coverage.

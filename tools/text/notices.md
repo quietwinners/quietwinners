@@ -42,7 +42,7 @@ Part of this request failed or was unavailable without charging credits, and the
 
 ## QUOTE_UNVERIFIED
 
-One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in My Teardowns.
+One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in the saved report.
 
 ## SOFT_LIMIT_EXCEEDED
 

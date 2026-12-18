@@ -81,7 +81,14 @@ function guide(host) {
     const items = host[section] ?? [];
     if (!items.length) continue;
     lines.push(`## ${labels[section]}`, '');
-    items.forEach((item, i) => lines.push(step(item, `${where} ${section}[${i}]`), ''));
+    // Install steps marked "more" (older versions, local checkouts, tools only) follow the main way under their own heading.
+    const main = items.map((item, i) => [item, i]).filter(([item]) => !item.more);
+    const more = items.map((item, i) => [item, i]).filter(([item]) => item.more);
+    main.forEach(([item, i]) => lines.push(step(item, `${where} ${section}[${i}]`), ''));
+    if (more.length) {
+      lines.push(`### ${labels.install_more}`, '');
+      more.forEach(([item, i]) => lines.push(step(item, `${where} ${section}[${i}]`), ''));
+    }
   }
   lines.push(`## ${labels.try}`, '', fill(host.try ?? labels.try_text, where), '');
   if (host.scheduled_tasks?.length) {
@@ -123,7 +130,7 @@ function overview(hosts) {
 
 // ---------------------------------------------------------------- checks on the data
 
-for (const key of ['generated', 'gets', 'requirements', 'install', 'sign_in', 'update', 'remove', 'try', 'try_text', 'scheduled_tasks', 'self_hosted', 'self_hosted_intro', 'self_hosted_fallback', 'self_hosted_try', 'notes', 'docs', 'index_title', 'index_intro', 'host']) {
+for (const key of ['generated', 'gets', 'requirements', 'install', 'install_more', 'sign_in', 'update', 'remove', 'try', 'try_text', 'scheduled_tasks', 'self_hosted', 'self_hosted_intro', 'self_hosted_fallback', 'self_hosted_try', 'notes', 'docs', 'index_title', 'index_intro', 'host']) {
   if (typeof labels[key] !== 'string' || !labels[key]) fail(`install/hosts.json: labels.${key} is missing`);
 }
 for (const key of ['parts', 'short', 'tiers']) if (typeof labels[key] !== 'object') fail(`install/hosts.json: labels.${key} is missing`);
@@ -140,6 +147,14 @@ for (const h of hosts) {
   if (!Array.isArray(h.gets) || !h.gets.length) fail(`${where}: "gets" must list what the user gets`);
   for (const part of h.gets ?? []) if (!PARTS.includes(part)) fail(`${where}: unknown part "${part}" in gets`);
   if (!h.install?.length) fail(`${where}: needs at least one install step`);
+  // "more" moves a step under "Other ways to install"; the main way must come first.
+  if (h.install?.[0]?.more) fail(`${where}: the first install step is the main way to install and cannot be marked "more"`);
+  for (const [i, item] of (h.install ?? []).entries()) {
+    if (item.more !== undefined && item.more !== true) fail(`${where} install[${i}]: "more" can only be true`);
+  }
+  for (const section of SECTIONS.filter((s) => s !== 'install')) {
+    for (const [i, item] of (h[section] ?? []).entries()) if (item.more !== undefined) fail(`${where} ${section}[${i}]: only install steps can be marked "more"`);
+  }
   if (!h.docs?.length) fail(`${where}: needs at least one link to the host's own documentation`);
   if (h.self_hosted !== undefined && typeof h.self_hosted !== 'string' && !Array.isArray(h.self_hosted)) {
     fail(`${where}: "self_hosted" must be a list of steps or one sentence`);

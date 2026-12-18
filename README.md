@@ -33,7 +33,7 @@ Run a structured teardown on any website using Quiet Winners data and methods in
 
 For targeted questions, pass `focus` shortcuts (such as `how-much-it-makes`) without `mode` to research only those angles, store findings in private site research for reuse, answer directly in chat, and close the plan cleanly without saving a full report — or combine `focus` with `find-a-direction` or `full` (never `quick`). See [docs/tools.md](docs/tools.md) for every tool and parameter.
 
-Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Verified evidence and findings stay in your private site research for that site (reused on future follow-up teardowns), and finished reports save to **My Teardowns** on [quietwinners.com](https://quietwinners.com), visible only to your account.
+Before spending credits, your agent shows the quote and your balance and waits for approval. Once confirmed, work stays within the plan's credit cap. Verified evidence and findings stay in your private site research for that site (reused on future follow-up teardowns), and finished reports save to **My reports** on [quietwinners.com](https://quietwinners.com), visible only to your account.
 
 ### Build and evolve growth playbooks
 
@@ -196,7 +196,7 @@ Run a teardown with your own AI (Claude Code, Claude on the web and desktop, Cur
 
 - "Run a quick Quiet Winners teardown of `example.com` and give me the one-page conclusion."
 - "Tear down `example.com` with Quiet Winners: how did it grow, what do users complain about, and where could I enter?"
-- "Run a full Quiet Winners teardown of `example.com` with all six chapters and save it to My Teardowns."
+- "Run a full Quiet Winners teardown of `example.com` with all six chapters and save it to My reports."
 
 Distill and manage growth playbooks (Claude Code, Claude on the web and desktop, Cursor (now Grok Build), Codex):
 
@@ -223,7 +223,7 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 
 ## Credits
 
-- Reading open leaderboard rows, checking balances, recording findings, inspecting site research, and saving to **My Teardowns** spend no credits. Looking up site traffic draws from a daily free allowance.
+- Reading open leaderboard rows, checking balances, recording findings, inspecting site research, and saving to **My reports** spend no credits. Looking up site traffic draws from a daily free allowance.
 - Paid data queries, server-side judgments (`revenue` and `engine`), official teardown reports, and hosted teardowns spend credits.
 - New accounts include signup credits to get started.
 
@@ -231,14 +231,14 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 
 - Client plugins: no session hooks running scripts inside your coding session, no telemetry, and no reading of files outside your project.
 - Server logs: call logs store only the tool name, duration, credits spent, and error code.
-- Account data: reports in **My Teardowns** and private site research are visible only to your account and are deleted if you delete your account.
+- Account data: reports in **My reports** and private site research are visible only to your account and are deleted if you delete your account.
 
 ## Open-core boundary and roadmap
 
 Quiet Winners follows an open-core model:
 
 - Open source (this repository): the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, research methods, the core teardown engine (`@quietwinners/core`), the React report renderer (`@quietwinners/renderer`), and the local self-hosted MCP server, SQLite site research store, free public collectors, web viewer, and HTML exporter (`quietwinners`).
-- Hosted service (closed source): hosted growth data, monthly leaderboard, official teardown reports, server-side revenue and growth-engine judgments, site monitoring and change alerts, operator lookups, hosted teardowns, and the [quietwinners.com](https://quietwinners.com) web app.
+- Hosted service (closed source): hosted growth data, monthly leaderboard, official teardown reports, server-side revenue and growth-engine judgments, site monitoring and change alerts (coming soon), operator lookups (coming soon), hosted teardowns, and the [quietwinners.com](https://quietwinners.com) web app.
 
 Roadmap:
 

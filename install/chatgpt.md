@@ -6,7 +6,7 @@ Add the Quiet Winners MCP server to ChatGPT on the web to use the tools: the lea
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory, site tracking and teardown plans.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory and teardown plans, with site tracking coming soon.
 
 ## Before you start
 
