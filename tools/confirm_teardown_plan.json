@@ -86,7 +86,8 @@
             "question": { "$ref": "#/$defs/question_id" },
             "status": { "type": "string", "enum": ["ok", "reused", "failed", "not_applicable"] },
             "charged_credits": { "$ref": "#/$defs/credits" },
-            "evidence_id": { "anyOf": [{ "$ref": "#/$defs/evidence_id" }, { "type": "null" }] }
+            "evidence_id": { "anyOf": [{ "$ref": "#/$defs/evidence_id" }, { "type": "null" }] },
+            "note": { "type": ["string", "null"] }
           },
           "required": ["question", "status", "charged_credits"]
         }

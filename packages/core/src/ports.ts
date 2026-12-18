@@ -299,6 +299,12 @@ export interface DataFetcherPort {
     items: ReadonlyArray<CanonicalParams>,
     planId: string,
   ): Promise<OnDemandQueryResult[]>;
+  /**
+   * The data questions among `questions` that a source or provider could answer now. Without it,
+   * every data question counts as answerable; next steps never send the host to a question that
+   * nothing could answer.
+   */
+  availableQuestions?(questions: readonly string[]): Promise<ReadonlySet<string>>;
 }
 
 export interface JudgmentFindingOut {
@@ -331,6 +337,11 @@ export type JudgmentRunResult =
 
 /** Port 4: Executes revenue and growth-engine judgments (or marks unjudged offline). */
 export interface JudgmentRunnerPort {
+  /**
+   * True when the runner never judges and only records each judgment as unjudged. Missing
+   * prerequisite findings then do not block it, since it would not read them.
+   */
+  readonly unjudgedOnly?: boolean;
   runJudgment(request: JudgmentRunRequest): Promise<JudgmentRunResult>;
 }
 

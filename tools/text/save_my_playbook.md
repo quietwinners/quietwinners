@@ -6,7 +6,7 @@ Save, evolve, fork, or archive a private playbook
 
 ## Description
 
-Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook, hosted or in the local playbooks directory. Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first (for a batch, one approved triage table covers its rows), and never call it from scheduled or automated runs.
+Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook. Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first (for a batch, one approved triage table covers its rows), and never call it from scheduled or automated runs.
 
 Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
@@ -19,7 +19,24 @@ Write in the user's language for a busy reader who never saw the source or this 
 
 Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.
 
-Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id`; `rollback` with `rollback_to_version`; or `archive` with `archived`. Local (`local_pb_<slug>`) and hosted (UUID) IDs are routed by prefix.
+Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id`; `rollback` with `rollback_to_version`; or `archive` with `archived`.
+
+## Local description
+
+Create, evolve, fork, roll back, or soft-archive one of the user's own structured Quiet Winners growth playbooks on this self-hosted server, stored as a file in the local playbooks directory (ids of the form `local_pb_<slug>`). Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first (for a batch, one approved triage table covers its rows), and never call it from scheduled or automated runs.
+
+Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
+
+Write in the user's language for a busy reader who never saw the source or this chat:
+- State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).
+- State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.
+- Say what to do instead of opening sentences with "don't", in the terms people in the trade use.
+- Leave out to-do items and remarks about your own process: tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.
+- After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.
+
+Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.
+
+Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, and a partial `patch`; `fork` with `source_playbook_id` (another of the user's playbooks; forking official playbooks is part of the cloud version); `rollback` with `rollback_to_version`; or `archive` with `archived`.
 
 ## Parameters
 

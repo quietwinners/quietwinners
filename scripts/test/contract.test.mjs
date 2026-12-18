@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.11.0');
-  assert.equal(contract.registry_version, '2.11.0');
+  assert.equal(contract.interface_version, '2.12.0');
+  assert.equal(contract.registry_version, '2.12.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.11.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.12.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.11.0');
-  assert.equal(contract.registry_version, '2.11.0');
+  assert.equal(contract.interface_version, '2.12.0');
+  assert.equal(contract.registry_version, '2.12.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -365,6 +365,19 @@ test('contract 2.11.0 defines 28 tools, operator graph & monitoring, focus-only 
     assert.ok(!local.includes(`\`${cloudOnly}\``), `local instructions must not name ${cloudOnly}`);
   }
   assert.ok(!/quietwinners login/.test(JSON.stringify(contract)), 'the contract must not tell anyone to run quietwinners login');
+
+  // 2.12.0 self-hosted wording: tools and next steps it offers have local text that never sends
+  // the AI to a cloud-only tool, and failed automatic sources say why in the finished task
+  const cloudOnlyNames = ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'request_hosted_teardown', 'get_watch_updates', 'get_watchlist', 'update_watchlist', 'record_watch_feedback', 'get_operator_profile', 'quote_operator_xray', 'run_operator_xray'];
+  const withLocal = contract.tools.filter((t) => t.contract.local_description).map((t) => t.definition.name).sort();
+  assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks']);
+  for (const name of withLocal) assert.ok(!cloudOnlyNames.includes(name), `${name} is not offered on a self-hosted server`);
+  const localHints = contract.hints.filter((h) => h.local_message);
+  assert.deepEqual(localHints.map((h) => h.code).sort(), ['CONFIRM_FREE_PLAN', 'QUERY_SUGGESTED_SOURCE', 'READ_PLAYBOOK', 'REPLAN', 'SHARE_LINK']);
+  for (const text of [...contract.tools.map((t) => t.contract.local_description ?? ''), ...localHints.map((h) => h.local_message)]) {
+    for (const cloudOnly of cloudOnlyNames) assert.ok(!text.includes(`\`${cloudOnly}\``), `local wording names ${cloudOnly}: ${text.slice(0, 60)}`);
+  }
+  assert.deepEqual(byName.confirm_teardown_plan.contract.background_result.properties.collected.items.properties.note, { type: ['string', 'null'] });
 
   // 2.1.0 focus-only teardown contract updates
   assert.equal('units' in tools.plan_teardown.inputSchema.properties, false);

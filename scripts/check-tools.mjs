@@ -13,6 +13,8 @@ import {
   SERVER_SECTIONS,
   TEXT_FILES,
   TOOL_SECTIONS,
+  OPTIONAL_TOOL_SECTIONS,
+  OPTIONAL_HINT_SUBSECTIONS,
   TOOL_VERBS,
   allEnumValues,
   allNames,
@@ -270,8 +272,13 @@ for (const f of c.text.strayFiles) fail(`tools/text/${f}: no tool or message lis
 for (const [key, doc] of [['errors', c.text.errors], ['notices', c.text.notices], ['hints', c.text.hints]]) {
   const file = `tools/text/${TEXT_FILES[key]}`;
   for (const k of doc.sections.keys()) if (!codes[key].has(k)) fail(`${file}: "${k}" is not a ${key.slice(0, -1)} code`);
+  const allowedSubs = key === 'hints' ? OPTIONAL_HINT_SUBSECTIONS : [];
   for (const code of codes[key]) {
     checkText(doc.sections.get(code)?.body, `${file} ${code}`, { hard: LIMITS.messageHard, soft: LIMITS.messageWarn, file, label: code });
+    for (const [sub, body] of doc.sections.get(code)?.subs ?? []) {
+      if (!allowedSubs.includes(sub)) fail(`${file} ${code}: unknown subsection "${sub}"`);
+      else checkText(body, `${file} ${code} ${sub}`, { hard: LIMITS.messageHard, soft: LIMITS.messageWarn, file, label: `${code} ${sub}` });
+    }
   }
 }
 
@@ -290,13 +297,16 @@ for (const { definition: d } of contract.tools) {
   const name = d.name;
   const doc = c.text.tools.get(name);
   const file = `tools/text/${name}.md`;
-  for (const k of doc.sections.keys()) if (!TOOL_SECTIONS.includes(k)) fail(`${file}: unknown section "${k}"`);
+  for (const k of doc.sections.keys()) if (!TOOL_SECTIONS.includes(k) && !OPTIONAL_TOOL_SECTIONS.includes(k)) fail(`${file}: unknown section "${k}"`);
   checkText(doc.sections.get('Title')?.body, `${file} Title`, { hard: LIMITS.title, file, label: 'Title' });
-  const description = doc.sections.get('Description')?.body;
-  if (checkText(description, `${file} Description`, { hard: LIMITS.description, soft: LIMITS.descriptionWarn, file, label: 'Description' })) {
-    const s = sentences(description);
-    if (s.length < 3) warn(`${file} Description: ${s.length} sentence(s); write at least three or four`);
-    if (!/Quiet Winners/.test(s[0] ?? '')) warn(`${file} Description: the first sentence should name Quiet Winners`);
+  for (const label of ['Description', 'Local description']) {
+    if (label === 'Local description' && !doc.sections.has(label)) continue;
+    const description = doc.sections.get(label)?.body;
+    if (checkText(description, `${file} ${label}`, { hard: LIMITS.description, soft: LIMITS.descriptionWarn, file, label })) {
+      const s = sentences(description);
+      if (s.length < 3) warn(`${file} ${label}: ${s.length} sentence(s); write at least three or four`);
+      if (!/Quiet Winners/.test(s[0] ?? '')) warn(`${file} ${label}: the first sentence should name Quiet Winners`);
+    }
   }
   const paths = paramPaths.get(name);
   const own = doc.sections.get('Parameters')?.subs ?? new Map();

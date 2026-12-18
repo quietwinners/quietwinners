@@ -26,6 +26,10 @@ export const TEXT_FILES = {
 
 export const SERVER_SECTIONS = ['Title', 'Instructions', 'Local instructions', 'Guide without the skill'];
 export const TOOL_SECTIONS = ['Title', 'Description', 'Parameters'];
+// Sections a tool's text may add. "Local description" replaces the description on a self-hosted server.
+export const OPTIONAL_TOOL_SECTIONS = ['Local description'];
+// Subsections a next-step message may add. "Local" replaces the message on a self-hosted server.
+export const OPTIONAL_HINT_SUBSECTIONS = ['Local'];
 
 // Verbs a tool name may start with. Each verb has one meaning across the tool set.
 export const TOOL_VERBS = ['search', 'get', 'buy', 'lookup', 'plan', 'confirm', 'query', 'quote', 'record', 'run', 'save', 'request', 'update'];
@@ -405,6 +409,7 @@ export function buildContract(c) {
     input = withDescriptions(input, name, c.text);
     const outputSchema = composeOutput(src, toolCtx, problems, where);
     const title = wording(sectionBody(doc, 'Title'));
+    const localDescription = sectionBody(doc, 'Local description');
     const definition = {
       name,
       title,
@@ -426,6 +431,7 @@ export function buildContract(c) {
           ? { background_result: applyMarkers(resolveRefs(clone(src.background_result), c.shared.$defs, problems, `${where} background_result`), toolCtx, problems, where) }
           : {}),
         ...(src.background_errors ? { background_errors: src.background_errors } : {}),
+        ...(isPlaceholder(localDescription) ? {} : { local_description: localDescription }),
         notices: src.notices ?? [],
         hints: src.hints ?? [],
       },
@@ -443,7 +449,10 @@ export function buildContract(c) {
     },
   }));
   const notices = Object.keys(c.messages.notices).map((code) => ({ code, message: message(c.text.notices, code) }));
-  const hints = Object.entries(c.messages.hints).map(([code, h]) => ({ code, tool: h.tool, message: message(c.text.hints, code) }));
+  const hints = Object.entries(c.messages.hints).map(([code, h]) => {
+    const local = c.text.hints.sections.get(code)?.subs.get('Local');
+    return { code, tool: h.tool, message: message(c.text.hints, code), ...(isPlaceholder(local) ? {} : { local_message: local }) };
+  });
   const schemas = {};
   for (const key of ['error', 'pending', 'versions']) {
     schemas[key] = applyMarkers(resolveRefs(clone(c.shared.$defs[key]), c.shared.$defs, problems, `tools/shared.json ${key}`), ctx, problems, key);
@@ -518,6 +527,12 @@ export function renderReference(contract) {
     out();
     out(d.description);
     out();
+    if (k.local_description) {
+      out('On a self-hosted server the description reads:');
+      out();
+      out(k.local_description);
+      out();
+    }
     const a = d.annotations;
     out(`Annotations: readOnlyHint ${a.readOnlyHint}, destructiveHint ${a.destructiveHint}, idempotentHint ${a.idempotentHint}, openWorldHint ${a.openWorldHint}${d._meta?.['anthropic/alwaysLoad'] ? '; always loaded' : ''}.`);
     out();
@@ -580,9 +595,9 @@ export function renderReference(contract) {
   out();
   out('## Next steps');
   out();
-  out('| code | tool | message |');
-  out('|---|---|---|');
-  for (const h of contract.hints) out(`| \`${h.code}\` | ${h.tool ? `\`${h.tool}\`` : ''} | ${cell(h.message)} |`);
+  out('| code | tool | message | message on a self-hosted server |');
+  out('|---|---|---|---|');
+  for (const h of contract.hints) out(`| \`${h.code}\` | ${h.tool ? `\`${h.tool}\`` : ''} | ${cell(h.message)} | ${cell(h.local_message ?? '')} |`);
   out();
   return `${lines.join('\n')}\n`;
 }
@@ -642,7 +657,11 @@ export function scaffoldText(c) {
     ['notices', 'Notices', Object.keys(c.messages.notices)],
     ['hints', 'Next steps', Object.keys(c.messages.hints)],
   ]) {
-    files.set(TEXT_FILES[key], doc(h1, [...codes.map((name) => ({ name, body: keep(c.text[key], name) })), ...extraSections(c.text[key], codes)]));
+    const section = (name) => {
+      const local = key === 'hints' ? keepSub(c.text[key], name, 'Local') : undefined;
+      return isPlaceholder(local) ? { name, body: keep(c.text[key], name) } : { name, body: keep(c.text[key], name), subs: [{ name: 'Local', body: local }] };
+    };
+    files.set(TEXT_FILES[key], doc(h1, [...codes.map(section), ...extraSections(c.text[key], codes)]));
   }
   for (const name of c.index.tools) {
     const src = c.tools.get(name);
@@ -658,8 +677,9 @@ export function scaffoldText(c) {
       doc(name, [
         { name: 'Title', body: keep(parsed, 'Title') },
         { name: 'Description', body: keep(parsed, 'Description') },
+        ...(isPlaceholder(keep(parsed, 'Local description')) ? [] : [{ name: 'Local description', body: keep(parsed, 'Local description') }]),
         { name: 'Parameters', body: keep(parsed, 'Parameters'), subs },
-        ...extraSections(parsed, TOOL_SECTIONS),
+        ...extraSections(parsed, [...TOOL_SECTIONS, ...OPTIONAL_TOOL_SECTIONS]),
       ]),
     );
   }

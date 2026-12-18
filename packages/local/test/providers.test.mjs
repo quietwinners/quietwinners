@@ -1812,6 +1812,12 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       chain.map((p) => p.tier),
       ["free", "byok", "byok", "byok", "byok", "byok", "byok", "custom"],
     );
+    // Each built-in keyed provider names the variable its key is read from, so a missing-key
+    // message points to the right one.
+    for (const provider of chain.filter((p) => p.tier === "byok")) {
+      assert.equal(provider.keyEnvVar, OFFICIAL_BYOK_ENV_VARS[provider.id], provider.id);
+    }
+    assert.equal(chain.find((p) => p.id === "my_custom_ads").keyEnvVar, undefined);
     assert.deepEqual(
       chain.slice(1, 7).map((p) => p.displayName),
       ["Similarweb", "Ahrefs", "Semrush", "Firecrawl", "Tavily", "Quiet Winners data"],
@@ -2123,7 +2129,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       });
       assert.equal(adsErr.code, "SERVICE_UNAVAILABLE");
       assert.equal(adsErr.data?.provider, "quietwinners");
-      assert.match(adsErr.message, /^No key is configured for ads\.libraries\. Add a key for Quiet Winners data\./);
+      assert.match(adsErr.message, /^No key is configured for ads\.libraries\. Add a key for Quiet Winners data as an environment variable of this server \(`QUIETWINNERS_API_KEY`\)/);
       assert.match(adsErr.message, /QUIETWINNERS_API_KEY/);
 
       const visitsErr = await callExpectError(runtime.dispatch, "query_site_data", {
@@ -2134,7 +2140,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
       assert.equal(visitsErr.data?.provider, "similarweb");
       assert.match(
         visitsErr.message,
-        /^No key is configured for traffic\.visits\. Add a key for Similarweb or Quiet Winners data\./,
+        /^No key is configured for traffic\.visits\. Add a key for Similarweb or Quiet Winners data as an environment variable of this server/,
       );
       assert.match(visitsErr.message, /SIMILARWEB_API_KEY/);
       for (const err of [adsErr, visitsErr]) {
@@ -2218,7 +2224,7 @@ describe("Provider routing: free, keyed and custom tiers, strict no-silent-fallb
     assert.equal(neither.status, "unconfigured");
     assert.equal(
       neither.reason,
-      "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data.",
+      "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), on the Settings page of `quietwinners serve`, or in `~/.quietwinners/providers.json`.",
     );
     assert.equal(guardCalls, 0);
   });

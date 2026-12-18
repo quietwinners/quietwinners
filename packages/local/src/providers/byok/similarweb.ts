@@ -39,6 +39,7 @@ export class SimilarwebProvider implements DataSourceProvider {
   readonly id = "similarweb" as const;
   readonly tier = "byok" as const;
   readonly displayName = "Similarweb";
+  readonly keyEnvVar = "SIMILARWEB_API_KEY";
 
   private readonly apiKey: string | null;
   private readonly enabled: boolean;

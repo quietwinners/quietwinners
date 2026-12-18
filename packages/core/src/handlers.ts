@@ -814,6 +814,12 @@ async function executeConfirmPlan(
   const toCollect = quote.auto.filter((a) => !a.reused).map((a) => a.question);
   const site = requireSite(payload.host);
   const asOfToday = now.toISOString().slice(0, 10);
+  // One entry per automatic source, in the shape the contract gives for the finished task. A failed
+  // source carries the reason in `note`, the same text get_site_research shows for it.
+  const collected = new Map<string, CollectedSource>();
+  for (const src of planSources) {
+    if (src.status === "reused") collected.set(src.question, collectedEntry(src.question, "reused"));
+  }
   try {
     const batch = await ports.dataFetcher.collectAuto(site, toCollect);
     if (batch.admissionRejected) {
@@ -837,19 +843,16 @@ async function executeConfirmPlan(
     } else {
       let spent = 0;
       const byQ = new Map(batch.items.map((item) => [item.question, item]));
-      const resultsOut: Array<{ question: string; status: string }> = [];
       for (const src of planSources) {
-        if (src.status === "reused") {
-          resultsOut.push({ question: src.question, status: "reused" });
-          continue;
-        }
+        if (src.status === "reused") continue;
         const item = byQ.get(src.question);
         if (!item || item.status === "failed") {
+          const reason = item?.error ?? "source unavailable";
           await ports.siteResearch.updatePlanSource(planId, src.question, {
             status: "failed",
-            error: item?.error ?? "source unavailable",
+            error: reason,
           });
-          resultsOut.push({ question: src.question, status: "failed" });
+          collected.set(src.question, collectedEntry(src.question, "failed", { note: reason }));
           continue;
         }
         const evRows = item.evidence?.length
@@ -885,10 +888,16 @@ async function executeConfirmPlan(
           status: item.status,
           asOf: asOfToday,
         });
-        if (item.status === "ok" || item.status === "not_found") {
-          spent += src.priceUnits;
-        }
-        resultsOut.push({ question: src.question, status: item.status });
+        const charged = item.status === "ok" || item.status === "not_found" ? src.priceUnits : 0;
+        spent += charged;
+        // A source that answered "nothing found" still ran: the finding records not_found.
+        collected.set(
+          src.question,
+          collectedEntry(src.question, item.status === "not_applicable" ? "not_applicable" : "ok", {
+            units: charged,
+            evidenceId: evRows[0]?.no ?? null,
+          }),
+        );
       }
       const released = Math.max(0, quote.autoUnits - spent);
       if (released > 0) await ports.billing.release(planId, released);
@@ -905,16 +914,23 @@ async function executeConfirmPlan(
         status: "done",
         result: {
           plan_id: planId,
-          site: payload.host,
-          status: "active",
-          sources: resultsOut,
-          spent_credits: credits(spent),
+          admission: { accepted: true, reason: null },
+          collected: planSources.map((src) => collected.get(src.question)!),
+          charged_credits: credits(spent),
+          released_credits: credits(released),
         },
         createdAt: now.toISOString(),
       });
     }
   } catch (error) {
     if (quote.autoUnits > 0) await ports.billing.release(planId, quote.autoUnits);
+    // Sources the collection never reached are failed with the reason, so they read as gaps.
+    const reason = error instanceof Error ? error.message : String(error);
+    for (const src of planSources) {
+      if (collected.has(src.question)) continue;
+      await ports.siteResearch.updatePlanSource(planId, src.question, { status: "failed", error: reason });
+      collected.set(src.question, collectedEntry(src.question, "failed", { note: reason }));
+    }
     await ports.siteResearch.updatePlan(planId, {
       status: "active",
       reservedUnits: 0,
@@ -926,9 +942,10 @@ async function executeConfirmPlan(
       status: "done",
       result: {
         plan_id: planId,
-        site: payload.host,
-        status: "active",
-        error: error instanceof Error ? error.message : String(error),
+        admission: { accepted: true, reason: null },
+        collected: planSources.map((src) => collected.get(src.question)!),
+        charged_credits: 0,
+        released_credits: credits(quote.autoUnits),
       },
       createdAt: now.toISOString(),
     });
@@ -939,6 +956,29 @@ async function executeConfirmPlan(
     next.push(nextStep("DISPATCH_ASSIGNMENTS", { plan_id: planId }));
   }
   return okOutcome(responseValue, { next });
+}
+
+/** One automatic source in the finished collection task, as the contract gives it. */
+interface CollectedSource {
+  question: string;
+  status: "ok" | "reused" | "failed" | "not_applicable";
+  charged_credits: number;
+  evidence_id: string | null;
+  note?: string;
+}
+
+function collectedEntry(
+  question: string,
+  status: CollectedSource["status"],
+  options: { units?: number; evidenceId?: string | null; note?: string } = {},
+): CollectedSource {
+  return {
+    question,
+    status,
+    charged_credits: credits(options.units ?? 0),
+    evidence_id: options.evidenceId ?? null,
+    ...(options.note ? { note: options.note } : {}),
+  };
 }
 
 async function handleGetSiteResearch(
@@ -1065,7 +1105,8 @@ async function handleGetSiteResearch(
       if ([...missing.keys(), ...expired.keys()].some(isHostAnswerable)) {
         next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
       }
-      const readyJ = judgmentsReadyToRun(reg, plan.scope.required, coverage, only);
+      const inputsRequired = !ports.judgmentRunner.unjudgedOnly;
+      const readyJ = judgmentsReadyToRun(reg, plan.scope.required, coverage, only, inputsRequired);
       const runnableReady: typeof readyJ = [];
       for (const item of readyJ) {
         const runs = await ports.siteResearch.countJudgmentRuns(plan.id, item.unit);
@@ -1082,7 +1123,7 @@ async function handleGetSiteResearch(
       }
       let hasPlanReadyJudgments = runnableReady.length > 0;
       if (!hasPlanReadyJudgments && only) {
-        for (const item of judgmentsReadyToRun(reg, plan.scope.required, coverage)) {
+        for (const item of judgmentsReadyToRun(reg, plan.scope.required, coverage, null, inputsRequired)) {
           const runs = await ports.siteResearch.countJudgmentRuns(plan.id, item.unit);
           if (runs.succeeded < JUDGMENT_RUNS_LIMIT && runs.failed < JUDGMENT_FAILURES_LIMIT) {
             hasPlanReadyJudgments = true;
@@ -1091,9 +1132,10 @@ async function handleGetSiteResearch(
         }
       }
       const planOpen = [...planGaps.missing.keys(), ...planGaps.expired.keys()];
+      const answerable = await answerableData(ports, reg, planOpen);
       const hasPending =
         hasPlanReadyJudgments ||
-        planOpen.some((id) => isHostAnswerable(id) || isOnDemandData(id));
+        planOpen.some((id) => isHostAnswerable(id) || (isOnDemandData(id) && answerable(id)));
       if (plan.collectionFinishedAt !== null && !hasPending) {
         if (plan.mode === null) {
           next.push(nextStep("COMPLETE_PLAN", { action: "complete", plan_id: plan.id }));
@@ -1102,10 +1144,28 @@ async function handleGetSiteResearch(
         }
       }
     } else if (missing.size || expired.size) {
-      next.push(nextStep("REPLAN", { site: site.host }));
+      // A new plan helps only when something could answer a gap: data that no source or key can
+      // supply stays missing however often the site is planned again.
+      const open = [...missing.keys(), ...expired.keys()];
+      const answerable = await answerableData(ports, reg, open);
+      if (open.some((id) => reg.questions.get(id)?.kind !== "data" || answerable(id))) {
+        next.push(nextStep("REPLAN", { site: site.host }));
+      }
     }
   }
   return okOutcome(value, next.length ? { next } : {});
+}
+
+/** Whether each data question among `ids` could be answered now; questions that are not data count as answerable. */
+async function answerableData(
+  ports: CorePorts,
+  reg: Registry,
+  ids: readonly string[],
+): Promise<(id: string) => boolean> {
+  const data = ids.filter((id) => reg.questions.get(id)?.kind === "data");
+  if (!data.length || !ports.dataFetcher.availableQuestions) return () => true;
+  const available = await ports.dataFetcher.availableQuestions(data);
+  return (id) => reg.questions.get(id)?.kind !== "data" || available.has(id);
 }
 
 async function handleRecordFindings(
@@ -1622,7 +1682,8 @@ async function handleRunSiteJudgment(
   const coverage = coverageOf(reg, findings, now);
   const reqInputs = judgmentInputs(reg, judgment, level);
   const missing = missingInputs(reg, reqInputs, coverage);
-  if (missing.length) {
+  // A runner that only records unjudged findings does not read the inputs, so missing ones do not block it.
+  if (missing.length && !ports.judgmentRunner.unjudgedOnly) {
     throw new McpToolError(
       "JUDGMENT_INPUTS_MISSING",
       { missing },

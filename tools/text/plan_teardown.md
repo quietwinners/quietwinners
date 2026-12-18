@@ -21,6 +21,23 @@ Examples:
 {"site":"example.com","mode":"full","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
 ```
 
+## Local description
+
+For the main agent: calculate the scope, task preview, and data lists for a Quiet Winners website teardown on this self-hosted server, returning a signed `plan_token`. Read-only: creates no plan. A self-hosted server never spends Quiet Winners credits, so `quote.credits` is always 0 and the balance fields do not apply.
+
+Use this tool when the user asks to tear down a site, learn how it grew or makes money, or decide whether to build something like it.
+
+Returns `scope` (questions to research vs. findings reused from this server's site research, plus `hands_on` status), `assignments_preview` (preview only; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (collected after confirm by free public sources and the data providers the user added keys for; do not query manually), `agent_triggered_sources` (on-demand sources queried via `query_data_source`), `usage_charges`, `judgments`, `quote`, `host_effort` (`questions` plus `tokens_low`-`tokens_high`: rough cumulative host input tokens across turns, mostly prompt-cached reads), and a short-lived `plan_token` (not a `plan_id`, expiring at `plan_token_expires_at`).
+
+Call `confirm_teardown_plan` with `plan_token` right away: there is nothing to approve. An automatic source that no key covers fails after confirming and names the keys that would answer it.
+
+Examples:
+```json
+{"site":"example.com","mode":"find-a-direction","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
+{"site":"example.com","focus":["how-much-it-makes"],"host":{"browser":false,"subagents":false}}
+{"site":"example.com","mode":"quick","host":{"browser":true,"subagents":true},"skill_version":"0.1.0"}
+```
+
 ## Parameters
 
 ### mode

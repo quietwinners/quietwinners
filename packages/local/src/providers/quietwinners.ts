@@ -686,6 +686,7 @@ export class QuietWinnersDataProvider implements DataSourceProvider {
   readonly id = "quietwinners" as const;
   readonly tier = "byok" as const;
   readonly displayName = "Quiet Winners data";
+  readonly keyEnvVar = "QUIETWINNERS_API_KEY";
 
   private readonly apiKey: string | null;
   private readonly enabled: boolean;

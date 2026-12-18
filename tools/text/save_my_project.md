@@ -10,7 +10,15 @@ Create or update a Quiet Winners project (name, website domain, short pitch, and
 
 Always ask the user for confirmation before calling this tool, and never call it from scheduled or automated runs. Omit `project_id` (and provide `name`) to create a new project; pass `project_id` to update an existing one. Updating profile fields or `archived` requires `base_version` for optimistic locking (`PROJECT_VERSION_CONFLICT` if stale), whereas appending `append_logs` or recording `dispositions` alone does not require `base_version`.
 
-Writing to a frozen project returns `PROJECT_FROZEN`. In local self-hosted mode, all project data stays 100% inside the local SQLite database (`storage` `local`) and is never uploaded.
+Writing to a frozen project returns `PROJECT_FROZEN`.
+
+## Local description
+
+Create or update a Quiet Winners project on this self-hosted server (name, website domain, short pitch, and comparison columns), site dispositions (`core_rival`, `reference`, `dismissed`, `due_diligence`), or append-only project logs and playbook status entries. Never hard-deletes data (soft-archive with `archived` `true`) and spends no credits.
+
+Always ask the user for confirmation before calling this tool, and never call it from scheduled or automated runs. Omit `project_id` (and provide `name`) to create a new project; pass `project_id` to update an existing one. Updating profile fields or `archived` requires `base_version` for optimistic locking (`PROJECT_VERSION_CONFLICT` if stale), whereas appending `append_logs` or recording `dispositions` alone does not require `base_version`.
+
+Writing to a frozen project returns `PROJECT_FROZEN`. All project data stays in this server's local database (`storage` `local`) and is never uploaded.
 
 ## Parameters
 
@@ -40,7 +48,7 @@ Optional list of registry question ids (such as `traffic.visits` or `pricing.pla
 
 ### archived
 
-Set `true` to soft-archive an existing project (requires `base_version`), or `false` to restore an archived project. Restoring a project reactivates any linked paused or dormant paid watch items and resumes their recurring credit billing; check linked watches with `get_watchlist` and confirm with the user first.
+Set `true` to soft-archive an existing project (requires `base_version`), or `false` to restore an archived project. In the cloud version, restoring a project also reactivates any linked paused or dormant paid watch items and resumes their recurring credit billing; check linked watches with `get_watchlist` and confirm with the user first.
 
 ### updated_via
 

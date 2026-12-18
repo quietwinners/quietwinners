@@ -29,7 +29,6 @@ import {
   buildProviderChain,
   FileProviderConfigStore,
   normalizeRemoteQuestionResult,
-  OFFICIAL_BYOK_ENV_VARS,
   persistProviderResultsToSiteResearch,
   ProvidersConfigError,
   QuietWinnersDataProvider,
@@ -409,19 +408,8 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     );
 
     if (routed.status === "unconfigured") {
-      const envVar =
-        routed.providerId in OFFICIAL_BYOK_ENV_VARS
-          ? OFFICIAL_BYOK_ENV_VARS[routed.providerId as keyof typeof OFFICIAL_BYOK_ENV_VARS]
-          : null;
-      const hint = envVar
-        ? ` Keys go in ~/.quietwinners/providers.json or environment variables such as ${envVar}; run \`quietwinners status\` to see them.`
-        : " Keys go in ~/.quietwinners/providers.json; run `quietwinners status` to see them.";
-      return errorOutcome(
-        "SERVICE_UNAVAILABLE",
-        { provider: routed.providerId },
-        undefined,
-        `${routed.reason}${hint}`,
-      );
+      // The reason already names the keys that would answer and where a key goes.
+      return errorOutcome("SERVICE_UNAVAILABLE", { provider: routed.providerId }, undefined, routed.reason);
     }
 
     if (routed.status === "error") {

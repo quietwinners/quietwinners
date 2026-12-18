@@ -187,19 +187,21 @@ describe("self-hosted data providers in teardowns", () => {
       assert.equal(auto.get("admission.alive")?.status, "ok");
       assert.equal(auto.get("admission.identity")?.status, "ok");
       assert.equal(auto.get("stack.fingerprint")?.status, "ok");
+      const where = (vars) =>
+        `as an environment variable of this server \\(${vars}\\), on the Settings page of \`quietwinners serve\`, or in \`~/\\.quietwinners/providers\\.json\`\\.`;
       const expectations = {
-        "traffic.visits": /Add a key for Similarweb or Quiet Winners data\./,
-        "traffic.channels": /Add a key for Similarweb or Quiet Winners data\./,
-        "search.overview": /Add a key for Ahrefs, Semrush or Quiet Winners data\./,
-        "ads.libraries": /Add a key for Quiet Winners data\./,
-        "reviews_data.ratings": /Add a key for Tavily or Quiet Winners data\./,
-        "traction.time": /Work it out from those findings\./,
+        "traffic.visits": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
+        "traffic.channels": new RegExp(`Add a key for Similarweb or Quiet Winners data ${where("`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
+        "search.overview": new RegExp(`Add a key for Ahrefs, Semrush or Quiet Winners data ${where("`AHREFS_API_KEY`, `SEMRUSH_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
+        "ads.libraries": new RegExp(`Add a key for Quiet Winners data ${where("`QUIETWINNERS_API_KEY`")}`),
+        "reviews_data.ratings": new RegExp(`Add a key for Tavily or Quiet Winners data ${where("`TAVILY_API_KEY` or `QUIETWINNERS_API_KEY`")}`),
+        "traction.time": /^This self-hosted server does not estimate traction\.time \(time from launch to clear traction, .*\), so it stays a gap\.$/,
       };
       for (const [question, note] of Object.entries(expectations)) {
         const item = auto.get(question);
         assert.equal(item?.status, "failed", question);
         assert.match(item.note ?? "", note, question);
-        assert.doesNotMatch(item.note ?? "", /login|account/i, question);
+        assert.doesNotMatch(item.note ?? "", /login|account|research it yourself|work it out/i, question);
       }
       assert.deepEqual(fake.calls, [], "no provider is called without a key");
     } finally {
@@ -442,5 +444,107 @@ describe("CLI without an account", () => {
     const out = run(["frobnicate"]);
     assert.equal(out.status, 1);
     assert.match(out.stderr, /Unknown command: frobnicate/);
+  });
+});
+
+describe("a self-hosted teardown without keys has no dead ends", () => {
+  it("lists why each source failed, records the judgments as unjudged, and offers a new plan only for gaps it could fill", async () => {
+    const fake = fakeProviders();
+    const { runtime, cleanup } = makeRuntime({ fetchImpl: fake.fetchImpl });
+    try {
+      const plan = await runtime.dispatch("plan_teardown", {
+        site: "example.com",
+        mode: "quick",
+        host: { browser: false, subagents: false },
+      });
+      assert.equal(plan.type, "ok", JSON.stringify(plan));
+      assert.equal(plan.value.quote.credits, 0);
+      const confirmed = await runtime.dispatch("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+      assert.equal(confirmed.type, "ok", JSON.stringify(confirmed));
+      const planId = confirmed.value.plan_id;
+
+      // The finished collection task has the contract's shape and says why each source failed.
+      const task = await runtime.dispatch("get_task_result", { task_id: confirmed.value.task_id });
+      assert.equal(task.type, "ok", JSON.stringify(task));
+      assert.equal(task.value.status, "done");
+      const result = task.value.result;
+      assert.deepEqual(Object.keys(result).sort(), [
+        "admission",
+        "charged_credits",
+        "collected",
+        "plan_id",
+        "released_credits",
+      ]);
+      assert.deepEqual(result.admission, { accepted: true, reason: null });
+      assert.equal(result.charged_credits, 0);
+      const collected = new Map(result.collected.map((c) => [c.question, c]));
+      assert.equal(collected.get("admission.alive")?.status, "ok");
+      assert.equal(collected.get("traffic.visits")?.status, "failed");
+      assert.match(collected.get("traffic.visits").note, /`SIMILARWEB_API_KEY`/);
+      assert.match(collected.get("traction.time")?.note ?? "", /does not estimate traction\.time .* stays a gap/);
+      for (const c of result.collected) {
+        assert.equal(c.charged_credits, 0, c.question);
+        assert.equal(c.status === "failed", typeof c.note === "string" && c.note.length > 0, c.question);
+      }
+
+      // Without traffic data the revenue and growth-engine judgments still record, as unjudged.
+      for (const judgment of ["revenue", "engine"]) {
+        const judged = await runtime.dispatch("run_site_judgment", { plan_id: planId, judgment, level: "quick" });
+        assert.equal(judged.type, "ok", JSON.stringify(judged));
+        assert.equal(judged.value.status, "done");
+        assert.ok(judged.value.findings.length > 0, judgment);
+        for (const f of judged.value.findings) assert.match(f.statement, /recorded as unjudged/);
+      }
+      const open = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
+      const missing = new Set(open.value.coverage.missing.map((ref) => String(ref).split("@")[0]));
+      for (const q of ["revenue.estimate", "engine.primary"]) assert.equal(missing.has(q), false, q);
+      assert.ok(missing.has("traffic.visits"));
+      assert.equal((open.next ?? []).some((n) => n.hint === "RUN_JUDGMENT"), false);
+
+      // Once the plan is closed, a new plan is offered for gaps someone could fill, not for data no key covers.
+      const cancelled = await runtime.dispatch("confirm_teardown_plan", { action: "cancel", plan_id: planId });
+      assert.equal(cancelled.type, "ok", JSON.stringify(cancelled));
+      const trafficOnly = await runtime.dispatch("get_site_research", {
+        site: "example.com",
+        plan_id: planId,
+        units: ["traffic"],
+      });
+      assert.equal(trafficOnly.type, "ok", JSON.stringify(trafficOnly));
+      assert.ok(trafficOnly.value.coverage.missing.length > 0);
+      assert.equal((trafficOnly.next ?? []).some((n) => n.hint === "REPLAN"), false);
+      const everything = await runtime.dispatch("get_site_research", { site: "example.com", plan_id: planId });
+      assert.ok((everything.next ?? []).some((n) => n.hint === "REPLAN"), "open research questions can be filled");
+      assert.deepEqual(fake.calls, []);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("offers a new plan for a traffic gap when a configured key could answer it", async () => {
+    const fake = fakeProviders({ similarweb: () => jsonResponse(503, { error: "busy" }) });
+    const { runtime, cleanup } = makeRuntime({
+      fetchImpl: fake.fetchImpl,
+      providers: { version: 1, byok: { similarweb: { enabled: true, apiKey: SW_KEY } } },
+    });
+    try {
+      const plan = await runtime.dispatch("plan_teardown", {
+        site: "example.com",
+        mode: "quick",
+        host: { browser: false, subagents: false },
+      });
+      const confirmed = await runtime.dispatch("confirm_teardown_plan", { plan_token: plan.value.plan_token });
+      assert.equal(confirmed.type, "ok", JSON.stringify(confirmed));
+      const planId = confirmed.value.plan_id;
+      await runtime.dispatch("confirm_teardown_plan", { action: "cancel", plan_id: planId });
+      const trafficOnly = await runtime.dispatch("get_site_research", {
+        site: "example.com",
+        plan_id: planId,
+        units: ["traffic"],
+      });
+      assert.ok(trafficOnly.value.coverage.missing.length > 0);
+      assert.ok((trafficOnly.next ?? []).some((n) => n.hint === "REPLAN"), "the Similarweb key may answer next time");
+    } finally {
+      cleanup();
+    }
   });
 });

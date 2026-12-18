@@ -50,6 +50,7 @@ export function startStdioMcpServer(
             const reply = await handleMcpMessage(line, dispatch, {
               instructions: options.instructions ?? MCP_CONTRACT.localInstructions,
               tools: SELF_HOSTED_TOOL_NAMES,
+              selfHosted: true,
             });
             if (reply.body !== null) {
               output.write(`${JSON.stringify(reply.body)}\n`);

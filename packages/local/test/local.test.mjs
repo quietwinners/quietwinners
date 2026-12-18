@@ -534,18 +534,18 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.ok(autoQuestions.has("admission.identity"));
 
       // Free sources need no key. A paid question with no key fails with a note naming the keys
-      // that would answer it (the user's own third-party keys first); a derived question says to
-      // work it out from other findings.
+      // that would answer it (the user's own third-party keys first) and where a key goes; a derived
+      // question says this server does not estimate it, so it stays a gap.
       const autoData = new Map(researchAuto.auto_data.map((a) => [a.question, a]));
       assert.equal(autoData.get("admission.alive")?.status, "ok");
       assert.equal("note" in autoData.get("admission.alive"), false);
       assert.equal(autoData.get("traffic.visits")?.status, "failed");
       assert.equal(
         autoData.get("traffic.visits").note,
-        "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data.",
+        "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), on the Settings page of `quietwinners serve`, or in `~/.quietwinners/providers.json`.",
       );
       assert.equal(autoData.get("traction.time")?.status, "failed");
-      assert.match(autoData.get("traction.time").note, /Work it out from those findings\.$/);
+      assert.match(autoData.get("traction.time").note, /does not estimate traction\.time .*, so it stays a gap\.$/);
       for (const item of researchAuto.auto_data.filter((a) => a.status === "failed")) {
         assert.equal(typeof item.note, "string", `${item.question} must say why it has no data`);
         assertNoAccountSignIn(item.note, `auto_data note for ${item.question}`);
@@ -827,9 +827,10 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         const fullPlanId = String(fullConf.plan_id);
 
         // social.mentions uses contract parameter `query`. Reddit and X mentions need a key, so
-        // without one they fail with SOURCE_UNAVAILABLE and a summary naming the keys to add.
+        // without one they fail with SOURCE_UNAVAILABLE and a summary naming the keys to add and
+        // where a key goes.
         const missingMentionsKey =
-          /^No key is configured for social\.mentions\. Add a key for (?:.+ or )?Quiet Winners data\.$/;
+          /^No key is configured for social\.mentions\. Add a key for (?:.+ or )?Quiet Winners data as an environment variable of this server \(.*`QUIETWINNERS_API_KEY`\), on the Settings page of `quietwinners serve`, or in `~\/\.quietwinners\/providers\.json`\.$/;
         for (const platform of ["reddit", "x"]) {
           const mentionsQuery = await callToolChecked("query_data_source", {
             plan_id: fullPlanId,

@@ -146,7 +146,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
   private derivedNote(question: string): string | null {
     const info = this.registry.questions.get(question);
     if (info?.fetchMode !== "derived") return null;
-    return `No provider answers ${question} directly: it is estimated from other findings (${info.title}). Work it out from those findings.`;
+    return `This self-hosted server does not estimate ${question} (${info.title.charAt(0).toLowerCase()}${info.title.slice(1)}), so it stays a gap.`;
   }
 
   /** Picks where one question is answered: the free collectors, one provider, or nowhere. */
@@ -174,12 +174,37 @@ export class RoutedDataFetcher implements DataFetcherPort {
     const derived = this.derivedNote(question);
     if (derived) return { kind: "failed", error: derived };
     if (keyed.length === 0) {
-      return {
-        kind: "failed",
-        error: `No data provider answers ${question}; research it yourself.`,
-      };
+      return { kind: "failed", error: `No data provider on this server answers ${question}.` };
     }
     return { kind: "failed", error: missingKeyReason([question], keyed) };
+  }
+
+  /**
+   * The questions a new plan could collect or query now: free collectors, a configured provider
+   * (or an override that points to one), and the free Hacker News search for `social.mentions`.
+   */
+  async availableQuestions(questions: readonly string[]): Promise<ReadonlySet<string>> {
+    const resolved = await this.providersOrError();
+    const out = new Set<string>();
+    for (const question of questions) {
+      const free = FREE_COLLECTOR_QUESTIONS.has(question) || FREE_FALLBACK_QUESTIONS.has(question);
+      if (typeof resolved === "string") {
+        if (free || question === "social.mentions") out.add(question);
+        continue;
+      }
+      const override = overrideFor(resolved.config, question);
+      if (question === "social.mentions" && (!override || override === "free_public")) {
+        out.add(question);
+        continue;
+      }
+      const route = this.route(question, resolved);
+      if (route.kind === "free") out.add(question);
+      if (route.kind !== "provider") continue;
+      const id = route.key.slice(route.key.indexOf("::") + 2);
+      const provider = resolved.providers.find((p) => p.id === id);
+      if (provider?.isConfigured() && provider.supportsQuestion(question)) out.add(question);
+    }
+    return out;
   }
 
   async collectAuto(
@@ -358,7 +383,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
         const reason =
           keyed.length > 0
             ? missingKeyReason([question], keyed)
-            : `No data provider answers ${question}; research it yourself.`;
+            : `No data provider on this server answers ${question}.`;
         for (const idx of providerIdx) {
           out[idx] = {
             params: items[idx]!,

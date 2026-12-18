@@ -15,6 +15,9 @@ export const LOCAL_UNJUDGED_REASON =
   "Revenue and growth-engine judgments are not available on a self-hosted server; recorded as unjudged.";
 
 export class LocalJudgmentRunner implements JudgmentRunnerPort {
+  /** It never judges, so a plan's missing prerequisite findings do not block it. */
+  readonly unjudgedOnly = true;
+
   async runJudgment(request: JudgmentRunRequest): Promise<JudgmentRunResult> {
     const questions = JUDGMENT_QUESTIONS[request.judgment] ?? [];
     const findings: JudgmentFindingOut[] = questions.map((question) => ({

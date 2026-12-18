@@ -56,9 +56,10 @@ Read only `method_files` for each assignment. On rejection, reread `method_ref` 
 
 When the server says it is self-hosted (no leaderboard, report, traffic lookup, hosted teardown, or account tools):
 
-- Name the site from the user's message; resume from `get_site_research` with `plan_id`.
-- Plans quote 0 credits, so confirm without asking. `run_site_judgment` records revenue and growth-engine judgments as unjudged; host judgments still run.
-- Failed `auto_data` items carry a `note`. If it names keys to add, research the question yourself where you can and tell the user which key would supply it. If it quotes Quiet Winners data credits, share that number; only after the user agrees, call `query_site_data` with the same `host`, `questions`, `params` and `max_credits` set to the approved amount. On `QUOTE_CHANGED`, ask again; never raise `max_credits` on your own.
+- Name the site from the user's message, or ask which site if none was named (there is no leaderboard); resume from `get_site_research` with `plan_id`.
+- Plans quote 0 credits and there is no balance or top-up: confirm without asking. Call `run_site_judgment` for each listed judgment; it records revenue and growth-engine judgments as unjudged. Host judgments still run.
+- Failed `auto_data` items carry a `note`. If it names keys to add, tell the user which key would supply it and where it goes; automatic data cannot be recorded by hand, so it stays a gap. If it quotes Quiet Winners data credits, share that number; only after the user agrees, call `query_site_data` with the same `host`, `questions`, `params` and `max_credits` set to the approved amount. On `QUOTE_CHANGED`, ask again; never raise `max_credits` on your own.
+- The saved report's `url` opens while the local viewer runs (`quietwinners serve`); say so when sharing it.
 
 ## Resume
 

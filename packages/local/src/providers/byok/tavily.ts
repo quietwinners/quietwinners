@@ -84,6 +84,7 @@ export class TavilyProvider implements DataSourceProvider {
   readonly id = "tavily" as const;
   readonly tier = "byok" as const;
   readonly displayName = "Tavily";
+  readonly keyEnvVar = "TAVILY_API_KEY";
 
   private readonly apiKey: string | null;
   private readonly enabled: boolean;

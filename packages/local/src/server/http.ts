@@ -641,6 +641,7 @@ export async function startLocalHttpServer(
           headers: headerReader(req),
           instructions: MCP_CONTRACT.localInstructions,
           tools: SELF_HOSTED_TOOL_NAMES,
+          selfHosted: true,
         });
         if (reply.body === null) {
           res.writeHead(reply.status);

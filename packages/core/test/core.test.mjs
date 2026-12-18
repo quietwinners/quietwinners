@@ -50,8 +50,11 @@ import {
   MCP_TOOL_NAMES,
   mergeRequirements,
   missingKeyReason,
+  mcpHintEntry,
+  mcpToolTerms,
   MODERN_PROTOCOL_VERSION,
   monthlyRunsForFrequency,
+  nextStep,
   muteRuleHash,
   nextPlanStatus,
   normalizeHost,
@@ -74,6 +77,7 @@ import {
   routeProviderFetch,
   scopeRequirement,
   SELF_HOSTED_TOOL_NAMES,
+  selfHostedHintMessage,
   textProblems,
   trimContextPackToBudget,
   ttlDays,
@@ -115,7 +119,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.11.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.12.0");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -855,7 +859,15 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
         { displayName: "Semrush" },
         { displayName: "Quiet Winners data" },
       ]),
-      "No key is configured for search.overview. Add a key for Ahrefs, Semrush or Quiet Winners data.",
+      "No key is configured for search.overview. Add a key for Ahrefs, Semrush or Quiet Winners data on the Settings page of `quietwinners serve` or in `~/.quietwinners/providers.json`.",
+    );
+    // Providers that name their key variable are listed, so the user knows where the key goes
+    assert.equal(
+      missingKeyReason(["traffic.visits"], [
+        { displayName: "Similarweb", keyEnvVar: "SIMILARWEB_API_KEY" },
+        { displayName: "Quiet Winners data", keyEnvVar: "QUIETWINNERS_API_KEY" },
+      ]),
+      "No key is configured for traffic.visits. Add a key for Similarweb or Quiet Winners data as an environment variable of this server (`SIMILARWEB_API_KEY` or `QUIETWINNERS_API_KEY`), on the Settings page of `quietwinners serve`, or in `~/.quietwinners/providers.json`.",
     );
 
     // Multi-question batch skips providers with partial support and routes to a provider supporting all questions
@@ -2456,6 +2468,51 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
     for (const name of cloudOnly) {
       assert.equal(MCP_CONTRACT.localInstructions.includes(`\`${name}\``), false, name);
     }
+
+    // A self-hosted server lists each tool with its local description, and none of them sends
+    // the AI to a cloud-only tool. Without the flag the cloud wording stays.
+    const headers = { get: (n) => (n.toLowerCase() === "mcp-protocol-version" ? "2025-11-25" : null) };
+    const listLocal = await handleMcpMessage(
+      JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list", params: {} }),
+      dispatch,
+      { headers, tools: SELF_HOSTED_TOOL_NAMES, selfHosted: true },
+    );
+    const localTools = listLocal.body.result.tools;
+    assert.deepEqual(localTools.map((t) => t.name), names);
+    for (const tool of localTools) {
+      const local = mcpToolTerms(tool.name).local_description;
+      if (local) assert.equal(tool.description, local, tool.name);
+      for (const name of cloudOnly) {
+        assert.equal(tool.description.includes(`\`${name}\``), false, `${tool.name} names ${name}`);
+      }
+    }
+    const planLocal = localTools.find((t) => t.name === "plan_teardown").description;
+    const planCloud = names.length && listed.body.result.tools.find((t) => t.name === "plan_teardown").description;
+    assert.notEqual(planLocal, planCloud);
+    assert.match(planCloud, /lookup_site_traffic/);
+
+    // Next steps take the local message on a self-hosted server; a message a handler wrote itself stays.
+    const replying = async () =>
+      okOutcome({ ok: true }, {
+        next: [nextStep("CONFIRM_FREE_PLAN"), nextStep("SHARE_LINK", undefined, "Custom words.")],
+      });
+    const call = (selfHosted) =>
+      handleMcpMessage(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: { name: "get_task_result", arguments: { task_id: "task_1" } },
+        }),
+        replying,
+        { headers, tools: SELF_HOSTED_TOOL_NAMES, selfHosted },
+      );
+    const localNext = (await call(true)).body.result.structuredContent.next;
+    assert.equal(localNext[0].message, selfHostedHintMessage("CONFIRM_FREE_PLAN"));
+    assert.doesNotMatch(localNext[0].message, /PLAN_CAP_REACHED|raise the cap/);
+    assert.equal(localNext[1].message, "Custom words.");
+    const cloudNext = (await call(false)).body.result.structuredContent.next;
+    assert.equal(cloudNext[0].message, mcpHintEntry("CONFIRM_FREE_PLAN").message);
   });
 
   test("save_teardown_report returns actual spent_credits on fresh save and idempotent replay", async () => {

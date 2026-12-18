@@ -26,6 +26,8 @@ export interface McpToolTerms {
   item_errors?: string[];
   background_result?: Record<string, unknown>;
   background_errors?: string[];
+  /** The description a self-hosted server lists instead of `definition.description`. */
+  local_description?: string;
 }
 
 export interface CatalogError {
@@ -44,6 +46,8 @@ export interface CatalogHint {
   code: string;
   tool?: string | null;
   message: string;
+  /** The message a self-hosted server gives instead of `message`. */
+  local_message?: string;
 }
 
 interface McpContractFile {
@@ -232,6 +236,17 @@ export function mcpNoticeMessage(code: string): string {
   const entry = noticesByCode.get(code);
   if (!entry) throw new Error(`Unknown MCP notice code: ${code}`);
   return entry.message;
+}
+
+/** A tool as a self-hosted server lists it: with its local description where the contract has one. */
+export function selfHostedToolDefinition(definition: McpToolDefinition): McpToolDefinition {
+  const local = toolsByName.get(definition.name)?.contract.local_description;
+  return local ? { ...definition, description: local } : definition;
+}
+
+/** The message a self-hosted server gives for a next step, or null when it keeps the shared one. */
+export function selfHostedHintMessage(code: string): string | null {
+  return hintsByCode.get(code)?.local_message ?? null;
 }
 
 export function mcpHintEntry(code: string): { tool: string | null; message: string } {

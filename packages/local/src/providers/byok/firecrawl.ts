@@ -44,6 +44,7 @@ export class FirecrawlProvider implements DataSourceProvider {
   readonly id = "firecrawl" as const;
   readonly tier = "byok" as const;
   readonly displayName = "Firecrawl";
+  readonly keyEnvVar = "FIRECRAWL_API_KEY";
 
   private readonly apiKey: string | null;
   private readonly enabled: boolean;

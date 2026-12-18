@@ -32,6 +32,10 @@ Share `quote.credits` and `quote.balance_credits` verbatim with the user, and ca
 
 Call `confirm_teardown_plan` with `plan_token` right away (0-credit quote, cap 0). Later credit-spending calls return `PLAN_CAP_REACHED`; when that happens, ask the user first and raise the cap with `confirm_code` only after they agree.
 
+### Local
+
+Call `confirm_teardown_plan` with `plan_token` right away: a self-hosted server never spends credits, so there is nothing to approve.
+
 ## READ_SITE_WHILE_COLLECTING
 
 Inspect the target site's homepage and pricing page while automatic data collects, then call `get_task_result` with `task_id` after `retry_after_seconds`.
@@ -47,6 +51,10 @@ Wait `retry_after_seconds`, then call `get_task_result` with `task_id` to retrie
 ## QUERY_SUGGESTED_SOURCE
 
 Call `query_data_source` with the suggested parameters to fetch the next on-demand paid source.
+
+### Local
+
+Call `query_data_source` with the suggested parameters to fetch the next on-demand source.
 
 ## RECORD_FINDINGS
 
@@ -78,7 +86,7 @@ Call `get_site_research` to check remaining coverage gaps and plan status before
 
 ## WRITE_FIGURES_FIRST
 
-Define all report figures first and call `save_teardown_report` with `dry_run` true and only `figures` before drafting the prose.
+Write the report: for `find-a-direction` and `full`, first check all figures with `save_teardown_report` (`dry_run` true, `figures` only), then the prose; `quick` has no figures, so check `one_pager` with `dry_run` true.
 
 ## FIX_AND_RECHECK
 
@@ -92,6 +100,10 @@ Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` 
 
 Share the returned My Teardowns `url` with the user in your reply.
 
+### Local
+
+Share the returned `url` with the user. It opens while the local viewer runs on this machine: it already does when this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder.
+
 ## OPEN_CONFIRM_PAGE
 
 Give `confirm_url` to the user so they can review options and confirm the hosted teardown on the web page.
@@ -100,6 +112,10 @@ Give `confirm_url` to the user so they can review options and confirm the hosted
 
 Call `plan_teardown` to open a new teardown plan for the remaining work (fresh findings in the site's research are reused at no extra charge).
 
+### Local
+
+Call `plan_teardown` to open a new teardown plan for the remaining work; fresh findings in the site's research are reused.
+
 ## ADD_CREDITS
 
 Tell the user their balance is too low for this step, and share the links in `args`: `top_up_url` to buy credits and `plans_url` to compare memberships, which come with monthly credits.
@@ -107,6 +123,10 @@ Tell the user their balance is too low for this step, and share the links in `ar
 ## READ_PLAYBOOK
 
 Call `get_playbook` with a returned `playbook_id` to read the full playbook guide, cohort stats, and representative site examples.
+
+### Local
+
+Call `get_playbook` with a returned `playbook_id` to read the full playbook.
 
 ## INSPECT_PRIVATE_PLAYBOOKS
 

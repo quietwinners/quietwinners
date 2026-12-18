@@ -1,6 +1,17 @@
 // Dual-generation MCP JSON-RPC 2.0 protocol framing (2026-07-28 + 2025-11-25/06-18/03-26).
-import { isMcpToolName, MCP_CONTRACT, type McpToolName } from "./contract.js";
-import { errorOutcome, formatMcpToolOutcome, McpToolError, type McpToolOutcome } from "./outcome.js";
+import {
+  isMcpToolName,
+  MCP_CONTRACT,
+  type McpToolName,
+  selfHostedToolDefinition,
+} from "./contract.js";
+import {
+  errorOutcome,
+  formatMcpToolOutcome,
+  McpToolError,
+  type McpToolOutcome,
+  withSelfHostedWording,
+} from "./outcome.js";
 import { validateToolArguments } from "./schema.js";
 
 export const MODERN_PROTOCOL_VERSION = "2026-07-28";
@@ -312,16 +323,19 @@ export function initializeResult(
 
 /**
  * Lists the contract tools. A server that offers only some of them (a self-hosted server leaves
- * out the cloud-only tools) passes `toolNames`; the listing keeps the contract order.
+ * out the cloud-only tools) passes `toolNames`; the listing keeps the contract order. With
+ * `selfHosted`, each tool carries its local description where the contract has one.
  */
 export function toolsListResult(
   era: McpEra,
   toolNames?: readonly McpToolName[],
+  options: { selfHosted?: boolean } = {},
 ): Record<string, unknown> {
   const offered = toolNames ? new Set<string>(toolNames) : null;
-  const tools = offered
+  const listed = offered
     ? MCP_CONTRACT.tools.filter((tool) => offered.has(tool.name))
     : MCP_CONTRACT.tools;
+  const tools = options.selfHosted ? listed.map(selfHostedToolDefinition) : listed;
   if (era === "modern") {
     return {
       resultType: "complete",
@@ -349,6 +363,8 @@ export async function handleMcpMessage(
     minSkillVersion?: string | null;
     /** Tools this server offers; other tool names are answered as unknown tools. Defaults to all. */
     tools?: readonly McpToolName[];
+    /** A self-hosted server: tool descriptions and next steps use the contract's local wording. */
+    selfHosted?: boolean;
   } = {},
 ): Promise<McpHttpReply> {
   const classified = classifyMcpRequest(raw, options.headers ?? EMPTY_HEADERS);
@@ -369,7 +385,10 @@ export async function handleMcpMessage(
     return { status: 200, body: rpcResult(id, {}) };
   }
   if (method === "tools/list") {
-    return { status: 200, body: rpcResult(id, toolsListResult(era, options.tools)) };
+    return {
+      status: 200,
+      body: rpcResult(id, toolsListResult(era, options.tools, { selfHosted: options.selfHosted })),
+    };
   }
   if (method === "tools/call") {
     const toolName = params.name;
@@ -405,6 +424,7 @@ export async function handleMcpMessage(
         }
       }
     }
+    if (options.selfHosted) outcome = withSelfHostedWording(outcome);
     const formatted = formatMcpToolOutcome(outcome, { minSkillVersion: options.minSkillVersion });
     const result =
       era === "modern"

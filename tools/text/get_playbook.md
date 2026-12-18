@@ -10,7 +10,15 @@ Read the full Quiet Winners founder playbook for a single `playbook_id`, or read
 
 Use this tool only for the 1 to 5 playbooks you shortlisted with `search_playbooks` for the user's current question so context stays focused and relevant; do not bulk-export or systematically dump the catalog. Pass `project_id` or `context_override` so representative examples prioritize sites closest to the user's product, stage, and constraints.
 
-Hosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`). On a self-hosted server, this tool reads matching Markdown or YAML files from the local playbooks directory and returns `PLAYBOOK_NOT_FOUND` for any other id; official playbooks are only in the cloud version.
+Hosted live playbooks return structured `content`, rendered `body_markdown`, honest monthly adoption and tracking metrics (`stats` without causal win-rate claims), and representative `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free sample playbooks (`is_sample` true) are readable on any tier; other hosted playbooks require a Pro or Max membership (`MEMBERSHIP_REQUIRED`).
+
+## Local description
+
+Read one Quiet Winners playbook from the user's own files on this self-hosted server by `playbook_id`, or a focused batch of up to 10 shortlisted ones using `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with their cautions, an optional small test or, for a `claim_check`, the corrected belief and its evidence, and cited sources). Read-only and spends no credits.
+
+Use this tool only for the playbooks you shortlisted with `search_playbooks` for the user's current question, so context stays focused.
+
+It reads matching Markdown or YAML files from the local playbooks directory and returns `PLAYBOOK_NOT_FOUND` for any other id. Official playbooks, with their monthly cohort statistics and representative site examples, are part of the Quiet Winners cloud version.
 
 ## Parameters
 

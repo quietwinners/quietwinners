@@ -18,6 +18,20 @@ Examples:
 {"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
 ```
 
+## Local description
+
+For research subagents (or main agent working directly or recording host-run judgments): batch-record evidence and findings in this self-hosted server's Quiet Winners site research. Fetches public URLs to verify quotes and never spends credits; slow calls return `pending` with `task_id` for `get_task_result`.
+
+**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence before citing (or inline via `ref`). Per call: up to 40 evidence items and 25 findings (split bigger batches); every finding needs a `statement` (300 characters max); sub-item answers run to 500 characters. Record host-run judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for drafts (`save_teardown_report`), ungrounded claims, automatic data, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
+
+Evidence returns `verified`, `host_quoted_unverified` (unfetchable; flagged in My Teardowns), `observation`, or `rejected`; findings return `accepted` or `rejected`. Rejected evidence and findings carry `reason_code` (`INVALID_ARGUMENTS`, `QUESTION_NOT_IN_PLAN`, `QUESTION_REJECTION_LIMIT`, `QUOTE_NOT_FOUND`, or `SITE_UNREACHABLE`); see `problems` and `method_ref` for what to fix and read that section before revising. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with search scope is accepted. Also returns `progress` and `suggested_queries` for `query_data_source`.
+
+Examples:
+```json
+{"plan_id":"plan_123","assignment_id":"asgn_1","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro starts at $19/mo"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Paid plans start at $19/month.","evidence":["q1"]}]}
+{"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
+```
+
 ## Parameters
 
 ### assignment_id

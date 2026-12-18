@@ -76,6 +76,8 @@ export function judgmentsReadyToRun(
   required: Readonly<Record<string, "quick" | "deep">>,
   coverage: Pick<SiteResearchCoverage, "level">,
   only: ReadonlySet<string> | null = null,
+  /** False when the judgment runner does not read prerequisite findings (it records unjudged). */
+  inputsRequired = true,
 ): Array<{ unit: JudgmentUnit; level: Level }> {
   const out: Array<{ unit: JudgmentUnit; level: Level }> = [];
   for (const unit of JUDGMENT_UNITS) {
@@ -84,7 +86,7 @@ export function judgmentsReadyToRun(
     const planned = plannedJudgmentQuestions(reg, required, unit);
     if (only && ![...planned.keys()].some((id) => only.has(id))) continue;
     if ([...planned].every(([id, l]) => coverage.level(id) >= l)) continue;
-    if (missingInputs(reg, judgmentInputs(reg, unit, level), coverage).length) continue;
+    if (inputsRequired && missingInputs(reg, judgmentInputs(reg, unit, level), coverage).length) continue;
     out.push({ unit, level });
   }
   return out;

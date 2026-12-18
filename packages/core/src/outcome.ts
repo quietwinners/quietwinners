@@ -5,6 +5,7 @@ import {
   mcpErrorEntry,
   mcpHintEntry,
   mcpNoticeMessage,
+  selfHostedHintMessage,
 } from "./contract.js";
 
 export interface McpNotice {
@@ -98,6 +99,21 @@ export function nextStep(
     message: message ?? entry.message,
     ...(args ? { args } : {}),
   };
+}
+
+/**
+ * The outcome as a self-hosted server gives it: next steps take the contract's local message where
+ * one is written. A message a handler wrote itself is kept.
+ */
+export function withSelfHostedWording(outcome: McpToolOutcome): McpToolOutcome {
+  if (!outcome.next?.length) return outcome;
+  return { ...outcome, next: outcome.next.map(selfHostedStep) };
+}
+
+function selfHostedStep(step: McpNextStep): McpNextStep {
+  const local = selfHostedHintMessage(step.hint);
+  if (local === null || step.message !== mcpHintEntry(step.hint).message) return step;
+  return { ...step, message: local };
 }
 
 export function contractVersions(minSkillVersion: string | null = null): Record<string, unknown> {

@@ -79,6 +79,8 @@ export interface DataSourceProvider {
   readonly id: ProviderId;
   readonly tier: ProviderTier;
   readonly displayName: string;
+  /** Environment variable that holds this provider's key, named when telling the user how to add one. */
+  readonly keyEnvVar?: string;
   supportsQuestion(question: string): boolean;
   isConfigured(): boolean;
   fetch(request: ProviderFetchRequest): Promise<ProviderFetchOutcome>;
@@ -441,17 +443,29 @@ export async function routeProviderFetch(
 }
 
 /**
- * Explains which providers could answer questions that no configured provider covers, so the
- * user knows which key to add.
+ * Explains which providers could answer questions that no configured provider covers, and where
+ * a key goes, so the user knows which key to add and how.
  */
 export function missingKeyReason(
   questions: readonly string[],
   candidates: readonly DataSourceProvider[],
 ): string {
   const names = [...new Set(candidates.map((p) => p.displayName))];
-  const list =
-    names.length <= 1
-      ? (names[0] ?? "a data provider")
-      : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
-  return `No key is configured for ${questions.join(", ")}. Add a key for ${list}.`;
+  const envVars = [
+    ...new Set(candidates.map((p) => p.keyEnvVar).filter((v): v is string => !!v)),
+  ].map((v) => `\`${v}\``);
+  const where = [
+    ...(envVars.length ? [`as an environment variable of this server (${orList(envVars)})`] : []),
+    "on the Settings page of `quietwinners serve`",
+    "in `~/.quietwinners/providers.json`",
+  ];
+  const whereText =
+    where.length > 2 ? `${where.slice(0, -1).join(", ")}, or ${where[where.length - 1]}` : where.join(" or ");
+  return `No key is configured for ${questions.join(", ")}. Add a key for ${orList(names, "a data provider")} ${whereText}.`;
+}
+
+/** "a", "a or b", "a, b or c". */
+function orList(items: readonly string[], empty = ""): string {
+  if (items.length <= 1) return items[0] ?? empty;
+  return `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
 }

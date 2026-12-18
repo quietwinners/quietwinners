@@ -63,6 +63,7 @@ export class SemrushProvider implements DataSourceProvider {
   readonly id = "semrush" as const;
   readonly tier = "byok" as const;
   readonly displayName = "Semrush";
+  readonly keyEnvVar = "SEMRUSH_API_KEY";
 
   private readonly apiKey: string | null;
   private readonly enabled: boolean;

@@ -22,6 +22,23 @@ Examples:
 {"action":"cancel","plan_id":"plan_123"}
 ```
 
+## Local description
+
+For the main agent: confirm a Quiet Winners teardown with `plan_token` on this self-hosted server to create the plan and start automatic background data collection; complete an active plan after focused research finishes; or cancel an active plan. Nothing here spends Quiet Winners credits; research subagents must never call this tool.
+
+Call with `action` `confirm` right after `plan_teardown`. Use `action` `complete` to close an active plan cleanly once automatic collection and focused research finish without saving a report (all recorded findings stay in site research; retrying on an already-completed plan returns `completed` with `CACHED_RESULT`). Use `action` `cancel` to stop an active plan.
+
+Confirming returns `status` `collecting` with `plan_id`, `task_id`, `retry_after_seconds`, finalized `assignments`, and `agent_triggered_sources`. While automatic sources collect, inspect the target site's homepage and pricing page, then call `get_task_result` and dispatch `assignments`. Admission checks run first; if the site is rejected, the task ends with `SITE_NOT_ACCEPTED` and closes the plan. The finished task lists each automatic source in `collected`, and a failed one carries a `note` with the reason, such as which keys would supply it. A failed source is a gap, not a blocker: continue normally.
+
+Confirming the same `plan_token` again returns the first result while the plan is open, or `PLAN_CLOSED` once closed; an active plan for the same site returns `PLAN_ALREADY_ACTIVE` with its `plan_id` to resume.
+
+Examples:
+```json
+{"action":"confirm","plan_token":"pt_example_token"}
+{"action":"complete","plan_id":"plan_123"}
+{"action":"cancel","plan_id":"plan_123"}
+```
+
 ## Parameters
 
 ### action
