@@ -43,7 +43,7 @@ Never merge field by field or line by line. Two edits in different places can st
 
 ## 2. Align a library after an upgrade
 
-Offer this once, when a user gains access to official bodies or when the audit lists `align_candidate_ids` (entries with no official base that share tags with official playbooks). Never start it unasked.
+Offer this once, when the audit carries the `ALIGN_WITH_OFFICIAL` hint (sent for two weeks after a user gains access to official bodies), or when the user asks. Never start it unasked. `align_candidate_ids` lists the entries to check: no official base, and the same type and main tag as an official playbook.
 
 1. For each candidate, find the official playbooks that make the same lever with the same-tag sweep (SKILL.md step 3), and read them.
 2. Put each candidate in one row:

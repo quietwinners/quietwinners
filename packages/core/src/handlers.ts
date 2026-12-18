@@ -3095,6 +3095,9 @@ async function handleSaveMyPlaybook(
     if (args.archived === true) {
       problems.push({ path: "archived", problem: "cannot fork a playbook as archived" });
     }
+    if (args.content !== undefined && args.patch !== undefined) {
+      problems.push({ path: "patch", problem: "send either content or patch, not both" });
+    }
     if (problems.length) {
       throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
     }

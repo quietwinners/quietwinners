@@ -50,7 +50,7 @@ Existing private playbook identifier from `get_my_playbooks` (`local_pb_<slug>` 
 
 ### source_playbook_id
 
-Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). In the hosted library a plain fork stores only a link that always shows the official playbook's latest version; the first `evolve` makes the user's own copy of that version and records it in `content.upstream`. Passing `title`, `summary`, `applies_to`, `content`, or `patch` with the fork makes the copy at once. A self-hosted server copies the local playbook file.
+Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). In the hosted library a plain fork stores only a link that always shows the official playbook's latest version; the first `evolve` makes the user's own copy of that version and records it in `content.upstream`. Passing `title`, `summary`, `applies_to`, `content`, or `patch` with the fork makes the copy at once; send either `content` or `patch`, not both. A self-hosted server copies the local playbook file.
 
 ### storage
 
