@@ -516,6 +516,8 @@ export interface CreatePrivatePlaybookInput {
   importKey?: string | null;
   source: PrivatePlaybookSource;
   nowIso: string;
+  /** Run every check a save runs and return the would-be result without writing anything. */
+  dryRun?: boolean;
 }
 
 export interface UpdatePrivatePlaybookInput {
@@ -530,6 +532,8 @@ export interface UpdatePrivatePlaybookInput {
   rollbackToVersion?: number;
   source: PrivatePlaybookSource;
   nowIso: string;
+  /** Run every check a save runs and return the would-be result without writing anything. */
+  dryRun?: boolean;
 }
 
 export interface EvolvePrivatePlaybookInput {
@@ -546,12 +550,16 @@ export interface EvolvePrivatePlaybookInput {
   reconcileMarkdownSha256?: string;
   source: PrivatePlaybookSource;
   nowIso: string;
+  /** Run every check a save runs and return the would-be result without writing anything. */
+  dryRun?: boolean;
 }
 
 export type SavePrivatePlaybookResult =
   | {
       ok: true;
       created: boolean;
+      /** True when the input asked for a dry run: nothing was written and `playbook` is the would-be result. */
+      dryRun?: boolean;
       playbook: StoredPrivatePlaybookDetail;
       rolledBackFromVersion: number | null;
       qualityReport: PlaybookQualityReport;

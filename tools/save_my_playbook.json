@@ -28,6 +28,7 @@
       "patch": { "$ref": "#/$defs/playbook_evolution_patch" },
       "reconcile_markdown_sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
       "allow_duplicate": { "type": "boolean", "default": false },
+      "validate_only": { "type": "boolean", "default": false },
       "archived": { "type": "boolean" },
       "rollback_to_version": { "type": "integer", "minimum": 1 },
       "import_key": { "type": "string", "minLength": 1, "maxLength": 120 }
@@ -35,58 +36,106 @@
     "additionalProperties": false
   },
   "output": {
-    "type": "object",
-    "properties": {
-      "storage": { "type": "string", "enum": ["hosted", "local"] },
-      "created": { "type": "boolean" },
-      "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
-      "title": { "type": "string" },
-      "tags": { "type": "array", "items": { "type": "string" } },
-      "custom_tags": { "type": "array", "items": { "type": "string" } },
-      "summary": { "type": "string" },
-      "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
-      "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
-      "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
-      "conditions": { "$ref": "#/$defs/playbook_conditions" },
-      "best_for": { "type": ["string", "null"] },
-      "base_version": { "type": "integer", "minimum": 1 },
-      "archived": { "type": "boolean" },
-      "import_key": { "type": ["string", "null"] },
-      "location": { "type": ["string", "null"] },
-      "rolled_back_from_version": { "type": ["integer", "null"], "minimum": 1 },
-      "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
-      "normalizations": {
-        "type": "array",
-        "items": {
+    "x-variants": {
+      "saved": {
+        "type": "object",
+        "properties": {
+          "storage": { "type": "string", "enum": ["hosted", "local"] },
+          "created": { "type": "boolean" },
+          "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+          "title": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "custom_tags": { "type": "array", "items": { "type": "string" } },
+          "summary": { "type": "string" },
+          "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
+          "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
+          "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
+          "conditions": { "$ref": "#/$defs/playbook_conditions" },
+          "best_for": { "type": ["string", "null"] },
+          "base_version": { "type": "integer", "minimum": 1 },
+          "archived": { "type": "boolean" },
+          "import_key": { "type": ["string", "null"] },
+          "location": { "type": ["string", "null"] },
+          "rolled_back_from_version": { "type": ["integer", "null"], "minimum": 1 },
+          "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
+          "normalizations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": { "type": "string" },
+                "from": { "type": "string" },
+                "to": { "type": "string" }
+              },
+              "required": ["field", "from", "to"],
+              "additionalProperties": false
+            }
+          },
+          "updated_at": { "$ref": "#/$defs/datetime" }
+        },
+        "required": [
+          "storage",
+          "created",
+          "private_playbook_id",
+          "title",
+          "tags",
+          "custom_tags",
+          "summary",
+          "entry_kind",
+          "knowledge_status",
+          "evidence_level",
+          "conditions",
+          "base_version",
+          "archived",
+          "quality_report",
+          "updated_at"
+        ]
+      },
+        "validated": {
           "type": "object",
           "properties": {
-            "field": { "type": "string" },
-            "from": { "type": "string" },
-            "to": { "type": "string" }
+            "storage": { "type": "string", "enum": ["hosted", "local"] },
+            "action": { "type": "string", "enum": ["create", "evolve", "fork"] },
+            "private_playbook_id": { "type": ["string", "null"] },
+            "title": { "type": "string" },
+            "tags": { "type": "array", "items": { "type": "string" } },
+            "custom_tags": { "type": "array", "items": { "type": "string" } },
+            "summary": { "type": "string" },
+            "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
+            "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
+            "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
+            "conditions": { "$ref": "#/$defs/playbook_conditions" },
+            "best_for": { "type": ["string", "null"] },
+            "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
+            "normalizations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": { "type": "string" },
+                  "from": { "type": "string" },
+                  "to": { "type": "string" }
+                },
+                "required": ["field", "from", "to"],
+                "additionalProperties": false
+              }
+            }
           },
-          "required": ["field", "from", "to"],
-          "additionalProperties": false
+          "required": [
+            "storage",
+            "action",
+            "title",
+            "tags",
+            "custom_tags",
+            "summary",
+            "entry_kind",
+            "knowledge_status",
+            "evidence_level",
+            "conditions",
+            "quality_report"
+          ]
         }
-      },
-      "updated_at": { "$ref": "#/$defs/datetime" }
-    },
-    "required": [
-      "storage",
-      "created",
-      "private_playbook_id",
-      "title",
-      "tags",
-      "custom_tags",
-      "summary",
-      "entry_kind",
-      "knowledge_status",
-      "evidence_level",
-      "conditions",
-      "base_version",
-      "archived",
-      "quality_report",
-      "updated_at"
-    ]
+    }
   },
   "errors": [
     "INVALID_ARGUMENTS",

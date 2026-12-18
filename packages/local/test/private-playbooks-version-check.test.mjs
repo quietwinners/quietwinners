@@ -4114,4 +4114,119 @@ content:
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it("checks a save with validate_only without writing, and lets entries share an official doc", async () => {
+    const tmpDir = makeTempDir("qw-private-pb-dry-run-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    let tick = 0;
+    const baseMs = Date.parse("2026-12-18T08:00:00.000Z");
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      now: () => new Date(baseMs + ++tick * 1000),
+    });
+    const seq = { n: 0 };
+    const officialDoc = {
+      ref: "R2",
+      title: "Free trial settings",
+      author: "Payments Docs",
+      publisher: "Payments Platform",
+      url: "https://docs.payments.example/trials",
+      evidence_level: "L1",
+      origin: "official_doc",
+      published_at: "2026-11-01",
+      verified_at: "2026-12-18",
+      excerpt: "Trials end automatically unless the customer adds a payment method.",
+    };
+    const withDoc = (text) => {
+      const base = makeActiveContent({ why_it_works: [`${text} [R1, R2].`] });
+      return { ...base, sources: [...base.sources, officialDoc] };
+    };
+    const files = () => (readdirSync(playbooksDir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name));
+
+    try {
+      // 1. A dry run of a create passes every check, writes no file, and names no id.
+      const checked = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "create", title: "Give annual plans the longest trial", content: withDoc("Annual buyers need time to decide"), validate_only: true },
+        seq,
+      );
+      assert.equal(checked.status, "validated");
+      assert.equal(checked.action, "create");
+      assert.equal(checked.private_playbook_id, null);
+      assert.ok(checked.quality_report);
+      mkdirSync(playbooksDir, { recursive: true });
+      assert.deepEqual(files(), []);
+
+      // 2. The real save answers with status saved.
+      const saved = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "create", title: "Give annual plans the longest trial", content: withDoc("Annual buyers need time to decide") },
+        seq,
+      );
+      assert.equal(saved.status, "saved");
+      assert.equal(files().length, 1);
+
+      // 3. A different lever that only shares the official doc is not a duplicate.
+      const other = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "create", title: "Remind trial users before the first charge", content: withDoc("Reminders lower refund requests") },
+        seq,
+      );
+      assert.equal(other.status, "saved");
+
+      // 4. A dry run still reports the errors a save would.
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "create", title: "Give annual plans the longest trial", content: withDoc("Same title again"), validate_only: true },
+        "PLAYBOOK_DUPLICATE_DETECTED",
+        seq,
+      );
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "create", title: "Broken reference", content: makeActiveContent({ why_it_works: ["Cites a missing source [R9]."] }), validate_only: true },
+        "PLAYBOOK_VALIDATION_FAILED",
+        seq,
+      );
+
+      // 5. A dry run of an evolve keeps the file and the version as they were.
+      const before = readFileSync(join(playbooksDir, saved.location), "utf8");
+      const evolveChecked = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: saved.private_playbook_id,
+          base_version: saved.base_version,
+          evolution_action: "REFINE",
+          change_reason: "Tighten the summary",
+          summary: "Give annual plans the longest trial and monthly plans a short one.",
+          validate_only: true,
+        },
+        seq,
+      );
+      assert.equal(evolveChecked.status, "validated");
+      assert.equal(evolveChecked.private_playbook_id, saved.private_playbook_id);
+      assert.equal(readFileSync(join(playbooksDir, saved.location), "utf8"), before);
+      const detail = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: saved.private_playbook_id }, seq);
+      assert.equal(detail.playbook.base_version, saved.base_version);
+
+      // 6. Archive and rollback have nothing to check.
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        { action: "archive", private_playbook_id: saved.private_playbook_id, base_version: saved.base_version, archived: true, validate_only: true },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

@@ -2004,6 +2004,40 @@ export function validatePlaybookContent(
   };
 }
 
+/**
+ * Source URLs that say what a playbook was distilled from, for duplicate checks: articles, test
+ * write-ups and published studies, plus any source graded at the playbook's own evidence level (the
+ * one its core conclusion rests on). Official docs cited for a caution and live pages shown as
+ * examples are shared by many different playbooks, so on their own they never mark a duplicate.
+ */
+export function playbookDedupeSourceUrls(content: unknown): string[] {
+  if (!content || typeof content !== "object") return [];
+  const body = content as { evidence_level?: unknown; sources?: unknown };
+  const playbookLevel = typeof body.evidence_level === "string" ? body.evidence_level : null;
+  const sources = Array.isArray(body.sources) ? body.sources : [];
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of sources) {
+    if (!raw || typeof raw !== "object") continue;
+    const src = raw as { url?: unknown; origin?: unknown; evidence_level?: unknown };
+    if (typeof src.url !== "string" || !src.url.trim()) continue;
+    const origin = typeof src.origin === "string" ? src.origin : "";
+    const level = typeof src.evidence_level === "string" ? src.evidence_level : "";
+    const distilledFrom =
+      origin === "author_claim" ||
+      origin === "controlled_test" ||
+      (origin === "observed_external" && level === "L2") ||
+      (playbookLevel !== null && level === playbookLevel);
+    if (!distilledFrom) continue;
+    const norm = normalizePlaybookSourceUrl(src.url) ?? src.url.trim();
+    if (!seen.has(norm)) {
+      seen.add(norm);
+      urls.push(norm);
+    }
+  }
+  return urls;
+}
+
 /** Checks incoming playbook against existing summaries by normalized source URLs or high title similarity. */
 export function detectDuplicatePlaybook(
   candidate: {

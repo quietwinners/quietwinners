@@ -2762,6 +2762,7 @@ function mapSavePrivatePlaybookResult(
   result: SavePrivatePlaybookResult,
   targetId?: string,
   expectedBaseVersion?: number,
+  action: SavePlaybookAction = "create",
 ): McpToolOutcome {
   if (!result.ok) {
     if (result.code === "PRIVATE_PLAYBOOK_NOT_FOUND") {
@@ -2858,7 +2859,28 @@ function mapSavePrivatePlaybookResult(
   }
 
   const pb = result.playbook;
+  if (result.dryRun) {
+    // validate_only: every check passed and nothing was written.
+    return okOutcome({
+      status: "validated",
+      storage: pb.storage,
+      action,
+      private_playbook_id: action === "evolve" ? pb.privatePlaybookId : null,
+      title: pb.title,
+      tags: [...(pb.tags ?? [])],
+      custom_tags: [...(pb.customTags ?? [])],
+      summary: pb.summary,
+      entry_kind: pb.entryKind,
+      knowledge_status: pb.knowledgeStatus,
+      evidence_level: pb.evidenceLevel,
+      conditions: { ...(pb.conditions ?? {}) },
+      best_for: pb.bestFor ?? null,
+      quality_report: result.qualityReport,
+      normalizations: result.normalizations,
+    });
+  }
   return okOutcome({
+    status: "saved",
     storage: pb.storage,
     created: result.created,
     private_playbook_id: pb.privatePlaybookId,
@@ -2946,6 +2968,13 @@ async function handleSaveMyPlaybook(
     args.storage === "hosted" || args.storage === "local" ? args.storage : undefined;
   const action = resolveSavePlaybookAction(args);
   const nowIso = ports.clock.now().toISOString();
+  const validateOnly = args.validate_only === true;
+  const dryRun = validateOnly ? { dryRun: true } : {};
+  if (args.validate_only !== undefined && typeof args.validate_only !== "boolean") {
+    problems.push({ path: "validate_only", problem: "must be a boolean" });
+  } else if (validateOnly && action !== "create" && action !== "evolve" && action !== "fork") {
+    problems.push({ path: "validate_only", problem: "works with create, evolve and fork" });
+  }
 
   if (args.reconcile_markdown_sha256 !== undefined) {
     if (action !== "evolve") {
@@ -3080,8 +3109,9 @@ async function handleSaveMyPlaybook(
       importKey: typeof args.import_key === "string" ? args.import_key.trim() : null,
       source: "ai_via_mcp",
       nowIso,
+      ...dryRun,
     });
-    return mapSavePrivatePlaybookResult(created);
+    return mapSavePrivatePlaybookResult(created, undefined, undefined, "fork");
   }
 
   // ---- Action: create ----
@@ -3140,8 +3170,9 @@ async function handleSaveMyPlaybook(
           importKey: typeof args.import_key === "string" ? args.import_key.trim() : null,
           source: typeof args.import_key === "string" && args.import_key.trim() ? "import" : "ai_via_mcp",
           nowIso,
+          ...dryRun,
         });
-        return mapSavePrivatePlaybookResult(created);
+        return mapSavePrivatePlaybookResult(created, undefined, undefined, "create");
       }
       throw new McpToolError("INVALID_ARGUMENTS", {
         fields: [
@@ -3176,8 +3207,9 @@ async function handleSaveMyPlaybook(
       importKey: typeof args.import_key === "string" ? args.import_key.trim() : null,
       source: typeof args.import_key === "string" && args.import_key.trim() ? "import" : "ai_via_mcp",
       nowIso,
+      ...dryRun,
     });
-    return mapSavePrivatePlaybookResult(created);
+    return mapSavePrivatePlaybookResult(created, undefined, undefined, "create");
   }
 
   // ---- Existing playbook actions: evolve, rollback, archive ----
@@ -3311,8 +3343,9 @@ async function handleSaveMyPlaybook(
             : {}),
           source: "ai_via_mcp",
           nowIso,
+          ...dryRun,
         });
-        return mapSavePrivatePlaybookResult(evolved, rawId, expectedBaseVersion);
+        return mapSavePrivatePlaybookResult(evolved, rawId, expectedBaseVersion, "evolve");
       }
       const updated = await ports.privatePlaybooks.updatePrivatePlaybook({
         privatePlaybookId: rawId,
@@ -3322,7 +3355,7 @@ async function handleSaveMyPlaybook(
         source: "ai_via_mcp",
         nowIso,
       });
-      return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion);
+      return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion, action);
     }
     throw new McpToolError(
       "PRIVATE_PLAYBOOK_NOT_FOUND",
@@ -3356,8 +3389,9 @@ async function handleSaveMyPlaybook(
         : {}),
       source: "ai_via_mcp",
       nowIso,
+      ...dryRun,
     });
-    return mapSavePrivatePlaybookResult(evolved, rawId, expectedBaseVersion);
+    return mapSavePrivatePlaybookResult(evolved, rawId, expectedBaseVersion, "evolve");
   }
 
   const updated = await ports.privatePlaybooks.updatePrivatePlaybook({
@@ -3369,7 +3403,7 @@ async function handleSaveMyPlaybook(
     nowIso,
   });
 
-  return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion);
+  return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion, action);
 }
 
 async function buildLocalMatrixSnapshot(

@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.9.0",
-  "registry_version": "2.9.0",
+  "interface_version": "2.10.0",
+  "registry_version": "2.10.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -12761,7 +12761,12 @@
               "pattern": "^[0-9a-fA-F]{64}$"
             },
             "allow_duplicate": {
-              "description": "Set true during `create` or `fork` to save a distinct entry that shares a source URL or similar title with an existing playbook, including when you save several entries from one source. Defaults to false.",
+              "description": "Set true during `create` or `fork` only after a save returned `PLAYBOOK_DUPLICATE_DETECTED` and the matching entry turned out to be a different lever, for example a second entry from the same source. The duplicate check compares titles and the sources a playbook was distilled from (articles, tests, studies, and sources at its own evidence level); official docs and live pages cited as references do not count. Defaults to false.",
+              "type": "boolean",
+              "default": false
+            },
+            "validate_only": {
+              "description": "Set true with `create`, `evolve`, or `fork` to run every check a save runs (validation, tags, duplicates, version, and limits) without writing anything. A pass returns `status` `validated` with the would-be fields and `quality_report`; a failure returns the same error the save would. Use it to check a draft before showing it to the user, then save it with the same arguments without `validate_only`. Defaults to false.",
               "type": "boolean",
               "default": false
             },
@@ -12786,244 +12791,12 @@
         "outputSchema": {
           "type": "object",
           "properties": {
-            "storage": {
+            "status": {
               "type": "string",
               "enum": [
-                "hosted",
-                "local"
+                "saved",
+                "validated"
               ]
-            },
-            "created": {
-              "type": "boolean"
-            },
-            "private_playbook_id": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80
-            },
-            "title": {
-              "type": "string"
-            },
-            "tags": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "custom_tags": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "summary": {
-              "type": "string"
-            },
-            "entry_kind": {
-              "type": "string",
-              "enum": [
-                "tactic",
-                "claim_check"
-              ]
-            },
-            "knowledge_status": {
-              "type": "string",
-              "enum": [
-                "draft",
-                "active",
-                "contested",
-                "superseded"
-              ]
-            },
-            "evidence_level": {
-              "type": "string",
-              "enum": [
-                "L1",
-                "L2",
-                "L3",
-                "L4",
-                "L5"
-              ]
-            },
-            "conditions": {
-              "type": "object",
-              "properties": {
-                "budget": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "zero_budget",
-                    "low_budget",
-                    "high_budget",
-                    null
-                  ]
-                },
-                "cadence": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "one_off",
-                    "monthly",
-                    "weekly",
-                    "daily",
-                    null
-                  ]
-                },
-                "team_size": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "solo",
-                    "small_team",
-                    "large_team",
-                    null
-                  ]
-                },
-                "time_to_results": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "enum": [
-                    "short_term",
-                    "mid_term",
-                    "long_term",
-                    null
-                  ]
-                }
-              },
-              "additionalProperties": false
-            },
-            "best_for": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "base_version": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "archived": {
-              "type": "boolean"
-            },
-            "import_key": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "location": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "rolled_back_from_version": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "minimum": 1
-            },
-            "quality_report": {
-              "type": "object",
-              "properties": {
-                "total_statements": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "cited_statements": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "inference_only_statements": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "unverified_statements": {
-                  "type": "integer",
-                  "minimum": 0
-                },
-                "inference_only_ratio": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 1
-                },
-                "warnings": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "severity": {
-                        "type": "string",
-                        "enum": [
-                          "error",
-                          "warning"
-                        ]
-                      },
-                      "code": {
-                        "type": "string"
-                      },
-                      "path": {
-                        "type": "string"
-                      },
-                      "message": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "severity",
-                      "code",
-                      "path",
-                      "message"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              },
-              "required": [
-                "total_statements",
-                "cited_statements",
-                "inference_only_statements",
-                "unverified_statements",
-                "inference_only_ratio",
-                "warnings"
-              ],
-              "additionalProperties": false
-            },
-            "normalizations": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "field": {
-                    "type": "string"
-                  },
-                  "from": {
-                    "type": "string"
-                  },
-                  "to": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "field",
-                  "from",
-                  "to"
-                ],
-                "additionalProperties": false
-              }
-            },
-            "updated_at": {
-              "type": "string",
-              "format": "date-time"
             },
             "versions": {
               "type": "object",
@@ -13193,22 +12966,512 @@
             }
           },
           "required": [
-            "storage",
-            "created",
-            "private_playbook_id",
-            "title",
-            "tags",
-            "custom_tags",
-            "summary",
-            "entry_kind",
-            "knowledge_status",
-            "evidence_level",
-            "conditions",
-            "base_version",
-            "archived",
-            "quality_report",
-            "updated_at",
+            "status",
             "versions"
+          ],
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "saved"
+                },
+                "storage": {
+                  "type": "string",
+                  "enum": [
+                    "hosted",
+                    "local"
+                  ]
+                },
+                "created": {
+                  "type": "boolean"
+                },
+                "private_playbook_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "title": {
+                  "type": "string"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "custom_tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "entry_kind": {
+                  "type": "string",
+                  "enum": [
+                    "tactic",
+                    "claim_check"
+                  ]
+                },
+                "knowledge_status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "active",
+                    "contested",
+                    "superseded"
+                  ]
+                },
+                "evidence_level": {
+                  "type": "string",
+                  "enum": [
+                    "L1",
+                    "L2",
+                    "L3",
+                    "L4",
+                    "L5"
+                  ]
+                },
+                "conditions": {
+                  "type": "object",
+                  "properties": {
+                    "budget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "zero_budget",
+                        "low_budget",
+                        "high_budget",
+                        null
+                      ]
+                    },
+                    "cadence": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "one_off",
+                        "monthly",
+                        "weekly",
+                        "daily",
+                        null
+                      ]
+                    },
+                    "team_size": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "solo",
+                        "small_team",
+                        "large_team",
+                        null
+                      ]
+                    },
+                    "time_to_results": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "short_term",
+                        "mid_term",
+                        "long_term",
+                        null
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "best_for": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "base_version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "archived": {
+                  "type": "boolean"
+                },
+                "import_key": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "location": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rolled_back_from_version": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "quality_report": {
+                  "type": "object",
+                  "properties": {
+                    "total_statements": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "cited_statements": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "inference_only_statements": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "unverified_statements": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "inference_only_ratio": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "error",
+                              "warning"
+                            ]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "severity",
+                          "code",
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "total_statements",
+                    "cited_statements",
+                    "inference_only_statements",
+                    "unverified_statements",
+                    "inference_only_ratio",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                },
+                "normalizations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string"
+                      },
+                      "to": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "from",
+                      "to"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "status",
+                "storage",
+                "created",
+                "private_playbook_id",
+                "title",
+                "tags",
+                "custom_tags",
+                "summary",
+                "entry_kind",
+                "knowledge_status",
+                "evidence_level",
+                "conditions",
+                "base_version",
+                "archived",
+                "quality_report",
+                "updated_at"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "validated"
+                },
+                "storage": {
+                  "type": "string",
+                  "enum": [
+                    "hosted",
+                    "local"
+                  ]
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "create",
+                    "evolve",
+                    "fork"
+                  ]
+                },
+                "private_playbook_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "custom_tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "entry_kind": {
+                  "type": "string",
+                  "enum": [
+                    "tactic",
+                    "claim_check"
+                  ]
+                },
+                "knowledge_status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "active",
+                    "contested",
+                    "superseded"
+                  ]
+                },
+                "evidence_level": {
+                  "type": "string",
+                  "enum": [
+                    "L1",
+                    "L2",
+                    "L3",
+                    "L4",
+                    "L5"
+                  ]
+                },
+                "conditions": {
+                  "type": "object",
+                  "properties": {
+                    "budget": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "zero_budget",
+                        "low_budget",
+                        "high_budget",
+                        null
+                      ]
+                    },
+                    "cadence": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "one_off",
+                        "monthly",
+                        "weekly",
+                        "daily",
+                        null
+                      ]
+                    },
+                    "team_size": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "solo",
+                        "small_team",
+                        "large_team",
+                        null
+                      ]
+                    },
+                    "time_to_results": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "short_term",
+                        "mid_term",
+                        "long_term",
+                        null
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "best_for": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "quality_report": {
+                  "type": "object",
+                  "properties": {
+                    "total_statements": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "cited_statements": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "inference_only_statements": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "unverified_statements": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "inference_only_ratio": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "error",
+                              "warning"
+                            ]
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "severity",
+                          "code",
+                          "path",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "total_statements",
+                    "cited_statements",
+                    "inference_only_statements",
+                    "unverified_statements",
+                    "inference_only_ratio",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                },
+                "normalizations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string"
+                      },
+                      "to": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "from",
+                      "to"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "status",
+                "storage",
+                "action",
+                "title",
+                "tags",
+                "custom_tags",
+                "summary",
+                "entry_kind",
+                "knowledge_status",
+                "evidence_level",
+                "conditions",
+                "quality_report"
+              ]
+            }
           ]
         },
         "annotations": {
