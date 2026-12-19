@@ -42,6 +42,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "status.unverified": "Unverified",
   "status.mixed": "Mixed",
   "status.not_found": "Not found",
+  "status.not_judged": "Not judged",
 
   // Verdicts & probe results
   "verdict.pass": "Pass",
@@ -69,6 +70,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "score.notFound": "Not scored",
 
   // Key facts strip
+  "facts.sectionAria": "Key facts",
   "facts.revenue": "Revenue",
   "facts.visits": "Monthly visits",
   "facts.traction": "Time to traction",
@@ -243,6 +245,11 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "viewer.noTeardowns": "No saved teardown reports yet.",
   "viewer.findingsCount": "{count, plural, one {# finding} other {# findings}}",
   "viewer.teardownsCount": "{count, plural, one {# teardown} other {# teardowns}}",
+  "viewer.chaptersCount": "{count, plural, one {# chapter} other {# chapters}}",
+  "viewer.figuresCount": "{count, plural, one {# figure} other {# figures}}",
+  "viewer.sourcesCount": "{count, plural, one {# source} other {# sources}}",
+  "viewer.freshUntil": "Fresh until {date}",
+  "viewer.answeredRatio": "{answered}/{total} answered",
   "viewer.researchTitle": "Site research",
   "viewer.researchBack": "All sites",
   "viewer.researchFindings": "Findings by unit",

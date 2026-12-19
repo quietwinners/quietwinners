@@ -3,6 +3,7 @@
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { getLocaleMessages, matchSupportedLocale, resolveLocale } from "@quietwinners/renderer/locales";
 import { exportTeardownHtml } from "@quietwinners/renderer/ssr";
 
 import { DEFAULT_VIEWER_HOST, DEFAULT_VIEWER_PORT } from "./config.js";
@@ -26,7 +27,7 @@ Usage:
   quietwinners serve [--port ${DEFAULT_VIEWER_PORT}] [--host ${DEFAULT_VIEWER_HOST}] [--mcp] [--db <path>]
       Start the local loopback web viewer (add --mcp for Streamable HTTP at /mcp).
 
-  quietwinners export <teardown-id-or-host> [--out <file.html>] [--db <path>]
+  quietwinners export <teardown-id-or-host> [--out <file.html>] [--lang <locale>] [--db <path>]
       Export a saved teardown report as a standalone offline HTML file.
 
   quietwinners list [host] [--db <path>]
@@ -181,7 +182,17 @@ async function runCli(argv: readonly string[]): Promise<number> {
         return 1;
       }
       const evidence = await runtime.siteResearch.getEvidence(teardown.host);
-      const html = exportTeardownHtml(toRendererTeardown(teardown, evidence));
+      const requestedLocale = stringFlag(flags, "lang") ?? teardown.language;
+      const uiLocale = resolveLocale(requestedLocale);
+      const cleanRaw = requestedLocale?.trim().replace(/_/g, "-");
+      const htmlLocale =
+        matchSupportedLocale(requestedLocale) ??
+        (cleanRaw && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(cleanRaw) ? cleanRaw : uiLocale);
+      const messages = getLocaleMessages(uiLocale);
+      const html = exportTeardownHtml(toRendererTeardown(teardown, evidence, { messages }), {
+        locale: htmlLocale,
+        messages,
+      });
       const outPath = resolve(
         stringFlag(flags, "out") ??
           `${sanitizeExportFilename(teardown.host)}-${sanitizeExportFilename(teardown.id.slice(0, 8))}.html`,

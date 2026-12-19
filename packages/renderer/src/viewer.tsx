@@ -204,10 +204,10 @@ export function DashboardView({ data }: { data: DashboardData }) {
                     <div className="qw-viewer-card-meta">
                       <span>{shortDate(item.created_at, locale)}</span>
                       {typeof item.chapter_count === "number" ? (
-                        <span>{item.chapter_count} chapters</span>
+                        <span>{t("viewer.chaptersCount", { count: item.chapter_count })}</span>
                       ) : null}
                       {typeof item.figure_count === "number" ? (
-                        <span>{item.figure_count} figures</span>
+                        <span>{t("viewer.figuresCount", { count: item.figure_count })}</span>
                       ) : null}
                     </div>
                   </>
@@ -299,7 +299,9 @@ export function SiteResearchView({ data }: { data: SiteResearchData }) {
               <h1 className="mt-title">{data.title || host}</h1>
               <div className="mt-head-sub">
                 <span>{t("viewer.findingsCount", { count: findings.length })}</span>
-                <span className="mt-meta-sep">{evidence.length} sources</span>
+                <span className="mt-meta-sep">
+                  {t("viewer.sourcesCount", { count: evidence.length })}
+                </span>
                 {teardowns.length > 0 ? (
                   <span className="mt-meta-sep">
                     {t("viewer.teardownsCount", { count: teardowns.length })}
@@ -346,7 +348,11 @@ export function SiteResearchView({ data }: { data: SiteResearchData }) {
                             </span>
                             <span
                               className={`qw-badge qw-badge--${f.freshness}`}
-                              title={f.freshUntil ? `Fresh until ${f.freshUntil}` : undefined}
+                              title={
+                                f.freshUntil
+                                  ? t("viewer.freshUntil", { date: f.freshUntil })
+                                  : undefined
+                              }
                             >
                               {t(freshKey) === freshKey ? f.freshness : t(freshKey)}
                             </span>
@@ -445,7 +451,10 @@ export function SiteResearchView({ data }: { data: SiteResearchData }) {
                     <span className="qw-research-q-id">{p.id}</span>
                     {typeof p.answeredCount === "number" && typeof p.questionCount === "number" ? (
                       <span>
-                        {p.answeredCount}/{p.questionCount} answered
+                        {t("viewer.answeredRatio", {
+                          answered: p.answeredCount,
+                          total: p.questionCount,
+                        })}
                       </span>
                     ) : null}
                     {p.createdAt ? <span>{shortDate(p.createdAt, locale)}</span> : null}

@@ -8,6 +8,12 @@
   box-sizing: border-box;
 }
 
+:lang(ko) .rq-scope,
+.rq-scope:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
 .rq-scope *,
 .rq-scope *::before,
 .rq-scope *::after {

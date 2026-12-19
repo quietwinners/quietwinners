@@ -29,6 +29,8 @@ import {
 } from "@quietwinners/renderer";
 
 import { apiGet } from "../api.js";
+import { useWebI18n, type WebTranslator } from "../i18n.js";
+import type { WebMessageKey } from "../locales/index.js";
 import type { LocalPlaybookDetailPayload, LocalPlaybooksListPayload } from "../types.js";
 
 export const BUDGET_LABELS: Readonly<Record<PlaybookBudgetCondition, string>> = {
@@ -67,6 +69,7 @@ export function matchesPlaybookTag(item: PlaybookSummaryData, tagKey: string): b
 export function computePlaybookFacetCounts(
   items: readonly PlaybookSummaryData[],
   activeTag: string | "all",
+  t?: WebTranslator,
 ): {
   effectiveTag: string | "all";
   tags: Array<{ id: string; label: string; count: number; isCustom?: boolean }>;
@@ -108,25 +111,31 @@ export function computePlaybookFacetCounts(
 
   const budgets = PLAYBOOK_BUDGET_CONDITIONS.map((budget) => ({
     id: budget,
-    label: BUDGET_LABELS[budget],
+    label: t ? t(`playbooks.condition.budget.${budget}` as WebMessageKey) : BUDGET_LABELS[budget],
     count: scoped.filter((item) => item.conditions?.budget === budget).length,
   })).filter((entry) => entry.count > 0);
 
   const cadences = PLAYBOOK_CADENCE_CONDITIONS.map((cadence) => ({
     id: cadence,
-    label: CADENCE_LABELS[cadence],
+    label: t
+      ? t(`playbooks.condition.cadence.${cadence}` as WebMessageKey)
+      : CADENCE_LABELS[cadence],
     count: scoped.filter((item) => item.conditions?.cadence === cadence).length,
   })).filter((entry) => entry.count > 0);
 
   const teamSizes = PLAYBOOK_TEAM_SIZE_CONDITIONS.map((teamSize) => ({
     id: teamSize,
-    label: TEAM_SIZE_LABELS[teamSize],
+    label: t
+      ? t(`playbooks.condition.teamSize.${teamSize}` as WebMessageKey)
+      : TEAM_SIZE_LABELS[teamSize],
     count: scoped.filter((item) => item.conditions?.team_size === teamSize).length,
   })).filter((entry) => entry.count > 0);
 
   const timeToResults = PLAYBOOK_TIME_TO_RESULTS_CONDITIONS.map((ttr) => ({
     id: ttr,
-    label: TIME_TO_RESULTS_LABELS[ttr],
+    label: t
+      ? t(`playbooks.condition.timeToResults.${ttr}` as WebMessageKey)
+      : TIME_TO_RESULTS_LABELS[ttr],
     count: scoped.filter((item) => item.conditions?.time_to_results === ttr).length,
   })).filter((entry) => entry.count > 0);
 
@@ -200,6 +209,7 @@ function PlaybookAuditBanner({
   onToggleOpen: () => void;
   onNavigate: (href: string) => void;
 }) {
+  const { t } = useWebI18n();
   const itemById = useMemo(() => {
     const map = new Map<string, PlaybookSummaryData>();
     for (const item of items) {
@@ -235,7 +245,7 @@ function PlaybookAuditBanner({
   return (
     <section
       className={`qw-audit-banner ${warningCount > 0 ? "qw-audit-banner--warn" : "qw-audit-banner--ok"}`}
-      aria-label="Playbook library health audit"
+      aria-label={t("playbooks.audit.aria")}
       data-audit-status={warningCount > 0 ? "attention" : "healthy"}
     >
       <div className="qw-audit-banner-top">
@@ -246,41 +256,41 @@ function PlaybookAuditBanner({
             ) : (
               <CheckCircle2 size={15} aria-hidden="true" />
             )}
-            <strong>Library Health Audit</strong>
+            <strong>{t("playbooks.audit.title")}</strong>
           </div>
           <div className="qw-audit-counts">
             <span className="qw-audit-metric" data-audit-metric="active">
-              Active: <strong>{audit.active_count}</strong>
+              {t("playbooks.audit.active")} <strong>{audit.active_count}</strong>
             </span>
             <span className="qw-audit-metric" data-audit-metric="draft">
-              Draft: <strong>{audit.draft_count}</strong>
+              {t("playbooks.audit.draft")} <strong>{audit.draft_count}</strong>
             </span>
             <span
               className={`qw-audit-metric ${audit.contested_count > 0 ? "qw-audit-metric--warn" : ""}`}
               data-audit-metric="contested"
             >
-              Contested: <strong>{audit.contested_count}</strong>
+              {t("playbooks.audit.contested")} <strong>{audit.contested_count}</strong>
             </span>
             <span
               className={`qw-audit-metric ${audit.stale_ids.length > 0 ? "qw-audit-metric--warn" : ""}`}
               data-audit-metric="stale"
             >
-              Stale (&gt;180d): <strong>{audit.stale_ids.length}</strong>
+              {t("playbooks.audit.stale")} <strong>{audit.stale_ids.length}</strong>
             </span>
             <span
               className={`qw-audit-metric ${audit.high_inference_ids.length > 0 ? "qw-audit-metric--warn" : ""}`}
               data-audit-metric="high_inference"
             >
-              High inference: <strong>{audit.high_inference_ids.length}</strong>
+              {t("playbooks.audit.highInference")} <strong>{audit.high_inference_ids.length}</strong>
             </span>
             {audit.superseded_count > 0 ? (
               <span className="qw-audit-metric" data-audit-metric="superseded">
-                Superseded: <strong>{audit.superseded_count}</strong>
+                {t("playbooks.audit.superseded")} <strong>{audit.superseded_count}</strong>
               </span>
             ) : null}
             {audit.issues.length > 0 ? (
               <span className="qw-audit-metric qw-audit-metric--risk" data-audit-metric="issues">
-                Validation issues: <strong>{audit.issues.length}</strong>
+                {t("playbooks.audit.issues")} <strong>{audit.issues.length}</strong>
               </span>
             ) : null}
           </div>
@@ -293,7 +303,7 @@ function PlaybookAuditBanner({
             aria-expanded={open}
             onClick={onToggleOpen}
           >
-            <span>{open ? "Hide audit details" : "Inspect audit details"}</span>
+            <span>{open ? t("playbooks.audit.hideDetails") : t("playbooks.audit.inspectDetails")}</span>
             {open ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
           </button>
         ) : null}
@@ -303,7 +313,7 @@ function PlaybookAuditBanner({
         <div className="qw-audit-drawer" data-audit-drawer="open">
           {audit.contested_ids.length > 0 ? (
             <div className="qw-audit-group" data-audit-group="contested">
-              <span className="qw-audit-group-label">Contested playbooks</span>
+              <span className="qw-audit-group-label">{t("playbooks.audit.group.contested")}</span>
               <div className="qw-audit-id-list">
                 {audit.contested_ids.map((id) => renderIdChip(id, "contested"))}
               </div>
@@ -312,7 +322,7 @@ function PlaybookAuditBanner({
 
           {audit.stale_ids.length > 0 ? (
             <div className="qw-audit-group" data-audit-group="stale">
-              <span className="qw-audit-group-label">Stale (unverified for over 180 days)</span>
+              <span className="qw-audit-group-label">{t("playbooks.audit.group.stale")}</span>
               <div className="qw-audit-id-list">
                 {audit.stale_ids.map((id) => renderIdChip(id, "stale"))}
               </div>
@@ -321,7 +331,7 @@ function PlaybookAuditBanner({
 
           {audit.high_inference_ids.length > 0 ? (
             <div className="qw-audit-group" data-audit-group="high_inference">
-              <span className="qw-audit-group-label">High inference ratio (&gt;50%)</span>
+              <span className="qw-audit-group-label">{t("playbooks.audit.group.highInference")}</span>
               <div className="qw-audit-id-list">
                 {audit.high_inference_ids.map((id) => renderIdChip(id, "high-inf"))}
               </div>
@@ -330,7 +340,7 @@ function PlaybookAuditBanner({
 
           {audit.superseded_ids.length > 0 ? (
             <div className="qw-audit-group" data-audit-group="superseded">
-              <span className="qw-audit-group-label">Superseded tombstones</span>
+              <span className="qw-audit-group-label">{t("playbooks.audit.group.superseded")}</span>
               <div className="qw-audit-id-list">
                 {audit.superseded_ids.map((id) => renderIdChip(id, "superseded"))}
               </div>
@@ -339,7 +349,7 @@ function PlaybookAuditBanner({
 
           {audit.issues.length > 0 ? (
             <div className="qw-audit-group" data-audit-group="issues">
-              <span className="qw-audit-group-label">Validation errors</span>
+              <span className="qw-audit-group-label">{t("playbooks.audit.group.issues")}</span>
               <ul className="qw-audit-issue-list">
                 {audit.issues.map((issue, idx) => {
                   const matched = itemById.get(issue.playbook_id);
@@ -370,10 +380,10 @@ function PlaybookAuditBanner({
 }
 
 class PlaybookDetailErrorBoundary extends Component<
-  { playbookId: string; onBack: () => void; children: ReactNode },
+  { playbookId: string; onBack: () => void; t: WebTranslator; children: ReactNode },
   { hasError: boolean; message: string | null }
 > {
-  constructor(props: { playbookId: string; onBack: () => void; children: ReactNode }) {
+  constructor(props: { playbookId: string; onBack: () => void; t: WebTranslator; children: ReactNode }) {
     super(props);
     this.state = { hasError: false, message: null };
   }
@@ -381,20 +391,21 @@ class PlaybookDetailErrorBoundary extends Component<
   static getDerivedStateFromError(error: unknown): { hasError: boolean; message: string | null } {
     return {
       hasError: true,
-      message: error instanceof Error ? error.message : "Could not render playbook.",
+      message: error instanceof Error ? error.message : null,
     };
   }
 
   render() {
     if (this.state.hasError) {
+      const { t } = this.props;
       return (
         <div className="qw-notice qw-notice--error" role="alert">
           <p>
-            Could not render playbook <code>{this.props.playbookId}</code>:{" "}
-            {this.state.message ?? "Malformed playbook data."}
+            {t("playbooks.error.renderHeading")} <code>{this.props.playbookId}</code>:{" "}
+            {this.state.message ?? t("playbooks.error.malformed")}
           </p>
           <button type="button" className="qw-btn-subtle" onClick={this.props.onBack}>
-            Back to all local playbooks
+            {t("playbooks.error.backAll")}
           </button>
         </div>
       );
@@ -420,6 +431,7 @@ export function PlaybooksView({
   initialDetailData?: LocalPlaybookDetailPayload | null;
   defaultAuditOpen?: boolean;
 }) {
+  const { t } = useWebI18n();
   const [listData, setListData] = useState<LocalPlaybooksListPayload | null>(
     initialListData ?? null,
   );
@@ -457,7 +469,7 @@ export function PlaybooksView({
         .catch((err) => {
           if (!cancelled) {
             setDetailData(null);
-            setError(err instanceof Error ? err.message : "Could not load local playbook.");
+            setError(err instanceof Error ? err.message : t("playbooks.loadDetailError"));
           }
         })
         .finally(() => {
@@ -472,7 +484,7 @@ export function PlaybooksView({
         .catch((err) => {
           if (!cancelled) {
             setListData(null);
-            setError(err instanceof Error ? err.message : "Could not list local playbooks.");
+            setError(err instanceof Error ? err.message : t("playbooks.loadListError"));
           }
         })
         .finally(() => {
@@ -482,13 +494,13 @@ export function PlaybooksView({
     return () => {
       cancelled = true;
     };
-  }, [playbookId]);
+  }, [playbookId, t]);
 
   const allItems = listData?.items ?? [];
 
   const facetCounts = useMemo(
-    () => computePlaybookFacetCounts(allItems, activeTag),
-    [allItems, activeTag],
+    () => computePlaybookFacetCounts(allItems, activeTag, t),
+    [allItems, activeTag, t],
   );
 
   const effectiveTag = facetCounts.effectiveTag;
@@ -536,19 +548,20 @@ export function PlaybooksView({
     return (
       <div className="qw-stack">
         {error ? <div className="qw-notice qw-notice--error">{error}</div> : null}
-        {loading ? <p className="qw-page-sub">Loading local playbook...</p> : null}
+        {loading ? <p className="qw-page-sub">{t("playbooks.loadingDetail")}</p> : null}
         {activeDetailData ? (
           <PlaybookDetailErrorBoundary
             key={playbookId}
             playbookId={playbookId}
             onBack={() => onNavigate("/playbooks")}
+            t={t}
           >
             <PlaybookCardView
               mode="detail"
               playbook={activeDetailData.playbook}
               detail={activeDetailData.detail}
               backHref="/playbooks"
-              backLabel="All Local Playbooks"
+              backLabel={t("playbooks.backAllLabel")}
               relatedHref={(id) =>
                 id.startsWith("pb_") ? null : `/playbooks/${encodeURIComponent(id)}`
               }
@@ -558,7 +571,7 @@ export function PlaybooksView({
               headerActionsSlot={
                 <div className="qw-row" data-playbook-export-actions="true">
                   {activeDetailData.location ? (
-                    <span className="qw-meta-chip" title="Local file">
+                    <span className="qw-meta-chip" title={t("playbooks.localFileTitle")}>
                       {activeDetailData.location}
                     </span>
                   ) : null}
@@ -569,7 +582,7 @@ export function PlaybooksView({
                     data-export-format="yaml"
                   >
                     <FileCode2 size={13} aria-hidden="true" />
-                    <span>Export .yaml</span>
+                    <span>{t("playbooks.exportYaml")}</span>
                     <Download size={12} aria-hidden="true" />
                   </a>
                   <a
@@ -579,7 +592,7 @@ export function PlaybooksView({
                     data-export-format="md"
                   >
                     <FileText size={13} aria-hidden="true" />
-                    <span>Export .md</span>
+                    <span>{t("playbooks.exportMd")}</span>
                     <Download size={12} aria-hidden="true" />
                   </a>
                 </div>
@@ -608,17 +621,17 @@ export function PlaybooksView({
     <div className="qw-stack">
       <div className="qw-page-head">
         <div>
-          <h1 className="qw-page-title">Local Playbooks</h1>
+          <h1 className="qw-page-title">{t("playbooks.title")}</h1>
           <p className="qw-page-sub">
-            Private YAML and Markdown playbooks read from{" "}
-            <code>{listData?.playbooksDir ?? "~/.quietwinners/playbooks"}</code> (zero network
-            upload).
+            {t("playbooks.subtitleBefore")}
+            <code>{listData?.playbooksDir ?? "~/.quietwinners/playbooks"}</code>
+            {t("playbooks.subtitleAfter")}
           </p>
         </div>
       </div>
 
       {error ? <div className="qw-notice qw-notice--error">{error}</div> : null}
-      {loading ? <p className="qw-page-sub">Scanning local playbooks...</p> : null}
+      {loading ? <p className="qw-page-sub">{t("playbooks.scanning")}</p> : null}
 
       {listData?.audit && listData.audit.total_playbooks > 0 ? (
         <PlaybookAuditBanner
@@ -639,7 +652,7 @@ export function PlaybooksView({
         filterBarSlot={
           <div className="qw-pb-dual-filter">
             <div className="qw-pb-filter-top">
-              <div className="qw-preset-bar" role="group" aria-label="Filter by tag">
+              <div className="qw-preset-bar" role="group" aria-label={t("playbooks.filterTagAria")}>
                 <button
                   type="button"
                   data-tag-chip="all"
@@ -647,7 +660,7 @@ export function PlaybooksView({
                   className={`qw-preset-btn ${effectiveTag === "all" ? "is-active" : ""}`}
                   onClick={() => setActiveTag("all")}
                 >
-                  All ({allItems.length})
+                  {t("playbooks.filterAll", { count: allItems.length })}
                 </button>
                 {facetCounts.tags.map((tag) => (
                   <button
@@ -668,7 +681,7 @@ export function PlaybooksView({
                 <input
                   className="qw-input"
                   style={{ flex: 1 }}
-                  placeholder="Filter local playbooks..."
+                  placeholder={t("playbooks.searchPlaceholder")}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -676,7 +689,7 @@ export function PlaybooksView({
             </div>
 
             {hasConditionChips ? (
-              <div className="qw-preset-bar" role="group" aria-label="Filter by conditions">
+              <div className="qw-preset-bar" role="group" aria-label={t("playbooks.filterConditionsAria")}>
                 {facetCounts.budgets.map((item) => (
                   <button
                     key={`budget:${item.id}`}
@@ -742,10 +755,8 @@ export function PlaybooksView({
         emptySlot={
           hasActiveFilters && allItems.length > 0 ? (
             <div className="qw-empty-state">
-              <h2 className="qw-empty-title">No matching playbooks</h2>
-              <p className="qw-empty-body">
-                No local playbooks match the current tag, condition, and search filters.
-              </p>
+              <h2 className="qw-empty-title">{t("playbooks.noMatchTitle")}</h2>
+              <p className="qw-empty-body">{t("playbooks.noMatchBody")}</p>
               <div style={{ marginTop: 12 }}>
                 <button
                   type="button"
@@ -759,17 +770,17 @@ export function PlaybooksView({
                     setQuery("");
                   }}
                 >
-                  Clear filters
+                  {t("playbooks.clearFilters")}
                 </button>
               </div>
             </div>
           ) : (
             <div className="qw-empty-state">
-              <h2 className="qw-empty-title">No local playbook files found</h2>
+              <h2 className="qw-empty-title">{t("playbooks.emptyTitle")}</h2>
               <p className="qw-empty-body">
-                Drop YAML (.yaml) or Markdown (.md) files into{" "}
-                <code>{listData?.playbooksDir ?? "~/.quietwinners/playbooks"}</code> to browse,
-                audit, and export them locally.
+                {t("playbooks.emptyBodyBefore")}
+                <code>{listData?.playbooksDir ?? "~/.quietwinners/playbooks"}</code>
+                {t("playbooks.emptyBodyAfter")}
               </p>
             </div>
           )

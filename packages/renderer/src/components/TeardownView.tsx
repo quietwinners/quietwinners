@@ -161,7 +161,7 @@ export function TeardownView({
         ) : null}
 
         {keyFacts.length > 0 ? (
-          <section className="mt-facts" aria-label="Key facts">
+          <section className="mt-facts" aria-label={t("facts.sectionAria")}>
             <FactStrip tiles={keyFacts} />
           </section>
         ) : null}

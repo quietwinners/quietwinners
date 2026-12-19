@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { TeardownView } from "./components/TeardownView.js";
 import { RendererProvider, sanitizeRendererHref } from "./i18n.js";
+import { DEFAULT_MESSAGES } from "./messages.js";
 import type {
   DashboardData,
   SiteResearchData,
@@ -133,7 +134,9 @@ const STANDALONE_INTERACTION_SCRIPT = `(function(){
       if (tall) {
         var open = tall.classList.toggle("is-open");
         tallBtn.setAttribute("aria-expanded", open ? "true" : "false");
-        tallBtn.textContent = open ? "Collapse image" : "Show full image";
+        var collapseLabel = tallBtn.getAttribute("data-qw-collapse-label") || "Collapse image";
+        var expandLabel = tallBtn.getAttribute("data-qw-expand-label") || "Show full image";
+        tallBtn.textContent = open ? collapseLabel : expandLabel;
       }
       return;
     }
@@ -145,7 +148,7 @@ const STANDALONE_INTERACTION_SCRIPT = `(function(){
       if (codeEl && navigator.clipboard) {
         navigator.clipboard.writeText(codeEl.textContent || "").then(function() {
           var orig = copyBtn.textContent;
-          copyBtn.textContent = "Copied";
+          copyBtn.textContent = copyBtn.getAttribute("data-qw-copied-label") || "Copied";
           setTimeout(function() { copyBtn.textContent = orig; }, 1500);
         });
       }
@@ -242,8 +245,9 @@ export function exportTeardownHtml(
   options: ViewerRenderOptions = {},
 ): string {
   const locale = options.locale ?? teardown.language ?? "en";
+  const msg = (key: string) => options.messages?.[key] ?? DEFAULT_MESSAGES[key] ?? key;
   const css = options.inlineCss ?? getRendererCss();
-  const docTitle = options.title || teardown.title || `${teardown.site} - Teardown`;
+  const docTitle = options.title || teardown.title || `${teardown.site} - ${msg("teardown.eyebrow")}`;
   const backHref = sanitizeHref(options.backHref);
   const siteResearchHref = sanitizeHref(options.siteResearchHref);
   const reportHtml = renderTeardownToHtml(teardown, options);
@@ -251,12 +255,12 @@ export function exportTeardownHtml(
   const navButtons: string[] = [];
   if (backHref) {
     navButtons.push(
-      `<a href="${escapeHtml(backHref)}" class="qw-viewer-btn">&#8592; ${escapeHtml(options.backLabel || "Back")}</a>`,
+      `<a href="${escapeHtml(backHref)}" class="qw-viewer-btn">&#8592; ${escapeHtml(options.backLabel || msg("common.back"))}</a>`,
     );
   }
   if (siteResearchHref) {
     navButtons.push(
-      `<a href="${escapeHtml(siteResearchHref)}" class="qw-viewer-btn">Site research</a>`,
+      `<a href="${escapeHtml(siteResearchHref)}" class="qw-viewer-btn">${escapeHtml(msg("viewer.researchTitle"))}</a>`,
     );
   }
 
@@ -264,11 +268,11 @@ export function exportTeardownHtml(
 <header class="qw-viewer-bar">
   <div class="qw-viewer-bar-left">
     ${navButtons.join("\n    ")}
-    <span class="qw-viewer-brand"><span class="qw-viewer-brand-dot" aria-hidden="true"></span><span>Quiet Winners</span></span>
+    <span class="qw-viewer-brand"><span class="qw-viewer-brand-dot" aria-hidden="true"></span><span>${escapeHtml(msg("viewer.brand"))}</span></span>
   </div>
   <div class="qw-viewer-bar-right">
-    <button type="button" class="qw-viewer-btn" data-qw-theme-toggle="true">Toggle theme</button>
-    <button type="button" class="qw-viewer-btn" data-qw-print-btn="true">Print</button>
+    <button type="button" class="qw-viewer-btn" data-qw-theme-toggle="true">${escapeHtml(msg("common.theme"))}</button>
+    <button type="button" class="qw-viewer-btn" data-qw-print-btn="true">${escapeHtml(msg("common.print"))}</button>
   </div>
 </header>
 <main class="qw-viewer-main">
@@ -294,8 +298,9 @@ export function renderDashboardHtml(
   options: ViewerRenderOptions = {},
 ): string {
   const locale = options.locale ?? "en";
+  const msg = (key: string) => options.messages?.[key] ?? DEFAULT_MESSAGES[key] ?? key;
   const css = options.inlineCss ?? getRendererCss();
-  const title = options.title || data.title || "Quiet Winners - Local research";
+  const title = options.title || data.title || `${msg("viewer.brand")} - ${msg("viewer.dashboardTitle")}`;
   const bodyHtml = renderToStaticMarkup(
     createElement(RendererProvider, {
       locale,
@@ -322,8 +327,9 @@ export function renderSiteResearchHtml(
   options: ViewerRenderOptions = {},
 ): string {
   const locale = options.locale ?? "en";
+  const msg = (key: string) => options.messages?.[key] ?? DEFAULT_MESSAGES[key] ?? key;
   const css = options.inlineCss ?? getRendererCss();
-  const title = options.title || data.title || `${data.host || data.site} - Site research`;
+  const title = options.title || data.title || `${data.host || data.site} - ${msg("viewer.researchTitle")}`;
   const bodyHtml = renderToStaticMarkup(
     createElement(RendererProvider, {
       locale,

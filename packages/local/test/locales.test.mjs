@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { getLocaleMessages, SUPPORTED_LOCALES } from "@quietwinners/renderer/locales";
+
+import { createLocalRuntime, startLocalHttpServer } from "../dist/index.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CLI_PATH = join(HERE, "..", "dist", "cli.js");
+
+function makeMockSite() {
+  const html = `<!doctype html><html><head><title>Locale Sample</title></head><body><p>Starter plan is $19/month.</p></body></html>`;
+  return new Promise((resolve) => {
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      res.end(html);
+    });
+    server.listen(0, "127.0.0.1", () => {
+      const port = server.address().port;
+      resolve({
+        baseUrl: `http://127.0.0.1:${port}`,
+        close: () => new Promise((r) => server.close(() => r())),
+      });
+    });
+  });
+}
+
+describe("Local CLI export and HTTP viewer localization", () => {
+  it("renders localized teardown exports, viewer routes, and SSR fallback pages with English fallback", async () => {
+    const tmpDir = mkdtempSync(join(tmpdir(), "qw-locale-e2e-"));
+    const dbPath = join(tmpDir, "quietwinners.db");
+    const mockSite = await makeMockSite();
+
+    const runtime = createLocalRuntime({
+      dbPath,
+      env: { QUIETWINNERS_HOME: tmpDir, QUIETWINNERS_NO_UPDATE_CHECK: "1" },
+      fetchOptions: { allowPrivateHosts: true },
+      dataFetcherOptions: {
+        disableExternalApis: true,
+        siteBaseUrl: () => mockSite.baseUrl,
+      },
+    });
+
+    async function callOk(name, args) {
+      const res = await runtime.dispatch(name, args);
+      assert.equal(res.type, "ok", `${name} failed: ${JSON.stringify(res)}`);
+      return res.value;
+    }
+
+    try {
+      const plan = await callOk("plan_teardown", {
+        site: "localesample.example",
+        mode: "quick",
+        host: { browser: false, subagents: false },
+      });
+      const confirmed = await callOk("confirm_teardown_plan", {
+        action: "confirm",
+        plan_token: plan.plan_token,
+      });
+      const planId = String(confirmed.plan_id);
+      const pricingAssign =
+        confirmed.assignments.find((a) => a.questions.some((q) => q.startsWith("pricing."))) ??
+        confirmed.assignments[0];
+
+      const rec = await callOk("record_findings", {
+        plan_id: planId,
+        assignment_id: pricingAssign.assignment_id,
+        evidence: [
+          {
+            ref: "q1",
+            kind: "quote",
+            url: `${mockSite.baseUrl}/`,
+            quote: "Starter plan is $19/month.",
+          },
+        ],
+        findings: [
+          {
+            finding_id: "f-loc-1",
+            question: "pricing.plans",
+            level: "quick",
+            status: "supported",
+            claim_type: "verified",
+            value: [{ plan: "Starter", price: 19, currency: "USD", period: "month" }],
+            statement: "Starter plan is $19/month.",
+            evidence: ["q1"],
+          },
+        ],
+      });
+      const evId = rec.evidence[0].evidence_id;
+
+      await callOk("run_site_judgment", { plan_id: planId, judgment: "revenue" });
+      await callOk("run_site_judgment", { plan_id: planId, judgment: "engine" });
+
+      const savedIds = {};
+      for (const lang of [...SUPPORTED_LOCALES, "fr"]) {
+        const saved = await callOk("save_teardown_report", {
+          plan_id: planId,
+          idempotency_key: `loc-save-${lang}`,
+          dry_run: false,
+          language: lang,
+          one_pager: {
+            headline: `Locale sample report (${lang})`,
+            why_it_grew: `Steady search growth [${evId}].`,
+            channels: `Organic discovery [${evId}].`,
+            revenue: `Starter plan is $19/month [${evId}].`,
+            time_to_build: `Two weeks MVP [${evId}].`,
+            main_risk: `Search competition [${evId}].`,
+          },
+          chapters: [
+            {
+              key: "growth",
+              title: "Growth",
+              sections: [{ heading: "Overview", body: `Starter plan is $19/month [${evId}].` }],
+            },
+          ],
+          figures: [],
+        });
+        assert.equal(saved.status, "saved");
+        savedIds[lang] = saved.teardown_id;
+      }
+
+      // 1. CLI export picks up teardown.language (and falls back cleanly for "fr")
+      for (const lang of ["ja", "zh-Hant", "ko", "es", "pt-BR", "fr"]) {
+        const outFile = join(tmpDir, `export-${lang}.html`);
+        execFileSync(
+          process.execPath,
+          [CLI_PATH, "export", savedIds[lang], "--db", dbPath, "--out", outFile],
+          { env: { ...process.env, QUIETWINNERS_HOME: tmpDir, QUIETWINNERS_NO_UPDATE_CHECK: "1" } },
+        );
+        const exported = readFileSync(outFile, "utf8");
+        const expectedMessages = getLocaleMessages(lang);
+        assert.ok(exported.includes(`<html lang="${lang}">`), `CLI export lang for ${lang}`);
+        assert.ok(
+          exported.includes(expectedMessages["teardown.onePager"]),
+          `CLI export onePager for ${lang}`,
+        );
+        assert.ok(
+          exported.includes(expectedMessages["status.not_judged"]),
+          `CLI export not_judged tile for ${lang}`,
+        );
+      }
+
+      // 2. HTTP routes (/teardowns/:id, /teardowns/:id/export, and SSR fallback / and /sites/:host)
+      const srv = await startLocalHttpServer(runtime, {
+        host: "127.0.0.1",
+        port: 0,
+        webDistDir: null,
+      });
+      try {
+        for (const lang of ["zh-Hans", "zh-Hant", "ja", "ko", "es", "pt-BR", "fr"]) {
+          const expectedMessages = getLocaleMessages(lang);
+          const viewRes = await fetch(`${srv.url}/teardowns/${savedIds[lang]}`);
+          assert.equal(viewRes.status, 200);
+          const viewHtml = await viewRes.text();
+          assert.ok(viewHtml.includes(`<html lang="${lang}">`), `HTTP view lang for ${lang}`);
+          assert.ok(viewHtml.includes(expectedMessages["teardown.onePager"]));
+          assert.ok(viewHtml.includes(expectedMessages["viewer.dashboardTitle"]));
+
+          const expRes = await fetch(`${srv.url}/teardowns/${savedIds[lang]}/export`);
+          assert.equal(expRes.status, 200);
+          const expHtml = await expRes.text();
+          assert.ok(expHtml.includes(`<html lang="${lang}">`), `HTTP export lang for ${lang}`);
+          assert.ok(expHtml.includes(expectedMessages["common.print"]));
+        }
+
+        // SSR fallback Dashboard & Site Research respect Accept-Language, cookie, and ?lang=
+        const jaDash = await (
+          await fetch(`${srv.url}/`, { headers: { "accept-language": "ja-JP,ja;q=0.9" } })
+        ).text();
+        assert.ok(jaDash.includes('<html lang="ja">'));
+        assert.ok(jaDash.includes(getLocaleMessages("ja")["viewer.dashboardTitle"]));
+
+        const koSite = await (
+          await fetch(`${srv.url}/sites/localesample.example`, {
+            headers: { cookie: "qw_locale=ko" },
+          })
+        ).text();
+        assert.ok(koSite.includes('<html lang="ko">'));
+        assert.ok(koSite.includes(getLocaleMessages("ko")["viewer.researchTitle"]));
+
+        const ptDash = await (await fetch(`${srv.url}/?lang=pt-BR`)).text();
+        assert.ok(ptDash.includes('<html lang="pt-BR">'));
+        assert.ok(ptDash.includes(getLocaleMessages("pt-BR")["viewer.dashboardTitle"]));
+      } finally {
+        await srv.close();
+      }
+    } finally {
+      runtime.close();
+      await mockSite.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

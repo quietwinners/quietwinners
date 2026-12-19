@@ -145,6 +145,7 @@ function CodeBlock({
           type="button"
           className="mt-code-copy"
           data-qw-copy-btn="true"
+          data-qw-copied-label={t("common.copied")}
           onClick={handleCopy}
         >
           {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}

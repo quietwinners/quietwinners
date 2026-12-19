@@ -11,6 +11,13 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP = new Set(['.git', 'node_modules', '.claude']);
+// Localized UI dictionaries and translated READMEs are the only files allowed to contain CJK text.
+const LOCALIZED_PATHS = [
+  /^packages\/renderer\/src\/locales\/[a-z]{2,3}(?:-[A-Za-z0-9]+)*\.(?:ts|json)$/,
+  /^packages\/web\/src\/locales\/[a-z]{2,3}(?:-[A-Za-z0-9]+)*\.(?:ts|json)$/,
+  /^README\.[a-z]{2,3}(?:-[A-Za-z0-9]+)*\.md$/,
+];
+const isLocalizedPath = (file) => LOCALIZED_PATHS.some((re) => re.test(file));
 // Code point ranges: CJK punctuation, kana, CJK ideographs, Hangul, full-width forms.
 const RANGES = [
   [0x3000, 0x303f],
@@ -65,6 +72,7 @@ function readText(path) {
 
 let bad = 0;
 for (const file of gitFiles() ?? walk(ROOT)) {
+  if (isLocalizedPath(file)) continue;
   const text = readText(join(ROOT, file));
   if (text === null) continue;
   text.split('\n').forEach((line, i) => {

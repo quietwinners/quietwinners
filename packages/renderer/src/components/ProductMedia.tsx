@@ -44,6 +44,8 @@ export function TallImage({ src, alt, tall = false, className = "" }: TallImageP
           type="button"
           className="rq-tall-btn"
           data-qw-tall-btn="true"
+          data-qw-expand-label={t("common.expand")}
+          data-qw-collapse-label={t("common.collapse")}
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
         >

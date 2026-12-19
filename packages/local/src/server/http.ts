@@ -18,6 +18,13 @@ import {
   type McpToolOutcome,
 } from "@quietwinners/core";
 import {
+  getLocaleMessages,
+  matchSupportedLocale,
+  resolveLocale,
+  resolveLocaleFromAcceptLanguage,
+  type SupportedLocale,
+} from "@quietwinners/renderer/locales";
+import {
   escapeHtml,
   exportTeardownHtml,
   getRendererCss,
@@ -142,6 +149,41 @@ export interface StartedLocalHttpServer {
   mcpToken: string | null;
   mode: "loopback" | "remote";
   close(): Promise<void>;
+}
+
+const LOCALE_COOKIE_NAME = "qw_locale";
+const VALID_LANG_TAG_RE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
+function resolveRequestLocale(req: IncomingMessage, parsedUrl: URL): SupportedLocale {
+  const fromQuery = matchSupportedLocale(parsedUrl.searchParams.get("lang"));
+  if (fromQuery) return fromQuery;
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const fromCookie = matchSupportedLocale(cookies[LOCALE_COOKIE_NAME]);
+  if (fromCookie) return fromCookie;
+  const acceptHeader = req.headers["accept-language"];
+  const headerValue = Array.isArray(acceptHeader) ? acceptHeader[0] : acceptHeader;
+  return resolveLocaleFromAcceptLanguage(headerValue);
+}
+
+function resolveTeardownLocale(
+  req: IncomingMessage,
+  parsedUrl: URL,
+  teardownLanguage?: string | null,
+): { locale: string; messages: Record<string, string> } {
+  const fromQuery = matchSupportedLocale(parsedUrl.searchParams.get("lang"));
+  if (fromQuery) {
+    return { locale: fromQuery, messages: getLocaleMessages(fromQuery) };
+  }
+  const raw = teardownLanguage?.trim();
+  if (raw) {
+    const uiLocale = resolveLocale(raw);
+    const cleaned = raw.replace(/_/g, "-");
+    const htmlLocale =
+      matchSupportedLocale(raw) ?? (VALID_LANG_TAG_RE.test(cleaned) ? cleaned : uiLocale);
+    return { locale: htmlLocale, messages: getLocaleMessages(uiLocale) };
+  }
+  const fallback = resolveRequestLocale(req, parsedUrl);
+  return { locale: fallback, messages: getLocaleMessages(fallback) };
 }
 
 function defaultWebDistDir(): string | null {
@@ -499,12 +541,20 @@ export async function startLocalHttpServer(
     return { ok: true, authenticated: false };
   };
 
-  const renderSpaShell = (res: ServerResponse, status: number, authenticated: boolean): void => {
+  const renderSpaShell = (
+    req: IncomingMessage,
+    parsedUrl: URL,
+    res: ServerResponse,
+    status: number,
+    authenticated: boolean,
+  ): void => {
     if (!spaTemplate) {
       if (!authenticated) {
         sendJson(res, 401, { error: "Authentication required." });
         return;
       }
+      const locale = resolveRequestLocale(req, parsedUrl);
+      const messages = getLocaleMessages(locale);
       sendHtml(
         res,
         status,
@@ -513,6 +563,7 @@ export async function startLocalHttpServer(
             sites: runtime.siteResearch.listSites(),
             teardowns: runtime.siteResearch.listTeardowns(),
           }),
+          { locale, messages },
         ),
         VIEWER_CSP,
       );
@@ -1066,7 +1117,11 @@ export async function startLocalHttpServer(
           return;
         }
         const evidence = await runtime.siteResearch.getEvidence(teardown.host);
-        const html = exportTeardownHtml(toRendererTeardown(teardown, evidence));
+        const { locale, messages } = resolveTeardownLocale(req, parsedUrl, teardown.language);
+        const html = exportTeardownHtml(toRendererTeardown(teardown, evidence, { messages }), {
+          locale,
+          messages,
+        });
         const filename = `${sanitizeExportFilename(teardown.host)}-${sanitizeExportFilename(teardown.id.slice(0, 8))}.html`;
         res.writeHead(200, {
           "content-type": "text/html; charset=utf-8",
@@ -1105,9 +1160,12 @@ export async function startLocalHttpServer(
           return;
         }
         const evidence = await runtime.siteResearch.getEvidence(teardown.host);
-        const html = exportTeardownHtml(toRendererTeardown(teardown, evidence), {
+        const { locale, messages } = resolveTeardownLocale(req, parsedUrl, teardown.language);
+        const html = exportTeardownHtml(toRendererTeardown(teardown, evidence, { messages }), {
+          locale,
+          messages,
           backHref: "/",
-          backLabel: "Dashboard",
+          backLabel: messages["viewer.dashboardTitle"],
           siteResearchHref: `/sites/${encodeURIComponent(teardown.host)}`,
           exportHref: `/teardowns/${encodeURIComponent(teardown.id)}/export`,
         });
@@ -1121,7 +1179,7 @@ export async function startLocalHttpServer(
         const authCheck = inspectOptionalAuth(req, res);
         if (!authCheck.ok) return;
         if (!authCheck.authenticated) {
-          renderSpaShell(res, 200, false);
+          renderSpaShell(req, parsedUrl, res, 200, false);
           return;
         }
         const rawHost = safeDecodeUriComponent(siteMatch[1]);
@@ -1165,9 +1223,11 @@ export async function startLocalHttpServer(
           return;
         }
         if (spaTemplate) {
-          renderSpaShell(res, 200, true);
+          renderSpaShell(req, parsedUrl, res, 200, true);
           return;
         }
+        const locale = resolveRequestLocale(req, parsedUrl);
+        const messages = getLocaleMessages(locale);
         const html = renderSiteResearchHtml(
           toSiteResearchData({
             host: canonicalHost,
@@ -1177,6 +1237,7 @@ export async function startLocalHttpServer(
             plans,
             teardowns,
           }),
+          { locale, messages },
         );
         sendHtml(res, 200, html);
         return;
@@ -1190,7 +1251,7 @@ export async function startLocalHttpServer(
       ) {
         const authCheck = inspectOptionalAuth(req, res);
         if (!authCheck.ok) return;
-        renderSpaShell(res, 200, authCheck.authenticated);
+        renderSpaShell(req, parsedUrl, res, 200, authCheck.authenticated);
         return;
       }
 

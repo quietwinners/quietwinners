@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { useWebI18n } from "../i18n.js";
 import type { WorkspaceRoute } from "../routes.js";
 import { PROJECT_ACCENT_COLORS, type ProjectRecord } from "../types.js";
 
@@ -63,6 +64,7 @@ export function Sidebar({
   authRequired,
   onLogout,
 }: SidebarProps) {
+  const { t } = useWebI18n();
   const [switcherOpen, setSwitcherOpen] = useState(false);
 
   const activeIndex = projects.findIndex((p) => p.project_id === activeProjectId);
@@ -85,7 +87,7 @@ export function Sidebar({
       ]
         .filter(Boolean)
         .join(" ")}
-      aria-label="Workspace navigation"
+      aria-label={t("sidebar.navAria")}
     >
       <div className="qw-sidebar-header">
         <a
@@ -99,14 +101,14 @@ export function Sidebar({
           <span className="qw-brand-mark" aria-hidden="true">
             QW
           </span>
-          {!collapsed ? <span>Quiet Winners</span> : null}
+          {!collapsed ? <span>{t("app.brand")}</span> : null}
         </a>
         <button
           type="button"
           className="qw-icon-btn"
           onClick={onToggleCollapsed}
-          title={collapsed ? "Expand sidebar ([)" : "Collapse sidebar ([)"}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? t("sidebar.expandTitle") : t("sidebar.collapseTitle")}
+          aria-label={collapsed ? t("sidebar.expandAria") : t("sidebar.collapseAria")}
         >
           {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
         </button>
@@ -118,7 +120,7 @@ export function Sidebar({
           type="button"
           className="qw-project-trigger"
           aria-expanded={switcherOpen}
-          title={activeProject ? activeProject.name : "Browsing (No project)"}
+          title={activeProject ? activeProject.name : t("sidebar.browsingNoProject")}
           onClick={() => {
             if (collapsed) {
               onToggleCollapsed();
@@ -136,7 +138,7 @@ export function Sidebar({
             />
             {!collapsed ? (
               <span className="qw-project-name">
-                {activeProject ? activeProject.name : "No project"}
+                {activeProject ? activeProject.name : t("sidebar.noProject")}
               </span>
             ) : null}
           </span>
@@ -154,7 +156,7 @@ export function Sidebar({
                 setSwitcherOpen(false);
               }}
             >
-              <span>Browsing (No project)</span>
+              <span>{t("sidebar.browsingNoProject")}</span>
             </button>
             {projects.length > 0 ? <div className="qw-project-divider" /> : null}
             {projects.map((proj, idx) => {
@@ -195,7 +197,7 @@ export function Sidebar({
             >
               <span className="qw-project-trigger-left">
                 <Plus size={13} aria-hidden="true" />
-                <span>New project</span>
+                <span>{t("sidebar.newProject")}</span>
               </span>
             </button>
           </div>
@@ -205,11 +207,11 @@ export function Sidebar({
       {/* Project and Account workspace navigation groups */}
       <nav className="qw-nav-groups">
         <div>
-          {!collapsed ? <div className="qw-nav-group-label">Project</div> : null}
+          {!collapsed ? <div className="qw-nav-group-label">{t("sidebar.group.project")}</div> : null}
           <div className="qw-nav-list">
             <a
               href="/matrix"
-              title="Comparison Matrix"
+              title={t("sidebar.nav.matrixTitle")}
               className={[
                 "qw-nav-item",
                 route.page === "matrix" ? "is-active" : "",
@@ -224,13 +226,13 @@ export function Sidebar({
             >
               <span className="qw-nav-item-left">
                 <Grid2x2 size={15} aria-hidden="true" />
-                {!collapsed ? <span>Matrix</span> : null}
+                {!collapsed ? <span>{t("sidebar.nav.matrix")}</span> : null}
               </span>
             </a>
 
             <a
               href="/brief"
-              title="Brief & Logs"
+              title={t("sidebar.nav.briefTitle")}
               className={[
                 "qw-nav-item",
                 route.page === "brief" ? "is-active" : "",
@@ -245,18 +247,18 @@ export function Sidebar({
             >
               <span className="qw-nav-item-left">
                 <FileText size={15} aria-hidden="true" />
-                {!collapsed ? <span>Brief &amp; Logs</span> : null}
+                {!collapsed ? <span>{t("sidebar.nav.brief")}</span> : null}
               </span>
             </a>
           </div>
         </div>
 
         <div>
-          {!collapsed ? <div className="qw-nav-group-label">Workspace</div> : null}
+          {!collapsed ? <div className="qw-nav-group-label">{t("sidebar.group.workspace")}</div> : null}
           <div className="qw-nav-list">
             <a
               href="/sites"
-              title="Sites"
+              title={t("sidebar.nav.sitesTitle")}
               className={`qw-nav-item ${route.page === "sites" ? "is-active" : ""}`}
               onClick={(e) => {
                 e.preventDefault();
@@ -265,14 +267,14 @@ export function Sidebar({
             >
               <span className="qw-nav-item-left">
                 <Globe size={15} aria-hidden="true" />
-                {!collapsed ? <span>Sites</span> : null}
+                {!collapsed ? <span>{t("sidebar.nav.sites")}</span> : null}
               </span>
               {!collapsed ? <span className="qw-nav-badge">{sitesCount}</span> : null}
             </a>
 
             <a
               href="/library"
-              title="Teardown Library"
+              title={t("sidebar.nav.libraryTitle")}
               className={`qw-nav-item ${route.page === "library" ? "is-active" : ""}`}
               onClick={(e) => {
                 e.preventDefault();
@@ -281,14 +283,14 @@ export function Sidebar({
             >
               <span className="qw-nav-item-left">
                 <Library size={15} aria-hidden="true" />
-                {!collapsed ? <span>Library</span> : null}
+                {!collapsed ? <span>{t("sidebar.nav.library")}</span> : null}
               </span>
               {!collapsed ? <span className="qw-nav-badge">{teardownsCount}</span> : null}
             </a>
 
             <a
               href="/playbooks"
-              title="Local Playbooks"
+              title={t("sidebar.nav.playbooksTitle")}
               className={`qw-nav-item ${route.page === "playbooks" ? "is-active" : ""}`}
               onClick={(e) => {
                 e.preventDefault();
@@ -297,14 +299,14 @@ export function Sidebar({
             >
               <span className="qw-nav-item-left">
                 <BookOpen size={15} aria-hidden="true" />
-                {!collapsed ? <span>Playbooks</span> : null}
+                {!collapsed ? <span>{t("sidebar.nav.playbooks")}</span> : null}
               </span>
               {!collapsed ? <span className="qw-nav-badge">{playbooksCount}</span> : null}
             </a>
 
             <a
               href="/settings"
-              title="Settings"
+              title={t("sidebar.nav.settingsTitle")}
               className={`qw-nav-item ${route.page === "settings" ? "is-active" : ""}`}
               onClick={(e) => {
                 e.preventDefault();
@@ -313,7 +315,7 @@ export function Sidebar({
             >
               <span className="qw-nav-item-left">
                 <Settings size={15} aria-hidden="true" />
-                {!collapsed ? <span>Settings</span> : null}
+                {!collapsed ? <span>{t("sidebar.nav.settings")}</span> : null}
               </span>
             </a>
           </div>
@@ -326,11 +328,11 @@ export function Sidebar({
             type="button"
             className="qw-nav-item"
             onClick={onLogout}
-            title="Lock this server"
+            title={t("sidebar.lockTitle")}
           >
             <span className="qw-nav-item-left">
               <LogOut size={15} aria-hidden="true" />
-              {!collapsed ? <span>Lock</span> : null}
+              {!collapsed ? <span>{t("sidebar.lock")}</span> : null}
             </span>
           </button>
         ) : null}

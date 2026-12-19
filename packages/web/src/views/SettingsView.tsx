@@ -4,9 +4,12 @@ import { useEffect, useState } from "react";
 import { OFFICIAL_BYOK_PROVIDERS, type OfficialByokProviderId } from "@quietwinners/core/browser";
 
 import { apiGet, apiPost } from "../api.js";
+import { useWebI18n } from "../i18n.js";
+import type { WebMessageKey } from "../locales/index.js";
 import type { ByokProviderStatusItem, SettingsPayload } from "../types.js";
 
 export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => Promise<void> }) {
+  const { t } = useWebI18n();
   const [settings, setSettings] = useState<SettingsPayload | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -32,7 +35,7 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
     } catch (err) {
       setMessage({
         tone: "error",
-        text: err instanceof Error ? err.message : "Could not load settings.",
+        text: err instanceof Error ? err.message : t("settings.loadError"),
       });
     } finally {
       setLoading(false);
@@ -63,12 +66,18 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
         ...prev,
         [provider.id]: { apiKey: "", baseUrl: draft.baseUrl.trim() },
       }));
-      setMessage({ tone: "success", text: `Updated ${provider.displayName} settings.` });
+      setMessage({
+        tone: "success",
+        text: t("settings.updatedNotice", { provider: provider.displayName }),
+      });
       await onReloadBootstrap();
     } catch (err) {
       setMessage({
         tone: "error",
-        text: err instanceof Error ? err.message : `Could not update ${provider.displayName}.`,
+        text:
+          err instanceof Error
+            ? err.message
+            : t("settings.updateError", { provider: provider.displayName }),
       });
     } finally {
       setSavingByok(null);
@@ -79,12 +88,8 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
     <div className="qw-stack">
       <div className="qw-page-head">
         <div>
-          <h1 className="qw-page-title">Settings &amp; Data Providers</h1>
-          <p className="qw-page-sub">
-            Free public sources need no key. Paid data questions use the keys you add here: your
-            third-party keys answer first, a Quiet Winners data key last. Stored keys are never
-            shown again.
-          </p>
+          <h1 className="qw-page-title">{t("settings.title")}</h1>
+          <p className="qw-page-sub">{t("settings.subtitle")}</p>
         </div>
       </div>
 
@@ -96,25 +101,25 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
         </div>
       ) : null}
 
-      {loading && !settings ? <p className="qw-page-sub">Loading settings...</p> : null}
+      {loading && !settings ? <p className="qw-page-sub">{t("settings.loading")}</p> : null}
 
       {settings ? (
         <>
-          <section className="qw-panel qw-stack" aria-label="Data provider keys">
+          <section className="qw-panel qw-stack" aria-label={t("settings.keysAria")}>
             <div className="qw-row" style={{ justifyContent: "space-between" }}>
               <span className="qw-row">
                 <KeyRound size={15} aria-hidden="true" />
-                <strong>Data provider keys</strong>
+                <strong>{t("settings.keysHeading")}</strong>
               </span>
               <span className="qw-meta-chip">
-                {settings.byokDetails.filter((p) => p.configured).length} /{" "}
-                {settings.byokDetails.length} configured
+                {t("settings.configuredCount", {
+                  configured: settings.byokDetails.filter((p) => p.configured).length,
+                  total: settings.byokDetails.length,
+                })}
               </span>
             </div>
             <p className="qw-page-sub" style={{ marginTop: 0 }}>
-              Keys are stored in providers.json with 0600 permissions. A Quiet Winners data key
-              spends Quiet Winners credits only after your AI asks you and you agree; teardowns
-              collect with it at no charge and report the price of anything that costs credits.
+              {t("settings.keysNote")}
             </p>
 
             {settings.byokDetails.map((provider) => {
@@ -123,6 +128,7 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
                 baseUrl: provider.baseUrl ?? "",
               };
               const busy = savingByok === provider.id;
+              const sourceLabel = t(`settings.source.${provider.source}` as WebMessageKey);
               return (
                 <div key={provider.id} className="qw-panel qw-stack">
                   <div className="qw-row" style={{ justifyContent: "space-between" }}>
@@ -136,15 +142,15 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
                           className="qw-meta-chip"
                           style={{ marginLeft: 8 }}
                         >
-                          Create a data key <ExternalLink size={11} aria-hidden="true" />
+                          {t("settings.createKeyLink")} <ExternalLink size={11} aria-hidden="true" />
                         </a>
                       ) : null}
                       <span className="qw-meta-chip" style={{ marginLeft: 8 }}>
                         {provider.configured
-                          ? `Configured (${provider.source})`
+                          ? t("settings.status.configured", { source: sourceLabel })
                           : provider.enabled
-                            ? "Not configured"
-                            : "Disabled"}
+                            ? t("settings.status.notConfigured")
+                            : t("settings.status.disabled")}
                       </span>
                     </div>
                     <label className="qw-row" style={{ fontSize: 12 }}>
@@ -156,14 +162,14 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
                           void handleSaveByok(provider, { enabled: e.target.checked })
                         }
                       />
-                      Enabled
+                      {t("settings.enabled")}
                     </label>
                   </div>
 
                   <div className="qw-inline-form">
                     <div style={{ flex: "1 1 240px" }}>
                       <label htmlFor={`qw-byok-${provider.id}`} className="qw-label">
-                        API Key ({provider.envVar})
+                        {t("settings.apiKeyLabel", { envVar: provider.envVar })}
                       </label>
                       <input
                         id={`qw-byok-${provider.id}`}
@@ -172,8 +178,8 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
                         className="qw-input"
                         placeholder={
                           provider.configured
-                            ? "Configured (paste new key to replace)"
-                            : `Set ${provider.envVar} or paste key here`
+                            ? t("settings.apiKeyPlaceholderConfigured")
+                            : t("settings.apiKeyPlaceholderEmpty", { envVar: provider.envVar })
                         }
                         value={draft.apiKey}
                         onChange={(e) =>
@@ -186,13 +192,13 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
                     </div>
                     <div style={{ flex: "1 1 200px" }}>
                       <label htmlFor={`qw-byok-url-${provider.id}`} className="qw-label">
-                        Custom Base URL (optional)
+                        {t("settings.baseUrlLabel")}
                       </label>
                       <input
                         id={`qw-byok-url-${provider.id}`}
                         type="url"
                         className="qw-input"
-                        placeholder="Default official API endpoint"
+                        placeholder={t("settings.baseUrlPlaceholder")}
                         value={draft.baseUrl}
                         onChange={(e) =>
                           setByokInputs((prev) => ({
@@ -210,7 +216,7 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
                           disabled={busy}
                           onClick={() => void handleSaveByok(provider, { clearApiKey: true })}
                         >
-                          Clear Key
+                          {t("settings.clearKey")}
                         </button>
                       ) : null}
                       <button
@@ -219,7 +225,7 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
                         disabled={busy}
                         onClick={() => void handleSaveByok(provider)}
                       >
-                        {busy ? "Saving..." : "Save"}
+                        {busy ? t("settings.saving") : t("settings.save")}
                       </button>
                     </div>
                   </div>
@@ -230,17 +236,17 @@ export function SettingsView({ onReloadBootstrap }: { onReloadBootstrap: () => P
 
           {/* Local Storage Information */}
           <section className="qw-panel qw-stack">
-            <strong>Local Storage</strong>
+            <strong>{t("settings.storageHeading")}</strong>
             <div style={{ fontSize: 13 }} className="qw-stack">
               <div>
-                SQLite Database: <code>{settings.storage.dbPath}</code> (schema v
-                {settings.storage.schemaVersion})
+                {t("settings.storageDb")} <code>{settings.storage.dbPath}</code>{" "}
+                {t("settings.storageSchema", { version: settings.storage.schemaVersion })}
               </div>
               <div>
-                Local Playbooks Directory: <code>{settings.storage.playbooksDir}</code>
+                {t("settings.storagePlaybooks")} <code>{settings.storage.playbooksDir}</code>
               </div>
               <div>
-                Providers Config: <code>{settings.storage.providersConfigPath}</code>
+                {t("settings.storageProviders")} <code>{settings.storage.providersConfigPath}</code>
               </div>
             </div>
           </section>

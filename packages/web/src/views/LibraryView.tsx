@@ -4,6 +4,8 @@ import { useState } from "react";
 import { WorkspaceSiteBadge } from "@quietwinners/renderer";
 
 import { apiPost } from "../api.js";
+import { useWebI18n } from "../i18n.js";
+import type { WebMessageKey } from "../locales/index.js";
 import type {
   ProjectRecord,
   SiteReferenceBadge,
@@ -26,8 +28,16 @@ export function LibraryView({
   onNavigate: (href: string) => void;
   onReload: () => Promise<void>;
 }) {
+  const { t } = useWebI18n();
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const formatMode = (mode: string | null) => {
+    const raw = mode ?? "custom";
+    const key = `sites.mode.${raw}` as WebMessageKey;
+    const translated = t(key);
+    return translated === key ? raw : translated;
+  };
 
   async function addToActiveProject(host: string) {
     if (!activeProject) return;
@@ -39,9 +49,9 @@ export function LibraryView({
         status: "core_rival",
       });
       await onReload();
-      setNotice(`Added ${host} to ${activeProject.name}.`);
+      setNotice(t("library.addedNotice", { host, project: activeProject.name }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add site to project.");
+      setError(err instanceof Error ? err.message : t("library.addError"));
     }
   }
 
@@ -49,11 +59,8 @@ export function LibraryView({
     <div className="qw-stack">
       <div className="qw-page-head">
         <div>
-          <h1 className="qw-page-title">Teardown Library</h1>
-          <p className="qw-page-sub">
-            Saved teardowns and site research stored locally in SQLite. Open interactive reports or
-            export standalone offline HTML files.
-          </p>
+          <h1 className="qw-page-title">{t("library.title")}</h1>
+          <p className="qw-page-sub">{t("library.subtitle")}</p>
         </div>
       </div>
 
@@ -62,33 +69,30 @@ export function LibraryView({
 
       <div className="qw-stat-strip">
         <div className="qw-stat-box">
-          <div className="qw-stat-label">Saved Teardowns</div>
+          <div className="qw-stat-label">{t("library.statTeardowns")}</div>
           <div className="qw-stat-value">{teardowns.length}</div>
         </div>
         <div className="qw-stat-box">
-          <div className="qw-stat-label">Researched Sites</div>
+          <div className="qw-stat-label">{t("library.statSites")}</div>
           <div className="qw-stat-value">{sites.length}</div>
         </div>
       </div>
 
       {teardowns.length === 0 ? (
         <div className="qw-empty-state">
-          <h2 className="qw-empty-title">No saved teardowns yet</h2>
-          <p className="qw-empty-body">
-            Run a teardown through your MCP coding agent (plan_teardown, record_findings,
-            save_teardown_report) to see reports appear here.
-          </p>
+          <h2 className="qw-empty-title">{t("library.emptyTitle")}</h2>
+          <p className="qw-empty-body">{t("library.emptyBody")}</p>
         </div>
       ) : (
         <div className="qw-table-wrap">
           <table className="qw-table">
             <thead>
               <tr>
-                <th>Site &amp; Report</th>
-                <th>Referenced By</th>
-                <th>Mode</th>
-                <th>Date</th>
-                <th>Actions</th>
+                <th>{t("library.table.siteAndReport")}</th>
+                <th>{t("library.table.referencedBy")}</th>
+                <th>{t("library.table.mode")}</th>
+                <th>{t("library.table.date")}</th>
+                <th>{t("library.table.actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -115,7 +119,7 @@ export function LibraryView({
                             {td.host}
                           </a>
                           <div className="qw-page-sub" style={{ marginTop: 2 }}>
-                            {td.headline || "Saved teardown report"}
+                            {td.headline || t("library.fallbackHeadline")}
                           </div>
                         </div>
                       </div>
@@ -129,12 +133,14 @@ export function LibraryView({
                             </span>
                           ))
                         ) : (
-                          <span className="qw-page-sub">Unassigned</span>
+                          <span className="qw-page-sub" style={{ whiteSpace: "nowrap" }}>
+                            {t("library.unassigned")}
+                          </span>
                         )}
                       </div>
                     </td>
                     <td>
-                      <span className="qw-meta-chip">{td.mode ?? "custom"}</span>
+                      <span className="qw-meta-chip">{formatMode(td.mode)}</span>
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>{td.createdAt.slice(0, 10)}</td>
                     <td>
@@ -143,13 +149,13 @@ export function LibraryView({
                           href={`/teardowns/${encodeURIComponent(td.id)}`}
                           className="qw-btn-subtle"
                         >
-                          <ExternalLink size={12} /> View
+                          <ExternalLink size={12} /> {t("library.viewBtn")}
                         </a>
                         <a
                           href={`/teardowns/${encodeURIComponent(td.id)}/export`}
                           className="qw-btn-subtle"
                         >
-                          <Download size={12} /> HTML
+                          <Download size={12} /> {t("library.htmlBtn")}
                         </a>
                         {activeProject && !alreadyInActive ? (
                           <button
@@ -157,7 +163,7 @@ export function LibraryView({
                             className="qw-btn-subtle"
                             onClick={() => void addToActiveProject(td.host)}
                           >
-                            <Plus size={12} /> Matrix
+                            <Plus size={12} /> {t("library.addToMatrixBtn")}
                           </button>
                         ) : null}
                       </div>

@@ -69,7 +69,10 @@ function mapScorecard(raw: Record<string, unknown> | null): TeardownScorecard | 
 /** What the revenue and growth-engine tiles show for a judgment recorded as not judged. */
 const NOT_JUDGED = "Not judged";
 
-function mapKeyFacts(raw: Record<string, unknown>): TeardownKeyFacts | null {
+function mapKeyFacts(
+  raw: Record<string, unknown>,
+  notJudgedLabel: string = NOT_JUDGED,
+): TeardownKeyFacts | null {
   const out: TeardownKeyFacts = {};
   const pick = (k: string) => {
     const item = raw[k];
@@ -97,7 +100,7 @@ function mapKeyFacts(raw: Record<string, unknown>): TeardownKeyFacts | null {
     // Recorded as not judged: a short status like "Not found", not the finding's English sentence.
     out.revenue = {
       value: null,
-      text: NOT_JUDGED,
+      text: notJudgedLabel,
       as_of: null,
       refs: Array.isArray(revenue.evidence) ? revenue.evidence.map(String) : undefined,
     };
@@ -120,7 +123,7 @@ function mapKeyFacts(raw: Record<string, unknown>): TeardownKeyFacts | null {
   if (engine?.unjudged === true) {
     out.engine = {
       primary: null,
-      label: NOT_JUDGED,
+      label: notJudgedLabel,
       note: null,
       refs: Array.isArray(engine.evidence) ? engine.evidence.map(String) : undefined,
     };
@@ -170,25 +173,34 @@ function mapEvidenceItem(e: StoredEvidence): TeardownEvidence {
   };
 }
 
+export interface AdaptTeardownOptions {
+  messages?: Readonly<Record<string, string>>;
+}
+
 export function toRendererTeardown(
   teardown: StoredTeardown,
   evidence: readonly StoredEvidence[],
+  options?: AdaptTeardownOptions,
 ): TeardownData {
   const citedSet = new Set(teardown.evidenceNos);
   const filteredEv = citedSet.size
     ? evidence.filter((e) => citedSet.has(e.no))
     : evidence;
+  const notJudgedLabel = options?.messages?.["status.not_judged"] ?? NOT_JUDGED;
+  const fallbackTitle = options?.messages?.["teardown.eyebrow"]
+    ? `${teardown.host} - ${options.messages["teardown.eyebrow"]}`
+    : `${teardown.host} Teardown`;
 
   return {
     id: teardown.id,
     site: teardown.host,
     host: teardown.host,
-    title: teardown.onePager.headline || `${teardown.host} Teardown`,
+    title: teardown.onePager.headline || fallbackTitle,
     language: teardown.language,
     created_at: teardown.createdAt,
     plan_id: teardown.planId,
     one_pager: teardown.onePager,
-    key_facts: mapKeyFacts(teardown.keyFacts),
+    key_facts: mapKeyFacts(teardown.keyFacts, notJudgedLabel),
     scorecard: mapScorecard(teardown.scorecard),
     chapters: teardown.chapters.map((ch) => ({
       key: ch.key,
@@ -216,8 +228,6 @@ export function toDashboardData(params: {
   teardowns: readonly TeardownSummaryRow[];
 }): DashboardData {
   return {
-    title: "Quiet Winners - Local Site Research",
-    subtitle: "Private site research and saved teardowns stored locally in SQLite.",
     connection: null,
     sites: params.sites.map((s) => ({
       site: s.host,
@@ -299,7 +309,6 @@ export function toSiteResearchData(params: {
   return {
     site: params.host,
     host: params.host,
-    title: `${params.host} - Site Research`,
     connection: null,
     findings: mappedFindings,
     evidence: mappedEvidence,

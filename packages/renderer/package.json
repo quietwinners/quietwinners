@@ -14,6 +14,34 @@
       "types": "./dist/ssr.d.ts",
       "import": "./dist/ssr.js"
     },
+    "./locales": {
+      "types": "./dist/locales/index.d.ts",
+      "import": "./dist/locales/index.js"
+    },
+    "./locales/zh-Hans": {
+      "types": "./dist/locales/zh-Hans.d.ts",
+      "import": "./dist/locales/zh-Hans.js"
+    },
+    "./locales/zh-Hant": {
+      "types": "./dist/locales/zh-Hant.d.ts",
+      "import": "./dist/locales/zh-Hant.js"
+    },
+    "./locales/ja": {
+      "types": "./dist/locales/ja.d.ts",
+      "import": "./dist/locales/ja.js"
+    },
+    "./locales/ko": {
+      "types": "./dist/locales/ko.d.ts",
+      "import": "./dist/locales/ko.js"
+    },
+    "./locales/es": {
+      "types": "./dist/locales/es.d.ts",
+      "import": "./dist/locales/es.js"
+    },
+    "./locales/pt-BR": {
+      "types": "./dist/locales/pt-BR.d.ts",
+      "import": "./dist/locales/pt-BR.js"
+    },
     "./styles.css": "./dist/styles.css",
     "./workspace.css": "./dist/workspace.css"
   },

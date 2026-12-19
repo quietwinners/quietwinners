@@ -8,6 +8,8 @@ import {
 } from "@quietwinners/core/browser";
 
 import { apiPost } from "../api.js";
+import { useWebI18n } from "../i18n.js";
+import type { WebMessageKey } from "../locales/index.js";
 import {
   PROJECT_ACCENT_COLORS,
   type ProjectRecord,
@@ -26,6 +28,7 @@ export function BriefLogsView({
   onColorChange: (projectId: string, hex: string) => Promise<void>;
   onOpenNewProject: () => void;
 }) {
+  const { t } = useWebI18n();
   const [name, setName] = useState("");
   const [myDomain, setMyDomain] = useState("");
   const [pitch, setPitch] = useState("");
@@ -88,14 +91,11 @@ export function BriefLogsView({
   if (!project) {
     return (
       <div className="qw-empty-state">
-        <h2 className="qw-empty-title">No active project selected</h2>
-        <p className="qw-empty-body">
-          Create a local project to store your brief, track playbook outcomes, and export a compact
-          context pack for your AI assistant.
-        </p>
+        <h2 className="qw-empty-title">{t("brief.emptyTitle")}</h2>
+        <p className="qw-empty-body">{t("brief.emptyBody")}</p>
         <div style={{ marginTop: 14 }}>
           <button type="button" className="qw-btn-primary" onClick={onOpenNewProject}>
-            <Plus size={14} /> New project
+            <Plus size={14} /> {t("matrix.newProject")}
           </button>
         </div>
       </div>
@@ -115,11 +115,11 @@ export function BriefLogsView({
         ...(pitch.trim() ? { pitch: pitch.trim() } : {}),
       });
       await onReload();
-      setMessage({ tone: "success", text: "Project brief saved locally in SQLite." });
+      setMessage({ tone: "success", text: t("brief.savedNotice") });
     } catch (err) {
       setMessage({
         tone: "error",
-        text: err instanceof Error ? err.message : "Could not save project brief.",
+        text: err instanceof Error ? err.message : t("brief.saveError"),
       });
     } finally {
       setSaving(false);
@@ -144,11 +144,11 @@ export function BriefLogsView({
       setLogSite("");
       setPlaybookId("");
       await onReload();
-      setMessage({ tone: "success", text: "Log entry appended." });
+      setMessage({ tone: "success", text: t("brief.logAppendedNotice") });
     } catch (err) {
       setMessage({
         tone: "error",
-        text: err instanceof Error ? err.message : "Could not append log entry.",
+        text: err instanceof Error ? err.message : t("brief.logAppendError"),
       });
     } finally {
       setAppending(false);
@@ -166,14 +166,29 @@ export function BriefLogsView({
     }
   }
 
+  const formatLogType = (lt: string) => {
+    const key = `brief.logType.${lt}` as WebMessageKey;
+    const translated = t(key);
+    return translated === key ? lt : translated;
+  };
+
+  const formatPlaybookStatus = (st: string | null) => {
+    if (!st) return "";
+    const key = `brief.playbookStatus.${st}` as WebMessageKey;
+    const translated = t(key);
+    return translated === key ? st : translated;
+  };
+
   return (
     <div className="qw-stack">
       <div className="qw-page-head">
         <div>
-          <h1 className="qw-page-title">{project.name} - Brief &amp; Logs</h1>
+          <h1 className="qw-page-title">{t("brief.pageTitle", { project: project.name })}</h1>
           <p className="qw-page-sub">
-            Stored 100% locally in SQLite (version {project.base_version}, last updated via{" "}
-            {project.updated_via}).
+            {t("brief.pageSubtitle", {
+              version: project.base_version,
+              source: project.updated_via,
+            })}
           </p>
         </div>
       </div>
@@ -190,26 +205,29 @@ export function BriefLogsView({
         <div className="qw-stack">
           <form className="qw-panel qw-stack" onSubmit={(e) => void handleSaveProfile(e)}>
             <div className="qw-row" style={{ justifyContent: "space-between" }}>
-              <strong>Project Brief</strong>
-              <div className="qw-swatches" role="group" aria-label="Project accent color">
-                {PROJECT_ACCENT_COLORS.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className={`qw-swatch ${colorHex === c.hex ? "is-selected" : ""}`}
-                    style={{ backgroundColor: c.hex }}
-                    title={c.label}
-                    aria-label={`Set project color to ${c.label}`}
-                    onClick={() => void onColorChange(project.project_id, c.hex)}
-                  />
-                ))}
+              <strong>{t("brief.sectionTitle")}</strong>
+              <div className="qw-swatches" role="group" aria-label={t("brief.accentColorGroupAria")}>
+                {PROJECT_ACCENT_COLORS.map((c) => {
+                  const colorLabel = t(`color.${c.id}` as WebMessageKey);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`qw-swatch ${colorHex === c.hex ? "is-selected" : ""}`}
+                      style={{ backgroundColor: c.hex }}
+                      title={colorLabel}
+                      aria-label={t("brief.setColorAria", { color: colorLabel })}
+                      onClick={() => void onColorChange(project.project_id, c.hex)}
+                    />
+                  );
+                })}
               </div>
             </div>
 
             <div className="qw-inline-form">
               <div style={{ flex: "1 1 200px" }}>
                 <label htmlFor="qw-proj-name" className="qw-label">
-                  Project Name
+                  {t("brief.projectNameLabel")}
                 </label>
                 <input
                   id="qw-proj-name"
@@ -221,12 +239,12 @@ export function BriefLogsView({
               </div>
               <div style={{ flex: "1 1 200px" }}>
                 <label htmlFor="qw-proj-domain" className="qw-label">
-                  Your Domain (optional)
+                  {t("brief.domainLabel")}
                 </label>
                 <input
                   id="qw-proj-domain"
                   className="qw-input"
-                  placeholder="myproduct.com"
+                  placeholder={t("brief.domainPlaceholder")}
                   value={myDomain}
                   onChange={(e) => setMyDomain(e.target.value)}
                 />
@@ -235,7 +253,7 @@ export function BriefLogsView({
 
             <div>
               <label htmlFor="qw-proj-pitch" className="qw-label">
-                Pitch &amp; Positioning
+                {t("brief.pitchLabel")}
               </label>
               <textarea
                 id="qw-proj-pitch"
@@ -243,24 +261,24 @@ export function BriefLogsView({
                 rows={3}
                 value={pitch}
                 onChange={(e) => setPitch(e.target.value)}
-                placeholder="One or two sentences describing what you are building and who it serves."
+                placeholder={t("brief.pitchPlaceholder")}
               />
             </div>
 
             <div>
               <button type="submit" className="qw-btn-primary" disabled={saving}>
-                {saving ? "Saving..." : "Save brief"}
+                {saving ? t("brief.saving") : t("brief.saveBtn")}
               </button>
             </div>
           </form>
 
           {/* Append-only activity & decision logs */}
           <form className="qw-panel qw-stack" onSubmit={(e) => void handleAppendLog(e)}>
-            <strong>Project Logs</strong>
+            <strong>{t("brief.logsTitle")}</strong>
             <div className="qw-inline-form">
               <div style={{ width: 170 }}>
                 <label htmlFor="qw-log-type" className="qw-label">
-                  Log Type
+                  {t("brief.logTypeLabel")}
                 </label>
                 <select
                   id="qw-log-type"
@@ -268,19 +286,19 @@ export function BriefLogsView({
                   value={logType}
                   onChange={(e) => setLogType(e.target.value as ProjectLogType)}
                 >
-                  <option value="decision_note">Decision Note</option>
-                  <option value="launch_change">Launch Change</option>
-                  <option value="playbook_status">Playbook Status</option>
+                  <option value="decision_note">{t("brief.logType.decision_note")}</option>
+                  <option value="launch_change">{t("brief.logType.launch_change")}</option>
+                  <option value="playbook_status">{t("brief.logType.playbook_status")}</option>
                 </select>
               </div>
               <div style={{ flex: "1 1 160px" }}>
                 <label htmlFor="qw-log-site" className="qw-label">
-                  Site (optional)
+                  {t("brief.logSiteLabel")}
                 </label>
                 <input
                   id="qw-log-site"
                   className="qw-input"
-                  placeholder="example.com"
+                  placeholder={t("brief.logSitePlaceholder")}
                   value={logSite}
                   onChange={(e) => setLogSite(e.target.value)}
                 />
@@ -289,12 +307,12 @@ export function BriefLogsView({
                 <>
                   <div style={{ flex: "1 1 140px" }}>
                     <label htmlFor="qw-log-pb" className="qw-label">
-                      Playbook ID
+                      {t("brief.playbookIdLabel")}
                     </label>
                     <input
                       id="qw-log-pb"
                       className="qw-input"
-                      placeholder="free-calculators"
+                      placeholder={t("brief.playbookIdPlaceholder")}
                       value={playbookId}
                       onChange={(e) => setPlaybookId(e.target.value)}
                       required
@@ -302,7 +320,7 @@ export function BriefLogsView({
                   </div>
                   <div style={{ width: 130 }}>
                     <label htmlFor="qw-log-pb-status" className="qw-label">
-                      Status
+                      {t("brief.statusLabel")}
                     </label>
                     <select
                       id="qw-log-pb-status"
@@ -310,10 +328,10 @@ export function BriefLogsView({
                       value={playbookStatus}
                       onChange={(e) => setPlaybookStatus(e.target.value as PlaybookStatus)}
                     >
-                      <option value="considering">Considering</option>
-                      <option value="testing">Testing</option>
-                      <option value="working">Working</option>
-                      <option value="dropped">Dropped</option>
+                      <option value="considering">{t("brief.playbookStatus.considering")}</option>
+                      <option value="testing">{t("brief.playbookStatus.testing")}</option>
+                      <option value="working">{t("brief.playbookStatus.working")}</option>
+                      <option value="dropped">{t("brief.playbookStatus.dropped")}</option>
                     </select>
                   </div>
                 </>
@@ -321,12 +339,12 @@ export function BriefLogsView({
             </div>
             <div>
               <label htmlFor="qw-log-note" className="qw-label">
-                Note
+                {t("brief.logNoteLabel")}
               </label>
               <input
                 id="qw-log-note"
                 className="qw-input"
-                placeholder="Shipped two free calculator pages and submitted to directories."
+                placeholder={t("brief.logNotePlaceholder")}
                 value={logNote}
                 onChange={(e) => setLogNote(e.target.value)}
                 required
@@ -334,7 +352,7 @@ export function BriefLogsView({
             </div>
             <div>
               <button type="submit" className="qw-btn-subtle" disabled={appending}>
-                <Plus size={13} /> {appending ? "Appending..." : "Append log"}
+                <Plus size={13} /> {appending ? t("brief.appending") : t("brief.appendBtn")}
               </button>
             </div>
 
@@ -343,9 +361,9 @@ export function BriefLogsView({
                 <table className="qw-table">
                   <thead>
                     <tr>
-                      <th>Date</th>
-                      <th>Type</th>
-                      <th>Note</th>
+                      <th>{t("brief.table.date")}</th>
+                      <th>{t("brief.table.type")}</th>
+                      <th>{t("brief.table.note")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -353,10 +371,10 @@ export function BriefLogsView({
                       <tr key={entry.log_id}>
                         <td style={{ whiteSpace: "nowrap" }}>{entry.created_at.slice(0, 10)}</td>
                         <td>
-                          <span className="qw-meta-chip">{entry.log_type}</span>
+                          <span className="qw-meta-chip">{formatLogType(entry.log_type)}</span>
                           {entry.playbook_id ? (
                             <span className="qw-meta-chip" style={{ marginLeft: 4 }}>
-                              {entry.playbook_id}: {entry.playbook_status}
+                              {entry.playbook_id}: {formatPlaybookStatus(entry.playbook_status)}
                             </span>
                           ) : null}
                         </td>
@@ -370,7 +388,7 @@ export function BriefLogsView({
                 </table>
               </div>
             ) : (
-              <p className="qw-page-sub">No project logs yet.</p>
+              <p className="qw-page-sub">{t("brief.noLogs")}</p>
             )}
           </form>
         </div>
@@ -379,15 +397,16 @@ export function BriefLogsView({
         <div className="qw-panel qw-stack">
           <div className="qw-row" style={{ justifyContent: "space-between" }}>
             <div>
-              <strong>AI Context Pack Preview</strong>
+              <strong>{t("brief.contextPackTitle")}</strong>
               <p className="qw-page-sub">
-                ~{liveContextPacket?.approx_tokens ?? project.context_packet.approx_tokens} / 800
-                tokens (local SQLite only, never uploaded automatically)
+                {t("brief.contextPackSubtitle", {
+                  tokens: liveContextPacket?.approx_tokens ?? project.context_packet.approx_tokens,
+                })}
               </p>
             </div>
             <button type="button" className="qw-btn-subtle" onClick={() => void copyContextPack()}>
               {copied ? <Check size={13} /> : <Copy size={13} />}
-              {copied ? "Copied" : "Copy"}
+              {copied ? t("brief.copied") : t("brief.copy")}
             </button>
           </div>
           <pre className="qw-mono-box">

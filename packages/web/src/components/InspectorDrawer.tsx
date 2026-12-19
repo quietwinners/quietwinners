@@ -5,6 +5,8 @@ import {
   type WorkspacePeekPayload,
 } from "@quietwinners/renderer";
 
+import { useWebI18n } from "../i18n.js";
+
 export function InspectorDrawer({
   payload,
   onClose,
@@ -14,6 +16,7 @@ export function InspectorDrawer({
   onClose: () => void;
   onNavigate: (href: string) => void;
 }) {
+  const { t } = useWebI18n();
   if (!payload) return null;
 
   return (
@@ -21,15 +24,20 @@ export function InspectorDrawer({
       className="qw-drawer-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Evidence inspector"
+      aria-label={t("inspector.dialogAria")}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="qw-drawer">
         <div className="qw-row" style={{ justifyContent: "space-between" }}>
-          <strong>Inspector</strong>
-          <button type="button" className="qw-icon-btn" onClick={onClose} aria-label="Close inspector">
+          <strong>{t("inspector.title")}</strong>
+          <button
+            type="button"
+            className="qw-icon-btn"
+            onClick={onClose}
+            aria-label={t("inspector.closeAria")}
+          >
             <X size={16} />
           </button>
         </div>
@@ -41,10 +49,10 @@ export function InspectorDrawer({
               <div style={{ fontSize: 15, fontWeight: 600, marginTop: 4 }}>{payload.host}</div>
             </div>
             <div className="qw-panel">
-              <div>{payload.cell?.display ?? "No local observation recorded yet."}</div>
+              <div>{payload.cell?.display ?? t("inspector.noObservation")}</div>
               {payload.cell?.period ? (
                 <div className="qw-page-sub" style={{ marginTop: 6 }}>
-                  Period: {payload.cell.period}
+                  {t("inspector.period", { period: payload.cell.period })}
                 </div>
               ) : null}
             </div>
@@ -56,7 +64,7 @@ export function InspectorDrawer({
                 onNavigate(`/sites/${encodeURIComponent(payload.host)}`);
               }}
             >
-              Open full site view
+              {t("inspector.openFullSite")}
             </button>
           </div>
         ) : null}
@@ -71,13 +79,13 @@ export function InspectorDrawer({
               <div>{payload.finding.summary}</div>
               {payload.finding.period ? (
                 <div className="qw-page-sub" style={{ marginTop: 6 }}>
-                  Period: {payload.finding.period}
+                  {t("inspector.period", { period: payload.finding.period })}
                 </div>
               ) : null}
             </div>
             {payload.finding.evidence.length > 0 ? (
               <div className="qw-stack">
-                <div className="qw-stat-label">Evidence</div>
+                <div className="qw-stat-label">{t("inspector.evidenceHeading")}</div>
                 {payload.finding.evidence.map((ev, idx) => (
                   <div key={`${ev.ref ?? idx}`} className="qw-panel">
                     <div style={{ fontSize: 12, fontWeight: 600 }}>
@@ -126,7 +134,11 @@ export function InspectorDrawer({
           <div className="qw-stack">
             <div className="qw-stat-label">{payload.metric.label}</div>
             <div style={{ fontSize: 20, fontWeight: 700 }}>{payload.metric.value}</div>
-            {payload.metric.period ? <div className="qw-page-sub">Period: {payload.metric.period}</div> : null}
+            {payload.metric.period ? (
+              <div className="qw-page-sub">
+                {t("inspector.period", { period: payload.metric.period })}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
@@ -141,7 +153,7 @@ export function InspectorDrawer({
                 onNavigate(`/sites/${encodeURIComponent(payload.host)}`);
               }}
             >
-              Open site research
+              {t("inspector.openSiteResearch")}
             </button>
           </div>
         ) : null}
@@ -159,6 +171,7 @@ export function PeekModal({
   onClose: () => void;
   onNavigate: (href: string) => void;
 }) {
+  const { t } = useWebI18n();
   if (!payload) return null;
 
   return (
@@ -166,20 +179,27 @@ export function PeekModal({
       className="qw-modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label="Quick peek"
+      aria-label={t("peek.dialogAria")}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="qw-modal qw-stack">
         <div className="qw-row" style={{ justifyContent: "space-between" }}>
-          <strong>{payload.title ?? payload.host ?? "Quick Peek"}</strong>
-          <button type="button" className="qw-icon-btn" onClick={onClose} aria-label="Close quick peek">
+          <strong>{payload.title ?? payload.host ?? t("peek.defaultTitle")}</strong>
+          <button
+            type="button"
+            className="qw-icon-btn"
+            onClick={onClose}
+            aria-label={t("peek.closeAria")}
+          >
             <X size={16} />
           </button>
         </div>
         {payload.summary ? <div style={{ fontSize: 13 }}>{payload.summary}</div> : null}
-        {payload.period ? <div className="qw-page-sub">Period: {payload.period}</div> : null}
+        {payload.period ? (
+          <div className="qw-page-sub">{t("inspector.period", { period: payload.period })}</div>
+        ) : null}
         {payload.host ? (
           <div className="qw-row">
             <button
@@ -190,7 +210,7 @@ export function PeekModal({
                 onNavigate(`/sites/${encodeURIComponent(payload.host!)}`);
               }}
             >
-              Open {payload.host}
+              {t("peek.openHost", { host: payload.host })}
             </button>
           </div>
         ) : null}

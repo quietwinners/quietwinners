@@ -10,6 +10,7 @@ import {
 } from "@quietwinners/renderer";
 
 import { apiPost } from "../api.js";
+import { useWebI18n } from "../i18n.js";
 import { buildMatrixViewModel } from "../matrixAdapter.js";
 import type { ProjectRecord, TeardownSummaryItem } from "../types.js";
 
@@ -30,6 +31,7 @@ export function MatrixView({
   onPeek: (payload: WorkspacePeekPayload) => void;
   onNavigate: (href: string) => void;
 }) {
+  const { t } = useWebI18n();
   const [activeDisposition, setActiveDisposition] = useState("core_rival");
   const [activePresetId, setActivePresetId] = useState("overview");
   const [newSite, setNewSite] = useState("");
@@ -42,14 +44,11 @@ export function MatrixView({
   if (!project) {
     return (
       <div className="qw-empty-state">
-        <h2 className="qw-empty-title">Select or create a project to open the matrix</h2>
-        <p className="qw-empty-body">
-          Projects live locally in SQLite and organize competitor dispositions, comparison columns,
-          and your compact 800-token AI context pack.
-        </p>
+        <h2 className="qw-empty-title">{t("matrix.emptyTitle")}</h2>
+        <p className="qw-empty-body">{t("matrix.emptyBody")}</p>
         <div style={{ marginTop: 14 }}>
           <button type="button" className="qw-btn-primary" onClick={onOpenNewProject}>
-            <Plus size={14} /> New project
+            <Plus size={14} /> {t("matrix.newProject")}
           </button>
         </div>
       </div>
@@ -60,10 +59,11 @@ export function MatrixView({
     activeDisposition,
     activePresetId,
     cellStatuses,
+    t,
   });
 
-  const matchingTeardowns = teardowns.filter((t) =>
-    project.dispositions.some((d) => d.site === t.host),
+  const matchingTeardowns = teardowns.filter((td) =>
+    project.dispositions.some((d) => d.site === td.host),
   );
 
   async function handleAddSite(event: FormEvent) {
@@ -71,7 +71,7 @@ export function MatrixView({
     if (!project) return;
     const cleanHost = normalizeHost(newSite);
     if (!cleanHost) {
-      setError("Enter a valid public website domain such as example.com.");
+      setError(t("matrix.invalidDomain"));
       return;
     }
     setAdding(true);
@@ -86,7 +86,7 @@ export function MatrixView({
       setNewReason("");
       await onReload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add site to project.");
+      setError(err instanceof Error ? err.message : t("matrix.addSiteError"));
     } finally {
       setAdding(false);
     }
@@ -104,7 +104,7 @@ export function MatrixView({
       await onReload();
     } catch (err) {
       setCellStatuses((prev) => ({ ...prev, [key]: "failed_refunded" }));
-      setError(err instanceof Error ? err.message : `Could not refresh ${question} for ${host}.`);
+      setError(err instanceof Error ? err.message : t("matrix.refreshError", { question, host }));
     }
   }
 
@@ -112,11 +112,8 @@ export function MatrixView({
     <div className="qw-stack">
       <div className="qw-page-head">
         <div>
-          <h1 className="qw-page-title">{project.name} - Matrix</h1>
-          <p className="qw-page-sub">
-            Compare tracked sites side by side using local SQLite research findings. Press Space on
-            any row to peek or click any cell to inspect.
-          </p>
+          <h1 className="qw-page-title">{t("matrix.pageTitle", { project: project.name })}</h1>
+          <p className="qw-page-sub">{t("matrix.pageSubtitle")}</p>
         </div>
       </div>
 
@@ -125,19 +122,19 @@ export function MatrixView({
       <form className="qw-panel qw-inline-form" onSubmit={(e) => void handleAddSite(e)}>
         <div style={{ flex: "1 1 220px" }}>
           <label htmlFor="qw-matrix-site" className="qw-label">
-            Add site to matrix
+            {t("matrix.addSiteLabel")}
           </label>
           <input
             id="qw-matrix-site"
             className="qw-input"
-            placeholder="competitor.com"
+            placeholder={t("matrix.addSitePlaceholder")}
             value={newSite}
             onChange={(e) => setNewSite(e.target.value)}
           />
         </div>
         <div style={{ width: 160 }}>
           <label htmlFor="qw-matrix-disp" className="qw-label">
-            Disposition
+            {t("matrix.dispositionLabel")}
           </label>
           <select
             id="qw-matrix-disp"
@@ -145,26 +142,26 @@ export function MatrixView({
             value={newStatus}
             onChange={(e) => setNewStatus(e.target.value as SiteDispositionStatus)}
           >
-            <option value="core_rival">Core Rival</option>
-            <option value="reference">Reference</option>
-            <option value="due_diligence">Due Diligence</option>
-            <option value="dismissed">Dismissed</option>
+            <option value="core_rival">{t("matrix.dispositionOption.core_rival")}</option>
+            <option value="reference">{t("matrix.dispositionOption.reference")}</option>
+            <option value="due_diligence">{t("matrix.dispositionOption.due_diligence")}</option>
+            <option value="dismissed">{t("matrix.dispositionOption.dismissed")}</option>
           </select>
         </div>
         <div style={{ flex: "1 1 200px" }}>
           <label htmlFor="qw-matrix-reason" className="qw-label">
-            Note (optional)
+            {t("matrix.noteLabel")}
           </label>
           <input
             id="qw-matrix-reason"
             className="qw-input"
-            placeholder="Direct competitor in self-serve tier"
+            placeholder={t("matrix.notePlaceholder")}
             value={newReason}
             onChange={(e) => setNewReason(e.target.value)}
           />
         </div>
         <button type="submit" className="qw-btn-primary" disabled={adding}>
-          <Plus size={14} /> {adding ? "Adding..." : "Add site"}
+          <Plus size={14} /> {adding ? t("matrix.adding") : t("matrix.addSiteBtn")}
         </button>
       </form>
 
@@ -182,16 +179,13 @@ export function MatrixView({
         libraryMatchBannerSlot={
           matchingTeardowns.length > 0 ? (
             <div className="qw-row" style={{ justifyContent: "space-between" }}>
-              <span>
-                Your local library holds {matchingTeardowns.length} saved teardown
-                {matchingTeardowns.length === 1 ? "" : "s"} for sites in this project.
-              </span>
+              <span>{t("matrix.libraryBanner", { count: matchingTeardowns.length })}</span>
               <button
                 type="button"
                 className="qw-btn-subtle"
                 onClick={() => onNavigate("/library")}
               >
-                Open Library
+                {t("matrix.openLibrary")}
               </button>
             </div>
           ) : null
@@ -201,13 +195,13 @@ export function MatrixView({
             type="button"
             className="qw-btn-subtle"
             style={{ height: 22, padding: "0 6px", fontSize: 11 }}
-            title={`Fetch ${column.key} for ${row.host}`}
+            title={t("matrix.fetchTitle", { column: column.label || column.key, host: row.host })}
             onClick={(e) => {
               e.stopPropagation();
               void handleRefreshCell(row.host, column.key);
             }}
           >
-            <RefreshCw size={10} /> Fetch
+            <RefreshCw size={10} /> {t("matrix.fetchBtn")}
           </button>
         )}
         rowHoverActionsSlot={(row) => (
@@ -220,7 +214,7 @@ export function MatrixView({
               onNavigate(`/sites/${encodeURIComponent(row.host)}`);
             }}
           >
-            Open
+            {t("matrix.openBtn")}
           </button>
         )}
       />

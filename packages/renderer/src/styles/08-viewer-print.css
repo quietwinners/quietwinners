@@ -13,6 +13,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
 }
 
 .qw-viewer-bar {
@@ -26,6 +27,7 @@ body {
   padding: 0.7rem 1.5rem;
   border-bottom: 1px solid var(--qw-border);
   background: var(--qw-surface);
+  box-sizing: border-box;
 }
 
 .qw-viewer-bar-left,
@@ -68,6 +70,7 @@ body {
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .qw-viewer-btn:hover {
@@ -82,6 +85,7 @@ body {
   max-width: 1040px;
   margin: 0 auto;
   padding: 1.75rem 1.5rem 3.5rem;
+  box-sizing: border-box;
 }
 
 .qw-viewer-conn {
@@ -396,7 +400,9 @@ body {
   }
 
   .qw-viewer-bar {
-    padding: 0.6rem 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.55rem 0.9rem;
   }
 
   .qw-viewer-main {

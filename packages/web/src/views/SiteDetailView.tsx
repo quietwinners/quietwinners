@@ -10,6 +10,8 @@ import {
 } from "@quietwinners/renderer";
 
 import { apiGet, apiPost } from "../api.js";
+import { useWebI18n } from "../i18n.js";
+import type { WebMessageKey } from "../locales/index.js";
 import type { SiteDetailPayload, SiteSummaryItem } from "../types.js";
 
 export function SiteDetailView({
@@ -27,11 +29,19 @@ export function SiteDetailView({
   onPeek: (payload: WorkspacePeekPayload) => void;
   onReloadBootstrap: () => Promise<void>;
 }) {
+  const { t } = useWebI18n();
   const [filter, setFilter] = useState("");
   const [detail, setDetail] = useState<SiteDetailPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const formatMode = (mode: string | null) => {
+    const raw = mode ?? "custom";
+    const key = `sites.mode.${raw}` as WebMessageKey;
+    const translated = t(key);
+    return translated === key ? raw : translated;
+  };
 
   useEffect(() => {
     if (!host) {
@@ -49,7 +59,7 @@ export function SiteDetailView({
       .catch((err) => {
         if (!cancelled) {
           setDetail(null);
-          setError(err instanceof Error ? err.message : "Could not load site details.");
+          setError(err instanceof Error ? err.message : t("sites.loadError"));
         }
       })
       .finally(() => {
@@ -58,7 +68,7 @@ export function SiteDetailView({
     return () => {
       cancelled = true;
     };
-  }, [host]);
+  }, [host, t]);
 
   if (!host) {
     const q = filter.trim().toLowerCase();
@@ -67,11 +77,8 @@ export function SiteDetailView({
       <div className="qw-stack">
         <div className="qw-page-head">
           <div>
-            <h1 className="qw-page-title">Researched Sites</h1>
-            <p className="qw-page-sub">
-              All sites stored in your local SQLite research database. Select a site to inspect live
-              findings, change diffs, and saved teardowns.
-            </p>
+            <h1 className="qw-page-title">{t("sites.listTitle")}</h1>
+            <p className="qw-page-sub">{t("sites.listSubtitle")}</p>
           </div>
         </div>
 
@@ -80,7 +87,7 @@ export function SiteDetailView({
           <input
             className="qw-input"
             style={{ flex: 1 }}
-            placeholder="Filter by hostname..."
+            placeholder={t("sites.filterPlaceholder")}
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
           />
@@ -88,23 +95,20 @@ export function SiteDetailView({
 
         {visibleSites.length === 0 ? (
           <div className="qw-empty-state">
-            <h2 className="qw-empty-title">No researched sites yet</h2>
-            <p className="qw-empty-body">
-              Run a local teardown or query site data through MCP to populate your local site
-              research store.
-            </p>
+            <h2 className="qw-empty-title">{t("sites.emptyTitle")}</h2>
+            <p className="qw-empty-body">{t("sites.emptyBody")}</p>
           </div>
         ) : (
           <div className="qw-table-wrap">
             <table className="qw-table">
               <thead>
                 <tr>
-                  <th>Site</th>
-                  <th>Findings</th>
-                  <th>Evidence</th>
-                  <th>Teardowns</th>
-                  <th>Last Activity</th>
-                  <th>Actions</th>
+                  <th>{t("sites.table.site")}</th>
+                  <th>{t("sites.table.findings")}</th>
+                  <th>{t("sites.table.evidence")}</th>
+                  <th>{t("sites.table.teardowns")}</th>
+                  <th>{t("sites.table.lastActivity")}</th>
+                  <th>{t("sites.table.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -134,14 +138,14 @@ export function SiteDetailView({
                           className="qw-btn-subtle"
                           onClick={() => onNavigate(`/sites/${encodeURIComponent(site.host)}`)}
                         >
-                          Inspect
+                          {t("sites.inspectBtn")}
                         </button>
                         {site.latestTeardownId ? (
                           <a
                             href={`/teardowns/${encodeURIComponent(site.latestTeardownId)}`}
                             className="qw-btn-subtle"
                           >
-                            Latest Report
+                            {t("sites.latestReportBtn")}
                           </a>
                         ) : null}
                       </div>
@@ -167,14 +171,14 @@ export function SiteDetailView({
       );
       setNotice(
         res.recordedDiffs > 0
-          ? `Recorded ${res.recordedDiffs} local change diff(s) from the latest findings.`
-          : "Baseline updated; no changes detected since the last local comparison.",
+          ? t("sites.compareDiffsNotice", { count: res.recordedDiffs })
+          : t("sites.compareNoDiffsNotice"),
       );
       const refreshed = await apiGet<SiteDetailPayload>(`/api/sites/${encodeURIComponent(host)}`);
       setDetail(refreshed);
       await onReloadBootstrap();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not run local comparison.");
+      setError(err instanceof Error ? err.message : t("sites.compareError"));
     }
   }
 
@@ -186,7 +190,7 @@ export function SiteDetailView({
       const refreshed = await apiGet<SiteDetailPayload>(`/api/sites/${encodeURIComponent(host)}`);
       setDetail(refreshed);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not archive diff.");
+      setError(err instanceof Error ? err.message : t("sites.archiveError"));
     }
   }
 
@@ -195,13 +199,11 @@ export function SiteDetailView({
       <div className="qw-page-head">
         <div>
           <h1 className="qw-page-title">{host}</h1>
-          <p className="qw-page-sub">
-            Local research observations, saved teardowns, and re-run comparison timeline.
-          </p>
+          <p className="qw-page-sub">{t("sites.detailSubtitle")}</p>
         </div>
         <div className="qw-row">
           <button type="button" className="qw-btn-primary" onClick={() => void handleRunCompare()}>
-            <GitCompare size={13} /> Compare &amp; Record Diffs
+            <GitCompare size={13} /> {t("sites.compareBtn")}
           </button>
         </div>
       </div>
@@ -209,7 +211,7 @@ export function SiteDetailView({
       {error ? <div className="qw-notice qw-notice--error">{error}</div> : null}
       {notice ? <div className="qw-notice qw-notice--success">{notice}</div> : null}
 
-      {loading ? <p className="qw-page-sub">Loading site records...</p> : null}
+      {loading ? <p className="qw-page-sub">{t("sites.loadingDetail")}</p> : null}
 
       {detail ? (
         <>
@@ -219,7 +221,9 @@ export function SiteDetailView({
               displayHost: detail.canonicalHost,
               summary:
                 detail.referencedBy.length > 0
-                  ? `Tracked in ${detail.referencedBy.map((r) => r.projectName).join(", ")}`
+                  ? t("sites.trackedIn", {
+                      projects: detail.referencedBy.map((r) => r.projectName).join(", "),
+                    })
                   : null,
             }}
             metrics={detail.metrics}
@@ -231,27 +235,29 @@ export function SiteDetailView({
 
           <div className="qw-stack">
             <h2 className="qw-page-title" style={{ fontSize: 16 }}>
-              Saved Teardowns ({detail.teardowns.length})
+              {t("sites.savedTeardownsHeading", { count: detail.teardowns.length })}
             </h2>
             {detail.teardowns.length === 0 ? (
-              <div className="qw-notice">No saved teardowns yet for {detail.host}.</div>
+              <div className="qw-notice">
+                {t("sites.noSavedTeardowns", { host: detail.host })}
+              </div>
             ) : (
               <div className="qw-table-wrap">
                 <table className="qw-table">
                   <thead>
                     <tr>
-                      <th>Headline</th>
-                      <th>Mode</th>
-                      <th>Created</th>
-                      <th>Actions</th>
+                      <th>{t("sites.teardownsTable.headline")}</th>
+                      <th>{t("sites.teardownsTable.mode")}</th>
+                      <th>{t("sites.teardownsTable.created")}</th>
+                      <th>{t("sites.teardownsTable.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {detail.teardowns.map((td) => (
                       <tr key={td.id}>
-                        <td>{td.headline || `${td.host} teardown`}</td>
+                        <td>{td.headline || t("sites.teardownFallbackTitle", { host: td.host })}</td>
                         <td>
-                          <span className="qw-meta-chip">{td.mode ?? "custom"}</span>
+                          <span className="qw-meta-chip">{formatMode(td.mode)}</span>
                         </td>
                         <td>{td.createdAt.slice(0, 10)}</td>
                         <td>
@@ -260,13 +266,13 @@ export function SiteDetailView({
                               href={`/teardowns/${encodeURIComponent(td.id)}`}
                               className="qw-btn-subtle"
                             >
-                              <ExternalLink size={12} /> Open Report
+                              <ExternalLink size={12} /> {t("sites.openReportBtn")}
                             </a>
                             <a
                               href={`/teardowns/${encodeURIComponent(td.id)}/export`}
                               className="qw-btn-subtle"
                             >
-                              <Download size={12} /> Export HTML
+                              <Download size={12} /> {t("sites.exportHtmlBtn")}
                             </a>
                           </div>
                         </td>
@@ -280,7 +286,7 @@ export function SiteDetailView({
 
           <div className="qw-stack">
             <h2 className="qw-page-title" style={{ fontSize: 16 }}>
-              Local Comparison Changes ({detail.diffs.length})
+              {t("sites.changesHeading", { count: detail.diffs.length })}
             </h2>
             <SiteTimelineFeed
               items={detail.diffs}
@@ -292,14 +298,11 @@ export function SiteDetailView({
                   className="qw-btn-subtle"
                   onClick={() => void handleArchiveDiff(item.id, !item.archived)}
                 >
-                  {item.archived ? "Unarchive" : "Archive"}
+                  {item.archived ? t("sites.unarchiveBtn") : t("sites.archiveBtn")}
                 </button>
               )}
               emptySlot={
-                <div className="qw-notice">
-                  No local comparison diffs recorded yet for {detail.host}. Re-run a teardown or
-                  click Compare &amp; Record Diffs after updating findings.
-                </div>
+                <div className="qw-notice">{t("sites.noChanges", { host: detail.host })}</div>
               }
             />
           </div>

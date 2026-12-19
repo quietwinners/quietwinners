@@ -2,8 +2,11 @@ import { Lock } from "lucide-react";
 import { useState, type FormEvent } from "react";
 
 import { apiPost } from "../api.js";
+import { useWebI18n } from "../i18n.js";
+import { LanguageSwitcher } from "./LanguageSwitcher.js";
 
 export function LoginGate({ onAuthenticated }: { onAuthenticated: () => void }) {
+  const { t } = useWebI18n();
   const [token, setToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -11,7 +14,7 @@ export function LoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!token.trim()) {
-      setError("Enter your server access token.");
+      setError(t("login.tokenRequired"));
       return;
     }
     setSubmitting(true);
@@ -21,7 +24,7 @@ export function LoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
       setToken("");
       onAuthenticated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Authentication failed.");
+      setError(err instanceof Error ? err.message : t("login.authFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -30,17 +33,18 @@ export function LoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
   return (
     <div className="qw-login-screen">
       <div className="qw-login-card qw-stack">
+        <div className="qw-row" style={{ justifyContent: "flex-end" }}>
+          <LanguageSwitcher />
+        </div>
         <div className="qw-row">
           <span className="qw-brand-mark" aria-hidden="true">
             <Lock size={13} />
           </span>
           <div>
             <h1 className="qw-page-title" style={{ fontSize: 17 }}>
-              Unlock this server
+              {t("login.title")}
             </h1>
-            <p className="qw-page-sub">
-              This self-hosted server is protected by its own access token, set when it was started.
-            </p>
+            <p className="qw-page-sub">{t("login.subtitle")}</p>
           </div>
         </div>
 
@@ -49,20 +53,20 @@ export function LoginGate({ onAuthenticated }: { onAuthenticated: () => void }) 
         <form className="qw-stack" onSubmit={(e) => void handleSubmit(e)}>
           <div>
             <label htmlFor="qw-auth-token" className="qw-label">
-              Access Token (QUIETWINNERS_AUTH_TOKEN)
+              {t("login.tokenLabel")}
             </label>
             <input
               id="qw-auth-token"
               type="password"
               autoComplete="current-password"
               className="qw-input"
-              placeholder="Paste your 32+ character server access token"
+              placeholder={t("login.tokenPlaceholder")}
               value={token}
               onChange={(e) => setToken(e.target.value)}
             />
           </div>
           <button type="submit" className="qw-btn-primary" disabled={submitting}>
-            {submitting ? "Unlocking..." : "Unlock"}
+            {submitting ? t("login.unlocking") : t("login.unlock")}
           </button>
         </form>
       </div>

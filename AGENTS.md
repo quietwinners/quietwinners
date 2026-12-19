@@ -1,6 +1,6 @@
 # Working in this repository
 
-- Write everything in English: code, comments, documentation and commit messages.
+- Write everything in English: code, comments, documentation and commit messages. The only exceptions are UI translation dictionaries under `packages/renderer/src/locales/<locale>.ts` and `packages/web/src/locales/<locale>.ts`, plus translated `README.<locale>.md` files.
 - Question ids in `registry/registry.json` are a public interface, additive-only starting from the first public release: add new ids instead of renaming or removing existing ones, and bump the version as Versions in `CONTRIBUTING.md` describes.
 - Unit and question ids use snake_case (`revenue_claims.points`). Capability, preset and view ids use hyphenated words (`who-built-it`).
 - Run `npm run check` after every change. It must pass.

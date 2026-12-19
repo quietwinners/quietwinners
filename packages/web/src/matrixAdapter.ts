@@ -8,50 +8,126 @@ import type {
   MatrixColumnType,
 } from "@quietwinners/renderer";
 
+import type { WebTranslator } from "./i18n.js";
+import { createWebTranslator, type WebMessageKey } from "./locales/index.js";
 import type { ProjectRecord } from "./types.js";
 
+const DEFAULT_TRANSLATOR: WebTranslator = createWebTranslator("en");
+
 const COLUMN_METADATA: Readonly<
-  Record<string, { label: string; columnType: MatrixColumnType; description?: string }>
+  Record<
+    string,
+    { labelKey: WebMessageKey; columnType: MatrixColumnType; descKey?: WebMessageKey }
+  >
 > = {
-  "traffic.visits": { label: "Monthly Visits", columnType: "traffic", description: "Estimated monthly site visits" },
-  "traffic.channels": { label: "Traffic Channels", columnType: "traffic", description: "Channel share breakdown" },
-  "pricing.plans": { label: "Pricing Plans", columnType: "pricing", description: "Public pricing tiers and model" },
-  "revenue.estimate": { label: "Revenue Est.", columnType: "metric", description: "Estimated revenue range" },
-  "revenue.fact": { label: "Revenue Fact", columnType: "metric", description: "Self-reported or verified revenue" },
-  "engine.primary": { label: "Growth Engine", columnType: "analysis", description: "Primary acquisition engine" },
-  "search.overview": { label: "SEO Overview", columnType: "seo", description: "Organic search visibility" },
-  "search.backlinks": { label: "Backlinks", columnType: "seo", description: "Referring domains and backlinks" },
-  "ads.libraries": { label: "Ad Libraries", columnType: "ads", description: "Active paid ad creatives" },
-  "stack.fingerprint": { label: "Tech Stack", columnType: "tech", description: "Detected frontend, analytics, and payments" },
-  "team_data.headcount": { label: "Team Size", columnType: "team", description: "Public team headcount" },
-  "reviews.sentiment": { label: "Reviews", columnType: "reviews", description: "Customer review sentiment" },
-  "admission.identity": { label: "Positioning", columnType: "analysis", description: "Site headline and summary" },
+  "traffic.visits": {
+    labelKey: "matrix.col.traffic.visits.label",
+    columnType: "traffic",
+    descKey: "matrix.col.traffic.visits.desc",
+  },
+  "traffic.channels": {
+    labelKey: "matrix.col.traffic.channels.label",
+    columnType: "traffic",
+    descKey: "matrix.col.traffic.channels.desc",
+  },
+  "pricing.plans": {
+    labelKey: "matrix.col.pricing.plans.label",
+    columnType: "pricing",
+    descKey: "matrix.col.pricing.plans.desc",
+  },
+  "revenue.estimate": {
+    labelKey: "matrix.col.revenue.estimate.label",
+    columnType: "metric",
+    descKey: "matrix.col.revenue.estimate.desc",
+  },
+  "revenue.fact": {
+    labelKey: "matrix.col.revenue.fact.label",
+    columnType: "metric",
+    descKey: "matrix.col.revenue.fact.desc",
+  },
+  "engine.primary": {
+    labelKey: "matrix.col.engine.primary.label",
+    columnType: "analysis",
+    descKey: "matrix.col.engine.primary.desc",
+  },
+  "search.overview": {
+    labelKey: "matrix.col.search.overview.label",
+    columnType: "seo",
+    descKey: "matrix.col.search.overview.desc",
+  },
+  "search.backlinks": {
+    labelKey: "matrix.col.search.backlinks.label",
+    columnType: "seo",
+    descKey: "matrix.col.search.backlinks.desc",
+  },
+  "ads.libraries": {
+    labelKey: "matrix.col.ads.libraries.label",
+    columnType: "ads",
+    descKey: "matrix.col.ads.libraries.desc",
+  },
+  "stack.fingerprint": {
+    labelKey: "matrix.col.stack.fingerprint.label",
+    columnType: "tech",
+    descKey: "matrix.col.stack.fingerprint.desc",
+  },
+  "team_data.headcount": {
+    labelKey: "matrix.col.team_data.headcount.label",
+    columnType: "team",
+    descKey: "matrix.col.team_data.headcount.desc",
+  },
+  "reviews.sentiment": {
+    labelKey: "matrix.col.reviews.sentiment.label",
+    columnType: "reviews",
+    descKey: "matrix.col.reviews.sentiment.desc",
+  },
+  "admission.identity": {
+    labelKey: "matrix.col.admission.identity.label",
+    columnType: "analysis",
+    descKey: "matrix.col.admission.identity.desc",
+  },
 };
 
-export const LOCAL_MATRIX_PRESETS: readonly ComparisonColumnPreset[] = [
+const PRESET_DEFS: ReadonlyArray<{
+  id: string;
+  labelKey: WebMessageKey;
+  columns: readonly string[];
+}> = [
   {
     id: "overview",
-    label: "Growth Overview",
+    labelKey: "matrix.preset.overview",
     columns: ["traffic.visits", "pricing.plans", "engine.primary", "revenue.estimate"],
   },
   {
     id: "acquisition",
-    label: "Acquisition & SEO",
+    labelKey: "matrix.preset.acquisition",
     columns: ["traffic.visits", "traffic.channels", "search.overview", "search.backlinks", "ads.libraries"],
   },
   {
     id: "monetization",
-    label: "Pricing & Stack",
+    labelKey: "matrix.preset.monetization",
     columns: ["pricing.plans", "stack.fingerprint", "team_data.headcount", "admission.identity"],
   },
 ];
 
-export const DISPOSITION_LABELS: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "core_rival", label: "Core Rivals" },
-  { id: "reference", label: "Reference" },
-  { id: "due_diligence", label: "Due Diligence" },
-  { id: "dismissed", label: "Dismissed" },
+export const LOCAL_MATRIX_PRESETS: readonly ComparisonColumnPreset[] = PRESET_DEFS.map((p) => ({
+  id: p.id,
+  label: DEFAULT_TRANSLATOR(p.labelKey),
+  columns: p.columns,
+}));
+
+const DISPOSITION_DEFS: ReadonlyArray<{ id: string; labelKey: WebMessageKey }> = [
+  { id: "core_rival", labelKey: "matrix.disposition.core_rival" },
+  { id: "reference", labelKey: "matrix.disposition.reference" },
+  { id: "due_diligence", labelKey: "matrix.disposition.due_diligence" },
+  { id: "dismissed", labelKey: "matrix.disposition.dismissed" },
 ];
+
+export const DISPOSITION_LABELS: ReadonlyArray<{ id: string; label: string }> = DISPOSITION_DEFS.map(
+  (d) => ({
+    id: d.id,
+    label: DEFAULT_TRANSLATOR(d.labelKey),
+  }),
+);
 
 function extractNumericValue(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -64,7 +140,12 @@ function extractNumericValue(value: unknown): number | null {
   return null;
 }
 
-function summarizeCellValue(question: string, value: unknown, statement: string | null): string | null {
+function summarizeCellValue(
+  question: string,
+  value: unknown,
+  statement: string | null,
+  t: WebTranslator,
+): string | null {
   if (question === "pricing.plans" && Array.isArray(value) && value.length > 0) {
     const formatted = value
       .slice(0, 2)
@@ -82,9 +163,13 @@ function summarizeCellValue(question: string, value: unknown, statement: string 
   if (question === "traffic.visits") {
     const num = extractNumericValue(value);
     if (num !== null) {
-      if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M/mo`;
-      if (num >= 1_000) return `${Math.round(num / 1_000)}k/mo`;
-      return `${num}/mo`;
+      if (num >= 1_000_000) {
+        return t("matrix.visitsPerMonth", { value: `${(num / 1_000_000).toFixed(1)}M` });
+      }
+      if (num >= 1_000) {
+        return t("matrix.visitsPerMonth", { value: `${Math.round(num / 1_000)}k` });
+      }
+      return t("matrix.visitsPerMonth", { value: String(num) });
     }
   }
   if (typeof value === "string" && value.trim()) {
@@ -102,6 +187,7 @@ export function buildMatrixViewModel(
     activeDisposition: string;
     activePresetId: string;
     cellStatuses?: Readonly<Record<string, MatrixCellAsyncStatus>>;
+    t?: WebTranslator;
   },
 ): {
   columns: ComparisonMatrixColumn[];
@@ -109,9 +195,15 @@ export function buildMatrixViewModel(
   dispositionTabs: ComparisonDispositionTab[];
   presets: ComparisonColumnPreset[];
 } {
+  const t = options.t ?? DEFAULT_TRANSLATOR;
   const snapshot = project.matrix_snapshot;
+  const basePresets: ComparisonColumnPreset[] = PRESET_DEFS.map((p) => ({
+    id: p.id,
+    label: t(p.labelKey),
+    columns: p.columns,
+  }));
   const preset =
-    LOCAL_MATRIX_PRESETS.find((p) => p.id === options.activePresetId) ?? LOCAL_MATRIX_PRESETS[0]!;
+    basePresets.find((p) => p.id === options.activePresetId) ?? basePresets[0]!;
 
   const snapshotColumns = snapshot?.columns ?? [];
   const rawColumnKeys =
@@ -123,9 +215,9 @@ export function buildMatrixViewModel(
     const meta = COLUMN_METADATA[key];
     return {
       key,
-      label: meta?.label ?? key,
+      label: meta ? t(meta.labelKey) : key,
       columnType: meta?.columnType ?? "custom",
-      description: meta?.description ?? null,
+      description: meta?.descKey ? t(meta.descKey) : null,
     };
   });
 
@@ -137,9 +229,9 @@ export function buildMatrixViewModel(
     countsByDisposition.set(disp, (countsByDisposition.get(disp) ?? 0) + 1);
   }
 
-  const dispositionTabs: ComparisonDispositionTab[] = DISPOSITION_LABELS.map((tab) => ({
+  const dispositionTabs: ComparisonDispositionTab[] = DISPOSITION_DEFS.map((tab) => ({
     id: tab.id,
-    label: tab.label,
+    label: t(tab.labelKey),
     count: countsByDisposition.get(tab.id) ?? 0,
   }));
 
@@ -179,7 +271,7 @@ export function buildMatrixViewModel(
         cellMap[col.key] = {
           question: col.key,
           layer: rawCell.by === "official" ? "official" : "local",
-          display: summarizeCellValue(col.key, rawCell.value, rawCell.statement),
+          display: summarizeCellValue(col.key, rawCell.value, rawCell.statement, t),
           numericValue,
           period: rawCell.as_of ? rawCell.as_of.slice(0, 7) : null,
           relativeRatio,
@@ -200,10 +292,10 @@ export function buildMatrixViewModel(
   const presets: ComparisonColumnPreset[] =
     snapshotColumns.length > 0
       ? [
-          { id: "project", label: "Project Columns", columns: snapshotColumns },
-          ...LOCAL_MATRIX_PRESETS,
+          { id: "project", label: t("matrix.preset.project"), columns: snapshotColumns },
+          ...basePresets,
         ]
-      : [...LOCAL_MATRIX_PRESETS];
+      : basePresets;
 
   return { columns, rows, dispositionTabs, presets };
 }

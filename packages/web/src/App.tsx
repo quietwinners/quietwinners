@@ -8,11 +8,15 @@ import {
   type WorkspaceInspectPayload,
   type WorkspacePeekPayload,
 } from "@quietwinners/renderer";
+import { getLocaleMessages } from "@quietwinners/renderer/locales";
 
 import { ApiError, apiGet, apiPost } from "./api.js";
 import { InspectorDrawer, PeekModal } from "./components/InspectorDrawer.js";
+import { LanguageSwitcher } from "./components/LanguageSwitcher.js";
 import { LoginGate } from "./components/LoginGate.js";
 import { resolveProjectColor, Sidebar } from "./components/Sidebar.js";
+import { useWebI18n, WebI18nProvider } from "./i18n.js";
+import type { WebMessageKey } from "./locales/index.js";
 import { isSpaInternalPath, parseWorkspaceRoute } from "./routes.js";
 import {
   PROJECT_ACCENT_COLORS,
@@ -38,7 +42,17 @@ function readInitialAuthRequired(): boolean {
   }
 }
 
-export function App() {
+export function App({ initialLocale }: { initialLocale?: string | null } = {}) {
+  return (
+    <WebI18nProvider initialLocale={initialLocale}>
+      <AppShell />
+    </WebI18nProvider>
+  );
+}
+
+function AppShell() {
+  const { locale, t } = useWebI18n();
+  const rendererMessages = useMemo(() => getLocaleMessages(locale), [locale]);
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== "undefined" ? window.location.pathname : "/",
   );
@@ -103,9 +117,9 @@ export function App() {
         return;
       }
       setAuthChecked(true);
-      setLoadError(err instanceof Error ? err.message : "Could not load workspace data.");
+      setLoadError(err instanceof Error ? err.message : t("app.loadError"));
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadBootstrap();
@@ -214,7 +228,7 @@ export function App() {
   async function handleCreateProject(event: FormEvent) {
     event.preventDefault();
     if (!newProjName.trim()) {
-      setNewProjError("Project name is required.");
+      setNewProjError(t("app.newProject.nameRequired"));
       return;
     }
     setCreatingProj(true);
@@ -234,7 +248,7 @@ export function App() {
       setActiveProjectId(created.project_id);
       navigate("/matrix");
     } catch (err) {
-      setNewProjError(err instanceof Error ? err.message : "Could not create project.");
+      setNewProjError(err instanceof Error ? err.message : t("app.newProject.createError"));
     } finally {
       setCreatingProj(false);
     }
@@ -259,23 +273,23 @@ export function App() {
 
   const pageLabel =
     route.page === "matrix"
-      ? "Matrix"
+      ? t("app.page.matrix")
       : route.page === "brief"
-        ? "Brief & Logs"
+        ? t("app.page.brief")
         : route.page === "sites"
           ? route.host
-            ? `Sites / ${route.host}`
-            : "Sites"
+            ? t("app.page.sitesDetail", { host: route.host })
+            : t("app.page.sites")
           : route.page === "library"
-            ? "Teardown Library"
+            ? t("app.page.library")
             : route.page === "playbooks"
               ? route.playbookId
-                ? `Playbooks / ${route.playbookId}`
-                : "Local Playbooks"
-              : "Settings";
+                ? t("app.page.playbooksDetail", { id: route.playbookId })
+                : t("app.page.playbooks")
+              : t("app.page.settings");
 
   return (
-    <RendererProvider renderLink={renderLink}>
+    <RendererProvider locale={locale} messages={rendererMessages} renderLink={renderLink}>
       <div className="qw-ui qw-app-root">
         <Sidebar
           collapsed={sidebarCollapsed}
@@ -302,7 +316,7 @@ export function App() {
               <button
                 type="button"
                 className="qw-icon-btn qw-mobile-menu-btn"
-                aria-label="Open navigation menu"
+                aria-label={t("app.openNavMenu")}
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
               >
                 <Menu size={16} />
@@ -322,8 +336,9 @@ export function App() {
                 <span>{pageLabel}</span>
               </div>
             </div>
-            <div className="qw-row">
-              <span className="qw-meta-chip">Local SQLite</span>
+            <div className="qw-topbar-right">
+              <LanguageSwitcher />
+              <span className="qw-meta-chip qw-topbar-chip">{t("app.localSqlite")}</span>
             </div>
           </header>
 
@@ -331,7 +346,7 @@ export function App() {
             {loadError ? <div className="qw-notice qw-notice--error">{loadError}</div> : null}
 
             {!authChecked && !bootstrap ? (
-              <p className="qw-page-sub">Loading Quiet Winners local workspace...</p>
+              <p className="qw-page-sub">{t("app.loadingWorkspace")}</p>
             ) : null}
 
             {bootstrap ? (
@@ -414,19 +429,19 @@ export function App() {
             className="qw-modal-backdrop"
             role="dialog"
             aria-modal="true"
-            aria-label="Create new project"
+            aria-label={t("app.newProject.dialogAria")}
             onClick={(e) => {
               if (e.target === e.currentTarget) setNewProjOpen(false);
             }}
           >
             <form className="qw-modal qw-stack" onSubmit={(e) => void handleCreateProject(e)}>
               <div className="qw-row" style={{ justifyContent: "space-between" }}>
-                <strong>New Local Project</strong>
+                <strong>{t("app.newProject.title")}</strong>
                 <button
                   type="button"
                   className="qw-icon-btn"
                   onClick={() => setNewProjOpen(false)}
-                  aria-label="Close modal"
+                  aria-label={t("app.newProject.closeAria")}
                 >
                   <X size={16} />
                 </button>
@@ -434,12 +449,12 @@ export function App() {
               {newProjError ? <div className="qw-notice qw-notice--error">{newProjError}</div> : null}
               <div>
                 <label htmlFor="qw-new-proj-name" className="qw-label">
-                  Name
+                  {t("app.newProject.nameLabel")}
                 </label>
                 <input
                   id="qw-new-proj-name"
                   className="qw-input"
-                  placeholder="My SaaS Tool"
+                  placeholder={t("app.newProject.namePlaceholder")}
                   value={newProjName}
                   onChange={(e) => setNewProjName(e.target.value)}
                   required
@@ -447,19 +462,19 @@ export function App() {
               </div>
               <div>
                 <label htmlFor="qw-new-proj-domain" className="qw-label">
-                  Your Domain (optional)
+                  {t("app.newProject.domainLabel")}
                 </label>
                 <input
                   id="qw-new-proj-domain"
                   className="qw-input"
-                  placeholder="mytool.com"
+                  placeholder={t("app.newProject.domainPlaceholder")}
                   value={newProjDomain}
                   onChange={(e) => setNewProjDomain(e.target.value)}
                 />
               </div>
               <div>
                 <label htmlFor="qw-new-proj-pitch" className="qw-label">
-                  Short Pitch (optional)
+                  {t("app.newProject.pitchLabel")}
                 </label>
                 <textarea
                   id="qw-new-proj-pitch"
@@ -470,19 +485,22 @@ export function App() {
                 />
               </div>
               <div>
-                <span className="qw-label">Accent Color Dot</span>
+                <span className="qw-label">{t("app.newProject.colorLabel")}</span>
                 <div className="qw-swatches">
-                  {PROJECT_ACCENT_COLORS.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className={`qw-swatch ${newProjColor === c.hex ? "is-selected" : ""}`}
-                      style={{ backgroundColor: c.hex }}
-                      title={c.label}
-                      aria-label={c.label}
-                      onClick={() => setNewProjColor(c.hex)}
-                    />
-                  ))}
+                  {PROJECT_ACCENT_COLORS.map((c) => {
+                    const colorLabel = t(`color.${c.id}` as WebMessageKey);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={`qw-swatch ${newProjColor === c.hex ? "is-selected" : ""}`}
+                        style={{ backgroundColor: c.hex }}
+                        title={colorLabel}
+                        aria-label={colorLabel}
+                        onClick={() => setNewProjColor(c.hex)}
+                      />
+                    );
+                  })}
                 </div>
               </div>
               <div className="qw-row" style={{ justifyContent: "flex-end" }}>
@@ -491,10 +509,10 @@ export function App() {
                   className="qw-btn-subtle"
                   onClick={() => setNewProjOpen(false)}
                 >
-                  Cancel
+                  {t("app.newProject.cancel")}
                 </button>
                 <button type="submit" className="qw-btn-primary" disabled={creatingProj}>
-                  {creatingProj ? "Creating..." : "Create Project"}
+                  {creatingProj ? t("app.newProject.creating") : t("app.newProject.submit")}
                 </button>
               </div>
             </form>
