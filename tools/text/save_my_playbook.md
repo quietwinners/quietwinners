@@ -10,15 +10,13 @@ Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winn
 
 Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
-Write directly in the user's language as you would to a colleague who never saw the source or this chat:
-- Draft `title` freshly from the target-language body (never translate another language's title) in restrained handbook tone: one reusable mechanism (or targeted truth on `claim_check`), concrete purpose or boundary welcome, no vague hype, uncredited claims, jargon, shorthand, or single-site settings; put the approach and observed result in `summary`.
-- State each fact once within the field's word limit (two CJK characters count as one word): actions unfold only in `content.how_to.steps` (omit `detail` when the title is enough), `why_it_works` explains only the cause, `first_test` names only what to try first and scale/stop numbers.
-- Make each `proof` row stand alone (who they are, what they did, before/after merged per site, no internal versions). Credit only effects the source credits; leave out disclaimers and missing-evidence notes.
-- Give every active `tactic` at least one concrete `snippet` or `compare` example (check `get_my_projects` and tailor to a fitting project when available), and put step traps in `caution`.
-- Leave out to-dos and process notes; keep source doubts in `content.sources[].note`.
-- Cite numbers with [R1], link sources with [their policy](R2), tag deductions with [Inference], and keep all tags out of `title`, `summary`, `subject`, and `examples`.
+Write directly in the user's language as an experienced builder sharing notes with a peer:
+- Draft every reader-facing field natively from the substance, and write each language's `title` freshly from that language's body (never translate another language's title).
+- Match depth to complexity: brief when simple, thorough when complex, without cramped shorthand or padded filler (omit a step's `detail` when its `title` suffices).
+- Keep facts honest and self-contained: actions belong in `content.how_to.steps`, each `proof` row stands alone with merged before/after and no internal versions, effects are credited only when the source credits them, and source doubts stay in `content.sources[].note`.
+- Give every active `tactic` at least one concrete `snippet` or `compare` example (tailored via `get_my_projects` when fitting), put real traps in `caution`, cite facts with [R1] / [label](R2) / [Inference], and keep citation tags out of `title`, `summary`, `subject`, and `examples`.
 
-Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.
+Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists citation or missing-condition issues.
 
 Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.
 
@@ -28,15 +26,13 @@ Create, evolve, fork, roll back, or soft-archive one of the user's own structure
 
 Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
-Write directly in the user's language as you would to a colleague who never saw the source or this chat:
-- Draft `title` freshly from the target-language body (never translate another language's title) in restrained handbook tone: one reusable mechanism (or targeted truth on `claim_check`), concrete purpose or boundary welcome, no vague hype, uncredited claims, jargon, shorthand, or single-site settings; put the approach and observed result in `summary`.
-- State each fact once within the field's word limit (two CJK characters count as one word): actions unfold only in `content.how_to.steps` (omit `detail` when the title is enough), `why_it_works` explains only the cause, `first_test` names only what to try first and scale/stop numbers.
-- Make each `proof` row stand alone (who they are, what they did, before/after merged per site, no internal versions). Credit only effects the source credits; leave out disclaimers and missing-evidence notes.
-- Give every active `tactic` at least one concrete `snippet` or `compare` example (check `get_my_projects` and tailor to a fitting project when available), and put step traps in `caution`.
-- Leave out to-dos and process notes; keep source doubts in `content.sources[].note`.
-- Cite numbers with [R1], link sources with [their policy](R2), tag deductions with [Inference], and keep all tags out of `title`, `summary`, `subject`, and `examples`.
+Write directly in the user's language as an experienced builder sharing notes with a peer:
+- Draft every reader-facing field natively from the substance, and write each language's `title` freshly from that language's body (never translate another language's title).
+- Match depth to complexity: brief when simple, thorough when complex, without cramped shorthand or padded filler (omit a step's `detail` when its `title` suffices).
+- Keep facts honest and self-contained: actions belong in `content.how_to.steps`, each `proof` row stands alone with merged before/after and no internal versions, effects are credited only when the source credits them, and source doubts stay in `content.sources[].note`.
+- Give every active `tactic` at least one concrete `snippet` or `compare` example (tailored via `get_my_projects` when fitting), put real traps in `caution`, cite facts with [R1] / [label](R2) / [Inference], and keep citation tags out of `title`, `summary`, `subject`, and `examples`.
 
-Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.
+Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists citation or missing-condition issues.
 
 Use `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` (another of the user's playbooks; forking official playbooks is part of the cloud version) and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.
 
@@ -64,7 +60,7 @@ Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback
 
 ### title
 
-Display title (aim for under 15 words / 30 CJK chars; warns above 20 words, up to 160 characters): draft freshly from the target-language body — never translate another language's title. Name one reusable mechanism (or targeted truth on `claim_check`) in restrained handbook prose with natural clause breaks and intact domain terms; concrete purpose or pitfall boundaries are welcome, while vague hype, uncredited claims, jargon, single-site settings, and raw tag names stay out. Required for `create`; optional override for `fork` or `evolve`.
+Display title, drafted freshly from the target-language body — never translate another language's title. Name one reusable mechanism (or targeted truth on `claim_check`) in calm handbook prose with intact domain terms. Required for `create`; optional override for `fork` or `evolve`.
 
 ### custom_tags
 
@@ -72,7 +68,7 @@ Optional list of up to 20 personal custom tag labels used only to organize and f
 
 ### summary
 
-Overall approach and observed result in 1 to 2 plain sentences without citation tags (about 45 words, up to 400 characters). Do not list every step or claim an effect the source did not credit. On a `claim_check`, say what to look at or change instead. It opens the page and is the line shown in lists and `search_playbooks` (`include_private` true).
+Overall approach and observed result in plain prose without citation tags. Credit only effects the source credits; on a `claim_check`, say what to look at or do instead. Shown at the top of the page and in lists.
 
 ### applies_to
 
@@ -88,7 +84,7 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### content
 
-Structured playbook body (up to 32 KB serialized JSON). Both types use `tags`, `at_a_glance`, `proof`, and `sources`; a `tactic` adds `conditions`, `why_it_works`, `how_to`, and an optional `first_test`; a `claim_check` adds `claim_verdict`. Required for `create`; optional customization override for `fork`.
+Structured playbook body. Both types use `tags`, `at_a_glance`, `proof`, and `sources`; a `tactic` adds `conditions`, `why_it_works`, `how_to`, and an optional `first_test`; a `claim_check` adds `claim_verdict`. Required for `create`; optional customization override for `fork`.
 
 ### content.entry_kind
 
@@ -132,19 +128,19 @@ Who it is for. Single pages show only `best_for` and `time_to_results` up top, w
 
 ### content.at_a_glance.best_for
 
-Short phrase naming the product or team it fits best (about 15 words). On a `claim_check`, who tends to make this mistake.
+Short phrase naming the product or team it fits best. On a `claim_check`, who tends to make this mistake.
 
 ### content.at_a_glance.skip_if
 
-Short phrase naming who should not use this tactic (about 18 words).
+Short phrase naming who should not use this tactic.
 
 ### content.at_a_glance.cost_note
 
-Optional note on the work or money it takes (about 8 words, for example one afternoon, or 20 USD a month). It continues the line of conditions, so start it in lowercase.
+Optional short note on the work or money it takes (for example one afternoon, or 20 USD a month). It continues the line of conditions, so start it in lowercase.
 
 ### content.why_it_works
 
-One short paragraph (about 80 words) on the cause only: why users or the platform react this way, in terms the reader can apply to their own product. Do not re-list the steps or repeat `summary`. Results of a named site go in `proof`. Not allowed on a `claim_check`.
+Why users or the platform react this way, written so the reader can apply it to their own product (brief when obvious, fuller when subtle). Results of a named site go in `proof`. Not allowed on a `claim_check`.
 
 ### content.flow
 
@@ -160,7 +156,7 @@ Optional few words under the step name (up to 120 characters).
 
 ### content.proof
 
-What happened on real sites or in studies, good or bad: sites that used this `tactic`, or the evidence of a `claim_check` (at least 1 there unless `comparison_table` holds the evidence). Make every row stand alone (who they are, what they did, before and after merged per site, no internal version numbers). Report what the site actually did, even where your steps differ, and only credit results the source credits. Keep the 4 rows that matter most, results before `reference` rows. Leave it empty when the sources name none, without saying so anywhere.
+What happened on real sites or in studies, good or bad: sites that used this `tactic`, or the evidence of a `claim_check` (at least 1 there unless `comparison_table` holds the evidence). Make every row stand alone (who they are, what they did, before and after merged per site, no internal version numbers). Report what the site actually did, even where your steps differ, and only credit results the source credits. Put result rows before `reference` rows. Leave it empty when the sources name none, without saying so anywhere.
 
 ### content.proof[].subject
 
@@ -172,11 +168,11 @@ Site hostname, product name, or study label observed.
 
 ### content.proof[].metric
 
-Optional result of this tactic (about 14 words, for example +38% activation). Never put a site's overall traffic here, and state only before-and-after numbers when the source did not credit this tactic for the change.
+Optional short result of this tactic (for example +38% activation). Never put a site's overall traffic here, and state only before-and-after numbers when the source did not credit this tactic for the change.
 
 ### content.proof[].takeaway
 
-Standalone summary of who they are, what they did, and how numbers moved before and after, in 1 to 2 factual sentences (about 55 words). Avoid internal version numbers, merge before-and-after phases for one site into one row, and do not repeat `metric`.
+Standalone factual summary of who they are, what they did, and how numbers moved before and after. Avoid internal version numbers, merge before-and-after phases for one site into one row, and do not repeat `metric`.
 
 ### content.proof[].host
 
@@ -216,15 +212,15 @@ Optional small trial to run before scaling up: `experiment`, optional `pass_sign
 
 ### content.first_test.experiment
 
-Which single piece to try first in days or weeks (about 40 words). Do not re-list every step.
+Which single piece to try first in days or weeks. Do not re-list every step.
 
 ### content.first_test.pass_signal
 
-Observable threshold that justifies scaling up (about 22 words). Tag a threshold you set yourself with [Inference]; pages hide the tag.
+Observable threshold that justifies scaling up. Tag a threshold you set yourself with [Inference]; pages hide the tag.
 
 ### content.first_test.kill_criteria
 
-Time, spend, or metric line at which to stop (about 22 words). Tag a threshold you set yourself with [Inference]; pages hide the tag.
+Time, spend, or metric line at which to stop. Tag a threshold you set yourself with [Inference]; pages hide the tag.
 
 ### content.how_to
 
@@ -232,23 +228,23 @@ What to do: optional `prerequisites`, ordered `steps`, and optional `checks`. No
 
 ### content.how_to.prerequisites
 
-Optional line naming the tools, accounts, or permissions needed before step 1 (about 20 words). Do not repeat the audience from `best_for`.
+Optional note naming the tools, accounts, or permissions needed before step 1. Do not repeat the audience from `best_for`.
 
 ### content.how_to.steps
 
-3 to 6 ordered steps — the only place actions unfold. Include at least one concrete example across an active tactic's steps (check `get_my_projects` first on private saves and tailor it to a fitting project when available). Merge a step that only measures results into `first_test`, or into the last step when there is no `first_test`.
+Ordered execution steps — the only place actions unfold. Include at least one concrete example across an active tactic's steps (check `get_my_projects` first on private saves and tailor it to a fitting project when available). Merge a step that only measures results into `first_test`, or into the last step when there is no `first_test`.
 
 ### content.how_to.steps[].title
 
-Short imperative title (aim for under 12 to 15 words; warns above 18 words).
+Clear action-oriented title for this step.
 
 ### content.how_to.steps[].detail
 
-How to carry out the step in 1 to 3 sentences (about 55 words), with HTML or code in backticks. Omit or leave empty when the step title already says everything needed, and never repeat the title. What a named site did goes in `proof`, and copy-ready material goes in `examples`.
+How to carry out the step, with HTML or code in backticks. Omit or leave empty when the step title already says everything needed, and never repeat the title. What a named site did goes in `proof`, and copy-ready material goes in `examples`.
 
 ### content.how_to.steps[].caution
 
-Optional trap that breaks or backfires on this step and how to avoid it (about 40 words), including any risk from `skip_if` a builder must see while acting. Use it for a real failure, not a general disclaimer.
+Optional trap that breaks or backfires on this step and how to avoid it, including any risk from `skip_if` a builder must see while acting. Use it for a real failure, not a general disclaimer.
 
 ### content.how_to.steps[].examples
 
@@ -372,7 +368,7 @@ Required for an active `claim_check` and not allowed on a `tactic`: the belief, 
 
 ### content.claim_verdict.statement
 
-The belief in the words people use, in one sentence (about 22 words).
+The belief in the words people use.
 
 ### content.claim_verdict.verdict
 
@@ -380,11 +376,11 @@ Evaluation verdict: `supported`, `partially_supported`, `contradicted`, or `insu
 
 ### content.claim_verdict.reasoning
 
-What is actually true and why the belief fails, in one plain sentence shown beside the belief (about 28 words). Say more than the title does; the numbers behind it go in `proof`.
+What is actually true and why the belief fails, shown beside the belief. Say more than the title does; the numbers behind it go in `proof`.
 
 ### content.claim_verdict.exceptions
 
-Optional: where the belief or the metric is still useful (about 40 words).
+Optional: where the belief or the metric is still useful.
 
 ### content.conflicts
 

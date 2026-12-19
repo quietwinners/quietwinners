@@ -37,10 +37,8 @@ import {
   PLAYBOOK_HISTORY_ACTIONS,
   PLAYBOOK_OFFICIAL_RELATIONS,
   PLAYBOOK_KNOWLEDGE_STATUSES,
-  PLAYBOOK_LIST_LIMITS,
   PLAYBOOK_PROOF_OUTCOMES,
   PLAYBOOK_RUN_OUTCOMES,
-  PLAYBOOK_TEXT_LIMITS,
   PLAYBOOK_VERIFICATION_SOURCES,
   normalizePlaybookSourceUrl,
   normalizePlaybookTagId,
@@ -565,77 +563,6 @@ export function validatePlaybookConditions(
   checkOne("time_to_results", resolvePlaybookTimeToResultsCondition);
 
   return Object.keys(out).length > 0 ? out : undefined;
-}
-
-const CJK_CHAR_RE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]/g;
-
-/** Reading length in words; two CJK characters count as one word so a single limit fits both scripts. */
-function readingLength(text: string): number {
-  const plain = text
-    .replace(/`[^`\n]*`/g, " code ")
-    .replace(/\[([^\]\n]{1,120})\]\(R[1-9]\d*\)/g, "$1")
-    .replace(/\[[^\]\n]{1,90}\]/g, " ");
-  const cjk = plain.match(CJK_CHAR_RE)?.length ?? 0;
-  const words = plain.replace(CJK_CHAR_RE, " ").match(/[\p{L}\p{N}][\p{L}\p{N}.,%$'\u2019-]*/gu)?.length ?? 0;
-  return words + cjk / 2;
-}
-
-/** Warns where the page would turn into a wall of text. Lengths never block a save. */
-function checkReadingLengths(
-  title: string | undefined,
-  summary: string | undefined,
-  content: PlaybookContent,
-  issues: PlaybookValidationIssue[],
-): void {
-  const limit = (field: keyof typeof PLAYBOOK_TEXT_LIMITS, text: string | undefined, idx = 0) => {
-    const max = PLAYBOOK_TEXT_LIMITS[field];
-    const length = text ? Math.round(readingLength(text)) : 0;
-    if (length <= max) return;
-    const isTitle = field === "title" || field === "how_to.steps[].title";
-    issues.push({
-      severity: "warning",
-      code: "TRIM_TEXT",
-      path: field === "title" || field === "summary" ? field : `content.${field.replace("[]", `[${idx}]`)}`,
-      message: isTitle
-        ? `About ${length} words long (guardrail ${max}, or ${max * 2} CJK characters); tighten only if wordy, without abbreviating standard terms or dropping needed context.`
-        : `About ${length} words long; trim to ${max} (${max * 2} Chinese characters) so the page stays scannable.`,
-    });
-  };
-  const atMost = (field: keyof typeof PLAYBOOK_LIST_LIMITS, count: number) => {
-    const max = PLAYBOOK_LIST_LIMITS[field];
-    if (count <= max) return;
-    issues.push({
-      severity: "warning",
-      code: "TRIM_LIST",
-      path: `content.${field}`,
-      message: `${count} entries; keep the ${max} that matter most.`,
-    });
-  };
-  const { at_a_glance: glance, how_to: howTo, first_test: test, claim_verdict: claim } = content;
-  limit("title", title);
-  limit("summary", summary);
-  limit("at_a_glance.best_for", glance?.best_for);
-  limit("at_a_glance.skip_if", glance?.skip_if);
-  limit("at_a_glance.cost_note", glance?.cost_note);
-  limit("why_it_works", content.why_it_works.join(" "));
-  atMost("proof", content.proof.length);
-  content.proof.forEach((item, idx) => {
-    limit("proof[].metric", item.metric, idx);
-    limit("proof[].takeaway", item.takeaway, idx);
-  });
-  limit("how_to.prerequisites", howTo.prerequisites);
-  atMost("how_to.steps", howTo.steps.length);
-  howTo.steps.forEach((step, idx) => {
-    limit("how_to.steps[].title", step.title, idx);
-    limit("how_to.steps[].detail", step.detail, idx);
-    limit("how_to.steps[].caution", step.caution, idx);
-  });
-  limit("first_test.experiment", test?.experiment);
-  limit("first_test.pass_signal", test?.pass_signal);
-  limit("first_test.kill_criteria", test?.kill_criteria);
-  limit("claim_verdict.statement", claim?.statement);
-  limit("claim_verdict.reasoning", claim?.reasoning);
-  limit("claim_verdict.exceptions", claim?.exceptions);
 }
 
 interface StatementItem {
@@ -2005,8 +1932,6 @@ export function validatePlaybookContent(
           : "Tactics have no claim_verdict: describe the tactic in why_it_works and how_to. For a belief to correct, create a claim_check instead; a saved entry keeps its type, so archive the old one.",
     });
   }
-
-  checkReadingLengths(options.title, options.summary, content, issues);
 
   if (knowledge_status === "active" || knowledge_status === "contested") {
     if (entry_kind === "tactic") {

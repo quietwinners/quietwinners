@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.17.6",
-  "registry_version": "2.17.6",
+  "interface_version": "2.17.7",
+  "registry_version": "2.17.7",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -11811,7 +11811,7 @@
       "definition": {
         "name": "save_my_playbook",
         "title": "Save, evolve, fork, or archive a private playbook",
-        "description": "Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook. Spends no credits and never hard-deletes. Ask the user once before saving: list what you would save in plain words, one line each, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save those right away, without showing them again or asking where to store them. Then give each saved playbook's `url` as a link on its title, and do not repeat its content. Never call this from scheduled or automated runs.\n\nPick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.\n\nWrite directly in the user's language as you would to a colleague who never saw the source or this chat:\n- Draft `title` freshly from the target-language body (never translate another language's title) in restrained handbook tone: one reusable mechanism (or targeted truth on `claim_check`), concrete purpose or boundary welcome, no vague hype, uncredited claims, jargon, shorthand, or single-site settings; put the approach and observed result in `summary`.\n- State each fact once within the field's word limit (two CJK characters count as one word): actions unfold only in `content.how_to.steps` (omit `detail` when the title is enough), `why_it_works` explains only the cause, `first_test` names only what to try first and scale/stop numbers.\n- Make each `proof` row stand alone (who they are, what they did, before/after merged per site, no internal versions). Credit only effects the source credits; leave out disclaimers and missing-evidence notes.\n- Give every active `tactic` at least one concrete `snippet` or `compare` example (check `get_my_projects` and tailor to a fitting project when available), and put step traps in `caution`.\n- Leave out to-dos and process notes; keep source doubts in `content.sources[].note`.\n- Cite numbers with [R1], link sources with [their policy](R2), tag deductions with [Inference], and keep all tags out of `title`, `summary`, `subject`, and `examples`.\n\nSaves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.\n\nUse `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.",
+        "description": "Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook. Spends no credits and never hard-deletes. Ask the user once before saving: list what you would save in plain words, one line each, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save those right away, without showing them again or asking where to store them. Then give each saved playbook's `url` as a link on its title, and do not repeat its content. Never call this from scheduled or automated runs.\n\nPick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.\n\nWrite directly in the user's language as an experienced builder sharing notes with a peer:\n- Draft every reader-facing field natively from the substance, and write each language's `title` freshly from that language's body (never translate another language's title).\n- Match depth to complexity: brief when simple, thorough when complex, without cramped shorthand or padded filler (omit a step's `detail` when its `title` suffices).\n- Keep facts honest and self-contained: actions belong in `content.how_to.steps`, each `proof` row stands alone with merged before/after and no internal versions, effects are credited only when the source credits them, and source doubts stay in `content.sources[].note`.\n- Give every active `tactic` at least one concrete `snippet` or `compare` example (tailored via `get_my_projects` when fitting), put real traps in `caution`, cite facts with [R1] / [label](R2) / [Inference], and keep citation tags out of `title`, `summary`, `subject`, and `examples`.\n\nSaves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists citation or missing-condition issues.\n\nUse `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -11852,7 +11852,7 @@
               "minimum": 1
             },
             "title": {
-              "description": "Display title (aim for under 15 words / 30 CJK chars; warns above 20 words, up to 160 characters): draft freshly from the target-language body — never translate another language's title. Name one reusable mechanism (or targeted truth on `claim_check`) in restrained handbook prose with natural clause breaks and intact domain terms; concrete purpose or pitfall boundaries are welcome, while vague hype, uncredited claims, jargon, single-site settings, and raw tag names stay out. Required for `create`; optional override for `fork` or `evolve`.",
+              "description": "Display title, drafted freshly from the target-language body — never translate another language's title. Name one reusable mechanism (or targeted truth on `claim_check`) in calm handbook prose with intact domain terms. Required for `create`; optional override for `fork` or `evolve`.",
               "type": "string",
               "minLength": 1,
               "maxLength": 160
@@ -11869,7 +11869,7 @@
               }
             },
             "summary": {
-              "description": "Overall approach and observed result in 1 to 2 plain sentences without citation tags (about 45 words, up to 400 characters). Do not list every step or claim an effect the source did not credit. On a `claim_check`, say what to look at or change instead. It opens the page and is the line shown in lists and `search_playbooks` (`include_private` true).",
+              "description": "Overall approach and observed result in plain prose without citation tags. Credit only effects the source credits; on a `claim_check`, say what to look at or do instead. Shown at the top of the page and in lists.",
               "type": "string",
               "minLength": 1,
               "maxLength": 400
@@ -11902,7 +11902,7 @@
               "additionalProperties": false
             },
             "content": {
-              "description": "Structured playbook body (up to 32 KB serialized JSON). Both types use `tags`, `at_a_glance`, `proof`, and `sources`; a `tactic` adds `conditions`, `why_it_works`, `how_to`, and an optional `first_test`; a `claim_check` adds `claim_verdict`. Required for `create`; optional customization override for `fork`.",
+              "description": "Structured playbook body. Both types use `tags`, `at_a_glance`, `proof`, and `sources`; a `tactic` adds `conditions`, `why_it_works`, `how_to`, and an optional `first_test`; a `claim_check` adds `claim_verdict`. Required for `create`; optional customization override for `fork`.",
               "type": "object",
               "properties": {
                 "entry_kind": {
@@ -12009,18 +12009,18 @@
                   "type": "object",
                   "properties": {
                     "best_for": {
-                      "description": "Short phrase naming the product or team it fits best (about 15 words). On a `claim_check`, who tends to make this mistake.",
+                      "description": "Short phrase naming the product or team it fits best. On a `claim_check`, who tends to make this mistake.",
                       "type": "string"
                     },
                     "skip_if": {
-                      "description": "Short phrase naming who should not use this tactic (about 18 words).",
+                      "description": "Short phrase naming who should not use this tactic.",
                       "type": [
                         "string",
                         "null"
                       ]
                     },
                     "cost_note": {
-                      "description": "Optional note on the work or money it takes (about 8 words, for example one afternoon, or 20 USD a month). It continues the line of conditions, so start it in lowercase.",
+                      "description": "Optional short note on the work or money it takes (for example one afternoon, or 20 USD a month). It continues the line of conditions, so start it in lowercase.",
                       "type": [
                         "string",
                         "null"
@@ -12033,7 +12033,7 @@
                   "additionalProperties": false
                 },
                 "why_it_works": {
-                  "description": "One short paragraph (about 80 words) on the cause only: why users or the platform react this way, in terms the reader can apply to their own product. Do not re-list the steps or repeat `summary`. Results of a named site go in `proof`. Not allowed on a `claim_check`.",
+                  "description": "Why users or the platform react this way, written so the reader can apply it to their own product (brief when obvious, fuller when subtle). Results of a named site go in `proof`. Not allowed on a `claim_check`.",
                   "type": "array",
                   "items": {
                     "type": "string"
@@ -12069,7 +12069,7 @@
                   }
                 },
                 "proof": {
-                  "description": "What happened on real sites or in studies, good or bad: sites that used this `tactic`, or the evidence of a `claim_check` (at least 1 there unless `comparison_table` holds the evidence). Make every row stand alone (who they are, what they did, before and after merged per site, no internal version numbers). Report what the site actually did, even where your steps differ, and only credit results the source credits. Keep the 4 rows that matter most, results before `reference` rows. Leave it empty when the sources name none, without saying so anywhere.",
+                  "description": "What happened on real sites or in studies, good or bad: sites that used this `tactic`, or the evidence of a `claim_check` (at least 1 there unless `comparison_table` holds the evidence). Make every row stand alone (who they are, what they did, before and after merged per site, no internal version numbers). Report what the site actually did, even where your steps differ, and only credit results the source credits. Put result rows before `reference` rows. Leave it empty when the sources name none, without saying so anywhere.",
                   "type": "array",
                   "items": {
                     "type": "object",
@@ -12089,14 +12089,14 @@
                         ]
                       },
                       "metric": {
-                        "description": "Optional result of this tactic (about 14 words, for example +38% activation). Never put a site's overall traffic here, and state only before-and-after numbers when the source did not credit this tactic for the change.",
+                        "description": "Optional short result of this tactic (for example +38% activation). Never put a site's overall traffic here, and state only before-and-after numbers when the source did not credit this tactic for the change.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "takeaway": {
-                        "description": "Standalone summary of who they are, what they did, and how numbers moved before and after, in 1 to 2 factual sentences (about 55 words). Avoid internal version numbers, merge before-and-after phases for one site into one row, and do not repeat `metric`.",
+                        "description": "Standalone factual summary of who they are, what they did, and how numbers moved before and after. Avoid internal version numbers, merge before-and-after phases for one site into one row, and do not repeat `metric`.",
                         "type": "string"
                       },
                       "host": {
@@ -12194,15 +12194,15 @@
                   "type": "object",
                   "properties": {
                     "experiment": {
-                      "description": "Which single piece to try first in days or weeks (about 40 words). Do not re-list every step.",
+                      "description": "Which single piece to try first in days or weeks. Do not re-list every step.",
                       "type": "string"
                     },
                     "pass_signal": {
-                      "description": "Observable threshold that justifies scaling up (about 22 words). Tag a threshold you set yourself with [Inference]; pages hide the tag.",
+                      "description": "Observable threshold that justifies scaling up. Tag a threshold you set yourself with [Inference]; pages hide the tag.",
                       "type": "string"
                     },
                     "kill_criteria": {
-                      "description": "Time, spend, or metric line at which to stop (about 22 words). Tag a threshold you set yourself with [Inference]; pages hide the tag.",
+                      "description": "Time, spend, or metric line at which to stop. Tag a threshold you set yourself with [Inference]; pages hide the tag.",
                       "type": "string"
                     }
                   },
@@ -12213,31 +12213,31 @@
                   "type": "object",
                   "properties": {
                     "prerequisites": {
-                      "description": "Optional line naming the tools, accounts, or permissions needed before step 1 (about 20 words). Do not repeat the audience from `best_for`.",
+                      "description": "Optional note naming the tools, accounts, or permissions needed before step 1. Do not repeat the audience from `best_for`.",
                       "type": [
                         "string",
                         "null"
                       ]
                     },
                     "steps": {
-                      "description": "3 to 6 ordered steps — the only place actions unfold. Include at least one concrete example across an active tactic's steps (check `get_my_projects` first on private saves and tailor it to a fitting project when available). Merge a step that only measures results into `first_test`, or into the last step when there is no `first_test`.",
+                      "description": "Ordered execution steps — the only place actions unfold. Include at least one concrete example across an active tactic's steps (check `get_my_projects` first on private saves and tailor it to a fitting project when available). Merge a step that only measures results into `first_test`, or into the last step when there is no `first_test`.",
                       "type": "array",
                       "items": {
                         "type": "object",
                         "properties": {
                           "title": {
-                            "description": "Short imperative title (aim for under 12 to 15 words; warns above 18 words).",
+                            "description": "Clear action-oriented title for this step.",
                             "type": "string"
                           },
                           "detail": {
-                            "description": "How to carry out the step in 1 to 3 sentences (about 55 words), with HTML or code in backticks. Omit or leave empty when the step title already says everything needed, and never repeat the title. What a named site did goes in `proof`, and copy-ready material goes in `examples`.",
+                            "description": "How to carry out the step, with HTML or code in backticks. Omit or leave empty when the step title already says everything needed, and never repeat the title. What a named site did goes in `proof`, and copy-ready material goes in `examples`.",
                             "type": [
                               "string",
                               "null"
                             ]
                           },
                           "caution": {
-                            "description": "Optional trap that breaks or backfires on this step and how to avoid it (about 40 words), including any risk from `skip_if` a builder must see while acting. Use it for a real failure, not a general disclaimer.",
+                            "description": "Optional trap that breaks or backfires on this step and how to avoid it, including any risk from `skip_if` a builder must see while acting. Use it for a real failure, not a general disclaimer.",
                             "type": [
                               "string",
                               "null"
@@ -12488,7 +12488,7 @@
                   "type": "object",
                   "properties": {
                     "statement": {
-                      "description": "The belief in the words people use, in one sentence (about 22 words).",
+                      "description": "The belief in the words people use.",
                       "type": "string"
                     },
                     "verdict": {
@@ -12502,11 +12502,11 @@
                       ]
                     },
                     "reasoning": {
-                      "description": "What is actually true and why the belief fails, in one plain sentence shown beside the belief (about 28 words). Say more than the title does; the numbers behind it go in `proof`.",
+                      "description": "What is actually true and why the belief fails, shown beside the belief. Say more than the title does; the numbers behind it go in `proof`.",
                       "type": "string"
                     },
                     "exceptions": {
-                      "description": "Optional: where the belief or the metric is still useful (about 40 words).",
+                      "description": "Optional: where the belief or the metric is still useful.",
                       "type": [
                         "string",
                         "null"
@@ -14662,7 +14662,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Create, evolve, fork, roll back, or soft-archive one of the user's own structured Quiet Winners growth playbooks on this self-hosted server, stored as a file in the local playbooks directory (ids of the form `local_pb_<slug>`). Spends no credits and never hard-deletes. Ask the user once before saving: list what you would save in plain words, one line each, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save those right away, without showing them again or asking where to store them. Then give each saved playbook's `url` as a link on its title, and do not repeat its content. Never call this from scheduled or automated runs.\n\nPick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.\n\nWrite directly in the user's language as you would to a colleague who never saw the source or this chat:\n- Draft `title` freshly from the target-language body (never translate another language's title) in restrained handbook tone: one reusable mechanism (or targeted truth on `claim_check`), concrete purpose or boundary welcome, no vague hype, uncredited claims, jargon, shorthand, or single-site settings; put the approach and observed result in `summary`.\n- State each fact once within the field's word limit (two CJK characters count as one word): actions unfold only in `content.how_to.steps` (omit `detail` when the title is enough), `why_it_works` explains only the cause, `first_test` names only what to try first and scale/stop numbers.\n- Make each `proof` row stand alone (who they are, what they did, before/after merged per site, no internal versions). Credit only effects the source credits; leave out disclaimers and missing-evidence notes.\n- Give every active `tactic` at least one concrete `snippet` or `compare` example (check `get_my_projects` and tailor to a fitting project when available), and put step traps in `caution`.\n- Leave out to-dos and process notes; keep source doubts in `content.sources[].note`.\n- Cite numbers with [R1], link sources with [their policy](R2), tag deductions with [Inference], and keep all tags out of `title`, `summary`, `subject`, and `examples`.\n\nSaves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.\n\nUse `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` (another of the user's playbooks; forking official playbooks is part of the cloud version) and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.",
+        "local_description": "Create, evolve, fork, roll back, or soft-archive one of the user's own structured Quiet Winners growth playbooks on this self-hosted server, stored as a file in the local playbooks directory (ids of the form `local_pb_<slug>`). Spends no credits and never hard-deletes. Ask the user once before saving: list what you would save in plain words, one line each, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save those right away, without showing them again or asking where to store them. Then give each saved playbook's `url` as a link on its title, and do not repeat its content. Never call this from scheduled or automated runs.\n\nPick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.\n\nWrite directly in the user's language as an experienced builder sharing notes with a peer:\n- Draft every reader-facing field natively from the substance, and write each language's `title` freshly from that language's body (never translate another language's title).\n- Match depth to complexity: brief when simple, thorough when complex, without cramped shorthand or padded filler (omit a step's `detail` when its `title` suffices).\n- Keep facts honest and self-contained: actions belong in `content.how_to.steps`, each `proof` row stands alone with merged before/after and no internal versions, effects are credited only when the source credits them, and source doubts stay in `content.sources[].note`.\n- Give every active `tactic` at least one concrete `snippet` or `compare` example (tailored via `get_my_projects` when fitting), put real traps in `caution`, cite facts with [R1] / [label](R2) / [Inference], and keep citation tags out of `title`, `summary`, `subject`, and `examples`.\n\nSaves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists citation or missing-condition issues.\n\nUse `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` (another of the user's playbooks; forking official playbooks is part of the cloud version) and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.",
         "local_parameters": {
           "merged_into_playbook_id": "Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.",
           "content.official_relations": "Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.",

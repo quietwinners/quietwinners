@@ -76,81 +76,44 @@ Tactics carry all four `conditions`. Follow the source when it states one; other
 
 ## 4. How to write it
 
-### Each field has one job
+Write as an experienced builder sharing practical notes with a peer who never saw the source or this chat. Keep simple tactics brief, and explain complex ones thoroughly enough to actually carry out.
 
-Most bloat comes from repeating the same action in five fields. Actions unfold in `how_to.steps` and nowhere else:
+### What each field holds
 
-| Field | Owns | Leave out |
-|---|---|---|
-| `title` | Reusable title drafted freshly from the target-language body: one tactic (with scope, purpose, or pitfall boundary when helpful), or the targeted truth on a `claim_check` | Vague hype ("boost conversion"), uncredited claims, jargon, distorted shorthand, single-site settings, raw tag names, crammed moves |
-| `summary` | Overall approach and observed result in 1-2 sentences (`claim_check`: what to look at instead) | Step lists, uncredited effects |
-| `at_a_glance.best_for`, `skip_if` | Who it fits and who should skip it (pages show only `best_for` and `time_to_results` up top; `skip_if` and `conditions` still drive matching and filters) | Traps that break execution (put those in that step's `caution`) |
-| `conditions`, `cost_note` | Extra cash, cadence, people, time to results | Audience descriptions |
-| `why_it_works` | Cause only: why users or the platform react this way | Steps or `summary` repeated |
-| `proof` | What happened on a real site or study (`reference` when no result was reported) | General advice, internal version numbers, split before/after rows |
-| `how_to.steps` | The only place actions unfold, plus traps (`caution`) and copy-ready `examples` | Brand stories, restating `title` in `detail` |
-| `first_test` | Which single piece to try first and scale/stop numbers | Full step list |
-| `sources[].note` | Source doubts (bias, missing baseline, other channels, unchecked items); never shown | — |
-
-### Titles, proof, and honest results
-
-- **Titles**: write a title a native reader grasps in one glance — one reusable move, or the targeted truth on a `claim_check`:
-  - **Draft freshly per language**: write each language's title anew from that language's body; never translate another language's title or the source headline.
-  - **Mechanism over site settings**: state the reusable rule, anchor, or trigger; leave one company's numbers or UI controls (cadence, pause window, widget) to `steps` and `proof`.
-  - **Concrete purpose or boundary, no vague hype**: skip filler outcomes ("boost conversion") and uncredited lifts, but state a specific purpose, direct goal, or pitfall avoided when it completes the point ("to prevent mis-sends", "instead of complex branches", "avoiding sales pitches").
-  - **Restrained handbook tone**: calm, clear product-handbook prose — neither stiff translated jargon nor casual chat slang.
-  - **Natural rhythm and intact terms**: where modifiers stack before nouns (Chinese, Japanese, Korean), use 2-3 comma-separated clauses (`scope, core move, purpose or boundary`). Keep standard domain terms intact instead of misleading shorthand, and replace modifier chains with one everyday term ("personal email" over "real team member's replyable work inbox").
-  - **Keep the target on `claim_check`**: name the audience or scenario the myth targets so it corrects a concrete belief, not a platitude.
-  - **Stay focused**: split or name the shared principle when unrelated moves clash; omit raw tag names while keeping domain nouns needed to stand alone.
-- **Standalone proof**: every `proof` row must make sense without the source — who they are (a few words of context if not universal), what they did, and how numbers moved before and after. Merge before-and-after phases for one site into one contrasting row. Never copy the source's internal version numbers or code names (such as "3.0 to 6.0" or "v8"); describe what changed in plain words.
-- **Honest effects**: credit a tactic for a number only when the source does. If a number stayed flat before and after, or other changes ran together, report the before-and-after numbers without claiming this move caused them.
-- **No disclaimers**: a bad result is a fact and sits beside the good one. Never write about missing, unpublished, or unproven evidence, thresholds being "just a starting point", or "to do" follow-ups. Drop unsupported claims or state the smaller thing the source supports.
-
-| Instead of | Write |
+| Field | Role |
 |---|---|
-| "Google launched this feature, though no one has published traffic lifts yet." | "Once a reader follows your site, your pages surface higher in their search results." |
-| "Moving the FAQ under pricing drove refunds to a record low." *(when refunds were 2.1% before and 2.0% after)* | "Refunds were 2.1% before the move and 2.0% after." |
-| "These thresholds are rough suggestions; tune them to your business." | Only the thresholds, tagged `[Inference]`. Pages hide the tag. |
-| "To do: verify refund numbers next month, then finalize this entry." | Nothing here. Tell the user in chat. |
+| `title` | Standalone, reusable title drafted freshly from this language's body: one move (with its scope, purpose, or boundary when helpful), or the targeted truth on a `claim_check` |
+| `summary` | Overall approach and observed result (`claim_check`: what to look at or do instead) |
+| `at_a_glance` | `best_for` and `skip_if` (pages show `best_for` and `time_to_results` up top; `skip_if` and `conditions` still drive matching and filters), plus optional `cost_note` |
+| `conditions` | Extra cash, cadence, people, and time to results |
+| `why_it_works` | Why users or the platform react this way (a couple of plain sentences when obvious, fuller when subtle) |
+| `proof` | What happened on real sites or studies (`reference` when no result was reported) |
+| `how_to` | Optional `prerequisites`, ordered `steps` (with traps in `caution` and copy-ready `examples`), and optional `checks` |
+| `first_test` | Which small piece to try first and what numbers mean scale vs. stop |
+| `sources[].note` | Source doubts (bias, missing baseline, other channels, drift); never shown on the page |
 
-### Steps, examples, and voice
+### Four principles
 
-- **Steps**: start each step `title` with an action. Omit `detail` (or leave it empty) when the title already says enough; never reword `title` in `detail`. Keep brand stories in `proof`. Put any trap that breaks a step — including risks from `skip_if` a builder would get hurt by — in that step's `caution`.
-- **Examples**: every active `tactic` needs at least one concrete example (`snippet` to copy and adapt, or `compare` with `bad` vs. `good` for a common mistake). Never write blank fill-in templates like `[insert benefit here]`. On private saves, call `get_my_projects` first (when available) and tailor the example to a fitting user project; otherwise use a realistic product.
-- **Write like a person**: write for someone who never saw the source, this chat, or other entries — no "this card", "the thread", "the author says", or process notes (`notes` is only for raw draft ideas). Refer to sites by domain. Draft directly in the user's language instead of translating sentences or prompt terms word for word; use everyday trade terms and explain an unfamiliar metric once. Avoid slogans, filler, rhetorical questions, and stiff "not X, Y" contrasts.
+1. **Draft directly in the user's language from the substance**: do your analysis and fact-checking however works best, then set the English source and schema wording aside and write every reader-facing field natively in the target language. For every language (including localizations), draft `title` freshly from that language's completed body — never translate another language's title or carry over foreign phrasing and idioms.
+2. **Match depth to complexity; never compress into shorthand**: simple moves need only a few plain lines, while multi-part tactics deserve full context and nuance. Never coin cramped abbreviations, stack modifiers, or pack clauses with semicolons and parentheses just to look short — and never pad empty slots just to fill a form (omit a step's `detail` when its `title` already says enough).
+3. **Stay honest and self-contained**: credit a tactic for a number only when the source does; when metrics stayed flat or multiple changes ran together, report what happened before and after without claiming cause. Every `proof` row must stand on its own (who they are, what they did, and before/after merged per site, without internal version names like "v7"). Skip disclaimers, "no data yet" notes, and to-dos — put source doubts in `sources[].note`.
+4. **Make it usable right away**: pitch titles at the reusable mechanism (not one company's settings) in calm, plain handbook prose, keeping standard domain terms intact and the target audience clear on a `claim_check`. Put actions in `how_to.steps`, real failure traps in `caution`, and at least one concrete `snippet` or `compare` example in every active `tactic` (tailored to a fitting project from `get_my_projects` on private saves when available; never blank `[insert X]` templates).
 
 ### Good vs. bad
 
 | Part | Avoid | Write instead |
 |---|---|---|
-| **Title** (`tactic`) | `Use transparent trial billing timelines and pre-charge reminders to lift paid conversion` *(crammed moves, jargon, vague hype)* or `Send one weekly intro email from a real human inbox` *(site cadence, distorted shorthand, modifier stack)* | `Keep onboarding emails on one activation track instead of complex branches` or `Before launching onboarding emails, audit logic with AI on real signup data to prevent mis-sends` *(reusable mechanism, handbook tone, concrete boundary; use comma clauses when natural)* |
-| **Title** (`claim_check`) | `Buyers do not hate checkout forms, they hate surprise costs` *(stiff contrast)* or `Good onboarding emails work well` *(drops target audience)* | `Unexpected shipping fees drive far more checkout drops than form length` or `Helpful, restrained onboarding emails still perform well with developers` |
-| **Summary** | `Remove the signup wall, put shipping on the product page, show a running total beside payment fields, and pre-select the default card to slash abandonment.` *(step dump + overclaimed cause)* | `Show total shipping and tax on the cart screen before asking for payment details. One apparel store saw checkout drop-off move from 68% to 59% after putting fee estimates upfront.` |
-| **Proof** | `Team reported v3–v5 ran with a 7-day trial and 11% conversion. Later v7 switched to annual-only.` *(internal versions, no context, split story)* | `Northwind, a habit-tracking app, initially offered free trials on both monthly and annual plans with 11% trial-to-paid conversion. After limiting trials to the annual plan, conversion reached 15% and revenue per 100 installs rose 38% [R1] [Unverified].` |
-| **Step** | **Title:** `Add a pre-billing notification trigger` / **Detail:** `Send users an automated notification trigger two days before their free trial ends so they know a charge is coming.` *(jargon; `detail` repeats `title`)* | **Title:** `Email trial users two days before their first charge` / **Detail:** *(omit — title says it all)* / **Caution:** `Link directly to one-click cancellation; burying the cancel link triggers chargebacks instead of saving renewals.` |
-| **Example** | `snippet`: `"Hi {{name}}, your [Product] trial ends in [X] days. Click here to manage [plan]."` *(blank fill-in template)* | `compare` — **Bad:** `"Your trial is ending soon. Upgrade today to keep enjoying all Pro features."` / **Good:** `"Your 7-day PulseMail trial ends Friday, and we'll charge $29 for the annual plan then. Keep using it to stay on, or cancel in two clicks here."` |
-
-### Length
-
-Concise wording wins — without clipping standard terms or needed context. For titles, aim for under ~15 words (~30 CJK chars) as soft guidance, not a hard cutoff; the validator warns only above 20 words (~40 CJK chars) on `title` and 18 (~36) on step titles as a guardrail. On other fields, `TRIM_TEXT` and `TRIM_LIST` flag filler to cut rather than move elsewhere. Two CJK characters count as one word.
-
-| Field | Limit |
-|---|---|
-| `title` | ~15 words (~30 CJK chars) suggested; warns above 20 (~40 CJK) |
-| `summary` | 45 words, 1-2 sentences |
-| `best_for` / `skip_if` / `cost_note` | 15 / 18 / 8 words |
-| `why_it_works` | 80 words, one paragraph |
-| `proof` | 4 rows; `metric` 14 words, `takeaway` 55 |
-| `how_to.prerequisites` | 20 words |
-| `how_to.steps` | 3-6 steps; `title` ~12-15 (warns above 18), `detail` 55 (omit when title suffices), `caution` 40 |
-| `first_test` | `experiment` 40 words, `pass_signal` and `kill_criteria` 22 each |
-| `claim_verdict` | `statement` 22 words, `reasoning` 28, `exceptions` 40 |
+| **Title** (`tactic`) | `Use transparent trial billing timelines and pre-charge reminders to lift paid conversion` or `Send one weekly intro email from a real human inbox` | `Keep onboarding emails on one activation track instead of complex branches` or `Before launching onboarding emails, audit logic with AI on real signup data to prevent mis-sends` |
+| **Title** (`claim_check`) | `Good onboarding emails work well` *(drops the target audience)* | `Unexpected shipping fees drive far more checkout drops than form length` or `Helpful, restrained onboarding emails still perform well with developers` |
+| **Proof** | `Team reported v3–v5 ran with a 7-day trial and 11% conversion. Later v7 switched to annual-only.` | `Northwind, a habit-tracking app, initially offered free trials on both monthly and annual plans with 11% trial-to-paid conversion. After limiting trials to the annual plan, conversion reached 15% and revenue per 100 installs rose 38% [R1] [Unverified].` |
+| **Step** | **Title:** `Add a pre-billing notification trigger` / **Detail:** `Send users an automated notification trigger two days before their free trial ends so they know a charge is coming.` | **Title:** `Email trial users two days before their first charge` / **Detail:** *(omit — title says it all)* / **Caution:** `Link directly to one-click cancellation; burying the cancel link triggers chargebacks instead of saving renewals.` |
+| **Example** | `snippet`: `"Hi {{name}}, your [Product] trial ends in [X] days. Click here to manage [plan]."` | `compare` — **Bad:** `"Your trial is ending soon. Upgrade today to keep enjoying all Pro features."` / **Good:** `"Your 7-day PulseMail trial ends Friday, and we'll charge $29 for the annual plan then. Keep using it to stay on, or cancel in two clicks here."` |
 
 ### Links and citations
 
 - `[their spam policy](R2)` links words to one source (an official rule or live example). The parentheses take a `ref`, never a URL.
 - `[R1]` records where a figure came from (`[R1, R2]` for two). Use it on numbers and key facts, not every sentence; pages show it only above 10 sources.
-- `[Inference]` marks your own deduction, `[Unverified]` a figure only its author vouches for. Pages hide both, so name who reports such a figure: "Example's founder reports 34% more sign-ups".
+- `[Inference]` marks your own deduction, `[Unverified]` a figure only its author vouches for. Pages hide both, so note who reported an unverified figure naturally in the target language (such as "in its public write-up, Example reported...") and vary phrasing across entries instead of repeating one stamp.
 - Keep all tags in ASCII in every language, and out of `title`, `summary`, `proof[].subject` and step `examples`. Wrap code and HTML in backticks.
 
 ### Tactic and claim-check notes
@@ -161,7 +124,7 @@ Concise wording wins — without clipping standard terms or needed context. For 
 - **`how_to.prerequisites`**: tools, accounts or permissions needed, not the audience again.
 - **`how_to.steps`**: merge a measure-only step into `first_test`, or into the last step when there is no `first_test`. `how_to.checks` are optional checks for a coding assistant (hidden on the page).
 - **`first_test`**: leave out for compliance, architecture or one-time setup where a trial makes no sense.
-- **`claim_verdict`**: `statement` uses the words people say; `reasoning` explains what is true in one sentence that adds to the title (never a word like "false", since the page shows both side by side); `exceptions` says where the belief still applies. `at_a_glance.best_for` names who tends to make this mistake (used in lists and matching, hidden on the page).
+- **`claim_verdict`**: `statement` uses the words people say; `reasoning` explains what is true and adds to the title (never a word like "false", since the page shows both side by side); `exceptions` says where the belief still applies. `at_a_glance.best_for` names who tends to make this mistake (used in lists and matching, hidden on the page).
 - **Status**: use `contested` only when sources disagree about the tactic as written; if you rewrote around the disputed part, use `active`.
 
 ## 5. Evidence and sources
@@ -282,12 +245,9 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
 
 ## 8. Read it back before you save it
 
-Read the draft top to bottom as a colleague who never saw the source, and fix every "yes":
+Set the source aside and read the draft in the target language as a peer seeing it for the first time:
 
-1. **Title**: Drafted freshly from this language's body (not translated from another language's title)? States a reusable mechanism in restrained handbook tone, keeps domain terms intact with natural clause breaks, avoids vague hype or uncredited claims, and keeps the target audience on a `claim_check`?
-2. **Repetition**: Is any point told twice across `summary`, `why_it_works`, `proof`, `steps`, and `first_test`? Do actions appear outside `steps`, or does any step `detail` merely reword its `title`?
-3. **Proof**: Does any `proof` row rely on the source's internal version numbers or code names, leave out who the site is, or split one site's before-and-after story across separate rows?
-4. **Honest effects**: Does any sentence credit the tactic for a number that stayed flat or that the source never attributed to it?
-5. **Examples and traps**: Is an active `tactic` missing a concrete, copy-ready example (tailored to a fitting user project on private saves when available), or missing a step `caution` for a trap that breaks execution?
-6. **Natural voice**: Does any sentence sound translated word for word, talk about missing or unproven evidence, mention your own process, or only make sense with the source open?
-7. **Type, length, and consistency**: Anything to carry out in a `claim_check`, any wordy body field (`TRIM_TEXT` / `TRIM_LIST` — cut filler, never distort a clear title), or any contradiction across fields or cited sources? Check the whole entry, not only what you changed.
+1. **Natural voice and fresh title**: Does every field read like natural prose written directly in this language — free of translated phrasing, cramped shorthand, or repeated templates from earlier entries? Was `title` drafted freshly from this language's body?
+2. **Honest and self-contained**: Are results credited only where the source credits them, and does every `proof` row make sense without opening the source or decoding internal version names?
+3. **Actually usable**: Does an active `tactic` give concrete copy-ready examples and real step `caution`s, without repeating the same action across fields or padding unnecessary `detail`s?
+4. **Clean structure and sources**: No steps or conditions inside a `claim_check`, zero dangling `[R#]` citations, and no contradictions across fields or sources.

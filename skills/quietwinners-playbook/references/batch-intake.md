@@ -30,7 +30,7 @@ Wait for the user to approve, strike or reorder. Their answer covers every entry
 ## 3. Work through the approved rows
 
 - For each row, open any original you have not read yet and run Deep Distill steps 1, 2, 5 and 6 from SKILL.md. The official-link and same-author checks of step 1 wait until now, so rows the user struck cost nothing. Take numbers, quotes and the author's conclusions from the original only, and copy each `excerpt` from it.
-- Save the approved rows without a second preview.
+- Save the approved rows without a second preview. Draft and save 1-2 active entries per turn rather than batch-dumping many full cards in one call, so each entry reads naturally on its own.
 - If the originals or these checks change a row (it fails the section 1 bar, the author has since reported something else, or it matches a different playbook), do not save that row. Report it with what changed.
 - When a later row covers the same tactic as an entry saved earlier in the same batch, save it as an `evolve` of that entry, not a second `NEW`.
 - Pass `allow_duplicate` only for a row whose save came back `PLAYBOOK_DUPLICATE_DETECTED` and whose matching entry you read and found to be a different tactic. Never set it in advance.

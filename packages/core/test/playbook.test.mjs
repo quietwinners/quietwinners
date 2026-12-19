@@ -10,10 +10,8 @@ import {
   PLAYBOOK_BUDGET_CONDITIONS,
   PLAYBOOK_CADENCE_CONDITIONS,
   PLAYBOOK_CHANGE_TYPES,
-  PLAYBOOK_LIST_LIMITS,
   PLAYBOOK_TAG_GROUPS,
   PLAYBOOK_TEAM_SIZE_CONDITIONS,
-  PLAYBOOK_TEXT_LIMITS,
   PLAYBOOK_TIME_TO_RESULTS_CONDITIONS,
   applyPlaybookEvolutionPatch,
   auditPlaybooks,
@@ -1900,70 +1898,22 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(derivePrivatePlaybookSummary("T", playbookLeadText({ ...claim, claim_verdict: undefined, first_test: undefined })), "T");
   });
 
-  test("quotes the same length limits in the validator, the tool descriptions and the rubric", () => {
-    const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-    const toolText = readFileSync(join(root, "tools", "text", "save_my_playbook.md"), "utf8");
-    const rubric = readFileSync(
-      join(root, "skills", "quietwinners-playbook", "references", "playbook-rubric.md"),
-      "utf8",
-    );
-    const table = rubric.slice(rubric.indexOf("| Field | Limit |")).split("\n\n")[0].split("\n").slice(2);
-    for (const [field, words] of Object.entries(PLAYBOOK_TEXT_LIMITS)) {
-      const heading = ["title", "summary"].includes(field) ? field : `content.${field}`;
-      const description = toolText.split(`### ${heading}\n\n`)[1]?.split("\n")[0] ?? "";
-      assert.match(description, new RegExp(`\\b(?:about|above) ${words} words\\b`), `tool text: ${heading}`);
-      // A row names either the whole path or its list (`how_to.steps`) followed by the field.
-      const path = field.replaceAll("[]", "");
-      const [, parent = "", name] = /^(?:(.*)\.)?([^.]+)$/.exec(path) ?? [];
-      const row =
-        table.find((line) => line.startsWith(`| \`${path}\``)) ??
-        table.find((line) => line.startsWith(`| \`${parent}\``) && line.includes(`\`${name}\``)) ??
-        table.find((line) => parent === "at_a_glance" && line.includes(`\`${name}\``));
-      assert.ok(row && new RegExp(`\\b${words}\\b`).test(row), `rubric row for ${field}: ${row}`);
-    }
-    for (const [field, count] of Object.entries(PLAYBOOK_LIST_LIMITS)) {
-      const row = table.find((line) => line.startsWith(`| \`${field}\``));
-      assert.match(row ?? "", new RegExp(`\\b${count}\\b`), `rubric row for ${field}`);
-    }
-  });
-
-  test("warns when text runs too long, counting two CJK characters as one word, and never blocks the save", () => {
-    const trims = (res) => res.quality_report.warnings.filter((w) => w.code.startsWith("TRIM_")).map((w) => w.path);
-    const opts = { scope: "private", todayIso: "2026-12-14" };
+  test("allows thorough complex playbooks without imposing per-field word or list length warnings", () => {
+    const opts = { scope: "private", todayIso: "2026-12-20" };
     const words = (n) => Array.from({ length: n }, () => "word").join(" ");
     const cjk = (n) => "\u5b57".repeat(n);
     const { steps } = validActiveContent().how_to;
 
-    const atLimit = validatePlaybookContent(
-      validActiveContent({ why_it_works: [`${words(PLAYBOOK_TEXT_LIMITS.why_it_works)} [R1]`] }),
-      { ...opts, title: cjk(PLAYBOOK_TEXT_LIMITS.title * 2), summary: cjk(PLAYBOOK_TEXT_LIMITS.summary * 2) },
-    );
-    assert.deepEqual(trims(atLimit), [], "citation tags do not count and the limit itself is fine");
-
-    const naturalCjkTitle = validatePlaybookContent(validActiveContent(), {
-      ...opts,
-      title: `${cjk(26)} AI ${cjk(4)}`,
-      summary: cjk(PLAYBOOK_TEXT_LIMITS.summary * 2),
-    });
-    assert.deepEqual(trims(naturalCjkTitle), [], "30-character CJK title with ASCII term stays under guardrail");
-
-    const long = validatePlaybookContent(
+    const thorough = validatePlaybookContent(
       validActiveContent({
-        why_it_works: [words(50), `${words(40)} [R1]`],
+        why_it_works: [words(65), `${words(60)} [R1]`],
         proof: Array.from({ length: 5 }, () => validActiveContent().proof[0]),
         how_to: { steps: [...steps, ...steps, ...steps, { ...steps[0], caution: cjk(100) }] },
       }),
-      { ...opts, title: words(PLAYBOOK_TEXT_LIMITS.title + 1), summary: cjk(92) },
+      { ...opts, title: `${cjk(26)} AI ${cjk(6)}`, summary: cjk(120) },
     );
-    assert.equal(long.ok, true, JSON.stringify(long.issues));
-    assert.deepEqual(trims(long), [
-      "title",
-      "summary",
-      "content.why_it_works",
-      "content.proof",
-      "content.how_to.steps",
-      "content.how_to.steps[6].caution",
-    ]);
+    assert.equal(thorough.ok, true, JSON.stringify(thorough.issues));
+    assert.deepEqual(thorough.quality_report.warnings, []);
   });
 
   test("keeps the official base on private copies only, moves it with set_upstream, and records it on forks", () => {

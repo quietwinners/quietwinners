@@ -9,7 +9,7 @@ Turn product and growth lessons into **standalone, reusable private playbooks**.
 
 Two types, with different fields: a **`tactic`** is something to carry out; a **`claim_check`** corrects a market-wide belief and has no steps, conditions or test.
 
-Read [references/playbook-rubric.md](references/playbook-rubric.md) before Deep Distill or evolving an active playbook (section 4 sets title, anti-repetition, proof, example, and length rules).
+Read [references/playbook-rubric.md](references/playbook-rubric.md) before Deep Distill or evolving an active playbook (section 4 sets the writing approach, honesty baseline, and examples).
 
 Hand off when another skill fits better: `quietwinners-board` for leaderboard/traffic/report lookups; `quietwinners-teardown` for full site investigations.
 
@@ -89,21 +89,21 @@ Never fabricate sites or spend credits without approval.
 
 Draft `title`, `summary`, and `content` (< 32 KB JSON) per [references/playbook-rubric.md](references/playbook-rubric.md) §3-§7:
 
-- **Writing**: draft `title` freshly from the target-language body (never translate a title) — one reusable mechanism (or targeted truth on `claim_check`) in handbook tone (~15 words / 30 CJK chars suggested; rubric §4); `summary` = approach and result in 1-2 sentences, no step dump or overclaiming. Actions live only in `steps` (omit `detail` if title suffices); `why_it_works` = cause only; `proof` = standalone before/after per site, no internal versions; `first_test` = first trial and scale/stop numbers.
+- **Writing**: draft directly in the user's language from the substance, with each language's `title` written freshly from its body (never translated). Match depth to complexity — brief when simple, thorough when complex, no cramped shorthand or padded `detail`. Keep actions in `steps`, standalone before/after in `proof`, and honest attribution throughout.
 - **Both types**: `entry_kind`, `knowledge_status`, `evidence_level`, 1-3 catalog `tags` (first = primary; never parent + child), `at_a_glance.best_for`, `proof`, optional `comparison_table`, `sources`, `related`.
-- **`tactic`**: all four `conditions`, `at_a_glance.skip_if` and `cost_note`, one-paragraph `why_it_works`, optional `flow`, `how_to` (optional `prerequisites`; 3-6 `steps`, >= 1 concrete `snippet` or `compare` example tailored via `get_my_projects` when fitting, step traps from `skip_if` in `caution`; optional `checks`), optional `first_test`.
+- **`tactic`**: all four `conditions`, `at_a_glance.skip_if` and `cost_note`, `why_it_works`, optional `flow`, `how_to` (optional `prerequisites`; ordered `steps`, >= 1 concrete `snippet` or `compare` example tailored via `get_my_projects` when fitting, step traps in `caution`; optional `checks`), optional `first_test`.
 - **`claim_check`**: `claim_verdict` (`statement`, `verdict`, `reasoning`, `exceptions`). Nothing to carry out.
 - **Sources**: zero dangling `[R#]`; `ORPHAN_SOURCE` warns in private, errors in public; inference-only <= 50% (`HIGH_INFERENCE_RATIO`).
 - **Read it back** with §8 and fix every "yes" before saving.
 
 #### Step 7: Save and answer with links
 
-1. **Save**: call `save_my_playbook`; it runs every check and writes nothing when one fails. To link entries from the same source or batch, save them all first, then add `patch.append_related` with the returned ids.
+1. **Save**: call `save_my_playbook`; it runs every check and writes nothing when one fails. When one source yields several `active` entries, draft and save 1-2 per turn instead of batch-dumping many cards in one call. To link entries from the same source or batch, save them first, then add `patch.append_related` with the returned ids.
    - `PLAYBOOK_VALIDATION_FAILED`: fix reported `path`/`code` (`DANGLING_REFERENCE`, `ORPHAN_SOURCE`, `EVIDENCE_ORIGIN_MISMATCH`, `MISSING_LOCATOR`, `MISSING_DATE_NOTE`, `INCOMPLETE_ACTIVE_PLAYBOOK`, `INVALID_FIELD` (work to carry out inside a claim check), `INVALID_VOCABULARY_TERM`, `SECRET_DETECTED`, `YAML_PARSE_ERROR`, `UNKNOWN_FIELD`, `HAND_EDITED_MARKDOWN_CONFLICT`), and retry. For `HAND_EDITED_MARKDOWN_CONFLICT`, read `body_markdown` via `get_my_playbooks`, fold edits into `patch`, confirm, and retry `evolve` with `reconcile_markdown_sha256`; for `YAML_PARSE_ERROR` / `UNKNOWN_FIELD`, ask the user to fix disk YAML first.
    - `PLAYBOOK_DUPLICATE_DETECTED`: read `existing_playbook_id`. When yours is a different tactic, such as another entry from the same source, save it again with `allow_duplicate` `true` and do not ask. When it is the same tactic, tell the user which entry covers it and ask whether to add yours to it. Never set `allow_duplicate` before a save was refused.
    - `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: refetch via `get_my_playbooks` and retry with fresh `base_version`.
    - `PRIVATE_PLAYBOOK_LIMIT_REACHED`: offer archiving or consolidating hosted entries, or saving locally.
-   - Clear `quality_report.warnings` with one `evolve`: fix `MALFORMED_CITATION` / `MISPLACED_CITATION`, fill `MISSING_CONDITIONS`, cut filler on `TRIM_TEXT` / `TRIM_LIST` (never clip title terms just to shave words).
+   - Clear `quality_report.warnings` with one `evolve`: fix `MALFORMED_CITATION` / `MISPLACED_CITATION` or fill `MISSING_CONDITIONS`.
 2. **Answer with links**: one line per saved entry, its title linked to the `url` the save returned. Add a line only for something they chose that was not saved, and why. Do not repeat what the entries say, and leave out ids, versions, statuses and tags.
 3. **Next step**, in one sentence at most: offer to set up the first small test, or to record results once they have some (`evolve` with `append_my_runs` and an `L3` `first_party_internal` source).
 
