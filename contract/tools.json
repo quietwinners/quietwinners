@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.15.1",
-  "registry_version": "2.15.1",
+  "interface_version": "2.16.0",
+  "registry_version": "2.16.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -11811,7 +11811,7 @@
       "definition": {
         "name": "save_my_playbook",
         "title": "Save, evolve, fork, or archive a private playbook",
-        "description": "Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook. Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first (for a batch, one approved triage table covers its rows), and never call it from scheduled or automated runs.\n\nPick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.\n\nWrite in the user's language for a busy reader who never saw the source or this chat:\n- State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).\n- State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.\n- Say what to do instead of opening sentences with \"don't\", in the terms people in the trade use.\n- Leave out to-do items and remarks about your own process: tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.\n- After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.\n\nSaves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.\n\nUse `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.",
+        "description": "Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook. Spends no credits and never hard-deletes. Ask the user once before saving: list what you would save in plain words, one line each, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save those right away, without showing them again or asking where to store them. Then give each saved playbook's `url` as a link on its title, and do not repeat its content. Never call this from scheduled or automated runs.\n\nPick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.\n\nWrite in the user's language for a busy reader who never saw the source or this chat:\n- State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).\n- State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.\n- Say what to do instead of opening sentences with \"don't\", in the terms people in the trade use.\n- Leave out to-do items and remarks about your own process. Keep doubts about a source in `content.sources[].note`.\n- After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.\n\nSaves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.\n\nUse `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -13759,7 +13759,7 @@
               "default": false
             },
             "validate_only": {
-              "description": "Set true with `create`, `evolve`, or `fork` to run every check a save runs (validation, tags, duplicates, version, and limits) without writing anything. A pass returns `status` `validated` with the would-be fields and `quality_report`; a failure returns the same error the save would. Use it to check a draft before showing it to the user, then save it with the same arguments without `validate_only`. Defaults to false.",
+              "description": "Set true with `create`, `evolve`, or `fork` to run every check a save runs (validation, tags, duplicates, version, and limits) without writing anything. A pass returns `status` `validated` with the would-be fields and `quality_report`; a failure returns the same error the save would. A normal save runs the same checks and writes nothing when one fails, so an entry the user approved needs no check first. Defaults to false.",
               "type": "boolean",
               "default": false
             },
@@ -13993,6 +13993,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 80
+                },
+                "url": {
+                  "type": "string",
+                  "pattern": "^https?://\\S+$",
+                  "maxLength": 2048
                 },
                 "title": {
                   "type": "string"
@@ -14369,6 +14374,7 @@
                 "storage",
                 "created",
                 "private_playbook_id",
+                "url",
                 "title",
                 "tags",
                 "custom_tags",
@@ -14650,7 +14656,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Create, evolve, fork, roll back, or soft-archive one of the user's own structured Quiet Winners growth playbooks on this self-hosted server, stored as a file in the local playbooks directory (ids of the form `local_pb_<slug>`). Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first (for a batch, one approved triage table covers its rows), and never call it from scheduled or automated runs.\n\nPick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.\n\nWrite in the user's language for a busy reader who never saw the source or this chat:\n- State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).\n- State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.\n- Say what to do instead of opening sentences with \"don't\", in the terms people in the trade use.\n- Leave out to-do items and remarks about your own process: tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.\n- After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.\n\nSaves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.\n\nUse `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` (another of the user's playbooks; forking official playbooks is part of the cloud version) and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.",
+        "local_description": "Create, evolve, fork, roll back, or soft-archive one of the user's own structured Quiet Winners growth playbooks on this self-hosted server, stored as a file in the local playbooks directory (ids of the form `local_pb_<slug>`). Spends no credits and never hard-deletes. Ask the user once before saving: list what you would save in plain words, one line each, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save those right away, without showing them again or asking where to store them. Then give each saved playbook's `url` as a link on its title, and do not repeat its content. Never call this from scheduled or automated runs.\n\nPick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.\n\nWrite in the user's language for a busy reader who never saw the source or this chat:\n- State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).\n- State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.\n- Say what to do instead of opening sentences with \"don't\", in the terms people in the trade use.\n- Leave out to-do items and remarks about your own process. Keep doubts about a source in `content.sources[].note`.\n- After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.\n\nSaves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.\n\nUse `create` with `title`, `summary`, and `content`; `evolve` with `private_playbook_id`, `base_version`, a partial `patch`, and `change_type` (except for a `CHECK`); `fork` with `source_playbook_id` (another of the user's playbooks; forking official playbooks is part of the cloud version) and `change_type`; `rollback` with `rollback_to_version`; or `archive` with `archived`.",
         "local_parameters": {
           "merged_into_playbook_id": "Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.",
           "content.official_relations": "Not used on a self-hosted server: official playbooks are part of the Quiet Winners cloud version.",
@@ -14669,6 +14675,7 @@
         },
         "notices": [],
         "hints": [
+          "SHARE_LINK",
           "INSPECT_PRIVATE_PLAYBOOKS",
           "CONNECT_ACCOUNT"
         ]
@@ -20946,7 +20953,7 @@
     {
       "code": "SHARE_LINK",
       "tool": null,
-      "message": "Share the returned `url` with the user in your reply; the report is saved in their My reports.",
+      "message": "Give the user the returned `url` as a link in your reply. A report is saved in their My reports. A playbook is saved in their My playbooks: put the link on its title and do not repeat its content.",
       "local_message": "Share the returned `url` with the user. It opens while the local viewer runs on this machine: it already does when this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder."
     },
     {

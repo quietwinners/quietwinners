@@ -6,7 +6,7 @@ Save, evolve, fork, or archive a private playbook
 
 ## Description
 
-Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook. Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first (for a batch, one approved triage table covers its rows), and never call it from scheduled or automated runs.
+Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winners growth playbook. Spends no credits and never hard-deletes. Ask the user once before saving: list what you would save in plain words, one line each, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save those right away, without showing them again or asking where to store them. Then give each saved playbook's `url` as a link on its title, and do not repeat its content. Never call this from scheduled or automated runs.
 
 Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
@@ -14,7 +14,7 @@ Write in the user's language for a busy reader who never saw the source or this 
 - State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).
 - State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.
 - Say what to do instead of opening sentences with "don't", in the terms people in the trade use.
-- Leave out to-do items and remarks about your own process: tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.
+- Leave out to-do items and remarks about your own process. Keep doubts about a source in `content.sources[].note`.
 - After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.
 
 Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.
@@ -23,7 +23,7 @@ Use `create` with `title`, `summary`, and `content`; `evolve` with `private_play
 
 ## Local description
 
-Create, evolve, fork, roll back, or soft-archive one of the user's own structured Quiet Winners growth playbooks on this self-hosted server, stored as a file in the local playbooks directory (ids of the form `local_pb_<slug>`). Spends no credits and never hard-deletes. Always ask the user to confirm the exact action and content first (for a batch, one approved triage table covers its rows), and never call it from scheduled or automated runs.
+Create, evolve, fork, roll back, or soft-archive one of the user's own structured Quiet Winners growth playbooks on this self-hosted server, stored as a file in the local playbooks directory (ids of the form `local_pb_<slug>`). Spends no credits and never hard-deletes. Ask the user once before saving: list what you would save in plain words, one line each, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save those right away, without showing them again or asking where to store them. Then give each saved playbook's `url` as a link on its title, and do not repeat its content. Never call this from scheduled or automated runs.
 
 Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
@@ -31,7 +31,7 @@ Write in the user's language for a busy reader who never saw the source or this 
 - State each fact once, in its own field, within the length given there (two Chinese, Japanese, or Korean characters count as one word).
 - State what happened. Leave out disclaimers and sentences about evidence that is missing, unpublished, or unproven.
 - Say what to do instead of opening sentences with "don't", in the terms people in the trade use.
-- Leave out to-do items and remarks about your own process: tell the user those in your reply, and keep doubts about a source in `content.sources[].note`.
+- Leave out to-do items and remarks about your own process. Keep doubts about a source in `content.sources[].note`.
 - After a number or key fact put its source as [R1]. To let the reader open a source, link the words: [their policy](R2). After your own deduction put [Inference]. Pages show the links and hide the tags. Keep them all out of `title`, `summary`, and `examples`.
 
 Saves are checked (secrets, citations, tags, completeness, fields of the other type, duplicates) and return `PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED` with fix paths. `quality_report.warnings` lists unreadable citations and text to cut.
@@ -990,7 +990,7 @@ Set true during `create` or `fork` only after a save returned `PLAYBOOK_DUPLICAT
 
 ### validate_only
 
-Set true with `create`, `evolve`, or `fork` to run every check a save runs (validation, tags, duplicates, version, and limits) without writing anything. A pass returns `status` `validated` with the would-be fields and `quality_report`; a failure returns the same error the save would. Use it to check a draft before showing it to the user, then save it with the same arguments without `validate_only`. Defaults to false.
+Set true with `create`, `evolve`, or `fork` to run every check a save runs (validation, tags, duplicates, version, and limits) without writing anything. A pass returns `status` `validated` with the would-be fields and `quality_report`; a failure returns the same error the save would. A normal save runs the same checks and writes nothing when one fails, so an entry the user approved needs no check first. Defaults to false.
 
 ### archived
 

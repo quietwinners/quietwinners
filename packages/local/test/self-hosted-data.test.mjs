@@ -631,6 +631,37 @@ describe("saved report links say how they open", () => {
     }
   });
 
+  it("links a saved playbook to its page, and a save that was only checked to nothing", async () => {
+    const fake = fakeProviders();
+    const { runtime, cleanup } = makeRuntime({ fetchImpl: fake.fetchImpl });
+    const draft = (title) => ({
+      action: "create",
+      title,
+      summary: "Tell new users how many emails will come, so fewer of them leave.",
+      content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L5", notes: `Try it on the first email: ${title}.` },
+    });
+    try {
+      const checked = await runtime.dispatch("save_my_playbook", { ...draft("Say how many emails will come"), validate_only: true });
+      assert.equal(checked.type, "ok", JSON.stringify(checked));
+      assert.equal("url" in checked.value, false);
+
+      const saved = await runtime.dispatch("save_my_playbook", draft("Say how many emails will come"));
+      assert.equal(saved.type, "ok", JSON.stringify(saved));
+      const id = saved.value.private_playbook_id;
+      assert.equal(saved.value.url, `http://127.0.0.1:3478/playbooks/${encodeURIComponent(id)}`);
+      assert.deepEqual(saved.next.map((n) => n.hint), ["SHARE_LINK"]);
+      assert.equal(saved.next[0].args.url, saved.value.url);
+
+      runtime.serveViewer("http://127.0.0.1:45555/");
+      const served = await runtime.dispatch("save_my_playbook", draft("Send the welcome email an hour later"));
+      assert.equal(served.type, "ok", JSON.stringify(served));
+      assert.ok(served.value.url.startsWith("http://127.0.0.1:45555/playbooks/"), served.value.url);
+      assert.match(served.next[0].message, /opens in the local viewer this server already runs/);
+    } finally {
+      cleanup();
+    }
+  });
+
   it("builds the start command from this script, QUIETWINNERS_HOME and --db, quoting what a shell would split", () => {
     assert.equal(viewerCommandFor({}), "quietwinners serve");
     assert.equal(viewerCommandFor({ script: "/opt/qw/dist/cli.js" }), "node /opt/qw/dist/cli.js serve");

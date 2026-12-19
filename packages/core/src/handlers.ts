@@ -2880,6 +2880,7 @@ function mapSavePrivatePlaybookResult(
   targetId?: string,
   expectedBaseVersion?: number,
   action: SavePlaybookAction = "create",
+  playbookUrl?: (privatePlaybookId: string) => string,
 ): McpToolOutcome {
   if (!result.ok) {
     if (result.code === "PRIVATE_PLAYBOOK_NOT_FOUND") {
@@ -2996,11 +2997,15 @@ function mapSavePrivatePlaybookResult(
       normalizations: result.normalizations,
     });
   }
-  return okOutcome({
+  const url = playbookUrl
+    ? playbookUrl(pb.privatePlaybookId)
+    : `http://127.0.0.1:3478/playbooks/${encodeURIComponent(pb.privatePlaybookId)}`;
+  const saved = {
     status: "saved",
     storage: pb.storage,
     created: result.created,
     private_playbook_id: pb.privatePlaybookId,
+    url,
     title: pb.title,
     tags: [...(pb.tags ?? [])],
     custom_tags: [...(pb.customTags ?? [])],
@@ -3023,7 +3028,8 @@ function mapSavePrivatePlaybookResult(
     quality_report: result.qualityReport,
     normalizations: result.normalizations,
     updated_at: pb.updatedAt,
-  });
+  };
+  return okOutcome(saved, { next: [nextStep("SHARE_LINK", { url })] });
 }
 
 type SavePlaybookAction = "create" | "evolve" | "fork" | "rollback" | "archive";
@@ -3071,6 +3077,7 @@ async function handleSaveMyPlaybook(
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
   const problems: Array<{ path: string; problem: string }> = [];
+  const playbookUrl = ports.privatePlaybooks?.playbookUrl?.bind(ports.privatePlaybooks);
 
   if (args.title !== undefined && String(args.title).trim().length === 0) {
     problems.push({ path: "title", problem: "must not be empty" });
@@ -3274,7 +3281,7 @@ async function handleSaveMyPlaybook(
       nowIso,
       ...dryRun,
     });
-    return mapSavePrivatePlaybookResult(created, undefined, undefined, "fork");
+    return mapSavePrivatePlaybookResult(created, undefined, undefined, "fork", playbookUrl);
   }
 
   // ---- Action: create ----
@@ -3336,7 +3343,7 @@ async function handleSaveMyPlaybook(
           nowIso,
           ...dryRun,
         });
-        return mapSavePrivatePlaybookResult(created, undefined, undefined, "create");
+        return mapSavePrivatePlaybookResult(created, undefined, undefined, "create", playbookUrl);
       }
       throw new McpToolError("INVALID_ARGUMENTS", {
         fields: [
@@ -3373,7 +3380,7 @@ async function handleSaveMyPlaybook(
       nowIso,
       ...dryRun,
     });
-    return mapSavePrivatePlaybookResult(created, undefined, undefined, "create");
+    return mapSavePrivatePlaybookResult(created, undefined, undefined, "create", playbookUrl);
   }
 
   // ---- Existing playbook actions: evolve, rollback, archive ----
@@ -3552,7 +3559,7 @@ async function handleSaveMyPlaybook(
           nowIso,
           ...dryRun,
         });
-        return mapSavePrivatePlaybookResult(evolved, rawId, expectedBaseVersion, "evolve");
+        return mapSavePrivatePlaybookResult(evolved, rawId, expectedBaseVersion, "evolve", playbookUrl);
       }
       const updated = await ports.privatePlaybooks.updatePrivatePlaybook({
         privatePlaybookId: rawId,
@@ -3571,7 +3578,7 @@ async function handleSaveMyPlaybook(
         source: "ai_via_mcp",
         nowIso,
       });
-      return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion, action);
+      return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion, action, playbookUrl);
     }
     throw new McpToolError(
       "PRIVATE_PLAYBOOK_NOT_FOUND",
@@ -3608,7 +3615,7 @@ async function handleSaveMyPlaybook(
       nowIso,
       ...dryRun,
     });
-    return mapSavePrivatePlaybookResult(evolved, rawId, expectedBaseVersion, "evolve");
+    return mapSavePrivatePlaybookResult(evolved, rawId, expectedBaseVersion, "evolve", playbookUrl);
   }
 
   const updated = await ports.privatePlaybooks.updatePrivatePlaybook({
@@ -3629,7 +3636,7 @@ async function handleSaveMyPlaybook(
     nowIso,
   });
 
-  return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion, action);
+  return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion, action, playbookUrl);
 }
 
 async function buildLocalMatrixSnapshot(

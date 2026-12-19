@@ -45,6 +45,7 @@
           "storage": { "type": "string", "enum": ["hosted", "local"] },
           "created": { "type": "boolean" },
           "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+          "url": { "$ref": "#/$defs/url" },
           "title": { "type": "string" },
           "tags": { "type": "array", "items": { "type": "string" } },
           "custom_tags": { "type": "array", "items": { "type": "string" } },
@@ -84,6 +85,7 @@
           "storage",
           "created",
           "private_playbook_id",
+          "url",
           "title",
           "tags",
           "custom_tags",
@@ -161,5 +163,5 @@
     "INTERNAL_ERROR"
   ],
   "notices": [],
-  "hints": ["INSPECT_PRIVATE_PLAYBOOKS", "CONNECT_ACCOUNT"]
+  "hints": ["SHARE_LINK", "INSPECT_PRIVATE_PLAYBOOKS", "CONNECT_ACCOUNT"]
 }

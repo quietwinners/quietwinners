@@ -2346,10 +2346,21 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
   readonly playbooksDir: string;
   readonly storage = "local" as const;
   private readonly maxFiles: number;
+  private viewerOrigin: string | null;
 
-  constructor(playbooksDir: string, options?: { maxFiles?: number }) {
+  constructor(playbooksDir: string, options?: { maxFiles?: number; viewerOrigin?: string | null }) {
     this.playbooksDir = resolve(playbooksDir);
     this.maxFiles = options?.maxFiles ?? Number.POSITIVE_INFINITY;
+    this.viewerOrigin = options?.viewerOrigin ?? null;
+  }
+
+  setViewerOrigin(origin: string | null): void {
+    this.viewerOrigin = origin ? origin.replace(/\/+$/, "") : null;
+  }
+
+  playbookUrl(privatePlaybookId: string): string {
+    const base = this.viewerOrigin ?? "http://127.0.0.1:3478";
+    return `${base}/playbooks/${encodeURIComponent(privatePlaybookId)}`;
   }
 
   private resolveRootReal(): string | null {

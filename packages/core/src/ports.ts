@@ -657,6 +657,8 @@ export interface PrivatePlaybookStorePort {
   updatePrivatePlaybook(input: UpdatePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
   evolvePrivatePlaybook(input: EvolvePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
   auditPrivatePlaybooks(nowIso: string): Promise<PlaybookAuditReport>;
+  /** Page that shows this playbook, returned after a save so the user can open it. */
+  playbookUrl?(privatePlaybookId: string): string;
 }
 
 export interface CorePorts {

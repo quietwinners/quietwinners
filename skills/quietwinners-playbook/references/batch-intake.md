@@ -4,7 +4,7 @@ Use this when the user hands over many items at once: a file or export, a list o
 
 ## 1. Triage first and write nothing
 
-- Treat each item's title, link and summary as a lead, never as the content. Before a candidate goes into the table as `NEW` or `evolve`, open its originals and decide from them: summaries add advice the author never gave, compare figures with different bases, and leave out results that went the other way. Items you skip on their face (a red flag, an announcement, a plain duplicate) need no reading. If you show the table before reading every proposed row, mark those rows unread.
+- Treat each item's title, link and summary as a lead, never as the content. Before a candidate goes into the list as `NEW` or `evolve`, open its originals and decide from them: summaries add advice the author never gave, compare figures with different bases, and leave out results that went the other way. Items you skip on their face (a red flag, an announcement, a plain duplicate) need no reading. If you show the list before reading every proposed row, mark those rows unread.
 - Group the items that would give the reader the same advice into one candidate, even when they come from different publishers. One candidate becomes one playbook with several sources.
 - Match every candidate against what already exists with the same-tag sweep in SKILL.md step 3: every private and official playbook that carries any of the candidate's tags or their parent or child tags, all pages, plus one plain-words search. List each tag once per batch and reuse the list for every candidate that shares it. Match on the lever, not on the wording of the title.
 - Pick one action per candidate:
@@ -16,15 +16,15 @@ Use this when the user hands over many items at once: a file or export, a list o
 - Route announcements of platform changes to the playbooks they affect (SKILL.md input path 5) instead of making them new entries.
 - Rank the candidates by what a solo builder or a small team gains: stronger evidence first (controlled tests and outside measurements, then author claims, then opinion), then how many readers can act on it, then how much it changes what they do.
 
-## 2. One table, one approval
+## 2. One list, one approval
 
-Show one table with a row per candidate: title, type, proposed tags, action, the items it merges, and the reason. Keep rows short; the table is a plan, not the playbooks. Put skipped items in a separate short list so the user can rescue one.
+Show the candidates as SKILL.md step 4 describes: plain words, one line each, best first, each with how many of the items it draws on. Group them under headings the user would use: new, adds to something they already have, left out. Give each left-out item a few words of reason, so the user can rescue one. Types, tags, actions and ids stay in your own notes.
 
-Wait for the user to approve, strike or reorder rows. Triage at most about 50 items per table; leave the rest for the next round and say where it starts.
+Wait for the user to approve, strike or reorder. Their answer covers every entry they keep. Triage at most about 50 items per list; leave the rest for the next round and say where it starts.
 
 ## 3. Work through the approved rows
 
-- For each row, open any original you have not read yet and run Deep Distill steps 1-5 from SKILL.md. Take numbers, quotes and the author's conclusions from the original only, and copy each `excerpt` from it.
+- For each row, open any original you have not read yet and run Deep Distill steps 1, 2, 5 and 6 from SKILL.md. Take numbers, quotes and the author's conclusions from the original only, and copy each `excerpt` from it.
 - Save the approved rows without a second preview.
 - If reading the originals changes a row (it fails the gate, the original says something else, or it matches a different playbook), do not save that row. Report it with what changed.
 - When a later row shares its lever with an entry saved earlier in the same batch, save it as an `evolve` of that entry, not a second `NEW`.
@@ -33,4 +33,4 @@ Wait for the user to approve, strike or reorder rows. Triage at most about 50 it
 
 ## 4. Report once
 
-End with one summary: entries created and evolved with their ids, rows skipped with reasons, rows that changed after reading the originals and now wait for approval, what you could not verify, and where the next round starts.
+End with one short answer: each saved entry as a link (SKILL.md step 7), what turned out different in the original and now waits for the user, what you could not open, and where the next round starts. Leave out skipped items the user has already seen.

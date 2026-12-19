@@ -287,7 +287,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   });
   const judgmentRunner = new LocalJudgmentRunner();
   const clock = { now: nowFn };
-  const playbooks = new LocalPlaybookStore(config.playbooksDir);
+  const playbooks = new LocalPlaybookStore(config.playbooksDir, { viewerOrigin: config.viewerOrigin });
 
   const customProviders: DataSourceProvider[] = options.customProviders
     ? [...options.customProviders]
@@ -676,6 +676,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     dispatch,
     serveViewer(origin: string) {
       siteResearch.setViewerOrigin(origin);
+      playbooks.setViewerOrigin(origin);
       viewerServedHere = true;
     },
     close() {

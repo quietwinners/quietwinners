@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.15.1');
-  assert.equal(contract.registry_version, '2.15.1');
+  assert.equal(contract.interface_version, '2.16.0');
+  assert.equal(contract.registry_version, '2.16.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.15.1 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 2.16.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.15.1');
-  assert.equal(contract.registry_version, '2.15.1');
+  assert.equal(contract.interface_version, '2.16.0');
+  assert.equal(contract.registry_version, '2.16.0');
   assert.equal(contract.tools.length, 28);
 
   const tools = builtTools();
@@ -505,7 +505,16 @@ test('contract 2.15.1 defines 28 tools, operator graph & monitoring, focus-only 
   assert.match(tools.save_my_playbook.inputSchema.properties.allow_duplicate.description, /only after a save returned/);
   // Work from originals, quote them on public entries, and approve a batch once.
   assert.match(contentProps.sources.description, /not from a summary or retelling/);
-  assert.match(tools.save_my_playbook.description, /one approved triage table/);
+  // 2.16.0: one plain question, no second confirmation, and a link to each saved playbook.
+  const saveTool = contract.tools.find((t) => t.definition.name === 'save_my_playbook');
+  for (const description of [tools.save_my_playbook.description, saveTool.contract.local_description]) {
+    assert.match(description, /Ask the user once before saving: list what you would save in plain words/);
+    assert.match(description, /without showing them again or asking where to store them/);
+    assert.match(description, /each saved playbook's `url` as a link on its title/);
+  }
+  const savedShape = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'saved');
+  assert.ok(savedShape.required.includes('url'));
+  assert.equal('url' in validatedShape.properties, false);
   assert.match(
     contentProps.sources.items.properties.excerpt.description,
     /Required on public playbooks for every outside source with a url/,
@@ -576,7 +585,7 @@ test('contract 2.15.1 defines 28 tools, operator graph & monitoring, focus-only 
   assert.equal('set_sources' in patchProps, false);
   assert.equal('set_history' in patchProps, false);
   assert.equal(tools.save_my_playbook.inputSchema.properties.patch.additionalProperties, false);
-  assert.match(tools.save_my_playbook.description, /ask the user to confirm/i);
+  assert.match(tools.save_my_playbook.description, /ask the user once before saving/i);
 
   // 1.9.0 lookup_site_traffic redirect_target, DOMAIN_REDIRECTS notice, and LOOKUP_REDIRECT_TARGET hint
   const trafficDone = tools.lookup_site_traffic.outputSchema.oneOf[0].properties;

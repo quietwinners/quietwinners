@@ -102,7 +102,7 @@ Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` 
 
 ## SHARE_LINK
 
-Share the returned `url` with the user in your reply; the report is saved in their My reports.
+Give the user the returned `url` as a link in your reply. A report is saved in their My reports. A playbook is saved in their My playbooks: put the link on its title and do not repeat its content.
 
 ### Local
 

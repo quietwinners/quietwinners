@@ -90,7 +90,7 @@ Most bloat comes from saying the same thing in several fields. Every fact has on
 | Wording or code to copy | that step's `examples` |
 | When to scale up or stop | `first_test` |
 | Doubts about a source: bias, missing baseline, conflicting accounts | `sources[].note` (kept for the next assistant, never shown) |
-| What you could not check, what is still missing | your chat reply to the user, never the playbook |
+| What you could not check, what is still missing | `sources[].note`; your reply only when it changes what the user should do |
 
 ### State what happened; leave out disclaimers
 
@@ -268,7 +268,7 @@ A claim check:
 }
 ```
 
-## 8. Read it back before you show it
+## 8. Read it back before you save it
 
 Read the draft top to bottom as someone who never saw the source, and fix every "yes":
 
