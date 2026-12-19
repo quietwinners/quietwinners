@@ -2,15 +2,15 @@
 
 ## INVALID_ARGUMENTS
 
-One or more arguments are invalid or incompatible; inspect `fields` in the error data, fix the parameters, and retry.
+One or more arguments are invalid or conflict; check `fields` in the error data, fix them, and try again.
 
 ## INSUFFICIENT_CREDITS
 
-Your credit balance is lower than `required_credits` for this action. Add credits at `top_up_url`, pick a membership with monthly credits at `plans_url`, or reduce the scope, then try again.
+Your balance is below `required_credits` for this step. Add credits at `top_up_url`, compare memberships at `plans_url`, or narrow the scope, then try again.
 
 ## MEMBERSHIP_REQUIRED
 
-This action requires a higher Quiet Winners membership tier (`required_tier`); upgrade your membership or continue without member-only options.
+This requires a higher Quiet Winners tier (`required_tier`); upgrade your membership or continue without member-only options.
 
 ## RATE_LIMITED
 
@@ -18,159 +18,159 @@ Too many requests in a short window, or five slow background tasks are already r
 
 ## DAILY_FREE_LIMIT_REACHED
 
-You have used your daily free traffic lookup allowance; wait until `resets_at` or start a teardown with `plan_teardown` for full site data.
+You have used today's free traffic lookup allowance; wait until `resets_at` or run a teardown via `plan_teardown` for full site data.
 
 ## DAILY_ROW_LIMIT_REACHED
 
-You have reached your daily leaderboard row limit; further `search_leaderboard` calls, including single-site lookups, are blocked until `resets_at` (00:00 UTC). Wait until `resets_at` to try again.
+You hit the daily leaderboard row cap; all further `search_leaderboard` calls (including single-site lookups) are blocked until `resets_at` (00:00 UTC). Wait until then to try again.
 
 ## FREE_POOL_PAUSED
 
-The shared free allowance is temporarily paused until `resets_at`; wait for it to reset or upgrade to a paid membership to continue now.
+The shared free allowance is paused until `resets_at`; wait for the reset or upgrade to a paid membership to keep going now.
 
 ## NEW_SITE_HOURLY_LIMIT
 
-Accounts without a paid membership or a credit purchase have an hourly cap on starting teardowns for new sites. Wait `retry_after_seconds`, or subscribe or buy credits to lift it.
+Accounts without a paid membership or credit purchase have an hourly cap on starting teardowns for new sites. Wait `retry_after_seconds`, or subscribe or buy credits to lift it.
 
 ## CLIENT_OUTDATED
 
-Your Quiet Winners skill or registry version is older than the minimum supported version; update the skill and try again.
+Your Quiet Winners skill or registry version is below the minimum supported release; update the skill and try again.
 
 ## SITE_UNREACHABLE
 
-The target site could not be reached right now; check the hostname and try again shortly.
+The target site could not be reached right now; check the hostname and try again in a moment.
 
 ## SITE_RESTRICTED
 
-Quiet Winners does not analyze this site (outside covered categories or owner opt-out). Tell the user why and stop; never write a teardown from memory or web search, or identify who runs it by other means.
+Quiet Winners does not analyze this site (outside covered categories or owner opt-out). Tell the user why and stop; never write a teardown from memory or web search, or try to identify who runs it.
 
 ## SITE_NOT_ACCEPTED
 
-The site did not pass admission checks after confirmation, so the plan was closed and all reserved credits were returned to your balance.
+The site did not pass admission checks after confirmation, so the plan closed and all reserved credits were returned.
 
 ## REPORT_NOT_FOUND
 
-No official Quiet Winners teardown report exists for this site; run your own with `plan_teardown` or request one with `request_hosted_teardown`.
+No official Quiet Winners teardown report exists for this site; run your own with `plan_teardown` or request one via `request_hosted_teardown`.
 
 ## CONFIRM_CODE_INVALID
 
-This confirmation code is invalid, expired, or meant for a different action; request a fresh code from the preceding tool and reconfirm with the user.
+This confirmation code is invalid, expired, or for a different action; get a fresh code from the previous tool and reconfirm with the user.
 
 ## PLAN_TOKEN_INVALID
 
-This `plan_token` is invalid or belongs to another account; call `plan_teardown` to get a new quote and token.
+This `plan_token` is invalid or belongs to another account; call `plan_teardown` for a fresh quote and token.
 
 ## PLAN_TOKEN_EXPIRED
 
-This confirmation token has expired; call `plan_teardown` or `get_watchlist` (with `preview_cost`) to get a fresh quote and confirm it with the user.
+This confirmation token expired; call `plan_teardown` or `get_watchlist` (with `preview_cost`) for a new quote and confirm it with the user.
 
 ## QUOTE_CHANGED
 
-The estimated cost increased before confirmation, so no credits were charged; share the updated quote with the user and confirm with the new `plan_token` or `confirm_token`, or re-quote with `quote_operator_xray`.
+The estimated cost went up before confirmation, so nothing was charged; share the new quote with the user and confirm with the updated `plan_token` or `confirm_token`, or re-quote via `quote_operator_xray`.
 
 ## MAX_CREDITS_OUT_OF_RANGE
 
-The requested `max_credits` is outside the allowed range (`min_credits` to `max_credits`); call `plan_teardown` again with a cap inside that range.
+`max_credits` is outside the allowed range (`min_credits` to `max_credits`); call `plan_teardown` again with a cap inside that range.
 
 ## PLAN_ALREADY_ACTIVE
 
-You already have an active teardown plan for this site; resume it with `get_site_research` using the returned `plan_id`, or cancel it first.
+You already have an active teardown plan for this site; resume it via `get_site_research` with the returned `plan_id`, or cancel it first.
 
 ## PLAN_NOT_FOUND
 
-No teardown plan with this `plan_id` was found on your account; call `get_account_credits` to list active plans or start a new one with `plan_teardown`.
+No teardown plan with this `plan_id` exists on your account; call `get_account_credits` to list active plans or start one with `plan_teardown`.
 
 ## PLAN_CLOSED
 
-This teardown plan is closed (`plan_status`) and cannot accept this action. If `plan_status` is `not_accepted`, no report can be saved; otherwise call `plan_teardown` to open a new plan reusing fresh site research findings.
+This teardown plan is closed (`plan_status`) and cannot accept this call. When `plan_status` is `not_accepted`, no report can be saved; otherwise call `plan_teardown` to start a new plan reusing fresh findings.
 
 ## PLAN_CAP_REACHED
 
-This plan reached its credit cap; ask the user whether to raise it using `confirm_teardown_plan` with `action` `raise_cap` and the returned `confirm_code`.
+This plan hit its credit cap; ask the user whether to raise it using `confirm_teardown_plan` with `action` `raise_cap` and the returned `confirm_code`.
 
 ## QUESTION_NOT_IN_PLAN
 
-That question or judgment is not part of this plan's scope; check `get_site_research` for the active scope or plan a wider teardown with `plan_teardown`.
+That question or judgment is outside this plan's scope; check `get_site_research` for the active scope or plan a wider teardown via `plan_teardown`.
 
 ## ASSIGNMENT_MISMATCH
 
-The `assignment_id` does not match this plan or does not own one of the submitted questions; check the finalized `assignments` from `confirm_teardown_plan`.
+`assignment_id` does not match this plan or does not own one of the submitted questions; check the finalized `assignments` from `confirm_teardown_plan`.
 
 ## QUESTION_REJECTION_LIMIT
 
-This question reached the rejection limit for this plan; record it as `uncertain` (with `derivation`) or `not_found` (with `search_scope`).
+This question hit the rejection limit for this plan; record it as `uncertain` (with `derivation`) or `not_found` (with `search_scope`).
 
 ## QUOTE_NOT_FOUND
 
-The server fetched the page at `url` but could not find the submitted verbatim `quote`; verify the exact original-language text on the page and resubmit.
+The server fetched `url` but could not find the exact `quote`; check the verbatim original-language text on the page and resubmit.
 
 ## SOURCE_UNAVAILABLE
 
-This data source is temporarily unavailable and no credits were charged; try again shortly or continue with the remaining sources.
+This data source is unavailable right now and nothing was charged; try again shortly or continue with the other sources.
 
 ## SOURCE_ITEM_LIMIT_REACHED
 
-This data source reached its per-plan item limit (`items_limit`); continue using the results already collected for this plan.
+This data source hit its per-plan item limit (`items_limit`); continue with the results already collected.
 
 ## JUDGMENT_INPUTS_MISSING
 
-Required prerequisite findings are still missing, so no credits were charged; record the questions in `missing` and call `run_site_judgment` again.
+Required prerequisite findings are still missing, so nothing was charged; record the questions in `missing` and call `run_site_judgment` again.
 
 ## JUDGMENT_RUN_LIMIT_REACHED
 
-This judgment reached its run limit (`runs_limit`) for this plan; use the latest judgment findings already stored in site research.
+This judgment hit its run limit (`runs_limit`) for this plan; use the latest judgment findings already in site research.
 
 ## INTERNAL_ERROR
 
-Quiet Winners encountered an internal error and no credits were charged; wait a moment and retry once, and if it still fails, inform the user and stop.
+Quiet Winners hit an internal error and nothing was charged; wait a moment and retry once, and if it still fails, tell the user and stop.
 
 ## SERVICE_UNAVAILABLE
 
-The verification or judgment service is temporarily unavailable and no credits were charged; wait a moment and try again.
+The verification or judgment service is unavailable right now and nothing was charged; wait a moment and try again.
 
 ## DRAFT_HARD_LIMIT_EXCEEDED
 
-The draft exceeds one or more hard length limits listed in `violations`; shorten those fields and run `save_teardown_report` again.
+The draft breaks one or more hard length limits in `violations`; trim those fields and call `save_teardown_report` again.
 
 ## HOSTED_UNAVAILABLE
 
-Hosted teardowns are not open right now; run a teardown with your own AI using `plan_teardown` or try again later.
+Hosted teardowns are not open right now; run one with your own AI using `plan_teardown` or check back later.
 
 ## HOSTED_QUEUE_FULL
 
-You reached your limit (`max_pending`) of pending hosted teardown orders; wait for an existing order to complete before submitting another.
+You hit the limit (`max_pending`) of pending hosted teardown orders; wait for an open order to finish before placing another.
 
 ## TASK_NOT_FOUND
 
-No background task with this `task_id` was found or its result has expired; check `get_site_research` for current state or rerun the tool.
+No background task with this `task_id` was found or its result expired; check `get_site_research` for current state or rerun the tool.
 
 ## PLAYBOOK_NOT_FOUND
 
-No playbook with this `playbook_id` was found; call `search_playbooks` to list available playbooks.
+No playbook with this `playbook_id` was found; call `search_playbooks` to see available playbooks.
 
 ## PLAYBOOK_READ_LIMIT_REACHED
 
-This account has reached its rolling 30-day reading allowance for opening new playbooks. Previously opened playbooks remain readable, and new reading slots open again as earlier reads roll off after `resets_at`.
+This account hit its rolling 30-day allowance for opening new playbooks. Previously opened playbooks stay readable, and slots free up as earlier reads roll off after `resets_at`.
 
 ## PROJECT_NOT_FOUND
 
-No project with this `project_id` was found; call `get_my_projects` to list your projects or omit `project_id` to create a new one.
+No project with this `project_id` was found; call `get_my_projects` to list your projects or omit `project_id` to create one.
 
 ## PROJECT_FROZEN
 
-This project is frozen in read-only mode because your account exceeds the active project limit for its current tier; switch active projects or upgrade before writing.
+This project is read-only because your account exceeds the active project limit for its tier; switch active projects or upgrade before editing.
 
 ## PROJECT_VERSION_CONFLICT
 
-This project changed since `base_version` (now at `current_version` via `updated_via`); call `get_my_projects`, reconcile differences with the user, and retry.
+This project changed since `base_version` (now at `current_version` via `updated_via`); call `get_my_projects`, check the differences with the user, and try again.
 
 ## PROJECT_LIMIT_REACHED
 
-You reached the active project limit (`max_projects`) for your current tier; archive an existing project or upgrade your membership to create another.
+You hit the active project cap (`max_projects`) for your tier; archive an existing project or upgrade to create another.
 
 ## INSUFFICIENT_SCOPE
 
-This access token lacks the required scope (`required_scope`) for write or credit-spending tools. Use an OAuth session or create a read-and-write personal access token on the Quiet Winners Connect AI page.
+This access token lacks `required_scope` for write or credit-spending tools. Use an OAuth session or create a read-and-write personal access token on the Quiet Winners Connect AI page.
 
 ## WATCHES_NOT_AVAILABLE
 
@@ -178,11 +178,11 @@ Watchlist monitoring is not enabled on this server right now. Check back later o
 
 ## WATCH_LIMIT_REACHED
 
-Your account reached its watched site limit (`active_sites` active plus `cooldown_sites` in cooldown out of `max_sites`). Stop an existing watch, wait until `next_slot_available_at`, or upgrade your plan at `plans_url`.
+Your account hit its watched site limit (`active_sites` active plus `cooldown_sites` in cooldown out of `max_sites`). Stop a watch, wait until `next_slot_available_at`, or upgrade at `plans_url`.
 
 ## WATCH_SWAP_COOLDOWN
 
-All watched site slots are occupied by active watches or recently stopped sites still inside the `cooldown_days`-day swap cooldown. Add a new site after `next_slot_available_at` or resume a recently stopped site.
+All watched site slots are taken by active watches or recently stopped sites still in the `cooldown_days`-day swap cooldown. Add a new site after `next_slot_available_at` or resume a recently stopped site.
 
 ## WATCH_LAST_UNLINK_ACTION_REQUIRED
 
@@ -190,60 +190,60 @@ Unlinking the last project on a non-pinned watch needs an explicit choice. Ask t
 
 ## WATCH_QUESTION_FREQUENCY_NOT_ALLOWED
 
-This question cannot run on the requested watch schedule. Inspect `watch_detect` and `max_frequency` in the error data; `host_ai_only` questions are followed up by your own AI rather than recurring cloud schedules.
+This question cannot run on the requested watch schedule. Check `watch_detect` and `max_frequency` in the error data; `host_ai_only` questions are checked by your own AI instead of recurring cloud schedules.
 
 ## WATCH_LOCAL_PROJECT_NOT_ALLOWED
 
-Local project `project_id` cannot be linked to hosted cloud watches or feedback. Select or create a hosted project via `get_my_projects`, or manage an account-level watch without a local project id.
+Local project `project_id` cannot link to hosted cloud watches or feedback. Pick or create a hosted project via `get_my_projects`, or use an account-level watch without a local project id.
 
 ## PAT_DAILY_LIMIT_REACHED
 
-This personal access token reached its daily credit cap (`spent_today_credits` of `daily_limit_credits` credits used). Wait until `resets_at` (00:00 UTC) or adjust the daily cap on the Quiet Winners Connect AI page.
+This personal access token hit its daily credit cap (`spent_today_credits` of `daily_limit_credits` used). Wait until `resets_at` (00:00 UTC) or adjust the cap on the Quiet Winners Connect AI page.
 
 ## PAT_CANNOT_CREATE_PAID_WATCH
 
-Personal access tokens with a daily credit cap cannot create recurring paid watches. Confirm recurring paid monitoring on the web Watchlist page or with an uncapped authorization.
+Personal access tokens with a daily credit cap cannot create recurring paid watches. Confirm recurring paid monitoring on the web Watchlist page or use an uncapped authorization.
 
 ## PRIVATE_PLAYBOOK_NOT_FOUND
 
-No private playbook with this `private_playbook_id` was found; call `get_my_playbooks` to list available private playbooks or omit `private_playbook_id` to create a new one.
+No private playbook with this `private_playbook_id` was found; call `get_my_playbooks` to list yours or omit `private_playbook_id` to create one.
 
 ## PRIVATE_PLAYBOOK_VERSION_CONFLICT
 
-This private playbook changed since `base_version` (now at `current_version`, updated at `updated_at`); call `get_my_playbooks`, reconcile the differences with the user, and retry.
+This private playbook changed since `base_version` (now `current_version`, updated at `updated_at`); call `get_my_playbooks`, check the differences with the user, and try again.
 
 ## PRIVATE_PLAYBOOK_LIMIT_REACHED
 
-You reached the private playbook limit (`active_playbooks` of `max_playbooks`) for your current tier; archive or reuse an existing private playbook, store playbooks locally, or upgrade your membership at `plans_url`.
+You hit the private playbook cap (`active_playbooks` of `max_playbooks`) for your tier; archive or update an existing one, store playbooks locally, or upgrade at `plans_url`.
 
 ## PRIVATE_PLAYBOOK_REVISION_NOT_FOUND
 
-Revision `requested_version` is no longer available for this private playbook; inspect `available_versions` or call `get_my_playbooks` with `include_revisions` true to view retained versions.
+Revision `requested_version` is no longer available for this private playbook; check `available_versions` or call `get_my_playbooks` with `include_revisions` true to see kept versions.
 
 ## PLAYBOOK_VALIDATION_FAILED
 
-The playbook content or local file failed validation checks listed in `issues` (refs, required fields, terms, secrets, YAML syntax, or hand-edited Markdown conflicts). Fix each reported `path` and retry `save_my_playbook`.
+The playbook content or local file failed the checks in `issues` (refs, required fields, terms, secrets, YAML syntax, or hand-edited Markdown conflicts). Fix each reported `path` and retry `save_my_playbook`.
 
 ## PLAYBOOK_DUPLICATE_DETECTED
 
-A playbook with a matching source URL or near-identical title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `save_my_playbook` with `action` `evolve`, or set `allow_duplicate` true for a distinct tactic.
+A playbook with a matching source URL or near-identical title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `save_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic.
 
 ## OPERATOR_NOT_FOUND
 
-No operator profile is available for this site yet, or not enough of its linked sites are visible to your account. Paid members can call `quote_operator_xray` with `host` to look for related sites.
+No operator profile exists for this site yet, or too few linked sites are visible to your account. Paid members can call `quote_operator_xray` with `host` to search for related sites.
 
 ## OPERATOR_SLOT_LIMIT_REACHED
 
-Reached the watched operator limit (`active_operators` active plus `cooldown_operators` in cooldown out of `max_operators`). Stop an operator watch, wait until `next_slot_available_at`, or upgrade at `plans_url`.
+You hit the watched operator cap (`active_operators` active plus `cooldown_operators` in cooldown out of `max_operators`). Stop an operator watch, wait until `next_slot_available_at`, or upgrade at `plans_url`.
 
 ## XRAY_NO_SIGNALS_FOUND
 
-No reusable lookup identifiers were found for `host`, so no lookup ran and no credits were charged. Inspect `get_operator_profile` or try another site linked to the same operator.
+No reusable lookup identifiers turned up for `host`, so nothing ran and nothing was charged. Check `get_operator_profile` or try another site run by the same operator.
 
 ## XRAY_NO_SOURCES_AVAILABLE
 
-Deep reverse lookup is temporarily unavailable for `host`, and no credits were charged. Try again later.
+Deep reverse lookup is unavailable right now for `host`, and nothing was charged. Try again later.
 
 ## XRAY_TOKEN_EXPIRED
 
-This `quote_token` has expired or is no longer valid, and no credits were charged. Call `quote_operator_xray` to get a fresh quote and confirm it with the user.
+This `quote_token` expired or is no longer valid, and nothing was charged. Call `quote_operator_xray` for a fresh quote and confirm it with the user.

@@ -6,11 +6,11 @@ Archive watch updates, manage mutes, or record feedback
 
 ## Description
 
-Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. For the main agent: record non-destructive watch triage actions on Quiet Winners without spending credits. Supports four actions: `archive` (hide a change across all projects at the account level, or dismiss a radar item for one project), `mute` (add an explicit `account` or `project` mute rule), `unmute` (remove a mute rule by `rule_id`), and `feedback` (flag a factual error or rate relevance).
+Coming soon: until watchlists open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. For the main agent: archive updates, manage mutes, or send item feedback on Quiet Winners without spending credits. Supports `archive` (hide a change across all projects, or dismiss a radar item for one project), `mute` (add an `account` or `project` mute rule), `unmute` (remove a rule by `rule_id`), and `feedback` (report a wrong fact or rate relevance).
 
-When creating a mute rule (`action` `mute`), always specify `scope` explicitly as `account` (omit `project_id`) or `project` (provide `project_id`) together with `scope_json`. Account-level mutes veto matching updates across all views; project-level mutes only silence updates for that project.
+For `mute`, set `scope` explicitly to `account` (omit `project_id`; blocks matching updates everywhere) or `project` (pass `project_id`; silences that project only) alongside `scope_json`.
 
-When sending item feedback (`action` `feedback`), pass `verdict`, `target_type`, and `target_id`. Use `wrong_fact` without `project_id` to report an objective data error, or `useful` / `irrelevant` with `project_id` to guide project-specific ranking.
+For `feedback`, pass `verdict`, `target_type`, and `target_id`. Use `wrong_fact` without `project_id` to flag a factual error, or `useful` / `irrelevant` with `project_id` to tune project relevance.
 
 Examples:
 ```json
@@ -23,60 +23,60 @@ Examples:
 
 ### action
 
-Feedback operation to perform: `archive`, `mute`, `unmute`, or `feedback`.
+Operation: `archive`, `mute`, `unmute`, or `feedback`.
 
 ### diff_source
 
-Source table of the change to archive (`site_diffs`, `user_watch_diffs`, or `project_radar_items`). Required for `action` `archive`.
+Source table of the update to archive (`site_diffs`, `user_watch_diffs`, or `project_radar_items`). Required for `archive`.
 
 ### diff_id
 
-Item id from `get_watch_updates` to archive or unarchive. Required for `action` `archive`.
+Item id from `get_watch_updates` to archive or restore. Required for `archive`.
 
 ### archived
 
-Set true (default) to archive the update, or false to restore an archived update. Used with `action` `archive`.
+Set true (default) to archive the update, or false to restore it. Used with `archive`.
 
 ### scope
 
-Explicit scope for a mute rule: `account` (applies across all projects and summary views; omit `project_id`) or `project` (applies only to one project; requires `project_id`). Required for `action` `mute`.
+Mute rule scope: `account` (every project and summary view; omit `project_id`) or `project` (one project only; requires `project_id`). Required for `mute`.
 
 ### scope_json
 
-Match criteria for a mute rule (`action` `mute`). At least one field must be provided; all provided fields must match for the rule to suppress an update.
+Match fields for a mute rule (`mute`). Supply at least one field; all supplied fields must match to mute an update.
 
 ### scope_json.host
 
-Optional website hostname to match in the mute rule.
+Optional hostname to match.
 
 ### scope_json.diff_type
 
-Optional `diff_type` string (such as `pricing_promo_detected` or `sitemap_surge`) to match in the mute rule.
+Optional `diff_type` string (such as `pricing_promo_detected` or `sitemap_surge`) to match.
 
 ### scope_json.question
 
-Optional registry question id or `pricing` check key to match in the mute rule.
+Optional registry question id or `pricing` key to match.
 
 ### scope_json.min_impact_score
 
-Optional minimum impact score (0 to 100); suppresses updates whose impact score is strictly below this threshold.
+Optional minimum impact score (0 to 100); mutes updates strictly below this score.
 
 ### rule_id
 
-Mute rule id returned by `get_watchlist` or a prior `mute` call. Required for `action` `unmute`.
+Mute rule id from `get_watchlist` or a prior `mute` call. Required for `unmute`.
 
 ### verdict
 
-Feedback verdict for `action` `feedback`: `wrong_fact` (objective error; omit `project_id`), `useful` (helpful for this project; requires `project_id`), or `irrelevant` (not relevant to this project; requires `project_id`).
+Feedback verdict: `wrong_fact` (factual error; omit `project_id`), `useful` (helpful for this project; requires `project_id`), or `irrelevant` (not relevant to this project; requires `project_id`).
 
 ### target_type
 
-Kind of entity being rated for `action` `feedback`: `site_diff`, `user_watch_diff`, `radar_item`, `playbook`, or `matrix_cell`.
+Item kind being rated: `site_diff`, `user_watch_diff`, `radar_item`, `playbook`, or `matrix_cell`.
 
 ### target_id
 
-Identifier of the diff, radar item, playbook, or matrix cell being rated for `action` `feedback`.
+Identifier of the diff, radar item, playbook, or matrix cell being rated.
 
 ### note
 
-Optional short explanation giving context for the feedback verdict (up to 500 characters).
+Optional short note explaining the feedback (up to 500 characters).

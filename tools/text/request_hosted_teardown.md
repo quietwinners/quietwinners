@@ -6,14 +6,14 @@ Request a hosted teardown
 
 ## Description
 
-Create a hosted teardown draft on Quiet Winners so our servers run a full teardown for a website when the user prefers not to run it with their own AI or lacks model quota. Writes a draft only and spends no credits. Each call creates a new draft that expires after 30 minutes (`expires_at`), so call it only when the user asks for a hosted teardown.
+Create a hosted teardown draft on Quiet Winners so our servers run a full teardown when the user would rather not run it with their own AI. Writes a draft only and spends no credits. Each call creates a new draft that expires after 30 minutes (`expires_at`), so call it only when asked.
 
-Use this tool when the user wants Quiet Winners to execute the teardown end-to-end. Share the returned `confirm_url` with the user so they can review the credit range, choose public or private visibility where offered, set a cap, and confirm on the web page; never try to confirm on their behalf. Do not use it to run a teardown with your own AI (use `plan_teardown`) or to read an existing official report (use `get_teardown_report`).
+Share `confirm_url` with the user so they can review the credit range, pick public or private visibility where offered, set a cap, and confirm on the web page; never confirm for them. Use `plan_teardown` for a self-run teardown or `get_teardown_report` for an existing official report.
 
-Calling this tool does not start the teardown or reserve credits; credits are reserved only when the user confirms on the web page and settled to actual usage up to their cap. Returns `confirm_url`, `expires_at`, `public_allowed` (true only for leaderboard sites without an official report; choosing public gives a lower credit range than private because the result joins the public Quiet Winners library), `price_range` (the credit range for a private standard order in the current `off_peak` or `peak` ordering period), `public_price_range` (the credit range for a public order, returned only when `public_allowed` is true), and `queue` (`pending_orders` and `max_pending`). Only `full` mode is supported (`quick` is not available). Fails with `HOSTED_UNAVAILABLE` when hosted ordering is closed or `HOSTED_QUEUE_FULL` at the pending order limit.
+Calling this does not start the run or reserve credits; credits reserve only when the user confirms on the web page and settle to actual spend up to their cap. Returns `confirm_url`, `expires_at`, `public_allowed` (true only for leaderboard sites without an official report; public runs cost less because the report joins the public library), `price_range` (private order range in the current `off_peak` or `peak` window), `public_price_range` (returned only when `public_allowed` is true), and `queue` (`pending_orders`, `max_pending`). Only `full` mode is supported. Returns `HOSTED_UNAVAILABLE` when ordering is closed or `HOSTED_QUEUE_FULL` at the pending limit.
 
 ## Parameters
 
 ### mode
 
-Teardown mode for the hosted order. Only `full` is supported; omit to use the default `full`.
+Teardown mode for the hosted order. Only `full` is supported; omit to use `full`.

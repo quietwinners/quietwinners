@@ -5,5 +5,5 @@ argument-hint: <site> [quick|find-a-direction|full]
 
 Follow `quietwinners-teardown` for `$ARGUMENTS`.
 
-- Parse `$ARGUMENTS`: first word is `site`; optional second word (`quick`, `find-a-direction`, or `full`) is `mode` (default `find-a-direction`). If empty, call `search_leaderboard` and offer three sites to pick from.
-- Start with `plan_teardown`, share the quote, balance, and estimated host effort, and wait for approval before confirming unless `quote.credits` is `0`.
+- First word is `site`; optional second word (`quick`, `find-a-direction`, or `full`) is `mode` (default `find-a-direction`). If empty, call `search_leaderboard` and suggest three sites.
+- Start with `plan_teardown`, share the scope, quote, balance, and rough AI effort in plain words, and wait for approval before confirming unless `quote.credits` is `0`.

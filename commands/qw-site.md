@@ -7,4 +7,4 @@ Follow `quietwinners-board` for `$ARGUMENTS` without starting a teardown.
 
 - If `$ARGUMENTS` is empty, ask for a hostname (for example, `example.com`).
 - Call `lookup_site_traffic` (if `status` is `pending`, wait `retry_after_seconds` then call `get_task_result`) and `search_leaderboard` with `site`.
-- Report the results clearly; do not call `plan_teardown` unless the user asks for a teardown.
+- Answer plainly with the numbers, registration date, and leaderboard status; only call `plan_teardown` if the user asks for a teardown.

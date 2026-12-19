@@ -6,14 +6,14 @@ Buy an official teardown report
 
 ## Description
 
-Buy permanent access to an official Quiet Winners teardown report using the short-lived `confirm_code` returned by `get_teardown_report`. Spends credits (see `price_credits` in `get_teardown_report`) and requires explicit user approval first.
+Buy permanent access to an official Quiet Winners teardown report using the short-lived `confirm_code` from `get_teardown_report`. Spends credits (`price_credits`) and requires explicit user approval first.
 
-Use this tool only after sharing `price_credits` and `balance_credits` from `get_teardown_report` with the user and receiving their agreement to buy. Never purchase before asking, never reuse a `confirm_code` for another `site`, and never retry an expired code (call `get_teardown_report` again for a fresh code).
+Call only after sharing `price_credits` and `balance_credits` in plain words and getting the user's agreement. Never buy before asking, reuse a `confirm_code` on another `site`, or retry an expired code (call `get_teardown_report` again for a fresh one).
 
-Returns `already_owned` (true with zero charge if already bought on the web or via MCP), `charged_credits`, `balance_credits`, and the `chapters` list in the report's primary language. Repeating the same `confirm_code` is idempotent and never charges twice. After purchase, call `get_teardown_report` with `chapter` to read one chapter at a time (pass `language` to read another available language).
+Returns `already_owned` (true at zero cost if already owned on web or MCP), `charged_credits`, `balance_credits`, and `chapters` in the report's main language. Repeating the same `confirm_code` is idempotent and never double-charges. Afterward, call `get_teardown_report` with `chapter` to read one chapter at a time (pass `language` for another available language).
 
 ## Parameters
 
 ### confirm_code
 
-Short-lived one-time confirmation code returned in `access.confirm_code` by `get_teardown_report` for this exact `site`. If expired or invalid (`CONFIRM_CODE_INVALID`), call `get_teardown_report` again.
+Short-lived one-time code from `access.confirm_code` in `get_teardown_report` for this exact `site`. On `CONFIRM_CODE_INVALID`, call `get_teardown_report` again.

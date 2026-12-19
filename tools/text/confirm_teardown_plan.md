@@ -6,13 +6,13 @@ Confirm, complete, cancel, or raise a plan
 
 ## Description
 
-For the main agent: confirm a Quiet Winners teardown quote with `plan_token` to create the plan, reserve credits, and start automatic background data collection; complete an active plan after focused research finishes; cancel an active plan; or raise its credit cap. Spends credits on `confirm` and inside active plans; research subagents must never call this tool.
+For the main agent: confirm a Quiet Winners teardown quote with `plan_token` to create the plan, reserve credits, and start automatic data collection; complete a focused plan; cancel an active plan; or raise its credit cap. Research subagents must never call this tool.
 
-Call with `action` `confirm` only after the user approves the quote from `plan_teardown` (or directly if `quote.credits` is 0). Use `action` `complete` to close an active plan cleanly once automatic collection and focused research finish without saving a report (settling any open reservation while keeping all recorded findings in site research; retrying on an already-completed plan returns `completed` with `CACHED_RESULT`). Use `action` `cancel` to stop an active plan (unstarted sources are neither fetched nor charged; already-collected data is not refunded), or `action` `raise_cap` with `confirm_code` after user approval when `PLAN_CAP_REACHED` occurs. Never use `plan_token` to raise a cap.
+Use `action` `confirm` only after the user approves the quote from `plan_teardown` (or right away if `quote.credits` is 0). Use `complete` to close a `focus`-only plan once research finishes without saving a report (settling open reservations and keeping all findings; repeating returns `completed` with `CACHED_RESULT`). Use `cancel` to stop an active plan (unstarted sources are not charged; collected data is non-refundable), or `raise_cap` with `confirm_code` after user approval on `PLAN_CAP_REACHED`.
 
-Confirming returns `status` `collecting` with `plan_id`, `task_id`, `retry_after_seconds`, finalized `assignments`, `agent_triggered_sources`, `reserved_credits`, and `max_credits`. While automatic sources collect, inspect the target site's homepage and pricing page, then call `get_task_result` or `get_site_research` and dispatch `assignments`. Admission checks run first in the background; if the site is rejected, the task ends with `SITE_NOT_ACCEPTED`, closes the plan, and releases all reserved credits. If any automatic source fails, the finished task carries `PARTIAL_FAILURE` without charging for failed items; continue normally and retry overrideable sources via `query_data_source`.
+Confirming returns `status` `collecting` with `plan_id`, `task_id`, `retry_after_seconds`, finalized `assignments`, `agent_triggered_sources`, `reserved_credits`, and `max_credits`. Read the homepage and pricing page while data collects, then call `get_task_result` or `get_site_research` and run `assignments`. Failed admission checks close the plan (`SITE_NOT_ACCEPTED`) and release all reserved credits. Failed automatic sources return `PARTIAL_FAILURE` at zero charge; continue normally.
 
-Confirming the same `plan_token` again returns the first result without double charging while open, or `PLAN_CLOSED` once closed. If the quote rose, no credits are charged and `QUOTE_CHANGED` returns a fresh `plan_token` to reconfirm; an active plan for the same site returns `PLAN_ALREADY_ACTIVE` with its `plan_id` to resume. Once confirmed, calls inside the plan charge against `max_credits` without asking per call.
+Repeating the same `plan_token` returns the first result while open (`PLAN_CLOSED` once closed). Price increases charge nothing and return `QUOTE_CHANGED` with a fresh `plan_token`; an active plan for the same site returns `PLAN_ALREADY_ACTIVE`.
 
 Examples:
 ```json
@@ -24,13 +24,13 @@ Examples:
 
 ## Local description
 
-For the main agent: confirm a Quiet Winners teardown with `plan_token` on this self-hosted server to create the plan and start automatic background data collection; complete an active plan after focused research finishes; or cancel an active plan. Nothing here spends Quiet Winners credits; research subagents must never call this tool.
+For the main agent: confirm a Quiet Winners teardown with `plan_token` on this self-hosted server to create the plan and start automatic data collection; complete a focused plan; or cancel an active plan. Spends no Quiet Winners credits; research subagents must never call this tool.
 
-Call with `action` `confirm` right after `plan_teardown`. Use `action` `complete` to close an active plan cleanly once automatic collection and focused research finish without saving a report (all recorded findings stay in site research; retrying on an already-completed plan returns `completed` with `CACHED_RESULT`). Use `action` `cancel` to stop an active plan.
+Use `action` `confirm` right after `plan_teardown`. Use `complete` to close a `focus`-only plan once research finishes without saving a report (all findings stay saved; repeating returns `completed` with `CACHED_RESULT`). Use `cancel` to stop an active plan.
 
-Confirming returns `status` `collecting` with `plan_id`, `task_id`, `retry_after_seconds`, finalized `assignments`, and `agent_triggered_sources`. While automatic sources collect, inspect the target site's homepage and pricing page, then call `get_task_result` and dispatch `assignments`. Admission checks run first; if the site is rejected, the task ends with `SITE_NOT_ACCEPTED` and closes the plan. The finished task lists each automatic source in `collected`, and a failed one carries a `note` with the reason, such as which keys would supply it. A failed source is a gap, not a blocker: continue normally.
+Confirming returns `status` `collecting` with `plan_id`, `task_id`, `retry_after_seconds`, finalized `assignments`, and `agent_triggered_sources`. Read the homepage and pricing page while data collects, then call `get_task_result` and run `assignments`. Failed admission checks close the plan (`SITE_NOT_ACCEPTED`). The finished task lists each automatic source in `collected`; failed ones include a `note` (such as which keys supply it). Failed sources are gaps, not blockers: keep going.
 
-Confirming the same `plan_token` again returns the first result while the plan is open, or `PLAN_CLOSED` once closed; an active plan for the same site returns `PLAN_ALREADY_ACTIVE` with its `plan_id` to resume.
+Repeating the same `plan_token` returns the first result while open, or `PLAN_CLOSED` once closed; an active plan for the same site returns `PLAN_ALREADY_ACTIVE`.
 
 Examples:
 ```json
@@ -43,25 +43,25 @@ Examples:
 
 ### action
 
-Operation to perform: `confirm` (default; creates the plan and starts data collection using `plan_token`), `complete` (closes an active `plan_id` after automatic collection finishes, settling any open reservation without saving a report), `cancel` (stops an active `plan_id` so unstarted sources are not charged), or `raise_cap` (raises the cap on `plan_id` using `confirm_code` from `PLAN_CAP_REACHED` after user approval).
+Operation to run: `confirm` (default; creates the plan and starts collection with `plan_token`), `complete` (closes an active `plan_id` without saving a report and settles reservations), `cancel` (stops an active `plan_id` so unstarted sources are not charged), or `raise_cap` (raises the cap on `plan_id` with `confirm_code` from `PLAN_CAP_REACHED` after user approval).
 
 ### plan_token
 
-Signed quote token returned by `plan_teardown`. Required when `action` is `confirm`; pass unchanged and omit for `complete`, `cancel`, or `raise_cap`.
+Signed quote token from `plan_teardown`. Required when `action` is `confirm`; pass unchanged and omit for other actions.
 
 ### plan_id
 
-Plan id returned by an earlier `confirm` call. Required when `action` is `complete`, `cancel`, or `raise_cap`; omit when `action` is `confirm`.
+Plan id from an earlier `confirm` call. Required for `complete`, `cancel`, and `raise_cap`; omit for `confirm`.
 
 ### confirm_code
 
-One-time confirmation code returned by `PLAN_CAP_REACHED`. Required when `action` is `raise_cap` after the user agrees to the proposed cap; omit otherwise.
+One-time code from `PLAN_CAP_REACHED`. Required for `raise_cap` after the user approves the new cap; omit otherwise.
 
 ## Local parameters
 
 ### action
 
-Operation to perform: `confirm` (default; creates the plan and starts data collection using `plan_token`), `complete` (closes an active `plan_id` after automatic collection finishes, without saving a report), or `cancel` (stops an active `plan_id`). `raise_cap` does not apply on a self-hosted server, whose plans never spend credits.
+Operation to run: `confirm` (default; creates the plan and starts collection with `plan_token`), `complete` (closes an active `plan_id` without saving a report), or `cancel` (stops an active `plan_id`). `raise_cap` does not apply on a self-hosted server.
 
 ### confirm_code
 

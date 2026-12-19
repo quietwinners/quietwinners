@@ -51,13 +51,13 @@ Never merge field by field or line by line. Two edits in different places can st
 
 Offer this once when the audit carries the `ALIGN_WITH_OFFICIAL` hint, or when the user asks. Never start it unasked. `align_candidate_ids` lists entries with no official base whose type and main tag match official playbooks published since the entry was last checked.
 
-1. For each candidate, find the official playbooks that make the same lever with the same-tag sweep (SKILL.md step 3), and read them.
+1. For each candidate, find the official playbooks that cover the same tactic with the same-tag sweep (SKILL.md step 3), and read them.
 2. Ask one question per pair: does the user's entry hold anything the official one lacks, such as their own runs, project evidence, steps, limits or sources? Rewording does not count. Their own runs always count.
 3. Put each candidate in one row:
-   - **Covered** (the same lever, nothing more): archive it with `merged_into_playbook_id` and a `change_reason` naming the official playbook. The projects it was in move to the official playbook, and it shows again on its own if that playbook is withdrawn or the user can no longer read it.
+   - **Covered** (the same tactic, nothing more): archive it with `merged_into_playbook_id` and a `change_reason` naming the official playbook. The projects it was in move to the official playbook, and it shows again on its own if that playbook is withdrawn or the user can no longer read it.
    - **Adds something**: rebuild it on the current official version and keep the additions: `fork` with `source_playbook_id`, its `private_playbook_id` and `base_version`, following steps 4 to 7 of the merge above.
    - **Contradicts**: see section 5.
-   - **Different lever**, or no official counterpart: keep it, and mark it checked with `evolve`, `evolution_action` `CHECK`, `patch.mark_official_checked` `true`, and a `change_reason` naming what was compared.
+   - **Different tactic**, or no official counterpart: keep it, and mark it checked with `evolve`, `evolution_action` `CHECK`, `patch.mark_official_checked` `true`, and a `change_reason` naming what was compared.
    - **Unsure**: leave it as it is and tell the user.
 4. Show one plain list (which entry, which official playbook covers it, what you would do, what is kept) and get one approval for it. Then work through the approved ones and report once.
 
@@ -77,8 +77,8 @@ An entry the user archived into an official playbook (`merged_into`) shows again
 
 ## 5. The user's evidence contradicts an official playbook
 
-- **The whole lever fails for them**, with evidence (their own runs, or a primary source): record `disproves` in `content.official_relations` on the entry that holds the evidence, with the official `version` you read and a `reason` that cites it. The official playbook then counts as invalid for this user only.
-- **Their entry is the better lever for the same job**: record `replaces` on their entry.
+- **The whole tactic fails for them**, with evidence (their own runs, or a primary source): record `disproves` in `content.official_relations` on the entry that holds the evidence, with the official `version` you read and a `reason` that cites it. The official playbook then counts as invalid for this user only.
+- **Their entry is the better approach for the same job**: record `replaces` on their entry.
 - **Only part fails, or the evidence is not conclusive**: fork the official playbook and remove that part, or record the conflict (`CONFLICT` with `patch.add_conflicts`).
 - **It failed in one project**: that is about the project, not the playbook. Record it in the project with `save_my_project` (`playbook_status` `dropped`, with the reason).
 

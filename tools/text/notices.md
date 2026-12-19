@@ -2,64 +2,64 @@
 
 ## SKILL_NOT_INSTALLED
 
-No `skill_version` was sent, so the Quiet Winners skill appears not to be installed; install it for full research methods or follow the included quick guide.
+No `skill_version` was sent, so the Quiet Winners skill looks uninstalled; install it for full research methods or follow the included quick guide.
 
 ## SKILL_OUTDATED
 
-Your Quiet Winners skill version is older than the latest recommended release; update it to get current research methods and checks.
+Your Quiet Winners skill is behind the latest release; update it to get current research methods and checks.
 
 ## LOCKED_ROWS_HIDDEN
 
-Locked leaderboard rows are redacted on the free tier; upgrade your Quiet Winners membership to view all rows, filters, and past issues.
+Locked leaderboard rows are hidden on the free tier; upgrade your Quiet Winners membership to see all rows, filters, and past issues.
 
 ## OFFICIAL_REPORT_AVAILABLE
 
-An official Quiet Winners teardown report is already available for this site; check its price with `get_teardown_report` before deciding whether to run a teardown.
+An official Quiet Winners teardown report already exists for this site; check its price with `get_teardown_report` before running a teardown.
 
 ## OFFICIAL_REPORT_PURCHASED
 
-You already own the official Quiet Winners teardown report for this site; read it first with `get_teardown_report` (this teardown quote is unchanged).
+You already own the official Quiet Winners teardown report for this site; read it first with `get_teardown_report` (this quote is unchanged).
 
 ## ACTIVE_PLAN_EXISTS
 
-You already have an active teardown plan for this site; resume it with `get_site_research` instead of confirming a new plan.
+You already have an active teardown plan for this site; pick it up with `get_site_research` instead of confirming a new plan.
 
 ## HANDS_ON_SKIPPED
 
-Because `host.browser` is false, `hands_on` questions were removed from this plan and marked as not tested.
+Because `host.browser` is false, `hands_on` questions were dropped from this plan and marked untested.
 
 ## BACKGROUND_QUESTIONS_ADDED
 
-Additional background context questions were included for this preset; you may record them, though they are not required to complete the plan.
+Extra background context questions were added for this preset; you may record them, though they are not needed to finish the plan.
 
 ## CACHED_RESULT
 
-This repeated call returned the saved result from an earlier call without charging credits again.
+Returned the saved result from an earlier identical call without charging credits again.
 
 ## PARTIAL_FAILURE
 
-Part of this request failed or was unavailable without charging credits, and the remaining results were returned normally.
+Part of this request failed or was unavailable at no charge; the rest returned normally.
 
 ## QUOTE_UNVERIFIED
 
-One or more quotes could not be fetched from the source page and were accepted as `host_quoted_unverified`; they will be labeled accordingly in the saved report.
+At least one quote could not be fetched from the source page and was saved as `host_quoted_unverified`; the report will label it that way.
 
 ## SOFT_LIMIT_EXCEEDED
 
-One or more chapter lengths exceed the soft guideline; you can still save, or tighten them before saving.
+At least one chapter runs past the length target; you can still save, or trim it first.
 
 ## NUMBER_MISMATCH
 
-A number in the draft prose may not match its cited evidence; double-check the flagged passage before saving.
+A number in the draft prose may not match its cited evidence; check the flagged line before saving.
 
 ## PARTIAL_ITEMS_STOPPED
 
-Only the unlinked monitoring items were stopped; the watched site slot remains active with its other linked items or account-level pin and did not enter swap cooldown.
+Only the unlinked monitoring items stopped; the watched site slot stays active through its remaining items or account-level pin and did not enter swap cooldown.
 
 ## DOMAIN_REDIRECTS
 
-This domain redirects to another domain (see `redirect_target`); empty traffic history here usually means traffic is recorded under the destination domain instead.
+This domain redirects elsewhere (see `redirect_target`); empty traffic history here usually means traffic sits under the destination domain.
 
 ## TASK_NOT_STARTED
 
-Nothing is working on this task right now and it has been waiting for a while, so polling in this turn is unlikely to help. Stop polling and tell the user. The task is kept: do not repeat the original call or confirm the plan again; call `get_task_result` once more when the user asks to continue.
+Nothing is working on this task yet, so polling again now will not help. Stop polling and tell the user. The task stays queued: do not repeat the original call or reconfirm; call `get_task_result` again when the user asks to continue.
