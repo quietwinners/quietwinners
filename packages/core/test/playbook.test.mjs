@@ -1911,7 +1911,7 @@ describe("@quietwinners/core/playbook engine", () => {
     for (const [field, words] of Object.entries(PLAYBOOK_TEXT_LIMITS)) {
       const heading = ["title", "summary"].includes(field) ? field : `content.${field}`;
       const description = toolText.split(`### ${heading}\n\n`)[1]?.split("\n")[0] ?? "";
-      assert.match(description, new RegExp(`\\babout ${words} words\\b`), `tool text: ${heading}`);
+      assert.match(description, new RegExp(`\\b(?:about|above) ${words} words\\b`), `tool text: ${heading}`);
       // A row names either the whole path or its list (`how_to.steps`) followed by the field.
       const path = field.replaceAll("[]", "");
       const [, parent = "", name] = /^(?:(.*)\.)?([^.]+)$/.exec(path) ?? [];
@@ -1940,13 +1940,20 @@ describe("@quietwinners/core/playbook engine", () => {
     );
     assert.deepEqual(trims(atLimit), [], "citation tags do not count and the limit itself is fine");
 
+    const naturalCjkTitle = validatePlaybookContent(validActiveContent(), {
+      ...opts,
+      title: `${cjk(26)} AI ${cjk(4)}`,
+      summary: cjk(PLAYBOOK_TEXT_LIMITS.summary * 2),
+    });
+    assert.deepEqual(trims(naturalCjkTitle), [], "30-character CJK title with ASCII term stays under guardrail");
+
     const long = validatePlaybookContent(
       validActiveContent({
         why_it_works: [words(50), `${words(40)} [R1]`],
         proof: Array.from({ length: 5 }, () => validActiveContent().proof[0]),
         how_to: { steps: [...steps, ...steps, ...steps, { ...steps[0], caution: cjk(100) }] },
       }),
-      { ...opts, title: words(13), summary: cjk(92) },
+      { ...opts, title: words(PLAYBOOK_TEXT_LIMITS.title + 1), summary: cjk(92) },
     );
     assert.equal(long.ok, true, JSON.stringify(long.issues));
     assert.deepEqual(trims(long), [

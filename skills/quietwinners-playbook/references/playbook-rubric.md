@@ -82,7 +82,7 @@ Most bloat comes from repeating the same action in five fields. Actions unfold i
 
 | Field | Owns | Leave out |
 |---|---|---|
-| `title` | Clear at a glance in the user's language: one tactic, or one truth on a `claim_check` | Outcome tails, coined jargon, tag names, unrelated moves crammed together |
+| `title` | Reusable title drafted freshly from the target-language body: one tactic (with scope, purpose, or pitfall boundary when helpful), or the targeted truth on a `claim_check` | Vague hype ("boost conversion"), uncredited claims, jargon, distorted shorthand, single-site settings, raw tag names, crammed moves |
 | `summary` | Overall approach and observed result in 1-2 sentences (`claim_check`: what to look at instead) | Step lists, uncredited effects |
 | `at_a_glance.best_for`, `skip_if` | Who it fits and who should skip it (pages show only `best_for` and `time_to_results` up top; `skip_if` and `conditions` still drive matching and filters) | Traps that break execution (put those in that step's `caution`) |
 | `conditions`, `cost_note` | Extra cash, cadence, people, time to results | Audience descriptions |
@@ -94,7 +94,14 @@ Most bloat comes from repeating the same action in five fields. Actions unfold i
 
 ### Titles, proof, and honest results
 
-- **Titles**: write a title a native reader scanning a list understands in one glance — one clear tactic, or the truth on a `claim_check`. Follow the target language's own natural title habits (short verb phrase, compact noun phrase, or plain spoken line) instead of copying English sentence patterns. Keep results in `summary`, avoid coined buzzwords and tag names, and split or name the shared goal when several unrelated moves will not fit cleanly.
+- **Titles**: write a title a native reader grasps in one glance — one reusable move, or the targeted truth on a `claim_check`:
+  - **Draft freshly per language**: write each language's title anew from that language's body; never translate another language's title or the source headline.
+  - **Mechanism over site settings**: state the reusable rule, anchor, or trigger; leave one company's numbers or UI controls (cadence, pause window, widget) to `steps` and `proof`.
+  - **Concrete purpose or boundary, no vague hype**: skip filler outcomes ("boost conversion") and uncredited lifts, but state a specific purpose, direct goal, or pitfall avoided when it completes the point ("to prevent mis-sends", "instead of complex branches", "avoiding sales pitches").
+  - **Restrained handbook tone**: calm, clear product-handbook prose — neither stiff translated jargon nor casual chat slang.
+  - **Natural rhythm and intact terms**: where modifiers stack before nouns (Chinese, Japanese, Korean), use 2-3 comma-separated clauses (`scope, core move, purpose or boundary`). Keep standard domain terms intact instead of misleading shorthand, and replace modifier chains with one everyday term ("personal email" over "real team member's replyable work inbox").
+  - **Keep the target on `claim_check`**: name the audience or scenario the myth targets so it corrects a concrete belief, not a platitude.
+  - **Stay focused**: split or name the shared principle when unrelated moves clash; omit raw tag names while keeping domain nouns needed to stand alone.
 - **Standalone proof**: every `proof` row must make sense without the source — who they are (a few words of context if not universal), what they did, and how numbers moved before and after. Merge before-and-after phases for one site into one contrasting row. Never copy the source's internal version numbers or code names (such as "3.0 to 6.0" or "v8"); describe what changed in plain words.
 - **Honest effects**: credit a tactic for a number only when the source does. If a number stayed flat before and after, or other changes ran together, report the before-and-after numbers without claiming this move caused them.
 - **No disclaimers**: a bad result is a fact and sits beside the good one. Never write about missing, unpublished, or unproven evidence, thresholds being "just a starting point", or "to do" follow-ups. Drop unsupported claims or state the smaller thing the source supports.
@@ -116,8 +123,8 @@ Most bloat comes from repeating the same action in five fields. Actions unfold i
 
 | Part | Avoid | Write instead |
 |---|---|---|
-| **Title** (`tactic`) | `Use transparent trial billing timelines and pre-charge reminders to lift paid conversion` *(crammed moves, abstract jargon, outcome tail)* | `Show a day-by-day trial billing timeline on the paywall` or `Annual-only free trials` *(use whichever title form reads naturally in the user's language)* |
-| **Title** (`claim_check`) | `Buyers do not hate checkout forms, they hate surprise costs` *(stiff "not X, Y" contrast)* | `Unexpected shipping fees drive far more checkout drops than form length` |
+| **Title** (`tactic`) | `Use transparent trial billing timelines and pre-charge reminders to lift paid conversion` *(crammed moves, jargon, vague hype)* or `Send one weekly intro email from a real human inbox` *(site cadence, distorted shorthand, modifier stack)* | `Keep onboarding emails on one activation track instead of complex branches` or `Before launching onboarding emails, audit logic with AI on real signup data to prevent mis-sends` *(reusable mechanism, handbook tone, concrete boundary; use comma clauses when natural)* |
+| **Title** (`claim_check`) | `Buyers do not hate checkout forms, they hate surprise costs` *(stiff contrast)* or `Good onboarding emails work well` *(drops target audience)* | `Unexpected shipping fees drive far more checkout drops than form length` or `Helpful, restrained onboarding emails still perform well with developers` |
 | **Summary** | `Remove the signup wall, put shipping on the product page, show a running total beside payment fields, and pre-select the default card to slash abandonment.` *(step dump + overclaimed cause)* | `Show total shipping and tax on the cart screen before asking for payment details. One apparel store saw checkout drop-off move from 68% to 59% after putting fee estimates upfront.` |
 | **Proof** | `Team reported v3–v5 ran with a 7-day trial and 11% conversion. Later v7 switched to annual-only.` *(internal versions, no context, split story)* | `Northwind, a habit-tracking app, initially offered free trials on both monthly and annual plans with 11% trial-to-paid conversion. After limiting trials to the annual plan, conversion reached 15% and revenue per 100 installs rose 38% [R1] [Unverified].` |
 | **Step** | **Title:** `Add a pre-billing notification trigger` / **Detail:** `Send users an automated notification trigger two days before their free trial ends so they know a charge is coming.` *(jargon; `detail` repeats `title`)* | **Title:** `Email trial users two days before their first charge` / **Detail:** *(omit — title says it all)* / **Caution:** `Link directly to one-click cancellation; burying the cancel link triggers chargebacks instead of saving renewals.` |
@@ -125,17 +132,17 @@ Most bloat comes from repeating the same action in five fields. Actions unfold i
 
 ### Length
 
-The page shows what you write, so shorter wins. The validator warns (`TRIM_TEXT`, `TRIM_LIST`) above these limits; fix it by cutting, not moving text elsewhere. Two Chinese, Japanese or Korean characters count as one word.
+Concise wording wins — without clipping standard terms or needed context. For titles, aim for under ~15 words (~30 CJK chars) as soft guidance, not a hard cutoff; the validator warns only above 20 words (~40 CJK chars) on `title` and 18 (~36) on step titles as a guardrail. On other fields, `TRIM_TEXT` and `TRIM_LIST` flag filler to cut rather than move elsewhere. Two CJK characters count as one word.
 
 | Field | Limit |
 |---|---|
-| `title` | 12 words |
+| `title` | ~15 words (~30 CJK chars) suggested; warns above 20 (~40 CJK) |
 | `summary` | 45 words, 1-2 sentences |
 | `best_for` / `skip_if` / `cost_note` | 15 / 18 / 8 words |
 | `why_it_works` | 80 words, one paragraph |
 | `proof` | 4 rows; `metric` 14 words, `takeaway` 55 |
 | `how_to.prerequisites` | 20 words |
-| `how_to.steps` | 3-6 steps; `title` 12 words, `detail` 55 (omit when title is enough), `caution` 40 |
+| `how_to.steps` | 3-6 steps; `title` ~12-15 (warns above 18), `detail` 55 (omit when title suffices), `caution` 40 |
 | `first_test` | `experiment` 40 words, `pass_signal` and `kill_criteria` 22 each |
 | `claim_verdict` | `statement` 22 words, `reasoning` 28, `exceptions` 40 |
 
@@ -277,10 +284,10 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
 
 Read the draft top to bottom as a colleague who never saw the source, and fix every "yes":
 
-1. **Title**: Would a native reader scanning a list still wonder what this entry is about — or does it cram unrelated moves, tack on an outcome, coin jargon, or sound forced from English syntax?
+1. **Title**: Drafted freshly from this language's body (not translated from another language's title)? States a reusable mechanism in restrained handbook tone, keeps domain terms intact with natural clause breaks, avoids vague hype or uncredited claims, and keeps the target audience on a `claim_check`?
 2. **Repetition**: Is any point told twice across `summary`, `why_it_works`, `proof`, `steps`, and `first_test`? Do actions appear outside `steps`, or does any step `detail` merely reword its `title`?
 3. **Proof**: Does any `proof` row rely on the source's internal version numbers or code names, leave out who the site is, or split one site's before-and-after story across separate rows?
 4. **Honest effects**: Does any sentence credit the tactic for a number that stayed flat or that the source never attributed to it?
 5. **Examples and traps**: Is an active `tactic` missing a concrete, copy-ready example (tailored to a fitting user project on private saves when available), or missing a step `caution` for a trap that breaks execution?
 6. **Natural voice**: Does any sentence sound translated word for word, talk about missing or unproven evidence, mention your own process, or only make sense with the source open?
-7. **Type, length, and consistency**: Is there anything to carry out in a `claim_check`, did the validator return `TRIM_TEXT` or `TRIM_LIST`, or does any statement contradict another field or a cited source? Check the entire entry, not only what you changed.
+7. **Type, length, and consistency**: Anything to carry out in a `claim_check`, any wordy body field (`TRIM_TEXT` / `TRIM_LIST` — cut filler, never distort a clear title), or any contradiction across fields or cited sources? Check the whole entry, not only what you changed.

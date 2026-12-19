@@ -591,11 +591,14 @@ function checkReadingLengths(
     const max = PLAYBOOK_TEXT_LIMITS[field];
     const length = text ? Math.round(readingLength(text)) : 0;
     if (length <= max) return;
+    const isTitle = field === "title" || field === "how_to.steps[].title";
     issues.push({
       severity: "warning",
       code: "TRIM_TEXT",
       path: field === "title" || field === "summary" ? field : `content.${field.replace("[]", `[${idx}]`)}`,
-      message: `About ${length} words long; trim to ${max} (${max * 2} Chinese characters) so the page stays scannable.`,
+      message: isTitle
+        ? `About ${length} words long (guardrail ${max}, or ${max * 2} CJK characters); tighten only if wordy, without abbreviating standard terms or dropping needed context.`
+        : `About ${length} words long; trim to ${max} (${max * 2} Chinese characters) so the page stays scannable.`,
     });
   };
   const atMost = (field: keyof typeof PLAYBOOK_LIST_LIMITS, count: number) => {

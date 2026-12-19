@@ -11,7 +11,7 @@ Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winn
 Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
 Write directly in the user's language as you would to a colleague who never saw the source or this chat:
-- Make `title` clear at a glance in the target language's own title habits, focused on one tactic (`claim_check`: what is true), with no outcome tail or jargon; put the approach and observed result in `summary`.
+- Draft `title` freshly from the target-language body (never translate another language's title) in restrained handbook tone: one reusable mechanism (or targeted truth on `claim_check`), concrete purpose or boundary welcome, no vague hype, uncredited claims, jargon, shorthand, or single-site settings; put the approach and observed result in `summary`.
 - State each fact once within the field's word limit (two CJK characters count as one word): actions unfold only in `content.how_to.steps` (omit `detail` when the title is enough), `why_it_works` explains only the cause, `first_test` names only what to try first and scale/stop numbers.
 - Make each `proof` row stand alone (who they are, what they did, before/after merged per site, no internal versions). Credit only effects the source credits; leave out disclaimers and missing-evidence notes.
 - Give every active `tactic` at least one concrete `snippet` or `compare` example (check `get_my_projects` and tailor to a fitting project when available), and put step traps in `caution`.
@@ -29,7 +29,7 @@ Create, evolve, fork, roll back, or soft-archive one of the user's own structure
 Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
 Write directly in the user's language as you would to a colleague who never saw the source or this chat:
-- Make `title` clear at a glance in the target language's own title habits, focused on one tactic (`claim_check`: what is true), with no outcome tail or jargon; put the approach and observed result in `summary`.
+- Draft `title` freshly from the target-language body (never translate another language's title) in restrained handbook tone: one reusable mechanism (or targeted truth on `claim_check`), concrete purpose or boundary welcome, no vague hype, uncredited claims, jargon, shorthand, or single-site settings; put the approach and observed result in `summary`.
 - State each fact once within the field's word limit (two CJK characters count as one word): actions unfold only in `content.how_to.steps` (omit `detail` when the title is enough), `why_it_works` explains only the cause, `first_test` names only what to try first and scale/stop numbers.
 - Make each `proof` row stand alone (who they are, what they did, before/after merged per site, no internal versions). Credit only effects the source credits; leave out disclaimers and missing-evidence notes.
 - Give every active `tactic` at least one concrete `snippet` or `compare` example (check `get_my_projects` and tailor to a fitting project when available), and put step traps in `caution`.
@@ -64,7 +64,7 @@ Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback
 
 ### title
 
-Display title (about 12 words, up to 160 characters): clear at a glance in the target language's own title habits — one focused tactic (or, on a `claim_check`, what is true), without outcome tails, coined jargon, or tag names. Required for `create`; optional override for `fork` or `evolve`.
+Display title (aim for under 15 words / 30 CJK chars; warns above 20 words, up to 160 characters): draft freshly from the target-language body — never translate another language's title. Name one reusable mechanism (or targeted truth on `claim_check`) in restrained handbook prose with natural clause breaks and intact domain terms; concrete purpose or pitfall boundaries are welcome, while vague hype, uncredited claims, jargon, single-site settings, and raw tag names stay out. Required for `create`; optional override for `fork` or `evolve`.
 
 ### custom_tags
 
@@ -240,7 +240,7 @@ Optional line naming the tools, accounts, or permissions needed before step 1 (a
 
 ### content.how_to.steps[].title
 
-Short imperative title (about 12 words).
+Short imperative title (aim for under 12 to 15 words; warns above 18 words).
 
 ### content.how_to.steps[].detail
 

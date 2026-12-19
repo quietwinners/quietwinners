@@ -9,7 +9,7 @@ Turn product and growth lessons into **standalone, reusable private playbooks**.
 
 Two types, with different fields: a **`tactic`** is something to carry out; a **`claim_check`** corrects a market-wide belief and has no steps, conditions or test.
 
-Read [references/playbook-rubric.md](references/playbook-rubric.md) before Deep Distill or evolving an active playbook. Its section 4 sets the writing rules: clear language-native titles, no repetition across fields, standalone proof, concrete examples, and length limits.
+Read [references/playbook-rubric.md](references/playbook-rubric.md) before Deep Distill or evolving an active playbook (section 4 sets title, anti-repetition, proof, example, and length rules).
 
 Hand off when another skill fits better: `quietwinners-board` for leaderboard/traffic/report lookups; `quietwinners-teardown` for full site investigations.
 
@@ -89,7 +89,7 @@ Never fabricate sites or spend credits without approval.
 
 Draft `title`, `summary`, and `content` (< 32 KB JSON) per [references/playbook-rubric.md](references/playbook-rubric.md) §3-§7:
 
-- **Writing**: `title` = clear at a glance in the user's own language habits, focused on one tactic (or truth on `claim_check`), no outcome tail or jargon; `summary` = overall approach and observed result in 1-2 sentences, no step list or overclaiming. Actions live only in `steps` (omit `detail` if the title suffices); `why_it_works` = cause only; `proof` = standalone before/after per site, no internal versions; `first_test` = what to try first and scale/stop numbers.
+- **Writing**: draft `title` freshly from the target-language body (never translate a title) — one reusable mechanism (or targeted truth on `claim_check`) in handbook tone (~15 words / 30 CJK chars suggested; rubric §4); `summary` = approach and result in 1-2 sentences, no step dump or overclaiming. Actions live only in `steps` (omit `detail` if title suffices); `why_it_works` = cause only; `proof` = standalone before/after per site, no internal versions; `first_test` = first trial and scale/stop numbers.
 - **Both types**: `entry_kind`, `knowledge_status`, `evidence_level`, 1-3 catalog `tags` (first = primary; never parent + child), `at_a_glance.best_for`, `proof`, optional `comparison_table`, `sources`, `related`.
 - **`tactic`**: all four `conditions`, `at_a_glance.skip_if` and `cost_note`, one-paragraph `why_it_works`, optional `flow`, `how_to` (optional `prerequisites`; 3-6 `steps`, >= 1 concrete `snippet` or `compare` example tailored via `get_my_projects` when fitting, step traps from `skip_if` in `caution`; optional `checks`), optional `first_test`.
 - **`claim_check`**: `claim_verdict` (`statement`, `verdict`, `reasoning`, `exceptions`). Nothing to carry out.
@@ -103,7 +103,7 @@ Draft `title`, `summary`, and `content` (< 32 KB JSON) per [references/playbook-
    - `PLAYBOOK_DUPLICATE_DETECTED`: read `existing_playbook_id`. When yours is a different tactic, such as another entry from the same source, save it again with `allow_duplicate` `true` and do not ask. When it is the same tactic, tell the user which entry covers it and ask whether to add yours to it. Never set `allow_duplicate` before a save was refused.
    - `PRIVATE_PLAYBOOK_VERSION_CONFLICT`: refetch via `get_my_playbooks` and retry with fresh `base_version`.
    - `PRIVATE_PLAYBOOK_LIMIT_REACHED`: offer archiving or consolidating hosted entries, or saving locally.
-   - Clear `quality_report.warnings` with one more `evolve`: cut the text on `TRIM_TEXT` / `TRIM_LIST`, fix or move the tag on `MALFORMED_CITATION` / `MISPLACED_CITATION`, fill in `MISSING_CONDITIONS`.
+   - Clear `quality_report.warnings` with one `evolve`: fix `MALFORMED_CITATION` / `MISPLACED_CITATION`, fill `MISSING_CONDITIONS`, cut filler on `TRIM_TEXT` / `TRIM_LIST` (never clip title terms just to shave words).
 2. **Answer with links**: one line per saved entry, its title linked to the `url` the save returned. Add a line only for something they chose that was not saved, and why. Do not repeat what the entries say, and leave out ids, versions, statuses and tags.
 3. **Next step**, in one sentence at most: offer to set up the first small test, or to record results once they have some (`evolve` with `append_my_runs` and an `L3` `first_party_internal` source).
 
@@ -113,7 +113,7 @@ Never hardcode fit ratings in `PlaybookContent`. Call `get_my_projects` (reconci
 
 ## Language, health, and rules
 
-- **Language**: write responses and playbook prose in the user's language; **never translate `sources[].excerpt`** (<= 400 chars); keep schema keys, tag slugs, condition enums, and `[R1]` / `[Inference]` / `[Unverified]` in ASCII.
+- **Language**: draft prose and titles freshly in the user's language (never translate titles); **never translate `sources[].excerpt`** (<= 400 chars); keep keys, tag slugs, condition enums, and `[R1]` / `[Inference]` / `[Unverified]` in ASCII.
 - **Health & maintenance**: `get_my_playbooks` (`mode` `audit`, read-only) surfaces validation `issues`, `contested_ids`, `stale_ids` (> 180d), `high_inference_ids` (> 50%), `superseded_ids`, copies behind (`upstream_behind_ids`) or cut off from (`upstream_withdrawn_ids`) their official playbook, overlaps with newer official playbooks (`align_candidate_ids`), and official judgments to recheck (`relation_recheck_ids`). Use `fields` for trimmed reads, `include_revisions` `true` (up to 5 revisions), and confirm before `rollback` / `archive` (soft-archive only; every archive and restore carries `change_reason`). Route strictly by ID prefix (`local_pb_<slug>` vs hosted UUID; pass `import_key` for idempotent local-to-hosted imports).
 - **Versions**: name versions to the user by `version_label` (v2.1), never by `base_version` or `version`. `correction` and `scope` raise the major number (v2.1 -> v3.0), `addition` the minor (v2.1 -> v2.2), `wording` neither. New entries and forks start at v1.0; checks, archives and restores keep the label; a rollback adds a minor step when it returns within the same major version, a major step otherwise.
 - **Approval for every write and paid call**: get a yes before `save_my_playbook` (once, as in Step 4), `save_my_project`, paid `query_site_data`, `buy_teardown_report`, or `confirm_teardown_plan`. Never write in scheduled/unattended runs (`INSUFFICIENT_SCOPE`).
