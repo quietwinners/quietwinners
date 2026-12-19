@@ -420,6 +420,12 @@ describe("@quietwinners/core/playbook engine", () => {
     const forked = buildForkedPlaybookContent("pb_free_tools", base, "2026-12-13T01:00:00Z");
     assert.ok(forked.related.some((r) => r.id === "pb_free_tools"));
     assert.equal(forked.history[forked.history.length - 1]?.action, "NEW");
+    assert.equal(forked.history.at(-1).summary, "Forked from official playbook pb_free_tools.");
+
+    // The reason behind the fork is what the history line says when there is one; blank counts as none.
+    const reasoned = buildForkedPlaybookContent("pb_free_tools", base, "2026-12-13", 2, "  Added my own ad set split  ");
+    assert.deepEqual(reasoned.history.at(-1), { at: "2026-12-13", action: "NEW", summary: "Added my own ad set split" });
+    assert.equal(buildForkedPlaybookContent("pb_free_tools", base, "2026-12-13", 2, "  ").history.at(-1).summary, "Forked from official playbook pb_free_tools.");
   });
 
   test("round-trips structured YAML and Markdown frontmatter losslessly and renders readable Markdown", () => {

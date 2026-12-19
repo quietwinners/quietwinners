@@ -2106,10 +2106,20 @@ function localUpstreamStatus(upstream: StoredPrivatePlaybookSummary["upstream"])
     : null;
 }
 
-function formatPrivatePlaybookSummary(item: StoredPrivatePlaybookSummary): Record<string, unknown> {
+/** The page that shows a private playbook, when this runtime has one. */
+function playbookLink(ports: CorePorts, privatePlaybookId: string): { url?: string } {
+  const url = ports.privatePlaybooks?.playbookUrl?.(privatePlaybookId);
+  return url ? { url } : {};
+}
+
+function formatPrivatePlaybookSummary(
+  ports: CorePorts,
+  item: StoredPrivatePlaybookSummary,
+): Record<string, unknown> {
   return {
     private_playbook_id: item.privatePlaybookId,
     storage: item.storage,
+    ...playbookLink(ports, item.privatePlaybookId),
     title: item.title,
     tags: [...item.tags],
     custom_tags: [...item.customTags],
@@ -2137,6 +2147,7 @@ function formatPrivatePlaybookSummary(item: StoredPrivatePlaybookSummary): Recor
 }
 
 function formatPrivatePlaybookDetail(
+  ports: CorePorts,
   item: StoredPrivatePlaybookDetail,
   includeRevisions: boolean,
   fields?: readonly string[],
@@ -2147,7 +2158,7 @@ function formatPrivatePlaybookDetail(
       ? renderPlaybookMarkdown(item.title, item.summary, projectedContent)
       : item.bodyMarkdown;
   return {
-    ...formatPrivatePlaybookSummary(item),
+    ...formatPrivatePlaybookSummary(ports, item),
     content: projectedContent,
     body_markdown: bodyMarkdown,
     ...(includeRevisions
@@ -2409,7 +2420,10 @@ async function handleSearchPlaybooks(
         })
       : [];
     privateHits = localPrivateRaw
-      .map(toPrivatePlaybookSearchHit)
+      .map((item) => ({
+        ...toPrivatePlaybookSearchHit(item),
+        ...playbookLink(ports, item.privatePlaybookId),
+      }))
       .sort(comparePrivateItemsDesc)
       .slice(0, Math.max(1, limit));
   }
@@ -2770,8 +2784,8 @@ async function handleGetMyPlaybooks(
         : undefined;
       return okOutcome({
         storage: found.storage,
-        playbooks: [formatPrivatePlaybookSummary(found)],
-        playbook: formatPrivatePlaybookDetail(found, includeRevisions, fields),
+        playbooks: [formatPrivatePlaybookSummary(ports, found)],
+        playbook: formatPrivatePlaybookDetail(ports, found, includeRevisions, fields),
         ...(relatedPlaybooks !== undefined ? { related_playbooks: relatedPlaybooks } : {}),
         audit: null,
         next_cursor: null,
@@ -2788,8 +2802,8 @@ async function handleGetMyPlaybooks(
         : undefined;
       return okOutcome({
         storage: found.storage,
-        playbooks: [formatPrivatePlaybookSummary(found)],
-        playbook: formatPrivatePlaybookDetail(found, includeRevisions, fields),
+        playbooks: [formatPrivatePlaybookSummary(ports, found)],
+        playbook: formatPrivatePlaybookDetail(ports, found, includeRevisions, fields),
         ...(relatedPlaybooks !== undefined ? { related_playbooks: relatedPlaybooks } : {}),
         audit: null,
         next_cursor: null,
@@ -2848,7 +2862,7 @@ async function handleGetMyPlaybooks(
           includeSuperseded,
         })
       )
-        .map(formatPrivatePlaybookSummary)
+        .map((item) => formatPrivatePlaybookSummary(ports, item))
         .sort((a, b) =>
           comparePrivateItemsDesc(
             {
@@ -3232,7 +3246,13 @@ async function handleSaveMyPlaybook(
 
     let finalContent: PlaybookContent;
     if (args.content && typeof args.content === "object") {
-      finalContent = buildForkedPlaybookContent(resolvedSourceId, args.content as PlaybookContent, nowIso);
+      finalContent = buildForkedPlaybookContent(
+        resolvedSourceId,
+        args.content as PlaybookContent,
+        nowIso,
+        undefined,
+        typeof args.change_reason === "string" ? args.change_reason : undefined,
+      );
     } else {
       const forkedBase = buildForkedPlaybookContent(resolvedSourceId, sourceContent, nowIso);
       if (args.patch && typeof args.patch === "object" && !Array.isArray(args.patch)) {

@@ -512,6 +512,16 @@
       "required": ["at", "reason"],
       "additionalProperties": false
     },
+    "playbook_official_withdrawal": {
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["merged", "superseded", "invalid", "other"] },
+        "into_playbook_id": { "type": ["string", "null"] },
+        "note": { "type": "string" }
+      },
+      "required": ["kind", "into_playbook_id", "note"],
+      "additionalProperties": false
+    },
     "playbook_upstream_status": {
       "type": "object",
       "properties": {
@@ -521,16 +531,7 @@
         "current_version": { "type": ["integer", "null"], "minimum": 1 },
         "current_version_label": { "anyOf": [{ "$ref": "#/$defs/playbook_version_label" }, { "type": "null" }] },
         "behind": { "type": ["boolean", "null"] },
-        "withdrawn": {
-          "type": ["object", "null"],
-          "properties": {
-            "kind": { "type": "string", "enum": ["merged", "superseded", "invalid", "other"] },
-            "into_playbook_id": { "type": ["string", "null"] },
-            "note": { "type": "string" }
-          },
-          "required": ["kind", "into_playbook_id", "note"],
-          "additionalProperties": false
-        }
+        "withdrawn": { "anyOf": [{ "$ref": "#/$defs/playbook_official_withdrawal" }, { "type": "null" }] }
       },
       "required": ["playbook_id", "version", "version_label", "current_version", "current_version_label", "behind", "withdrawn"],
       "additionalProperties": false
@@ -1011,6 +1012,7 @@
       "properties": {
         "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
         "storage": { "type": "string", "enum": ["hosted", "local"] },
+        "url": { "$ref": "#/$defs/url" },
         "title": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string" } },
         "custom_tags": { "type": "array", "items": { "type": "string" } },
@@ -1032,6 +1034,7 @@
         "upstream": { "anyOf": [{ "$ref": "#/$defs/playbook_upstream_status" }, { "type": "null" }] },
         "official_relations": { "type": "array", "items": { "$ref": "#/$defs/playbook_official_relation_summary" } },
         "merged_into": { "type": ["string", "null"] },
+        "merged_into_withdrawn": { "anyOf": [{ "$ref": "#/$defs/playbook_official_withdrawal" }, { "type": "null" }] },
         "archive_note": { "type": ["string", "null"] },
         "updated_at": { "$ref": "#/$defs/datetime" }
       },
@@ -1059,6 +1062,7 @@
       "properties": {
         "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
         "storage": { "type": "string", "enum": ["hosted", "local"] },
+        "url": { "$ref": "#/$defs/url" },
         "title": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string" } },
         "custom_tags": { "type": "array", "items": { "type": "string" } },
@@ -1082,6 +1086,7 @@
         "upstream": { "anyOf": [{ "$ref": "#/$defs/playbook_upstream_status" }, { "type": "null" }] },
         "official_relations": { "type": "array", "items": { "$ref": "#/$defs/playbook_official_relation_summary" } },
         "merged_into": { "type": ["string", "null"] },
+        "merged_into_withdrawn": { "anyOf": [{ "$ref": "#/$defs/playbook_official_withdrawal" }, { "type": "null" }] },
         "archive_note": { "type": ["string", "null"] },
         "updated_at": { "$ref": "#/$defs/datetime" },
         "revisions": {
@@ -1115,6 +1120,7 @@
       "properties": {
         "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
         "storage": { "type": "string", "enum": ["hosted", "local"] },
+        "url": { "$ref": "#/$defs/url" },
         "title": { "type": "string" },
         "tags": { "type": "array", "items": { "type": "string" } },
         "custom_tags": { "type": "array", "items": { "type": "string" } },

@@ -7710,7 +7710,7 @@
       "definition": {
         "name": "search_playbooks",
         "title": "Search founder playbooks",
-        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or `project_id` / `context_override` for project-matched picks). Call `mode` `summary` with `tag` for a one-page topic overview.\n\nIn `list` mode, returns `catalog_size`, `total`, `page`, `limit`, `has_more`, and compact summaries (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `requires_membership`) so you can pick 1 to 5 before calling `get_playbook`. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.",
+        "description": "Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary`). Read-only and spends no credits.\n\nPass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or `project_id` / `context_override` for project-matched picks). Call `mode` `summary` with `tag` for a one-page topic overview.\n\nIn `list` mode, returns `catalog_size`, `total`, `page`, `limit`, `has_more`, and compact summaries (`playbook_id`, `url`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `requires_membership`) so you can pick 1 to 5 before calling `get_playbook`. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones. When you name a playbook to the user, link its title to its `url`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8184,6 +8184,11 @@
                     "minLength": 1,
                     "maxLength": 80
                   },
+                  "url": {
+                    "type": "string",
+                    "pattern": "^https?://\\S+$",
+                    "maxLength": 2048
+                  },
                   "title": {
                     "type": "string"
                   },
@@ -8444,6 +8449,11 @@
                       "hosted",
                       "local"
                     ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "pattern": "^https?://\\S+$",
+                    "maxLength": 2048
                   },
                   "title": {
                     "type": "string"
@@ -10083,7 +10093,7 @@
       "definition": {
         "name": "get_my_playbooks",
         "title": "Read, list, or audit private playbooks",
-        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, `first_test_kill_criteria`) without full bodies. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and `body_markdown`, with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries, entries unverified for > 180 days, and entries with > 50% inference-only lines).\n\nName versions to people by `version_label` (such as 2.1); saves take integer `base_version`. Copies built on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into`. `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.",
+        "description": "List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, `first_test_kill_criteria`) without full bodies. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and `body_markdown`, with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries, entries unverified for > 180 days, and entries with > 50% inference-only lines).\n\nWhen you name a playbook to the user, link its title to its `url`. Name versions to people by `version_label` (such as 2.1); saves take integer `base_version`. Copies built on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`, with the reason, once that official playbook is withdrawn). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -10243,6 +10253,11 @@
                       "hosted",
                       "local"
                     ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "pattern": "^https?://\\S+$",
+                    "maxLength": 2048
                   },
                   "title": {
                     "type": "string"
@@ -10464,36 +10479,40 @@
                             ]
                           },
                           "withdrawn": {
-                            "type": [
-                              "object",
-                              "null"
-                            ],
-                            "properties": {
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "merged",
-                                  "superseded",
-                                  "invalid",
-                                  "other"
-                                ]
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "merged",
+                                      "superseded",
+                                      "invalid",
+                                      "other"
+                                    ]
+                                  },
+                                  "into_playbook_id": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "into_playbook_id",
+                                  "note"
+                                ],
+                                "additionalProperties": false
                               },
-                              "into_playbook_id": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "note": {
-                                "type": "string"
+                              {
+                                "type": "null"
                               }
-                            },
-                            "required": [
-                              "kind",
-                              "into_playbook_id",
-                              "note"
-                            ],
-                            "additionalProperties": false
+                            ]
                           }
                         },
                         "required": [
@@ -10549,6 +10568,42 @@
                       "null"
                     ]
                   },
+                  "merged_into_withdrawn": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "merged",
+                              "superseded",
+                              "invalid",
+                              "other"
+                            ]
+                          },
+                          "into_playbook_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "into_playbook_id",
+                          "note"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "archive_note": {
                     "type": [
                       "string",
@@ -10596,6 +10651,11 @@
                         "hosted",
                         "local"
                       ]
+                    },
+                    "url": {
+                      "type": "string",
+                      "pattern": "^https?://\\S+$",
+                      "maxLength": 2048
                     },
                     "title": {
                       "type": "string"
@@ -10988,36 +11048,40 @@
                               ]
                             },
                             "withdrawn": {
-                              "type": [
-                                "object",
-                                "null"
-                              ],
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "merged",
-                                    "superseded",
-                                    "invalid",
-                                    "other"
-                                  ]
+                              "anyOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "merged",
+                                        "superseded",
+                                        "invalid",
+                                        "other"
+                                      ]
+                                    },
+                                    "into_playbook_id": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "note": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "into_playbook_id",
+                                    "note"
+                                  ],
+                                  "additionalProperties": false
                                 },
-                                "into_playbook_id": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ]
-                                },
-                                "note": {
-                                  "type": "string"
+                                {
+                                  "type": "null"
                                 }
-                              },
-                              "required": [
-                                "kind",
-                                "into_playbook_id",
-                                "note"
-                              ],
-                              "additionalProperties": false
+                              ]
                             }
                           },
                           "required": [
@@ -11071,6 +11135,42 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "merged_into_withdrawn": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "merged",
+                                "superseded",
+                                "invalid",
+                                "other"
+                              ]
+                            },
+                            "into_playbook_id": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "note": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "into_playbook_id",
+                            "note"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "archive_note": {
@@ -11794,7 +11894,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, `first_test_kill_criteria`) without full bodies. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and `body_markdown`, with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries, entries unverified for > 180 days, and entries with > 50% inference-only lines). Official playbooks and forks live in the Quiet Winners cloud version. Name versions to people by `version_label` (such as 2.1); saves take integer `base_version`.",
+        "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, `first_test_kill_criteria`) without full bodies. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content` and `body_markdown`, with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries, entries unverified for > 180 days, and entries with > 50% inference-only lines). Official playbooks and forks live in the Quiet Winners cloud version. When you name a playbook to the user, link its title to its `url`. Name versions to people by `version_label` (such as 2.1); saves take integer `base_version`.",
         "local_parameters": {
           "tags": "Optional list of tag slugs to filter the user's playbooks in `list` mode.",
           "private_playbook_id": "Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `body_markdown`, and optional `revisions`.",
@@ -12740,7 +12840,7 @@
               ]
             },
             "change_reason": {
-              "description": "Concise explanation (3 to 500 characters) of why the playbook is changing; appended to `content.history`. Required when `action` is `evolve` or `archive`: archiving and restoring record their reason too, and a merge names the official playbook that now covers the entry. The user reads it on the page, so write it in their language and name playbooks by title, never by id.",
+              "description": "Concise explanation (3 to 500 characters) of why the playbook is changing; appended to `content.history`. Required when `action` is `evolve` or `archive`, and when `fork` rebuilds a saved entry: archiving and restoring record their reason too, and a merge names the official playbook that now covers the entry. The user reads it on the page, so write it in their language and name playbooks by title, never by id.",
               "type": "string",
               "minLength": 3,
               "maxLength": 500
@@ -14336,36 +14436,40 @@
                           ]
                         },
                         "withdrawn": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "merged",
-                                "superseded",
-                                "invalid",
-                                "other"
-                              ]
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "merged",
+                                    "superseded",
+                                    "invalid",
+                                    "other"
+                                  ]
+                                },
+                                "into_playbook_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "note": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "into_playbook_id",
+                                "note"
+                              ],
+                              "additionalProperties": false
                             },
-                            "into_playbook_id": {
-                              "type": [
-                                "string",
-                                "null"
-                              ]
-                            },
-                            "note": {
-                              "type": "string"
+                            {
+                              "type": "null"
                             }
-                          },
-                          "required": [
-                            "kind",
-                            "into_playbook_id",
-                            "note"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       },
                       "required": [

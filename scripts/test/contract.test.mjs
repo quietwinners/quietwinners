@@ -828,6 +828,11 @@ test('contract 2.15.0 labels playbook versions major.minor and asks for the chan
   const summary = mine.playbooks.items;
   const detail = mine.playbook.anyOf[0];
   for (const shape of [summary, detail]) assert.ok(isLabel(shape.properties.version_label) && shape.required.includes('version_label'));
+  // Every playbook an answer can name comes with the page that shows it.
+  const found = tools.search_playbooks.outputSchema.properties;
+  for (const shape of [summary, detail, found.private_playbooks.items, found.playbooks.items]) assert.ok(shape.properties.url, 'url');
+  // An entry archived into an official playbook says why that playbook was withdrawn, in the same shape as a copy's base.
+  for (const shape of [summary, detail]) assert.deepEqual(shape.properties.merged_into_withdrawn, upstream.properties.withdrawn);
   const revision = detail.properties.revisions.items;
   assert.ok(isLabel(revision.properties.version_label));
   assert.deepEqual(revision.properties.change_type.anyOf.map((b) => b.enum ?? b.type), [['wording', 'addition', 'correction', 'scope'], 'null']);

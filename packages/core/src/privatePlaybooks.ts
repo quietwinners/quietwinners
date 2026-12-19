@@ -85,6 +85,8 @@ export interface StoredPrivatePlaybookDetail extends StoredPrivatePlaybookSummar
 }
 
 export interface PrivatePlaybookSearchHit {
+  /** Page that shows this playbook, when the runtime has one. */
+  url?: string;
   private_playbook_id: string;
   storage: PrivatePlaybookStorage;
   title: string;

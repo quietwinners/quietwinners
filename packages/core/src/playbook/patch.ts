@@ -721,12 +721,16 @@ export function applyPlaybookEvolutionPatch(
   return { ok: true, content: next };
 }
 
-/** Creates an independent private playbook fork linked back to an official public playbook. */
+/**
+ * Creates an independent private playbook fork linked back to an official public playbook.
+ * The history line carries `changeReason` when there is one, so the reason the user agreed to is never lost.
+ */
 export function buildForkedPlaybookContent(
   sourcePublicId: string,
   sourceContent: PlaybookContent,
   todayIso: string,
   sourceVersion?: number,
+  changeReason?: string,
 ): PlaybookContent {
   const cloned = cloneContent(sourceContent);
   // A private copy remembers which official version it started from, so later official updates can be merged.
@@ -750,7 +754,7 @@ export function buildForkedPlaybookContent(
     {
       at: dayIso,
       action: "NEW",
-      summary: `Forked from official playbook ${sourcePublicId}.`,
+      summary: changeReason?.trim() || `Forked from official playbook ${sourcePublicId}.`,
     },
   ];
   return cloned;

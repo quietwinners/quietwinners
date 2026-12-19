@@ -12,7 +12,7 @@ In `list` mode (default without `private_playbook_id`), returns compact metadata
 
 Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and `body_markdown`, with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries, entries unverified for > 180 days, and entries with > 50% inference-only lines).
 
-Name versions to people by `version_label` (such as 2.1); saves take integer `base_version`. Copies built on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into`. `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
+When you name a playbook to the user, link its title to its `url`. Name versions to people by `version_label` (such as 2.1); saves take integer `base_version`. Copies built on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`, with the reason, once that official playbook is withdrawn). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
 
 ## Local description
 
@@ -20,7 +20,7 @@ List, read, or audit the user's own Quiet Winners playbooks on this self-hosted 
 
 In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, `first_test_kill_criteria`) without full bodies. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and `body_markdown`, with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries, entries unverified for > 180 days, and entries with > 50% inference-only lines). Official playbooks and forks live in the Quiet Winners cloud version. Name versions to people by `version_label` (such as 2.1); saves take integer `base_version`.
+Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and `body_markdown`, with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries, entries unverified for > 180 days, and entries with > 50% inference-only lines). Official playbooks and forks live in the Quiet Winners cloud version. When you name a playbook to the user, link its title to its `url`. Name versions to people by `version_label` (such as 2.1); saves take integer `base_version`.
 
 ## Parameters
 

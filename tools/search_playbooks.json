@@ -73,6 +73,7 @@
           "type": "object",
           "properties": {
             "playbook_id": { "$ref": "#/$defs/playbook_id" },
+            "url": { "$ref": "#/$defs/url" },
             "title": { "type": "string" },
             "summary": { "type": "string" },
             "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
