@@ -59,7 +59,7 @@ Offer this once when the audit carries the `ALIGN_WITH_OFFICIAL` hint, or when t
    - **Contradicts**: see section 5.
    - **Different lever**, or no official counterpart: keep it, and mark it checked with `evolve`, `evolution_action` `CHECK`, `patch.mark_official_checked` `true`, and a `change_reason` naming what was compared.
    - **Unsure**: leave it as it is and tell the user.
-4. Show one table (entry, official match, row, what is kept) and get one approval for it. Then work through the approved rows and report once.
+4. Show one plain list (which entry, which official playbook covers it, what you would do, what is kept) and get one approval for it. Then work through the approved ones and report once.
 
 ## 3. An official base was withdrawn
 

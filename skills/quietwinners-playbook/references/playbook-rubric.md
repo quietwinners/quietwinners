@@ -44,7 +44,7 @@ Extract every independent lever the source supports, however many there are; nev
 2. Split A from B only if a team can adopt, test or drop A alone. Keep coupled sub-steps in one playbook, and merge candidates that would give the reader the same advice, such as one belief told from two sides.
 3. Do not build an `active` entry from a one-line mention: fold it in, save a `draft`, or skip.
 4. Check existing playbooks first and route matches to `evolve`.
-5. For more than one candidate, unless the user already said what to capture, show a ranked shortlist (title, type, proposed tags, `NEW` or `evolve <id>`, Deep Distill / Quick Capture / Skip) and wait for picks.
+5. Ask the user once which candidates to save, in plain words (SKILL.md step 4).
 
 ## 3. Tags and conditions
 
