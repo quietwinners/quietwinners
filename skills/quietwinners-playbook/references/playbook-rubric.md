@@ -112,7 +112,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 ### Links and citations
 
 - `[their spam policy](R2)` links words to one source (an official rule or live example). The parentheses take a `ref`, never a URL.
-- `[R1]` records where a figure came from (`[R1, R2]` for two). Use it on numbers and key facts, not every sentence; pages show it only above 10 sources. A sentence that carries it says only what that source says: your own reasoning about what went wrong, or what would happen past a limit, goes in a separate sentence marked `[Inference]`.
+- `[R1]` records where a figure came from (`[R1, R2]` for two). Use it on numbers and key facts, not every sentence; pages show it only above 10 sources. Put it right after the fact it backs, never at the end of a passage that mixes the fact with your own advice. Your own reasoning about what went wrong, what to do in numbers the source never gave, or what would happen past a limit goes in a separate sentence, untagged or marked `[Inference]`.
 - `[Inference]` marks your own deduction, `[Unverified]` a figure only its author vouches for. Pages hide both, so note who reported an unverified figure naturally in the target language (such as "in its public write-up, Example reported...") and vary phrasing across entries instead of repeating one stamp.
 - Keep all tags in ASCII in every language, and out of `title`, `summary`, `proof[].subject` and step `examples`. Wrap code and HTML in backticks.
 
@@ -254,4 +254,7 @@ Set the source aside and read the draft in the target language as a peer seeing 
 
 Then open the source again for the last check:
 
-5. **True to the source**: Can you point to the passage behind every sentence that carries `[R#]` or says what a named site did, step `caution`s included? Delete the ones you cannot, or drop the citation and the name and mark them `[Inference]`. When one sentence covers two groups, versions or periods, check that it holds for each of them.
+5. **True to the source**: Pair every sentence that carries `[R#]` or says what a named site did with the words on the page that back it, copied from the page rather than recalled, step `caution`s and `exceptions` included. With no such words, delete the sentence, or drop the citation and the name and mark it `[Inference]`. Then check each pair:
+   - a percentage keeps what it is a share of: `18% of shoppers surveyed have abandoned an order over X` is not `18% of abandoned orders come from X`, and figures from two different counts are never nested in each other;
+   - a sentence about two groups, sites, versions or periods holds for each of them;
+   - it is no stronger than the page: `a few` stays a few, `likely` stays likely, and one site's story stays that site's story.
