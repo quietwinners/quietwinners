@@ -43,6 +43,7 @@ import {
   isWatchUpdateVisible,
   judgmentInputs,
   judgmentsReadyToRun,
+  lengthLimits,
   KNOWN_WATCH_DIFF_TYPES,
   LEVEL_NAME,
   MCP_CONTRACT,
@@ -119,7 +120,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.16.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.16.1");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -384,6 +385,46 @@ describe("validation, rules, judgments, and drafts", () => {
     assert.equal(isFigureOnly(adversarial), false);
     const elapsed = Date.now() - t0;
     assert.ok(elapsed < 100, `Expected linear-time isFigureOnly (<100ms), took ${elapsed}ms`);
+  });
+
+  test("converts the length limits to the report language", () => {
+    const limitsOf = (language) => {
+      const { unit, onePager, subtitle, heading, chapters } = lengthLimits(language);
+      return [unit, onePager, subtitle, heading, chapters.overview, chapters.build];
+    };
+    assert.deepEqual(limitsOf("en"), ["words", 200, 90, 60, 900, 2400]);
+    assert.deepEqual(limitsOf("zh-Hans"), ["chars", 400, 14, 14, 1400, 3700]);
+    assert.deepEqual(limitsOf("ja"), ["chars", 530, 45, 30, 2380, 6340]);
+    assert.deepEqual(limitsOf("ko-KR"), ["words", 150, 52, 35, 660, 1750]);
+    assert.deepEqual(limitsOf("es-MX"), ["words", 230, 90, 60, 1040, 2780]);
+    assert.deepEqual(limitsOf("pt-BR"), ["words", 210, 90, 60, 950, 2520]);
+    for (const other of ["fr", "de", "zho"]) assert.deepEqual(limitsOf(other), limitsOf("en"), other);
+
+    // Japanese has no spaces between words: counted in words, a draft of any length fit the limits.
+    const kana = (n) => "\u3042".repeat(n);
+    const japanese = (onePager, heading) =>
+      checkLengths(
+        {
+          one_pager: { headline: kana(onePager), why_it_grew: "", channels: "", revenue: "", time_to_build: "", main_risk: "" },
+          chapters: [{ key: "overview", title: "T", subtitle: kana(45), sections: [{ heading: kana(heading), body: kana(2381) }] }],
+        },
+        "ja",
+      );
+    const fits = japanese(530, 30);
+    assert.deepEqual(fits.hard, []);
+    assert.deepEqual(fits.soft.map((p) => p.path), ["chapters[0]"]);
+    const over = japanese(531, 31);
+    assert.deepEqual(over.hard.map((p) => p.path), ["one_pager", "chapters[0].sections[0].heading"]);
+    assert.match(over.hard[0].problem, /531 characters; the limit is 530/);
+
+    // Korean bodies count words, its headings characters.
+    const korean = checkLengths(
+      { chapters: [{ key: "overview", title: "T", sections: [{ heading: "\uac00".repeat(36), body: "\uac00\ub098 ".repeat(660) }] }] },
+      "ko",
+    );
+    assert.deepEqual(korean.lengths.map((l) => [l.count, l.unit]), [[660, "words"], [36, "chars"]]);
+    assert.deepEqual(korean.hard.map((p) => p.path), ["chapters[0].sections[0].heading"]);
+    assert.deepEqual(korean.soft, []);
   });
 });
 

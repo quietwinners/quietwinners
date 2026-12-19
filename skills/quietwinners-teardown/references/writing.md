@@ -6,9 +6,9 @@ A teardown report goes to a founder, builder, or operator deciding whether a sit
 
 ### One-page conclusion (`one_pager`)
 
-Required when saving (`dry_run: false`). Because `one_pager` renders on the web, in MCP responses, and in email, `headline` plus all five fields combined must stay within **200 words (non-Chinese)** or **400 characters (Chinese, `language` starting with `zh`)** (`DRAFT_HARD_LIMIT_EXCEEDED`). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) are stripped before counting.
+Required when saving (`dry_run: false`). Because `one_pager` renders on the web, in MCP responses, and in email, `headline` plus all five fields combined must stay within the hard limit in Lengths (**200 words** in English; `DRAFT_HARD_LIMIT_EXCEEDED`). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) are stripped before counting.
 
-Write `headline` as one sentence under 20 words (30 characters in Chinese) and each field as one sentence of about 30 words (65 characters in Chinese) from these site research questions, then precheck `one_pager` alone (`dry_run` `true`, `one_pager` only) before drafting chapters:
+Write `headline` as one sentence under 20 words and each field as one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 characters in Japanese, 15 and 22 words in Korean) from these site research questions, then precheck `one_pager` alone (`dry_run` `true`, `one_pager` only) before drafting chapters:
 
 | Field | What it covers | Source questions |
 |---|---|---|
@@ -104,7 +104,7 @@ Each rule gives the rule, its reason, and an illustrative Bad/Good pair using re
 
 ### 8. Write chapter subtitles and section headings as short clauses
 
-- Rule: Write every chapter `subtitle` and section `heading` as a short subject-verb or verb-object clause stating the takeaway. Avoid stacked nouns, "A and B" topic labels, and metaphors. Stay within the hard limits in Lengths (**90 chars** subtitle / **60 chars** heading non-Chinese; **14 chars** both in Chinese).
+- Rule: Write every chapter `subtitle` and section `heading` as a short subject-verb or verb-object clause stating the takeaway. Avoid stacked nouns, "A and B" topic labels, and metaphors. Stay within the hard limits in Lengths.
 - Why: Compressed noun labels hide the takeaway and force first-time readers to decode jargon.
 - Bad (illustrative): "Traffic channels and monetization synergy" / "Pricing overview"
 - Good (illustrative): "Template pages drive 70% of visits" / "Annual plans fund paid search"
@@ -142,23 +142,26 @@ Each rule gives the rule, its reason, and an illustrative Bad/Good pair using re
 ### Hard limits and soft limits
 
 1. Schema ceilings (`INVALID_ARGUMENTS`): `title` and `heading` <= 80 chars, `subtitle` <= 120 chars, section `takeaway` <= 400 chars (checked before draft rules).
-2. Draft hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`): `one_pager` combined (200 words non-Chinese / 400 chars Chinese, excluding `[e...]` IDs), chapter subtitles (90 / 14 chars), and section headings (60 / 14 chars). Overages block save; `lengths[].hard_limit` from `dry_run: true` is authoritative.
+2. Draft hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`): `one_pager` combined (excluding `[e...]` IDs), chapter subtitles, and section headings. Overages block save.
 3. Chapter soft limits (`SOFT_LIMIT_EXCEEDED`): overages warn in `dry_run` without blocking save; exceeding 5x a chapter's soft limit fails validation to block accidental note dumps.
 
 Soft limits on chapters avoid costly full rewrites; hard limits protect fixed layout slots.
 
-### Reference chapter targets
+### Limits by language
 
-Treat `lengths` from `save_teardown_report` (`dry_run: true`) as authoritative (`path`: `one_pager`, `chapters[i]`, `chapters[i].subtitle`, `chapters[i].sections[j].heading`; `count`, `unit`, `soft_limit`, `hard_limit`). Drafting guide:
+Use the column for the draft's `language`. The first three rows are hard limits, the rest chapter targets; `lengths` from `dry_run: true` is authoritative.
 
-| Chapter (`key`) | English guide | Chinese guide |
-|---|---:|---:|
-| `overview` | ~900 words | ~1,400 chars |
-| `demand` | ~975 words | ~1,500 chars |
-| `growth` | ~1,040 words | ~1,600 chars |
-| `entry` | ~975 words | ~1,500 chars |
-| `playbook` | ~1,690 words | ~2,600 chars |
-| `build` (incl. starter prompt) | ~2,400 words | ~3,700 chars |
+| | English, others (words) | Spanish (words) | Portuguese (words) | Korean (words) | Japanese (chars) | Chinese (chars) |
+|---|---:|---:|---:|---:|---:|---:|
+| `one_pager` | 200 | 230 | 210 | 150 | 530 | 400 |
+| `subtitle` (chars) | 90 | 90 | 90 | 52 | 45 | 14 |
+| `heading` (chars) | 60 | 60 | 60 | 35 | 30 | 14 |
+| `overview` | 900 | 1040 | 950 | 660 | 2380 | 1400 |
+| `demand` | 975 | 1130 | 1020 | 710 | 2570 | 1500 |
+| `growth` | 1040 | 1210 | 1090 | 760 | 2750 | 1600 |
+| `entry` | 975 | 1130 | 1020 | 710 | 2570 | 1500 |
+| `playbook` | 1690 | 1960 | 1770 | 1230 | 4460 | 2600 |
+| `build` (incl. starter prompt) | 2400 | 2780 | 2520 | 1750 | 6340 | 3700 |
 
 When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers already shown in a figure; (2) defensive filler (Rule 5); (3) background that does not change the conclusion.
 

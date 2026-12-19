@@ -13,6 +13,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hardLimits } from './lib/length-limits.mjs';
 import { validate } from './lib/schema.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,7 +59,6 @@ const evidenceSchema = {
 const CITE = /\[(e\d+(?:\s*,\s*e\d+)*)\]/g;
 const FIG = /\[fig:([^\]]*)\]/g;
 const FIGURE_ONLY = /^(\s*\[fig:[a-z][a-z0-9-]*\]\s*)+$/;
-const isChinese = (language) => /^zh\b/i.test(language ?? '');
 const stripRefs = (text) => text.replace(CITE, '').replace(FIG, '');
 const words = (text) => (stripRefs(text).match(/\S+/g) ?? []).length;
 const chars = (text) => [...stripRefs(text).replace(/\s+/g, '')].length;
@@ -117,11 +117,8 @@ for (const name of folders) {
   });
 
   // ---------------------------------------------------------------- text, citations and lengths
-  const zh = isChinese(draft.language);
-  // Hard limits the server applies on a dry run: Chinese counts characters for both; other languages
-  // allow chapter subtitles up to 90 characters and section headings up to 60.
-  const subtitleLimit = zh ? 14 : 90;
-  const headingLimit = zh ? 14 : 60;
+  // Hard limits the server applies on a dry run.
+  const limits = hardLimits(draft.language);
   const cited = (text, where) => {
     for (const m of text.matchAll(CITE)) for (const id of m[1].split(/\s*,\s*/)) if (!evidenceIds.has(id)) fail(`${where}: cites ${id}, which is not in evidence.json`);
   };
@@ -133,19 +130,18 @@ for (const name of folders) {
     if (/\[fig:/.test(text)) fail(`${at('draft.json')}: one_pager.${k} cannot show figures`);
   }
   const total = ONE_PAGER.map((k) => onePager[k] ?? '').join(' ');
-  const size = zh ? chars(total) : words(total);
-  const limit = zh ? 400 : 200;
-  if (size > limit) fail(`${at('draft.json')}: one_pager has ${size} ${zh ? 'characters' : 'words'}, over the limit of ${limit}`);
+  const size = limits.unit === 'chars' ? chars(total) : words(total);
+  if (size > limits.onePager) fail(`${at('draft.json')}: one_pager has ${size} ${limits.unit === 'chars' ? 'characters' : 'words'}, over the limit of ${limits.onePager}`);
 
   const figures = draft.figures ?? [];
   const figureIds = new Set(figures.map((f) => f.id));
   const placements = new Map();
   (draft.chapters ?? []).forEach((ch, c) => {
     const base = `${at('draft.json')}: chapters[${c}]`;
-    if (ch.subtitle && [...ch.subtitle].length > subtitleLimit) fail(`${base}.subtitle is longer than ${subtitleLimit} characters`);
+    if (ch.subtitle && [...ch.subtitle].length > limits.subtitle) fail(`${base}.subtitle is longer than ${limits.subtitle} characters`);
     (ch.sections ?? []).forEach((s, i) => {
       const where = `${base}.sections[${i}]`;
-      if (s.heading && [...s.heading].length > headingLimit) fail(`${where}.heading is longer than ${headingLimit} characters`);
+      if (s.heading && [...s.heading].length > limits.heading) fail(`${where}.heading is longer than ${limits.heading} characters`);
       for (const field of ['body', 'takeaway']) {
         const text = s[field] ?? '';
         cited(text, `${where}.${field}`);

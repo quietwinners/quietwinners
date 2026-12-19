@@ -34,7 +34,7 @@ Report language as a BCP 47 tag (such as en or zh-Hans). Write the report in the
 
 ### one_pager
 
-One-page executive summary, required when saving (`dry_run` false). Keep the headline under 20 words (30 characters in Chinese) and each of the five fields to one sentence of about 30 words (65 characters in Chinese) so the whole summary fits the combined limit of 200 words (400 characters in Chinese), with at least one evidence id (`[e12]`) per factual sentence; do not cite evidence in `headline`, and never place `[fig:...]` tags in `one_pager`. Bracketed evidence ids do not count toward the combined length limit checked in `dry_run`.
+One-page executive summary, required when saving (`dry_run` false). Keep the headline under 20 words and each of the five fields to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 characters in Japanese, 15 and 22 words in Korean) so the whole summary fits the combined limit of 200 words (400 characters in Chinese, 530 characters in Japanese, 150 words in Korean, 230 words in Spanish, 210 words in Portuguese), with at least one evidence id (`[e12]`) per factual sentence; do not cite evidence in `headline`, and never place `[fig:...]` tags in `one_pager`. Bracketed evidence ids do not count toward the combined length limit checked in `dry_run`.
 
 ### one_pager.headline
 

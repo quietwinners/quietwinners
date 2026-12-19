@@ -39,7 +39,7 @@ Read the writing method in full before planning figures or drafting prose. It se
 
 Draft `one_pager` and in-scope chapters directly in `{language}` around the locked figures per `writing.md` (never draft in English and translate):
 
-- Write `one_pager` first: a headline under 20 words (30 characters in Chinese) and one sentence of about 30 words (65 characters in Chinese) per field. Precheck it alone with `save_teardown_report` (`dry_run` `true`, `one_pager` only) and fix any `DRAFT_HARD_LIMIT_EXCEEDED` before drafting chapters; a full draft that fails on the one-pager has to be sent again in full.
+- Write `one_pager` first: a headline under 20 words and one sentence of about 30 words per field (30 and 65 characters in Chinese, 50 and 80 characters in Japanese, 15 and 22 words in Korean). Precheck it alone with `save_teardown_report` (`dry_run` `true`, `one_pager` only) and fix any `DRAFT_HARD_LIMIT_EXCEEDED` before drafting chapters; a full draft that fails on the one-pager has to be sent again in full.
 - Submit `one_pager` plus deeply researched chapters for `find-a-direction` plans (writing only sections backed by conclusions); pass `include_scorecard` `true` for `full`.
 - Cite `[e12]` / `[e12, e15]` on every factual sentence in chapters and the five `one_pager` fields (no citations in `headline`, no `[fig:...]` in `one_pager`), and match prose numbers against site research yourself (not server-checked in this version).
 - Place each figure once on a standalone `[fig:id]` paragraph inside its `figures[].chapter`, explain what figures do not show, and never add facts outside site research.

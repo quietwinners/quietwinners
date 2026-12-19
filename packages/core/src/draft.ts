@@ -1,6 +1,7 @@
 // Mechanical draft checks, length limits, citation parsing, figure resolution, and numbering.
 import { createHash } from "node:crypto";
 
+import { lengthLimits, type LengthUnit } from "./lengthLimits.js";
 import type { StoredEvidence, StoredFinding } from "./ports.js";
 
 export const DEFAULT_LANGUAGE = "en";
@@ -163,38 +164,20 @@ export function draftSha256(draft: Draft): string {
     .digest("hex");
 }
 
-export const isChinese = (language: string) => /^zh\b/i.test(language);
-
 const stripMarks = (text: string) =>
   text
     .replace(/\s*\[e[1-9][0-9]*(?:\s*,\s*e[1-9][0-9]*)*\]/g, "")
     .replace(FIG_RE, " ")
     .replace(FIG_ANY_RE, " ");
 
-export function countText(text: string, chinese: boolean): number {
+export function countText(text: string, unit: LengthUnit): number {
   const plain = stripMarks(text);
-  if (chinese) return [...plain.replace(/\s+/g, "")].length;
+  if (unit === "chars") return [...plain.replace(/\s+/g, "")].length;
   return plain.split(/\s+/).filter(Boolean).length;
 }
 
 const codePoints = (text: string) => [...text].length;
 
-const CHAPTER_SOFT_ZH: Readonly<Record<string, number>> = {
-  overview: 1400,
-  demand: 1500,
-  growth: 1600,
-  entry: 1500,
-  playbook: 2600,
-  build: 3700,
-};
-const CHAPTER_SOFT_EN: Readonly<Record<string, number>> = {
-  overview: 900,
-  demand: 975,
-  growth: 1040,
-  entry: 975,
-  playbook: 1690,
-  build: 2400,
-};
 const SOFT_TO_HARD = 5;
 
 export interface LengthCheck {
@@ -204,14 +187,14 @@ export interface LengthCheck {
 }
 
 export function checkLengths(draft: Draft, language: string): LengthCheck {
-  const chinese = isChinese(language);
-  const unit = chinese ? "chars" : "words";
+  const limits = lengthLimits(language);
+  const { unit } = limits;
   const out: LengthCheck = { lengths: [], hard: [], soft: [] };
-  const hard = (path: string, count: number, limit: number, what: string) => {
+  const hard = (path: string, count: number, countedIn: LengthUnit, limit: number, what: string) => {
     out.lengths.push({
       path,
       count,
-      unit: path.endsWith("subtitle") || path.endsWith("heading") ? "chars" : unit,
+      unit: countedIn,
       soft_limit: null,
       hard_limit: limit,
     });
@@ -219,7 +202,7 @@ export function checkLengths(draft: Draft, language: string): LengthCheck {
       out.hard.push({
         code: "DRAFT_HARD_LIMIT_EXCEEDED",
         path,
-        problem: `${what} is ${count} ${chinese || path.endsWith("subtitle") || path.endsWith("heading") ? "characters" : "words"}; the limit is ${limit}`,
+        problem: `${what} is ${count} ${countedIn === "chars" ? "characters" : "words"}; the limit is ${limit}`,
       });
     }
   };
@@ -228,13 +211,12 @@ export function checkLengths(draft: Draft, language: string): LengthCheck {
       draft.one_pager.headline,
       ...ONE_PAGER_FIELDS.map((f) => draft.one_pager![f]),
     ].join(" ");
-    hard("one_pager", countText(text, chinese), chinese ? 400 : 200, "The one-pager");
+    hard("one_pager", countText(text, unit), unit, limits.onePager, "The one-pager");
   }
   (draft.chapters ?? []).forEach((chapter, i) => {
     const body = chapter.sections.map((s) => s.body).join("\n\n");
-    const count = countText(body, chinese);
-    const softTable = chinese ? CHAPTER_SOFT_ZH : CHAPTER_SOFT_EN;
-    const soft = Object.hasOwn(softTable, chapter.key) ? softTable[chapter.key]! : null;
+    const count = countText(body, unit);
+    const soft = Object.hasOwn(limits.chapters, chapter.key) ? limits.chapters[chapter.key]! : null;
     const path = `chapters[${i}]`;
     out.lengths.push({
       path,
@@ -260,7 +242,8 @@ export function checkLengths(draft: Draft, language: string): LengthCheck {
       hard(
         `${path}.subtitle`,
         codePoints(chapter.subtitle),
-        chinese ? 14 : 90,
+        "chars",
+        limits.subtitle,
         "The chapter subtitle",
       );
     }
@@ -268,7 +251,8 @@ export function checkLengths(draft: Draft, language: string): LengthCheck {
       hard(
         `${path}.sections[${j}].heading`,
         codePoints(section.heading),
-        chinese ? 14 : 60,
+        "chars",
+        limits.heading,
         "The section heading",
       ),
     );
