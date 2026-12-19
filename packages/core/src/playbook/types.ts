@@ -187,6 +187,22 @@ export interface PlaybookSource {
   note?: string;
 }
 
+/** Corrects the details of a source already listed, found by `ref`. The page it points to never changes. */
+export interface PlaybookSourceUpdate {
+  ref: string;
+  title?: string;
+  author?: string;
+  publisher?: string;
+  locator?: string | null;
+  evidence_level?: PlaybookEvidenceLevel;
+  origin?: PlaybookDataOrigin;
+  published_at?: string | null;
+  date_note?: string | null;
+  verified_at?: string;
+  excerpt?: string | null;
+  note?: string | null;
+}
+
 export interface PlaybookRunLog {
   date: string;
   project?: string;
@@ -317,11 +333,14 @@ export interface PlaybookEvolutionPatch {
   append_checks?: PlaybookCheckItem[];
   set_checks?: PlaybookCheckItem[];
   append_sources?: PlaybookSource[];
+  update_sources?: PlaybookSourceUpdate[];
   append_my_runs?: PlaybookRunLog[];
   set_my_runs?: PlaybookRunLog[];
   set_claim_verdict?: PlaybookClaimVerdictRecord | null;
   add_conflicts?: PlaybookConflict[];
+  set_conflicts?: PlaybookConflict[];
   append_related?: PlaybookRelatedLink[];
+  set_related?: PlaybookRelatedLink[];
   set_superseded?: PlaybookSuperseded | null;
   /** Move the official base after aligning or merging an official update, or clear it with null. */
   set_upstream?: PlaybookUpstream | null;

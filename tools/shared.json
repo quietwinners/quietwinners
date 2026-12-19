@@ -811,6 +811,28 @@
         "append_checks": { "type": "array", "items": { "$ref": "#/$defs/playbook_check_item" } },
         "set_checks": { "type": "array", "items": { "$ref": "#/$defs/playbook_check_item" } },
         "append_sources": { "type": "array", "items": { "$ref": "#/$defs/playbook_source" } },
+        "update_sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": { "type": "string" },
+              "title": { "type": "string" },
+              "author": { "type": "string" },
+              "publisher": { "type": "string" },
+              "locator": { "type": ["string", "null"] },
+              "evidence_level": { "$ref": "#/$defs/playbook_evidence_level" },
+              "origin": { "$ref": "#/$defs/playbook_data_origin" },
+              "published_at": { "type": ["string", "null"] },
+              "date_note": { "type": ["string", "null"] },
+              "verified_at": { "type": "string" },
+              "excerpt": { "type": ["string", "null"] },
+              "note": { "type": ["string", "null"] }
+            },
+            "required": ["ref"],
+            "additionalProperties": false
+          }
+        },
         "append_my_runs": { "type": "array", "items": { "$ref": "#/$defs/playbook_run_log" } },
         "set_my_runs": { "type": "array", "items": { "$ref": "#/$defs/playbook_run_log" } },
         "set_claim_verdict": {
@@ -825,7 +847,9 @@
           "additionalProperties": false
         },
         "add_conflicts": { "type": "array", "items": { "$ref": "#/$defs/playbook_conflict" } },
+        "set_conflicts": { "type": "array", "items": { "$ref": "#/$defs/playbook_conflict" } },
         "append_related": { "type": "array", "items": { "$ref": "#/$defs/playbook_related_link" } },
+        "set_related": { "type": "array", "items": { "$ref": "#/$defs/playbook_related_link" } },
         "set_superseded": {
           "type": ["object", "null"],
           "properties": {

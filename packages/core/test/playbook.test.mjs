@@ -1468,6 +1468,61 @@ describe("@quietwinners/core/playbook engine", () => {
     );
   });
 
+  test("corrects a listed source, conflicts and related links in place without touching the rest", () => {
+    const base = {
+      ...validActiveContent(),
+      conflicts: [{ side_a: "Old wording [R1].", side_b: "Other view [R1].", open_question: "Which one holds?" }],
+      related: [
+        { id: "pb_one", why: "Old reason" },
+        { id: "pb_two", why: "Kept" },
+      ],
+    };
+    const before = structuredClone(base);
+    const options = { action: "REFINE", changeReason: "Correct stale wording", todayIso: "2026-12-20T00:00:00Z" };
+    const run = (patch, overrides) => applyPlaybookEvolutionPatch(base, patch, { ...options, ...overrides });
+
+    const fixed = run({
+      update_sources: [{ ref: base.sources[0].ref, note: "Updated December 14, 2025.", verified_at: "2026-12-20" }],
+      set_conflicts: [{ side_a: "New wording [R1].", side_b: "Other view [R1].", open_question: "Which one holds?" }],
+      set_related: [{ id: " pb_one ", why: "New reason" }, { id: "pb_one", why: "Repeated" }],
+    });
+    assert.equal(fixed.ok, true, JSON.stringify(fixed));
+    assert.equal(fixed.content.sources.length, base.sources.length);
+    assert.equal(fixed.content.sources[0].note, "Updated December 14, 2025.");
+    assert.equal(fixed.content.sources[0].verified_at, "2026-12-20");
+    assert.equal(fixed.content.sources[0].url, base.sources[0].url);
+    assert.equal(fixed.content.sources[0].title, base.sources[0].title);
+    assert.deepEqual(fixed.content.conflicts.map((c) => c.side_a), ["New wording [R1]."]);
+    assert.deepEqual(fixed.content.related, [{ id: "pb_one", why: "New reason" }]);
+    assert.deepEqual(base, before, "the stored entry must not change in place");
+
+    const cleared = run({ update_sources: [{ ref: base.sources[0].ref, note: null }], set_conflicts: [], set_related: [] });
+    assert.equal(cleared.ok, true, JSON.stringify(cleared));
+    assert.equal("note" in cleared.content.sources[0], false);
+    assert.deepEqual(cleared.content.conflicts, []);
+    assert.deepEqual(cleared.content.related, []);
+
+    const codes = (patch, overrides) => {
+      const result = run(patch, overrides);
+      assert.equal(result.ok, false, JSON.stringify(patch));
+      return result.issues.map((i) => `${i.code} ${i.path}`);
+    };
+    const ref = base.sources[0].ref;
+    assert.ok(codes({ update_sources: [{ ref, url: "https://example.org/other" }] }).includes("PATCH_FORBIDDEN_FIELD patch.update_sources[0].url"));
+    assert.ok(codes({ update_sources: [{ ref, notes: "typo" }] }).includes("UNKNOWN_FIELD patch.update_sources[0].notes"));
+    assert.ok(codes({ update_sources: [{ ref: "R99", note: "x" }] }).includes("REQUIRED_FIELD patch.update_sources[0].ref"));
+    assert.ok(codes({ update_sources: [{ note: "x" }] }).includes("REQUIRED_FIELD patch.update_sources[0].ref"));
+    assert.ok(codes({ update_sources: [{ ref }] }).includes("REQUIRED_FIELD patch.update_sources[0]"));
+    assert.ok(codes({ update_sources: [{ ref, note: "a" }, { ref, note: "b" }] }).includes("DUPLICATE_REF patch.update_sources[1].ref"));
+    assert.ok(codes({ set_related: [{ why: "no id" }] }).includes("REQUIRED_FIELD patch.set_related[0].id"));
+    assert.ok(codes({ set_related: [], append_related: [{ id: "pb_x", why: "x" }] }).includes("PATCH_CONFLICT patch.set_related"));
+    assert.ok(codes({ set_conflicts: [], add_conflicts: [base.conflicts[0]] }).includes("PATCH_CONFLICT patch.set_conflicts"));
+    assert.ok(codes({ set_conflicts: [] }, { action: "CONFLICT" }).some((c) => c.startsWith("MISSING_CONFLICTS")));
+    // A source added in this patch is written right the first time; only sources already listed can be corrected.
+    const added = { ...base.sources[0], ref: "R98", url: "https://example.org/new" };
+    assert.ok(codes({ append_sources: [added], update_sources: [{ ref: "R98", note: "x" }] }).includes("REQUIRED_FIELD patch.update_sources[0].ref"));
+  });
+
   test("supports block-level set_* replacement in evolve while rejecting paired conflicts and sources/history wipes", () => {
     const base = validActiveContent();
     const replaced = applyPlaybookEvolutionPatch(

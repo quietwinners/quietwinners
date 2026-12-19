@@ -834,6 +834,58 @@ Optional verbatim excerpt (up to 400 characters) in the source's exact original 
 
 Optional short caveat or bias note specific to this source.
 
+### patch.update_sources
+
+Corrections to sources already listed, each found by its `ref`; send only the fields that change. The `url` stays: another page is a new source in `append_sources`.
+
+### patch.update_sources[].ref
+
+Citation identifier of the listed source to correct (such as R1).
+
+### patch.update_sources[].title
+
+Corrected title.
+
+### patch.update_sources[].author
+
+Corrected author or handle.
+
+### patch.update_sources[].publisher
+
+Corrected publisher, platform, or publication name.
+
+### patch.update_sources[].locator
+
+Corrected location of a source without a URL, or null to remove it.
+
+### patch.update_sources[].evidence_level
+
+Corrected evidence grade (`L1` through `L5`).
+
+### patch.update_sources[].origin
+
+Corrected origin of the evidence.
+
+### patch.update_sources[].published_at
+
+Corrected publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).
+
+### patch.update_sources[].date_note
+
+Corrected explanation of the publication timing, or null to remove it.
+
+### patch.update_sources[].verified_at
+
+Exact YYYY-MM-DD date when this source was read again.
+
+### patch.update_sources[].excerpt
+
+Corrected verbatim excerpt (up to 400 characters) in the source's original language, or null to remove it.
+
+### patch.update_sources[].note
+
+Corrected caveat about this source, or null to remove it.
+
 ### patch.append_my_runs
 
 Additional first-party run log entries to append to `my_runs`.
@@ -909,6 +961,34 @@ Opposing observation or source position, with inline [R#] citations.
 ### patch.add_conflicts[].open_question
 
 Specific question or test needed to resolve the conflict.
+
+### patch.set_conflicts
+
+Replaces every conflict entry; send the ones to keep too, or an empty array once the question is settled. Use it to correct an entry whose wording no longer matches the body.
+
+### patch.set_conflicts[].side_a
+
+First conflicting observation or source position, with inline [R#] citations.
+
+### patch.set_conflicts[].side_b
+
+Opposing observation or source position, with inline [R#] citations.
+
+### patch.set_conflicts[].open_question
+
+Specific question or test needed to resolve the conflict.
+
+### patch.set_related
+
+Replaces every related link (`id` and `why`); send the ones to keep too, or an empty array to remove them all.
+
+### patch.set_related[].id
+
+Related official playbook ID or private playbook ID.
+
+### patch.set_related[].why
+
+Brief explanation of how the linked playbook relates to this one.
 
 ### patch.append_related
 

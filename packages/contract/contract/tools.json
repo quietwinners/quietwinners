@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.17.7",
-  "registry_version": "2.17.7",
+  "interface_version": "2.18.0",
+  "registry_version": "2.18.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -13473,6 +13473,97 @@
                     "additionalProperties": false
                   }
                 },
+                "update_sources": {
+                  "description": "Corrections to sources already listed, each found by its `ref`; send only the fields that change. The `url` stays: another page is a new source in `append_sources`.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "description": "Citation identifier of the listed source to correct (such as R1).",
+                        "type": "string"
+                      },
+                      "title": {
+                        "description": "Corrected title.",
+                        "type": "string"
+                      },
+                      "author": {
+                        "description": "Corrected author or handle.",
+                        "type": "string"
+                      },
+                      "publisher": {
+                        "description": "Corrected publisher, platform, or publication name.",
+                        "type": "string"
+                      },
+                      "locator": {
+                        "description": "Corrected location of a source without a URL, or null to remove it.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "evidence_level": {
+                        "description": "Corrected evidence grade (`L1` through `L5`).",
+                        "type": "string",
+                        "enum": [
+                          "L1",
+                          "L2",
+                          "L3",
+                          "L4",
+                          "L5"
+                        ]
+                      },
+                      "origin": {
+                        "description": "Corrected origin of the evidence.",
+                        "type": "string",
+                        "enum": [
+                          "official_doc",
+                          "controlled_test",
+                          "first_party_internal",
+                          "observed_external",
+                          "author_claim",
+                          "synthesis"
+                        ]
+                      },
+                      "published_at": {
+                        "description": "Corrected publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "date_note": {
+                        "description": "Corrected explanation of the publication timing, or null to remove it.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "verified_at": {
+                        "description": "Exact YYYY-MM-DD date when this source was read again.",
+                        "type": "string"
+                      },
+                      "excerpt": {
+                        "description": "Corrected verbatim excerpt (up to 400 characters) in the source's original language, or null to remove it.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "description": "Corrected caveat about this source, or null to remove it.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "ref"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "append_my_runs": {
                   "description": "Additional first-party run log entries to append to `my_runs`.",
                   "type": "array",
@@ -13618,8 +13709,57 @@
                     "additionalProperties": false
                   }
                 },
+                "set_conflicts": {
+                  "description": "Replaces every conflict entry; send the ones to keep too, or an empty array once the question is settled. Use it to correct an entry whose wording no longer matches the body.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "side_a": {
+                        "description": "First conflicting observation or source position, with inline [R#] citations.",
+                        "type": "string"
+                      },
+                      "side_b": {
+                        "description": "Opposing observation or source position, with inline [R#] citations.",
+                        "type": "string"
+                      },
+                      "open_question": {
+                        "description": "Specific question or test needed to resolve the conflict.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "side_a",
+                      "side_b",
+                      "open_question"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "append_related": {
                   "description": "New related playbook links (`id` and `why`) to append.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "description": "Related official playbook ID or private playbook ID.",
+                        "type": "string"
+                      },
+                      "why": {
+                        "description": "Brief explanation of how the linked playbook relates to this one.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "why"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "set_related": {
+                  "description": "Replaces every related link (`id` and `why`); send the ones to keep too, or an empty array to remove them all.",
                   "type": "array",
                   "items": {
                     "type": "object",
