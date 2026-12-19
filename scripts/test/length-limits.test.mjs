@@ -1,24 +1,19 @@
-// The length limits are enforced by packages/core, copied for check-examples.mjs, and quoted in the wording
-// agents write from. These tests compare the copies. They need the built packages, like npm run check.
+// The length limits live in one table, packages/core/src/lengthLimits.ts, and the wording agents write from
+// quotes them. These tests compare the two. They need the built packages, like npm run check.
 // Run with: node --test scripts/test/*.test.mjs
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { lengthLimits } from '../../packages/core/dist/index.js';
-import { HARD_LIMITS } from '../lib/length-limits.mjs';
+import { LENGTH_LANGUAGES, lengthLimits } from '../../packages/core/dist/index.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 const LANGUAGES = { 'English, others': 'en', Spanish: 'es', Portuguese: 'pt', Korean: 'ko', Japanese: 'ja', Chinese: 'zh' };
 
-test('check-examples.mjs applies the same hard limits as the core package', () => {
-  assert.deepEqual(Object.keys(HARD_LIMITS).sort(), Object.values(LANGUAGES).sort());
-  for (const [language, limits] of Object.entries(HARD_LIMITS)) {
-    const { unit, onePager, subtitle, heading } = lengthLimits(language);
-    assert.deepEqual(limits, { unit, onePager, subtitle, heading }, language);
-  }
+test('the wording covers every language with limits of its own', () => {
+  assert.deepEqual(Object.values(LANGUAGES).sort(), [...LENGTH_LANGUAGES].sort());
 });
 
 test('the writing method quotes the limits the server applies', () => {

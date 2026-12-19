@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "check": "node scripts/check-english.mjs && node scripts/check-registry.mjs --snapshots-check contract/snapshots.json && node scripts/check-tools.mjs && node scripts/check-skills.mjs && node scripts/build-tools.mjs --check && node scripts/build-schemas.mjs --check && node scripts/build-install.mjs --check && node scripts/sync-contract-pkg.mjs --check && node scripts/check-examples.mjs && node scripts/check-package.mjs && npm run build:packages && node --test scripts/test/*.test.mjs && npm run test:packages",
+    "check": "node scripts/check-english.mjs && node scripts/check-registry.mjs --snapshots-check contract/snapshots.json && node scripts/check-tools.mjs && node scripts/check-skills.mjs && node scripts/build-tools.mjs --check && node scripts/build-schemas.mjs --check && node scripts/build-install.mjs --check && node scripts/sync-contract-pkg.mjs --check && node scripts/check-package.mjs && npm run build:packages && node scripts/check-examples.mjs && node --test scripts/test/*.test.mjs && npm run test:packages",
     "report": "node scripts/check-registry.mjs --write docs/registry-report.md",
     "build": "node scripts/build-tools.mjs && node scripts/check-registry.mjs --snapshots contract/snapshots.json && node scripts/build-schemas.mjs && node scripts/build-install.mjs && node scripts/sync-contract-pkg.mjs && npm run build:packages",
     "build:packages": "npm --workspace=@quietwinners/core run build && npm --workspace=@quietwinners/renderer run build && npm --workspace=@quietwinners/web run build && npm --workspace=quietwinners run build",

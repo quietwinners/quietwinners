@@ -1,7 +1,5 @@
-// Length limits of a teardown draft in each language.
-// English sets the limits and a ratio converts them, so supporting another language takes one row here.
-// Body text converts by how long the same content runs in that language. Subtitles and headings convert by
-// how wide its characters are, because they have to fit the same slot on the page in every language.
+// Length limits of a teardown draft, one row per language. To support another language, add a row.
+// Languages without a row use the English one. This file has no imports: scripts/check-examples.mjs loads its build.
 
 export type LengthUnit = "words" | "chars";
 
@@ -18,57 +16,41 @@ export interface LengthLimits {
   chapters: Readonly<Record<string, number>>;
 }
 
-interface LanguageRatio {
-  /** "chars" for languages written without spaces between words. */
-  unit: LengthUnit;
-  /** Words or characters that carry as much as one English word, averaged over professional translations. */
-  perWord: number;
-  /** Characters that take the width of one English character. */
-  perChar: number;
-}
+/** Chapter targets in English words. Every other row multiplies them by its `body` and rounds to ten. */
+const CHAPTERS = { overview: 900, demand: 975, growth: 1040, entry: 975, playbook: 1690, build: 2400 };
 
-const ENGLISH: LengthLimits = {
-  unit: "words",
-  onePager: 200,
-  subtitle: 90,
-  heading: 60,
-  chapters: { overview: 900, demand: 975, growth: 1040, entry: 975, playbook: 1690, build: 2400 },
+// onePager and body follow how long the same content runs: one English word takes about 1.15 Spanish or
+// Portuguese words, 0.73 Korean words, 2.85 Japanese or 2.2 Chinese characters. Subtitles and headings follow
+// the width of the characters, because the slot on the page is the same in every language; Chinese titles are kept
+// shorter than that, within 14 characters.
+const TABLE: Readonly<Record<string, Omit<LengthLimits, "chapters"> & { body: number }>> = {
+  en: { unit: "words", onePager: 200, body: 1, subtitle: 90, heading: 60 },
+  es: { unit: "words", onePager: 230, body: 1.16, subtitle: 90, heading: 60 },
+  ja: { unit: "chars", onePager: 570, body: 2.85, subtitle: 45, heading: 30 },
+  ko: { unit: "words", onePager: 150, body: 0.73, subtitle: 52, heading: 35 },
+  pt: { unit: "words", onePager: 230, body: 1.15, subtitle: 90, heading: 60 },
+  zh: { unit: "chars", onePager: 440, body: 2.2, subtitle: 14, heading: 14 },
 };
 
-/** Chinese has limits of its own instead of a ratio. */
-const CHINESE: LengthLimits = {
-  unit: "chars",
-  onePager: 400,
-  subtitle: 14,
-  heading: 14,
-  chapters: { overview: 1400, demand: 1500, growth: 1600, entry: 1500, playbook: 2600, build: 3700 },
-};
+const LIMITS = new Map<string, LengthLimits>(
+  Object.entries(TABLE).map(([language, { body, ...limits }]) => [
+    language,
+    {
+      ...limits,
+      chapters: Object.fromEntries(
+        Object.entries(CHAPTERS).map(([key, words]) => [
+          key,
+          body === 1 ? words : Math.round((words * body) / 10) * 10,
+        ]),
+      ),
+    },
+  ]),
+);
 
-const RATIOS: Readonly<Record<string, LanguageRatio>> = {
-  es: { unit: "words", perWord: 1.16, perChar: 1 },
-  ja: { unit: "chars", perWord: 2.64, perChar: 0.5 },
-  ko: { unit: "words", perWord: 0.73, perChar: 0.58 },
-  pt: { unit: "words", perWord: 1.05, perChar: 1 },
-};
+/** The languages that have a row of their own, as primary BCP 47 subtags. */
+export const LENGTH_LANGUAGES: readonly string[] = [...LIMITS.keys()];
 
-const toTen = (n: number) => Math.round(n / 10) * 10;
-
-const convert = ({ unit, perWord, perChar }: LanguageRatio): LengthLimits => ({
-  unit,
-  onePager: toTen(ENGLISH.onePager * perWord),
-  subtitle: Math.round(ENGLISH.subtitle * perChar),
-  heading: Math.round(ENGLISH.heading * perChar),
-  chapters: Object.fromEntries(
-    Object.entries(ENGLISH.chapters).map(([key, words]) => [key, toTen(words * perWord)]),
-  ),
-});
-
-const LIMITS = new Map<string, LengthLimits>([
-  ["zh", CHINESE],
-  ...Object.entries(RATIOS).map(([tag, ratio]): [string, LengthLimits] => [tag, convert(ratio)]),
-]);
-
-/** Limits for a BCP 47 tag. Regional tags (pt-BR) share their language's row; languages without one use English. */
+/** Limits for a BCP 47 tag. Regional tags (pt-BR) share their language's row. */
 export function lengthLimits(language: string): LengthLimits {
-  return LIMITS.get(language.toLowerCase().split("-")[0]!) ?? ENGLISH;
+  return LIMITS.get(language.toLowerCase().split("-")[0]!) ?? LIMITS.get("en")!;
 }

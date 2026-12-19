@@ -9,11 +9,11 @@
 // resolve, figures that draw numbers take them from findings and data questions, a calc figure has
 // one row per number with ops between them and a named result, and the hard length limits hold.
 // With no examples the check is skipped.
-// Usage: node scripts/check-examples.mjs
+// Usage: node scripts/check-examples.mjs (after npm run build:packages, which builds the length limits it reads)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hardLimits } from './lib/length-limits.mjs';
+import { lengthLimits } from '../packages/core/dist/lengthLimits.js';
 import { validate } from './lib/schema.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -118,7 +118,7 @@ for (const name of folders) {
 
   // ---------------------------------------------------------------- text, citations and lengths
   // Hard limits the server applies on a dry run.
-  const limits = hardLimits(draft.language);
+  const limits = lengthLimits(String(draft.language ?? 'en'));
   const cited = (text, where) => {
     for (const m of text.matchAll(CITE)) for (const id of m[1].split(/\s*,\s*/)) if (!evidenceIds.has(id)) fail(`${where}: cites ${id}, which is not in evidence.json`);
   };
