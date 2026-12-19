@@ -8,7 +8,7 @@ Search founder playbooks
 
 Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary`). Read-only and spends no credits.
 
-Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or `project_id` / `context_override` for project-matched picks). Call `mode` `summary` with `tag` for a one-page topic overview.
+Call `mode` `catalog` first, with `language` set to the user's language, to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or `project_id` / `context_override` for project-matched picks). Call `mode` `summary` with `tag` for a one-page topic overview.
 
 In `list` mode, returns `catalog_size`, `total`, `page`, `limit`, `has_more`, and compact summaries (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `requires_membership`) so you can pick 1 to 5 before calling `get_playbook`. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.
 
@@ -122,6 +122,10 @@ When true, include matching user private playbooks in `private_playbooks` using 
 
 Include playbooks marked `superseded`. Defaults to false.
 
+### language
+
+The user's language as a BCP 47 tag (such as zh-Hans), for the tag names and notes in `catalog` and the overview in `summary`. Use those names when you write in that language. English when omitted or when a tag has no name in it.
+
 ### page
 
 1-based page number for `list` mode. Defaults to 1.
@@ -139,6 +143,10 @@ Optional list of up to 10 tag slugs matching tags already carried by the user's 
 ### site_only
 
 Rising site examples live in the Quiet Winners cloud version, so `true` returns no playbooks on a self-hosted server. Defaults to false.
+
+### language
+
+No effect on a self-hosted server: the named tag catalog lives in the Quiet Winners cloud version.
 
 ### sort
 

@@ -29,6 +29,7 @@
       "sort": { "type": "string", "enum": ["updated", "sites"], "default": "updated" },
       "include_private": { "type": "boolean", "default": false },
       "include_superseded": { "type": "boolean", "default": false },
+      "language": { "$ref": "#/$defs/language" },
       "page": { "type": "integer", "minimum": 1, "default": 1 },
       "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }
     },

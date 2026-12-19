@@ -614,6 +614,7 @@ test('contract 2.18.0 defines 28 tools, operator graph & monitoring, focus-only 
   ]);
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.type, 'boolean');
   assert.equal(tools.search_playbooks.inputSchema.properties.include_private.default, false);
+  assert.equal(tools.search_playbooks.inputSchema.properties.language.type, 'string');
   assert.deepEqual(tools.search_playbooks.inputSchema.properties.mode.enum, ['catalog', 'list', 'summary']);
   assert.deepEqual(tools.search_playbooks.inputSchema.properties.group.enum, [
     'research',
