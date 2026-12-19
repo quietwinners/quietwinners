@@ -488,7 +488,7 @@ How the change alters the meaning, which sets the version label (`version_label`
 
 ### change_reason
 
-Concise explanation (3 to 500 characters) of why the playbook is changing; appended to `content.history`. Required when `action` is `evolve` or `archive`: archiving and restoring record their reason too, and a merge names the official playbook that now covers the entry.
+Concise explanation (3 to 500 characters) of why the playbook is changing; appended to `content.history`. Required when `action` is `evolve` or `archive`: archiving and restoring record their reason too, and a merge names the official playbook that now covers the entry. The user reads it on the page, so write it in their language and name playbooks by title, never by id.
 
 ### patch
 
