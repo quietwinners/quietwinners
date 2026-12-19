@@ -16,6 +16,8 @@ A playbook holds one reusable lever for the reader's own product. Never save a b
 
 **Red flags** (advise skipping, unless correcting a market-wide belief or stashing a `draft`): generic listicle; big causal claim from one spike or revenue screenshot; restatement with nothing new; disguised pitch; illegal, harmful, account-killing or dead methods.
 
+**A test that found no clear difference** does not support the tactic, even when its write-up claims a gain. Leave it out and tell the user why, unless it corrects a market-wide belief (a claim check) or they want to keep it as a `draft`.
+
 ### Risk, in proportion
 
 Solo builders have little attention to spare. Warn about high-enforcement, irreversible harm: fraud, payment fines or bans, store removal, uncapped API bills. Do not police widely used growth tactics that merely sit near broad platform wording: judge them on mechanism, cost and the cheapest test. One `caution` on the step is enough when a platform does throttle or penalize something. Do not hunt uncited policy pages, and skip pages behind 403 or bot checks.

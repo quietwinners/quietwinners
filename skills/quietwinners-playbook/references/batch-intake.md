@@ -12,21 +12,21 @@ Use this when the user hands over many items at once: a file or export, a list o
   - `evolve <id>`: `REINFORCE` when the items add a source or a proof row, `REFINE` when they change a step, `CONFLICT` or `SUPERSEDE` per SKILL.md;
   - `fork <official id>`: an official playbook makes the same lever and the items add evidence, steps or limits it lacks. Save the fork with the additions as `patch` in one call, which makes the user's own version of it. When the items show the whole lever fails, save the user's entry with `content.official_relations` instead (official-updates.md section 5). Without access to its body (not `is_sample` on a free account), save the additions as the user's own entry written only from their sources, and name the official playbook in the reason;
   - Skip.
-- Give each action a short reason. Reasons to skip: a red flag from rubric §1; nothing new beyond an existing playbook (when it is an official one, name it so the user can read it or add it to a project); not a lever (news, opinion, background, a pitch); nothing citable (an AI summary or a passing mention whose original cannot be opened); a platform tactic with no source from the last two years.
+- Give each action a short reason. Reasons to skip: a red flag from rubric §1; nothing new beyond an existing playbook (when it is an official one, name it so the user can read it or add it to a project); not a lever (news, opinion, background, a pitch); nothing citable (an AI summary or a passing mention whose original cannot be opened); a platform tactic with no source from the last two years; a test that found no clear difference (rubric §1).
 - Route announcements of platform changes to the playbooks they affect (SKILL.md input path 5) instead of making them new entries.
-- Rank the candidates by what a solo builder or a small team gains: stronger evidence first (controlled tests and outside measurements, then author claims, then opinion), then how many readers can act on it, then how much it changes what they do.
+- Rank the candidates by what a solo builder or a small team gains: stronger evidence first (controlled tests and outside measurements that show a clear effect, then author claims, then opinion), then how many readers can act on it, then how much it changes what they do.
 
 ## 2. One list, one approval
 
-Show the candidates as SKILL.md step 4 describes: plain words, one line each, best first, each with how many of the items it draws on. Group them under headings the user would use: new, adds to something they already have, left out. Give each left-out item a few words of reason, so the user can rescue one. Types, tags, actions and ids stay in your own notes.
+Show the candidates as SKILL.md step 4 describes: plain words, one line each, best first. End each line with where it comes from, named so the user can tell their items apart (the site or author, plus the topic when two items share a site); give a count instead when it draws on more than three. When some rows add to something they already have, put those under their own heading. After the rows, say what you leave out, whole items and single ideas alike, each with a few words of reason, so the user can rescue one. Types, tags, actions and ids stay in your own notes.
 
 Wait for the user to approve, strike or reorder. Their answer covers every entry they keep. Triage at most about 50 items per list; leave the rest for the next round and say where it starts.
 
 ## 3. Work through the approved rows
 
-- For each row, open any original you have not read yet and run Deep Distill steps 1, 2, 5 and 6 from SKILL.md. Take numbers, quotes and the author's conclusions from the original only, and copy each `excerpt` from it.
+- For each row, open any original you have not read yet and run Deep Distill steps 1, 2, 5 and 6 from SKILL.md. The official-link and same-author checks of step 1 wait until now, so rows the user struck cost nothing. Take numbers, quotes and the author's conclusions from the original only, and copy each `excerpt` from it.
 - Save the approved rows without a second preview.
-- If reading the originals changes a row (it fails the gate, the original says something else, or it matches a different playbook), do not save that row. Report it with what changed.
+- If the originals or these checks change a row (it fails the gate, the author has since reported something else, or it matches a different playbook), do not save that row. Report it with what changed.
 - When a later row shares its lever with an entry saved earlier in the same batch, save it as an `evolve` of that entry, not a second `NEW`.
 - Pass `allow_duplicate` only for a row whose save came back `PLAYBOOK_DUPLICATE_DETECTED` and whose matching entry you read and found to be a different lever. Never set it in advance.
 - Stop and report on `PLAYBOOK_READ_LIMIT_REACHED`, `RATE_LIMITED`, `PRIVATE_PLAYBOOK_LIMIT_REACHED`, or a validation error you cannot fix.
