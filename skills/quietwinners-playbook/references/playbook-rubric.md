@@ -82,7 +82,7 @@ Most bloat comes from repeating the same action in five fields. Actions unfold i
 
 | Field | Owns | Leave out |
 |---|---|---|
-| `title` | One plain action (`claim_check`: what is true) | Outcome tails, coined jargon, tag names, actions joined with "and" |
+| `title` | Clear at a glance in the user's language: one tactic, or one truth on a `claim_check` | Outcome tails, coined jargon, tag names, unrelated moves crammed together |
 | `summary` | Overall approach and observed result in 1-2 sentences (`claim_check`: what to look at instead) | Step lists, uncredited effects |
 | `at_a_glance.best_for`, `skip_if` | Who it fits and who should skip it (pages show only `best_for` and `time_to_results` up top; `skip_if` and `conditions` still drive matching and filters) | Traps that break execution (put those in that step's `caution`) |
 | `conditions`, `cost_note` | Extra cash, cadence, people, time to results | Audience descriptions |
@@ -94,7 +94,7 @@ Most bloat comes from repeating the same action in five fields. Actions unfold i
 
 ### Titles, proof, and honest results
 
-- **Titles**: state **one concrete action** the way you would tell a teammate, with the result in `summary` instead. Never coin abstract compound nouns or put tag names in the title. If you need "and" or "plus" to tie separate actions together, split them into separate playbooks or name their shared goal. For a `claim_check`, state what is true directly.
+- **Titles**: write a title a native reader scanning a list understands in one glance — one clear tactic, or the truth on a `claim_check`. Follow the target language's own natural title habits (short verb phrase, compact noun phrase, or plain spoken line) instead of copying English sentence patterns. Keep results in `summary`, avoid coined buzzwords and tag names, and split or name the shared goal when several unrelated moves will not fit cleanly.
 - **Standalone proof**: every `proof` row must make sense without the source — who they are (a few words of context if not universal), what they did, and how numbers moved before and after. Merge before-and-after phases for one site into one contrasting row. Never copy the source's internal version numbers or code names (such as "3.0 to 6.0" or "v8"); describe what changed in plain words.
 - **Honest effects**: credit a tactic for a number only when the source does. If a number stayed flat before and after, or other changes ran together, report the before-and-after numbers without claiming this move caused them.
 - **No disclaimers**: a bad result is a fact and sits beside the good one. Never write about missing, unpublished, or unproven evidence, thresholds being "just a starting point", or "to do" follow-ups. Drop unsupported claims or state the smaller thing the source supports.
@@ -110,13 +110,13 @@ Most bloat comes from repeating the same action in five fields. Actions unfold i
 
 - **Steps**: start each step `title` with an action. Omit `detail` (or leave it empty) when the title already says enough; never reword `title` in `detail`. Keep brand stories in `proof`. Put any trap that breaks a step — including risks from `skip_if` a builder would get hurt by — in that step's `caution`.
 - **Examples**: every active `tactic` needs at least one concrete example (`snippet` to copy and adapt, or `compare` with `bad` vs. `good` for a common mistake). Never write blank fill-in templates like `[insert benefit here]`. On private saves, call `get_my_projects` first (when available) and tailor the example to a fitting user project; otherwise use a realistic product.
-- **Write like a person**: write for someone who never saw the source, this chat, or other entries — no "this card", "the thread", "the author says", or process notes (`notes` is only for raw draft ideas). Refer to sites by domain. Draft directly in the user's language instead of translating sentences or prompt terms word for word; use everyday trade terms and explain an unfamiliar metric once. Say what to do instead of opening with "don't", rhetorical questions, slogans, or "not X, Y" contrasts.
+- **Write like a person**: write for someone who never saw the source, this chat, or other entries — no "this card", "the thread", "the author says", or process notes (`notes` is only for raw draft ideas). Refer to sites by domain. Draft directly in the user's language instead of translating sentences or prompt terms word for word; use everyday trade terms and explain an unfamiliar metric once. Avoid slogans, filler, rhetorical questions, and stiff "not X, Y" contrasts.
 
 ### Good vs. bad
 
 | Part | Avoid | Write instead |
 |---|---|---|
-| **Title** (`tactic`) | `Use transparent trial billing timelines and pre-charge reminders to lift paid conversion` *(stacked nouns, two actions, outcome tail)* | `Show a day-by-day trial billing timeline on the paywall` |
+| **Title** (`tactic`) | `Use transparent trial billing timelines and pre-charge reminders to lift paid conversion` *(crammed moves, abstract jargon, outcome tail)* | `Show a day-by-day trial billing timeline on the paywall` or `Annual-only free trials` *(use whichever title form reads naturally in the user's language)* |
 | **Title** (`claim_check`) | `Buyers do not hate checkout forms, they hate surprise costs` *(stiff "not X, Y" contrast)* | `Unexpected shipping fees drive far more checkout drops than form length` |
 | **Summary** | `Remove the signup wall, put shipping on the product page, show a running total beside payment fields, and pre-select the default card to slash abandonment.` *(step dump + overclaimed cause)* | `Show total shipping and tax on the cart screen before asking for payment details. One apparel store saw checkout drop-off move from 68% to 59% after putting fee estimates upfront.` |
 | **Proof** | `Team reported v3–v5 ran with a 7-day trial and 11% conversion. Later v7 switched to annual-only.` *(internal versions, no context, split story)* | `Northwind, a habit-tracking app, initially offered free trials on both monthly and annual plans with 11% trial-to-paid conversion. After limiting trials to the annual plan, conversion reached 15% and revenue per 100 installs rose 38% [R1] [Unverified].` |
@@ -277,7 +277,7 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
 
 Read the draft top to bottom as a colleague who never saw the source, and fix every "yes":
 
-1. **Title**: Does the title stack several actions with "and", tack on an outcome, coin abstract jargon, or leave a teammate wondering what to do?
+1. **Title**: Would a native reader scanning a list still wonder what this entry is about — or does it cram unrelated moves, tack on an outcome, coin jargon, or sound forced from English syntax?
 2. **Repetition**: Is any point told twice across `summary`, `why_it_works`, `proof`, `steps`, and `first_test`? Do actions appear outside `steps`, or does any step `detail` merely reword its `title`?
 3. **Proof**: Does any `proof` row rely on the source's internal version numbers or code names, leave out who the site is, or split one site's before-and-after story across separate rows?
 4. **Honest effects**: Does any sentence credit the tactic for a number that stayed flat or that the source never attributed to it?

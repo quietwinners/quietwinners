@@ -11,7 +11,7 @@ Create, evolve, fork, roll back, or soft-archive a structured private Quiet Winn
 Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
 Write directly in the user's language as you would to a colleague who never saw the source or this chat:
-- Give `title` one plain action with no outcome tail or jargon (`claim_check`: what is true); put the approach and observed result in `summary`.
+- Make `title` clear at a glance in the target language's own title habits, focused on one tactic (`claim_check`: what is true), with no outcome tail or jargon; put the approach and observed result in `summary`.
 - State each fact once within the field's word limit (two CJK characters count as one word): actions unfold only in `content.how_to.steps` (omit `detail` when the title is enough), `why_it_works` explains only the cause, `first_test` names only what to try first and scale/stop numbers.
 - Make each `proof` row stand alone (who they are, what they did, before/after merged per site, no internal versions). Credit only effects the source credits; leave out disclaimers and missing-evidence notes.
 - Give every active `tactic` at least one concrete `snippet` or `compare` example (check `get_my_projects` and tailor to a fitting project when available), and put step traps in `caution`.
@@ -29,7 +29,7 @@ Create, evolve, fork, roll back, or soft-archive one of the user's own structure
 Pick the type first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. A `claim_check` has no conditions, steps, or test.
 
 Write directly in the user's language as you would to a colleague who never saw the source or this chat:
-- Give `title` one plain action with no outcome tail or jargon (`claim_check`: what is true); put the approach and observed result in `summary`.
+- Make `title` clear at a glance in the target language's own title habits, focused on one tactic (`claim_check`: what is true), with no outcome tail or jargon; put the approach and observed result in `summary`.
 - State each fact once within the field's word limit (two CJK characters count as one word): actions unfold only in `content.how_to.steps` (omit `detail` when the title is enough), `why_it_works` explains only the cause, `first_test` names only what to try first and scale/stop numbers.
 - Make each `proof` row stand alone (who they are, what they did, before/after merged per site, no internal versions). Credit only effects the source credits; leave out disclaimers and missing-evidence notes.
 - Give every active `tactic` at least one concrete `snippet` or `compare` example (check `get_my_projects` and tailor to a fitting project when available), and put step traps in `caution`.
@@ -64,7 +64,7 @@ Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback
 
 ### title
 
-Display title (about 12 words, up to 160 characters): one concrete action said plainly as you would to a colleague, with no outcome tail, coined jargon, or tag names — or, for a `claim_check`, what is actually true. Required for `create`; optional override for `fork` or `evolve`.
+Display title (about 12 words, up to 160 characters): clear at a glance in the target language's own title habits — one focused tactic (or, on a `claim_check`, what is true), without outcome tails, coined jargon, or tag names. Required for `create`; optional override for `fork` or `evolve`.
 
 ### custom_tags
 

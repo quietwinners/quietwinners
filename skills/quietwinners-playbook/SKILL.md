@@ -9,7 +9,7 @@ Turn product and growth lessons into **standalone, reusable private playbooks**.
 
 Two types, with different fields: a **`tactic`** is something to carry out; a **`claim_check`** corrects a market-wide belief and has no steps, conditions or test.
 
-Read [references/playbook-rubric.md](references/playbook-rubric.md) before Deep Distill or evolving an active playbook. Its section 4 sets the writing rules: one-action titles, no repetition across fields, standalone proof, concrete examples, and length limits.
+Read [references/playbook-rubric.md](references/playbook-rubric.md) before Deep Distill or evolving an active playbook. Its section 4 sets the writing rules: clear language-native titles, no repetition across fields, standalone proof, concrete examples, and length limits.
 
 Hand off when another skill fits better: `quietwinners-board` for leaderboard/traffic/report lookups; `quietwinners-teardown` for full site investigations.
 
@@ -89,7 +89,7 @@ Never fabricate sites or spend credits without approval.
 
 Draft `title`, `summary`, and `content` (< 32 KB JSON) per [references/playbook-rubric.md](references/playbook-rubric.md) §3-§7:
 
-- **Writing**: `title` = one plain action, no outcome tail or jargon (`claim_check`: what is true); `summary` = overall approach and observed result in 1-2 sentences, no step list or overclaiming. Actions live only in `steps` (omit `detail` if the title suffices); `why_it_works` = cause only; `proof` = standalone before/after per site, no internal versions; `first_test` = what to try first and scale/stop numbers.
+- **Writing**: `title` = clear at a glance in the user's own language habits, focused on one tactic (or truth on `claim_check`), no outcome tail or jargon; `summary` = overall approach and observed result in 1-2 sentences, no step list or overclaiming. Actions live only in `steps` (omit `detail` if the title suffices); `why_it_works` = cause only; `proof` = standalone before/after per site, no internal versions; `first_test` = what to try first and scale/stop numbers.
 - **Both types**: `entry_kind`, `knowledge_status`, `evidence_level`, 1-3 catalog `tags` (first = primary; never parent + child), `at_a_glance.best_for`, `proof`, optional `comparison_table`, `sources`, `related`.
 - **`tactic`**: all four `conditions`, `at_a_glance.skip_if` and `cost_note`, one-paragraph `why_it_works`, optional `flow`, `how_to` (optional `prerequisites`; 3-6 `steps`, >= 1 concrete `snippet` or `compare` example tailored via `get_my_projects` when fitting, step traps from `skip_if` in `caution`; optional `checks`), optional `first_test`.
 - **`claim_check`**: `claim_verdict` (`statement`, `verdict`, `reasoning`, `exceptions`). Nothing to carry out.
