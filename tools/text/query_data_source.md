@@ -8,29 +8,29 @@ Query a paid data source
 
 For research subagents: query Quiet Winners paid data sources inside a confirmed teardown plan (requires an active `plan_id`; contacts external sources and spends credits).
 
-Use for `agent_triggered_sources` once inputs are researched (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source when `get_site_research` shows it failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch multiple `items` per call. Only supported `question` values work; do not re-fetch automatic sources that already succeeded for the right entity, or use this for standalone traffic (`lookup_site_traffic`) or leaderboards (`search_leaderboard`).
+Use for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source that failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch multiple `items` per call. Do not re-fetch automatic sources that already matched the right entity, and use `lookup_site_traffic` or `search_leaderboard` outside a plan.
 
-Charges per item without re-asking the user, capped by `max_credits` (`PLAN_CAP_REACHED`) and per-source limits (`SOURCE_ITEM_LIMIT_REACHED`); identical retries return `cached` at zero charge. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Items with `status` `failed` or `rejected` charge no credits, leave other items unaffected, and set `error_code`: `SOURCE_UNAVAILABLE` or `INTERNAL_ERROR` (source did not respond; retry later), `INVALID_ARGUMENTS` (parameters do not fit the source), or `SITE_RESTRICTED` (Quiet Winners does not analyze that site).
+Bills per item within `max_credits` (`PLAN_CAP_REACHED`) and per-source caps (`SOURCE_ITEM_LIMIT_REACHED`); identical retries return `cached` free. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items charge nothing, leave other items intact, and set `error_code`: `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, or `SITE_RESTRICTED`.
 
 Examples:
 ```json
-{"plan_id":"plan_123","question":"traffic.rivals","items":[{"host":"rival-one.com"},{"host":"rival-two.com"}]}
-{"plan_id":"plan_123","question":"demand_terms.volume","items":[{"keyword":"invoice generator","country":"US","language":"en"}]}
+{"plan_id":"plan_123","question":"traffic.rivals","items":[{"host":"rival-a.example"},{"host":"rival-b.example"}]}
+{"plan_id":"plan_123","question":"demand_terms.volume","items":[{"keyword":"nutrition label maker","country":"US","language":"en"}]}
 {"plan_id":"plan_123","question":"social.mentions","items":[{"query":"example.com","platform":"reddit","since":"2026-01-01"}]}
 {"plan_id":"plan_123","question":"social.mentions","items":[{"query":"example.com","platform":"x","since":"2026-01-01"}]}
 ```
 
 ## Local description
 
-For research subagents: query on-demand data sources inside a confirmed Quiet Winners teardown plan on this self-hosted server (requires an active `plan_id`). Items go to free public sources and the data providers the user added keys for, and never spend Quiet Winners credits.
+For research subagents: query on-demand data sources inside a confirmed Quiet Winners teardown plan on this self-hosted server (requires an active `plan_id`). Uses free public sources and configured user keys; never spends Quiet Winners credits.
 
-Use for `agent_triggered_sources` once inputs are researched (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source when `get_site_research` shows it failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch multiple `items` per call. Only supported `question` values work; do not re-fetch automatic sources that already succeeded for the right entity.
+Use for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying a failed or mismatched automatic source (pass the exact URL or advertiser name). Batch multiple `items` per call, and skip automatic sources that already matched the right entity.
 
-Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, and `evidence_id`; slow calls return `pending` with `task_id` for `get_task_result`. Items with `status` `failed` or `rejected` leave other items unaffected and set `error_code`: `SOURCE_UNAVAILABLE` or `INTERNAL_ERROR` (source did not respond; retry later), `INVALID_ARGUMENTS` (parameters do not fit the source), or `SITE_RESTRICTED` (Quiet Winners does not analyze that site). An item no key covers fails with a `summary` that names the keys that would answer it. An item a Quiet Winners data key would charge for fails with the credits it needs: report that number to the main agent instead of spending.
+Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, and `evidence_id`; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items leave other items intact and set `error_code` (`SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, `SITE_RESTRICTED`). Uncovered items name the keys that would answer them in `summary`; items that would charge Quiet Winners credits fail with the quote so you can relay it to the main agent instead of spending.
 
 Examples:
 ```json
-{"plan_id":"plan_123","question":"traffic.rivals","items":[{"host":"rival-one.com"},{"host":"rival-two.com"}]}
+{"plan_id":"plan_123","question":"traffic.rivals","items":[{"host":"rival-a.example"},{"host":"rival-b.example"}]}
 {"plan_id":"plan_123","question":"social.mentions","items":[{"query":"example.com","platform":"hacker_news","since":"2026-01-01"}]}
 ```
 
@@ -38,19 +38,19 @@ Examples:
 
 ### question
 
-Source to query. On-demand: `traffic.rivals` (rival visits), `social.founder_accounts` (founder profiles), `social.mentions` (Reddit/X mentions), `demand_terms.volume` (search volume). Automatic-source corrections when auto-fetch failed or matched the wrong entity: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions` (store `url`), `social.company_accounts` (account `url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`).
+Source to query. On-demand: `traffic.rivals`, `social.founder_accounts`, `social.mentions` (Reddit/X), `demand_terms.volume`. Retrying failed or mismatched automatic sources: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions` (store `url`), `social.company_accounts` (`url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`).
 
 ### items
 
-Batch of lookup entries for the chosen `question`. Fill only the fields required by that source: `host` for `traffic.rivals`; `keyword`, `country`, and `language` for `demand_terms.volume`; `name` and `url` for `social.founder_accounts`; `query`, `platform`, and `since` for `social.mentions`. Correcting an automatic source takes `url` (`ads.libraries` also accepts `name`).
+Batch of lookups for `question`. Pass only fields that source needs: `host` (`traffic.rivals`); `keyword`, `country`, `language` (`demand_terms.volume`); `name`, `url` (`social.founder_accounts`); `query`, `platform`, `since` (`social.mentions`); `url` (or `name` for `ads.libraries`) when fixing an automatic source.
 
 ### items[].host
 
-Competitor website hostname (such as rival-one.com). Used only with `traffic.rivals`.
+Competitor hostname (such as rival-a.example). Used with `traffic.rivals` only.
 
 ### items[].keyword
 
-Search keyword or phrase to evaluate. Used with `demand_terms.volume`.
+Search keyword or phrase. Used with `demand_terms.volume`.
 
 ### items[].country
 
@@ -62,15 +62,15 @@ BCP 47 language tag (such as en or ja). Used with `demand_terms.volume`.
 
 ### items[].name
 
-Founder's name (with `social.founder_accounts` alongside `url`), or advertiser name when correcting `ads.libraries`.
+Founder name (with `social.founder_accounts` alongside `url`), or advertiser name when fixing `ads.libraries`.
 
 ### items[].url
 
-Founder's homepage or social profile URL (with `social.founder_accounts` alongside `name`), or the exact page or account URL when correcting an automatic source.
+Founder homepage or social URL (with `social.founder_accounts` alongside `name`), or exact page/account URL when fixing an automatic source.
 
 ### items[].query
 
-Search query string for community mentions. Used with `social.mentions`.
+Search string for community mentions. Used with `social.mentions`.
 
 ### items[].platform
 
@@ -78,18 +78,18 @@ Social platform to search: `reddit` or `x`. Used with `social.mentions`.
 
 ### items[].since
 
-Earliest date in YYYY-MM-DD format to bound the mentions search. Required with `social.mentions`.
+Earliest YYYY-MM-DD date for the mentions search. Required with `social.mentions`.
 
 ### cursor
 
-Opaque `next_cursor` token to paginate a single item's `records`. Use only when `items` has one entry; paginating existing records charges no extra credits.
+Opaque `next_cursor` token to paginate one item's `records`. Use only when `items` has one entry; paginating existing records costs zero extra credits.
 
 ### limit
 
-Maximum number of `records` to return per page when `items` has one entry. Omit to use the default.
+Maximum `records` per page when `items` has one entry. Omit for the default.
 
 ## Local parameters
 
 ### cursor
 
-Opaque `next_cursor` token to paginate a single item's `records`. Use only when `items` has one entry.
+Opaque `next_cursor` token to paginate one item's `records`. Use only when `items` has one entry.

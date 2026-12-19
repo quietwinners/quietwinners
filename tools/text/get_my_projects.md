@@ -6,30 +6,30 @@ Read saved projects and context
 
 ## Description
 
-Read your saved Quiet Winners projects, each with its name, website domain, short pitch, site dispositions, recent logs, compact context packet (~800 tokens with `updated_at` and `updated_via`), and optional live comparison matrix snapshot. Read-only and spends no credits.
+Read your saved Quiet Winners projects, including each project's name, domain, pitch, site dispositions, recent logs, compact context packet (~800 tokens with `updated_at` and `updated_via`), and optional comparison matrix snapshot. Read-only and spends no credits.
 
-Use this tool at the start of a session to load the user's project context, compare `updated_at` and `updated_via` against local workspace files before reconciling conflicts, or inspect the user's tracked competitors and comparison matrix. Omit `project_id` to list all active (and frozen) projects, or pass `project_id` to fetch one project.
+Call this at session start to load project context, compare `updated_at` and `updated_via` against local workspace notes before resolving differences, or review tracked rivals and the comparison matrix. Omit `project_id` to list all active and frozen projects, or pass `project_id` for one project.
 
-When `include_matrix` is `true`, `matrix_snapshot` returns findings already available to the user without spending credits or fetching new data.
+When `include_matrix` is `true`, `matrix_snapshot` assembles findings already available to the user without spending credits or fetching new data.
 
 ## Local description
 
-Read the user's saved Quiet Winners projects on this self-hosted server, each with its name, website domain, short pitch, site dispositions, recent logs, compact context packet (~800 tokens with `updated_at` and `updated_via`), and optional live comparison matrix snapshot. Read-only and spends no credits.
+Read the user's saved Quiet Winners projects on this self-hosted server, including each project's name, domain, pitch, site dispositions, recent logs, compact context packet (~800 tokens with `updated_at` and `updated_via`), and optional comparison matrix snapshot. Read-only and spends no credits.
 
-Use this tool at the start of a session to load the user's project context, compare `updated_at` and `updated_via` against local workspace files before reconciling conflicts, or inspect the user's tracked competitors and comparison matrix. Omit `project_id` to list all active (and frozen) projects, or pass `project_id` to fetch one project.
+Call this at session start to load project context, compare `updated_at` and `updated_via` against local workspace notes before resolving differences, or review tracked rivals and the comparison matrix. Omit `project_id` to list all active and frozen projects, or pass `project_id` for one project.
 
-Projects are read from this server's local database (`storage` `local`) and never uploaded. When `include_matrix` is `true`, `matrix_snapshot` returns findings already in this server's site research without fetching new data.
+Projects live in this server's local database (`storage` `local`) and are never uploaded. When `include_matrix` is `true`, `matrix_snapshot` uses findings already in local site research without fetching new data.
 
 ## Parameters
 
 ### include_archived
 
-Whether to include archived projects when listing all projects (`false` by default). Ignored when `project_id` is given.
+Include archived projects when listing all projects (`false` by default). Ignored when `project_id` is passed.
 
 ### include_matrix
 
-Whether to assemble a `matrix_snapshot` comparing `my_domain` and `core_rival` sites across `matrix_columns` using findings already available (`false` by default).
+Assemble `matrix_snapshot` comparing `my_domain` and `core_rival` sites across `matrix_columns` from existing findings (`false` by default).
 
 ### logs_limit
 
-Maximum number of recent `recent_logs` entries to return per project (1 to 50, default 15).
+Maximum recent `recent_logs` entries per project (1 to 50, default 15).

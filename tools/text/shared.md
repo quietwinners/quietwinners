@@ -2,32 +2,32 @@
 
 ## site
 
-Target website hostname, such as example.com. Any scheme or path is stripped by the server; use the normalized hostname returned by the server in later calls.
+Target website hostname, such as example.com. The server strips any scheme or path; reuse the normalized hostname returned by the server.
 
 ## cursor
 
-Opaque `next_cursor` token from the previous response. Pass it unchanged to fetch the next page; omit it on the first call.
+Opaque `next_cursor` token from the previous call. Pass it unchanged for the next page; omit on the first call.
 
 ## limit
 
-Maximum number of items to return per page. Defaults and maximums vary by tool; omit to use the tool default.
+Maximum items to return per page. Defaults and caps vary by tool; omit for the default.
 
 ## action
 
-Operation to perform. Allowed values vary by tool; check each tool's description for the supported actions.
+Operation to run. Supported values vary by tool; see the tool description.
 
 ## plan_id
 
-Plan id returned by `confirm_teardown_plan`. Pass it to every tool call made for that plan.
+Plan id returned by `confirm_teardown_plan`. Pass it on every call for that plan.
 
 ## project_id
 
-Optional project id returned by `get_my_projects` or `save_my_project` to scope the request to one project.
+Optional project id from `get_my_projects` or `save_my_project` to scope the call to one project.
 
 ## include_archived
 
-When true, include soft-archived items in the returned list. Defaults to false.
+When true, include archived items in the returned list. Defaults to false.
 
 ## archived
 
-Set true to soft-archive an existing record, or false to restore an archived record. Soft-archiving preserves history and never hard-deletes data.
+Set true to archive an existing record, or false to restore it. Archiving preserves history and never deletes data permanently.

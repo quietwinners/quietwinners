@@ -8,32 +8,32 @@ Run revenue or engine judgment
 
 For the main agent: run a Quiet Winners server-side `revenue` estimate or `engine` (growth engine) judgment inside a confirmed teardown plan at `quick` (initial) or `deep` (final) depth. Spends credits and requires an active `plan_id`.
 
-This tool runs ONLY `revenue` and `engine`. Do not call it for other judgments; evaluate `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and record them with `record_findings`.
+Runs ONLY `revenue` and `engine`. Judge `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and save them with `record_findings`.
 
-Use this tool when the plan's `judgments` list includes the judgment and all required prerequisite findings are recorded. Do not call before prerequisites are recorded (`JUDGMENT_INPUTS_MISSING` returns missing questions at zero charge) or outside a confirmed plan.
+Call once the plan's `judgments` list includes the judgment and every prerequisite finding is saved (`JUDGMENT_INPUTS_MISSING` lists missing questions at zero charge).
 
-Prices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engine` `quick` judgment is reused at zero charge (`reused` true), while `revenue` is not reused from the leaderboard. Repeating a call with unchanged inputs returns the cached result without charging again. If every question in the judgment is `not_applicable` (for example, a site confirmed not monetized), the call charges no credits and does not count against the per-plan run limit (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `status` `pending` with `task_id` for `get_task_result`.
+Prices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engine` `quick` judgment reuses free (`reused` true), while `revenue` is never reused from the leaderboard. Identical retries return cached results at zero charge. If every question in the judgment is `not_applicable` (such as a confirmed free site), it charges nothing and skips the per-plan run cap (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `pending` with `task_id` for `get_task_result`.
 
 ## Local description
 
-For the main agent: record the Quiet Winners `revenue` estimate and `engine` (growth engine) judgment of a confirmed teardown plan on this self-hosted server. A self-hosted server does not run these judgments: each call records the judgment's questions as unjudged, spends nothing, and needs no prerequisite findings.
+For the main agent: record the Quiet Winners `revenue` estimate and `engine` (growth engine) judgment for a confirmed teardown plan on this self-hosted server. A self-hosted server does not run these judgments: each call marks the judgment's questions unjudged, spends nothing, and needs no prerequisite findings.
 
-This tool covers ONLY `revenue` and `engine`. Evaluate `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and record them with `record_findings`.
+Covers ONLY `revenue` and `engine`. Judge `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself and save them with `record_findings`.
 
-Call it once for each judgment in the plan's `judgments` list, at the listed `level` and inside the confirmed plan (requires an active `plan_id`), so the report shows the judgment as unjudged rather than missing. Repeating a call returns the recorded result.
+Call once per judgment listed in the plan (at its listed `level`, with `plan_id`) so the report marks it unjudged instead of missing. Repeating a call returns the saved result.
 
 ## Parameters
 
 ### judgment
 
-Server-side judgment to run: `revenue` (revenue estimate and headline revenue fact) or `engine` (primary growth engine and site type). All other judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) are evaluated by the host and recorded via `record_findings`.
+Server judgment to run: `revenue` (revenue estimate and headline revenue fact) or `engine` (primary growth engine and site type). All other judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) are evaluated by the host and saved via `record_findings`.
 
 ### level
 
-Judgment depth: `quick` (coarse initial assessment) or `deep` (final assessment after deep research inputs are recorded).
+Judgment depth: `quick` (initial pass) or `deep` (final pass after deep research is recorded).
 
 ## Local parameters
 
 ### judgment
 
-Which judgment to record: `revenue` (revenue estimate and headline revenue fact) or `engine` (primary growth engine and site type). A self-hosted server records it as not judged. All other judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) are evaluated by the host and recorded via `record_findings`.
+Which judgment to mark: `revenue` (revenue estimate and headline revenue fact) or `engine` (primary growth engine and site type). A self-hosted server records it as unjudged. All other judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) are evaluated by the host and saved via `record_findings`.
