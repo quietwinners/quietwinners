@@ -71,7 +71,7 @@ Apply [references/playbook-rubric.md](references/playbook-rubric.md) (§1-§2):
 
 #### Step 4: Ask once, in plain words
 
-List what you would save, best first, in the user's language, the way you would brief a teammate. One plain line each: one concrete action (or what is true, for a myth) and the result the source actually saw — no buzzwords, stacked nouns, or claiming an effect when numbers stayed flat. Example: `1. Show total shipping and tax on the cart page before checkout. One store cut drop-off from 68% to 59%.` Add extra words only when they affect the decision (such as no results yet so it stays a draft, or what changes in a saved entry). Close with one line on what you skipped, and ask which to save.
+List what you would save, best first, in the user's language, the way you would brief a teammate. One plain line each: one concrete action (or what is true, for a myth) and the result the source actually saw — no buzzwords, stacked nouns, or claiming an effect when numbers stayed flat. Example: `1. Show total shipping and tax on the cart page before checkout. One store cut drop-off from 68% to 59%.` Add extra words only when they affect the decision (such as no results yet so it stays a draft, or what changes in a saved entry). A reusable move the source has no results for yet gets its own line that says so, never a mention among what you skipped. Close with one line on what you skipped, and ask which to save.
 
 - Beyond that, keep entry types, tags, actions, evidence levels, statuses, ids, versions, storage and your own checks out of it. No table of fields, no section on sources or limits.
 - Their answer approves every entry it covers, including where it is stored. Write and save those without showing them again or asking a second time. Come back only when a line they chose turns out to be wrong.
@@ -94,7 +94,7 @@ Draft `title`, `summary`, and `content` (< 32 KB JSON) per [references/playbook-
 - **`tactic`**: all four `conditions`, `at_a_glance.skip_if` and `cost_note`, `why_it_works`, optional `flow`, `how_to` (optional `prerequisites`; ordered `steps`, >= 1 concrete `snippet` or `compare` example tailored via `get_my_projects` when fitting, step traps in `caution`; optional `checks`), optional `first_test`.
 - **`claim_check`**: `claim_verdict` (`statement`, `verdict`, `reasoning`, `exceptions`). Nothing to carry out.
 - **Sources**: zero dangling `[R#]`; `ORPHAN_SOURCE` warns in private, errors in public; inference-only <= 50% (`HIGH_INFERENCE_RATIO`).
-- **Read it back** with §8 and fix every "yes" before saving.
+- **Read it back** with §8, the last check with the source open, and fix what you find before saving.
 
 #### Step 7: Save and answer with links
 

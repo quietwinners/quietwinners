@@ -94,7 +94,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 
 ### Four principles
 
-1. **Draft directly in the user's language from the substance**: do your analysis and fact-checking however works best, then set the English source and schema wording aside and write every reader-facing field natively in the target language. For every language (including localizations), draft `title` freshly from that language's completed body — never translate another language's title or carry over foreign phrasing and idioms.
+1. **Draft directly in the user's language from the substance**: do your analysis and fact-checking however works best, then set the English source and schema wording aside and write every reader-facing field natively in the target language. For every language (including localizations), draft `title` freshly from that language's completed body — never translate another language's title or carry over foreign phrasing and idioms. Use one name for one thing throughout, and take it from the tag name the catalog returns in that language when there is one.
 2. **Match depth to complexity; never compress into shorthand**: simple moves need only a few plain lines, while multi-part tactics deserve full context and nuance. Never coin cramped abbreviations, stack modifiers, or pack clauses with semicolons and parentheses just to look short — and never pad empty slots just to fill a form (omit a step's `detail` when its `title` already says enough).
 3. **Stay honest and self-contained**: credit a tactic for a number only when the source does; when metrics stayed flat or multiple changes ran together, report what happened before and after without claiming cause. Every `proof` row must stand on its own (who they are, what they did, and before/after merged per site, without internal version names like "v7"). Skip disclaimers, "no data yet" notes, and to-dos — put source doubts in `sources[].note`.
 4. **Make it usable right away**: pitch titles at the reusable mechanism (not one company's settings) in calm, plain handbook prose, keeping standard domain terms intact and the target audience clear on a `claim_check`. Put actions in `how_to.steps`, real failure traps in `caution`, and at least one concrete `snippet` or `compare` example in every active `tactic` (tailored to a fitting project from `get_my_projects` on private saves when available; never blank `[insert X]` templates).
@@ -112,7 +112,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 ### Links and citations
 
 - `[their spam policy](R2)` links words to one source (an official rule or live example). The parentheses take a `ref`, never a URL.
-- `[R1]` records where a figure came from (`[R1, R2]` for two). Use it on numbers and key facts, not every sentence; pages show it only above 10 sources.
+- `[R1]` records where a figure came from (`[R1, R2]` for two). Use it on numbers and key facts, not every sentence; pages show it only above 10 sources. A sentence that carries it says only what that source says: your own reasoning about what went wrong, or what would happen past a limit, goes in a separate sentence marked `[Inference]`.
 - `[Inference]` marks your own deduction, `[Unverified]` a figure only its author vouches for. Pages hide both, so note who reported an unverified figure naturally in the target language (such as "in its public write-up, Example reported...") and vary phrasing across entries instead of repeating one stamp.
 - Keep all tags in ASCII in every language, and out of `title`, `summary`, `proof[].subject` and step `examples`. Wrap code and HTML in backticks.
 
@@ -251,3 +251,7 @@ Set the source aside and read the draft in the target language as a peer seeing 
 2. **Honest and self-contained**: Are results credited only where the source credits them, and does every `proof` row make sense without opening the source or decoding internal version names?
 3. **Actually usable**: Does an active `tactic` give concrete copy-ready examples and real step `caution`s, without repeating the same action across fields or padding unnecessary `detail`s?
 4. **Clean structure and sources**: No steps or conditions inside a `claim_check`, zero dangling `[R#]` citations, and no contradictions across fields or sources.
+
+Then open the source again for the last check:
+
+5. **True to the source**: Can you point to the passage behind every sentence that carries `[R#]` or says what a named site did, step `caution`s included? Delete the ones you cannot, or drop the citation and the name and mark them `[Inference]`. When one sentence covers two groups, versions or periods, check that it holds for each of them.
