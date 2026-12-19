@@ -261,3 +261,5 @@ Then open the source again for the last check:
    - what the author advises is told as advice, never as something a site did or measured;
    - a result on the same page that points the other way is in the entry too;
    - a fact from another page has that page in `sources`.
+
+   `examples` have no source behind them, so they claim nothing about a real site and give the user's own product no figure the user did not supply. Sample figures belong to a made-up product.
