@@ -257,4 +257,7 @@ Then open the source again for the last check:
 5. **True to the source**: Pair every sentence that carries `[R#]` or says what a named site did with the words on the page that back it, copied from the page rather than recalled, step `caution`s and `exceptions` included. With no such words, delete the sentence, or drop the citation and the name and mark it `[Inference]`. Then check each pair:
    - a percentage keeps what it is a share of: `18% of shoppers surveyed have abandoned an order over X` is not `18% of abandoned orders come from X`, and figures from two different counts are never nested in each other;
    - a sentence about two groups, sites, versions or periods holds for each of them;
-   - it is no stronger than the page: `a few` stays a few, `likely` stays likely, and one site's story stays that site's story.
+   - it is no stronger than the page: `a few` stays a few, one site's story stays that site's story, and a guess (`I think`, `maybe`, `likely`) is told as a guess, with whose it is;
+   - what the author advises is told as advice, never as something a site did or measured;
+   - a result on the same page that points the other way is in the entry too;
+   - a fact from another page has that page in `sources`.

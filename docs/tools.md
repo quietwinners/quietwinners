@@ -629,7 +629,7 @@ Errors: `INVALID_ARGUMENTS`, `TASK_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 Search Quiet Winners founder playbooks in three steps: browse live tags (`mode` `catalog`), filter paginated lists (`mode` `list`), or read a one-page topic overview (`mode` `summary`). Read-only and spends no credits.
 
-Call `mode` `catalog` first, with `language` set to the user's language, to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or `project_id` / `context_override` for project-matched picks). Call `mode` `summary` with `tag` for a one-page topic overview.
+Pass the user's `language` on every call. Call `mode` `catalog` first to see live two-level tags, groups, counts, and notes (never guess tag slugs). Then call `mode` `list` with `tags`, `group`, condition filters (`budget`, `cadence`, `team_size`, `time_to_results`), `site_only`, `sort`, `query`, `page`, and `limit` (or `project_id` / `context_override` for project-matched picks). Call `mode` `summary` with `tag` for a one-page topic overview.
 
 In `list` mode, returns `catalog_size`, `total`, `page`, `limit`, `has_more`, and compact summaries (`playbook_id`, `title`, `summary`, `tags`, `conditions`, `best_for`, `skip_if`, `rising_sites_count`, `is_sample`, `fit_reason`, `version_label`, `updated_at`, `requires_membership`) so you can pick 1 to 5 before calling `get_playbook`. Free samples (`is_sample` true) open on any tier; other hosted bodies need Pro or Max (`MEMBERSHIP_REQUIRED`). With `include_private` true, also returns `private_playbooks` metadata only for local selection and never sends private playbook body content to external models; call `get_my_playbooks` for full bodies. Signed-in rows also include `my_version` and `invalidated_for_me`: open their version instead and skip invalidated ones.
 
@@ -671,7 +671,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `sort` | one of `updated`, `sites` | no | default "updated" | Ordering in `list` mode: `updated` (newest first, default) or `sites` (most rising site examples first). |
 | `include_private` | boolean | no | default false | When true, include matching user private playbooks in `private_playbooks` using metadata only for local selection, never sending private playbook body content to external models. Call `get_my_playbooks` for full bodies. Defaults to false. |
 | `include_superseded` | boolean | no | default false | Include playbooks marked `superseded`. Defaults to false. |
-| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans), for the tag names and notes in `catalog` and the overview in `summary`. Use those names when you write in that language. English when omitted or when a tag has no name in it. |
+| `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | The user's language as a BCP 47 tag (such as zh-Hans). Tag names and notes in `catalog`, titles and summaries in `list`, and the overview in `summary` come back in it, or in English when omitted or not available. Use those names and titles when you write to the user. |
 | `page` | integer | no | default 1; min 1 | 1-based page number for `list` mode. Defaults to 1. |
 | `limit` | integer | no | default 20; min 1; max 50 | Maximum items to return per page. Defaults and caps vary by tool; omit for the default. |
 
