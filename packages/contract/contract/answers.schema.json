@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Answer values by question",
-  "description": "The value of each question's answer, by question id. Registry version 2.16.1.",
+  "description": "The value of each question's answer, by question id. Registry version 2.16.2.",
   "$defs": {
     "qualifier": {
       "type": "string",

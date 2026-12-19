@@ -153,15 +153,15 @@ Use the column for the draft's `language`. The first three rows are hard limits,
 
 | | English, others (words) | Spanish (words) | Portuguese (words) | Korean (words) | Japanese (chars) | Chinese (chars) |
 |---|---:|---:|---:|---:|---:|---:|
-| `one_pager` | 200 | 230 | 210 | 150 | 530 | 400 |
+| `one_pager` | 200 | 230 | 230 | 150 | 570 | 440 |
 | `subtitle` (chars) | 90 | 90 | 90 | 52 | 45 | 14 |
 | `heading` (chars) | 60 | 60 | 60 | 35 | 30 | 14 |
-| `overview` | 900 | 1040 | 950 | 660 | 2380 | 1400 |
-| `demand` | 975 | 1130 | 1020 | 710 | 2570 | 1500 |
-| `growth` | 1040 | 1210 | 1090 | 760 | 2750 | 1600 |
-| `entry` | 975 | 1130 | 1020 | 710 | 2570 | 1500 |
-| `playbook` | 1690 | 1960 | 1770 | 1230 | 4460 | 2600 |
-| `build` (incl. starter prompt) | 2400 | 2780 | 2520 | 1750 | 6340 | 3700 |
+| `overview` | 900 | 1040 | 1040 | 660 | 2570 | 1980 |
+| `demand` | 975 | 1130 | 1120 | 710 | 2780 | 2150 |
+| `growth` | 1040 | 1210 | 1200 | 760 | 2960 | 2290 |
+| `entry` | 975 | 1130 | 1120 | 710 | 2780 | 2150 |
+| `playbook` | 1690 | 1960 | 1940 | 1230 | 4820 | 3720 |
+| `build` (incl. starter prompt) | 2400 | 2780 | 2760 | 1750 | 6840 | 5280 |
 
 When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers already shown in a figure; (2) defensive filler (Rule 5); (3) background that does not change the conclusion.
 
