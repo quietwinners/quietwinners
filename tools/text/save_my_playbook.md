@@ -178,7 +178,7 @@ What was done and what else happened in the same period, in 1 to 2 factual sente
 
 ### content.proof[].host
 
-Optional normalized website hostname to link to its site intelligence view.
+Optional website hostname, used for the logo beside the row. The name opens the source the row cites.
 
 ### content.proof[].verified_at
 

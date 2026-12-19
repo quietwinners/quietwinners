@@ -40,6 +40,34 @@ type CitedDisplayToken =
   | { kind: "link"; label: string; ref: string }
   | { kind: "ref"; raw: string; refs: string[]; multi: boolean };
 
+/**
+ * The source behind a row: the first one it cites as [R1] that can be opened, then one its words link to.
+ * When a playbook has a single source, its rows point there without citing it.
+ */
+export function findRowSource(
+  texts: readonly string[],
+  cite: PlaybookCiteContextValue,
+): MarginSourceEntry | null {
+  const cited: string[] = [];
+  const linked: string[] = [];
+  for (const part of texts.flatMap((text) => text.split(INLINE_TOKEN_RE))) {
+    const link = SOURCE_LINK_RE.exec(part);
+    if (link?.[2]) {
+      linked.push(link[2]);
+      continue;
+    }
+    const refs = MULTI_REF_RE.exec(part)?.[1] ?? SINGLE_REF_RE.exec(part)?.[1];
+    if (refs) cited.push(...refs.split(",").map((ref) => ref.trim()));
+  }
+  const refs = [...cited, ...linked];
+  if (refs.length === 0 && cite.entries.size === 1) refs.push(...cite.entries.keys());
+  for (const ref of refs) {
+    const entry = cite.entries.get(ref);
+    if (entry?.url) return entry;
+  }
+  return null;
+}
+
 function buildCitedDisplayTokens(
   text: string,
   showInlineCitations: boolean,

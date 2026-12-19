@@ -412,11 +412,11 @@
       "type": "object",
       "properties": {
         "title": { "type": "string" },
-        "detail": { "type": "string" },
+        "detail": { "type": ["string", "null"] },
         "caution": { "type": ["string", "null"] },
         "examples": { "type": "array", "items": { "$ref": "#/$defs/playbook_example_artifact" } }
       },
-      "required": ["title", "detail"],
+      "required": ["title"],
       "additionalProperties": false
     },
     "playbook_example_artifact": {

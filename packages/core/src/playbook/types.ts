@@ -134,7 +134,8 @@ export interface PlaybookFirstTest {
 
 export interface PlaybookStep {
   title: string;
-  detail: string;
+  /** Left out when the title already says it all. */
+  detail?: string;
   /** The one trap to avoid while doing this step. */
   caution?: string;
   /** Wording or code the reader copies while doing this step. */

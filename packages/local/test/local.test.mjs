@@ -178,7 +178,7 @@ describe("SSRF, timeout, ReDoS, and duplicate-ref safety", () => {
     for (const ip of [
       "127.0.0.1",
       "10.0.0.5",
-      "172.16.12.1",
+      "172.17.02.1",
       "192.168.1.10",
       "169.254.169.254",
       "100.64.0.1",

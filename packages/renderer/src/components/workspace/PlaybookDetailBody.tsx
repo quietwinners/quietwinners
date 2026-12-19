@@ -1,7 +1,8 @@
 // Single playbook page in three layers: an overview band that answers "is this for me", the body
 // (how to do it, or the evidence when the entry corrects a belief), and a closing part with related
-// playbooks and sources. Fields that only help an AI assistant (checks, conflicts, history) are not
-// shown; notes stand in for the body only until it is written.
+// playbooks and sources. Fields that only help an AI assistant or a list filter (who it is not for,
+// budget and cadence, checks, conflicts, history) are not shown; notes stand in for the body only
+// until it is written.
 
 import type {
   PlaybookAtAGlance,
@@ -68,7 +69,6 @@ export function PlaybookDetailBody({
   headingLevel = 1,
   relatedHref,
   relatedPlaybook,
-  siteHref,
   onInspect,
   projectFitSlot,
   headerActionsSlot,
@@ -155,20 +155,6 @@ export function PlaybookDetailBody({
 
   const fact = (key: string, label: string, text: string): FactItem | null =>
     text ? { key, label: t(label), value: cited(text, `fact-${key}`) } : null;
-  const conditionLabel = (prefix: string, value: unknown) =>
-    resolveEnumLabel(messages, t, `workspace.playbooks.condition.${prefix}`, value);
-  const teamSize = asTrimmedText(conditions?.team_size);
-  const requirements = [
-    ...[
-      conditionLabel("budget", conditions?.budget),
-      conditionLabel("cadence", conditions?.cadence),
-      // Nearly every playbook can be run alone, so only say it when it takes a team.
-      teamSize && teamSize !== "solo" ? conditionLabel("teamSize", teamSize) : "",
-    ]
-      .filter(Boolean)
-      .map((label, idx) => (idx === 0 ? label : label.charAt(0).toLowerCase() + label.slice(1))),
-    asTrimmedText(glance?.cost_note),
-  ].filter(Boolean);
   const horizon = asTrimmedText(conditions?.time_to_results);
   const facts = (
     isClaim
@@ -178,12 +164,6 @@ export function PlaybookDetailBody({
         ]
       : [
           fact("best-for", "workspace.playbooks.atAGlance.bestFor", asTrimmedText(glance?.best_for)),
-          fact("not-for", "workspace.playbooks.atAGlance.skipIf", asTrimmedText(glance?.skip_if)),
-          fact(
-            "requirements",
-            "workspace.playbooks.facts.requirements",
-            requirements.join(t("workspace.playbooks.listSeparator")),
-          ),
           fact(
             "time",
             "workspace.playbooks.facts.time",
@@ -238,7 +218,6 @@ export function PlaybookDetailBody({
         examples={examples}
         cite={cite}
         slug={playbook.slug}
-        siteHref={siteHref}
         onInspect={onInspect}
         formatters={formatters}
       />

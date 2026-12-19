@@ -1,6 +1,6 @@
 {
-  "interface_version": "2.16.1",
-  "registry_version": "2.16.1",
+  "interface_version": "2.17.0",
+  "registry_version": "2.17.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -12100,7 +12100,7 @@
                         "type": "string"
                       },
                       "host": {
-                        "description": "Optional normalized website hostname to link to its site intelligence view.",
+                        "description": "Optional website hostname, used for the logo beside the row. The name opens the source the row cites.",
                         "type": [
                           "string",
                           "null"
@@ -12231,7 +12231,10 @@
                           },
                           "detail": {
                             "description": "The action itself in 1 to 3 sentences (about 55 words), with HTML or code in backticks. What a named site did goes in `proof`, and wording or code to copy goes in `examples`.",
-                            "type": "string"
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "caution": {
                             "description": "Optional trap that breaks this step and how to avoid it (about 40 words). Use it for a real failure, not for a general disclaimer.",
@@ -12301,8 +12304,7 @@
                           }
                         },
                         "required": [
-                          "title",
-                          "detail"
+                          "title"
                         ],
                         "additionalProperties": false
                       }
@@ -13149,7 +13151,10 @@
                       },
                       "detail": {
                         "description": "The action itself in 1 to 3 sentences.",
-                        "type": "string"
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "caution": {
                         "description": "Optional trap that breaks this step and how to avoid it.",
@@ -13219,8 +13224,7 @@
                       }
                     },
                     "required": [
-                      "title",
-                      "detail"
+                      "title"
                     ],
                     "additionalProperties": false
                   }
@@ -13237,7 +13241,10 @@
                       },
                       "detail": {
                         "description": "The action itself in 1 to 3 sentences.",
-                        "type": "string"
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       },
                       "caution": {
                         "description": "Optional trap that breaks this step and how to avoid it.",
@@ -13307,8 +13314,7 @@
                       }
                     },
                     "required": [
-                      "title",
-                      "detail"
+                      "title"
                     ],
                     "additionalProperties": false
                   }

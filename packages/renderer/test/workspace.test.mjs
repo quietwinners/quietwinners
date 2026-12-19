@@ -1517,7 +1517,7 @@ test("PlaybookCardView handles malformed hand-edited v3 fields, unknown enums, a
     knowledge_status: "superseded",
     evidence_level: "L9",
     tags: ["future_tag", { bad: true }],
-    conditions: { budget: "future_budget", cadence: 42 },
+    conditions: { budget: "future_budget", cadence: 42, time_to_results: "future_range" },
     at_a_glance: {
       best_for: { bad: 1 },
       skip_if: null,
@@ -1580,8 +1580,30 @@ test("PlaybookCardView handles malformed hand-edited v3 fields, unknown enums, a
   );
   assert.match(malformedHtml, /Malformed Hand-Edited Card/);
   assert.match(malformedHtml, /Future Tag/);
-  assert.match(malformedHtml, /Future Budget/);
-  assert.equal(malformedHtml.includes("workspace.playbooks.condition.budget.future_budget"), false);
+  assert.match(malformedHtml, /Future Range/);
+  assert.equal(malformedHtml.includes("workspace.playbooks.timeRange.future_range"), false);
+
+  const malformedRow = renderToString(
+    createElement(
+      RendererProvider,
+      null,
+      createElement(PlaybookCardView, {
+        mode: "list",
+        items: [
+          {
+            id: "local_pb_malformed",
+            slug: "malformed",
+            title: "Malformed Hand-Edited Card",
+            summary: "Summary",
+            source: "local",
+            conditions: malformedContent.conditions,
+          },
+        ],
+      }),
+    ),
+  );
+  assert.match(malformedRow, /Future Budget/);
+  assert.equal(malformedRow.includes("workspace.playbooks.condition.budget.future_budget"), false);
 
   const fallbackHtml = renderToString(
     createElement(

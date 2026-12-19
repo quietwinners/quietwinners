@@ -120,7 +120,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.16.1");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "2.17.0");
     assert.equal(MCP_CONTRACT.tools.length, 28);
     assert.equal(MCP_TOOL_NAMES.length, 28);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -2770,4 +2770,22 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
     assert.equal(second.value.replayed, true);
     assert.equal(second.value.spent_credits, 12.5);
   });
+});
+
+test("a playbook step without detail is written as its title alone", () => {
+  const body = browserEntry.renderPlaybookMarkdown("List a new tool in free directories", "Submit it in its first week.", {
+    entry_kind: "tactic",
+    knowledge_status: "draft",
+    evidence_level: "L5",
+    tags: [],
+    why_it_works: [],
+    proof: [],
+    how_to: { steps: [{ title: "Pick ten directories" }, { title: "Check the links", detail: "Open the page source." }] },
+    sources: [],
+    conflicts: [],
+    related: [],
+    history: [],
+  });
+  assert.match(body, /^1\. \*\*Pick ten directories\*\*$/m);
+  assert.match(body, /^2\. \*\*Check the links\*\*: Open the page source\.$/m);
 });

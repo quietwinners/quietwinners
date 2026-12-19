@@ -662,6 +662,35 @@ describe("saved report links say how they open", () => {
     }
   });
 
+  it("keeps a step that is only a title, and still refuses one without a title", async () => {
+    const fake = fakeProviders();
+    const { runtime, cleanup } = makeRuntime({ fetchImpl: fake.fetchImpl });
+    const save = (steps) =>
+      runtime.dispatch("save_my_playbook", {
+        action: "create",
+        title: "List a new tool in free directories",
+        summary: "Submit the tool to free directories in its first week.",
+        content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L5", how_to: { steps } },
+      });
+    try {
+      await assert.rejects(save([{ detail: "Pick directories with real visitors." }]), (error) => {
+        assert.equal(error.code, "PLAYBOOK_VALIDATION_FAILED");
+        assert.match(error.message, /Each step requires a non-empty title/);
+        return true;
+      });
+
+      const saved = await save([{ title: "Pick ten directories" }, { title: "Check the links", detail: "Open the page source." }]);
+      assert.equal(saved.type, "ok", JSON.stringify(saved));
+      const read = await runtime.dispatch("get_my_playbooks", { private_playbook_id: saved.value.private_playbook_id });
+      assert.equal(read.type, "ok", JSON.stringify(read));
+      const text = JSON.stringify(read.value);
+      assert.match(text, /Pick ten directories/);
+      assert.equal(text.includes("undefined"), false);
+    } finally {
+      cleanup();
+    }
+  });
+
   it("builds the start command from this script, QUIETWINNERS_HOME and --db, quoting what a shell would split", () => {
     assert.equal(viewerCommandFor({}), "quietwinners serve");
     assert.equal(viewerCommandFor({ script: "/opt/qw/dist/cli.js" }), "node /opt/qw/dist/cli.js serve");

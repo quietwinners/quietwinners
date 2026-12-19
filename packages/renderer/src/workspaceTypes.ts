@@ -436,7 +436,6 @@ export interface PlaybookCardViewProps {
   relatedHref?: (playbookId: string) => string | null | undefined;
   /** Resolves what to show for a related playbook. Entries that resolve to nothing stay hidden. */
   relatedPlaybook?: (playbookId: string) => PlaybookRelatedData | null | undefined;
-  siteHref?: (host: string) => string | null | undefined;
   onSelectPlaybook?: (item: PlaybookSummaryData) => void;
   onInspect?: (payload: WorkspaceInspectPayload) => void;
   onPeek?: (payload: WorkspacePeekPayload) => void;

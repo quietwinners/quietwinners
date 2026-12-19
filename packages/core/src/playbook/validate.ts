@@ -1269,23 +1269,23 @@ export function validatePlaybookContent(
       severity: "error",
       code: "INVALID_TYPE",
       path: "content.how_to.steps",
-      message: "content.how_to.steps must be an array of { title, detail } objects.",
+      message: "content.how_to.steps must be an array of { title, detail? } objects.",
     });
   } else if (Array.isArray(rawHowTo.steps)) {
     rawHowTo.steps.forEach((step, idx) => {
       const p = `content.how_to.steps[${idx}]`;
       if (!isPlainObject(step)) {
-        issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each step must be an object with title and detail." });
+        issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each step must be an object with a title and an optional detail." });
         return;
       }
       const title = cleanOptionalString(step.title, `${p}.title`, issues) ?? "";
-      const detail = cleanOptionalString(step.detail, `${p}.detail`, issues) ?? "";
-      if (!title || !detail) {
+      const detail = cleanOptionalString(step.detail, `${p}.detail`, issues);
+      if (!title) {
         issues.push({
           severity: "error",
           code: "REQUIRED_FIELD",
           path: p,
-          message: "Each step requires non-empty title and detail.",
+          message: "Each step requires a non-empty title.",
         });
         return;
       }
@@ -1293,7 +1293,7 @@ export function validatePlaybookContent(
       const stepExamples = parseExamples(step.examples, `${p}.examples`, issues);
       steps.push({
         title,
-        detail,
+        ...(detail ? { detail } : {}),
         ...(caution ? { caution } : {}),
         ...(stepExamples.length > 0 ? { examples: stepExamples } : {}),
       });

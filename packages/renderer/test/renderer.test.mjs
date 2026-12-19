@@ -1357,7 +1357,6 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
       id === "pb_free_tools_v1"
         ? { title: "Free tools that rank", summary: "Answer the task first.", tags: [{ key: "free_tools", label: "Free tools" }] }
         : null,
-    siteHref: (host) => `/sites/${host}`,
     projectFitSlot: createElement("div", { "data-fit-card": "good_fit" }, "Good fit for your utility project"),
     headerActionsSlot: createElement("button", { type: "button", "data-export-btn": "yaml" }, "Export .yaml"),
   });
@@ -1368,8 +1367,6 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
     "Single-Purpose Free Tool Pages</h1>",
     'class="qw-pb-lead"',
     'data-fact="best-for"',
-    'data-fact="not-for"',
-    'data-fact="requirements"',
     'data-fact="time"',
     'data-slot="project-fit"',
     'data-section-kind="my-runs"',
@@ -1385,8 +1382,9 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   assert.match(html, /href="\/playbooks"/);
   assert.match(html, /data-export-btn="yaml"/);
 
-  // Requirements read as one phrase; a one-person tactic does not need to say so.
-  assert.match(html, /data-fact="requirements"><dt>Requirements<\/dt><dd>Zero budget, one-off, 1-2 weeks build<\/dd>/);
+  // Who it is not for and what it takes stay in the data, for assistants and the list filters.
+  assert.doesNotMatch(html, /data-fact="(?:not-for|requirements)"/);
+  assert.doesNotMatch(visibleText(html), /heavy server GPUs|Zero budget|1-2 weeks build/);
   assert.match(html, /data-fact="time"><dt>Time to results<\/dt><dd>2 weeks to 3 months<\/dd>/);
   assert.equal(visibleText(html).includes("Solo"), false);
 
@@ -1404,8 +1402,10 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
     /<a[^>]*href="https:\/\/safe-source\.example\/converter-analysis"[^>]*>the <code class="qw-pb-code">noindex<\/code> guide/,
   );
 
-  // Evidence rows name the site, link to it and lead with the number.
-  assert.match(html, /data-proof-outcome="positive"[\s\S]*href="\/sites\/fastpdf\.example"[\s\S]*\+34% sign-ups/);
+  // Evidence rows name the site, open the source behind the row and lead with the number.
+  const firstRow = html.slice(html.indexOf('data-proof-outcome="positive"'), html.indexOf('data-proof-outcome="cautionary"'));
+  assert.match(firstRow, /href="https:\/\/safe-source\.example\/converter-analysis"[\s\S]*fastpdf\.example[\s\S]*\+34% sign-ups/);
+  assert.match(firstRow, /title="Converter Studio Growth Analysis"/);
   assert.match(html, /data-proof-outcome="cautionary"[\s\S]*thinclone\.example/);
   // Options to choose between sit under the table's own caption, not under "Real examples".
   assert.match(
@@ -1437,6 +1437,74 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   ]) {
     assert.equal(text.includes(hidden), false, hidden);
   }
+});
+
+test("An evidence row opens the source it cites, and stays plain text when there is nothing to open", () => {
+  const source = (ref, url, title = ref) => ({
+    ref,
+    url,
+    title,
+    author: "Author",
+    publisher: "Publisher",
+    evidence_level: "L3",
+    origin: "observed_external",
+    published_at: "2026-10-01",
+    verified_at: "2026-12-01",
+  });
+  const three = [
+    source("R1", "https://one.example/post", "First post"),
+    source("R2", "https://two.example/post", "Second post"),
+    source("R3", null, "Interview"),
+  ];
+  /** The address and tooltip of the row's name, or null when the name is not a link. */
+  const opens = (item, sources = three) => {
+    const html = renderPlaybook({
+      playbook: PLAYBOOK_SUMMARY,
+      detail: {
+        content: buildStructuredPlaybookContent({
+          proof: [{ subject: "site.example", host: "site.example", outcome: "positive", ...item }],
+          sources,
+        }),
+        examples: [],
+      },
+    });
+    const start = html.indexOf('data-proof-outcome="positive"');
+    const row = html.slice(start, html.indexOf("</li>", start));
+    assert.match(row, /qw-pb-case-name[^>]*>site\.example</);
+    const link = /<a\b[^>]*\bqw-pb-case-name\b[^>]*>/.exec(row)?.[0];
+    return link ? [/href="([^"]*)"/.exec(link)?.[1], /title="([^"]*)"/.exec(link)?.[1]] : null;
+  };
+  const first = ["https://one.example/post", "First post"];
+  const second = ["https://two.example/post", "Second post"];
+
+  // The source of the number wins, then [R#] in the text, then a source the words link to.
+  assert.deepEqual(opens({ metric: "+9% [R2]", takeaway: "Moved the form up [R1]." }), second);
+  assert.deepEqual(opens({ takeaway: "Uses [this layout](R1) and reports the result [R2]." }), second);
+  assert.deepEqual(opens({ takeaway: "Uses [this layout](R1)." }), first);
+  // A source without an address is passed over.
+  assert.deepEqual(opens({ takeaway: "Said so twice [R3, R1]." }), first);
+  assert.equal(opens({ takeaway: "Said so in an interview [R3]." }), null);
+  // With several sources an uncited row cannot say which one it came from; with one it can.
+  assert.equal(opens({ takeaway: "Moved the form up." }), null);
+  assert.deepEqual(opens({ takeaway: "Moved the form up." }, [three[0]]), first);
+  assert.equal(opens({ takeaway: "Moved the form up [R1]." }, [source("R1", "javascript:alert(1)")]), null);
+  assert.equal(opens({ takeaway: "Moved the form up [R7]." }), null);
+});
+
+test("A step that is only a title draws no empty paragraph", () => {
+  const html = renderPlaybook({
+    playbook: PLAYBOOK_SUMMARY,
+    detail: {
+      content: buildStructuredPlaybookContent({
+        how_to: { steps: [{ title: "List the tool in one directory" }, { title: "Check the link", detail: "Open the page source." }] },
+      }),
+      examples: [],
+    },
+  });
+  const firstStep = html.slice(html.indexOf("List the tool in one directory"), html.indexOf("Check the link"));
+  assert.ok(firstStep.length > 0);
+  assert.equal(firstStep.includes("<p"), false);
+  assert.match(html, /Open the page source\./);
 });
 
 test("PlaybookCardView pairs a belief with the facts on a claim check and leaves out anything to carry out", () => {
@@ -1588,7 +1656,6 @@ test("PlaybookCardView escapes untrusted text, drops unsafe links, and keeps its
     backHref: "javascript:alert(1)",
     relatedHref: () => "javascript:alert(9)",
     relatedPlaybook: () => ({ title: xss, summary: xss }),
-    siteHref: () => "data:text/html,<script>alert(10)</script>",
     detail: {
       content,
       examples: [{ period: "2026-12", host: "unsafe-link.example", href: "javascript:alert(2)", role: "benchmark", summary: xss }],

@@ -24,6 +24,7 @@ import {
   asText,
   asTextList,
   asTrimmedText,
+  findRowSource,
   isPlainRecord,
   plainPlaybookText,
   type PlaybookCiteContextValue,
@@ -75,6 +76,7 @@ function CaseRow({
   host,
   name,
   href,
+  hrefTitle,
   metric,
   children,
   ...rest
@@ -82,6 +84,8 @@ function CaseRow({
   host: string;
   name: string;
   href: string | null;
+  /** What the link opens, when the name alone does not say it. */
+  hrefTitle?: string | undefined;
   metric?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -101,6 +105,7 @@ function CaseRow({
             <RendererLink
               href={href}
               className="qw-pb-case-name"
+              title={hrefTitle}
               onClick={(event) => event.stopPropagation()}
             >
               {name}
@@ -121,7 +126,6 @@ export function EvidenceList({
   examples,
   cite,
   slug,
-  siteHref,
   onInspect,
   formatters,
 }: {
@@ -129,27 +133,25 @@ export function EvidenceList({
   examples: readonly PlaybookExampleData[];
   cite: PlaybookCiteContextValue;
   slug: string;
-  siteHref: PlaybookCardViewProps["siteHref"];
   onInspect: PlaybookCardViewProps["onInspect"];
   formatters: Formatters;
 }) {
   const { t } = useRendererContext();
   if (proof.length === 0 && examples.length === 0) return null;
-  const hrefFor = (host: string, own?: string | null) =>
-    sanitizeRendererHref(own ?? null, false) ??
-    (host && siteHref ? sanitizeRendererHref(siteHref(host), false) : null);
   return (
     <ul className="qw-pb-marked-list" data-section-kind="proof">
       {proof.map((item, idx) => {
         const host = asTrimmedText(item.host);
         const takeaway = asTrimmedText(item.takeaway);
         const metric = asTrimmedText(item.metric);
+        const source = findRowSource([metric, takeaway], cite);
         return (
           <CaseRow
             key={`proof-${idx}`}
             host={host}
             name={plainPlaybookText(asTrimmedText(item.subject)) || host}
-            href={hrefFor(host)}
+            href={source?.url ?? null}
+            hrefTitle={source?.title}
             metric={
               metric ? <PlaybookCitedText text={metric} cite={cite} scopeKey={`metric-${idx}`} /> : null
             }
@@ -168,7 +170,7 @@ export function EvidenceList({
             key={`live-${example.host}-${idx}`}
             host={example.host}
             name={example.host}
-            href={hrefFor(example.host, example.href)}
+            href={sanitizeRendererHref(example.href, false)}
             metric={[
               t(`workspace.playbooks.role.${example.role}`),
               formatters.formatMonth(example.period),

@@ -1324,7 +1324,7 @@ function coerceStructuredContent(
       severity: "error",
       code: "INVALID_TYPE",
       path: "content.how_to.steps",
-      message: "content.how_to.steps must be an array of { title, detail } objects.",
+      message: "content.how_to.steps must be an array of { title, detail? } objects.",
     });
   } else if (Array.isArray(howToObj.steps)) {
     howToObj.steps.forEach((s, idx) => {
@@ -1335,7 +1335,7 @@ function coerceStructuredContent(
           severity: "error",
           code: "INVALID_TYPE",
           path: itemPath,
-          message: "Each step must be an object with title and detail strings.",
+          message: "Each step must be an object with a title and an optional detail.",
         });
         return;
       }
@@ -1344,18 +1344,18 @@ function coerceStructuredContent(
       const detail = checkOptionalStr(obj.detail, `${itemPath}.detail`);
       const caution = checkOptionalStr(obj.caution, `${itemPath}.caution`);
       const examples = collectExamples(obj.examples, `${itemPath}.examples`);
-      if (!title || !detail) {
+      if (!title) {
         coercionIssues.push({
           severity: "error",
           code: "REQUIRED_FIELD",
           path: itemPath,
-          message: "Each step requires both title and detail strings.",
+          message: "Each step requires a non-empty title.",
         });
         return;
       }
       steps.push({
         title,
-        detail,
+        ...(detail ? { detail } : {}),
         ...(caution ? { caution } : {}),
         ...(examples.length > 0 ? { examples } : {}),
       });

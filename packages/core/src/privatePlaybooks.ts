@@ -174,7 +174,7 @@ export function playbookLeadText(content: PlaybookContent): string {
     content.why_it_works[0],
     content.claim_verdict?.reasoning,
     content.notes,
-    content.how_to.steps[0]?.detail,
+    content.how_to.steps[0]?.detail ?? content.how_to.steps[0]?.title,
     content.first_test?.experiment,
   ].find((text) => text?.trim());
   return stripCitationTags(lead ?? "");

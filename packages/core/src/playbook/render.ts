@@ -283,7 +283,8 @@ export function renderPlaybookMarkdown(
       lines.push("");
     }
     steps.forEach((step, idx) => {
-      lines.push(`${idx + 1}. **${safeInlineMarkdown(step?.title)}**: ${safeInlineMarkdown(step?.detail)}`);
+      const detail = safeInlineMarkdown(step?.detail);
+      lines.push(`${idx + 1}. **${safeInlineMarkdown(step?.title)}**${detail ? `: ${detail}` : ""}`);
       // Nested lines must line up with the text after the step number to stay inside the list item.
       const pad = " ".repeat(`${idx + 1}. `.length);
       const caution = safeInlineMarkdown(step?.caution);
