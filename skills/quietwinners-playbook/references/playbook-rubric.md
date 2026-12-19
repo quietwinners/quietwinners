@@ -2,7 +2,7 @@
 
 What to save, which type it is, and how to write it so a busy builder gets it in one read. Section 4 is the part people see on the page; read it before drafting any field.
 
-A playbook holds one reusable lever for the reader's own product. Never save a brand case study, and never audit one product's numbers in a `claim_check`. What happened on a named site goes in `proof`.
+A playbook holds one reusable move for the reader's own product. Never save a brand case study, and never audit one product's numbers in a `claim_check`. What happened on a named site goes in `proof`.
 
 ## 1. Is it worth saving?
 
@@ -10,7 +10,7 @@ A playbook holds one reusable lever for the reader's own product. Never save a b
 - **Private `active`**: say what looks weak (fluff, missing baseline, tied to one brand, survivorship bias) and suggest generalizing, skipping or a `draft`, then respect the user's choice.
 - **Public `active`**: must pass all three baselines and at least one addition, with no red flags.
 
-**Baselines**: (1) it changes what a builder runs, skips or stops; (2) it rests on something inspectable (docs, live pages, metrics, first-party logs); (3) it is one lever that works on any reader's product.
+**Baselines**: (1) it changes what a builder runs, skips or stops; (2) it rests on something inspectable (docs, live pages, metrics, first-party logs); (3) it is one tactic that works on any reader's product.
 
 **Additions** (at least one): overturns an assumption or shows where it fails; explains a cause that transfers; names a costly trap or a stop-loss; brings `L1`-`L3` data, a verified site or a counter-example.
 
@@ -40,7 +40,7 @@ Never invent steps to fill out a claim check. When the source also gives a real 
 
 ### Splitting one source
 
-Extract every independent lever the source supports, however many there are; never pad.
+Extract every independent tactic the source supports, however many there are; never pad.
 
 1. Strip brand specifics before listing candidates.
 2. Split A from B only if a team can adopt, test or drop A alone. Keep coupled sub-steps in one playbook, and merge candidates that would give the reader the same advice, such as one belief told from two sides.
@@ -50,7 +50,7 @@ Extract every independent lever the source supports, however many there are; nev
 
 ## 3. Tags and conditions
 
-Call `search_playbooks` (`mode` `catalog`) for the live tags, their `parent_id`, `aliases` and `ai_note`. Never guess slugs. Put the main lever first, add at most two more, use a parent tag only when no child fits (never both), and follow each `ai_note`. Personal labels go in top-level `custom_tags`.
+Call `search_playbooks` (`mode` `catalog`) for the live tags, their `parent_id`, `aliases` and `ai_note`. Never guess slugs. Put the primary tag first, add at most two more, use a parent tag only when no child fits (never both), and follow each `ai_note`. Personal labels go in top-level `custom_tags`.
 
 | Group | Scope |
 |---|---|
@@ -61,7 +61,7 @@ Call `search_playbooks` (`mode` `catalog`) for the live tags, their `parent_id`,
 | `conversion` | Landing pages, onboarding, pricing, paywalls, checkout |
 | `retention` | Lifecycle messages, habits, churn saves, win-back, payment recovery, referrals |
 | `analytics` | Instrumentation, metrics, attribution, experiments |
-| `ops` | Survival guardrails (moderation, API caps, chargebacks, store bans, taxes) and small-team operations; no enterprise bureaucracy |
+| `ops` | Survival basics (moderation, API caps, chargebacks, store bans, taxes) and small-team operations; no enterprise bureaucracy |
 
 Tactics carry all four `conditions`. Follow the source when it states one; otherwise judge for a small team that uses AI coding and writing tools, not for the company in the story. Use `null` only when a field cannot be judged.
 
@@ -76,49 +76,56 @@ Tactics carry all four `conditions`. Follow the source when it states one; other
 
 ## 4. How to write it
 
-### One fact, one place
+### Each field has one job
 
-Most bloat comes from saying the same thing in several fields. Every fact has one home:
+Most bloat comes from repeating the same action in five fields. Actions unfold in `how_to.steps` and nowhere else:
 
-| What you know | Where it goes |
-|---|---|
-| What to do and what it brings (claim check: what to look at instead) | `summary` |
-| Who it suits, who it does not | `at_a_glance.best_for`, `skip_if` |
-| Money, time and people it takes | `conditions`, plus a few words in `cost_note` |
-| Why it works | `why_it_works` |
-| What happened on a real site, good or bad | `proof`: the number in `metric`, the story in `takeaway` |
-| A live example that reports no result | `proof` with `outcome` `reference` |
-| A trap while doing a step | that step's `caution` |
-| Wording or code to copy | that step's `examples` |
-| When to scale up or stop | `first_test` |
-| Doubts about a source: bias, missing baseline, conflicting accounts | `sources[].note` (kept for the next assistant, never shown) |
-| What you could not check, what is still missing | `sources[].note`; your reply only when it changes what the user should do |
+| Field | Owns | Leave out |
+|---|---|---|
+| `title` | One plain action (`claim_check`: what is true) | Outcome tails, coined jargon, tag names, actions joined with "and" |
+| `summary` | Overall approach and observed result in 1-2 sentences (`claim_check`: what to look at instead) | Step lists, uncredited effects |
+| `at_a_glance.best_for`, `skip_if` | Who it fits and who should skip it (pages show only `best_for` and `time_to_results` up top; `skip_if` and `conditions` still drive matching and filters) | Traps that break execution (put those in that step's `caution`) |
+| `conditions`, `cost_note` | Extra cash, cadence, people, time to results | Audience descriptions |
+| `why_it_works` | Cause only: why users or the platform react this way | Steps or `summary` repeated |
+| `proof` | What happened on a real site or study (`reference` when no result was reported) | General advice, internal version numbers, split before/after rows |
+| `how_to.steps` | The only place actions unfold, plus traps (`caution`) and copy-ready `examples` | Brand stories, restating `title` in `detail` |
+| `first_test` | Which single piece to try first and scale/stop numbers | Full step list |
+| `sources[].note` | Source doubts (bias, missing baseline, other channels, unchecked items); never shown | — |
 
-### State what happened; leave out disclaimers
+### Titles, proof, and honest results
 
-Name who did it, the number, and what else happened in the same period. A bad result is a fact and sits in the same `proof` row as the good one. Do not write sentences about evidence that is missing, unpublished or unproven, about numbers being suggestions, or about something being for reference only. If the sources do not support a statement, drop it or say the smaller thing they do support.
+- **Titles**: state **one concrete action** the way you would tell a teammate, with the result in `summary` instead. Never coin abstract compound nouns or put tag names in the title. If you need "and" or "plus" to tie separate actions together, split them into separate playbooks or name their shared goal. For a `claim_check`, state what is true directly.
+- **Standalone proof**: every `proof` row must make sense without the source — who they are (a few words of context if not universal), what they did, and how numbers moved before and after. Merge before-and-after phases for one site into one contrasting row. Never copy the source's internal version numbers or code names (such as "3.0 to 6.0" or "v8"); describe what changed in plain words.
+- **Honest effects**: credit a tactic for a number only when the source does. If a number stayed flat before and after, or other changes ran together, report the before-and-after numbers without claiming this move caused them.
+- **No disclaimers**: a bad result is a fact and sits beside the good one. Never write about missing, unpublished, or unproven evidence, thresholds being "just a starting point", or "to do" follow-ups. Drop unsupported claims or state the smaller thing the source supports.
 
 | Instead of | Write |
 |---|---|
-| "The feature is official, but the post shared no data and nobody has published results." | "After a reader follows your site, your pages are more likely to show up in their top results." |
-| "It can lift sign-ups, though there is no proof it lasts." | "Sign-ups rose 34% in six weeks; refunds doubled in the same period." |
-| "These thresholds are only a starting point, adjust as needed." | Only the thresholds, tagged `[Inference]`. Pages hide the tag. |
-| "To do: check traffic per directory, then turn this into a full card." | Nothing here. Tell the user in chat. |
+| "Google launched this feature, though no one has published traffic lifts yet." | "Once a reader follows your site, your pages surface higher in their search results." |
+| "Moving the FAQ under pricing drove refunds to a record low." *(when refunds were 2.1% before and 2.0% after)* | "Refunds were 2.1% before the move and 2.0% after." |
+| "These thresholds are rough suggestions; tune them to your business." | Only the thresholds, tagged `[Inference]`. Pages hide the tag. |
+| "To do: verify refund numbers next month, then finalize this entry." | Nothing here. Tell the user in chat. |
 
-### Write for the reader, not about your work
+### Steps, examples, and voice
 
-The reader never saw the source, the chat or the other cards. Leave out notes to self, the saving process, "this card", "the thread", "the author says" and "the example above". Refer to a site by its domain. Keep steps to the action itself: what a named site did belongs in `proof`, not in a step. `notes` is only for the user's own raw idea on a quick `draft`.
+- **Steps**: start each step `title` with an action. Omit `detail` (or leave it empty) when the title already says enough; never reword `title` in `detail`. Keep brand stories in `proof`. Put any trap that breaks a step — including risks from `skip_if` a builder would get hurt by — in that step's `caution`.
+- **Examples**: every active `tactic` needs at least one concrete example (`snippet` to copy and adapt, or `compare` with `bad` vs. `good` for a common mistake). Never write blank fill-in templates like `[insert benefit here]`. On private saves, call `get_my_projects` first (when available) and tailor the example to a fitting user project; otherwise use a realistic product.
+- **Write like a person**: write for someone who never saw the source, this chat, or other entries — no "this card", "the thread", "the author says", or process notes (`notes` is only for raw draft ideas). Refer to sites by domain. Draft directly in the user's language instead of translating sentences or prompt terms word for word; use everyday trade terms and explain an unfamiliar metric once. Say what to do instead of opening with "don't", rhetorical questions, slogans, or "not X, Y" contrasts.
 
-### Plain, professional wording
+### Good vs. bad
 
-- The title names the action and what it brings. A claim check's title states what is true.
-- Say what to do. Avoid sentences that open with "don't", rhetorical questions, slogans and stacked two-word commands.
-- Use terms people in the trade use, and explain an unfamiliar metric once, where it first appears.
-- Write in the user's language from scratch; do not translate the source's sentences. Use that market's own term for a concept instead of leaving the source's word in the sentence.
+| Part | Avoid | Write instead |
+|---|---|---|
+| **Title** (`tactic`) | `Use transparent trial billing timelines and pre-charge reminders to lift paid conversion` *(stacked nouns, two actions, outcome tail)* | `Show a day-by-day trial billing timeline on the paywall` |
+| **Title** (`claim_check`) | `Buyers do not hate checkout forms, they hate surprise costs` *(stiff "not X, Y" contrast)* | `Unexpected shipping fees drive far more checkout drops than form length` |
+| **Summary** | `Remove the signup wall, put shipping on the product page, show a running total beside payment fields, and pre-select the default card to slash abandonment.` *(step dump + overclaimed cause)* | `Show total shipping and tax on the cart screen before asking for payment details. One apparel store saw checkout drop-off move from 68% to 59% after putting fee estimates upfront.` |
+| **Proof** | `Team reported v3–v5 ran with a 7-day trial and 11% conversion. Later v7 switched to annual-only.` *(internal versions, no context, split story)* | `Northwind, a habit-tracking app, initially offered free trials on both monthly and annual plans with 11% trial-to-paid conversion. After limiting trials to the annual plan, conversion reached 15% and revenue per 100 installs rose 38% [R1] [Unverified].` |
+| **Step** | **Title:** `Add a pre-billing notification trigger` / **Detail:** `Send users an automated notification trigger two days before their free trial ends so they know a charge is coming.` *(jargon; `detail` repeats `title`)* | **Title:** `Email trial users two days before their first charge` / **Detail:** *(omit — title says it all)* / **Caution:** `Link directly to one-click cancellation; burying the cancel link triggers chargebacks instead of saving renewals.` |
+| **Example** | `snippet`: `"Hi {{name}}, your [Product] trial ends in [X] days. Click here to manage [plan]."` *(blank fill-in template)* | `compare` — **Bad:** `"Your trial is ending soon. Upgrade today to keep enjoying all Pro features."` / **Good:** `"Your 7-day PulseMail trial ends Friday, and we'll charge $29 for the annual plan then. Keep using it to stay on, or cancel in two clicks here."` |
 
 ### Length
 
-The page shows everything you write, so shorter wins. The validator warns (`TRIM_TEXT`, `TRIM_LIST`) above these limits; fix it by cutting, not by moving text elsewhere. Two Chinese, Japanese or Korean characters count as one word.
+The page shows what you write, so shorter wins. The validator warns (`TRIM_TEXT`, `TRIM_LIST`) above these limits; fix it by cutting, not moving text elsewhere. Two Chinese, Japanese or Korean characters count as one word.
 
 | Field | Limit |
 |---|---|
@@ -128,39 +135,27 @@ The page shows everything you write, so shorter wins. The validator warns (`TRIM
 | `why_it_works` | 80 words, one paragraph |
 | `proof` | 4 rows; `metric` 14 words, `takeaway` 55 |
 | `how_to.prerequisites` | 20 words |
-| `how_to.steps` | 3-6 steps; `title` 12 words, `detail` 55, `caution` 40 |
+| `how_to.steps` | 3-6 steps; `title` 12 words, `detail` 55 (omit when title is enough), `caution` 40 |
 | `first_test` | `experiment` 40 words, `pass_signal` and `kill_criteria` 22 each |
 | `claim_verdict` | `statement` 22 words, `reasoning` 28, `exceptions` 40 |
 
 ### Links and citations
 
-- `[their spam policy](R2)` links words to one source. Use it where a reader would want to open something: an official rule, a live example. The parentheses take a `ref`, never a URL.
-- `[R1]` records where a figure came from; two sources are `[R1, R2]`. Use it on numbers and key facts, not on every sentence; pages show it only above 10 sources.
+- `[their spam policy](R2)` links words to one source (an official rule or live example). The parentheses take a `ref`, never a URL.
+- `[R1]` records where a figure came from (`[R1, R2]` for two). Use it on numbers and key facts, not every sentence; pages show it only above 10 sources.
 - `[Inference]` marks your own deduction, `[Unverified]` a figure only its author vouches for. Pages hide both, so name who reports such a figure: "Example's founder reports 34% more sign-ups".
-- Keep all tags in ASCII in every language, and out of `title`, `summary`, a proof row's `subject` and step `examples`, which people copy as they are. Wrap code and HTML in backticks.
+- Keep all tags in ASCII in every language, and out of `title`, `summary`, `proof[].subject` and step `examples`. Wrap code and HTML in backticks.
 
-### Tactic fields
+### Tactic and claim-check notes
 
-- **`why_it_works`**: one paragraph on the cause, in terms the reader can apply to their product. The summary already said what it brings, so start from why that happens: what the user or platform does, and what changes.
-- **`flow`**: only for a real multi-stage funnel or loop, and only if it says more than the paragraph.
-- **`proof`**: every row is someone using this tactic, results first, then `reference` rows. `metric` is a result of this tactic; never put a site's overall traffic there. Report what the site actually did, even where your steps improve on it. A background fact about a platform goes in `why_it_works` or a `caution`.
-- **`comparison_table`** (either type): only for real benchmarks or option trade-offs found in the sources. Its numbers are not repeated in `proof`.
+- **`flow`**: only for a real multi-stage funnel or loop that adds more than `why_it_works`.
+- **`proof`**: results first, then `reference` rows. `metric` is a result of this tactic, never overall site traffic. Report what the site actually did, even if your steps improve on it; platform background goes in `why_it_works` or a `caution`. On a `claim_check`, `cautionary` speaks against the belief, `positive` for it, and one site is enough when the belief is market-wide.
+- **`comparison_table`** (either type): only for real benchmarks or option trade-offs from sources; never repeat its numbers in `proof`.
 - **`how_to.prerequisites`**: tools, accounts or permissions needed, not the audience again.
-- **`how_to.steps`**: each starts with an action and carries its own `examples`: a `snippet` to copy, or a `compare` when the wrong version is a common mistake. Merge a step that only measures into `first_test`, or into the last step when there is no `first_test`.
-- **`how_to.checks`**: optional checks for a coding assistant; not shown on the page.
-- **`first_test`**: one small trial, the line for scaling up and the line for stopping. Leave it out for compliance, architecture or one-time setup where a trial makes no sense.
-
-### Claim check fields
-
-- **`claim_verdict.statement`**: the belief in the words people use.
-- **`claim_verdict.reasoning`**: what is true and why the belief fails, in one sentence that says more than the title. The page shows the two side by side, so do not write the verdict as a word such as "false".
-- **`proof`**: one row per piece of evidence, with the numbers; `cautionary` speaks against the belief, `positive` for it, `reference` is a rule or page without a result. One site can be the evidence as long as the belief is held across the market.
-- **`claim_verdict.exceptions`**: where the belief or the metric is still useful.
-- **`at_a_glance.best_for`**: who tends to make this mistake. Shown in the list and used for matching, not on the page itself.
-
-### Status
-
-Use `contested` only when sources disagree about the tactic as you wrote it. If you rewrote it to avoid the disputed part, it is `active`.
+- **`how_to.steps`**: merge a measure-only step into `first_test`, or into the last step when there is no `first_test`. `how_to.checks` are optional checks for a coding assistant (hidden on the page).
+- **`first_test`**: leave out for compliance, architecture or one-time setup where a trial makes no sense.
+- **`claim_verdict`**: `statement` uses the words people say; `reasoning` explains what is true in one sentence that adds to the title (never a word like "false", since the page shows both side by side); `exceptions` says where the belief still applies. `at_a_glance.best_for` names who tends to make this mistake (used in lists and matching, hidden on the page).
+- **Status**: use `contested` only when sources disagree about the tactic as written; if you rewrote around the disputed part, use `active`.
 
 ## 5. Evidence and sources
 
@@ -198,7 +193,10 @@ Check every outside source for these and record what you find in `sources[].note
 
 ## 7. Examples
 
-A tactic:
+A tactic (`title` and `summary` are top-level arguments; the JSON below is `content`):
+
+- **Title:** Put a working calculator on the landing page for task queries
+- **Summary:** Replace static how-to guides with a free calculator for each narrow search task, then offer your product under the result. One site lifted organic sign-ups by 34% in six weeks.
 
 ```json
 {
@@ -211,29 +209,31 @@ A tactic:
     "cost_note": "one to three days"
   },
   "why_it_works": [
-    "People who type an exact task into search want it done now and leave generic pages. A working tool on the landing page finishes the task, then introduces the product while they are still there [Inference]."
+    "People who type an exact task into search want an answer now and bounce from generic guides. Finishing the calculation on the landing page earns trust right before you introduce the paid workflow [Inference]."
   ],
   "proof": [
     {
       "subject": "example-calc.com", "host": "example-calc.com", "outcome": "positive",
-      "metric": "+34% organic sign-ups in six weeks",
-      "takeaway": "Replaced static guides with calculator pages. Time on page doubled, and paid conversion stayed flat [R1]."
+      "metric": "Organic sign-ups +34% in six weeks",
+      "takeaway": "Example Calc, a freelance invoicing app, replaced static tax guides with interactive calculators. Organic sign-ups rose 34% and time on page doubled, while paid conversion stayed flat [R1] [Unverified]."
     }
   ],
   "how_to": {
     "prerequisites": "Ten long-tail task queries with clear inputs",
     "steps": [
-      { "title": "Build one tool per query", "detail": "Put `<div data-calc></div>` above the fold with working defaults and no login.", "caution": "Vary the inputs or the output logic on each page; pages that only swap a word rarely get indexed." },
-      { "title": "Offer the product on the result", "detail": "Place one next step under the computed output.",
-        "examples": [{ "kind": "snippet", "label": "Button copy", "text": "Save this result and track it monthly", "style": "prose" }] },
-      { "title": "Link the tools to each other", "detail": "Under each result, link the two tools people need next, and list every tool in one sitemap." }
+      { "title": "Put one working calculator above the fold for each search query", "detail": "Render `<div data-calc></div>` with realistic defaults and zero login wall.", "caution": "Vary the inputs or formula on each page; pages that only swap a keyword rarely get indexed." },
+      { "title": "Place one product next step directly under the computed result",
+        "examples": [
+          { "kind": "compare", "label": "Next-step button copy", "bad": "Sign up free to learn more about our platform", "good": "Save this tax estimate and track quarterly invoices" }
+        ] },
+      { "title": "Link two next-step calculators under each result and add a sitemap" }
     ],
     "checks": [{ "what": "Works without an account", "verify": "Open in a private window and finish one calculation in under 15 seconds." }]
   },
   "first_test": {
-    "experiment": "Publish three tool pages and watch them for 30 days.",
-    "pass_signal": "At least 2% of finished calculations click through [Inference]",
-    "kill_criteria": "Below 0.5%, or fewer than two pages indexed [Inference]"
+    "experiment": "Ship three calculators and watch organic traffic and clicks for 30 days.",
+    "pass_signal": "At least 2% of finished calculations click the product link [Inference]",
+    "kill_criteria": "Below 0.5% click-through, or fewer than two pages indexed [Inference]"
   },
   "sources": [{
     "ref": "R1", "title": "How we replaced guides with calculators", "author": "Author", "publisher": "Example Blog",
@@ -245,7 +245,10 @@ A tactic:
 }
 ```
 
-A claim check:
+A claim check (`title` and `summary` are top-level arguments; the JSON below is `content`):
+
+- **Title:** Rising page views often show visitor confusion rather than growth
+- **Summary:** Track sign-ups and completed tasks instead of raw page views when judging whether a redesign helped.
 
 ```json
 {
@@ -255,11 +258,11 @@ A claim check:
   "claim_verdict": {
     "statement": "More page views mean the product is growing",
     "verdict": "contradicted",
-    "reasoning": "Page views count loads, so one confused visitor can add ten",
+    "reasoning": "Page views count every page load, so one lost visitor clicking back and forth adds ten",
     "exceptions": "Page views still help size ad inventory and spot broken pagination."
   },
   "proof": [
-    { "subject": "example-app.com", "host": "example-app.com", "outcome": "cautionary", "metric": "Views +60%, sign-ups -4%", "takeaway": "A redesign split one page into five. Views rose the same week and sign-ups fell [R1]." }
+    { "subject": "example-app.com", "host": "example-app.com", "outcome": "cautionary", "metric": "Views +60%, sign-ups -4%", "takeaway": "Example App, a project tracker, split one pricing page into five sub-pages. Page views rose 60% the same week while sign-ups fell 4% [R1]." }
   ],
   "sources": [{
     "ref": "R1", "title": "What our redesign did to the numbers", "author": "Author", "publisher": "Example Blog",
@@ -272,12 +275,12 @@ A claim check:
 
 ## 8. Read it back before you save it
 
-Read the draft top to bottom as someone who never saw the source, and fix every "yes":
+Read the draft top to bottom as a colleague who never saw the source, and fix every "yes":
 
-1. Is any point made twice? Keep the one in its home from the table in section 4.
-2. Does any sentence talk about what is missing, unproven, suggested or still to do?
-3. Does any step tell a story about a site instead of giving an action?
-4. Does any sentence only make sense if you saw the source or this chat?
-5. Is there anything to carry out in a claim check?
-6. Did the validator return `TRIM_TEXT` or `TRIM_LIST`?
-7. Read as a whole, does any statement contradict another one, or a source it cites? Check the entire entry, not only what you changed.
+1. **Title**: Does the title stack several actions with "and", tack on an outcome, coin abstract jargon, or leave a teammate wondering what to do?
+2. **Repetition**: Is any point told twice across `summary`, `why_it_works`, `proof`, `steps`, and `first_test`? Do actions appear outside `steps`, or does any step `detail` merely reword its `title`?
+3. **Proof**: Does any `proof` row rely on the source's internal version numbers or code names, leave out who the site is, or split one site's before-and-after story across separate rows?
+4. **Honest effects**: Does any sentence credit the tactic for a number that stayed flat or that the source never attributed to it?
+5. **Examples and traps**: Is an active `tactic` missing a concrete, copy-ready example (tailored to a fitting user project on private saves when available), or missing a step `caution` for a trap that breaks execution?
+6. **Natural voice**: Does any sentence sound translated word for word, talk about missing or unproven evidence, mention your own process, or only make sense with the source open?
+7. **Type, length, and consistency**: Is there anything to carry out in a `claim_check`, did the validator return `TRIM_TEXT` or `TRIM_LIST`, or does any statement contradict another field or a cited source? Check the entire entry, not only what you changed.
