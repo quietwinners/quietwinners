@@ -516,7 +516,7 @@ Personal and project-specific layer stored separately from the general playbook 
 
 ### my_notes.project_id
 
-Optional project id from `get_my_projects` to scope these notes to one project (or a deleted project's id to edit or clear its existing notes), or null for general personal notes. On hosted storage, saving non-empty notes with an existing `project_id` also attaches the playbook (or its active customized copy) to that project as `considering` when not already attached, leaving any existing status intact (clearing notes never attaches). If the project does not exist in the user's account yet, do not auto-create it; save with `project_id` null and ask whether to create and link it.
+Optional project id from `get_my_projects` (or a deleted project's id to edit or clear its notes), or null for general notes. On hosted storage, non-empty notes with an existing `project_id` attach the playbook (or active fork) as `considering` if unlinked, keeping any existing status (clearing never attaches). Never auto-create missing projects: save with null and ask; once created, save again with the new id and clear only the entries you just wrote under null, leaving earlier notes intact.
 
 ### my_notes.step_notes
 

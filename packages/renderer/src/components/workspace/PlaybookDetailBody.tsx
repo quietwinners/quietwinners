@@ -160,13 +160,14 @@ export function PlaybookDetailBody({
     record<PlaybookAtAGlance>(content?.at_a_glance) ??
     record<PlaybookAtAGlance>(playbook.atAGlance);
   const claim = record<PlaybookClaimVerdictRecord>(content?.claim_verdict);
+  const isContested = status === "contested";
   // A bare verdict word reads as a judgment on the playbook itself, so pair the belief with the facts.
+  // When contested, keep the claim label neutral even if `verdict` is `contradicted`.
   const claimLabel =
-    claim?.verdict === "contradicted"
+    !isContested && claim?.verdict === "contradicted"
       ? "workspace.playbooks.facts.myth"
       : "workspace.playbooks.facts.claim";
 
-  const isContested = status === "contested";
   const fact = (key: string, label: string, text: string): FactItem | null =>
     text ? { key, label: t(label), value: cited(text, `fact-${key}`) } : null;
   const horizon = asTrimmedText(conditions?.time_to_results);
@@ -174,7 +175,11 @@ export function PlaybookDetailBody({
     isClaim
       ? [
           fact("claim", claimLabel, asTrimmedText(claim?.statement)),
-          fact("reality", "workspace.playbooks.facts.reality", asTrimmedText(claim?.reasoning)),
+          fact(
+            "reality",
+            isContested ? "workspace.playbooks.contested.claimSummary" : "workspace.playbooks.facts.reality",
+            asTrimmedText(claim?.reasoning),
+          ),
         ]
       : isContested
         ? [
@@ -501,7 +506,17 @@ export function PlaybookDetailBody({
           {isContested ? conflictsSection : null}
 
           {isClaim ? (
-            evidence ? section("claim-evidence", t("workspace.playbooks.secClaimEvidence"), evidence) : null
+            evidence
+              ? section(
+                  "claim-evidence",
+                  t(
+                    isContested
+                      ? "workspace.playbooks.contested.secClaimEvidence"
+                      : "workspace.playbooks.secClaimEvidence",
+                  ),
+                  evidence,
+                )
+              : null
           ) : (
             <>
               {reasons.length > 0 || flow.length >= 2
@@ -609,7 +624,15 @@ export function PlaybookDetailBody({
             : null}
 
           {exceptions
-            ? section("exceptions", t("workspace.playbooks.secExceptions"), paragraph(exceptions, "exceptions"))
+            ? section(
+                "exceptions",
+                t(
+                  isContested
+                    ? "workspace.playbooks.contested.secExceptions"
+                    : "workspace.playbooks.secExceptions",
+                ),
+                paragraph(exceptions, "exceptions"),
+              )
             : null}
 
           {flat.mechanism

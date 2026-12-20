@@ -2249,5 +2249,67 @@ test("PlaybookCardView renders proof year and origin, caveats, text-fragment quo
       assert.match(htmlLoc, /\u9019\u9805\u6253\u6cd5\u76ee\u524d\u6709\u722d\u8b70\uff0c\u5f85\u9a57\u8b49/);
       assert.match(htmlLoc, /\u4f86\u6e90\uff1aMeasured on Acme App Stripe checkout funnel\./);
     }
+
+    // Active playbook conflicts heading must not repeat sideB label in Chinese
+    if (locale === "zh-Hans" || locale === "zh-Hant") {
+      assert.notEqual(
+        locMessages["workspace.playbooks.secConflicts"],
+        locMessages["workspace.playbooks.conflicts.sideB"],
+        `${locale} secConflicts heading must differ from conflicts.sideB`,
+      );
+    }
+
+    // Contested claim_check (even with verdict="contradicted") uses non-conclusive headings across all 7 locales
+    const contestedClaimHtml = renderToString(
+      createElement(
+        RendererProvider,
+        { locale, messages: locMessages },
+        createElement(PlaybookCardView, {
+          mode: "detail",
+          playbook: {
+            ...PLAYBOOK_SUMMARY,
+            id: "local_pb_contested-claim",
+            slug: "contested-claim",
+            title: "Trial cards always lift revenue",
+            summary: "Results vary by billing cadence.",
+            entryKind: "claim_check",
+            knowledgeStatus: "contested",
+          },
+          detail: {
+            content: {
+              entry_kind: "claim_check",
+              knowledge_status: "contested",
+              evidence_level: "L2",
+              tags: ["pricing_packaging"],
+              claim_verdict: {
+                statement: "Requiring a card upfront always raises trial revenue.",
+                verdict: "contradicted",
+                reasoning: "Results split sharply between self-serve tools and enterprise trials.",
+                exceptions: "High-intent annual plans sometimes convert better with upfront cards.",
+              },
+              proof: [v3Content.proof[0]],
+              conflicts: v3Content.conflicts,
+              sources: v3Content.sources,
+              history: v3Content.history,
+            },
+            examples: [],
+          },
+        }),
+      ),
+    );
+    assert.equal(contestedClaimHtml.includes("workspace.playbooks."), false, `${locale} contested claim leaked key`);
+    assert.equal(contestedClaimHtml.includes("\u2014"), false, `${locale} contested claim leaked em-dash`);
+    assert.ok(contestedClaimHtml.includes(locMessages["workspace.playbooks.facts.claim"]), `${locale} contested claim missing neutral claim label`);
+    assert.equal(contestedClaimHtml.includes(locMessages["workspace.playbooks.facts.myth"]), false, `${locale} contested claim must not use myth label`);
+    assert.ok(contestedClaimHtml.includes(locMessages["workspace.playbooks.contested.claimSummary"]), `${locale} contested claim missing claimSummary`);
+    assert.equal(contestedClaimHtml.includes(locMessages["workspace.playbooks.facts.reality"]), false, `${locale} contested claim must not use reality label`);
+    assert.ok(contestedClaimHtml.includes(locMessages["workspace.playbooks.contested.secConflictsClaim"]), `${locale} contested claim missing contested conflicts heading`);
+    assert.ok(contestedClaimHtml.includes(locMessages["workspace.playbooks.contested.secClaimEvidence"]), `${locale} contested claim missing contested evidence heading`);
+    assert.ok(contestedClaimHtml.includes(locMessages["workspace.playbooks.contested.secExceptions"]), `${locale} contested claim missing contested exceptions heading`);
+    assert.ok(
+      contestedClaimHtml.indexOf('data-section-kind="conflicts"') <
+        contestedClaimHtml.indexOf('data-section-kind="claim-evidence"'),
+      `${locale} contested claim places conflicts before evidence`,
+    );
   }
 });
