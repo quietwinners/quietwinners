@@ -775,19 +775,11 @@
           "type": "object",
           "additionalProperties": true
         },
-        "first_test": {
-          "type": "object",
-          "additionalProperties": true
-        },
         "how_to": {
           "type": "object",
           "additionalProperties": true
         },
         "sources": {
-          "type": "array",
-          "items": { "type": "object", "additionalProperties": true }
-        },
-        "my_runs": {
           "type": "array",
           "items": { "type": "object", "additionalProperties": true }
         },

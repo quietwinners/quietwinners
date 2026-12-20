@@ -105,8 +105,6 @@ export interface PlaybookAtAGlance {
   best_for: string;
   /** Optional: who should not use it. */
   skip_if?: string;
-  /** @deprecated Removed from new writes; retained only for reading legacy playbooks. */
-  cost_note?: string;
 }
 
 export interface PlaybookFlowStep {
@@ -177,16 +175,9 @@ export interface PlaybookSnippetExample {
 
 export type PlaybookExampleArtifact = PlaybookCompareExample | PlaybookSnippetExample;
 
-export interface PlaybookCheckItem {
-  what: string;
-  verify: string;
-}
-
 export interface PlaybookHowTo {
   prerequisites?: string;
   steps: PlaybookStep[];
-  /** @deprecated Removed from new writes; retained only for reading legacy playbooks. */
-  checks?: PlaybookCheckItem[];
 }
 
 export interface PlaybookSource {
@@ -201,8 +192,6 @@ export interface PlaybookSource {
   published_at: string | null;
   date_note?: string;
   verified_at: string;
-  /** @deprecated Removed from new writes; retained only for reading legacy playbooks. */
-  excerpt?: string;
   note?: string;
 }
 
@@ -219,13 +208,6 @@ export interface PlaybookSourceUpdate {
   date_note?: string | null;
   verified_at?: string;
   note?: string | null;
-}
-
-export interface PlaybookRunLog {
-  date: string;
-  project?: string;
-  outcome: PlaybookRunOutcome;
-  summary: string;
 }
 
 export interface PlaybookClaimVerdictRecord {
@@ -353,14 +335,10 @@ export interface PlaybookContent {
   proof: PlaybookProofItem[];
   /** Optional 2-6 row x 2-4 col benchmark or option comparison table when genuine numeric/structured data exists. */
   comparison_table?: PlaybookComparisonTable;
-  /** @deprecated Removed from new writes; product-specific validation tests live in `my_notes.first_test`. */
-  first_test?: PlaybookFirstTest;
   /** What to do. Empty on claim checks, which change a belief instead of asking for work. */
   how_to: PlaybookHowTo;
   /** Grounded source records referenced by `quotes` or inline `[label](R#)` links. */
   sources: PlaybookSource[];
-  /** @deprecated Removed from new writes; personal run logs live in `my_notes.runs`. */
-  my_runs?: PlaybookRunLog[];
   /** Required verdict record for active claim_check entries. */
   claim_verdict?: PlaybookClaimVerdictRecord;
   /** Required conflicting evidence entries when knowledge_status is contested. */
@@ -377,12 +355,6 @@ export interface PlaybookContent {
   history: PlaybookHistoryItem[];
   /** The owner's raw idea on a quick draft. The page shows it until why_it_works or claim_verdict is written. */
   notes?: string;
-}
-
-export interface PlaybookFirstTestPatch {
-  experiment?: string;
-  pass_signal?: string;
-  kill_criteria?: string;
 }
 
 export interface PlaybookEvolutionPatch {

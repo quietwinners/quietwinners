@@ -11,7 +11,13 @@ import { describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { createToolDispatcher, handleMcpMessage, validateToolResult } from "@quietwinners/core";
-import { createLocalRuntime, LocalPlaybookNotesStore, LocalPlaybookStore, SqliteSiteResearchStore } from "../dist/index.js";
+import {
+  createLocalRuntime,
+  LocalPlaybookNotesStore,
+  LocalPlaybookStore,
+  SqliteSiteResearchStore,
+} from "../dist/index.js";
+import { buildPlaybookDetailPayload, exportLocalPlaybookPayload } from "../dist/server/dashboardApi.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST_INDEX_URL = pathToFileURL(join(HERE, "..", "dist", "index.js")).href;
@@ -182,43 +188,25 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       assert.equal(ownRunOk.status, "saved");
       assert.equal(ownRunOk.my_notes.runs.length, 1);
 
-      // 4. All 5 removed fields are rejected on new saves (draft or active) with migration guidance.
-      const deprecatedCases = [
-        ["at_a_glance.cost_note", { at_a_glance: { best_for: "SaaS", cost_note: "1 day" } }, /conditions/],
-        ["content.first_test", { first_test: { experiment: "Test", kill_criteria: "Stop" } }, /my_notes\.first_test/],
-        ["content.my_runs", { my_runs: [{ date: "2026-12-10", outcome: "positive", summary: "Worked" }] }, /my_notes\.runs/],
-        ["how_to.checks", { how_to: { steps: [{ title: "Do it" }], checks: [{ what: "a", verify: "b" }] } }, /steps/],
-        [
-          "sources[].excerpt",
-          {
-            sources: [
-              {
-                ...makeQuotedTactic().sources[0],
-                excerpt: "Old excerpt",
-              },
-            ],
-          },
-          /quotes/,
-        ],
-      ];
-      for (const [label, patch, pattern] of deprecatedCases) {
-        const err = await callExpectError(
-          rt.dispatch,
-          "save_my_playbook",
-          {
-            action: "create",
-            title: `Deprecated ${label}`,
-            summary: "Should fail with migration guidance.",
-            content: makeQuotedTactic({ knowledge_status: "draft", ...patch }),
-          },
-          "INVALID_ARGUMENTS",
-          seq,
-        );
-        assert.ok(
-          err.data.fields.some((f) => pattern.test(f.problem)),
-          `Expected migration hint matching ${pattern} for ${label}, got ${JSON.stringify(err.data.fields)}`,
-        );
-      }
+      // 4. Unknown body fields are rejected with standard additionalProperties errors.
+      const unknownFieldErr = await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Unknown Body Field",
+          summary: "Should fail with standard schema rejection.",
+          content: makeQuotedTactic({ knowledge_status: "draft", unknown_field: "nope" }),
+        },
+        "INVALID_ARGUMENTS",
+        seq,
+      );
+      assert.ok(
+        unknownFieldErr.data.fields.some(
+          (f) => f.path === "content.unknown_field" && f.code === "additionalProperties",
+        ),
+        `Expected additionalProperties error, got ${JSON.stringify(unknownFieldErr.data.fields)}`,
+      );
 
       // 5. Single-source L4/L5 active claim_check fails; draft passes; 2 sources passes.
       const singleClaim = {
@@ -462,72 +450,9 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         seq,
       );
 
-      // Write a legacy 2.18.0 YAML playbook file on disk (excerpt, checks, cost_note, first_test, my_runs, no quotes, no step.id).
-      const legacyYaml = [
-        "private_playbook_id: local_pb_legacy-v2-card",
-        'title: "Legacy V2 Calculator Card"',
-        'summary: "Legacy format file written before 3.0.0."',
-        "custom_tags: []",
-        "base_version: 1",
-        'version_label: "1.0"',
-        "archived: false",
-        'updated_at: "2026-12-10T00:00:00.000Z"',
-        "content:",
-        "  entry_kind: tactic",
-        "  knowledge_status: active",
-        "  evidence_level: L3",
-        "  tags:",
-        "    - free_tools",
-        "  conditions:",
-        "    budget: zero_budget",
-        "    cadence: one_off",
-        "    team_size: solo",
-        "    time_to_results: mid_term",
-        "  at_a_glance:",
-        '    best_for: "Utilities with search intent"',
-        '    skip_if: "Zero search volume"',
-        '    cost_note: "1 day build"',
-        "  why_it_works:",
-        '    - "Free tools capture search intent [R1]."',
-        "  proof: []",
-        "  first_test:",
-        '    experiment: "Build 1 tool"',
-        '    kill_criteria: "Under 10 visits in 30 days"',
-        "  how_to:",
-        "    steps:",
-        '      - title: "Ship one calculator"',
-        '        detail: "Keep output instant [R1]."',
-        "    checks:",
-        '      - what: "HTTP 200"',
-        '        verify: "curl returns 200"',
-        "  sources:",
-        "    - ref: R1",
-        '      title: "Legacy Source"',
-        '      author: "Old Author"',
-        '      publisher: "Old Blog"',
-        '      url: "https://legacy.example.com/post"',
-        "      evidence_level: L3",
-        "      origin: first_party_internal",
-        '      published_at: "2026-10-01"',
-        '      verified_at: "2026-12-10"',
-        '      excerpt: "Legacy excerpt text."',
-        "  my_runs:",
-        '    - date: "2026-12-09"',
-        "      outcome: positive",
-        '      summary: "Legacy run logged in body."',
-        "  conflicts: []",
-        "  related: []",
-        "  history:",
-        '    - at: "2026-12-10"',
-        "      action: NEW",
-        '      summary: "Created under v2."',
-        "",
-      ].join("\n");
-      writeFileSync(join(playbooksDir, "legacy-v2-card.yaml"), legacyYaml, "utf8");
-
-      // Legacy file reads cleanly in detail, list, dedup, and audit with zero issues!
+      // Dedup mode returns strict 6-field rows and audit passes cleanly.
       const dedupRes = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "dedup" }, seq);
-      assert.equal(dedupRes.playbooks.length, 4);
+      assert.equal(dedupRes.playbooks.length, 3);
       for (const item of dedupRes.playbooks) {
         assert.deepEqual(Object.keys(item).sort(), [
           "entry_kind",
@@ -538,15 +463,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
           "title",
         ]);
       }
-
-      const legacyDetail = await callChecked(
-        rt.dispatch,
-        "get_my_playbooks",
-        { private_playbook_id: "local_pb_legacy-v2-card" },
-        seq,
-      );
-      assert.equal(legacyDetail.playbook.title, "Legacy V2 Calculator Card");
-      assert.equal(legacyDetail.playbook.content.sources[0].excerpt, "Legacy excerpt text.");
 
       const auditRes = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.equal(auditRes.audit.ok, true, JSON.stringify(auditRes.audit.issues));
@@ -1408,7 +1324,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       sourceUrls: ["https://pricing-case.example/annual-toggle"],
       relatedIds: [],
       stepsCount: 2,
-      checksCount: 0,
       versionLabel: "2.0",
       officialVersion: 2,
       updatedAt: "2026-12-18T00:00:00.000Z",
@@ -1557,212 +1472,6 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       );
     } finally {
       store.close();
-      rmSync(tmpDir, { recursive: true, force: true });
-    }
-  });
-
-  it("handles legacy playbooks safely: read/archive/note/CHECK work, content edits enforce strict v3 quotes, and first_test/my_runs migrate to my_notes", async () => {
-    const tmpDir = makeTempDir("qw-intake-v3-legacy-migrate-");
-    const playbooksDir = join(tmpDir, "playbooks");
-    const dbPath = join(tmpDir, "quietwinners.db");
-    mkdirSync(playbooksDir, { recursive: true });
-
-    // Write a legacy v2 YAML file with retired fields (excerpt, cost_note, checks, first_test, my_runs) and NO quotes.
-    const legacyFile = join(playbooksDir, "legacy-v2.yaml");
-    writeFileSync(
-      legacyFile,
-      [
-        "private_playbook_id: local_pb_legacy-v2",
-        "title: Legacy V2 Growth Playbook",
-        "summary: Older entry with retired fields.",
-        "base_version: 1",
-        "archived: false",
-        'updated_at: "2026-12-01T00:00:00.000Z"',
-        "content:",
-        "  entry_kind: tactic",
-        "  knowledge_status: active",
-        "  evidence_level: L4",
-        "  tags:",
-        "    - pricing",
-        "  at_a_glance:",
-        "    best_for: Bootstrapped SaaS",
-        "    cost_note: Zero tool cost",
-        "  proof:",
-        "    - subject: Old Case",
-        "      outcome: positive",
-        "      metric: Conversion rose 12%.",
-        "      takeaway: Annual toggle lifted annual subscriptions.",
-        "  how_to:",
-        "    steps:",
-        "      - title: Legacy Step One",
-        "    checks:",
-        "      - what: Check toggle",
-        "        verify: Default annual",
-        "  first_test:",
-        "    experiment: Run 7-day legacy first test",
-        "    pass_signal: Annual share rises >= 5%",
-        "    kill_criteria: Drop > 5%",
-        "  my_runs:",
-        '    - date: "2026-11-20"',
-        "      outcome: positive",
-        "      summary: Legacy run migrated into my_notes",
-        "  sources:",
-        "    - ref: R1",
-        "      title: Legacy source",
-        "      author: Sam",
-        "      publisher: Blog",
-        "      url: https://legacy-v2.example/post",
-        "      evidence_level: L4",
-        "      origin: author_claim",
-        '      published_at: "2026-11-01"',
-        '      verified_at: "2026-11-01"',
-        "      excerpt: Old excerpt text",
-        "  history:",
-        '    - at: "2026-11-01"',
-        "      action: NEW",
-        "      summary: Created in v2",
-        "",
-      ].join("\n"),
-      "utf8",
-    );
-
-    const rt = createLocalRuntime({
-      dbPath,
-      playbooksDir,
-      now: () => new Date("2026-12-20T12:30:00.000Z"),
-    });
-    const seq = { n: 0 };
-
-    try {
-      // 1. Read, note, CHECK, and archive/restore all succeed on legacy files.
-      const readRes = await callChecked(
-        rt.dispatch,
-        "get_my_playbooks",
-        { private_playbook_id: "local_pb_legacy-v2" },
-        seq,
-      );
-      assert.equal(readRes.playbook.title, "Legacy V2 Growth Playbook");
-
-      await callChecked(
-        rt.dispatch,
-        "save_my_playbook",
-        {
-          action: "note",
-          private_playbook_id: "local_pb_legacy-v2",
-          my_notes: { step_notes: [{ step_id: "s1", note: "Existing note before migration" }] },
-        },
-        seq,
-      );
-
-      const checked = await callChecked(
-        rt.dispatch,
-        "update_my_playbook",
-        {
-          action: "evolve",
-          private_playbook_id: "local_pb_legacy-v2",
-          base_version: 1,
-          evolution_action: "CHECK",
-          change_reason: "Mark checked without changing content",
-          patch: { mark_official_checked: true },
-        },
-        seq,
-      );
-      assert.equal(checked.base_version, 2);
-
-      const archived = await callChecked(
-        rt.dispatch,
-        "update_my_playbook",
-        {
-          action: "archive",
-          private_playbook_id: "local_pb_legacy-v2",
-          base_version: 2,
-          archived: true,
-          change_reason: "Temporary archive test",
-        },
-        seq,
-      );
-      assert.equal(archived.archived, true);
-
-      const restored = await callChecked(
-        rt.dispatch,
-        "update_my_playbook",
-        {
-          action: "archive",
-          private_playbook_id: "local_pb_legacy-v2",
-          base_version: 3,
-          archived: false,
-          change_reason: "Restore for edit test",
-        },
-        seq,
-      );
-      assert.equal(restored.archived, false);
-
-      // 2. ANY content edit without adding v3 quotes is REJECTED (even though legacy fields existed!).
-      const unquotedEdit = await callExpectError(
-        rt.dispatch,
-        "update_my_playbook",
-        {
-          action: "evolve",
-          private_playbook_id: "local_pb_legacy-v2",
-          base_version: 4,
-          evolution_action: "REFINE",
-          change_type: "wording",
-          change_reason: "Edit title without adding quotes",
-          title: "Legacy V2 Renamed",
-          patch: {},
-        },
-        "PLAYBOOK_VALIDATION_FAILED",
-        seq,
-      );
-      assert.ok(unquotedEdit.data.issues.some((i) => i.code === "MISSING_QUOTES"));
-
-      // 3. Content edit WITH valid v3 quotes SUCCEEDS, migrates legacy first_test + my_runs into my_notes, and strips retired fields!
-      const migrated = await callChecked(
-        rt.dispatch,
-        "update_my_playbook",
-        {
-          action: "evolve",
-          private_playbook_id: "local_pb_legacy-v2",
-          base_version: 4,
-          evolution_action: "REFINE",
-          change_type: "addition",
-          change_reason: "Upgrade legacy playbook with verbatim quotes",
-          patch: {
-            set_proof: [
-              {
-                subject: "Old Case",
-                outcome: "positive",
-                metric: "Conversion rose 12%.",
-                takeaway: "Annual toggle lifted annual subscriptions.",
-                quotes: [{ ref: "R1", text: "Conversion rose 12% after switching the default." }],
-              },
-            ],
-          },
-        },
-        seq,
-      );
-      assert.equal(migrated.base_version, 5);
-      const afterMigrate = await callChecked(
-        rt.dispatch,
-        "get_my_playbooks",
-        { private_playbook_id: "local_pb_legacy-v2" },
-        seq,
-      );
-      const savedYaml = readFileSync(legacyFile, "utf8");
-      assert.equal(savedYaml.includes("excerpt:"), false);
-      assert.equal(savedYaml.includes("cost_note:"), false);
-      assert.equal(savedYaml.includes("checks:"), false);
-      assert.equal(savedYaml.includes("first_test:"), false);
-      assert.equal(savedYaml.includes("my_runs:"), false);
-
-      // Legacy first_test & my_runs preserved in my_notes alongside existing step_note!
-      const generalRow = afterMigrate.playbook.my_notes.find((n) => n.project_id === null);
-      assert.ok(generalRow);
-      assert.equal(generalRow.first_test?.experiment, "Run 7-day legacy first test");
-      assert.ok(generalRow.runs.some((r) => r.summary === "Legacy run migrated into my_notes"));
-      assert.ok(generalRow.step_notes.some((sn) => sn.note === "Existing note before migration"));
-    } finally {
-      rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });
@@ -2291,206 +2000,163 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
     }
   });
 
-  it("protects legacy first_test/my_runs across same-call runs replace, first_test conflict, notes failure, and legacy fork", async () => {
-    const tmpDir = makeTempDir("qw-intake-v3-legacy-edge-");
+  it("slugs non-ASCII titles from first tag and wires my_notes into local viewer detail without leaking into exports", async () => {
+    const tmpDir = makeTempDir("qw-tree2-viewer-slug-");
+    const dbPath = join(tmpDir, "qw.sqlite");
     const playbooksDir = join(tmpDir, "playbooks");
-    const dbPath = join(tmpDir, "quietwinners.db");
     mkdirSync(playbooksDir, { recursive: true });
 
-    const writeLegacyFile = (slug, url) => {
-      const filePath = join(playbooksDir, `${slug}.yaml`);
-      writeFileSync(
-        filePath,
-        [
-          `private_playbook_id: local_pb_${slug}`,
-          `title: Legacy ${slug}`,
-          "summary: Legacy entry.",
-          "base_version: 1",
-          "archived: false",
-          'updated_at: "2026-12-01T00:00:00.000Z"',
-          "content:",
-          "  entry_kind: tactic",
-          "  knowledge_status: active",
-          "  evidence_level: L4",
-          "  tags:",
-          "    - pricing",
-          "  at_a_glance:",
-          "    best_for: Bootstrapped SaaS",
-          "    cost_note: Zero cost",
-          "  proof:",
-          "    - subject: Old Case",
-          "      outcome: positive",
-          "      metric: +10%",
-          "      takeaway: Lifted annual share by 10%.",
-          "  how_to:",
-          "    steps:",
-          "      - title: Legacy Step",
-          "    checks:",
-          "      - what: Toggle",
-          "        verify: Annual default",
-          "  first_test:",
-          "    experiment: Legacy experiment from body",
-          "    kill_criteria: Drop > 5%",
-          "  my_runs:",
-          '    - date: "2026-11-15"',
-          "      outcome: positive",
-          "      summary: Legacy run from body",
-          "  sources:",
-          "    - ref: R1",
-          "      title: Legacy source",
-          "      author: Sam",
-          "      publisher: Blog",
-          `      url: ${url}`,
-          "      evidence_level: L4",
-          "      origin: author_claim",
-          '      published_at: "2026-11-01"',
-          '      verified_at: "2026-11-01"',
-          "      excerpt: Retired excerpt field",
-          "  history:",
-          '    - at: "2026-11-01"',
-          "      action: NEW",
-          "      summary: Created",
-          "",
-        ].join("\n"),
-        "utf8",
-      );
-      return filePath;
-    };
-
-    const fileA = writeLegacyFile("legacy-edge-a", "https://legacy-edge-a.example/post");
-    const fileB = writeLegacyFile("legacy-edge-b", "https://legacy-edge-b.example/post");
-    const fileC = writeLegacyFile("legacy-edge-c", "https://legacy-edge-c.example/post");
-
-    const rt = createLocalRuntime({
-      dbPath,
-      playbooksDir,
-      now: () => new Date("2026-12-20T15:00:00.000Z"),
-    });
-    const seq = { n: 0 };
-    const quotedProofPatch = {
-      set_proof: [
-        {
-          subject: "Old Case",
-          outcome: "positive",
-          metric: "+10%",
-          takeaway: "Lifted annual share by 10%.",
-          quotes: [{ ref: "R1", text: "Lifted annual share by 10%." }],
-        },
-      ],
-    };
-
+    const rt = createLocalRuntime({ dbPath, playbooksDir, now: () => new Date("2026-12-20T12:00:00Z") });
+    const seq = { n: 1 };
     try {
-      // 1. Evolve with existing general first_test + same-call my_notes.runs -> keeps existing first_test with notice,
-      //    AND preserves BOTH the incoming run AND the migrated legacy run!
+      const created = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Welcome Email Sequence",
+          summary: "Short welcome emails improve early activation.",
+          content: {
+            entry_kind: "tactic",
+            knowledge_status: "active",
+            evidence_level: "L3",
+            tags: ["email_onboarding"],
+            at_a_glance: { best_for: "Self-serve apps" },
+            why_it_works: [],
+            proof: [
+              {
+                subject: "Acme App",
+                outcome: "positive",
+                metric: "+14% activation",
+                takeaway: "Short welcome emails improved activation.",
+                quotes: [{ ref: "R1", text: "Short welcome emails lifted activation by 14%." }],
+              },
+            ],
+            how_to: {
+              steps: [
+                { title: "Send welcome message immediately", detail: "Deliver within 2 minutes of signup." },
+                { title: "Follow up on day three", detail: "Share one concrete workflow." },
+              ],
+            },
+            sources: [
+              {
+                ref: "R1",
+                title: "Onboarding Notes",
+                author: "Editor",
+                publisher: "Case Study",
+                url: "https://cases.example/onboarding-notes",
+                evidence_level: "L3",
+                origin: "observed_external",
+                published_at: "2026-11-01",
+                verified_at: "2026-12-10",
+              },
+            ],
+            conflicts: [],
+            related: [],
+            history: [{ at: "2026-12-10", action: "NEW", summary: "Initial save." }],
+          },
+        },
+        seq,
+      );
+      const pbId = created.private_playbook_id;
+
+      const proj = await callChecked(
+        rt.dispatch,
+        "save_my_project",
+        {
+          name: "Orbit Mail",
+          my_domain: "orbitmail.example",
+          pitch: "Transactional email helper",
+        },
+        seq,
+      );
+      const projectId = proj.project_id;
+
       await callChecked(
         rt.dispatch,
         "save_my_playbook",
         {
           action: "note",
-          private_playbook_id: "local_pb_legacy-edge-a",
+          playbook_id: pbId,
           my_notes: {
-            first_test: { experiment: "Existing newer first_test", kill_criteria: "Drop > 3%" },
+            project_id: projectId,
+            step_notes: [{ step_id: "s2", note: "Tailor day-3 follow-up for Orbit Mail teams." }],
           },
         },
         seq,
       );
-      const evolvedA = await callChecked(
-        rt.dispatch,
-        "update_my_playbook",
-        {
-          action: "evolve",
-          private_playbook_id: "local_pb_legacy-edge-a",
-          base_version: 1,
-          evolution_action: "REFINE",
-          change_type: "addition",
-          change_reason: "Upgrade legacy A with incoming runs",
-          patch: quotedProofPatch,
-          my_notes: {
-            runs: [{ date: "2026-12-19", outcome: "positive", summary: "Fresh run in same call" }],
-          },
-        },
-        seq,
-      );
-      assert.match(evolvedA.notes_notice, /Legacy experiment from body/, "Conflicting legacy first_test must be surfaced in notes_notice");
-      const detailA = await callChecked(
-        rt.dispatch,
-        "get_my_playbooks",
-        { private_playbook_id: "local_pb_legacy-edge-a" },
-        seq,
-      );
-      const genA = detailA.playbook.my_notes.find((n) => n.project_id === null);
-      assert.equal(genA.first_test?.experiment, "Existing newer first_test");
-      assert.deepEqual(
-        genA.runs.map((r) => r.summary).sort(),
-        ["Fresh run in same call", "Legacy run from body"],
-      );
-      assert.equal(readFileSync(fileA, "utf8").includes("first_test:"), false);
 
-      // 2. When playbookNotes throws during legacy migration, evolve MUST fail and leave legacy fileB UNTOUCHED!
-      const rawBeforeFail = readFileSync(fileB, "utf8");
-      const failingDispatch = createToolDispatcher({
-        siteResearch: rt.ports.siteResearch,
-        projects: rt.ports.projects,
-        playbooks: rt.ports.playbooks,
-        privatePlaybooks: rt.ports.privatePlaybooks,
-        playbookNotes: {
-          getPlaybookNotes: () => rt.ports.playbookNotes.getPlaybookNotes("local_pb_legacy-edge-b"),
-          upsertPlaybookNotes: async () => {
-            throw new Error("simulated migration disk error");
-          },
-          copyPlaybookNotes: async () => 0,
-          deleteAllPlaybookNotes: async () => 0,
-        },
-        clock: { now: () => new Date("2026-12-20T15:10:00.000Z") },
-      });
-      await callExpectError(
-        failingDispatch,
-        "update_my_playbook",
-        {
-          action: "evolve",
-          private_playbook_id: "local_pb_legacy-edge-b",
-          base_version: 1,
-          evolution_action: "REFINE",
-          change_type: "addition",
-          change_reason: "Should abort without stripping legacy fields",
-          patch: quotedProofPatch,
-        },
-        "INTERNAL_ERROR",
-        seq,
-      );
-      assert.equal(readFileSync(fileB, "utf8"), rawBeforeFail, "Failed migration must never strip legacy fields from disk");
+      // Local viewer detail payload returns enriched myNotes while YAML/MD exports exclude myNotes completely.
+      const viewerPayload = await buildPlaybookDetailPayload(rt, pbId);
+      assert.ok(viewerPayload, "Local viewer detail payload must resolve");
+      assert.equal(viewerPayload.detail.myNotes?.length, 1);
+      assert.equal(viewerPayload.detail.myNotes?.[0]?.project_name, "Orbit Mail");
+      assert.equal(viewerPayload.detail.myNotes?.[0]?.step_notes[0]?.step_id, "s2");
 
-      // 3. Forking a legacy-format playbook strips retired fields cleanly and migrates legacy first_test/my_runs into the fork's my_notes!
-      const forkedLegacy = await callChecked(
+      const exportedYaml = await exportLocalPlaybookPayload(rt, pbId, "yaml");
+      assert.ok(exportedYaml);
+      assert.equal(exportedYaml.content.includes("Tailor day-3 follow-up"), false, "YAML export must never leak my_notes");
+      const exportedMd = await exportLocalPlaybookPayload(rt, pbId, "md");
+      assert.ok(exportedMd);
+      assert.equal(exportedMd.content.includes("Tailor day-3 follow-up"), false, "Markdown export must never leak my_notes");
+
+      // 2. Non-ASCII title (e.g. Chinese with embedded digit "7") uses first tag for local filename slug!
+      const cjkTitle = "\u7528 7 \u5929\u5f15\u5bfc\u90ae\u4ef6\u63d0\u5347\u8bd5\u7528\u8f6c\u5316";
+      const cjkCreated = await callChecked(
         rt.dispatch,
-        "update_my_playbook",
+        "save_my_playbook",
         {
-          action: "fork",
-          source_playbook_id: "legacy-edge-c",
-          title: "Forked Legacy C",
-          change_type: "addition",
-          change_reason: "Fork legacy entry and add quotes",
-          allow_duplicate: true,
-          patch: quotedProofPatch,
+          action: "create",
+          title: cjkTitle,
+          summary: "Seven-day onboarding sequence for trials.",
+          content: {
+            entry_kind: "tactic",
+            knowledge_status: "active",
+            evidence_level: "L3",
+            tags: ["email_onboarding"],
+            conditions: {
+              budget: "zero_budget",
+              cadence: "one_off",
+              team_size: "solo",
+              time_to_results: "short_term",
+            },
+            at_a_glance: { best_for: "Trial-based web apps" },
+            why_it_works: [],
+            proof: [
+              {
+                subject: "TrialCo",
+                outcome: "positive",
+                metric: "+11% trial conversion",
+                takeaway: "Seven-day plain-text sequence lifted paid upgrades.",
+                quotes: [{ ref: "R1", text: "Trial-to-paid conversion grew 11% after switching to a 7-day plain-text sequence." }],
+              },
+            ],
+            how_to: {
+              steps: [{ title: "Send 3 short plain-text tips in week one" }],
+            },
+            sources: [
+              {
+                ref: "R1",
+                title: "Trial Sequence Notes",
+                author: "Founder",
+                publisher: "Blog",
+                url: "https://cases.example/trial-7-day",
+                evidence_level: "L3",
+                origin: "first_party_internal",
+                published_at: "2026-10-01",
+                verified_at: "2026-12-20",
+              },
+            ],
+            conflicts: [],
+            related: [],
+            history: [{ at: "2026-12-20", action: "NEW", summary: "Initial save." }],
+          },
         },
         seq,
       );
-      const forkYaml = readFileSync(join(playbooksDir, forkedLegacy.location), "utf8");
-      assert.equal(forkYaml.includes("excerpt:"), false);
-      assert.equal(forkYaml.includes("cost_note:"), false);
-      assert.equal(forkYaml.includes("checks:"), false);
-      assert.equal(forkYaml.includes("first_test:"), false);
-      assert.equal(forkYaml.includes("my_runs:"), false);
-      const forkDetail = await callChecked(
-        rt.dispatch,
-        "get_my_playbooks",
-        { private_playbook_id: forkedLegacy.private_playbook_id },
-        seq,
-      );
-      const forkGen = forkDetail.playbook.my_notes.find((n) => n.project_id === null);
-      assert.equal(forkGen?.first_test?.experiment, "Legacy experiment from body");
-      assert.ok(forkGen?.runs.some((r) => r.summary === "Legacy run from body"));
-      assert.ok(readFileSync(fileC, "utf8").includes("first_test:"), "Original legacy source file stays untouched on fork");
+      assert.equal(cjkCreated.private_playbook_id, "local_pb_email-onboarding");
+      assert.equal(cjkCreated.location, "email-onboarding.yaml");
+      assert.ok(existsSync(join(playbooksDir, "email-onboarding.yaml")));
     } finally {
       rt.close();
       rmSync(tmpDir, { recursive: true, force: true });

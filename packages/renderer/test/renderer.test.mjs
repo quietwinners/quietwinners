@@ -30,6 +30,10 @@ import {
   safeHttpUrl,
 } from "../dist/index.js";
 import {
+  getLocaleMessages,
+  SUPPORTED_LOCALES,
+} from "../dist/locales/index.js";
+import {
   exportTeardownHtml,
   getRendererCss,
   getWorkspaceCss,
@@ -1129,23 +1133,34 @@ function buildStructuredPlaybookContent(overrides = {}) {
     at_a_glance: {
       best_for: "Browser-local utilities with clear format pairs",
       skip_if: "Each page needs manual writing or heavy server GPUs",
-      cost_note: "1-2 weeks build",
     },
     why_it_works: [
-      "Single-purpose browser tools answer the exact query [R1], so visitors finish the job first [Inference] and share it [Unverified].",
+      "Single-purpose browser tools answer the exact query, so visitors finish the job first and share it.",
+    ],
+    why_it_works_quotes: [
+      {
+        ref: "R1",
+        text: "Visitors who finish a task directly in the browser return and share the page.",
+      },
     ],
     flow: [
       { label: "Task query", sub: "Exact format pair" },
       { label: "Free utility", sub: "No login wall" },
-      { label: "Result CTA", sub: "Contextual next step [Inference]" },
+      { label: "Result CTA", sub: "Contextual next step" },
     ],
     proof: [
       {
         subject: "fastpdf.example",
         host: "fastpdf.example",
         outcome: "positive",
-        metric: "+34% sign-ups [R1]",
-        takeaway: "Top 30 converter routes account for 74% of non-branded organic visits [R1].",
+        metric: "+34% sign-ups",
+        takeaway: "Top 30 converter routes account for 74% of non-branded organic visits.",
+        quotes: [
+          {
+            ref: "R1",
+            text: "Top 30 converter routes account for 74% of non-branded organic visits.",
+          },
+        ],
         verified_at: "2026-12-02",
         data_sources: ["live_traffic_lookup", "site_research"],
       },
@@ -1154,35 +1169,43 @@ function buildStructuredPlaybookContent(overrides = {}) {
         host: "thinclone.example",
         outcome: "cautionary",
         metric: "-62% traffic after core update",
-        takeaway: "Boilerplate swap pages without distinct presets lost rankings quickly [R1].",
+        takeaway: "Boilerplate swap pages without distinct presets lost rankings quickly.",
+        quotes: [
+          {
+            ref: "R1",
+            text: "Boilerplate swap pages without distinct presets lost rankings quickly.",
+          },
+        ],
       },
     ],
     comparison_table: {
-      caption: "Completion rate by landing format [R1]",
-      columns: ["Landing format", "Login wall", "Completion [R1]"],
+      caption: "Completion rate by landing format",
+      columns: ["Landing format", "Login wall", "Completion"],
       rows: [
         { cells: ["Gated tool", "Required", "12%"] },
         { cells: ["Browser-local tool", "None", "51%"] },
       ],
-    },
-    first_test: {
-      experiment: "Launch 5 focused converter routes for 14 days [Inference].",
-      pass_signal: "300+ non-branded impressions and 15% tool completion rate.",
-      kill_criteria: "Zero impressions after 28 days or bounce rate above 85%.",
+      quotes: [
+        {
+          ref: "R1",
+          text: "Browser-local tools reached 51% completion versus 12% behind a login wall.",
+        },
+      ],
     },
     how_to: {
       prerequisites: "Keyword export for 30 long-tail utility pairs",
       steps: [
         {
+          id: "s1",
           title: "Ship 20 high-intent routes",
           detail: "Put `<div data-tool></div>` above the fold and follow [the `noindex` guide](R1).",
-          caution: "Swapping only the H1 across 200 URLs triggers index bloat [R1].",
+          caution: "Swapping only the H1 across 200 URLs triggers index bloat.",
           examples: [
             {
               kind: "compare",
-              label: "Page headline framing [R1]",
-              bad: "Free Online File Converter Tool for Everyone [Inference]",
-              good: "Convert HEIC to PNG in Your Browser (No Upload) [R1]",
+              label: "Page headline framing",
+              bad: "Free Online File Converter Tool for Everyone",
+              good: "Convert HEIC to PNG in Your Browser (No Upload)",
             },
             {
               kind: "snippet",
@@ -1193,14 +1216,9 @@ function buildStructuredPlaybookContent(overrides = {}) {
           ],
         },
         {
+          id: "s2",
           title: "Instrument first-use completion",
-          detail: "Track completion rate and return visits per route [Inference].",
-        },
-      ],
-      checks: [
-        {
-          what: "Indexation and unique value check",
-          verify: "At least 80% of the first 20 routes indexed within 21 days.",
+          detail: "Track completion rate and return visits per route.",
         },
       ],
     },
@@ -1215,22 +1233,15 @@ function buildStructuredPlaybookContent(overrides = {}) {
         origin: "observed_external",
         published_at: "2026-10-15",
         verified_at: "2026-12-01",
-        excerpt: "Top 30 converter routes account for 74% of non-branded organic visits.",
         note: "Domain already had 3-year age before scaling pages.",
-      },
-    ],
-    my_runs: [
-      {
-        date: "2026-12-04",
-        project: "PDFKit",
-        outcome: "positive",
-        summary: "First 5 converter pages hit 420 impressions and 19% completion in week two [R1].",
       },
     ],
     conflicts: [
       {
-        side_a: "Open tools lift activation [R1].",
-        side_b: "Gated tools lift recovery [Inference].",
+        side_a: "Open tools lift activation.",
+        side_b: "Gated tools lift recovery.",
+        side_a_quotes: [{ ref: "R1", text: "Open tools lifted first-session activation." }],
+        side_b_quotes: [{ ref: "R1", text: "Email-gated flows improved follow-up recovery." }],
         open_question: "Does a hybrid beat both?",
       },
     ],
@@ -1263,7 +1274,8 @@ function buildClaimCheckContent(overrides = {}) {
         host: "example-app.example",
         outcome: "cautionary",
         metric: "Views +60%, sign-ups -4%",
-        takeaway: "A redesign split one page into five [R1].",
+        takeaway: "A redesign split one page into five.",
+        quotes: [{ ref: "R1", text: "A redesign split one page into five." }],
       },
     ],
     sources: [buildStructuredPlaybookContent().sources[0]],
@@ -1349,7 +1361,32 @@ test("PlaybookCardView list rows show tags, conditions and counts, and flag only
 test("PlaybookCardView draws a tactic as overview, body and closing, with material kept inside its step", () => {
   const html = renderPlaybook({
     playbook: PLAYBOOK_SUMMARY,
-    detail: { content: buildStructuredPlaybookContent(), examples: [] },
+    detail: {
+      content: buildStructuredPlaybookContent(),
+      examples: [],
+      myNotes: [
+        {
+          playbook_id: "pb_sample_tools",
+          playbook_scope: "official",
+          project_id: "proj_pdfkit",
+          project_name: "PDFKit",
+          step_notes: [],
+          first_test: {
+            experiment: "Launch 5 focused converter routes for 14 days.",
+            pass_signal: "300+ non-branded impressions and 15% tool completion rate.",
+            kill_criteria: "Zero impressions after 28 days or bounce rate above 85%.",
+          },
+          runs: [
+            {
+              date: "2026-12-04",
+              outcome: "positive",
+              summary: "First 5 converter pages hit 420 impressions and 19% completion in week two.",
+            },
+          ],
+          updated_at: "2026-12-05T00:00:00Z",
+        },
+      ],
+    },
     backHref: "/playbooks",
     updatedAt: "2026-12-05",
     relatedHref: (id) => `/playbooks/${id}`,
@@ -1373,6 +1410,7 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
     'data-section-kind="why"',
     'data-section-kind="examples"',
     'data-section-kind="comparison"',
+    'data-section-kind="conflicts"',
     'data-section-kind="how-to"',
     'data-section-kind="first-test"',
     'class="qw-pb-closing"',
@@ -1404,7 +1442,7 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
 
   // Evidence rows name the site, open the source behind the row and lead with the number.
   const firstRow = html.slice(html.indexOf('data-proof-outcome="positive"'), html.indexOf('data-proof-outcome="cautionary"'));
-  assert.match(firstRow, /href="https:\/\/safe-source\.example\/converter-analysis"[\s\S]*fastpdf\.example[\s\S]*\+34% sign-ups/);
+  assert.match(firstRow, /href="https:\/\/safe-source\.example\/converter-analysis#:~:text=[^"]*"[\s\S]*fastpdf\.example[\s\S]*\+34% sign-ups/);
   assert.match(firstRow, /title="Converter Studio Growth Analysis"/);
   assert.match(html, /data-proof-outcome="cautionary"[\s\S]*thinclone\.example/);
   // Options to choose between sit under the table's own caption, not under "Real examples".
@@ -1414,21 +1452,19 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   );
   assert.equal(html.includes("<caption>"), false);
 
-  // Sources are listed in full; citation numbers stay hidden up to 10 sources.
-  assert.match(html, /class="qw-pb-marked-list qw-pb-sources" data-numbered="false"/);
+  // Sources are listed in full without inline citation numbering.
+  assert.match(html, /class="qw-pb-marked-list qw-pb-sources">/);
   assert.match(html, /Converter Studio Growth Analysis/);
   assert.match(html, /Editorial Team<\/span><span>Oct 15, 2026/);
   assert.equal(html.includes("qw-cite-pill"), false);
   assert.match(html, /href="\/playbooks\/pb_free_tools_v1"[^>]*>[\s\S]*Free tools that rank/);
 
+  // Conflicting evidence now renders both sides and the open question visibly.
+  assert.match(html, /data-section-kind="conflicts"[\s\S]*Open tools lift activation[\s\S]*Gated tools lift recovery[\s\S]*Does a hybrid beat both\?/);
+
   // Bookkeeping for assistants never reaches the reader.
   const text = visibleText(html);
   for (const hidden of [
-    "[R1]",
-    "[Inference]",
-    "nverified",
-    "Indexation and unique value check",
-    "Does a hybrid beat both?",
     "Added live traffic verification",
     "Monitor indexation weekly",
     "Upstream reference tactic",
@@ -1439,7 +1475,7 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   }
 });
 
-test("An evidence row opens the source it cites, and stays plain text when there is nothing to open", () => {
+test("An evidence row opens the source it quotes or links, and stays plain text when there is nothing to open", () => {
   const source = (ref, url, title = ref) => ({
     ref,
     url,
@@ -1477,18 +1513,42 @@ test("An evidence row opens the source it cites, and stays plain text when there
   const first = ["https://one.example/post", "First post"];
   const second = ["https://two.example/post", "Second post"];
 
-  // The source of the number wins, then [R#] in the text, then a source the words link to.
-  assert.deepEqual(opens({ metric: "+9% [R2]", takeaway: "Moved the form up [R1]." }), second);
-  assert.deepEqual(opens({ takeaway: "Uses [this layout](R1) and reports the result [R2]." }), second);
+  // Quote ref wins first (with text-fragment link), then [label](R#) link in prose, then sole source.
+  assert.deepEqual(
+    opens({
+      takeaway: "Moved the form up.",
+      quotes: [{ ref: "R2", text: "Form conversion rose 9%", from_image: true }],
+    }),
+    second,
+  );
+  assert.deepEqual(
+    opens({
+      takeaway: "Uses [this layout](R1) and reports the result.",
+      quotes: [{ ref: "R2", text: "Conversions rose", from_image: true }],
+    }),
+    second,
+  );
   assert.deepEqual(opens({ takeaway: "Uses [this layout](R1)." }), first);
-  // A source without an address is passed over.
-  assert.deepEqual(opens({ takeaway: "Said so twice [R3, R1]." }), first);
-  assert.equal(opens({ takeaway: "Said so in an interview [R3]." }), null);
-  // With several sources an uncited row cannot say which one it came from; with one it can.
+  // A source without an address is passed over to the next quoted source with a URL.
+  assert.deepEqual(
+    opens({
+      takeaway: "Said so twice.",
+      quotes: [
+        { ref: "R3", text: "From interview" },
+        { ref: "R1", text: "From blog", from_image: true },
+      ],
+    }),
+    first,
+  );
+  assert.equal(opens({ takeaway: "Said so in an interview.", quotes: [{ ref: "R3", text: "Audio clip" }] }), null);
+  // With several sources an unlinked row cannot say which one it came from; with one it can.
   assert.equal(opens({ takeaway: "Moved the form up." }), null);
   assert.deepEqual(opens({ takeaway: "Moved the form up." }, [three[0]]), first);
-  assert.equal(opens({ takeaway: "Moved the form up [R1]." }, [source("R1", "javascript:alert(1)")]), null);
-  assert.equal(opens({ takeaway: "Moved the form up [R7]." }), null);
+  assert.equal(
+    opens({ takeaway: "Uses [this](R1)." }, [source("R1", "javascript:alert(1)")]),
+    null,
+  );
+  assert.equal(opens({ takeaway: "Uses [missing](R7)." }), null);
 });
 
 test("A step that is only a title draws no empty paragraph", () => {
@@ -1531,11 +1591,11 @@ test("PlaybookCardView pairs a belief with the facts on a claim check and leaves
   });
   assert.match(partly, /data-fact="claim"><dt>Claim<\/dt>/);
 
-  // Steps stored on an older claim check are not drawn.
-  const { how_to, first_test } = buildStructuredPlaybookContent();
-  const legacy = renderPlaybook({ playbook, detail: { content: buildClaimCheckContent({ how_to, first_test }) } });
-  assert.equal(legacy.includes('data-section-kind="how-to"'), false);
-  assert.equal(legacy.includes('data-section-kind="first-test"'), false);
+  // Steps stored on a claim check are not drawn.
+  const { how_to } = buildStructuredPlaybookContent();
+  const withSteps = renderPlaybook({ playbook, detail: { content: buildClaimCheckContent({ how_to }) } });
+  assert.equal(withSteps.includes('data-section-kind="how-to"'), false);
+  assert.equal(withSteps.includes('data-section-kind="first-test"'), false);
 });
 
 test("PlaybookCardView shows a draft's raw note until the body is written", () => {
@@ -1671,84 +1731,13 @@ test("PlaybookCardView escapes untrusted text, drops unsafe links, and keeps its
   const wsCss = getWorkspaceCss();
   assert.equal(/:root\b/.test(wsCss), false);
   assert.equal(/\.(?:mt|rq)-[a-z0-9_-]+/i.test(wsCss), false);
+  assert.match(wsCss, /\.qw-ui \.qw-pb-my-note \.qw-pb-text\s*\{[^}]*white-space:\s*pre-line/);
+  assert.match(wsCss, /\.qw-ui \.qw-pb-runs \.qw-pb-text\s*\{[^}]*white-space:\s*pre-line/);
+  assert.match(wsCss, /\.qw-ui \.qw-pb-run-source-note\s*\{[^}]*white-space:\s*pre-line/);
   for (const [key, val] of Object.entries(DEFAULT_MESSAGES)) {
     if (!key.startsWith("workspace.playbooks.")) continue;
     assert.equal(val.includes("\u2014"), false, `Playbook message "${key}" must not contain em-dash`);
   }
-});
-
-test("PlaybookCardView numbers citations only above 10 sources and closes the gaps it leaves when hiding them", () => {
-  const numberedSources = (count) =>
-    Array.from({ length: count }, (_, idx) => ({
-      ...buildStructuredPlaybookContent().sources[0],
-      ref: `R${idx + 1}`,
-      title: `Independent Study ${idx + 1}`,
-      url: `https://safe-source.example/study-${idx + 1}`,
-    }));
-  const playbook = { ...PLAYBOOK_SUMMARY, source: "local" };
-
-  const ten = renderPlaybook({
-    playbook,
-    detail: {
-      content: buildStructuredPlaybookContent({
-        why_it_works: [
-          "[R1] Leading citation stripped cleanly [R2] [Unverified].",
-          "Three independent sources agree on route density [R1, R2, R3].",
-          "Mid-sentence refs [R4] [R5] leave one space and trailing refs leave none [R10]",
-          'Quoted "works well [R1]" and curly \u201cworks well [R2]\u201d with brace {ok [R3]} and ellipsis [R4]\u2026',
-          'Opening ([R1] details) and see [R2] "next quote" plus multi-space  [R3]  [Unverified] and [R4][R5] text',
-          "Claim [Unverified] [R1]. Tail [Unverified] [R2]",
-          "Talk [R1 02:08].",
-          'He called it "fast" [R1] and cheap, while Users\' [R2] retention rose and opening "[R3] note" stayed tight.',
-          "It scales [R1] \u2014 unless churn spikes [R2]\u2014really.",
-          '\u4e2d\u6587 [R1] \u540e\u7eed\u3001\u7559\u5b58 [R2]\u3002 [R3] \u65b0\u53e5\u3002\u300c\u8f6c\u5316 [R4]\u300d\u3002"\u6d4b\u8bd5 [R5]"\u3002\u4e2d\u6587 [R6] English.',
-          "Localized inference [\u63a8\u65ad] and unverified [\u672a\u6838\u5b9e].",
-          "Check lowercase [r1] stays plain text.",
-        ],
-        sources: numberedSources(10),
-      }),
-    },
-  });
-  assert.equal(/qw-cite-pill|qw-cite-run|qw-src-n/.test(ten), false, "10 sources still hide citation numbers");
-  assert.equal(/\[R\d+/.test(ten), false, "10 sources must strip all [R#] tokens cleanly");
-  for (const expected of [
-    /<p[^>]*>Leading citation stripped cleanly\.<\/p>/,
-    /Three independent sources agree on route density\./,
-    /Mid-sentence refs leave one space and trailing refs leave none<\/p>/,
-    /Quoted &quot;works well&quot; and curly \u201cworks well\u201d with brace \{ok\} and ellipsis\u2026/,
-    /Opening \(details\) and see &quot;next quote&quot; plus multi-space and text/,
-    /Claim\. Tail<\/p>/,
-    /Talk\.<\/p>/,
-    /He called it &quot;fast&quot; and cheap, while Users&#x27; retention rose and opening &quot;note&quot; stayed tight\.<\/p>/,
-    /It scales \u2014 unless churn spikes\u2014really\.<\/p>/,
-    /\u4e2d\u6587\u540e\u7eed\u3001\u7559\u5b58\u3002\u65b0\u53e5\u3002\u300c\u8f6c\u5316\u300d\u3002&quot;\u6d4b\u8bd5&quot;\u3002\u4e2d\u6587 English\.<\/p>/,
-    /Localized inference and unverified\.<\/p>/,
-    /Check lowercase \[r1\] stays plain text/,
-  ]) {
-    assert.match(ten, expected);
-  }
-
-  const eleven = renderPlaybook({
-    playbook,
-    detail: {
-      content: buildStructuredPlaybookContent({
-        why_it_works: [
-          "Three independent sources agree on route density [R1, R2, R3].",
-          "Eleventh source extends the cohort [R11] and video timestamp [R1 02:08].",
-        ],
-        sources: numberedSources(11),
-      }),
-    },
-  });
-  for (const no of [1, 2, 3, 11]) {
-    assert.match(
-      eleven,
-      new RegExp(`class="qw-cite-pill"[^>]*data-cite-no="${no}"[^>]*data-citation-ref="R${no}"[^>]*>${no}</span>`),
-    );
-  }
-  assert.match(eleven, /class="qw-cite-run"/);
-  assert.match(eleven, /class="qw-pb-marked-list qw-pb-sources" data-numbered="true"/);
-  assert.match(eleven, /class="qw-src-n">11<\/span>/);
 });
 
 test("PlaybookCardView renders hand-edited content with missing or malformed parts", () => {
@@ -1770,11 +1759,9 @@ test("PlaybookCardView renders hand-edited content with missing or malformed par
         why_it_works: ["Partial note without full nested arrays.", { bad: 1 }],
         proof: [{ subject: "partial.example", outcome: "mixed", takeaway: "Partial proof entry." }, "not-an-object"],
         comparison_table: { columns: "bad", rows: 3 },
-        first_test: { experiment: undefined, pass_signal: undefined, kill_criteria: undefined },
         how_to: {
           prerequisites: undefined,
           steps: [{ title: "Rough draft step", detail: undefined, examples: [{ kind: "compare", bad: 123 }, "x"] }],
-          checks: [{ what: "Rough check" }],
         },
         sources: [
           { title: "Source without a ref", url: null },
@@ -1855,4 +1842,331 @@ test("shared citationLayout pure helpers compute phrase lead trim, row fit, exce
     gaps: [0, 12, 12],
   });
   assert.deepEqual(piles.joined, [true, false, false]);
+});
+
+test("PlaybookCardView renders proof year and origin, caveats, text-fragment quote links, collapsed quotes, conflicts, and my_notes across all 7 locales", () => {
+  const v3Content = {
+    entry_kind: "tactic",
+    knowledge_status: "contested",
+    evidence_level: "L2",
+    tags: ["pricing_page", "conversion"],
+    conditions: {
+      budget: "zero_budget",
+      cadence: "one_off",
+      team_size: "solo",
+      time_to_results: "short_term",
+    },
+    at_a_glance: {
+      best_for: "Paid guides and SaaS tiers with 2 to 4 plans",
+      skip_if: "Single flat-price products with no comparison needed",
+    },
+    why_it_works: ["Clear side-by-side plan comparisons reduce choice hesitation."],
+    why_it_works_quotes: [
+      {
+        ref: "R1",
+        text: "Readers converted faster once all three bundles sat in one side-by-side comparison grid.",
+      },
+    ],
+    proof: [
+      {
+        subject: "LeafNote Health",
+        host: "leafnote.example",
+        outcome: "positive",
+        metric: "Conversions +28%",
+        when: "2018-01",
+        caveat: "None of the three product cards displayed a price on the comparison page.",
+        takeaway: "Adding a three-product comparison table lifted guide purchases by 28%.",
+        quotes: [
+          {
+            ref: "R1",
+            text: "Adding a clear comparison table lifted purchases by 28% during the two-week A/B test across all three guides.",
+          },
+        ],
+      },
+      {
+        subject: "PhotoChart App",
+        host: "photochart.example",
+        outcome: "mixed",
+        metric: "Chart CTR +9%",
+        takeaway: "Screenshot chart showed a modest lift in checkout clicks.",
+        quotes: [
+          {
+            ref: "R2",
+            text: "Checkout CTA click-through rose from 4.1% to 4.5%.",
+            from_image: true,
+          },
+        ],
+      },
+      {
+        subject: "Founder Interview",
+        outcome: "reference",
+        when: "2024 Q3",
+        takeaway: "Reported simpler checkout copy in a podcast.",
+        quotes: [
+          {
+            ref: "R3",
+            text: "We removed two tiers and support tickets dropped.",
+          },
+        ],
+      },
+      {
+        subject: "MarketPulse Tracker",
+        host: "marketpulse.example",
+        outcome: "positive",
+        when: "2023-07-19",
+        takeaway: "Observed higher plan click-through after compacting plan rows.",
+        quotes: [
+          {
+            ref: "R4",
+            text: "Plan selection clicks increased once rows fit above the fold.",
+          },
+        ],
+      },
+    ],
+    comparison_table: {
+      caption: "Plan count vs conversion lift",
+      columns: ["Layout", "Observed change"],
+      rows: [
+        { cells: ["3-tier grid", "+28%"] },
+        { cells: ["5-tier grid", "-6%"] },
+      ],
+      quotes: [{ ref: "R1", text: "Three tiers outperformed five tiers on mobile and desktop." }],
+    },
+    how_to: {
+      prerequisites: "Analytics event on checkout start",
+      steps: [
+        {
+          id: "s1",
+          title: "Group features into 3 scannable rows",
+          detail: "Keep each row tied to one concrete outcome.",
+        },
+        {
+          id: "s2",
+          title: "Highlight one recommended plan",
+          detail: "Mark the plan most buyers choose.",
+        },
+      ],
+    },
+    sources: [
+      {
+        ref: "R1",
+        title: "LeafNote Pricing Grid Split Test",
+        author: "Research Team",
+        publisher: "Growth Case Archive",
+        url: "https://cases.example/leafnote-pricing",
+        evidence_level: "L2",
+        origin: "controlled_test",
+        published_at: "2020-05-12",
+        verified_at: "2026-12-20",
+      },
+      {
+        ref: "R2",
+        title: "Founder Thread on Pricing",
+        author: "Jane Builder",
+        publisher: "Founder Notes",
+        url: "https://notes.example/thread#chart",
+        evidence_level: "L4",
+        origin: "author_claim",
+        published_at: "2025-03-01",
+        verified_at: "2026-12-20",
+      },
+      {
+        ref: "R3",
+        title: "Indie Podcast Episode 42",
+        author: "Host",
+        publisher: "Audio Feed",
+        url: null,
+        locator: "Episode 42, 18:10",
+        evidence_level: "L4",
+        origin: "official_doc",
+        published_at: "2024-09-01",
+        verified_at: "2026-12-20",
+      },
+      {
+        ref: "R4",
+        title: "Third-Party Pricing Study",
+        author: "Analyst",
+        publisher: "MarketPulse",
+        url: "https://marketpulse.example/pricing-study",
+        evidence_level: "L3",
+        origin: "observed_external",
+        published_at: "2023-08-01",
+        verified_at: "2026-12-20",
+      },
+    ],
+    conflicts: [
+      {
+        side_a: "Showing prices directly on cards increased annual checkout starts by 14%.",
+        side_b: "Hiding card prices until click lifted top-of-funnel engagement on LeafNote Health.",
+        side_a_quotes: [{ ref: "R2", text: "Putting prices on cards boosted annual checkout starts by 14%." }],
+        side_b_quotes: [{ ref: "R1", text: "None of the three cards showed a price upfront." }],
+        open_question: "Does upfront pricing outperform hidden pricing for recurring SaaS vs one-time guides?",
+      },
+    ],
+    related: [],
+    history: [{ at: "2026-12-20", action: "NEW", summary: "Initial save." }],
+  };
+
+  const myNotes = [
+    {
+      playbook_id: "local_pb_pricing-grid",
+      playbook_scope: "private",
+      project_id: "proj_acme",
+      project_name: "Acme App",
+      step_notes: [
+        {
+          step_id: "s1",
+          note: "Compare Starter, Pro, and Team around export volume and seats.",
+          examples: [
+            {
+              kind: "snippet",
+              label: "Acme tier headings",
+              style: "prose",
+              text: "Starter: solo exports\nPro: team workspace",
+            },
+          ],
+        },
+        {
+          step_id: null,
+          note: "Keep the annual toggle checked by default on the pricing modal.",
+        },
+        {
+          step_id: "s99",
+          note: "Orphaned step note falls back cleanly to playbook level.",
+        },
+      ],
+      first_test: {
+        experiment: "Test 3 rows on Acme App pricing page for 14 days.",
+        pass_signal: "Checkout clicks rise by at least 15%.",
+        kill_criteria: "Drop in paid conversion after 300 visitors.",
+      },
+      runs: [
+        {
+          date: "2026-12-18",
+          outcome: "positive",
+          summary: "Checkout clicks rose 19% in week one.",
+          source_note: "Measured on Acme App Stripe checkout funnel.",
+        },
+      ],
+      updated_at: "2026-12-20T00:00:00Z",
+    },
+    {
+      playbook_id: "local_pb_pricing-grid",
+      playbook_scope: "private",
+      project_id: "proj_old",
+      project_name: null,
+      project_deleted: true,
+      step_notes: [
+        {
+          step_id: "s2",
+          note: "Archived experiment note from removed project.",
+        },
+      ],
+      runs: [],
+      updated_at: "2026-12-19T00:00:00Z",
+    },
+  ];
+
+  const htmlEn = renderToString(
+    createElement(
+      RendererProvider,
+      { locale: "en", messages: DEFAULT_MESSAGES },
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: {
+          ...PLAYBOOK_SUMMARY,
+          id: "local_pb_pricing-grid",
+          slug: "pricing-grid",
+          title: "Compare 3 plans in one table",
+          summary: "Use a 3-plan grid to lift guide conversions.",
+          knowledgeStatus: "contested",
+        },
+        detail: {
+          content: v3Content,
+          myNotes,
+          examples: [],
+        },
+      }),
+    ),
+  );
+
+  // 1. Proof row extracts year from ISO YYYY-MM `when` (2018 instead of 2018-01 or 2020 published_at) + origin label
+  assert.match(htmlEn, /LeafNote Health<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2018, Controlled test<\/span>/);
+  // 2. Second proof row uses source `published_at` year (2025) + author_claim label
+  assert.match(htmlEn, /PhotoChart App<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2025, Author reported<\/span>/);
+  // 3. Non-ISO `when` ("2024 Q3") stays verbatim, and offline non-URL source renders plain <strong> subject
+  assert.match(htmlEn, /<strong class="qw-pb-case-name">Founder Interview<\/strong><span class="qw-pb-case-meta" data-proof-meta="true">2024 Q3, Official docs<\/span>/);
+  // 3b. ISO YYYY-MM-DD `when` extracts year only (2023)
+  assert.match(htmlEn, /MarketPulse Tracker<\/a><span class="qw-pb-case-meta" data-proof-meta="true">2023, Observed externally<\/span>/);
+  // 4. Proof caveat sits right after the takeaway
+  assert.match(htmlEn, /data-proof-caveat="true">None of the three product cards displayed a price on the comparison page\.<\/p>/);
+  // 5. Proof link points to quote text fragment for text quotes, skips fragment for from_image quotes
+  assert.match(htmlEn, /href="https:\/\/cases\.example\/leafnote-pricing#:~:text=Adding%20a%20clear%20comparison%20table,test%20across%20all%20three%20guides\."/);
+  const photoRowSlice = htmlEn.slice(htmlEn.indexOf('data-proof-outcome="mixed"'), htmlEn.indexOf('data-proof-outcome="reference"'));
+  assert.match(photoRowSlice, /href="https:\/\/notes\.example\/thread#chart"[^>]*>PhotoChart App<\/a>/);
+  assert.equal(photoRowSlice.includes(":~:text="), false, "from_image quote must not attach text fragment");
+  // 6. Quotes disclosures are collapsed by default (<details> without open) and include From image badge
+  assert.match(htmlEn, /<details class="qw-pb-quotes" data-quotes-toggle="true">/);
+  assert.equal(htmlEn.includes('<details class="qw-pb-quotes" data-quotes-toggle="true" open'), false);
+  assert.match(htmlEn, /data-from-image="true">From image<\/span>/);
+  // 7. Conflicts section shows both sides, quotes, and open question
+  assert.match(htmlEn, /data-section-kind="conflicts"[\s\S]*Conflicting results[\s\S]*data-conflict-side="a"[\s\S]*Showing prices directly on cards[\s\S]*data-conflict-side="b"[\s\S]*Hiding card prices until click[\s\S]*data-conflict-question="true"[\s\S]*Open question/);
+  // 8. my_notes renders step notes inside matching step, deleted project cleanly labeled, and playbook/orphaned notes in My notes section
+  const stepOneSlice = htmlEn.slice(htmlEn.indexOf('data-step-id="s1"'), htmlEn.indexOf('data-step-id="s2"'));
+  assert.match(stepOneSlice, /data-my-note="step"[^>]*data-project-id="proj_acme"/);
+  assert.match(stepOneSlice, /For Acme App/);
+  assert.match(stepOneSlice, /Compare Starter, Pro, and Team/);
+  assert.match(stepOneSlice, /Acme tier headings/);
+  const stepTwoSlice = htmlEn.slice(htmlEn.indexOf('data-step-id="s2"'), htmlEn.indexOf('data-section-kind="my-notes"'));
+  assert.match(stepTwoSlice, /data-project-deleted="true"[\s\S]*Deleted project[\s\S]*Archived experiment note/);
+  const myNotesSection = htmlEn.slice(htmlEn.indexOf('data-section-kind="my-notes"'));
+  assert.match(myNotesSection, /Keep the annual toggle checked by default/);
+  assert.match(myNotesSection, /Orphaned step note falls back cleanly/);
+  // 9. my_notes first_test and runs (with source_note) render cleanly
+  assert.match(htmlEn, /data-section-kind="first-test"[\s\S]*For Acme App[\s\S]*Test 3 rows on Acme App/);
+  assert.match(htmlEn, /data-section-kind="my-runs"[\s\S]*Acme App[\s\S]*Checkout clicks rose 19%[\s\S]*Measured on Acme App Stripe checkout funnel\./);
+  // 10. Never shows skip_if or dismissive boilerplate
+  const plainEn = visibleText(htmlEn);
+  assert.equal(plainEn.includes("Single flat-price products"), false);
+  assert.equal(/no evidence|for reference only/i.test(plainEn), false);
+
+  // Verify all 7 supported locales render cleanly without missing keys, raw placeholders, or em-dashes
+  for (const locale of SUPPORTED_LOCALES) {
+    const locMessages = getLocaleMessages(locale);
+    const htmlLoc = renderToString(
+      createElement(
+        RendererProvider,
+        { locale, messages: locMessages },
+        createElement(PlaybookCardView, {
+          mode: "detail",
+          playbook: {
+            ...PLAYBOOK_SUMMARY,
+            id: "local_pb_pricing-grid",
+            slug: "pricing-grid",
+            title: "Compare 3 plans",
+            summary: "Summary",
+          },
+          detail: { content: v3Content, myNotes, examples: [] },
+        }),
+      ),
+    );
+    assert.equal(htmlLoc.includes("workspace.playbooks."), false, `${locale} leaked raw message key`);
+    assert.equal(htmlLoc.includes("{project}"), false, `${locale} leaked {project}`);
+    assert.equal(htmlLoc.includes("{year}"), false, `${locale} leaked {year}`);
+    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.proof.origin.controlled_test"]), `${locale} missing controlled_test label`);
+    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.proof.origin.observed_external"]), `${locale} missing observed_external label`);
+    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.secConflicts"]), `${locale} missing conflicts heading`);
+    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.myNotes.deletedProject"]), `${locale} missing deleted project label`);
+    if (locale === "zh-Hans") {
+      assert.match(htmlLoc, /2018 \u5e74/);
+      assert.match(htmlLoc, /2023 \u5e74/);
+      assert.match(htmlLoc, /2024 Q3/);
+      assert.match(htmlLoc, /\u7b2c\u4e09\u65b9\u89c2\u5bdf/);
+      assert.equal(htmlLoc.includes("2018-01"), false);
+      assert.equal(htmlLoc.includes("2023-07-19"), false);
+    }
+    if (locale === "zh-Hant") {
+      assert.match(htmlLoc, /\u7b2c\u4e09\u65b9\u89c0\u5bdf/);
+    }
+  }
 });

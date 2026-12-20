@@ -10,6 +10,7 @@ import type {
   PlaybookEvidenceLevel,
   PlaybookKnowledgeStatus,
   PlaybookTagGroupId,
+  StoredPlaybookMyNotes,
 } from "@quietwinners/core/browser";
 import type { ReactNode } from "react";
 
@@ -251,6 +252,8 @@ export interface PlaybookDetailData {
   boundaries?: readonly string[];
   risksMd?: string | null;
   examples?: readonly PlaybookExampleData[];
+  /** Optional user-owned personal and project-specific notes rendered alongside steps and runs. */
+  myNotes?: readonly StoredPlaybookMyNotes[] | null;
 }
 
 export interface StructuredPricingDiffRow {
@@ -458,6 +461,8 @@ export interface PlaybookCardViewProps {
   myRunsActionSlot?: ReactNode;
   /** Indicates private playbook detail mode (e.g. shows My Runs strip when slot/runs exist). */
   isPrivate?: boolean;
+  /** Optional personal and project-specific notes (overrides `detail.myNotes` when supplied). */
+  myNotes?: readonly StoredPlaybookMyNotes[] | null;
   formatters?: Partial<WorkspaceFormatters>;
   className?: string;
 }

@@ -4,7 +4,6 @@
 import type {
   PlaybookAppliesTo,
   PlaybookAtAGlance,
-  PlaybookCheckItem,
   PlaybookClaimVerdictRecord,
   PlaybookComparisonTable,
   PlaybookComparisonTableRow,
@@ -22,7 +21,6 @@ import type {
   PlaybookQualityReport,
   PlaybookQuote,
   PlaybookRelatedLink,
-  PlaybookRunLog,
   PlaybookSameSourceMatch,
   PlaybookSource,
   PlaybookStep,
@@ -193,11 +191,6 @@ function findMalformedCitations(text: string): string[] {
   return [...new Set(rest.match(MALFORMED_CITATION_RE) ?? [])];
 }
 
-function hasLegacyAttributionTag(text: string): boolean {
-  const prose = text.replace(FENCED_CODE_RE, " ").replace(CODE_SPAN_RE, " ");
-  return INFERENCE_TAG_RE.test(prose) || UNVERIFIED_TAG_RE.test(prose);
-}
-
 // Skip fenced code blocks, inline backtick spans, and already-escaped backslashes (\\)
 // so only standalone literal \n / \r\n sequences unescape. File paths belong in backticks.
 const UNESCAPE_SKIP_OR_NL_RE = /```[\s\S]*?```|`[^`\n]+`|\\\\|\\r\\n|\\n/g;
@@ -344,58 +337,6 @@ export function alignPlaybookStepIds(
   });
 
   return assignPlaybookStepIds(aligned, used);
-}
-
-/**
- * Strips removed legacy fields (`first_test`, `my_runs`, `at_a_glance.cost_note`, `how_to.checks`,
- * `sources[].excerpt`) from an older playbook before strict v3 validation, returning the user's
- * own `first_test` and `my_runs` so callers can migrate them into `my_notes` without data loss.
- */
-export function stripLegacyPlaybookFields(content: PlaybookContent): {
-  cleaned: PlaybookContent;
-  migratedFirstTest: PlaybookFirstTest | null;
-  migratedRuns: PlaybookPersonalRun[];
-} {
-  const cloned = JSON.parse(JSON.stringify(content)) as PlaybookContent;
-  const migratedFirstTest: PlaybookFirstTest | null =
-    cloned.first_test && cloned.first_test.experiment?.trim() && cloned.first_test.kill_criteria?.trim()
-      ? {
-          experiment: cloned.first_test.experiment.trim(),
-          ...(cloned.first_test.pass_signal?.trim()
-            ? { pass_signal: cloned.first_test.pass_signal.trim() }
-            : {}),
-          kill_criteria: cloned.first_test.kill_criteria.trim(),
-        }
-      : null;
-
-  const migratedRuns: PlaybookPersonalRun[] = [];
-  if (Array.isArray(cloned.my_runs)) {
-    for (const run of cloned.my_runs) {
-      if (!run || !run.date || !run.summary) continue;
-      migratedRuns.push({
-        date: run.date,
-        outcome: run.outcome,
-        summary: run.summary,
-        ...(run.project?.trim() ? { source_note: `Project: ${run.project.trim()}` } : {}),
-      });
-    }
-  }
-
-  delete cloned.first_test;
-  delete cloned.my_runs;
-  if (cloned.at_a_glance) {
-    delete cloned.at_a_glance.cost_note;
-  }
-  if (cloned.how_to) {
-    delete cloned.how_to.checks;
-  }
-  if (Array.isArray(cloned.sources)) {
-    for (const src of cloned.sources) {
-      if (src) delete src.excerpt;
-    }
-  }
-
-  return { cleaned: cloned, migratedFirstTest, migratedRuns };
 }
 
 /**
@@ -625,11 +566,6 @@ function cleanStringArray(
     }
   });
   return out;
-}
-
-function truncateSafe(raw: string, maxLen: number): string {
-  const cps = Array.from(raw);
-  return cps.length <= maxLen ? raw : cps.slice(0, maxLen).join("");
 }
 
 function parseQuotes(
@@ -1467,7 +1403,6 @@ function collectStatements(
   if (content.at_a_glance) {
     pushStr("content.at_a_glance.best_for", content.at_a_glance.best_for, false);
     pushStr("content.at_a_glance.skip_if", content.at_a_glance.skip_if, false);
-    pushStr("content.at_a_glance.cost_note", content.at_a_glance.cost_note, false);
   }
   pushArr("content.why_it_works", content.why_it_works, true);
   content.flow?.forEach((node, idx) => {
@@ -1490,11 +1425,6 @@ function collectStatements(
       });
     });
   }
-  if (content.first_test) {
-    pushStr("content.first_test.experiment", content.first_test.experiment, true);
-    pushStr("content.first_test.pass_signal", content.first_test.pass_signal, true);
-    pushStr("content.first_test.kill_criteria", content.first_test.kill_criteria, true);
-  }
   pushStr("content.how_to.prerequisites", content.how_to.prerequisites, false);
   content.how_to.steps.forEach((step, idx) => {
     pushStr(`content.how_to.steps[${idx}].title`, step.title, false);
@@ -1510,13 +1440,6 @@ function collectStatements(
         pushPlain(`${base}.text`, example.text);
       }
     });
-  });
-  content.how_to.checks?.forEach((chk, idx) => {
-    pushStr(`content.how_to.checks[${idx}].what`, chk.what, false);
-    pushStr(`content.how_to.checks[${idx}].verify`, chk.verify, false);
-  });
-  content.my_runs?.forEach((run, idx) => {
-    pushStr(`content.my_runs[${idx}].summary`, run.summary, false);
   });
   if (content.claim_verdict) {
     pushStr("content.claim_verdict.statement", content.claim_verdict.statement, false);
@@ -1552,11 +1475,6 @@ export interface ValidatePlaybookOptions {
   /** Reference ISO timestamp or YYYY-MM-DD date used for private-scope auto-filled defaults. */
   todayIso?: string;
   /**
-   * True when reading or auditing older playbooks stored before removed fields were retired and
-   * quotes became required. New writes always leave this false.
-   */
-  allowLegacy?: boolean;
-  /**
    * True when the user's personal notes (`my_notes.runs`) already carry first-party test runs for
    * this private playbook, satisfying the active tactic evidence requirement without external proof.
    */
@@ -1581,7 +1499,6 @@ export function validatePlaybookContent(
   const normalizations: TermNormalization[] = [];
   const scope: PlaybookValidationScope = options.scope === "private" ? "private" : "public";
   const isPrivateScope = scope === "private";
-  const allowLegacy = options.allowLegacy === true;
   const hasOwnRunEvidence = isPrivateScope && options.hasOwnRunEvidence === true;
   const todayDay =
     typeof options.todayIso === "string" && DAY_DATE_RE.test(options.todayIso.slice(0, 10))
@@ -1768,19 +1685,6 @@ export function validatePlaybookContent(
     } else {
       const best_for = cleanOptionalString(rawContent.at_a_glance.best_for, "content.at_a_glance.best_for", issues) ?? "";
       const skip_if = cleanOptionalString(rawContent.at_a_glance.skip_if, "content.at_a_glance.skip_if", issues) ?? "";
-      let cost_note: string | undefined;
-      if (rawContent.at_a_glance.cost_note !== undefined && rawContent.at_a_glance.cost_note !== null) {
-        if (!allowLegacy) {
-          issues.push({
-            severity: "error",
-            code: "DEPRECATED_FIELD",
-            path: "content.at_a_glance.cost_note",
-            message: "at_a_glance.cost_note was removed; express effort and budget in content.conditions instead.",
-          });
-        } else {
-          cost_note = cleanOptionalString(rawContent.at_a_glance.cost_note, "content.at_a_glance.cost_note", issues);
-        }
-      }
       if (!best_for) {
         issues.push({
           severity: "error",
@@ -1789,11 +1693,10 @@ export function validatePlaybookContent(
           message: "at_a_glance.best_for is required.",
         });
       }
-      if (best_for || skip_if || cost_note) {
+      if (best_for || skip_if) {
         at_a_glance = {
           best_for,
           ...(skip_if ? { skip_if } : {}),
-          ...(cost_note ? { cost_note } : {}),
         };
       }
     }
@@ -2080,36 +1983,6 @@ export function validatePlaybookContent(
     }
   }
 
-  let first_test: PlaybookFirstTest | undefined;
-  if (rawContent.first_test !== undefined && rawContent.first_test !== null) {
-    if (!allowLegacy) {
-      issues.push({
-        severity: "error",
-        code: "DEPRECATED_FIELD",
-        path: "content.first_test",
-        message: "content.first_test was removed; save product-specific validation plans in my_notes.first_test instead.",
-      });
-    } else if (!isPlainObject(rawContent.first_test)) {
-      issues.push({
-        severity: "error",
-        code: "INVALID_TYPE",
-        path: "content.first_test",
-        message: "content.first_test must be an object with experiment, optional pass_signal, and kill_criteria strings.",
-      });
-    } else {
-      const experiment = cleanOptionalString(rawContent.first_test.experiment, "content.first_test.experiment", issues) ?? "";
-      const pass_signal = cleanOptionalString(rawContent.first_test.pass_signal, "content.first_test.pass_signal", issues);
-      const kill_criteria = cleanOptionalString(rawContent.first_test.kill_criteria, "content.first_test.kill_criteria", issues) ?? "";
-      if (experiment || pass_signal || kill_criteria) {
-        first_test = {
-          experiment,
-          ...(pass_signal ? { pass_signal } : {}),
-          kill_criteria,
-        };
-      }
-    }
-  }
-
   const rawHowTo = isPlainObject(rawContent.how_to) ? rawContent.how_to : {};
   if (rawContent.how_to !== undefined && rawContent.how_to !== null && !isPlainObject(rawContent.how_to)) {
     issues.push({
@@ -2181,50 +2054,9 @@ export function validatePlaybookContent(
       });
     });
   }
-  const steps = allowLegacy
-    ? parsedSteps
-    : options.previousSteps
-      ? alignPlaybookStepIds(parsedSteps, options.previousSteps, options.reservedStepIds)
-      : assignPlaybookStepIds(parsedSteps, options.reservedStepIds);
-
-  const checks: PlaybookCheckItem[] = [];
-  if (rawHowTo.checks !== undefined && rawHowTo.checks !== null) {
-    if (!allowLegacy) {
-      issues.push({
-        severity: "error",
-        code: "DEPRECATED_FIELD",
-        path: "content.how_to.checks",
-        message: "content.how_to.checks was removed; fold essential actions into content.how_to.steps or omit checks.",
-      });
-    } else if (!Array.isArray(rawHowTo.checks)) {
-      issues.push({
-        severity: "error",
-        code: "INVALID_TYPE",
-        path: "content.how_to.checks",
-        message: "content.how_to.checks must be an array of { what, verify } objects.",
-      });
-    } else {
-      rawHowTo.checks.forEach((chk, idx) => {
-        const p = `content.how_to.checks[${idx}]`;
-        if (!isPlainObject(chk)) {
-          issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each check item must be an object." });
-          return;
-        }
-        const what = cleanOptionalString(chk.what, `${p}.what`, issues) ?? "";
-        const verify = cleanOptionalString(chk.verify, `${p}.verify`, issues) ?? "";
-        if (!what || !verify) {
-          issues.push({
-            severity: "error",
-            code: "REQUIRED_FIELD",
-            path: p,
-            message: "Each check item requires non-empty what and verify strings.",
-          });
-          return;
-        }
-        checks.push({ what, verify });
-      });
-    }
-  }
+  const steps = options.previousSteps
+    ? alignPlaybookStepIds(parsedSteps, options.previousSteps, options.reservedStepIds)
+    : assignPlaybookStepIds(parsedSteps, options.reservedStepIds);
 
   // 5. Sources validation (tiered by scope and status)
   const sources: PlaybookSource[] = [];
@@ -2452,21 +2284,6 @@ export function validatePlaybookContent(
         });
       }
 
-      let excerpt: string | undefined;
-      if (rawSrc.excerpt !== undefined && rawSrc.excerpt !== null) {
-        if (!allowLegacy) {
-          issues.push({
-            severity: "error",
-            code: "DEPRECATED_FIELD",
-            path: `${p}.excerpt`,
-            message:
-              "sources[].excerpt was removed; put verbatim source quotes in quotes on proof, why_it_works_quotes, comparison_table, or conflicts instead.",
-          });
-        } else {
-          const rawExcerpt = cleanOptionalString(rawSrc.excerpt, `${p}.excerpt`, issues);
-          excerpt = rawExcerpt ? truncateSafe(rawExcerpt, 400) : undefined;
-        }
-      }
       const note = cleanOptionalString(rawSrc.note, `${p}.note`, issues);
 
       sources.push({
@@ -2483,66 +2300,12 @@ export function validatePlaybookContent(
         published_at,
         ...(date_note ? { date_note } : {}),
         verified_at,
-        ...(excerpt ? { excerpt } : {}),
         ...(note ? { note } : {}),
       });
     });
   }
 
-  // 6. Optional structured blocks: legacy my_runs, claim_verdict, conflicts, superseded, related, history, notes
-  const my_runs: PlaybookRunLog[] = [];
-  if (rawContent.my_runs !== undefined && rawContent.my_runs !== null) {
-    if (!allowLegacy) {
-      issues.push({
-        severity: "error",
-        code: "DEPRECATED_FIELD",
-        path: "content.my_runs",
-        message: "content.my_runs was removed; save your own test runs in my_notes.runs or my_notes.append_runs instead.",
-      });
-    } else if (!Array.isArray(rawContent.my_runs)) {
-      issues.push({
-        severity: "error",
-        code: "INVALID_TYPE",
-        path: "content.my_runs",
-        message: "content.my_runs must be an array of run log objects.",
-      });
-    } else {
-      rawContent.my_runs.forEach((run, idx) => {
-        const p = `content.my_runs[${idx}]`;
-        if (!isPlainObject(run)) {
-          issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each run log must be an object." });
-          return;
-        }
-        const date = cleanOptionalString(run.date, `${p}.date`, issues) ?? "";
-        const project = cleanOptionalString(run.project, `${p}.project`, issues);
-        const outcome = typeof run.outcome === "string" ? run.outcome.trim() : "";
-        const summaryText = cleanOptionalString(run.summary, `${p}.summary`, issues) ?? "";
-        if (!DAY_DATE_RE.test(date)) {
-          issues.push({ severity: "error", code: "INVALID_DATE", path: `${p}.date`, message: "my_runs.date must be YYYY-MM-DD." });
-        }
-        if (!(PLAYBOOK_RUN_OUTCOMES as readonly string[]).includes(outcome)) {
-          issues.push({
-            severity: "error",
-            code: "INVALID_ENUM",
-            path: `${p}.outcome`,
-            message: `my_runs.outcome must be one of: ${PLAYBOOK_RUN_OUTCOMES.join(", ")}.`,
-          });
-        }
-        if (!summaryText) {
-          issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.summary`, message: "my_runs.summary is required." });
-        }
-        my_runs.push({
-          date,
-          ...(project ? { project } : {}),
-          outcome: (PLAYBOOK_RUN_OUTCOMES as readonly string[]).includes(outcome)
-            ? (outcome as PlaybookRunLog["outcome"])
-            : "mixed",
-          summary: summaryText,
-        });
-      });
-    }
-  }
-
+  // 6. Optional structured blocks: claim_verdict, conflicts, superseded, related, history, notes
   let claim_verdict: PlaybookClaimVerdictRecord | undefined;
   if (rawContent.claim_verdict !== undefined && rawContent.claim_verdict !== null) {
     if (!isPlainObject(rawContent.claim_verdict)) {
@@ -2833,14 +2596,11 @@ export function validatePlaybookContent(
     ...(flow ? { flow } : {}),
     proof,
     ...(comparison_table ? { comparison_table } : {}),
-    ...(first_test ? { first_test } : {}),
     how_to: {
       ...(prerequisites ? { prerequisites } : {}),
       steps,
-      ...(checks.length > 0 ? { checks } : {}),
     },
     sources,
-    ...(my_runs.length > 0 ? { my_runs } : {}),
     ...(claim_verdict ? { claim_verdict } : {}),
     conflicts,
     ...(superseded ? { superseded } : {}),
@@ -2875,7 +2635,6 @@ export function validatePlaybookContent(
       why_it_works.length > 0 ||
       proof.length > 0 ||
       steps.length > 0 ||
-      Boolean(first_test?.experiment) ||
       Boolean(claim_verdict) ||
       Boolean(notes) ||
       hasOwnRunEvidence;
@@ -2898,10 +2657,8 @@ export function validatePlaybookContent(
           ["why_it_works", why_it_works.length > 0],
           ["why_it_works_quotes", why_it_works_quotes.length > 0],
           ["flow", Boolean(flow)],
-          ["first_test", Boolean(first_test)],
-          ["how_to", steps.length > 0 || Boolean(prerequisites) || checks.length > 0],
+          ["how_to", steps.length > 0 || Boolean(prerequisites)],
           ["at_a_glance.skip_if", Boolean(at_a_glance?.skip_if)],
-          ["at_a_glance.cost_note", Boolean(at_a_glance?.cost_note)],
         ]
       : [["claim_verdict", Boolean(claim_verdict)]];
   for (const [field, present] of misplaced) {
@@ -2952,51 +2709,41 @@ export function validatePlaybookContent(
           message: "Active tactics require at least 1 concrete execution step in content.how_to.steps.",
         });
       }
-      if (!allowLegacy) {
-        if (why_it_works.length > 0 && why_it_works_quotes.length === 0) {
-          issues.push({
-            severity: "error",
-            code: "MISSING_QUOTES",
-            path: "content.why_it_works_quotes",
-            message: "When why_it_works is provided, include verbatim source quotes in content.why_it_works_quotes (or omit why_it_works when the source does not explain why).",
-          });
-        }
-        proof.forEach((item, idx) => {
-          if (!item.quotes || item.quotes.length === 0) {
-            issues.push({
-              severity: "error",
-              code: "MISSING_QUOTES",
-              path: `content.proof[${idx}].quotes`,
-              message: "Every proof entry on an active playbook requires at least 1 verbatim quote in quotes.",
-            });
-          }
+      if (why_it_works.length > 0 && why_it_works_quotes.length === 0) {
+        issues.push({
+          severity: "error",
+          code: "MISSING_QUOTES",
+          path: "content.why_it_works_quotes",
+          message: "When why_it_works is provided, include verbatim source quotes in content.why_it_works_quotes (or omit why_it_works when the source does not explain why).",
         });
-        const hasQuotedProof = proof.some((item) => (item.quotes?.length ?? 0) > 0);
-        if (!hasQuotedProof && !hasOwnRunEvidence) {
-          issues.push({
-            severity: "error",
-            code: "INCOMPLETE_ACTIVE_PLAYBOOK",
-            path: "content.proof",
-            message: isPrivateScope
-              ? "Active tactics require at least 1 proof entry with source quotes, or your own test run in my_notes.runs."
-              : "Active public tactics require at least 1 proof entry with source quotes.",
-          });
-        }
-        if (comparison_table && (!comparison_table.quotes || comparison_table.quotes.length === 0)) {
+      }
+      proof.forEach((item, idx) => {
+        if (!item.quotes || item.quotes.length === 0) {
           issues.push({
             severity: "error",
             code: "MISSING_QUOTES",
-            path: "content.comparison_table.quotes",
-            message: "comparison_table requires at least 1 verbatim quote from content.sources in comparison_table.quotes.",
+            path: `content.proof[${idx}].quotes`,
+            message: "Every proof entry on an active playbook requires at least 1 verbatim quote in quotes.",
           });
         }
-      }
-      if (allowLegacy && first_test && (!first_test.experiment || !first_test.kill_criteria)) {
+      });
+      const hasQuotedProof = proof.some((item) => (item.quotes?.length ?? 0) > 0);
+      if (!hasQuotedProof && !hasOwnRunEvidence) {
         issues.push({
           severity: "error",
           code: "INCOMPLETE_ACTIVE_PLAYBOOK",
-          path: "content.first_test",
-          message: "When provided on an active tactic, first_test requires non-empty experiment and kill_criteria.",
+          path: "content.proof",
+          message: isPrivateScope
+            ? "Active tactics require at least 1 proof entry with source quotes, or your own test run in my_notes.runs."
+            : "Active public tactics require at least 1 proof entry with source quotes.",
+        });
+      }
+      if (comparison_table && (!comparison_table.quotes || comparison_table.quotes.length === 0)) {
+        issues.push({
+          severity: "error",
+          code: "MISSING_QUOTES",
+          path: "content.comparison_table.quotes",
+          message: "comparison_table requires at least 1 verbatim quote from content.sources in comparison_table.quotes.",
         });
       }
     } else if (entry_kind === "claim_check") {
@@ -3016,47 +2763,43 @@ export function validatePlaybookContent(
           message: "Active claim checks require at least 1 proof entry or a comparison_table as evidence.",
         });
       }
-      if (!allowLegacy) {
-        proof.forEach((item, idx) => {
-          if (!item.quotes || item.quotes.length === 0) {
-            issues.push({
-              severity: "error",
-              code: "MISSING_QUOTES",
-              path: `content.proof[${idx}].quotes`,
-              message: "Every proof entry on an active claim_check requires at least 1 verbatim quote in quotes.",
-            });
-          }
-        });
-        if (comparison_table && (!comparison_table.quotes || comparison_table.quotes.length === 0)) {
+      proof.forEach((item, idx) => {
+        if (!item.quotes || item.quotes.length === 0) {
           issues.push({
             severity: "error",
             code: "MISSING_QUOTES",
-            path: "content.comparison_table.quotes",
-            message: "comparison_table requires at least 1 verbatim quote from content.sources in comparison_table.quotes.",
-          });
-        }
-      }
-    }
-    if (!allowLegacy) {
-      conflicts.forEach((conflict, idx) => {
-        if (!conflict.side_a_quotes || conflict.side_a_quotes.length === 0) {
-          issues.push({
-            severity: "error",
-            code: "MISSING_QUOTES",
-            path: `content.conflicts[${idx}].side_a_quotes`,
-            message: "Each conflict requires at least 1 verbatim quote in side_a_quotes.",
-          });
-        }
-        if (!conflict.side_b_quotes || conflict.side_b_quotes.length === 0) {
-          issues.push({
-            severity: "error",
-            code: "MISSING_QUOTES",
-            path: `content.conflicts[${idx}].side_b_quotes`,
-            message: "Each conflict requires at least 1 verbatim quote in side_b_quotes.",
+            path: `content.proof[${idx}].quotes`,
+            message: "Every proof entry on an active claim_check requires at least 1 verbatim quote in quotes.",
           });
         }
       });
+      if (comparison_table && (!comparison_table.quotes || comparison_table.quotes.length === 0)) {
+        issues.push({
+          severity: "error",
+          code: "MISSING_QUOTES",
+          path: "content.comparison_table.quotes",
+          message: "comparison_table requires at least 1 verbatim quote from content.sources in comparison_table.quotes.",
+        });
+      }
     }
+    conflicts.forEach((conflict, idx) => {
+      if (!conflict.side_a_quotes || conflict.side_a_quotes.length === 0) {
+        issues.push({
+          severity: "error",
+          code: "MISSING_QUOTES",
+          path: `content.conflicts[${idx}].side_a_quotes`,
+          message: "Each conflict requires at least 1 verbatim quote in side_a_quotes.",
+        });
+      }
+      if (!conflict.side_b_quotes || conflict.side_b_quotes.length === 0) {
+        issues.push({
+          severity: "error",
+          code: "MISSING_QUOTES",
+          path: `content.conflicts[${idx}].side_b_quotes`,
+          message: "Each conflict requires at least 1 verbatim quote in side_b_quotes.",
+        });
+      }
+    });
   }
 
   // 9. Reference closure (quotes[].ref + inline [label](R#) zero-dangling + zero-orphan)
@@ -3095,7 +2838,6 @@ export function validatePlaybookContent(
   // and distinct normalized URLs (or locators), preventing single-author L4/L5 claims from bypassing
   // the two-source bar by inflating top-level evidence_level or duplicating the same URL under R1/R2.
   if (
-    !allowLegacy &&
     entry_kind === "claim_check" &&
     (knowledge_status === "active" || knowledge_status === "contested")
   ) {
@@ -3128,10 +2870,10 @@ export function validatePlaybookContent(
     }
   }
 
-  if (!isPrivateScope && !allowLegacy) {
+  if (!isPrivateScope) {
     sources.forEach((src, idx) => {
       const totalChars = quotedCharsByRef.get(src.ref) ?? 0;
-      if (src.url && src.origin !== "synthesis" && totalChars === 0) {
+      if (knowledge_status !== "draft" && src.url && src.origin !== "synthesis" && totalChars === 0) {
         issues.push({
           severity: "error",
           code: "MISSING_QUOTES",
@@ -3153,78 +2895,41 @@ export function validatePlaybookContent(
   const statements = collectStatements(options.title, options.summary, content);
 
   for (const stmt of statements) {
-    if (!allowLegacy) {
-      const isExampleField = stmt.path.includes(".examples[");
-      const bracketRefs = isExampleField ? [] : findLegacyBracketRefs(stmt.text, declaredRefs);
-      if (bracketRefs.length > 0 && stmt.path !== "title") {
-        issues.push({
-          severity: "error",
-          code: "DEPRECATED_INLINE_TAG",
-          path: stmt.path,
-          message: `Inline bracket citation ${bracketRefs[0]} was removed and would show literally to readers. Move verbatim source sentences into quotes (on proof, why_it_works_quotes, comparison_table, or conflicts) or use [linked text](R1) for an inline source link.`,
-        });
-      }
-      const attrTags = isExampleField ? [] : findLegacyAttributionTags(stmt.text);
-      if (attrTags.length > 0) {
-        issues.push({
-          severity: "error",
-          code: "DEPRECATED_INLINE_TAG",
-          path: stmt.path,
-          message: `Inline tag ${attrTags[0]} was removed and would show literally to readers. State who reported a claim naturally in prose and put verbatim source sentences in quotes.`,
-        });
-      }
-      const linkRefs = extractSourceLinkRefs(stmt.text);
-      for (const ref of linkRefs) {
-        if (declaredRefs.has(ref)) {
-          usedRefs.add(ref);
-        } else if (stmt.path !== "title") {
-          issues.push({
-            severity: "error",
-            code: "DANGLING_REFERENCE",
-            path: stmt.path,
-            message: `Inline source link (${ref}) does not match any source in content.sources.`,
-          });
-        }
-      }
-      if (stmt.form === "plain") {
-        const titleBracketWarn = stmt.path === "title" && extractInlineRefs(stmt.text).length > 0;
-        if (linkRefs.length > 0 || titleBracketWarn) {
-          issues.push({
-            severity: "warning",
-            code: "MISPLACED_CITATION",
-            path: stmt.path,
-            message: `${stmt.path} is shown and copied as plain text. Move source references to quotes or linked prose in the body.`,
-          });
-        }
-      } else if (stmt.form === "prose") {
-        for (const token of findMalformedCitations(stmt.text)) {
-          issues.push({
-            severity: "warning",
-            code: "MALFORMED_CITATION",
-            path: stmt.path,
-            message: `"${token.slice(0, 80)}" would show up as typed. Write [linked words](R1) with a ref from content.sources, and put source sentences in quotes.`,
-          });
-        }
-      }
-      continue;
+    const isExampleField = stmt.path.includes(".examples[");
+    const bracketRefs = isExampleField ? [] : findLegacyBracketRefs(stmt.text, declaredRefs);
+    if (bracketRefs.length > 0 && stmt.path !== "title") {
+      issues.push({
+        severity: "error",
+        code: "DEPRECATED_INLINE_TAG",
+        path: stmt.path,
+        message: `Inline bracket citation ${bracketRefs[0]} was removed and would show literally to readers. Move verbatim source sentences into quotes (on proof, why_it_works_quotes, comparison_table, or conflicts) or use [linked text](R1) for an inline source link.`,
+      });
     }
-
-    const refs = extractInlineRefs(stmt.text);
-    for (const ref of refs) {
+    const attrTags = isExampleField ? [] : findLegacyAttributionTags(stmt.text);
+    if (attrTags.length > 0) {
+      issues.push({
+        severity: "error",
+        code: "DEPRECATED_INLINE_TAG",
+        path: stmt.path,
+        message: `Inline tag ${attrTags[0]} was removed and would show literally to readers. State who reported a claim naturally in prose and put verbatim source sentences in quotes.`,
+      });
+    }
+    const linkRefs = extractSourceLinkRefs(stmt.text);
+    for (const ref of linkRefs) {
       if (declaredRefs.has(ref)) {
         usedRefs.add(ref);
       } else if (stmt.path !== "title") {
-        // Brackets in a title may be the user's own wording, so they get the softer warning below.
         issues.push({
           severity: "error",
           code: "DANGLING_REFERENCE",
           path: stmt.path,
-          message: `Inline citation [${ref}] does not match any source in content.sources.`,
+          message: `Inline source link (${ref}) does not match any source in content.sources.`,
         });
       }
     }
     if (stmt.form === "plain") {
-      if (refs.length > 0 || hasLegacyAttributionTag(stmt.text)) {
+      const titleBracketWarn = stmt.path === "title" && extractInlineRefs(stmt.text).length > 0;
+      if (linkRefs.length > 0 || titleBracketWarn) {
         issues.push({
           severity: "warning",
           code: "MISPLACED_CITATION",
@@ -3244,7 +2949,7 @@ export function validatePlaybookContent(
     }
   }
 
-  if (!isPrivateDraft) {
+  if (knowledge_status !== "draft") {
     sources.forEach((src, idx) => {
       if (!usedRefs.has(src.ref)) {
         issues.push({

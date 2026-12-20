@@ -92,19 +92,19 @@ Conditions for a `tactic`: `budget`, `cadence`, `team_size`, `time_to_results`. 
 
 ### content.conditions.budget
 
-`zero_budget`, `low_budget`, or `high_budget`.
+Budget tier.
 
 ### content.conditions.cadence
 
-`one_off`, `monthly`, `weekly`, or `daily`.
+Cadence.
 
 ### content.conditions.team_size
 
-`solo`, `small_team`, or `large_team`.
+Team size.
 
 ### content.conditions.time_to_results
 
-`short_term`, `mid_term`, or `long_term`.
+Time to results.
 
 ### content.at_a_glance
 
@@ -128,15 +128,15 @@ Required on active entries whenever `why_it_works` is present.
 
 ### content.why_it_works_quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### content.why_it_works_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### content.why_it_works_quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### content.flow
 
@@ -160,7 +160,7 @@ Site, product, or study.
 
 ### content.proof[].outcome
 
-`positive`, `mixed`, `cautionary`, or `reference`.
+Proof outcome.
 
 ### content.proof[].metric
 
@@ -176,7 +176,7 @@ Optional host.
 
 ### content.proof[].when
 
-Only when the event date differs from the source's `published_at`.
+If event date differs from source `published_at`.
 
 ### content.proof[].caveat
 
@@ -188,15 +188,15 @@ Source quotes.
 
 ### content.proof[].quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### content.proof[].quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### content.proof[].quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### content.proof[].verified_at
 
@@ -204,7 +204,7 @@ YYYY-MM-DD checked.
 
 ### content.proof[].data_sources
 
-Optional Quiet Winners data sources (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).
+Optional Quiet Winners verification sources.
 
 ### content.comparison_table
 
@@ -232,15 +232,15 @@ Verbatim original-language quotes backing table figures.
 
 ### content.comparison_table.quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### content.comparison_table.quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### content.comparison_table.quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### content.how_to
 
@@ -268,7 +268,7 @@ Optional detail.
 
 ### content.how_to.steps[].caution
 
-Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.
+Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.
 
 ### content.how_to.steps[].examples
 
@@ -276,7 +276,7 @@ Required when the step asks the reader to write copy, lay out a page, or paste c
 
 ### content.how_to.steps[].examples[].kind
 
-`compare` or `snippet`.
+Example kind.
 
 ### content.how_to.steps[].examples[].label
 
@@ -296,7 +296,7 @@ Copy-ready text.
 
 ### content.how_to.steps[].examples[].style
 
-`prose` or `code`.
+Snippet style.
 
 ### content.sources
 
@@ -332,7 +332,7 @@ Evidence grade (`L1` through `L5`).
 
 ### content.sources[].origin
 
-`official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.
+Source origin.
 
 ### content.sources[].published_at
 
@@ -360,7 +360,7 @@ The belief as people state it.
 
 ### content.claim_verdict.verdict
 
-`supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.
+Claim verdict.
 
 ### content.claim_verdict.reasoning
 
@@ -388,15 +388,15 @@ Quotes for `side_a`.
 
 ### content.conflicts[].side_a_quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### content.conflicts[].side_a_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### content.conflicts[].side_a_quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### content.conflicts[].side_b_quotes
 
@@ -404,15 +404,15 @@ Quotes for `side_b`.
 
 ### content.conflicts[].side_b_quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### content.conflicts[].side_b_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### content.conflicts[].side_b_quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### content.conflicts[].open_question
 
@@ -460,7 +460,7 @@ Official version reviewed.
 
 ### content.official_relations[].relation
 
-`replaces`, `disproves`, or `duplicates`.
+Official relation kind.
 
 ### content.official_relations[].reason
 
@@ -488,7 +488,7 @@ YYYY-MM-DD date of the event.
 
 ### content.history[].action
 
-`NEW`, `REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`.
+History action.
 
 ### content.history[].summary
 
@@ -532,19 +532,19 @@ Optional replacement conditions object (`budget`, `cadence`, `team_size`, `time_
 
 ### patch.set_conditions.budget
 
-`zero_budget`, `low_budget`, `high_budget`, or null.
+Budget tier, or null.
 
 ### patch.set_conditions.cadence
 
-`one_off`, `monthly`, `weekly`, `daily`, or null.
+Cadence, or null.
 
 ### patch.set_conditions.team_size
 
-`solo`, `small_team`, `large_team`, or null.
+Team size, or null.
 
 ### patch.set_conditions.time_to_results
 
-`short_term`, `mid_term`, `long_term`, or null.
+Time to results, or null.
 
 ### patch.set_at_a_glance
 
@@ -572,15 +572,15 @@ New verbatim quotes to append to `why_it_works_quotes` (required when appending 
 
 ### patch.append_why_it_works_quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### patch.append_why_it_works_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### patch.append_why_it_works_quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### patch.set_why_it_works_quotes
 
@@ -588,15 +588,15 @@ Required on active entries whenever `why_it_works` is present (replacement list,
 
 ### patch.set_why_it_works_quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### patch.set_why_it_works_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### patch.set_why_it_works_quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### patch.set_flow
 
@@ -620,7 +620,7 @@ Site, product, or study.
 
 ### patch.append_proof[].outcome
 
-`positive`, `mixed`, `cautionary`, or `reference`.
+Proof outcome.
 
 ### patch.append_proof[].metric
 
@@ -636,7 +636,7 @@ Optional host.
 
 ### patch.append_proof[].when
 
-Only when the event date differs from the source's `published_at`.
+If event date differs from source `published_at`.
 
 ### patch.append_proof[].caveat
 
@@ -648,15 +648,15 @@ Source quotes.
 
 ### patch.append_proof[].quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### patch.append_proof[].quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### patch.append_proof[].quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### patch.append_proof[].verified_at
 
@@ -676,7 +676,7 @@ Site, product, or study.
 
 ### patch.set_proof[].outcome
 
-`positive`, `mixed`, `cautionary`, or `reference`.
+Proof outcome.
 
 ### patch.set_proof[].metric
 
@@ -692,7 +692,7 @@ Optional host.
 
 ### patch.set_proof[].when
 
-Only when the event date differs from the source's `published_at`.
+If event date differs from source `published_at`.
 
 ### patch.set_proof[].caveat
 
@@ -704,15 +704,15 @@ Source quotes.
 
 ### patch.set_proof[].quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### patch.set_proof[].quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### patch.set_proof[].quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### patch.set_proof[].verified_at
 
@@ -748,15 +748,15 @@ Verbatim original-language quotes backing table figures.
 
 ### patch.set_comparison_table.quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### patch.set_comparison_table.quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### patch.set_comparison_table.quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### patch.set_prerequisites
 
@@ -780,7 +780,7 @@ Optional detail.
 
 ### patch.append_steps[].caution
 
-Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.
+Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.
 
 ### patch.append_steps[].examples
 
@@ -788,7 +788,7 @@ Required when the step asks the reader to write copy, lay out a page, or paste c
 
 ### patch.append_steps[].examples[].kind
 
-`compare` or `snippet`.
+Example kind.
 
 ### patch.append_steps[].examples[].label
 
@@ -808,7 +808,7 @@ Copy-ready text.
 
 ### patch.append_steps[].examples[].style
 
-`prose` or `code`.
+Snippet style.
 
 ### patch.set_steps
 
@@ -828,7 +828,7 @@ Optional detail.
 
 ### patch.set_steps[].caution
 
-Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.
+Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.
 
 ### patch.set_steps[].examples
 
@@ -836,7 +836,7 @@ Required when the step asks the reader to write copy, lay out a page, or paste c
 
 ### patch.set_steps[].examples[].kind
 
-`compare` or `snippet`.
+Example kind.
 
 ### patch.set_steps[].examples[].label
 
@@ -856,7 +856,7 @@ Copy-ready text.
 
 ### patch.set_steps[].examples[].style
 
-`prose` or `code`.
+Snippet style.
 
 ### patch.append_sources
 
@@ -868,7 +868,7 @@ Unique unused citation id.
 
 ### patch.append_sources[].title
 
-Original title of the appended source.
+Source title.
 
 ### patch.append_sources[].author
 
@@ -876,23 +876,23 @@ Author or handle.
 
 ### patch.append_sources[].publisher
 
-Publisher or platform name.
+Publisher or platform.
 
 ### patch.append_sources[].url
 
-http(s) URL, or null (with `locator`).
+http(s) URL, or null.
 
 ### patch.append_sources[].locator
 
-Location for non-URL source.
+Non-URL location.
 
 ### patch.append_sources[].evidence_level
 
-Evidence grade (`L1` through `L5`).
+Evidence grade.
 
 ### patch.append_sources[].origin
 
-`official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.
+Source origin.
 
 ### patch.append_sources[].published_at
 
@@ -968,7 +968,7 @@ The belief as people state it.
 
 ### patch.set_claim_verdict.verdict
 
-`supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.
+Claim verdict.
 
 ### patch.set_claim_verdict.reasoning
 
@@ -996,15 +996,15 @@ Quotes for `side_a`.
 
 ### patch.add_conflicts[].side_a_quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### patch.add_conflicts[].side_a_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### patch.add_conflicts[].side_a_quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### patch.add_conflicts[].side_b_quotes
 
@@ -1012,15 +1012,15 @@ Quotes for `side_b`.
 
 ### patch.add_conflicts[].side_b_quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### patch.add_conflicts[].side_b_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### patch.add_conflicts[].side_b_quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### patch.add_conflicts[].open_question
 
@@ -1044,15 +1044,15 @@ Quotes for `side_a`.
 
 ### patch.set_conflicts[].side_a_quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### patch.set_conflicts[].side_a_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### patch.set_conflicts[].side_a_quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### patch.set_conflicts[].side_b_quotes
 
@@ -1060,15 +1060,15 @@ Quotes for `side_b`.
 
 ### patch.set_conflicts[].side_b_quotes[].ref
 
-Source ref (R1).
+Source ref.
 
 ### patch.set_conflicts[].side_b_quotes[].text
 
-One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+Exact continuous quote in source language (max 500 chars; no "..." joins; one list item per quote).
 
 ### patch.set_conflicts[].side_b_quotes[].from_image
 
-True if transcribed from an image.
+True if from an image.
 
 ### patch.set_conflicts[].open_question
 
@@ -1140,7 +1140,7 @@ Official version reviewed.
 
 ### patch.set_official_relations[].relation
 
-`replaces`, `disproves`, or `duplicates`.
+Official relation kind.
 
 ### patch.set_official_relations[].reason
 
@@ -1180,7 +1180,7 @@ Project-specific `snippet` or `compare` examples (replaces existing `examples`; 
 
 ### my_notes.step_notes[].examples[].kind
 
-`compare` or `snippet`.
+Example kind.
 
 ### my_notes.step_notes[].examples[].label
 
@@ -1200,7 +1200,7 @@ Copy-ready text.
 
 ### my_notes.step_notes[].examples[].style
 
-`prose` or `code`.
+Snippet style.
 
 ### my_notes.first_test
 
@@ -1224,11 +1224,11 @@ Full replacement list of your own run logs (cannot combine with `append_runs`).
 
 ### my_notes.runs[].date
 
-YYYY-MM-DD run date.
+YYYY-MM-DD date.
 
 ### my_notes.runs[].outcome
 
-`positive`, `mixed`, or `negative`.
+Run outcome.
 
 ### my_notes.runs[].summary
 
@@ -1244,11 +1244,11 @@ Run logs to append to existing `runs` (cannot combine with `runs`).
 
 ### my_notes.append_runs[].date
 
-YYYY-MM-DD run date.
+YYYY-MM-DD date.
 
 ### my_notes.append_runs[].outcome
 
-`positive`, `mixed`, or `negative`.
+Run outcome.
 
 ### my_notes.append_runs[].summary
 

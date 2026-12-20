@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.0.1');
-  assert.equal(contract.registry_version, '3.0.1');
+  assert.equal(contract.interface_version, '3.1.0');
+  assert.equal(contract.registry_version, '3.1.0');
   assert.equal(contract.tools.length, 29);
 
   const tools = builtTools();
@@ -349,10 +349,10 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 3.0.1 defines 29 tools, splits update_my_playbook from save_my_playbook, adds quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
+test('contract 3.1.0 defines 29 tools, splits update_my_playbook from save_my_playbook, adds quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.0.1');
-  assert.equal(contract.registry_version, '3.0.1');
+  assert.equal(contract.interface_version, '3.1.0');
+  assert.equal(contract.registry_version, '3.1.0');
   assert.equal(contract.tools.length, 29);
 
   const tools = builtTools();

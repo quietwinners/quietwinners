@@ -178,7 +178,6 @@ export function playbookLeadText(content: PlaybookContent | null | undefined): s
     content?.claim_verdict?.reasoning,
     content?.notes,
     steps[0]?.detail ?? steps[0]?.title,
-    content?.first_test?.experiment,
   ].find((text) => typeof text === "string" && text.trim());
   return stripCitationTags(lead ?? "");
 }

@@ -91,7 +91,6 @@
             "source_urls": { "type": "array", "items": { "type": "string" } },
             "related_ids": { "type": "array", "items": { "type": "string" } },
             "steps_count": { "type": "integer", "minimum": 0 },
-            "checks_count": { "type": "integer", "minimum": 0 },
             "examples_count": { "type": "integer", "minimum": 0 },
             "version_label": { "$ref": "#/$defs/playbook_version_label" },
             "updated_at": { "anyOf": [{ "$ref": "#/$defs/datetime" }, { "type": "null" }] },

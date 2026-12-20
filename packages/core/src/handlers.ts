@@ -68,9 +68,7 @@ import {
   type PlaybookChangeType,
   type PlaybookContent,
   type PlaybookEvolutionPatch,
-  type PlaybookFirstTest,
   type PlaybookMyNotesInput,
-  type PlaybookPersonalRun,
   type PlaybookStep,
   type PlaybookTeamSizeCondition,
   type PlaybookTimeToResultsCondition,
@@ -78,7 +76,6 @@ import {
   projectPlaybookContentFields,
   reconcileMyNotesStepIds,
   renderPlaybookMarkdown,
-  stripLegacyPlaybookFields,
   validateMyNotesStepIds,
   validatePlaybookMyNotes,
 } from "./playbook/index.js";
@@ -2626,7 +2623,6 @@ async function handleSearchPlaybooks(
         source_urls: [...item.sourceUrls],
         related_ids: [...item.relatedIds],
         steps_count: item.stepsCount,
-        checks_count: item.checksCount,
         examples_count: 0,
         version_label: item.versionLabel,
         updated_at: item.updatedAt,
@@ -2889,8 +2885,22 @@ async function handleGetMyPlaybooks(
       superseded_ids: [],
       issues: [],
     };
+    let ownRunPlaybookIds: Set<string> | undefined;
+    if (ports.privatePlaybooks && ports.playbookNotes) {
+      const listed = await ports.privatePlaybooks.listPrivatePlaybooks({
+        includeArchived: false,
+        includeSuperseded: true,
+      });
+      ownRunPlaybookIds = new Set<string>();
+      for (const item of listed) {
+        const notes = await ports.playbookNotes.getPlaybookNotes(item.privatePlaybookId);
+        if (notes.some((n) => n.runs.length > 0)) {
+          ownRunPlaybookIds.add(item.privatePlaybookId);
+        }
+      }
+    }
     const audit = ports.privatePlaybooks
-      ? await ports.privatePlaybooks.auditPrivatePlaybooks(nowIso)
+      ? await ports.privatePlaybooks.auditPrivatePlaybooks(nowIso, ownRunPlaybookIds ? { ownRunPlaybookIds } : undefined)
       : emptyAudit;
     return okOutcome({
       storage: ports.privatePlaybooks?.storage ?? "local",
@@ -3360,57 +3370,6 @@ function assertMyNotesStepIdsValid(
 function formatPostSaveNotesError(playbookId: string, err: unknown): string {
   const reason = err instanceof Error && err.message.trim() ? err.message.trim() : "storage error";
   return `Playbook ${playbookId} was saved, but my_notes could not be saved (${reason}). Retry only the notes with save_my_playbook (action: note, private_playbook_id: "${playbookId}") without recreating the playbook.`;
-}
-
-async function migrateLegacyNotesToStore(
-  ports: CorePorts,
-  playbookId: string,
-  migratedFirstTest: PlaybookFirstTest | null,
-  migratedRuns: readonly PlaybookPersonalRun[],
-  nowIso: string,
-  options?: { incomingGeneralHasFirstTest?: boolean },
-): Promise<{ notice?: string }> {
-  if (!ports.playbookNotes) return {};
-  if (!migratedFirstTest && migratedRuns.length === 0) return {};
-  const existingGeneral = (await ports.playbookNotes.getPlaybookNotes(playbookId, { projectId: null })).find(
-    (entry) => entry.project_id === null,
-  );
-  const existingRunKeys = new Set(
-    (existingGeneral?.runs ?? []).map((r) => `${r.date}\u0000${r.outcome}\u0000${r.summary}`),
-  );
-  const runsToAppend = migratedRuns.filter(
-    (r) => !existingRunKeys.has(`${r.date}\u0000${r.outcome}\u0000${r.summary}`),
-  );
-  const patchNotes: PlaybookMyNotesInput = { project_id: null };
-  let hasChanges = false;
-  let notice: string | undefined;
-  if (migratedFirstTest) {
-    const existingFt = existingGeneral?.first_test ?? null;
-    const sameAsExisting =
-      existingFt !== null &&
-      existingFt.experiment === migratedFirstTest.experiment &&
-      existingFt.kill_criteria === migratedFirstTest.kill_criteria &&
-      (existingFt.pass_signal ?? undefined) === (migratedFirstTest.pass_signal ?? undefined);
-    if (!existingFt && !options?.incomingGeneralHasFirstTest) {
-      patchNotes.first_test = migratedFirstTest;
-      hasChanges = true;
-    } else if (!sameAsExisting) {
-      notice = `Kept the existing general first_test in my_notes and did not overwrite it with the legacy first_test from the playbook body ("${migratedFirstTest.experiment}"; kill_criteria: "${migratedFirstTest.kill_criteria}").`;
-    }
-  }
-  if (runsToAppend.length > 0) {
-    patchNotes.append_runs = runsToAppend;
-    hasChanges = true;
-  }
-  if (hasChanges) {
-    await ports.playbookNotes.upsertPlaybookNotes({
-      playbookId,
-      playbookScope: "private",
-      notes: patchNotes,
-      nowIso,
-    });
-  }
-  return { ...(notice ? { notice } : {}) };
 }
 
 async function enrichSavedMyNote(
@@ -4033,12 +3992,8 @@ async function handleUpdateMyPlaybook(
         }
       }
     }
-    // Strip retired legacy fields from the forked source (migrating user-owned first_test / my_runs to the fork's my_notes).
-    const strippedSource = stripLegacyPlaybookFields(sourceContent);
-    const cleanedSourceContent = strippedSource.cleaned;
-    const existingHasRuns =
-      existingSourceNotes.some((n) => n.runs.length > 0) || strippedSource.migratedRuns.length > 0;
-    const sourceStepsWithIds = cleanedSourceContent.how_to?.steps ?? [];
+    const existingHasRuns = existingSourceNotes.some((n) => n.runs.length > 0);
+    const sourceStepsWithIds = sourceContent.how_to?.steps ?? [];
     const reservedStepIds = new Set<string>();
     for (const step of sourceStepsWithIds) {
       if (step.id) reservedStepIds.add(step.id);
@@ -4069,7 +4024,7 @@ async function handleUpdateMyPlaybook(
     } else {
       const forkedBase = buildForkedPlaybookContent(
         resolvedSourceId,
-        cleanedSourceContent,
+        sourceContent,
         nowIso,
         sourceVersion,
       );
@@ -4148,7 +4103,6 @@ async function handleUpdateMyPlaybook(
 
     let savedMyNotes: StoredPlaybookMyNotes | null = null;
     let myNotesError: string | undefined;
-    let forkNotesNotice: string | undefined;
     if (created.ok && !validateOnly && ports.playbookNotes) {
       try {
         const createdSteps = created.playbook.content.how_to?.steps ?? [];
@@ -4176,35 +4130,11 @@ async function handleUpdateMyPlaybook(
             true,
           );
         }
-        if (strippedSource.migratedFirstTest || strippedSource.migratedRuns.length > 0) {
-          const mig = await migrateLegacyNotesToStore(
-            ports,
-            created.playbook.privatePlaybookId,
-            strippedSource.migratedFirstTest,
-            strippedSource.migratedRuns,
-            nowIso,
-          );
-          if (mig.notice) forkNotesNotice = mig.notice;
-          if (parsedMyNotes?.hasAnyField && (parsedMyNotes.notes.project_id ?? null) === null) {
-            const refreshed = (
-              await ports.playbookNotes.getPlaybookNotes(created.playbook.privatePlaybookId, {
-                projectId: null,
-              })
-            ).find((e) => e.project_id === null) ?? null;
-            savedMyNotes = await enrichSavedMyNote(ports, refreshed, createdSteps, true);
-          }
-        }
       } catch (err) {
         myNotesError = formatPostSaveNotesError(created.playbook.privatePlaybookId, err);
       }
     }
-    const forkExtra =
-      myNotesError || forkNotesNotice
-        ? {
-            ...(myNotesError ? { myNotesError } : {}),
-            ...(forkNotesNotice ? { notesNotice: forkNotesNotice } : {}),
-          }
-        : undefined;
+    const forkExtra = myNotesError ? { myNotesError } : undefined;
     return mapSavePrivatePlaybookResult(
       created,
       undefined,
@@ -4395,15 +4325,6 @@ async function handleUpdateMyPlaybook(
         }
       }
 
-      // Extract user-owned legacy first_test / my_runs before non-CHECK content edits so they migrate to my_notes.
-      let migratedFirstTest: PlaybookFirstTest | null = null;
-      let migratedRuns: PlaybookPersonalRun[] = [];
-      if (args.evolution_action !== "CHECK" && existingDetail) {
-        const stripped = stripLegacyPlaybookFields(existingDetail.content);
-        migratedFirstTest = stripped.migratedFirstTest;
-        migratedRuns = stripped.migratedRuns;
-      }
-
       const evolveInput = {
         privatePlaybookId: rawId,
         expectedBaseVersion,
@@ -4422,17 +4343,16 @@ async function handleUpdateMyPlaybook(
         args.reconcile_markdown_sha256.trim()
           ? { reconcileMarkdownSha256: args.reconcile_markdown_sha256.trim().toLowerCase() }
           : {}),
-        hasOwnRunEvidence: existingHasRuns || migratedRuns.length > 0 || parsedMyNotes?.hasRuns === true,
+        hasOwnRunEvidence: existingHasRuns || parsedMyNotes?.hasRuns === true,
         reservedStepIds,
         source: "ai_via_mcp" as const,
         nowIso,
       };
 
-      const hasLegacyMigration = Boolean(migratedFirstTest || migratedRuns.length > 0);
       const needsStepIdPreview = Boolean(parsedMyNotes?.notes.step_notes && parsedMyNotes.notes.step_notes.length > 0);
 
-      // Dry-run first whenever we need to validate step IDs or migrate legacy personal fields before mutating the file.
-      if (needsStepIdPreview || hasLegacyMigration) {
+      // Dry-run first whenever we need to validate step IDs before mutating the file.
+      if (needsStepIdPreview) {
         const preview = await ports.privatePlaybooks.evolvePrivatePlaybook({
           ...evolveInput,
           dryRun: true,
@@ -4440,43 +4360,14 @@ async function handleUpdateMyPlaybook(
         if (!preview.ok) {
           return mapSavePrivatePlaybookResult(preview, rawId, expectedBaseVersion, "evolve", playbookUrl);
         }
-        if (needsStepIdPreview) {
-          assertMyNotesStepIdsValid(
-            parsedMyNotes!.notes,
-            preview.playbook.content.how_to?.steps ?? [],
-            removableStepIds,
-          );
-        }
+        assertMyNotesStepIdsValid(
+          parsedMyNotes!.notes,
+          preview.playbook.content.how_to?.steps ?? [],
+          removableStepIds,
+        );
         if (validateOnly) {
           return mapSavePrivatePlaybookResult(preview, rawId, expectedBaseVersion, "evolve", playbookUrl);
         }
-      }
-
-      // Migrate legacy first_test / my_runs BEFORE rewriting the file so a notes storage failure never strips user data.
-      let legacyMigrationNotice: string | undefined;
-      if (hasLegacyMigration && !validateOnly) {
-        if (!ports.playbookNotes) {
-          throw new McpToolError(
-            "SERVICE_UNAVAILABLE",
-            undefined,
-            undefined,
-            "Cannot strip legacy first_test or my_runs from the playbook body because my_notes storage is unavailable.",
-          );
-        }
-        const incomingGeneralHasFirstTest = Boolean(
-          parsedMyNotes?.hasAnyField &&
-            (parsedMyNotes.notes.project_id ?? null) === null &&
-            parsedMyNotes.notes.first_test !== undefined,
-        );
-        const mig = await migrateLegacyNotesToStore(
-          ports,
-          rawId,
-          migratedFirstTest,
-          migratedRuns,
-          nowIso,
-          { incomingGeneralHasFirstTest },
-        );
-        if (mig.notice) legacyMigrationNotice = mig.notice;
       }
 
       const evolved = await ports.privatePlaybooks.evolvePrivatePlaybook({
@@ -4491,25 +4382,13 @@ async function handleUpdateMyPlaybook(
         const activeIds = activeStepIdsOf(evolvedSteps);
         try {
           if (parsedMyNotes?.hasAnyField) {
-            let upserted = await ports.playbookNotes.upsertPlaybookNotes({
+            const upserted = await ports.playbookNotes.upsertPlaybookNotes({
               playbookId: rawId,
               playbookScope: "private",
               notes: parsedMyNotes.notes,
               activeStepIds: activeIds,
               nowIso,
             });
-            // If this call replaced general `runs` while also migrating legacy `my_runs`, append migrated runs so none are lost.
-            if (
-              migratedRuns.length > 0 &&
-              (parsedMyNotes.notes.project_id ?? null) === null &&
-              parsedMyNotes.notes.runs !== undefined
-            ) {
-              await migrateLegacyNotesToStore(ports, rawId, null, migratedRuns, nowIso);
-              upserted =
-                (await ports.playbookNotes.getPlaybookNotes(rawId, { projectId: null })).find(
-                  (entry) => entry.project_id === null,
-                ) ?? upserted;
-            }
             savedMyNotes = await enrichSavedMyNote(ports, upserted, evolvedSteps, true);
           }
         } catch (err) {
@@ -4517,13 +4396,7 @@ async function handleUpdateMyPlaybook(
         }
       }
 
-      const evolveExtra =
-        myNotesError || legacyMigrationNotice
-          ? {
-              ...(myNotesError ? { myNotesError } : {}),
-              ...(legacyMigrationNotice ? { notesNotice: legacyMigrationNotice } : {}),
-            }
-          : undefined;
+      const evolveExtra = myNotesError ? { myNotesError } : undefined;
 
       return mapSavePrivatePlaybookResult(
         evolved,

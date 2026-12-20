@@ -6,6 +6,7 @@ import {
   checkAnalyzableHost,
   linkedPlaybookIds,
   normalizeHost,
+  reconcileMyNotesStepIds,
   validateProviderQuestionOverrides,
   type McpToolName,
   type McpToolOutcome,
@@ -13,7 +14,9 @@ import {
   type PlaybookAppliesTo,
   type PlaybookAuditReport,
   type PlaybookContent,
+  type PlaybookStep,
   type StoredFinding,
+  type StoredPlaybookMyNotes,
   type StoredPrivatePlaybookSummary,
   type StoredProvidersConfig,
 } from "@quietwinners/core";
@@ -485,6 +488,43 @@ async function relatedPlaybookNames(
   );
 }
 
+/** Loads and enriches personal playbook notes for the authenticated local dashboard detail view. */
+async function loadLocalPlaybookMyNotes(
+  runtime: LocalRuntime,
+  playbookId: string,
+  steps: readonly PlaybookStep[],
+): Promise<StoredPlaybookMyNotes[]> {
+  if (!runtime.ports.playbookNotes) return [];
+  const raw = await runtime.ports.playbookNotes.getPlaybookNotes(playbookId);
+  if (raw.length === 0) return [];
+  const reconciled = reconcileMyNotesStepIds(raw, steps);
+  const projectLookup = new Map<string, { name: string | null; deleted: boolean }>();
+  for (const entry of reconciled) {
+    if (entry.project_id && !projectLookup.has(entry.project_id)) {
+      if (runtime.ports.projects) {
+        const proj = await runtime.ports.projects.getProjectById(entry.project_id);
+        projectLookup.set(
+          entry.project_id,
+          proj ? { name: proj.name, deleted: false } : { name: null, deleted: true },
+        );
+      } else {
+        projectLookup.set(entry.project_id, { name: null, deleted: false });
+      }
+    }
+  }
+  return reconciled.map((entry) => {
+    if (!entry.project_id) {
+      return { ...entry, project_name: null };
+    }
+    const info = projectLookup.get(entry.project_id);
+    return {
+      ...entry,
+      project_name: info ? info.name : null,
+      ...(info?.deleted ? { project_deleted: true } : {}),
+    };
+  });
+}
+
 export async function buildPlaybookDetailPayload(
   runtime: LocalRuntime,
   playbookId: string,
@@ -524,16 +564,25 @@ export async function buildPlaybookDetailPayload(
       stepsCount: privateLoaded.content.how_to.steps.length,
       updatedAt: privateLoaded.updatedAt,
     };
+    const [related, myNotes] = await Promise.all([
+      relatedPlaybookNames(runtime, privateLoaded.content),
+      loadLocalPlaybookMyNotes(
+        runtime,
+        privateLoaded.privatePlaybookId,
+        privateLoaded.content.how_to.steps,
+      ),
+    ]);
     const detail: PlaybookDetailData = {
       content: privateLoaded.content,
       appliesTo: privateLoaded.appliesTo,
       bodyMarkdown: privateLoaded.bodyMarkdown,
       examples: [],
+      ...(myNotes.length > 0 ? { myNotes } : {}),
     };
     return {
       playbook,
       detail,
-      related: await relatedPlaybookNames(runtime, privateLoaded.content),
+      related,
       content: privateLoaded.content,
       appliesTo: privateLoaded.appliesTo,
       baseVersion: privateLoaded.baseVersion,
@@ -561,8 +610,9 @@ export async function buildPlaybookDetailPayload(
 
   const baseVersion = privMeta?.baseVersion ?? 1;
   const location = privMeta?.location ?? null;
+  const resolvedId = privMeta?.privatePlaybookId ?? loaded.playbookId;
   const playbook: PlaybookSummaryData = {
-    id: privMeta?.privatePlaybookId ?? loaded.playbookId,
+    id: resolvedId,
     slug: loaded.playbookId,
     title: loaded.title,
     summary: loaded.summary,
@@ -578,16 +628,21 @@ export async function buildPlaybookDetailPayload(
     stepsCount: loaded.stepsCount,
     updatedAt: loaded.updatedAt,
   };
+  const [related, myNotes] = await Promise.all([
+    relatedPlaybookNames(runtime, loaded.content),
+    loadLocalPlaybookMyNotes(runtime, resolvedId, loaded.content.how_to.steps),
+  ]);
   const detail: PlaybookDetailData = {
     content: loaded.content,
     appliesTo: loaded.appliesTo,
     bodyMarkdown: loaded.bodyMarkdown,
     examples: [],
+    ...(myNotes.length > 0 ? { myNotes } : {}),
   };
   return {
     playbook,
     detail,
-    related: await relatedPlaybookNames(runtime, loaded.content),
+    related,
     content: loaded.content,
     appliesTo: loaded.appliesTo,
     baseVersion,

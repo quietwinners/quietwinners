@@ -3016,21 +3016,15 @@ content:
           "      - title: Step 1",
           "        detail: Execute cleanly [source](R1)",
           "        owner: Alice",
-          "    checks:",
-          "      - what: Verify launch",
-          "        verify: Open page and confirm HTTP 200",
-          "        reviewer: Bob",
         ],
         atAGlance: [
           "  at_a_glance:",
-          "    cost_note: 1 day",
           "    best_for: SaaS",
           "    skip_if: None",
           "    extra_caveat: keep me",
         ],
         sourceExtra: [
           "      custom_citation_id: C-42",
-          `      excerpt: ${"e".repeat(420)}`,
         ],
       }),
       "utf8",
@@ -3089,10 +3083,8 @@ content:
       const nestedIssues = issuesFor("local_pb_nested-custom");
       assert.ok(nestedIssues.some((i) => i.path === "applies_to.custom_scope" && i.code === "UNKNOWN_FIELD"));
       assert.ok(nestedIssues.some((i) => i.path === "content.how_to.steps[0].owner" && i.code === "UNKNOWN_FIELD"));
-      assert.ok(nestedIssues.some((i) => i.path === "content.how_to.checks[0].reviewer" && i.code === "UNKNOWN_FIELD"));
       assert.ok(nestedIssues.some((i) => i.path === "content.at_a_glance.extra_caveat" && i.code === "UNKNOWN_FIELD"));
       assert.ok(nestedIssues.some((i) => i.path === "content.sources[0].custom_citation_id" && i.code === "UNKNOWN_FIELD"));
-      assert.ok(nestedIssues.some((i) => i.path === "content.sources[0].excerpt" && i.code === "INVALID_VALUE"));
       assert.ok(nestedIssues.some((i) => i.path === "content.why_it_works[1]" && i.code === "INVALID_TYPE"));
 
       const nestedDetail = await callChecked(
@@ -4642,89 +4634,52 @@ describe("Version labels on self-hosted private playbooks", () => {
     }
   });
 
-  it("labels files and revisions written before labels were stored by their version count, stores that label on the next write, and keeps hand-edited Markdown bodies on header-only writes", async () => {
-    const t = labelRuntime("qw-private-pb-legacy-labels-");
+  it("defaults hand-written files without version_label to 1.0, stores it on the next write, and keeps hand-edited Markdown bodies on header-only writes", async () => {
+    const t = labelRuntime("qw-private-pb-default-labels-");
     const stripLabel = (text) => text.replace(/^version_label: .*\n/m, "");
     try {
-      // An entry saved three times before labels existed: no label in its header or its revisions.
       const created = await t.save({
         action: "create",
-        title: "Legacy Ladder",
+        title: "Handwritten Label Defaults",
         summary: "Ship one focused calculator per high-intent query.",
         content: makeActiveContent(),
       });
       const id = created.private_playbook_id;
-      for (const base_version of [1, 2]) {
-        await t.save({
-          action: "evolve",
-          private_playbook_id: id,
-          base_version,
-          evolution_action: "REFINE",
-          change_type: "correction",
-          change_reason: `Edit ${base_version}`,
-          patch: { set_notes: `Edit ${base_version}.` },
-        });
-      }
       const yamlPath = join(t.playbooksDir, created.location);
       writeFileSync(yamlPath, stripLabel(readFileSync(yamlPath, "utf8")), "utf8");
-      const revPath = join(t.playbooksDir, ".revisions", `${id}.json`);
-      const revStore = JSON.parse(readFileSync(revPath, "utf8"));
-      for (const rev of revStore.revisions) {
-        delete rev.versionLabel;
-        delete rev.changeType;
-        rev.raw_text = stripLabel(rev.raw_text);
-      }
-      writeFileSync(revPath, `${JSON.stringify(revStore, null, 2)}\n`, "utf8");
 
-      const legacy = await t.read("get_my_playbooks", { private_playbook_id: id, include_revisions: true });
-      assert.equal(legacy.playbook.version_label, "1.2", "three content versions: 1.0, 1.1, 1.2");
-      assert.deepEqual(
-        legacy.playbook.revisions.map((rev) => [rev.version, rev.version_label, rev.change_type]),
-        [
-          [3, "1.2", null],
-          [2, "1.1", null],
-          [1, "1.0", null],
-        ],
-      );
+      const loaded = await t.read("get_my_playbooks", { private_playbook_id: id });
+      assert.equal(loaded.playbook.version_label, "1.0", "missing version_label defaults to 1.0");
 
-      // Archiving keeps the label and writes it down, so the extra integer version does not shift it.
-      const archived = await t.save({ action: "archive", private_playbook_id: id, base_version: 3, archived: true, change_reason: "Paused" });
-      assert.deepEqual([archived.base_version, archived.version_label], [4, "1.2"]);
-      assert.equal(t.headerLabel(created.location), '"1.2"');
-      const restored = await t.save({ action: "archive", private_playbook_id: id, base_version: 4, archived: false, change_reason: "Back" });
-      assert.deepEqual([restored.base_version, restored.version_label], [5, "1.2"]);
-      const rolled = await t.save({ action: "rollback", private_playbook_id: id, base_version: 5, rollback_to_version: 2 });
-      assert.deepEqual([rolled.base_version, rolled.version_label], [6, "1.3"], "back to legacy 1.1 from 1.2 is a minor step");
-
-      // A hand-written Markdown file from before labels: header-only writes add the label and keep the body.
+      // A hand-written Markdown file without version_label: header-only writes add 1.0 and keep the body.
       const exported = await t.rt.ports.privatePlaybooks.exportLocalPlaybook(id, "md");
-      const handBody = "# Legacy Markdown\n\nMy own notes, written by hand.\n";
+      const handBody = "# Handwritten Markdown\n\nMy own notes, written by hand.\n";
       const frontmatter = stripLabel(exported.content.split("\n---\n")[0])
-        .replace(id, "local_pb_legacy-markdown")
+        .replace(id, "local_pb_handwritten-markdown")
         .replace(/^base_version: \d+$/m, "base_version: 2");
-      const mdPath = join(t.playbooksDir, "legacy-markdown.md");
+      const mdPath = join(t.playbooksDir, "handwritten-markdown.md");
       writeFileSync(mdPath, `${frontmatter}\n---\n\n${handBody}`, "utf8");
       const mdListed = await t.read("get_my_playbooks", { include_archived: true });
-      assert.equal(mdListed.playbooks.find((p) => p.private_playbook_id === "local_pb_legacy-markdown").version_label, "1.1");
+      assert.equal(mdListed.playbooks.find((p) => p.private_playbook_id === "local_pb_handwritten-markdown").version_label, "1.0");
       const mdArchived = await t.save({
         action: "archive",
-        private_playbook_id: "local_pb_legacy-markdown",
+        private_playbook_id: "local_pb_handwritten-markdown",
         base_version: 2,
         archived: true,
         change_reason: "Paused",
       });
-      assert.deepEqual([mdArchived.base_version, mdArchived.version_label], [3, "1.1"]);
+      assert.deepEqual([mdArchived.base_version, mdArchived.version_label], [3, "1.0"]);
       const mdDisk = readFileSync(mdPath, "utf8");
       assert.ok(mdDisk.endsWith(`\n---\n\n${handBody}`), "the hand-written body is untouched");
-      assert.match(mdDisk.split("\n---\n")[0], /^version_label: "1\.1"$/m);
+      assert.match(mdDisk.split("\n---\n")[0], /^version_label: "1\.0"$/m);
       assert.equal(mdDisk.match(/^version_label:/gm)?.length, 1);
 
-      // A label written by hand is read as it is; one that is not a label falls back to the version count.
-      const handLabel = readFileSync(yamlPath, "utf8").replace(/^version_label: .*$/m, 'version_label: "07.2"');
+      // A valid label written by hand is read as it is; an invalid label falls back to 1.0.
+      const handLabel = readFileSync(yamlPath, "utf8").replace(/^base_version: 1$/m, 'base_version: 1\nversion_label: "07.2"');
       writeFileSync(yamlPath, handLabel, "utf8");
       assert.equal((await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.version_label, "7.2");
       writeFileSync(yamlPath, handLabel.replace('version_label: "07.2"', "version_label: v7"), "utf8");
-      assert.equal((await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.version_label, "1.5");
+      assert.equal((await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.version_label, "1.0");
     } finally {
       t.rt.close();
       rmSync(t.tmpDir, { recursive: true, force: true });

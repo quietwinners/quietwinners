@@ -660,13 +660,15 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
             knowledge_status: "active",
             evidence_level: "L2",
             tags: ["programmatic_seo"],
-            why_it_works: ["Single-purpose pages capture exact query intent [R1]."],
+            why_it_works: ["Single-purpose pages capture exact query intent."],
+            why_it_works_quotes: [
+              { ref: "R1", text: "Single-purpose landing pages outperformed broad hubs." },
+            ],
             sources: [
               {
                 ref: "R1",
                 title: "Search Intent Study",
                 url: "https://study.example/seo",
-                excerpt: "Single-purpose landing pages outperformed broad hubs.",
               },
             ],
           },
@@ -680,49 +682,10 @@ test("PlaybookCardView renders list/grid and detail views with prevalence bars, 
   assert.equal(citedDrawerHtml.includes("<h1 "), false);
   assert.equal(citedDrawerHtml.includes("qw-pb-top-line"), false);
   assert.equal(citedDrawerHtml.includes("qw-cite-pill"), false);
-  assert.equal(citedDrawerHtml.includes("[R1]"), false);
   assert.match(citedDrawerHtml, /Single-purpose pages capture exact query intent\./);
-  assert.match(citedDrawerHtml, /qw-pb-sources" data-numbered="false"/);
+  assert.match(citedDrawerHtml, /class="qw-pb-marked-list qw-pb-sources">/);
   assert.equal(citedDrawerHtml.includes("qw-margin"), false);
   assert.equal(citedDrawerHtml.includes("qw-pb-rail"), false);
-
-  // Drawer mode with > 10 sources turns inline citation pills and numbered footnotes on
-  const elevenSourceDrawerHtml = assertSsrAndHydrationParity(() =>
-    createElement(
-      RendererProvider,
-      null,
-      createElement(PlaybookCardView, {
-        mode: "detail",
-        headingLevel: 2,
-        hideTopLine: true,
-        backHref: "/playbooks",
-        playbook: {
-          ...samplePlaybook,
-          tags: [{ key: "programmatic_seo", label: "Programmatic SEO" }],
-          evidenceLevel: "L2",
-        },
-        detail: {
-          content: {
-            entry_kind: "tactic",
-            knowledge_status: "active",
-            evidence_level: "L2",
-            tags: ["programmatic_seo"],
-            why_it_works: ["Eleventh cohort study confirms retention lift [R11]."],
-            sources: Array.from({ length: 11 }, (_, idx) => ({
-              ref: `R${idx + 1}`,
-              title: `Search Intent Study ${idx + 1}`,
-              url: `https://study.example/seo-${idx + 1}`,
-              excerpt: "Single-purpose landing pages outperformed broad hubs.",
-            })),
-          },
-        },
-      }),
-    ),
-  );
-  assert.match(elevenSourceDrawerHtml, /qw-cite-pill/);
-  assert.match(elevenSourceDrawerHtml, /data-citation-ref="R11"/);
-  assert.match(elevenSourceDrawerHtml, /class="qw-src-n">11<\/span>/);
-  assert.match(elevenSourceDrawerHtml, /data-numbered="true"/);
 });
 
 test("SiteTimelineFeed renders pricing structuredDiff, variants, collapsible promos, unknown diff_type fallback, insight split, divider, and keyboard navigation", () => {
@@ -1521,19 +1484,13 @@ test("PlaybookCardView handles malformed hand-edited v3 fields, unknown enums, a
     at_a_glance: {
       best_for: { bad: 1 },
       skip_if: null,
-      cost_note: 14,
     },
-    why_it_works: ["Valid line [R1]", 12345, { invalid: true }],
+    why_it_works: ["Valid line", 12345, { invalid: true }],
     flow: [{ label: { bad: 1 } }, "bad"],
     proof: [{ subject: "example.com", host: "example.com", outcome: "unknown", takeaway: { bad: 1 } }],
     comparison_table: { columns: ["A"], rows: "not-array" },
-    first_test: {
-      experiment: "Test",
-      pass_signal: 100,
-      kill_criteria: "Stop",
-    },
     how_to: {
-      prerequisites: ["Valid prep [R1]", { nested: 1 }],
+      prerequisites: ["Valid prep", { nested: 1 }],
       steps: [
         {
           title: { bad: 1 },
@@ -1543,10 +1500,8 @@ test("PlaybookCardView handles malformed hand-edited v3 fields, unknown enums, a
         },
         "not-an-object",
       ],
-      checks: [{ what: { bad: 1 }, verify: [42] }],
     },
     sources: [{ ref: "R1", title: { bad: 1 }, url: 999, origin: "unknown_origin" }],
-    my_runs: [{ date: 20261213, outcome: "unknown", summary: { bad: 1 } }],
     claim_verdict: { statement: "Claim", verdict: "unknown_verdict", reasoning: 42, exceptions: { bad: 1 } },
     superseded: {
       at: 20261213,

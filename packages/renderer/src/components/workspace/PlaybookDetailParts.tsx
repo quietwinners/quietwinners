@@ -3,13 +3,16 @@
 
 import type {
   PlaybookComparisonTable,
+  PlaybookConflict,
   PlaybookExampleArtifact,
   PlaybookFlowStep,
   PlaybookProofItem,
-  PlaybookRunLog,
+  PlaybookQuote,
+  PlaybookRunOutcome,
+  PlaybookSource,
   PlaybookStep,
 } from "@quietwinners/core/browser";
-import { ArrowRight, Check, Copy } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Copy } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
@@ -24,6 +27,8 @@ import {
   asText,
   asTextList,
   asTrimmedText,
+  buildQuoteHref,
+  collectRowSourceRefs,
   findRowSource,
   isPlainRecord,
   plainPlaybookText,
@@ -71,11 +76,95 @@ export function FactGrid({ items, kind }: { items: readonly FactItem[]; kind: st
   );
 }
 
-/** One evidence row: the site's logo, its name, the number that matters, and what happened. */
+export function cleanQuotes(value: unknown): PlaybookQuote[] {
+  return records<PlaybookQuote>(value)
+    .map((q) => {
+      const ref = asTrimmedText(q.ref).toUpperCase();
+      const text = asTrimmedText(q.text);
+      return ref && text
+        ? { ref, text, ...(q.from_image === true ? { from_image: true } : {}) }
+        : null;
+    })
+    .filter((q): q is PlaybookQuote => q !== null);
+}
+
+/** Collapsed-by-default disclosure showing verbatim source quotes and text-fragment source links. */
+export function QuoteDisclosure({
+  quotes,
+  cite,
+}: {
+  quotes: readonly PlaybookQuote[];
+  cite: PlaybookCiteContextValue;
+}) {
+  const { t } = useRendererContext();
+  if (quotes.length === 0) return null;
+  return (
+    <details className="qw-pb-quotes" data-quotes-toggle="true">
+      <summary className="qw-pb-quotes-summary">
+        <ChevronRight size={13} className="qw-pb-quotes-chevron" aria-hidden="true" />
+        <span>{t("workspace.playbooks.quotes.toggle", { count: quotes.length })}</span>
+      </summary>
+      <ul className="qw-pb-quote-list">
+        {quotes.map((quote, idx) => {
+          const entry = cite.entries.get(quote.ref);
+          const href = buildQuoteHref(entry?.url, quote);
+          const sourceLabel = entry?.title || quote.ref;
+          return (
+            <li key={`${quote.ref}-${idx}`} className="qw-pb-quote-item" data-quote-ref={quote.ref}>
+              <blockquote className="qw-pb-quote-text">{quote.text}</blockquote>
+              <div className="qw-pb-quote-meta">
+                {href ? (
+                  <RendererLink href={href} external className="qw-pb-link">
+                    {sourceLabel}
+                  </RendererLink>
+                ) : (
+                  <span>{sourceLabel}</span>
+                )}
+                {quote.from_image ? (
+                  <span className="qw-pb-quote-tag" data-from-image="true">
+                    {t("workspace.playbooks.quotes.fromImage")}
+                  </span>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
+function formatProofYear(
+  whenRaw: string,
+  sourcePublishedAt: string,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string {
+  if (whenRaw) {
+    const isoMatch = /^(\d{4})(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.exec(whenRaw);
+    return isoMatch?.[1] ? t("workspace.playbooks.proof.year", { year: isoMatch[1] }) : whenRaw;
+  }
+  const yearMatch = /^(\d{4})/.exec(sourcePublishedAt);
+  return yearMatch?.[1] ? t("workspace.playbooks.proof.year", { year: yearMatch[1] }) : "";
+}
+
+function formatProofOrigin(
+  source: PlaybookSource | null,
+  messages: Readonly<Record<string, string>>,
+  t: (key: string) => string,
+): string {
+  const token = asTrimmedText(source?.origin);
+  if (!token) return "";
+  const key = `workspace.playbooks.proof.origin.${token}`;
+  return Object.prototype.hasOwnProperty.call(messages, key) ? t(key) : "";
+}
+
+/** One evidence row: the site's logo, its name, year and origin, the number that matters, and what happened. */
 function CaseRow({
   host,
   name,
+  meta,
   href,
+  external,
   hrefTitle,
   metric,
   children,
@@ -83,7 +172,9 @@ function CaseRow({
 }: {
   host: string;
   name: string;
+  meta?: string;
   href: string | null;
+  external?: boolean;
   /** What the link opens, when the name alone does not say it. */
   hrefTitle?: string | undefined;
   metric?: ReactNode;
@@ -101,18 +192,26 @@ function CaseRow({
       {/* The whole row opens the inspector; links inside keep their own target. */}
       <div className="qw-pb-item-content" onClick={onClick}>
         <p className="qw-pb-case-head">
-          {href ? (
-            <RendererLink
-              href={href}
-              className="qw-pb-case-name"
-              title={hrefTitle}
-              onClick={(event) => event.stopPropagation()}
-            >
-              {name}
-            </RendererLink>
-          ) : (
-            <strong className="qw-pb-case-name">{name}</strong>
-          )}
+          <span className="qw-pb-case-identity">
+            {href ? (
+              <RendererLink
+                href={href}
+                external={external}
+                className="qw-pb-case-name"
+                title={hrefTitle}
+                onClick={(event) => event.stopPropagation()}
+              >
+                {name}
+              </RendererLink>
+            ) : (
+              <strong className="qw-pb-case-name">{name}</strong>
+            )}
+            {meta ? (
+              <span className="qw-pb-case-meta" data-proof-meta="true">
+                {meta}
+              </span>
+            ) : null}
+          </span>
           {metric ? <span className="qw-pb-case-metric">{metric}</span> : null}
         </p>
         {children}
@@ -136,7 +235,7 @@ export function EvidenceList({
   onInspect: PlaybookCardViewProps["onInspect"];
   formatters: Formatters;
 }) {
-  const { t } = useRendererContext();
+  const { t, messages } = useRendererContext();
   if (proof.length === 0 && examples.length === 0) return null;
   return (
     <ul className="qw-pb-marked-list" data-section-kind="proof">
@@ -144,14 +243,67 @@ export function EvidenceList({
         const host = asTrimmedText(item.host);
         const takeaway = asTrimmedText(item.takeaway);
         const metric = asTrimmedText(item.metric);
-        const source = findRowSource([metric, takeaway], cite);
+        const caveat = asTrimmedText(item.caveat);
+        const quotes = cleanQuotes(item.quotes);
+
+        // Resolve the primary source from `quotes[].ref` first (with text-fragment deep link),
+        // falling back to inline `[label](R#)` or sole-source matching.
+        let primaryLinkEntry: MarginSourceEntry | null = null;
+        let primaryLinkQuote: PlaybookQuote | null = null;
+        let primaryMetaSource: PlaybookSource | null = null;
+
+        for (const q of quotes) {
+          if (!primaryMetaSource) {
+            primaryMetaSource = cite.sources?.get(q.ref) ?? null;
+          }
+          const entry = cite.entries.get(q.ref);
+          if (!primaryLinkEntry && entry?.url) {
+            primaryLinkEntry = entry;
+            primaryLinkQuote = q;
+          }
+        }
+
+        if (!primaryLinkEntry) {
+          const fallbackEntry = findRowSource([metric, takeaway], cite);
+          if (fallbackEntry) {
+            primaryLinkEntry = fallbackEntry;
+            if (!primaryMetaSource) {
+              primaryMetaSource = cite.sources?.get(fallbackEntry.refKey) ?? null;
+            }
+          }
+        }
+        if (!primaryMetaSource) {
+          for (const ref of collectRowSourceRefs([metric, takeaway], cite)) {
+            const candidate = cite.sources?.get(ref);
+            if (candidate) {
+              primaryMetaSource = candidate;
+              break;
+            }
+          }
+        }
+
+        const rowHref = primaryLinkEntry
+          ? buildQuoteHref(primaryLinkEntry.url, primaryLinkQuote)
+          : null;
+        const yearLabel = formatProofYear(
+          asTrimmedText(item.when),
+          asTrimmedText(primaryMetaSource?.published_at),
+          t,
+        );
+        const originLabel = formatProofOrigin(primaryMetaSource, messages, t);
+        const caseMeta = [yearLabel, originLabel]
+          .filter(Boolean)
+          .join(t("workspace.playbooks.listSeparator"));
+
         return (
           <CaseRow
             key={`proof-${idx}`}
             host={host}
             name={plainPlaybookText(asTrimmedText(item.subject)) || host}
-            href={source?.url ?? null}
-            hrefTitle={source?.title}
+            meta={caseMeta || undefined}
+            href={rowHref}
+            external
+            hrefTitle={primaryLinkEntry?.title}
             metric={
               metric ? <PlaybookCitedText text={metric} cite={cite} scopeKey={`metric-${idx}`} /> : null
             }
@@ -160,6 +312,12 @@ export function EvidenceList({
             <p className="qw-pb-text">
               <PlaybookCitedText text={takeaway} cite={cite} scopeKey={`proof-${idx}`} />
             </p>
+            {caveat ? (
+              <p className="qw-pb-text qw-pb-case-caveat" data-proof-caveat="true">
+                <PlaybookCitedText text={caveat} cite={cite} scopeKey={`caveat-${idx}`} />
+              </p>
+            ) : null}
+            <QuoteDisclosure quotes={quotes} cite={cite} />
           </CaseRow>
         );
       })}
@@ -258,6 +416,7 @@ export function ComparisonTable({
   if (!table || !parts) return null;
   const { columns, rows } = parts;
   const caption = hideCaption ? "" : asTrimmedText(table.caption);
+  const quotes = cleanQuotes(table.quotes);
   return (
     <PlaybookCitedBlock className="qw-pb-table" data-section-kind="comparison-table">
       <table>
@@ -291,7 +450,62 @@ export function ComparisonTable({
           ))}
         </tbody>
       </table>
+      <QuoteDisclosure quotes={quotes} cite={cite} />
     </PlaybookCitedBlock>
+  );
+}
+
+/** Shows both opposing sides of contested findings along with any open question and source quotes. */
+export function ConflictList({
+  conflicts,
+  cite,
+}: {
+  conflicts: readonly PlaybookConflict[];
+  cite: PlaybookCiteContextValue;
+}) {
+  const { t } = useRendererContext();
+  const valid = conflicts.filter((c) => asTrimmedText(c.side_a) || asTrimmedText(c.side_b));
+  if (valid.length === 0) return null;
+  return (
+    <ul className="qw-pb-conflicts" data-subsection="conflicts">
+      {valid.map((item, idx) => {
+        const sideA = asTrimmedText(item.side_a);
+        const sideB = asTrimmedText(item.side_b);
+        const question = asTrimmedText(item.open_question);
+        const sideAQuotes = cleanQuotes(item.side_a_quotes);
+        const sideBQuotes = cleanQuotes(item.side_b_quotes);
+        return (
+          <PlaybookCitedBlock as="li" key={`conflict-${idx}`} className="qw-pb-conflict-card">
+            <div className="qw-pb-conflict-sides">
+              {sideA ? (
+                <div className="qw-pb-conflict-side" data-conflict-side="a">
+                  <span className="qw-pb-conflict-label">{t("workspace.playbooks.conflicts.sideA")}</span>
+                  <p className="qw-pb-text">
+                    <PlaybookCitedText text={sideA} cite={cite} scopeKey={`conflict-${idx}-a`} />
+                  </p>
+                  <QuoteDisclosure quotes={sideAQuotes} cite={cite} />
+                </div>
+              ) : null}
+              {sideB ? (
+                <div className="qw-pb-conflict-side" data-conflict-side="b">
+                  <span className="qw-pb-conflict-label">{t("workspace.playbooks.conflicts.sideB")}</span>
+                  <p className="qw-pb-text">
+                    <PlaybookCitedText text={sideB} cite={cite} scopeKey={`conflict-${idx}-b`} />
+                  </p>
+                  <QuoteDisclosure quotes={sideBQuotes} cite={cite} />
+                </div>
+              ) : null}
+            </div>
+            {question ? (
+              <p className="qw-pb-text qw-pb-conflict-question" data-conflict-question="true">
+                <strong>{t("workspace.playbooks.conflicts.openQuestion")}</strong>
+                <PlaybookCitedText text={question} cite={cite} scopeKey={`conflict-${idx}-q`} />
+              </p>
+            ) : null}
+          </PlaybookCitedBlock>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -371,24 +585,72 @@ function StepMaterial({ example }: { example: PlaybookExampleArtifact }) {
   );
 }
 
+export interface StepNoteAttachment {
+  projectId: string | null;
+  projectDeleted: boolean;
+  label: string;
+  note: string;
+  examples: PlaybookExampleArtifact[];
+}
+
+export function MyNoteCard({
+  item,
+  scopeKey,
+  cite,
+  placement,
+}: {
+  item: StepNoteAttachment;
+  scopeKey: string;
+  cite: PlaybookCiteContextValue;
+  placement: "step" | "playbook";
+}) {
+  return (
+    <div
+      className="qw-pb-my-note"
+      data-my-note={placement}
+      data-project-id={item.projectId ?? undefined}
+      data-project-deleted={item.projectDeleted ? "true" : undefined}
+    >
+      <p className="qw-pb-my-note-label">{item.label}</p>
+      {item.note ? (
+        <p className="qw-pb-text">
+          <PlaybookCitedText text={item.note} cite={cite} scopeKey={scopeKey} />
+        </p>
+      ) : null}
+      {item.examples.map((example, eIdx) => (
+        <StepMaterial key={`my-example-${eIdx}`} example={example} />
+      ))}
+    </div>
+  );
+}
+
 export function StepList({
   steps,
   cite,
   HeadingTag,
+  stepNotesByStepId,
 }: {
   steps: readonly PlaybookStep[];
   cite: PlaybookCiteContextValue;
   HeadingTag: "h3" | "h4";
+  stepNotesByStepId?: ReadonlyMap<string, readonly StepNoteAttachment[]>;
 }) {
   const { t } = useRendererContext();
   return (
     <ol className="qw-pb-marked-list qw-pb-steps" data-subsection="steps">
       {steps.map((step, idx) => {
+        const stepId = asTrimmedText(step.id);
         const title = asTrimmedText(step.title);
         const detail = asTrimmedText(step.detail);
         const caution = asTrimmedText(step.caution);
+        const attachedNotes = stepId ? (stepNotesByStepId?.get(stepId) ?? []) : [];
         return (
-          <PlaybookCitedBlock as="li" key={`step-${idx}`} className="qw-pb-item-row-marked">
+          <PlaybookCitedBlock
+            as="li"
+            key={stepId || `step-${idx}`}
+            className="qw-pb-item-row-marked"
+            data-step-id={stepId || undefined}
+          >
             <span className="qw-pb-marker" aria-hidden="true">
               {idx + 1}
             </span>
@@ -412,6 +674,15 @@ export function StepList({
               {records<PlaybookExampleArtifact>(step.examples).map((example, eIdx) => (
                 <StepMaterial key={`example-${eIdx}`} example={example} />
               ))}
+              {attachedNotes.map((noteItem, nIdx) => (
+                <MyNoteCard
+                  key={`step-note-${stepId}-${noteItem.projectId ?? "general"}-${nIdx}`}
+                  item={noteItem}
+                  scopeKey={`step-note-${idx}-${nIdx}`}
+                  cite={cite}
+                  placement="step"
+                />
+              ))}
             </div>
           </PlaybookCitedBlock>
         );
@@ -420,13 +691,21 @@ export function StepList({
   );
 }
 
+export interface PlaybookDisplayRun {
+  date: string;
+  project?: string;
+  outcome: PlaybookRunOutcome;
+  summary: string;
+  sourceNote?: string;
+}
+
 export function RunLog({
   runs,
   actionSlot,
   cite,
   formatters,
 }: {
-  runs: readonly PlaybookRunLog[];
+  runs: readonly PlaybookDisplayRun[];
   actionSlot: ReactNode;
   cite: PlaybookCiteContextValue;
   formatters: Formatters;
@@ -439,6 +718,7 @@ export function RunLog({
           {runs.map((run, idx) => {
             const date = asTrimmedText(run.date);
             const outcome = asTrimmedText(run.outcome) || "mixed";
+            const sourceNote = asTrimmedText(run.sourceNote);
             return (
               <PlaybookCitedBlock as="li" key={`run-${idx}`} data-run-outcome={outcome}>
                 <strong>
@@ -456,6 +736,7 @@ export function RunLog({
                     scopeKey={`run-${idx}`}
                   />
                 </p>
+                {sourceNote ? <p className="qw-pb-run-source-note">{sourceNote}</p> : null}
               </PlaybookCitedBlock>
             );
           })}
@@ -520,13 +801,11 @@ export function RelatedPlaybooks({
 
 export function SourceList({
   entries,
-  numbered,
 }: {
   entries: readonly MarginSourceEntry[];
-  numbered: boolean;
 }) {
   return (
-    <ol className="qw-pb-marked-list qw-pb-sources" data-numbered={numbered ? "true" : "false"}>
+    <ol className="qw-pb-marked-list qw-pb-sources">
       {entries.map((entry) => (
         <li key={entry.refKey} className="qw-pb-item-row-marked">
           <span className="qw-pb-marker">
@@ -534,7 +813,6 @@ export function SourceList({
           </span>
           <div className="qw-pb-item-content">
             <p className="qw-pb-source-title">
-              {numbered ? <span className="qw-src-n">{entry.no}</span> : null}
               {entry.url ? (
                 <RendererLink href={entry.url} external>
                   {entry.title}

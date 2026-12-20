@@ -150,14 +150,6 @@ function checkObjectArrayField<T>(
 const FORBIDDEN_REPLACE_KEYS = ["set_sources", "sources", "set_history", "history"] as const;
 const FORBIDDEN_REPLACE_KEY_SET: ReadonlySet<string> = new Set(FORBIDDEN_REPLACE_KEYS);
 
-const DEPRECATED_PATCH_MESSAGES: Readonly<Record<string, string>> = {
-  append_checks: "how_to.checks was removed; fold essential actions into steps via append_steps or set_steps.",
-  set_checks: "how_to.checks was removed; fold essential actions into steps via append_steps or set_steps.",
-  set_first_test: "content.first_test was removed; save product-specific validation plans in my_notes.first_test instead.",
-  append_my_runs: "content.my_runs was removed; record your own test runs in my_notes.append_runs instead.",
-  set_my_runs: "content.my_runs was removed; record your own test runs in my_notes.runs instead.",
-};
-
 const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionPatch>([
   "knowledge_status",
   "evidence_level",
@@ -254,13 +246,6 @@ export function applyPlaybookEvolutionPatch(
         path: `patch.${key}`,
         message: `Replacing or clearing ${key.replace(/^set_/, "")} is forbidden in evolve patches; use append_sources to add provenance, or update_sources to correct the details of a source already listed.`,
       });
-    } else if (Object.prototype.hasOwnProperty.call(DEPRECATED_PATCH_MESSAGES, key)) {
-      issues.push({
-        severity: "error",
-        code: "DEPRECATED_FIELD",
-        path: `patch.${key}`,
-        message: DEPRECATED_PATCH_MESSAGES[key]!,
-      });
     } else if (!ALLOWED_PATCH_KEYS.has(key)) {
       issues.push({
         severity: "error",
@@ -307,16 +292,6 @@ export function applyPlaybookEvolutionPatch(
     const existingRefs = new Set(next.sources.map((s) => s.ref));
     for (let i = 0; i < appendSources.length; i += 1) {
       const src = appendSources[i]!;
-      const rawSrcObj = src as unknown as Record<string, unknown>;
-      if (rawSrcObj.excerpt !== undefined && rawSrcObj.excerpt !== null) {
-        issues.push({
-          severity: "error",
-          code: "DEPRECATED_FIELD",
-          path: `patch.append_sources[${i}].excerpt`,
-          message:
-            "sources[].excerpt was removed; put verbatim source quotes in quotes on proof, why_it_works_quotes, comparison_table, or conflicts instead.",
-        });
-      }
       const ref = typeof src.ref === "string" ? src.ref.trim() : "";
       if (!ref) {
         issues.push({
@@ -366,14 +341,12 @@ export function applyPlaybookEvolutionPatch(
       for (const key of unknown) {
         issues.push({
           severity: "error",
-          code: key === "url" ? "PATCH_FORBIDDEN_FIELD" : key === "excerpt" ? "DEPRECATED_FIELD" : "UNKNOWN_FIELD",
+          code: key === "url" ? "PATCH_FORBIDDEN_FIELD" : "UNKNOWN_FIELD",
           path: `${path}.${key}`,
           message:
             key === "url"
               ? "A source keeps its url; add the other page with append_sources and move the citations to it."
-              : key === "excerpt"
-                ? "sources[].excerpt was removed; put verbatim source quotes in quotes on proof, why_it_works_quotes, comparison_table, or conflicts instead."
-                : `Unknown source field "${key}".`,
+              : `Unknown source field "${key}".`,
         });
       }
       if (unknown.length > 0) continue;
@@ -422,15 +395,6 @@ export function applyPlaybookEvolutionPatch(
     if (!isPlainObject(patch.set_at_a_glance)) {
       issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_at_a_glance", message: "patch.set_at_a_glance must be an object or null." });
     } else {
-      const rawAtg = patch.set_at_a_glance as unknown as Record<string, unknown>;
-      if (rawAtg.cost_note !== undefined && rawAtg.cost_note !== null) {
-        issues.push({
-          severity: "error",
-          code: "DEPRECATED_FIELD",
-          path: "patch.set_at_a_glance.cost_note",
-          message: "at_a_glance.cost_note was removed; express effort and budget in content.conditions instead.",
-        });
-      }
       next.at_a_glance = cloneValue(patch.set_at_a_glance);
     }
   }

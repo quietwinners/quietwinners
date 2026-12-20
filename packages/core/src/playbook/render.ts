@@ -198,21 +198,7 @@ export function renderPlaybookMarkdown(
     listLines([
       ["Best for", content?.at_a_glance?.best_for],
       ["Not for", content?.at_a_glance?.skip_if],
-      ["Effort", content?.at_a_glance?.cost_note],
     ]);
-  }
-
-  const myRuns = Array.isArray(content?.my_runs) ? content.my_runs : [];
-  if (myRuns.length > 0) {
-    lines.push("## My runs");
-    lines.push("");
-    for (const run of myRuns) {
-      const proj = safeInlineMarkdown(run?.project);
-      lines.push(
-        `- **${safeInlineMarkdown(run?.date)}** (${safeInlineMarkdown(run?.outcome)}${proj ? `, ${proj}` : ""}): ${safeInlineMarkdown(run?.summary)}`,
-      );
-    }
-    lines.push("");
   }
 
   const whyItWorks = safeStringList(content?.why_it_works);
@@ -302,9 +288,8 @@ export function renderPlaybookMarkdown(
   }
 
   const steps = Array.isArray(content?.how_to?.steps) ? content.how_to.steps : [];
-  const checks = Array.isArray(content?.how_to?.checks) ? content.how_to.checks : [];
   const prereqs = safeInlineMarkdown(content?.how_to?.prerequisites);
-  if (prereqs || steps.length > 0 || checks.length > 0) {
+  if (prereqs || steps.length > 0) {
     lines.push("## Steps");
     lines.push("");
     if (prereqs) {
@@ -337,25 +322,6 @@ export function renderPlaybookMarkdown(
       }
     });
     if (steps.length > 0) lines.push("");
-    if (checks.length > 0) {
-      lines.push("### Checks");
-      lines.push("");
-      for (const chk of checks) {
-        lines.push(`- **${safeInlineMarkdown(chk?.what)}:** ${safeInlineMarkdown(chk?.verify)}`);
-      }
-      lines.push("");
-    }
-  }
-
-  const test = content?.first_test;
-  if (safeText(test?.experiment) || safeText(test?.pass_signal) || safeText(test?.kill_criteria)) {
-    lines.push("## Validate before scaling");
-    lines.push("");
-    listLines([
-      ["Test", test?.experiment],
-      ["Keep going if", test?.pass_signal],
-      ["Stop if", test?.kill_criteria],
-    ]);
   }
 
   if (safeText(content?.claim_verdict?.exceptions)) {
@@ -404,10 +370,6 @@ export function renderPlaybookMarkdown(
       const noteText = safeInlineMarkdown(src?.note);
       if (noteText) {
         lines.push(`  - Note: ${noteText}`);
-      }
-      const excerptText = safeInlineMarkdown(src?.excerpt);
-      if (excerptText) {
-        lines.push(`  - Excerpt: "${excerptText}"`);
       }
     }
     lines.push("");

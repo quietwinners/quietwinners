@@ -27,7 +27,6 @@ import {
   formatPlaybookVersionLabel,
   isPlaybookChangeType,
   isSafeLocalPrivatePlaybookId,
-  legacyPlaybookVersionLabel,
   LOCAL_PRIVATE_PLAYBOOK_PREFIX,
   matchesPrivatePlaybookMetadata,
   MAX_PRIVATE_PLAYBOOK_BODY_BYTES,
@@ -51,7 +50,6 @@ import {
   slugifyPrivatePlaybookTitle,
   splitYamlKeyValue,
   STEP_ID_RE,
-  stripLegacyPlaybookFields,
   utf8ByteLength,
   validatePlaybookContent,
   type CreatePrivatePlaybookInput,
@@ -132,10 +130,8 @@ const KNOWN_CONTENT_KEYS = new Set([
   "flow",
   "proof",
   "comparison_table",
-  "first_test",
   "how_to",
   "sources",
-  "my_runs",
   "claim_verdict",
   "conflicts",
   "superseded",
@@ -147,8 +143,31 @@ const KNOWN_CONTENT_KEYS = new Set([
 ]);
 
 const KNOWN_APPLIES_TO_KEYS = new Set(["markets", "languages"]);
+
+/** Returns true when `text` contains any non-ASCII letter (e.g. CJK, Kana, Hangul, accented Latin). */
+function hasNonAsciiLetter(text: string): boolean {
+  for (const ch of text) {
+    if ((ch.codePointAt(0) ?? 0) > 0x7f && /\p{L}/u.test(ch)) return true;
+  }
+  return false;
+}
+
+/**
+ * Picks a readable ASCII filename stem for a local playbook file.
+ * Titles containing non-ASCII letters fall back to the first tag slug (e.g. `email-onboarding`)
+ * so local filenames do not collapse to generic `playbook` or stray digits.
+ */
+function localPlaybookBaseSlug(title: string, tags: readonly string[]): string {
+  if (hasNonAsciiLetter(title)) {
+    const firstTag = tags[0]?.trim();
+    if (firstTag) {
+      return slugifyPrivatePlaybookTitle(firstTag);
+    }
+  }
+  return slugifyPrivatePlaybookTitle(title);
+}
 const KNOWN_CONDITIONS_KEYS = new Set(["budget", "cadence", "team_size", "time_to_results"]);
-const KNOWN_AT_A_GLANCE_KEYS = new Set(["best_for", "skip_if", "cost_note"]);
+const KNOWN_AT_A_GLANCE_KEYS = new Set(["best_for", "skip_if"]);
 const KNOWN_FLOW_STEP_KEYS = new Set(["label", "sub"]);
 const KNOWN_QUOTE_KEYS = new Set(["ref", "text", "from_image"]);
 const KNOWN_COMPARISON_TABLE_KEYS = new Set(["caption", "columns", "rows", "quotes"]);
@@ -165,11 +184,9 @@ const KNOWN_PROOF_KEYS = new Set([
   "verified_at",
   "data_sources",
 ]);
-const KNOWN_FIRST_TEST_KEYS = new Set(["experiment", "pass_signal", "kill_criteria"]);
-const KNOWN_HOW_TO_KEYS = new Set(["prerequisites", "steps", "checks"]);
+const KNOWN_HOW_TO_KEYS = new Set(["prerequisites", "steps"]);
 const KNOWN_STEP_KEYS = new Set(["id", "title", "detail", "caution", "examples"]);
 const KNOWN_EXAMPLE_KEYS = new Set(["kind", "label", "bad", "good", "text", "style"]);
-const KNOWN_CHECK_KEYS = new Set(["what", "verify"]);
 const KNOWN_SOURCE_KEYS = new Set([
   "ref",
   "title",
@@ -182,10 +199,8 @@ const KNOWN_SOURCE_KEYS = new Set([
   "published_at",
   "date_note",
   "verified_at",
-  "excerpt",
   "note",
 ]);
-const KNOWN_RUN_LOG_KEYS = new Set(["date", "project", "outcome", "summary"]);
 const KNOWN_CLAIM_VERDICT_KEYS = new Set(["statement", "verdict", "reasoning", "exceptions"]);
 const KNOWN_CONFLICT_KEYS = new Set(["side_a", "side_b", "side_a_quotes", "side_b_quotes", "open_question"]);
 const KNOWN_SUPERSEDED_KEYS = new Set(["at", "by", "reason"]);
@@ -1153,11 +1168,9 @@ function coerceStructuredContent(
     checkUnknownKeys(atAGlanceRaw, KNOWN_AT_A_GLANCE_KEYS, "content.at_a_glance", coercionIssues);
     const bestFor = checkOptionalStr(atAGlanceRaw.best_for, "content.at_a_glance.best_for") ?? "";
     const skipIf = checkOptionalStr(atAGlanceRaw.skip_if, "content.at_a_glance.skip_if");
-    const costNote = checkOptionalStr(atAGlanceRaw.cost_note, "content.at_a_glance.cost_note");
     atAGlance = {
       best_for: bestFor,
       ...(skipIf ? { skip_if: skipIf } : {}),
-      ...(costNote ? { cost_note: costNote } : {}),
     };
   }
 
@@ -1343,30 +1356,6 @@ function coerceStructuredContent(
     };
   }
 
-  const ftRaw = asRecord(rawContent.first_test);
-  if (rawContent.first_test !== undefined && rawContent.first_test !== null && !ftRaw) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.first_test",
-      message: "content.first_test must be an object.",
-    });
-  }
-  let firstTest: PlaybookContent["first_test"];
-  if (ftRaw) {
-    checkUnknownKeys(ftRaw, KNOWN_FIRST_TEST_KEYS, "content.first_test", coercionIssues);
-    const experiment = checkOptionalStr(ftRaw.experiment, "content.first_test.experiment") ?? "";
-    const passSignal = checkOptionalStr(ftRaw.pass_signal, "content.first_test.pass_signal");
-    const killCriteria = checkOptionalStr(ftRaw.kill_criteria, "content.first_test.kill_criteria") ?? "";
-    if (experiment || passSignal || killCriteria) {
-      firstTest = {
-        experiment,
-        ...(passSignal ? { pass_signal: passSignal } : {}),
-        kill_criteria: killCriteria,
-      };
-    }
-  }
-
   const howToRaw = asRecord(rawContent.how_to);
   if (rawContent.how_to !== undefined && rawContent.how_to !== null && !howToRaw) {
     coercionIssues.push({
@@ -1433,43 +1422,6 @@ function coerceStructuredContent(
     });
   }
 
-  const checks: NonNullable<PlaybookContent["how_to"]["checks"]> = [];
-  if (howToObj.checks !== undefined && howToObj.checks !== null && !Array.isArray(howToObj.checks)) {
-    coercionIssues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.how_to.checks",
-      message: "content.how_to.checks must be an array of { what, verify } objects.",
-    });
-  } else if (Array.isArray(howToObj.checks)) {
-    howToObj.checks.forEach((c, idx) => {
-      const obj = asRecord(c);
-      const itemPath = `content.how_to.checks[${idx}]`;
-      if (!obj) {
-        coercionIssues.push({
-          severity: "error",
-          code: "INVALID_TYPE",
-          path: itemPath,
-          message: "Each check item must be an object.",
-        });
-        return;
-      }
-      checkUnknownKeys(obj, KNOWN_CHECK_KEYS, itemPath, coercionIssues);
-      const what = checkOptionalStr(obj.what, `${itemPath}.what`);
-      const verify = checkOptionalStr(obj.verify, `${itemPath}.verify`);
-      if (!what || !verify) {
-        coercionIssues.push({
-          severity: "error",
-          code: "REQUIRED_FIELD",
-          path: itemPath,
-          message: "Each check item requires non-empty what and verify strings.",
-        });
-        return;
-      }
-      checks.push({ what, verify });
-    });
-  }
-
   const sources: PlaybookContent["sources"] = [];
   if (rawContent.sources !== undefined && rawContent.sources !== null && !Array.isArray(rawContent.sources)) {
     coercionIssues.push({
@@ -1495,24 +1447,6 @@ function coerceStructuredContent(
       checkOptionalStr(obj.locator, `${srcPath}.locator`);
       checkOptionalStr(obj.date_note, `${srcPath}.date_note`);
       checkOptionalStr(obj.note, `${srcPath}.note`);
-      if (obj.excerpt !== undefined && obj.excerpt !== null) {
-        if (typeof obj.excerpt !== "string") {
-          coercionIssues.push({
-            severity: "error",
-            code: "INVALID_TYPE",
-            path: `${srcPath}.excerpt`,
-            message: "Source excerpt must be a string.",
-          });
-        } else if (codePointLength(obj.excerpt.trim()) > 400) {
-          coercionIssues.push({
-            severity: "error",
-            code: "INVALID_VALUE",
-            path: `${srcPath}.excerpt`,
-            message:
-              "Source excerpt exceeds 400 characters; shorten it manually before evolving so text is not silently truncated.",
-          });
-        }
-      }
       const sanitized: Record<string, unknown> = { ...obj };
       if (obj.url !== undefined && obj.url !== null && typeof obj.url !== "string") {
         coercionIssues.push({
@@ -1526,18 +1460,6 @@ function coerceStructuredContent(
       sources.push(sanitized as unknown as PlaybookContent["sources"][number]);
     });
   }
-
-  const myRuns = collectObjectArray<NonNullable<PlaybookContent["my_runs"]>[number]>(
-    rawContent.my_runs,
-    "content.my_runs",
-    KNOWN_RUN_LOG_KEYS,
-    (obj, itemPath) => {
-      checkOptionalStr(obj.date, `${itemPath}.date`);
-      checkOptionalStr(obj.project, `${itemPath}.project`);
-      checkOptionalStr(obj.outcome, `${itemPath}.outcome`);
-      checkOptionalStr(obj.summary, `${itemPath}.summary`);
-    },
-  );
 
   const claimVerdictRaw = asRecord(rawContent.claim_verdict);
   if (rawContent.claim_verdict !== undefined && rawContent.claim_verdict !== null && !claimVerdictRaw) {
@@ -1640,14 +1562,11 @@ function coerceStructuredContent(
       ...(flow ? { flow } : {}),
       proof,
       ...(comparisonTable ? { comparison_table: comparisonTable } : {}),
-      ...(firstTest ? { first_test: firstTest } : {}),
       how_to: {
         ...(prerequisites ? { prerequisites } : {}),
         steps,
-        ...(checks.length > 0 ? { checks } : {}),
       },
       sources,
-      ...(myRuns.length > 0 ? { my_runs: myRuns } : {}),
       ...(claimVerdict ? { claim_verdict: claimVerdict } : {}),
       conflicts,
       ...(superseded ? { superseded } : {}),
@@ -1911,8 +1830,8 @@ function parseLocalRecord(
         : [];
   const customTags = normalizePrivateCustomTags(rawCustomTagList);
   const baseVersion = posIntVal(meta, "base_version", 1);
-  // A file written before labels were stored gets the label its version count implies; the next write stores it.
-  const versionLabel = storedVersionLabel(meta.version_label) ?? legacyPlaybookVersionLabel(baseVersion);
+  // Hand-edited files that omit version_label default to 1.0 until the next write stores it.
+  const versionLabel = storedVersionLabel(meta.version_label) ?? FIRST_PLAYBOOK_VERSION_LABEL;
   const archived = boolVal(meta, "archived", false);
   // Only the latest archive or restore reason counts: a note left over from the other state is ignored.
   const archiveNote = archived ? strVal(meta, "archive_note") : null;
@@ -2176,7 +2095,6 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
     stepsCount: record.content.how_to.steps.length,
-    checksCount: record.content.how_to.checks?.length ?? 0,
     versionLabel: record.versionLabel,
     updatedAt: record.updatedAt,
   };
@@ -2554,8 +2472,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         .map((rev) => ({
           ...rev,
           appliesTo: rev.appliesTo ?? {},
-          // Revisions written before labels were stored get the label their version implies and no type.
-          versionLabel: storedVersionLabel(rev.versionLabel) ?? legacyPlaybookVersionLabel(rev.version),
+          versionLabel: storedVersionLabel(rev.versionLabel) ?? FIRST_PLAYBOOK_VERSION_LABEL,
           changeType: isPlaybookChangeType(rev.changeType) ? rev.changeType : null,
         }))
         .sort((a, b) => a.version - b.version)
@@ -3138,7 +3055,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const usedIds = new Set(existingAll.map((r) => r.privatePlaybookId));
     const usedBasenames = new Set(existingAll.map((r) => r.basenameId.toLowerCase()));
 
-    const baseSlug = slugifyPrivatePlaybookTitle(cleanTitle);
+    const baseSlug = localPlaybookBaseSlug(cleanTitle, normalizedContent.tags);
     let slug = baseSlug;
     let suffix = 2;
     while (
@@ -3357,13 +3274,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const recordContentWithIds = ensurePlaybookStepIds(record.content, allReservedStepIds);
     collectStepIdsFromContent(recordContentWithIds, allReservedStepIds);
 
-    // Legacy playbooks may still be CHECKed without rewriting content; any content edit upgrades
-    // the entry to strict v3 validation and strips retired fields (handlers migrate first_test/my_runs to my_notes).
-    const baseContentForPatch = isCheck
-      ? recordContentWithIds
-      : ensurePlaybookStepIds(stripLegacyPlaybookFields(recordContentWithIds).cleaned, allReservedStepIds);
-
-    const patched = applyPlaybookEvolutionPatch(baseContentForPatch, input.patch, {
+    const patched = applyPlaybookEvolutionPatch(recordContentWithIds, input.patch, {
       action: input.evolutionAction,
       changeReason: input.changeReason,
       todayIso: input.nowIso,
@@ -3400,7 +3311,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       applies_to: nextAppliesTo,
       scope: "private",
       todayIso: input.nowIso,
-      allowLegacy: isCheck,
       hasOwnRunEvidence: input.hasOwnRunEvidence,
       reservedStepIds: allReservedStepIds,
     });
@@ -3659,11 +3569,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
             serialized,
           )
         : null;
-      const bodyMd =
-        restoredParsed?.bodyMarkdown ??
-        (hasRawSnapshot
-          ? targetRev.bodyMarkdown
-          : renderPlaybookMarkdown(targetRev.title, targetRev.summary, targetRev.content));
       const restoredTitle = restoredParsed?.title ?? targetRev.title;
       const restoredCustomTags = restoredParsed
         ? [...restoredParsed.customTags]
@@ -3677,6 +3582,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           restoredParsed &&
           this.hasHandEditedMarkdownBody(rootReal, restoredParsed),
       );
+      const bodyMd =
+        restoredParsed?.bodyMarkdown ??
+        (hasRawSnapshot
+          ? targetRev.bodyMarkdown
+          : renderPlaybookMarkdown(restoredTitle, restoredSummary, restoredContent));
 
       atomicWriteFile(record.realPath, serialized);
 
@@ -3718,7 +3628,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         applies_to: restoredAppliesTo,
         scope: "private",
         todayIso: input.nowIso,
-        allowLegacy: true,
       });
       const meta = extractPlaybookContentMeta(restoredContent);
       return {
@@ -3854,7 +3763,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       ? nextContentRaw
       : input.content !== undefined
         ? input.content
-        : ensurePlaybookStepIds(stripLegacyPlaybookFields(recordContentWithIds).cleaned, allReservedStepIds);
+        : recordContentWithIds;
 
     let finalContent = candidateContent;
     let finalAppliesTo = nextAppliesTo;
@@ -3868,7 +3777,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       applies_to: nextAppliesTo,
       scope: "private",
       todayIso: input.nowIso,
-      allowLegacy: isArchiveOnly,
       hasOwnRunEvidence: input.hasOwnRunEvidence,
       reservedStepIds: allReservedStepIds,
       ...(input.content !== undefined && !isArchiveOnly ? { previousSteps: existingStepsWithIds } : {}),
@@ -4046,7 +3954,10 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     };
   }
 
-  async auditPrivatePlaybooks(nowIso: string): Promise<PlaybookAuditReport> {
+  async auditPrivatePlaybooks(
+    nowIso: string,
+    options?: { ownRunPlaybookIds?: ReadonlySet<string> },
+  ): Promise<PlaybookAuditReport> {
     const rootReal = this.resolveRootReal();
     const records = this.loadAllRecords();
     const parseFailedIds = new Set<string>();
@@ -4095,6 +4006,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           archived: r.archived,
           updatedAt: r.updatedAt,
           appliesTo: r.appliesTo,
+          hasOwnRunEvidence: options?.ownRunPlaybookIds?.has(r.privatePlaybookId) === true,
           content: r.content,
         })),
       { nowIso, scope: "private" },

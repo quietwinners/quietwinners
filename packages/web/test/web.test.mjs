@@ -449,36 +449,29 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         at_a_glance: {
           best_for: "Zero-upload client-side utilities",
           skip_if: "Each page needs manual writing",
-          cost_note: "1-2 weeks build",
         },
-        why_it_works: ["Focused tool pages capture non-branded search intent [R1]."],
+        why_it_works: ["Focused tool pages capture non-branded search intent."],
+        why_it_works_quotes: [
+          { ref: "R1", text: "Utility routes drove 78% of organic visits." },
+        ],
         proof: [
           {
             subject: "fasttool.example",
             host: "fasttool.example",
             outcome: "positive",
             metric: "78% organic visits",
-            takeaway: "Utility routes drove 78% of organic visits [R1].",
+            takeaway: "Utility routes drove 78% of organic visits.",
+            quotes: [{ ref: "R1", text: "Utility routes drove 78% of organic visits." }],
           },
         ],
-        first_test: {
-          experiment: "Ship 5 converters and measure completions over 14 days [R1].",
-          pass_signal: "200 impressions and 10% completion rate.",
-          kill_criteria: "Under 20 impressions after 28 days.",
-        },
         how_to: {
-          prerequisites: "Top 20 format conversion pairs [R1].",
+          prerequisites: "Top 20 format conversion pairs.",
           steps: [
             {
+              id: "s1",
               title: "Ship MVP routes",
-              detail: "Publish 5 client-side converters [R1].",
-              caution: "Duplicate routes without distinct utility lose rankings quickly [R1].",
-            },
-          ],
-          checks: [
-            {
-              what: "Indexation check",
-              verify: "Inspect coverage in Search Console; 4 of 5 routes indexed within 14 days.",
+              detail: "Publish 5 client-side converters.",
+              caution: "Duplicate routes without distinct utility lose rankings quickly.",
             },
           ],
         },
@@ -493,7 +486,6 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
             origin: "observed_external",
             published_at: "2026-11-01",
             verified_at: "2026-12-01",
-            excerpt: "Utility routes drove 78% of organic visits.",
             note: "Established domain authority.",
           },
         ],

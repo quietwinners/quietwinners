@@ -16,6 +16,7 @@ export interface AuditablePlaybookRecord {
   archived: boolean;
   updatedAt: string;
   appliesTo?: PlaybookAppliesTo;
+  hasOwnRunEvidence?: boolean;
   content: PlaybookContent;
 }
 
@@ -89,7 +90,7 @@ export function auditPlaybooks(
       applies_to: record.appliesTo,
       scope: options.scope ?? "private",
       todayIso: options.nowIso,
-      allowLegacy: true,
+      hasOwnRunEvidence: record.hasOwnRunEvidence,
     });
     for (const issue of check.issues) {
       if (issue.severity === "error") {
@@ -148,10 +149,8 @@ export function projectPlaybookContentFields(
     ...(allow.has("comparison_table") && content.comparison_table
       ? { comparison_table: content.comparison_table }
       : {}),
-    ...(allow.has("first_test") && content.first_test ? { first_test: content.first_test } : {}),
     how_to: allow.has("how_to") ? content.how_to : { steps: [] },
     sources: allow.has("sources") ? content.sources : [],
-    ...(allow.has("my_runs") && content.my_runs?.length ? { my_runs: content.my_runs } : {}),
     ...(allow.has("claim_verdict") && content.claim_verdict ? { claim_verdict: content.claim_verdict } : {}),
     conflicts: allow.has("conflicts") ? content.conflicts : [],
     ...(allow.has("superseded") && content.superseded ? { superseded: content.superseded } : {}),

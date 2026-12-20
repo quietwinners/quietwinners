@@ -495,7 +495,6 @@ export interface LocalPlaybookSummary {
   sourceUrls: string[];
   relatedIds: string[];
   stepsCount: number;
-  checksCount: number;
   /** Version label of the file's current version, such as 2.1. */
   versionLabel: string;
   updatedAt: string;
@@ -506,6 +505,11 @@ export interface LocalPlaybookDetail extends LocalPlaybookSummary {
   officialVersion?: number;
   /** Monotonic version counter when present on disk (defaults to 1 when omitted). */
   baseVersion?: number;
+  /**
+   * Structured playbook body. Official catalog playbooks MUST persist stable step IDs
+   * (`content.how_to.steps[].id`, such as `s1`, `s2`) so user-owned `my_notes.step_notes` stay
+   * attached across official updates.
+   */
   content: PlaybookContent;
   bodyMarkdown: string;
 }
@@ -678,7 +682,10 @@ export interface PrivatePlaybookStorePort {
   createPrivatePlaybook(input: CreatePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
   updatePrivatePlaybook(input: UpdatePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
   evolvePrivatePlaybook(input: EvolvePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
-  auditPrivatePlaybooks(nowIso: string): Promise<PlaybookAuditReport>;
+  auditPrivatePlaybooks(
+    nowIso: string,
+    options?: { ownRunPlaybookIds?: ReadonlySet<string> },
+  ): Promise<PlaybookAuditReport>;
   /**
    * Persists assigned step IDs onto a playbook file whose steps currently lack IDs on disk
    * before attaching step-level notes, avoiding previously used IDs. Returns the persisted steps.

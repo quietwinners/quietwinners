@@ -1,238 +1,130 @@
-// Text helpers for playbook prose: inline citations, source links, and code spans.
+// Text helpers for playbook prose: source links, quote deep links, and code spans.
 
+import type { PlaybookQuote, PlaybookSource } from "@quietwinners/core/browser";
 import { Fragment, type ReactNode, useId, useMemo } from "react";
 
 import { RendererLink, sanitizeRendererHref } from "../../i18n.js";
 import { BlockContext } from "../CiteScope.js";
-import { type MarginSourceEntry, SharedCitePill } from "../MarginCitations.js";
+import type { MarginSourceEntry } from "../MarginCitations.js";
 
-// Attribution tags an assistant leaves for the next one: deduced, or vouched for by its author alone.
-const HIDDEN_TAG_CJK =
-  "(?:\\u63a8\\u65ad|\\u63a8\\u6f14|\\u63a8\\u6d4b|\\u63a8\\u7406|\\u672a\\u6838(?:\\u5b9e|\\u9a8c)?|\\u672a\\u9a8c\\u8bc1|\\u5f85(?:\\u6838\\u5b9e|\\u9a8c\\u8bc1))";
-const HIDDEN_TAG_ASCII =
-  "(?:[Ii][Nn][Ff][Ee][Rr][Ee][Nn][Cc][Ee]|[Uu][Nn][Vv][Ee][Rr][Ii][Ff][Ii][Ee][Dd])";
-const HIDDEN_TAG = `(?:\\[${HIDDEN_TAG_ASCII}\\]|\\[${HIDDEN_TAG_CJK}\\]|\\u3014${HIDDEN_TAG_CJK}\\u3015|\\u3010${HIDDEN_TAG_CJK}\\u3011|\\uff3b${HIDDEN_TAG_CJK}\\uff3d)`;
 const CODE_SPAN = "`[^`\\n]+`";
 const SOURCE_LINK = "\\[[^\\]\\n]{1,120}\\]\\(R[1-9]\\d*\\)";
-const INLINE_TOKEN_RE = new RegExp(
-  `(${CODE_SPAN}|${SOURCE_LINK}|\\[R[1-9]\\d*(?:(?:\\s*,\\s*R[1-9]\\d*)+|\\s+[^\\]]{1,80})?\\]|${HIDDEN_TAG})`,
-  "g",
-);
-const SINGLE_REF_RE = /^\[(R[1-9]\d*)(?:\s+([^\]]{1,80}))?\]$/;
+const INLINE_TOKEN_RE = new RegExp(`(${CODE_SPAN}|${SOURCE_LINK})`, "g");
 const SOURCE_LINK_RE = /^\[([^\]\n]{1,120})\]\((R[1-9]\d*)\)$/;
-const MULTI_REF_RE = /^\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]$/;
-const HIDDEN_TAG_RE = new RegExp(`^${HIDDEN_TAG}$`);
 const CODE_SPAN_SPLIT_RE = new RegExp(`(${CODE_SPAN})`);
-const WORD_JOINER = "\u2060";
-/** Inline citation pills appear only once a playbook cites more sources than this. */
-export const PLAYBOOK_INLINE_CITATION_THRESHOLD = 10;
-const CJK_END_RE =
-  /[\u3400-\u9fff\u3001\u3002\uff01\uff0c\uff1a\uff1b\uff1f\uff09\u300b\u300d\u300f\u3011]$/;
-const CJK_START_RE = /^[\u3400-\u9fff\u300a\u300c\u300e\u3010\uff08]/;
-const OPENING_OR_NEWLINE_END_RE =
-  /(?:[\n([{\u201c\u2018\uff08\uff3b\u300a\u300c\u300e\u3010\u3014]|(?:^|[\s([{\u201c\u2018\uff08\uff3b\u300a\u300c\u300e\u3010\u3014])["'])$/;
-const CLOSING_OR_PUNCT_START_RE =
-  /^(?:[\n.,;:!?)\]}\u201d\u2019\u2026\u3001\u3002\u300b\u300d\u300f\u3011\u3015\uff01\uff0c\uff09\uff1a\uff1b\uff1f\uff3d]|\u2014(?!\s)|["'](?:$|[\s.,;:!?)\]}\u3001\u3002\uff01\uff0c\uff1a\uff1b\uff1f\uff09\u300b\u300d\u300f\u3011]))/;
 
 type CitedDisplayToken =
   | { kind: "text"; value: string }
   | { kind: "code"; value: string }
-  | { kind: "link"; label: string; ref: string }
-  | { kind: "ref"; raw: string; refs: string[]; multi: boolean };
+  | { kind: "link"; label: string; ref: string };
+
+function encodeTextFragmentPart(text: string): string {
+  return encodeURIComponent(text).replace(/-/g, "%2D").replace(/,/g, "%2C");
+}
 
 /**
- * The source behind a row: the first one it cites as [R1] that can be opened, then one its words link to.
- * When a playbook has a single source, its rows point there without citing it.
+ * Builds a browser Scroll-to-Text-Fragment URL (`#:~:text=...`) pointing directly to a verbatim
+ * quote on the source page. Falls back to the plain sanitized URL for image-transcribed quotes,
+ * very short snippets, or URLs that already contain a text fragment directive.
+ */
+export function buildQuoteHref(
+  rawUrl: string | null | undefined,
+  quote?: Pick<PlaybookQuote, "text" | "from_image"> | null,
+): string | null {
+  const safeUrl = sanitizeRendererHref(rawUrl, true);
+  if (!safeUrl) return null;
+  if (!quote || quote.from_image) return safeUrl;
+  const raw = asTrimmedText(quote.text);
+  if (raw.length < 3 || safeUrl.includes(":~:text=")) return safeUrl;
+
+  const lines = raw
+    .split(/\r?\n+/)
+    .map((line) => line.replace(/\s+/g, " ").trim())
+    .filter((line) => line.length >= 3);
+  if (lines.length === 0) return safeUrl;
+  const target = lines.reduce((best, cur) => (cur.length > best.length ? cur : best), lines[0]!);
+
+  const words = target.split(" ").filter(Boolean);
+  let directive: string;
+  if (words.length >= 12) {
+    directive = `${encodeTextFragmentPart(words.slice(0, 5).join(" "))},${encodeTextFragmentPart(words.slice(-5).join(" "))}`;
+  } else if (words.length <= 2 && target.length > 44) {
+    directive = `${encodeTextFragmentPart(target.slice(0, 16))},${encodeTextFragmentPart(target.slice(-16))}`;
+  } else {
+    directive = encodeTextFragmentPart(target);
+  }
+
+  const sep = safeUrl.includes("#") ? ":~:text=" : "#:~:text=";
+  return sanitizeRendererHref(`${safeUrl}${sep}${directive}`, true) ?? safeUrl;
+}
+
+/** Collects referenced source keys from inline `[label](R1)` links, or the sole source. */
+export function collectRowSourceRefs(
+  texts: readonly string[],
+  cite: PlaybookCiteContextValue,
+): string[] {
+  const linked: string[] = [];
+  for (const part of texts.flatMap((text) => text.split(INLINE_TOKEN_RE))) {
+    const link = SOURCE_LINK_RE.exec(part);
+    if (link?.[2]) {
+      linked.push(link[2].toUpperCase());
+    }
+  }
+  if (linked.length === 0 && cite.entries.size === 1) linked.push(...cite.entries.keys());
+  return linked;
+}
+
+/**
+ * The source behind a row: the first one its words link to via `[label](R1)`, or the sole source
+ * when a playbook cites only one source.
  */
 export function findRowSource(
   texts: readonly string[],
   cite: PlaybookCiteContextValue,
 ): MarginSourceEntry | null {
-  const cited: string[] = [];
-  const linked: string[] = [];
-  for (const part of texts.flatMap((text) => text.split(INLINE_TOKEN_RE))) {
-    const link = SOURCE_LINK_RE.exec(part);
-    if (link?.[2]) {
-      linked.push(link[2]);
-      continue;
-    }
-    const refs = MULTI_REF_RE.exec(part)?.[1] ?? SINGLE_REF_RE.exec(part)?.[1];
-    if (refs) cited.push(...refs.split(",").map((ref) => ref.trim()));
-  }
-  const refs = [...cited, ...linked];
-  if (refs.length === 0 && cite.entries.size === 1) refs.push(...cite.entries.keys());
-  for (const ref of refs) {
+  for (const ref of collectRowSourceRefs(texts, cite)) {
     const entry = cite.entries.get(ref);
     if (entry?.url) return entry;
   }
   return null;
 }
 
-function buildCitedDisplayTokens(
-  text: string,
-  showInlineCitations: boolean,
-): CitedDisplayToken[] {
+function buildCitedDisplayTokens(text: string): CitedDisplayToken[] {
   const parts = text ? text.split(INLINE_TOKEN_RE) : [];
   const tokens: CitedDisplayToken[] = [];
-  let strippedSinceLastVisible = false;
-
-  const appendText = (rawChunk: string) => {
-    if (!strippedSinceLastVisible) {
-      if (!rawChunk) return;
-      const prev = tokens[tokens.length - 1];
-      if (prev?.kind === "text") {
-        prev.value += rawChunk;
-      } else {
-        tokens.push({ kind: "text", value: rawChunk });
-      }
-      return;
-    }
-
-    const prev = tokens[tokens.length - 1];
-    const hasPriorText = prev?.kind === "text";
-    const leftRaw = hasPriorText ? prev.value : "";
-    const hadTrailingSpace = /[ \t]+$/.test(leftRaw);
-    const leftTrimmed = leftRaw.replace(/[ \t]+$/, "");
-    const hasPriorVisible =
-      (hasPriorText ? tokens.length > 1 : tokens.length > 0) || Boolean(leftTrimmed);
-
-    const hadLeadingSpace = /^[ \t]+/.test(rawChunk);
-    const rightTrimmed = rawChunk.replace(/^[ \t]+/, "");
-
-    // Pure horizontal whitespace after a stripped token: keep seam open until we see what follows.
-    if (!rightTrimmed) {
-      if (!hasPriorVisible) return;
-      if (hasPriorText) {
-        if (OPENING_OR_NEWLINE_END_RE.test(leftTrimmed)) {
-          prev.value = leftTrimmed;
-        } else if (hadTrailingSpace || hadLeadingSpace) {
-          prev.value = `${leftTrimmed} `;
-        }
-        if (!prev.value) tokens.pop();
-      } else if (hadLeadingSpace) {
-        tokens.push({ kind: "text", value: " " });
-      }
-      return;
-    }
-
-    strippedSinceLastVisible = false;
-
-    if (!hasPriorVisible) {
-      if (hasPriorText) tokens.pop();
-      tokens.push({ kind: "text", value: rightTrimmed });
-      return;
-    }
-
-    const needsSpace =
-      (hadTrailingSpace || hadLeadingSpace) &&
-      !OPENING_OR_NEWLINE_END_RE.test(leftTrimmed) &&
-      !CLOSING_OR_PUNCT_START_RE.test(rightTrimmed) &&
-      !(CJK_END_RE.test(leftTrimmed) && CJK_START_RE.test(rightTrimmed));
-
-    const joinedRight = `${needsSpace ? " " : ""}${rightTrimmed}`;
-    if (hasPriorText) {
-      prev.value = `${leftTrimmed}${joinedRight}`;
-      if (!prev.value) tokens.pop();
-    } else if (joinedRight) {
-      tokens.push({ kind: "text", value: joinedRight });
-    }
-  };
-
-  const trimBeforeVisibleRef = () => {
-    const prev = tokens[tokens.length - 1];
-    if (prev?.kind === "text" && /[ \t]+$/.test(prev.value)) {
-      prev.value = prev.value.replace(/[ \t]+$/, "");
-      if (!prev.value) tokens.pop();
-    }
-  };
-
-  const closeSeam = () => {
-    if (!strippedSinceLastVisible) return;
-    const prev = tokens[tokens.length - 1];
-    if (prev?.kind === "text" && /[ \t]+$/.test(prev.value)) {
-      const trimmed = prev.value.replace(/[ \t]+$/, "");
-      prev.value = !trimmed || OPENING_OR_NEWLINE_END_RE.test(trimmed) ? trimmed : `${trimmed} `;
-      if (!prev.value) tokens.pop();
-    }
-    strippedSinceLastVisible = false;
-  };
 
   for (const part of parts) {
     if (!part) continue;
 
     if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) {
-      closeSeam();
       tokens.push({ kind: "code", value: part.slice(1, -1) });
       continue;
     }
 
     const linkMatch = SOURCE_LINK_RE.exec(part);
     if (linkMatch?.[1] && linkMatch[2]) {
-      closeSeam();
       tokens.push({ kind: "link", label: linkMatch[1], ref: linkMatch[2].toUpperCase() });
       continue;
     }
 
-    if (HIDDEN_TAG_RE.test(part)) {
-      strippedSinceLastVisible = true;
-      continue;
-    }
-
-    const multiMatch = MULTI_REF_RE.exec(part);
-    if (multiMatch?.[1]) {
-      if (!showInlineCitations) {
-        strippedSinceLastVisible = true;
-        continue;
-      }
-      strippedSinceLastVisible = false;
-      trimBeforeVisibleRef();
-      tokens.push({
-        kind: "ref",
-        raw: part,
-        refs: multiMatch[1].split(",").map((r) => r.trim().toUpperCase()),
-        multi: true,
-      });
-      continue;
-    }
-
-    const singleMatch = SINGLE_REF_RE.exec(part);
-    if (singleMatch?.[1]) {
-      if (!showInlineCitations) {
-        strippedSinceLastVisible = true;
-        continue;
-      }
-      strippedSinceLastVisible = false;
-      trimBeforeVisibleRef();
-      tokens.push({
-        kind: "ref",
-        raw: part,
-        refs: [singleMatch[1].toUpperCase()],
-        multi: false,
-      });
-      continue;
-    }
-
-    appendText(part);
-  }
-
-  if (strippedSinceLastVisible && tokens.length > 0) {
-    const last = tokens[tokens.length - 1];
-    if (last?.kind === "text" && /[ \t]+$/.test(last.value)) {
-      last.value = last.value.replace(/[ \t]+$/, "");
-      if (!last.value) tokens.pop();
+    const prev = tokens[tokens.length - 1];
+    if (prev?.kind === "text") {
+      prev.value += part;
+    } else {
+      tokens.push({ kind: "text", value: part });
     }
   }
 
   return tokens;
 }
 
-/** Playbook text without its citation and attribution tags, for headings and wording the reader copies. */
+/** Playbook text with `[label](R#)` reduced to its label, for headings and wording the reader copies. */
 export function plainPlaybookText(text: string): string {
-  return buildCitedDisplayTokens(text, false)
+  return buildCitedDisplayTokens(text)
     .map((token) => {
       if (token.kind === "text") return token.value;
       if (token.kind === "code") return `\`${token.value}\``;
-      return token.kind === "link" ? token.label : "";
+      return token.label;
     })
     .join("")
     .trim();
@@ -292,7 +184,7 @@ export function hostFromUrl(rawUrl: string | null): string | null {
 
 export interface PlaybookCiteContextValue {
   entries: ReadonlyMap<string, MarginSourceEntry>;
-  showInlineCitations: boolean;
+  sources?: ReadonlyMap<string, PlaybookSource>;
 }
 
 /** Link words may themselves hold a code span, as in [`robots.txt` rules](R1). */
@@ -309,14 +201,11 @@ function linkLabel(text: string): ReactNode {
 }
 
 /**
- * Renders playbook prose. `[text](R2)` links to that source, backticks become code, and `[R2]`
- * turns into a numbered pill only when the playbook cites enough sources; otherwise it is dropped
- * without leaving a gap. `[Inference]` and `[Unverified]` are never shown.
+ * Renders playbook prose. `[text](R2)` links to that source and backticks become inline code.
  */
 export function PlaybookCitedText({
   text,
   cite,
-  scopeKey,
 }: {
   text: string;
   cite: PlaybookCiteContextValue;
@@ -324,22 +213,10 @@ export function PlaybookCitedText({
 }) {
   const safeText = asText(text);
   const tokens = useMemo(
-    () => (safeText ? buildCitedDisplayTokens(safeText, cite.showInlineCitations) : []),
-    [safeText, cite.showInlineCitations],
+    () => (safeText ? buildCitedDisplayTokens(safeText) : []),
+    [safeText],
   );
   if (!safeText) return null;
-
-  const renderRefPill = (refKey: string, uniqueKey: string, fallbackRaw: string) => {
-    const entry = cite.entries.get(refKey);
-    if (!entry) {
-      return (
-        <span key={uniqueKey} className="qw-pb-cite-unresolved" data-citation-ref={refKey}>
-          {fallbackRaw}
-        </span>
-      );
-    }
-    return <SharedCitePill key={uniqueKey} entry={entry} />;
-  };
 
   return (
     <>
@@ -354,37 +231,20 @@ export function PlaybookCitedText({
           );
         }
 
-        if (token.kind === "link") {
-          const href = sanitizeRendererHref(cite.entries.get(token.ref)?.url ?? null, true);
-          return href ? (
-            <RendererLink key={idx} href={href} external className="qw-pb-link">
-              {linkLabel(token.label)}
-            </RendererLink>
-          ) : (
-            <Fragment key={idx}>{linkLabel(token.label)}</Fragment>
-          );
-        }
-
-        return (
-          <Fragment key={idx}>
-            {WORD_JOINER}
-            {token.multi ? (
-              <span className="qw-cite-run">
-                {token.refs.map((refKey, rIdx) =>
-                  renderRefPill(refKey, `${scopeKey}:${idx}:${rIdx}:${refKey}`, `[${refKey}]`),
-                )}
-              </span>
-            ) : (
-              renderRefPill(token.refs[0] ?? "", `${scopeKey}:${idx}`, token.raw)
-            )}
-          </Fragment>
+        const href = sanitizeRendererHref(cite.entries.get(token.ref)?.url ?? null, true);
+        return href ? (
+          <RendererLink key={idx} href={href} external className="qw-pb-link">
+            {linkLabel(token.label)}
+          </RendererLink>
+        ) : (
+          <Fragment key={idx}>{linkLabel(token.label)}</Fragment>
         );
       })}
     </>
   );
 }
 
-/** Groups prose into one citation block so hovering a pill highlights only its own text. */
+/** Groups prose into one citation block. */
 export function PlaybookCitedBlock({
   as: Tag = "div",
   className,

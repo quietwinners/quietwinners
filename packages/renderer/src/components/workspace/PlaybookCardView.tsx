@@ -189,6 +189,7 @@ export function PlaybookCardView({
   updatedAt,
   myRunsActionSlot,
   isPrivate,
+  myNotes,
   formatters: formatterOverrides,
   className,
 }: PlaybookCardViewProps) {
@@ -432,6 +433,7 @@ export function PlaybookCardView({
       updatedAt={updatedAt}
       myRunsActionSlot={myRunsActionSlot}
       isPrivate={isPrivate}
+      myNotes={myNotes}
       formatters={formatters}
       className={className}
     />

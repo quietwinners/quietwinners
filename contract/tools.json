@@ -1,6 +1,6 @@
 {
-  "interface_version": "3.0.1",
-  "registry_version": "3.0.1",
+  "interface_version": "3.1.0",
+  "registry_version": "3.1.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -8358,10 +8358,6 @@
                     "type": "integer",
                     "minimum": 0
                   },
-                  "checks_count": {
-                    "type": "integer",
-                    "minimum": 0
-                  },
                   "examples_count": {
                     "type": "integer",
                     "minimum": 0
@@ -9166,22 +9162,11 @@
                           "type": "object",
                           "additionalProperties": true
                         },
-                        "first_test": {
-                          "type": "object",
-                          "additionalProperties": true
-                        },
                         "how_to": {
                           "type": "object",
                           "additionalProperties": true
                         },
                         "sources": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "additionalProperties": true
-                          }
-                        },
-                        "my_runs": {
                           "type": "array",
                           "items": {
                             "type": "object",
@@ -9649,22 +9634,11 @@
                             "type": "object",
                             "additionalProperties": true
                           },
-                          "first_test": {
-                            "type": "object",
-                            "additionalProperties": true
-                          },
                           "how_to": {
                             "type": "object",
                             "additionalProperties": true
                           },
                           "sources": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "additionalProperties": true
-                            }
-                          },
-                          "my_runs": {
                             "type": "array",
                             "items": {
                               "type": "object",
@@ -11271,22 +11245,11 @@
                               "type": "object",
                               "additionalProperties": true
                             },
-                            "first_test": {
-                              "type": "object",
-                              "additionalProperties": true
-                            },
                             "how_to": {
                               "type": "object",
                               "additionalProperties": true
                             },
                             "sources": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "additionalProperties": true
-                              }
-                            },
-                            "my_runs": {
                               "type": "array",
                               "items": {
                                 "type": "object",
@@ -11908,22 +11871,11 @@
                                     "type": "object",
                                     "additionalProperties": true
                                   },
-                                  "first_test": {
-                                    "type": "object",
-                                    "additionalProperties": true
-                                  },
                                   "how_to": {
                                     "type": "object",
                                     "additionalProperties": true
                                   },
                                   "sources": {
-                                    "type": "array",
-                                    "items": {
-                                      "type": "object",
-                                      "additionalProperties": true
-                                    }
-                                  },
-                                  "my_runs": {
                                     "type": "array",
                                     "items": {
                                       "type": "object",
@@ -15216,7 +15168,7 @@
                   "type": "object",
                   "properties": {
                     "budget": {
-                      "description": "`zero_budget`, `low_budget`, or `high_budget`.",
+                      "description": "Budget tier.",
                       "type": [
                         "string",
                         "null"
@@ -15229,7 +15181,7 @@
                       ]
                     },
                     "cadence": {
-                      "description": "`one_off`, `monthly`, `weekly`, or `daily`.",
+                      "description": "Cadence.",
                       "type": [
                         "string",
                         "null"
@@ -15243,7 +15195,7 @@
                       ]
                     },
                     "team_size": {
-                      "description": "`solo`, `small_team`, or `large_team`.",
+                      "description": "Team size.",
                       "type": [
                         "string",
                         "null"
@@ -15256,7 +15208,7 @@
                       ]
                     },
                     "time_to_results": {
-                      "description": "`short_term`, `mid_term`, or `long_term`.",
+                      "description": "Time to results.",
                       "type": [
                         "string",
                         "null"
@@ -15307,19 +15259,19 @@
                     "type": "object",
                     "properties": {
                       "ref": {
-                        "description": "Source ref (R1).",
+                        "description": "Source ref.",
                         "type": "string",
                         "minLength": 2,
                         "maxLength": 16
                       },
                       "text": {
-                        "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                        "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 500
                       },
                       "from_image": {
-                        "description": "True if transcribed from an image.",
+                        "description": "True if from an image.",
                         "type": "boolean"
                       }
                     },
@@ -15370,7 +15322,7 @@
                         "type": "string"
                       },
                       "outcome": {
-                        "description": "`positive`, `mixed`, `cautionary`, or `reference`.",
+                        "description": "Proof outcome.",
                         "type": "string",
                         "enum": [
                           "positive",
@@ -15398,7 +15350,7 @@
                         ]
                       },
                       "when": {
-                        "description": "Only when the event date differs from the source's `published_at`.",
+                        "description": "If event date differs from source `published_at`.",
                         "type": [
                           "string",
                           "null"
@@ -15421,19 +15373,19 @@
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source ref (R1).",
+                              "description": "Source ref.",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "True if transcribed from an image.",
+                              "description": "True if from an image.",
                               "type": "boolean"
                             }
                           },
@@ -15452,7 +15404,7 @@
                         ]
                       },
                       "data_sources": {
-                        "description": "Optional Quiet Winners data sources (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`).",
+                        "description": "Optional Quiet Winners verification sources.",
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -15528,19 +15480,19 @@
                         "type": "object",
                         "properties": {
                           "ref": {
-                            "description": "Source ref (R1).",
+                            "description": "Source ref.",
                             "type": "string",
                             "minLength": 2,
                             "maxLength": 16
                           },
                           "text": {
-                            "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                            "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 500
                           },
                           "from_image": {
-                            "description": "True if transcribed from an image.",
+                            "description": "True if from an image.",
                             "type": "boolean"
                           }
                         },
@@ -15595,7 +15547,7 @@
                             ]
                           },
                           "caution": {
-                            "description": "Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.",
+                            "description": "Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.",
                             "type": [
                               "string",
                               "null"
@@ -15608,7 +15560,7 @@
                               "type": "object",
                               "properties": {
                                 "kind": {
-                                  "description": "`compare` or `snippet`.",
+                                  "description": "Example kind.",
                                   "type": "string",
                                   "enum": [
                                     "compare",
@@ -15641,7 +15593,7 @@
                                   ]
                                 },
                                 "style": {
-                                  "description": "`prose` or `code`.",
+                                  "description": "Snippet style.",
                                   "type": [
                                     "string",
                                     "null"
@@ -15724,7 +15676,7 @@
                         ]
                       },
                       "origin": {
-                        "description": "`official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.",
+                        "description": "Source origin.",
                         "type": "string",
                         "enum": [
                           "official_doc",
@@ -15782,7 +15734,7 @@
                       "type": "string"
                     },
                     "verdict": {
-                      "description": "`supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
+                      "description": "Claim verdict.",
                       "type": "string",
                       "enum": [
                         "supported",
@@ -15832,19 +15784,19 @@
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source ref (R1).",
+                              "description": "Source ref.",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "True if transcribed from an image.",
+                              "description": "True if from an image.",
                               "type": "boolean"
                             }
                           },
@@ -15863,19 +15815,19 @@
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source ref (R1).",
+                              "description": "Source ref.",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "True if transcribed from an image.",
+                              "description": "True if from an image.",
                               "type": "boolean"
                             }
                           },
@@ -15969,7 +15921,7 @@
                         "minimum": 1
                       },
                       "relation": {
-                        "description": "`replaces`, `disproves`, or `duplicates`.",
+                        "description": "Official relation kind.",
                         "type": "string",
                         "enum": [
                           "replaces",
@@ -16026,7 +15978,7 @@
                         "type": "string"
                       },
                       "action": {
-                        "description": "`NEW`, `REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`.",
+                        "description": "History action.",
                         "type": "string",
                         "enum": [
                           "NEW",
@@ -16134,7 +16086,7 @@
                   ],
                   "properties": {
                     "budget": {
-                      "description": "`zero_budget`, `low_budget`, `high_budget`, or null.",
+                      "description": "Budget tier, or null.",
                       "type": [
                         "string",
                         "null"
@@ -16147,7 +16099,7 @@
                       ]
                     },
                     "cadence": {
-                      "description": "`one_off`, `monthly`, `weekly`, `daily`, or null.",
+                      "description": "Cadence, or null.",
                       "type": [
                         "string",
                         "null"
@@ -16161,7 +16113,7 @@
                       ]
                     },
                     "team_size": {
-                      "description": "`solo`, `small_team`, `large_team`, or null.",
+                      "description": "Team size, or null.",
                       "type": [
                         "string",
                         "null"
@@ -16174,7 +16126,7 @@
                       ]
                     },
                     "time_to_results": {
-                      "description": "`short_term`, `mid_term`, `long_term`, or null.",
+                      "description": "Time to results, or null.",
                       "type": [
                         "string",
                         "null"
@@ -16235,19 +16187,19 @@
                     "type": "object",
                     "properties": {
                       "ref": {
-                        "description": "Source ref (R1).",
+                        "description": "Source ref.",
                         "type": "string",
                         "minLength": 2,
                         "maxLength": 16
                       },
                       "text": {
-                        "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                        "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 500
                       },
                       "from_image": {
-                        "description": "True if transcribed from an image.",
+                        "description": "True if from an image.",
                         "type": "boolean"
                       }
                     },
@@ -16269,19 +16221,19 @@
                     "type": "object",
                     "properties": {
                       "ref": {
-                        "description": "Source ref (R1).",
+                        "description": "Source ref.",
                         "type": "string",
                         "minLength": 2,
                         "maxLength": 16
                       },
                       "text": {
-                        "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                        "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 500
                       },
                       "from_image": {
-                        "description": "True if transcribed from an image.",
+                        "description": "True if from an image.",
                         "type": "boolean"
                       }
                     },
@@ -16334,7 +16286,7 @@
                         "type": "string"
                       },
                       "outcome": {
-                        "description": "`positive`, `mixed`, `cautionary`, or `reference`.",
+                        "description": "Proof outcome.",
                         "type": "string",
                         "enum": [
                           "positive",
@@ -16362,7 +16314,7 @@
                         ]
                       },
                       "when": {
-                        "description": "Only when the event date differs from the source's `published_at`.",
+                        "description": "If event date differs from source `published_at`.",
                         "type": [
                           "string",
                           "null"
@@ -16385,19 +16337,19 @@
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source ref (R1).",
+                              "description": "Source ref.",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "True if transcribed from an image.",
+                              "description": "True if from an image.",
                               "type": "boolean"
                             }
                           },
@@ -16451,7 +16403,7 @@
                         "type": "string"
                       },
                       "outcome": {
-                        "description": "`positive`, `mixed`, `cautionary`, or `reference`.",
+                        "description": "Proof outcome.",
                         "type": "string",
                         "enum": [
                           "positive",
@@ -16479,7 +16431,7 @@
                         ]
                       },
                       "when": {
-                        "description": "Only when the event date differs from the source's `published_at`.",
+                        "description": "If event date differs from source `published_at`.",
                         "type": [
                           "string",
                           "null"
@@ -16502,19 +16454,19 @@
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source ref (R1).",
+                              "description": "Source ref.",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "True if transcribed from an image.",
+                              "description": "True if from an image.",
                               "type": "boolean"
                             }
                           },
@@ -16612,19 +16564,19 @@
                         "type": "object",
                         "properties": {
                           "ref": {
-                            "description": "Source ref (R1).",
+                            "description": "Source ref.",
                             "type": "string",
                             "minLength": 2,
                             "maxLength": 16
                           },
                           "text": {
-                            "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                            "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 500
                           },
                           "from_image": {
-                            "description": "True if transcribed from an image.",
+                            "description": "True if from an image.",
                             "type": "boolean"
                           }
                         },
@@ -16675,7 +16627,7 @@
                         ]
                       },
                       "caution": {
-                        "description": "Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.",
+                        "description": "Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.",
                         "type": [
                           "string",
                           "null"
@@ -16688,7 +16640,7 @@
                           "type": "object",
                           "properties": {
                             "kind": {
-                              "description": "`compare` or `snippet`.",
+                              "description": "Example kind.",
                               "type": "string",
                               "enum": [
                                 "compare",
@@ -16721,7 +16673,7 @@
                               ]
                             },
                             "style": {
-                              "description": "`prose` or `code`.",
+                              "description": "Snippet style.",
                               "type": [
                                 "string",
                                 "null"
@@ -16773,7 +16725,7 @@
                         ]
                       },
                       "caution": {
-                        "description": "Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.",
+                        "description": "Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.",
                         "type": [
                           "string",
                           "null"
@@ -16786,7 +16738,7 @@
                           "type": "object",
                           "properties": {
                             "kind": {
-                              "description": "`compare` or `snippet`.",
+                              "description": "Example kind.",
                               "type": "string",
                               "enum": [
                                 "compare",
@@ -16819,7 +16771,7 @@
                               ]
                             },
                             "style": {
-                              "description": "`prose` or `code`.",
+                              "description": "Snippet style.",
                               "type": [
                                 "string",
                                 "null"
@@ -16856,7 +16808,7 @@
                         "type": "string"
                       },
                       "title": {
-                        "description": "Original title of the appended source.",
+                        "description": "Source title.",
                         "type": "string"
                       },
                       "author": {
@@ -16867,28 +16819,28 @@
                         ]
                       },
                       "publisher": {
-                        "description": "Publisher or platform name.",
+                        "description": "Publisher or platform.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "url": {
-                        "description": "http(s) URL, or null (with `locator`).",
+                        "description": "http(s) URL, or null.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "locator": {
-                        "description": "Location for non-URL source.",
+                        "description": "Non-URL location.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "evidence_level": {
-                        "description": "Evidence grade (`L1` through `L5`).",
+                        "description": "Evidence grade.",
                         "type": "string",
                         "enum": [
                           "L1",
@@ -16899,7 +16851,7 @@
                         ]
                       },
                       "origin": {
-                        "description": "`official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`.",
+                        "description": "Source origin.",
                         "type": "string",
                         "enum": [
                           "official_doc",
@@ -17044,7 +16996,7 @@
                       "type": "string"
                     },
                     "verdict": {
-                      "description": "`supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`.",
+                      "description": "Claim verdict.",
                       "type": "string",
                       "enum": [
                         "supported",
@@ -17094,19 +17046,19 @@
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source ref (R1).",
+                              "description": "Source ref.",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "True if transcribed from an image.",
+                              "description": "True if from an image.",
                               "type": "boolean"
                             }
                           },
@@ -17125,19 +17077,19 @@
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source ref (R1).",
+                              "description": "Source ref.",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "True if transcribed from an image.",
+                              "description": "True if from an image.",
                               "type": "boolean"
                             }
                           },
@@ -17183,19 +17135,19 @@
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source ref (R1).",
+                              "description": "Source ref.",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "True if transcribed from an image.",
+                              "description": "True if from an image.",
                               "type": "boolean"
                             }
                           },
@@ -17214,19 +17166,19 @@
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source ref (R1).",
+                              "description": "Source ref.",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "True if transcribed from an image.",
+                              "description": "True if from an image.",
                               "type": "boolean"
                             }
                           },
@@ -17370,7 +17322,7 @@
                         "minimum": 1
                       },
                       "relation": {
-                        "description": "`replaces`, `disproves`, or `duplicates`.",
+                        "description": "Official relation kind.",
                         "type": "string",
                         "enum": [
                           "replaces",
@@ -17452,7 +17404,7 @@
                           "type": "object",
                           "properties": {
                             "kind": {
-                              "description": "`compare` or `snippet`.",
+                              "description": "Example kind.",
                               "type": "string",
                               "enum": [
                                 "compare",
@@ -17485,7 +17437,7 @@
                               ]
                             },
                             "style": {
-                              "description": "`prose` or `code`.",
+                              "description": "Snippet style.",
                               "type": [
                                 "string",
                                 "null"
@@ -17545,11 +17497,11 @@
                     "type": "object",
                     "properties": {
                       "date": {
-                        "description": "YYYY-MM-DD run date.",
+                        "description": "YYYY-MM-DD date.",
                         "type": "string"
                       },
                       "outcome": {
-                        "description": "`positive`, `mixed`, or `negative`.",
+                        "description": "Run outcome.",
                         "type": "string",
                         "enum": [
                           "positive",
@@ -17585,11 +17537,11 @@
                     "type": "object",
                     "properties": {
                       "date": {
-                        "description": "YYYY-MM-DD run date.",
+                        "description": "YYYY-MM-DD date.",
                         "type": "string"
                       },
                       "outcome": {
-                        "description": "`positive`, `mixed`, or `negative`.",
+                        "description": "Run outcome.",
                         "type": "string",
                         "enum": [
                           "positive",

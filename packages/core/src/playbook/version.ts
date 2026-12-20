@@ -66,12 +66,3 @@ export function rollbackChangeType(targetLabel: string, currentLabel: string): "
   }
   return target.major === current.major ? "addition" : "correction";
 }
-
-/**
- * The label of a version written before labels were stored: the first content version is 1.0 and each
- * later content write counts as an addition, so the n-th is 1.(n-1).
- */
-export function legacyPlaybookVersionLabel(contentWriteCount: number): string {
-  const count = Number.isSafeInteger(contentWriteCount) && contentWriteCount > 1 ? contentWriteCount : 1;
-  return formatPlaybookVersionLabel({ major: 1, minor: count - 1 });
-}

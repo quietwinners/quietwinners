@@ -120,7 +120,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 29 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "3.0.1");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "3.1.0");
     assert.equal(MCP_CONTRACT.tools.length, 29);
     assert.equal(MCP_TOOL_NAMES.length, 29);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -1159,7 +1159,6 @@ describe("contract 1.4.0 planner hooks, watch helpers, contextPack, providers, a
       "formatPlaybookVersionLabel",
       "nextPlaybookVersionLabel",
       "rollbackChangeType",
-      "legacyPlaybookVersionLabel",
     ]) {
       assert.equal(typeof browserEntry[name], "function", name);
     }
@@ -1287,7 +1286,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
         private_playbook_id: "local_pb_free-tools",
         include_revisions: true,
         include_related: true,
-        fields: ["why_it_works", "first_test"],
+        fields: ["why_it_works", "how_to"],
       }),
       null,
     );
@@ -1331,18 +1330,18 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       }),
       null,
     );
-    // Deprecated body fields return explicit migration hints from validateToolArguments.
-    const deprecatedCheck = validateToolArguments("save_my_playbook", {
+    // Unknown body fields are rejected with standard additionalProperties errors.
+    const unknownFieldCheck = validateToolArguments("save_my_playbook", {
       action: "create",
-      title: "Deprecated Field Test",
+      title: "Unknown Field Test",
       content: {
         ...makeSampleActiveContent(),
         first_test: { experiment: "Old", kill_criteria: "Old" },
       },
     });
     assert.ok(
-      Array.isArray(deprecatedCheck) &&
-        deprecatedCheck.some((p) => p.problem.includes("my_notes.first_test")),
+      Array.isArray(unknownFieldCheck) &&
+        unknownFieldCheck.some((p) => p.code === "additionalProperties" && p.path === "content.first_test"),
     );
     assert.equal(
       validateToolArguments("save_my_playbook", {

@@ -1,20 +1,24 @@
 // Single playbook page in three layers: an overview band that answers "is this for me", the body
-// (how to do it, or the evidence when the entry corrects a belief), and a closing part with related
-// playbooks and sources. Fields that only help an AI assistant or a list filter (who it is not for,
-// budget and cadence, checks, conflicts, history) are not shown; notes stand in for the body only
-// until it is written.
+// (how to do it, or the evidence when the entry corrects a belief, plus any conflicting findings
+// and the user's own project notes), and a closing part with related playbooks and sources.
+// Fields that only help an AI assistant or a list filter (who it is not for, budget and cadence,
+// history) stay hidden; draft notes stand in for the body only until it is written.
 
 import type {
   PlaybookAtAGlance,
   PlaybookClaimVerdictRecord,
   PlaybookComparisonTable,
   PlaybookConditions,
+  PlaybookConflict,
   PlaybookContent,
+  PlaybookExampleArtifact,
+  PlaybookFirstTest,
   PlaybookFlowStep,
+  PlaybookPersonalRun,
   PlaybookProofItem,
-  PlaybookRunLog,
   PlaybookSource,
   PlaybookStep,
+  StoredPlaybookMyNotes,
 } from "@quietwinners/core/browser";
 import { ArrowLeft, ShieldAlert } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
@@ -31,7 +35,6 @@ import {
   asTextList,
   asTrimmedText,
   hostFromUrl,
-  PLAYBOOK_INLINE_CITATION_THRESHOLD,
   type PlaybookCiteContextValue,
   PlaybookCitedBlock,
   PlaybookCitedText,
@@ -39,19 +42,25 @@ import {
   resolveEnumLabel,
 } from "./PlaybookCitedText.js";
 import {
+  cleanQuotes,
   ComparisonTable,
+  ConflictList,
   EvidenceList,
   type FactItem,
   FactGrid,
   FlowStrip,
   type Formatters,
   hasComparisonRows,
+  MyNoteCard,
+  type PlaybookDisplayRun,
+  QuoteDisclosure,
   record,
   records,
   RelatedPlaybooks,
   RunLog,
   SourceList,
   StepList,
+  type StepNoteAttachment,
   TagPills,
 } from "./PlaybookDetailParts.js";
 import { PlaybookStatsPanel } from "./PlaybookStatsPanel.js";
@@ -79,6 +88,7 @@ export function PlaybookDetailBody({
   updatedAt,
   myRunsActionSlot,
   isPrivate,
+  myNotes: myNotesProp,
   formatters,
   className,
 }: Omit<PlaybookCardViewProps, "mode" | "items" | "layout" | "formatters" | "statsScale"> & {
@@ -93,12 +103,13 @@ export function PlaybookDetailBody({
   const sources = useMemo(() => records<PlaybookSource>(content?.sources), [content]);
   const cite = useMemo<PlaybookCiteContextValue>(() => {
     const entries = new Map<string, MarginSourceEntry>();
+    const sourceRecords = new Map<string, PlaybookSource>();
     sources.forEach((src, idx) => {
       const refKey = asTrimmedText(src.ref).toUpperCase();
       if (!refKey || entries.has(refKey)) return;
+      sourceRecords.set(refKey, src);
       const publishedAt = asTrimmedText(src.published_at);
       const url = sanitizeRendererHref(asTrimmedText(src.url) || null, true);
-      const excerpt = asTrimmedText(src.excerpt);
       entries.set(refKey, {
         no: idx + 1,
         refKey,
@@ -112,11 +123,14 @@ export function PlaybookDetailBody({
           url ? "" : asTrimmedText(src.locator),
           publishedAt ? formatters.formatDate(publishedAt) : "",
         ].filter(Boolean),
-        excerpts: excerpt ? [{ kind: "quote", text: excerpt }] : [],
+        excerpts: [],
         footerDate: publishedAt ? formatters.formatDate(publishedAt) : null,
       });
     });
-    return { entries, showInlineCitations: sources.length > PLAYBOOK_INLINE_CITATION_THRESHOLD };
+    return {
+      entries,
+      sources: sourceRecords,
+    };
   }, [sources, formatters]);
 
   const cited = (text: unknown, scopeKey: string) => (
@@ -177,7 +191,11 @@ export function PlaybookDetailBody({
   const table = record<PlaybookComparisonTable>(content?.comparison_table);
   const stats = playbook.latestStats ?? null;
   const reasons = asTextList(content?.why_it_works);
+  const whyQuotes = cleanQuotes(content?.why_it_works_quotes);
   const flow = records<PlaybookFlowStep>(content?.flow).filter((step) => asTrimmedText(step.label));
+  const conflicts = records<PlaybookConflict>(content?.conflicts).filter(
+    (item) => asTrimmedText(item.side_a) || asTrimmedText(item.side_b),
+  );
   // On a tactic the table compares options; on a claim check it is part of the evidence.
   const hasEvidence = Boolean(proof.length || examples.length || stats || (isClaim && table));
   const tableHeading =
@@ -185,17 +203,109 @@ export function PlaybookDetailBody({
   // A claim check changes a belief; it has nothing to carry out.
   const steps = isClaim ? [] : records<PlaybookStep>(content?.how_to?.steps);
   const prerequisites = asTrimmedText(content?.how_to?.prerequisites);
-  const firstTest = isClaim
-    ? null
-    : record<NonNullable<PlaybookContent["first_test"]>>(content?.first_test);
   const note = reasons.length > 0 || claim ? "" : asTrimmedText(content?.notes);
-  const testFacts = [
-    fact("pass", "workspace.playbooks.firstTest.passSignal", asTrimmedText(firstTest?.pass_signal)),
-    fact("stop", "workspace.playbooks.firstTest.killCriteria", asTrimmedText(firstTest?.kill_criteria)),
-  ].filter((item): item is FactItem => item !== null);
   const exceptions = asTrimmedText(claim?.exceptions);
 
-  const runs = records<PlaybookRunLog>(content?.my_runs);
+  // Separate user-owned personal notes into step-attached notes, playbook-level/orphaned notes,
+  // project-specific first tests, and personal run logs.
+  const rawMyNotes = records<StoredPlaybookMyNotes>(myNotesProp ?? detail?.myNotes);
+  const resolveMyNoteLabel = (entry: StoredPlaybookMyNotes): string => {
+    const projectName = asTrimmedText(entry.project_name);
+    if (entry.project_deleted) {
+      return projectName
+        ? t("workspace.playbooks.myNotes.deletedProjectNamed", { project: projectName })
+        : t("workspace.playbooks.myNotes.deletedProject");
+    }
+    if (projectName) {
+      return t("workspace.playbooks.myNotes.forProject", { project: projectName });
+    }
+    const projectId = asTrimmedText(entry.project_id);
+    if (projectId) {
+      return t("workspace.playbooks.myNotes.forProject", { project: projectId });
+    }
+    return t("workspace.playbooks.myNotes.general");
+  };
+  const resolveRunProjectLabel = (entry: StoredPlaybookMyNotes): string => {
+    const projectName = asTrimmedText(entry.project_name);
+    if (entry.project_deleted) {
+      return projectName
+        ? t("workspace.playbooks.myNotes.deletedProjectNamed", { project: projectName })
+        : t("workspace.playbooks.myNotes.deletedProject");
+    }
+    return projectName || asTrimmedText(entry.project_id);
+  };
+
+  const renderedStepIds = new Set(
+    steps.map((s) => asTrimmedText(s.id)).filter(Boolean),
+  );
+  const stepNotesByStepId = new Map<string, StepNoteAttachment[]>();
+  const playbookLevelNotes: StepNoteAttachment[] = [];
+  const firstTestEntries: Array<{
+    key: string;
+    label: string | null;
+    experiment: string;
+    facts: FactItem[];
+  }> = [];
+  const myNoteRuns: PlaybookDisplayRun[] = [];
+
+  rawMyNotes.forEach((entry, nIdx) => {
+    const projectLabel = resolveMyNoteLabel(entry);
+    const projectId = asTrimmedText(entry.project_id) || null;
+    const projectDeleted = Boolean(entry.project_deleted);
+    for (const rawSn of records<StoredPlaybookMyNotes["step_notes"][number]>(entry.step_notes)) {
+      const noteText = asTrimmedText(rawSn.note);
+      const snExamples = records<PlaybookExampleArtifact>(rawSn.examples);
+      if (!noteText && snExamples.length === 0) continue;
+      const attachment: StepNoteAttachment = {
+        projectId,
+        projectDeleted,
+        label: projectLabel,
+        note: noteText,
+        examples: snExamples,
+      };
+      const sid = asTrimmedText(rawSn.step_id);
+      if (sid && renderedStepIds.has(sid)) {
+        const list = stepNotesByStepId.get(sid);
+        if (list) list.push(attachment);
+        else stepNotesByStepId.set(sid, [attachment]);
+      } else {
+        playbookLevelNotes.push(attachment);
+      }
+    }
+
+    const ft = record<PlaybookFirstTest>(entry.first_test);
+    if (ft) {
+      const experiment = asTrimmedText(ft.experiment);
+      const ftFacts = [
+        fact(`pass-note-${nIdx}`, "workspace.playbooks.firstTest.passSignal", asTrimmedText(ft.pass_signal)),
+        fact(`stop-note-${nIdx}`, "workspace.playbooks.firstTest.killCriteria", asTrimmedText(ft.kill_criteria)),
+      ].filter((item): item is FactItem => item !== null);
+      if (experiment || ftFacts.length > 0) {
+        firstTestEntries.push({
+          key: `my-ft-${projectId ?? "general"}-${nIdx}`,
+          label: projectId || projectDeleted ? projectLabel : null,
+          experiment,
+          facts: ftFacts,
+        });
+      }
+    }
+
+    const runProject = resolveRunProjectLabel(entry);
+    for (const run of records<PlaybookPersonalRun>(entry.runs)) {
+      const summary = asTrimmedText(run.summary);
+      const date = asTrimmedText(run.date);
+      if (!summary && !date) continue;
+      myNoteRuns.push({
+        date,
+        ...(runProject ? { project: runProject } : {}),
+        outcome: run.outcome,
+        summary,
+        ...(asTrimmedText(run.source_note) ? { sourceNote: asTrimmedText(run.source_note) } : {}),
+      });
+    }
+  });
+
+  const runs: PlaybookDisplayRun[] = myNoteRuns;
   const superseded = record<NonNullable<PlaybookContent["superseded"]>>(content?.superseded);
   const relatedItem = (id: string) => {
     const data = id ? relatedPlaybook?.(id) : null;
@@ -361,6 +471,7 @@ export function PlaybookDetailBody({
                     t("workspace.playbooks.secWhy"),
                     <>
                       {reasons.map((text, idx) => paragraph(text, `why-${idx}`))}
+                      <QuoteDisclosure quotes={whyQuotes} cite={cite} />
                       <FlowStrip steps={flow} cite={cite} />
                     </>,
                   )
@@ -378,6 +489,14 @@ export function PlaybookDetailBody({
             </>
           )}
 
+          {conflicts.length > 0
+            ? section(
+                "conflicts",
+                t("workspace.playbooks.secConflicts"),
+                <ConflictList conflicts={conflicts} cite={cite} />,
+              )
+            : null}
+
           {steps.length > 0
             ? section(
                 "how-to",
@@ -389,21 +508,49 @@ export function PlaybookDetailBody({
                       {cited(prerequisites, "need")}
                     </p>
                   ) : null}
-                  <StepList steps={steps} cite={cite} HeadingTag={StepTag} />
+                  <StepList
+                    steps={steps}
+                    cite={cite}
+                    HeadingTag={StepTag}
+                    stepNotesByStepId={stepNotesByStepId}
+                  />
                 </>,
               )
             : null}
 
-          {asTrimmedText(firstTest?.experiment) || testFacts.length > 0
+          {playbookLevelNotes.length > 0
+            ? section(
+                "my-notes",
+                t("workspace.playbooks.myNotes.heading"),
+                <div className="qw-pb-my-notes-list">
+                  {playbookLevelNotes.map((noteItem, idx) => (
+                    <MyNoteCard
+                      key={`pb-note-${noteItem.projectId ?? "general"}-${idx}`}
+                      item={noteItem}
+                      scopeKey={`pb-note-${idx}`}
+                      cite={cite}
+                      placement="playbook"
+                    />
+                  ))}
+                </div>,
+              )
+            : null}
+
+          {firstTestEntries.length > 0
             ? section(
                 "first-test",
                 t("workspace.playbooks.firstTest.heading"),
-                <>
-                  {asTrimmedText(firstTest?.experiment)
-                    ? paragraph(asTrimmedText(firstTest?.experiment), "test")
-                    : null}
-                  <FactGrid items={testFacts} kind="first-test-lines" />
-                </>,
+                <div className="qw-pb-first-tests">
+                  {firstTestEntries.map((entry) => (
+                    <div key={entry.key} className="qw-pb-first-test-item">
+                      {entry.label ? (
+                        <p className="qw-pb-my-note-label qw-pb-first-test-project">{entry.label}</p>
+                      ) : null}
+                      {entry.experiment ? paragraph(entry.experiment, `test-${entry.key}`) : null}
+                      <FactGrid items={entry.facts} kind="first-test-lines" />
+                    </div>
+                  ))}
+                </div>,
               )
             : null}
 
@@ -487,10 +634,7 @@ export function PlaybookDetailBody({
                 ? section(
                     "sources",
                     t("workspace.playbooks.secSources"),
-                    <SourceList
-                      entries={[...cite.entries.values()]}
-                      numbered={cite.showInlineCitations}
-                    />,
+                    <SourceList entries={[...cite.entries.values()]} />,
                   )
                 : null}
             </footer>

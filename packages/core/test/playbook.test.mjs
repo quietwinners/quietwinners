@@ -24,7 +24,6 @@ import {
   findSameSourcePlaybooks,
   formatPlaybookVersionLabel,
   isPlaybookChangeType,
-  legacyPlaybookVersionLabel,
   mergePlaybookMyNotes,
   mergePlaybookStepNotes,
   nextPlaybookVersionLabel,
@@ -47,7 +46,6 @@ import {
   resolvePlaybookTimeToResultsCondition,
   rollbackChangeType,
   serializePlaybookDocumentMarkdown,
-  stripLegacyPlaybookFields,
   unescapeLiteralNewlines,
   validateMyNotesStepIds,
   validateToolArguments,
@@ -225,13 +223,38 @@ describe("@quietwinners/core/playbook engine", () => {
     const slimRes = validatePlaybookContent(slimActive, { title: "Slim Active Tactic" });
     assert.equal(slimRes.ok, true, JSON.stringify(slimRes.issues));
 
-    // Legacy content.first_test is rejected on new writes with DEPRECATED_FIELD migration guidance.
-    const badFirstTest = validActiveContent({
-      first_test: { experiment: "Old test", kill_criteria: "Stop after 14 days" },
-    });
-    const badFtRes = validatePlaybookContent(badFirstTest, { title: "Deprecated First Test" });
-    assert.equal(badFtRes.ok, false);
-    assert.ok(badFtRes.issues.some((i) => i.code === "DEPRECATED_FIELD" && i.path === "content.first_test"));
+    // Public draft playbooks do not require quotes or trigger ORPHAN_SOURCE on synthesis notes.
+    const publicDraft = {
+      entry_kind: "tactic",
+      knowledge_status: "draft",
+      evidence_level: "L2",
+      tags: ["programmatic_seo"],
+      at_a_glance: { best_for: "Converters and calculators" },
+      why_it_works: ["Shared browser-side engines keep per-page hosting near zero."],
+      proof: [],
+      how_to: { steps: [{ title: "List exact tasks" }] },
+      sources: [
+        {
+          ref: "R1",
+          title: "Internal research notes",
+          author: "Editorial Team",
+          publisher: "Internal Notes",
+          url: null,
+          locator: "Research notes",
+          evidence_level: "L2",
+          origin: "synthesis",
+          published_at: null,
+          date_note: "Ongoing synthesis",
+          verified_at: "2026-12-20",
+        },
+      ],
+      conflicts: [],
+      related: [],
+      history: [{ at: "2026-12-20", action: "NEW", summary: "Draft created." }],
+    };
+    const publicDraftRes = validatePlaybookContent(publicDraft, { title: "Public Draft", scope: "public" });
+    assert.equal(publicDraftRes.ok, true, JSON.stringify(publicDraftRes.issues));
+    assert.deepEqual(publicDraftRes.quality_report.warnings, []);
   });
 
   test("rejects dangling [R#] refs, orphan sources, missing date_note/locator, and secrets", () => {
@@ -505,7 +528,12 @@ describe("@quietwinners/core/playbook engine", () => {
           verified_at: "2025-01-01",
         },
       ],
-      proof: [],
+      proof: [
+        {
+          ...active.proof[0],
+          verified_at: "2025-01-01",
+        },
+      ],
     });
     const report = auditPlaybooks(
       [
@@ -755,9 +783,9 @@ describe("@quietwinners/core/playbook engine", () => {
     );
   });
 
-  test("allows legacy grouped [R1, R2] on read, rejects inline [R#]/[Inference]/[Unverified] on new writes, and validates quote length limits", () => {
+  test("rejects inline [R#]/[Inference]/[Unverified] on new writes, keeps [label](R#), and validates quote length limits", () => {
     const base = validActiveContent();
-    const twoSourcesLegacy = validActiveContent({
+    const withBracketRefs = validActiveContent({
       why_it_works: ["Combined insight from both sources [R1, R2]."],
       why_it_works_quotes: [
         { ref: "R1", text: "First corroborating quote." },
@@ -777,11 +805,9 @@ describe("@quietwinners/core/playbook engine", () => {
         },
       ],
     });
-    const legacyOkRes = validatePlaybookContent(twoSourcesLegacy, { title: "Grouped Ref Legacy", allowLegacy: true });
-    assert.equal(legacyOkRes.ok, true, `Expected legacy grouped refs to pass, got: ${JSON.stringify(legacyOkRes.issues)}`);
 
     // New writes reject [R1], [R1, R2], [Inference], and [Unverified] while keeping [linked text](R1).
-    const rejectedNew = validatePlaybookContent(twoSourcesLegacy, { title: "Grouped Ref New" });
+    const rejectedNew = validatePlaybookContent(withBracketRefs, { title: "Grouped Ref New" });
     assert.equal(rejectedNew.ok, false);
     assert.ok(rejectedNew.issues.some((i) => i.code === "DEPRECATED_INLINE_TAG" && i.path === "content.why_it_works[0]"));
 
@@ -1552,14 +1578,14 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(cleared.content.comparison_table, undefined);
     assert.equal(cleared.content.why_it_works_quotes, undefined);
 
-    // Deprecated patch keys fail with explicit DEPRECATED_FIELD guidance.
-    const depPatch = applyPlaybookEvolutionPatch(
+    // Unknown patch keys fail with standard UNKNOWN_FIELD errors.
+    const unknownPatch = applyPlaybookEvolutionPatch(
       base,
-      { set_checks: [], set_first_test: null, append_my_runs: [] },
-      { action: "REFINE", changeReason: "Deprecated patch keys", todayIso: "2026-12-14T00:00:00Z" },
+      { set_checks: [], set_first_test: null, append_unknown_block: [] },
+      { action: "REFINE", changeReason: "Unknown patch keys", todayIso: "2026-12-14T00:00:00Z" },
     );
-    assert.equal(depPatch.ok, false);
-    assert.equal(depPatch.issues.filter((i) => i.code === "DEPRECATED_FIELD").length, 3);
+    assert.equal(unknownPatch.ok, false);
+    assert.equal(unknownPatch.issues.filter((i) => i.code === "UNKNOWN_FIELD").length, 3);
     // Sources and prior history entries are strictly preserved and the new REFINE entry is appended.
     assert.equal(replaced.content.sources.length, base.sources.length);
     assert.equal(replaced.content.history.length, base.history.length + 1);
@@ -1946,7 +1972,7 @@ describe("@quietwinners/core/playbook engine", () => {
       claim_verdict: { statement: "Views are growth", verdict: "contradicted", reasoning: "Views count [loads](R1), not people [R1, R2] [Inference]." },
     };
     assert.equal(derivePrivatePlaybookSummary("T", playbookLeadText(claim)), "Views count loads, not people.");
-    assert.equal(derivePrivatePlaybookSummary("T", playbookLeadText({ ...claim, claim_verdict: undefined, first_test: undefined })), "T");
+    assert.equal(derivePrivatePlaybookSummary("T", playbookLeadText({ ...claim, claim_verdict: undefined })), "T");
   });
 
   test("allows thorough complex playbooks without imposing per-field word or list length warnings", () => {
@@ -2278,37 +2304,7 @@ describe("@quietwinners/core/playbook engine", () => {
     );
     assert.equal(claimTwoSourcesOk.ok, true, JSON.stringify(claimTwoSourcesOk.issues));
 
-    // 2. All 5 removed fields fail on new writes (even drafts), while allowLegacy: true passes cleanly.
-    const withAllLegacy = {
-      ...base,
-      at_a_glance: { ...base.at_a_glance, cost_note: "Half day" },
-      first_test: { experiment: "Old", kill_criteria: "Stop" },
-      how_to: {
-        ...base.how_to,
-        checks: [{ what: "Old check", verify: "Run curl" }],
-      },
-      sources: [{ ...base.sources[0], excerpt: "Old excerpt" }],
-      my_runs: [{ date: "2026-12-01", outcome: "positive", summary: "Worked" }],
-    };
-    const rejectedNew = validatePlaybookContent(withAllLegacy, { title: "New With Deprecated", scope: "private" });
-    assert.equal(rejectedNew.ok, false);
-    assert.equal(rejectedNew.issues.filter((i) => i.code === "DEPRECATED_FIELD").length, 5);
-
-    const rejectedDraft = validatePlaybookContent(
-      { ...withAllLegacy, knowledge_status: "draft" },
-      { title: "Draft With Deprecated", scope: "private" },
-    );
-    assert.equal(rejectedDraft.ok, false);
-    assert.equal(rejectedDraft.issues.filter((i) => i.code === "DEPRECATED_FIELD").length, 5);
-
-    const legacyRead = validatePlaybookContent(withAllLegacy, {
-      title: "Legacy Read",
-      scope: "private",
-      allowLegacy: true,
-    });
-    assert.equal(legacyRead.ok, true, JSON.stringify(legacyRead.issues));
-
-    // 3. Literal \n unescaping in examples (non-code converts; code preserves literal \n).
+    // 2. Literal \n unescaping in examples (non-code converts; code preserves literal \n).
     const withEscapedNewlines = validActiveContent({
       how_to: {
         steps: [
@@ -2501,15 +2497,6 @@ describe("@quietwinners/core/playbook version labels", () => {
     assert.equal(rollbackChangeType("02.1", "2.4"), "addition", "labels compare by number");
     assert.throws(() => rollbackChangeType("x", "2.1"), RangeError);
     assert.throws(() => rollbackChangeType("2.1", ""), RangeError);
-  });
-
-  test("works out the labels of versions written before labels were stored", () => {
-    assert.equal(legacyPlaybookVersionLabel(1), "1.0");
-    assert.equal(legacyPlaybookVersionLabel(2), "1.1");
-    assert.equal(legacyPlaybookVersionLabel(7), "1.6");
-    for (const odd of [0, -3, 1.5, Number.NaN, Number.POSITIVE_INFINITY, "4"]) {
-      assert.equal(legacyPlaybookVersionLabel(odd), "1.0", String(odd));
-    }
   });
 
   test("names the four change types", () => {
@@ -2891,24 +2878,6 @@ describe("@quietwinners/core/playbook review regression coverage", () => {
       new Set(["s1"]),
     );
     assert.deepEqual(sameCallDeleteClear, [{ step_id: null, note: "General tip" }]);
-
-    // stripLegacyPlaybookFields extracts user-owned first_test and my_runs and drops retired fields.
-    const stripped = stripLegacyPlaybookFields({
-      ...base,
-      at_a_glance: { ...base.at_a_glance, cost_note: "Half day" },
-      first_test: { experiment: "Ship 1", kill_criteria: "Stop after 14d" },
-      my_runs: [{ date: "2026-12-01", project: "Acme App", outcome: "positive", summary: "Worked well" }],
-      how_to: { ...base.how_to, checks: [{ what: "Fast", verify: "Load" }] },
-      sources: [{ ...base.sources[0], excerpt: "Old excerpt" }],
-    });
-    assert.equal(stripped.cleaned.first_test, undefined);
-    assert.equal(stripped.cleaned.my_runs, undefined);
-    assert.equal(stripped.cleaned.at_a_glance?.cost_note, undefined);
-    assert.equal(stripped.cleaned.how_to.checks, undefined);
-    assert.equal(stripped.cleaned.sources[0].excerpt, undefined);
-    assert.equal(stripped.migratedFirstTest?.experiment, "Ship 1");
-    assert.equal(stripped.migratedRuns.length, 1);
-    assert.equal(stripped.migratedRuns[0].source_note, "Project: Acme App");
 
     // validateToolArguments guides callers who pass edit fields or actions to save_my_playbook toward update_my_playbook.
     const movedProblems = validateToolArguments("save_my_playbook", {
