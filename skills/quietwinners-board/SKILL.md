@@ -53,7 +53,7 @@ Use `get_teardown_report` (read-only, no credits):
 Notes:
 
 - Reports already bought on the web or via MCP return `already_owned` `true` at zero cost.
-- On `REPORT_NOT_FOUND`, no official report exists; offer `quietwinners-teardown` or a hosted teardown (`request_hosted_teardown`).
+- On `REPORT_NOT_FOUND`, no official report exists; offer a self-run teardown with `quietwinners-teardown`.
 
 ## Playbooks and project context
 
@@ -78,7 +78,8 @@ Coming soon. Until they open, every tool below replies that the feature is not o
 ## Other options
 
 - Tear down a site with the user's own AI: switch to `quietwinners-teardown` (`plan_teardown`).
-- Hosted teardown run by Quiet Winners: call `request_hosted_teardown` directly without asking first (`site`, `mode` defaults to `full`, the only supported hosted mode), and only when the user asks, since each call creates a new 30-minute draft. It spends no credits; relay `price_range` (private order), `public_allowed`, `public_price_range` (when `public_allowed` is `true`), `confirm_url`, `expires_at`, and `queue` verbatim so the user can choose visibility where offered, set a cap, and confirm on the web page. Never confirm for them.
+- Hosted teardown run by Quiet Winners: coming soon. Until it opens, `request_hosted_teardown` replies that the feature is not open yet and spends no credits. Do not suggest it unprompted; if the user asks for one, say it is not open yet and offer a teardown with their own AI instead, without retrying.
+  - Once it opens, call it directly without asking first (`site`, `mode` defaults to `full`, the only supported hosted mode), and only when the user asks, since each call creates a new 30-minute draft. It spends no credits; relay `price_range` (private order), `public_allowed`, `public_price_range` (when `public_allowed` is `true`), `confirm_url`, `expires_at`, and `queue` verbatim so the user can choose visibility where offered, set a cap, and confirm on the web page. Never confirm for them.
 
 ## Rules
 

@@ -8,7 +8,7 @@ Read an official teardown report
 
 Read an official Quiet Winners teardown report for a website, returning `one_pager` and the `chapters` list by default (`chapters[].available` shows whether each chapter is readable) or one `chapter` with cited evidence. Read-only and spends no credits.
 
-Use when an official report exists (`rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Read one `chapter` at a time; full reports are too large for one call. Use `get_site_research` for private research or in-progress findings; on `REPORT_NOT_FOUND`, offer `plan_teardown` or `request_hosted_teardown`.
+Use when an official report exists (`rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Read one `chapter` at a time; full reports are too large for one call. Use `get_site_research` for private research or in-progress findings; on `REPORT_NOT_FOUND`, offer a self-run teardown with `plan_teardown`.
 
 Long chapters split into whole-section parts under ~20,000 tokens: `chapter.part` gives index and total, and when `chapter.next_cursor` is not null, pass it as `cursor` for the next part. Each part includes only evidence cited by its sections (overflowing evidence continues in the next part with empty `markdown`). For `observation` items, `evidence[].quote` is a reader-facing summary rather than verbatim page text. Quotes over ~800 chars trim cleanly and set `quote_truncated` (true) and `quote_length` (full length in Unicode code points); open `url` for the full text.
 

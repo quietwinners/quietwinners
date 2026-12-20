@@ -8,7 +8,7 @@ Plan and quote a site teardown
 
 For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners website teardown, returning a signed `plan_token`. Read-only: creates no plan and spends or reserves nothing.
 
-Use this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar. Use `lookup_site_traffic` for a traffic/age check, `get_teardown_report` for an existing official report, or `request_hosted_teardown` for a Quiet Winners hosted run.
+Use this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar. Use `lookup_site_traffic` for a traffic/age check or `get_teardown_report` for an existing official report.
 
 Returns `scope` (questions vs. reused findings and `hands_on` status), `assignments_preview` (provisional; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots` are quoted on `find-a-direction` and `full` and skipped on `quick` and `focus`-only; `evidence_screenshots` and `quote_check_fetches` bill as used), `judgments`, `quote`, `host_effort` (`questions` and rough `tokens_low`-`tokens_high`, mostly cached reads), `official_report`, and a short-lived `plan_token` (`plan_token_expires_at`).
 

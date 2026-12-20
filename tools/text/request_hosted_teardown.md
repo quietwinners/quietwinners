@@ -6,7 +6,7 @@ Request a hosted teardown
 
 ## Description
 
-Create a hosted teardown draft on Quiet Winners so our servers run a full teardown when the user would rather not run it with their own AI. Writes a draft only and spends no credits. Each call creates a new draft that expires after 30 minutes (`expires_at`), so call it only when asked.
+Coming soon: until hosted teardowns open on Quiet Winners, this tool replies that the feature is not open yet and spends no credits. Create a hosted teardown draft on Quiet Winners so our servers run a full teardown when the user would rather not run it with their own AI. Writes a draft only and spends no credits. Each call creates a new draft that expires after 30 minutes (`expires_at`), so call it only when asked.
 
 Share `confirm_url` with the user so they can review the credit range, pick public or private visibility where offered, set a cap, and confirm on the web page; never confirm for them. Use `plan_teardown` for a self-run teardown or `get_teardown_report` for an existing official report.
 

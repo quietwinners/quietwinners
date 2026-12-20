@@ -50,7 +50,7 @@ The site did not pass admission checks after confirmation, so the plan closed an
 
 ## REPORT_NOT_FOUND
 
-No official Quiet Winners teardown report exists for this site; run your own with `plan_teardown` or request one via `request_hosted_teardown`.
+No official Quiet Winners teardown report exists for this site; run your own with `plan_teardown`.
 
 ## CONFIRM_CODE_INVALID
 

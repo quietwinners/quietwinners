@@ -18,7 +18,9 @@ Tool descriptions, `next` hints, and error messages explain how each call works 
 
 Combine `focus` with `find-a-direction` or `full`, never `quick`. Read question counts and credit costs from `plan_teardown`, never from memory.
 
-Use a lighter tool when it is enough. On the cloud version: `lookup_site_traffic` for traffic or registration date, `get_teardown_report` for an official report, `request_hosted_teardown` for a Quiet Winners hosted run. On either: `query_site_data` for a few data questions about one site.
+Use a lighter tool when it is enough. On the cloud version: `lookup_site_traffic` for traffic or registration date, `get_teardown_report` for an official report. On either: `query_site_data` for a few data questions about one site.
+
+Hosted teardowns run by Quiet Winners (`request_hosted_teardown`, cloud version) are coming soon: do not suggest them unprompted. If the user asks for one, say it is not open yet and offer to run the teardown here with their own AI instead, without retrying.
 
 ## Flow
 
