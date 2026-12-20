@@ -235,7 +235,7 @@ Quiet Winners follows an open-core model:
 Roadmap:
 
 - Current (`v0.1`): open-source client skills, the self-hosted MCP server and viewer, plus the hosted Quiet Winners MCP service; private site research updates on demand across initial and follow-up teardowns.
-- Site monitoring and change alerts are currently only in the cloud version.
+- Site monitoring and change alerts are coming soon to the cloud version.
 
 ## Packages on npm
 
