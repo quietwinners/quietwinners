@@ -43,10 +43,6 @@ Turn external growth articles, social threads, completed teardowns, official Qui
 - **Distill articles, teardowns, and first-party notes** (`get_my_playbooks`, `save_my_playbook`): run zero-friction Quick Capture (`draft` inbox) or Deep Distill (`active`) with quote-grounded evidence, multi-tactic splitting, site cross-checking, separate personal `my_notes` (step notes, user-product examples, `first_test`, and own `runs`), and optional project fit checks.
 - **Evolve with first-party evidence and audit library health** (`update_my_playbook`, `get_my_playbooks`): record post-test outcomes (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`), roll back up to five revisions, or run `get_my_playbooks` (`mode: "audit"`) to catch stale, contested, or outdated entries. Save private playbooks to your hosted account (Pro or Max) or keep them locally in `QUIETWINNERS_PLAYBOOKS_DIR` at zero credit cost.
 
-### Request a hosted teardown
-
-If you prefer not to run research with your own AI, ask your agent to create a hosted teardown draft (`request_hosted_teardown`). It returns a web link where you review the credit range, choose public or private visibility where offered, set a cap, and confirm. Hosted teardowns spend credits and support `full` mode at launch.
-
 ## Quick start
 
 Hosted MCP endpoint: `https://mcp.quietwinners.com/mcp`
@@ -205,10 +201,6 @@ Distill and manage growth playbooks (Claude Code, Claude on the web and desktop,
 - "Fork the official programmatic SEO playbook into my private playbooks and adapt its steps for a B2B workflow."
 - "Audit my private playbooks for stale, contested, or outdated entries."
 
-Request a hosted teardown:
-
-- "Request a hosted full teardown of `example.com` from Quiet Winners and give me the confirmation link."
-
 ## Where it works
 
 | Client | Query tools (leaderboard, reports, traffic) | Agent-driven teardowns |
@@ -224,7 +216,7 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 ## Credits
 
 - Reading open leaderboard rows, checking balances, recording findings, inspecting site research, and saving to **My reports** spend no credits. Looking up site traffic draws from a daily free allowance.
-- Paid data queries, server-side judgments (`revenue` and `engine`), official teardown reports, and hosted teardowns spend credits.
+- Paid data queries, server-side judgments (`revenue` and `engine`), and official teardown reports spend credits.
 - New accounts include signup credits to get started.
 
 ## Privacy
@@ -238,12 +230,12 @@ Running teardowns with your own AI requires a client that can install the Quiet 
 Quiet Winners follows an open-core model:
 
 - Open source (this repository): the research question registry (`registry/registry.json`), MCP tool definitions and generated contract (`tools/`, `contract/`, `docs/tools.md`), skills, research methods, the core teardown engine (`@quietwinners/core`), the React report renderer (`@quietwinners/renderer`), and the local self-hosted MCP server, SQLite site research store, free public collectors, web viewer, and HTML exporter (`quietwinners`).
-- Hosted service (closed source): hosted growth data, monthly leaderboard, official teardown reports, server-side revenue and growth-engine judgments, site monitoring and change alerts (coming soon), operator lookups (coming soon), hosted teardowns, and the [quietwinners.com](https://quietwinners.com) web app.
+- Hosted service (closed source): hosted growth data, monthly leaderboard, official teardown reports, server-side revenue and growth-engine judgments, site monitoring and change alerts (coming soon), operator lookups (coming soon), hosted teardowns (coming soon), and the [quietwinners.com](https://quietwinners.com) web app.
 
 Roadmap:
 
 - Current (`v0.1`): open-source client skills, the self-hosted MCP server and viewer, plus the hosted Quiet Winners MCP service; private site research updates on demand across initial and follow-up teardowns.
-- Site monitoring and change alerts are currently only in the cloud version.
+- Site monitoring and change alerts are coming soon to the cloud version.
 
 ## Packages on npm
 
