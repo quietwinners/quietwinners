@@ -2194,25 +2194,34 @@ async function resolveMyNotesForRead(
   );
   if (rawNotes.length === 0) return [];
   const reconciled = stepsKnown ? reconcileMyNotesStepIds(rawNotes, steps) : rawNotes;
-  const projectLookup = new Map<string, { name: string | null; deleted: boolean }>();
+  const projectLookup = new Map<
+    string,
+    { name: string | null; domain: string | null; deleted: boolean }
+  >();
   for (const entry of reconciled) {
     if (entry.project_id && !projectLookup.has(entry.project_id)) {
       if (ports.projects) {
         const proj = await ports.projects.getProjectById(entry.project_id);
-        projectLookup.set(entry.project_id, proj ? { name: proj.name, deleted: false } : { name: null, deleted: true });
+        projectLookup.set(
+          entry.project_id,
+          proj
+            ? { name: proj.name, domain: proj.myDomain ?? null, deleted: false }
+            : { name: null, domain: null, deleted: true },
+        );
       } else {
-        projectLookup.set(entry.project_id, { name: null, deleted: false });
+        projectLookup.set(entry.project_id, { name: null, domain: null, deleted: false });
       }
     }
   }
   return reconciled.map((entry) => {
     if (!entry.project_id) {
-      return { ...entry, project_name: null };
+      return { ...entry, project_name: null, project_domain: null };
     }
     const info = projectLookup.get(entry.project_id);
     return {
       ...entry,
       project_name: info ? info.name : null,
+      project_domain: info ? info.domain : null,
       ...(info?.deleted ? { project_deleted: true } : {}),
     };
   });
@@ -3384,18 +3393,21 @@ async function enrichSavedMyNote(
     return {
       ...reconciled,
       project_name: null,
+      project_domain: null,
     };
   }
   if (!ports.projects) {
     return {
       ...reconciled,
       project_name: null,
+      project_domain: null,
     };
   }
   const proj = await ports.projects.getProjectById(reconciled.project_id);
   return {
     ...reconciled,
     project_name: proj ? proj.name : null,
+    project_domain: proj ? (proj.myDomain ?? null) : null,
     ...(proj ? {} : { project_deleted: true }),
   };
 }

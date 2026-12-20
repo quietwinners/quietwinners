@@ -16,6 +16,7 @@ import { ArrowRight, Check, Copy } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
+import { iconHost } from "../../model.js";
 import type {
   PlaybookCardViewProps,
   PlaybookExampleData,
@@ -40,6 +41,7 @@ import {
 import {
   EvidenceChipList,
   joinClasses,
+  safeFaviconSrc,
   shouldTriggerInspectClick,
   type useMergedWorkspaceFormatters,
 } from "./WorkspacePrimitives.js";
@@ -534,10 +536,56 @@ function StepMaterial({ example }: { example: PlaybookExampleArtifact }) {
 
 export interface StepNoteAttachment {
   projectId: string | null;
+  projectName?: string | null;
+  projectDomain?: string | null;
   projectDeleted: boolean;
   label: string;
   note: string;
   examples: PlaybookExampleArtifact[];
+}
+
+/** Project logo for playbook personal notes: website favicon when domain is set, else uppercase initial letter. */
+export function ProjectMark({
+  name,
+  domain,
+}: {
+  name: string;
+  domain?: string | null;
+}) {
+  const { faviconUrl } = useRendererContext();
+  const cleanHost = domain ? (iconHost(domain) ?? null) : null;
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [cleanHost]);
+  const src = !failed && cleanHost ? safeFaviconSrc(faviconUrl(cleanHost)) : null;
+  const letter = (Array.from(name.trim())[0] ?? "").toUpperCase();
+  if (src) {
+    return (
+      <span className="qw-pb-project-mark" data-project-logo="favicon" aria-hidden="true">
+        <img
+          src={src}
+          alt=""
+          width={14}
+          height={14}
+          loading="lazy"
+          decoding="async"
+          className="qw-pb-project-mark-img"
+          onError={() => setFailed(true)}
+        />
+      </span>
+    );
+  }
+  if (!letter) return null;
+  return (
+    <span
+      className="qw-pb-project-mark qw-pb-project-mark--letter"
+      data-project-logo="letter"
+      aria-hidden="true"
+    >
+      {letter}
+    </span>
+  );
 }
 
 export function MyNoteCard({
@@ -551,6 +599,7 @@ export function MyNoteCard({
   cite: PlaybookCiteContextValue;
   placement: "step" | "playbook";
 }) {
+  const showLogo = Boolean(item.projectId && !item.projectDeleted);
   return (
     <div
       className="qw-pb-my-note"
@@ -558,7 +607,12 @@ export function MyNoteCard({
       data-project-id={item.projectId ?? undefined}
       data-project-deleted={item.projectDeleted ? "true" : undefined}
     >
-      <p className="qw-pb-my-note-label">{item.label}</p>
+      <p className="qw-pb-my-note-label">
+        {showLogo ? (
+          <ProjectMark name={item.projectName || item.label} domain={item.projectDomain} />
+        ) : null}
+        <span>{item.label}</span>
+      </p>
       {item.note ? (
         <p className="qw-pb-text">
           <PlaybookCitedText text={item.note} cite={cite} scopeKey={scopeKey} />
@@ -641,6 +695,8 @@ export function StepList({
 export interface PlaybookDisplayRun {
   date: string;
   project?: string;
+  projectDomain?: string | null;
+  projectDeleted?: boolean;
   outcome: PlaybookRunOutcome;
   summary: string;
   sourceNote?: string;
@@ -664,6 +720,7 @@ export function RunLog({
         <ul className="qw-pb-runs">
           {runs.map((run, idx) => {
             const date = asTrimmedText(run.date);
+            const project = asTrimmedText(run.project);
             const outcome = asTrimmedText(run.outcome) || "mixed";
             const sourceNote = asTrimmedText(run.sourceNote);
             return (
@@ -671,10 +728,16 @@ export function RunLog({
                 <strong>
                   {resolveEnumLabel(messages, t, "workspace.playbooks.myRuns.outcome", outcome)}
                 </strong>
-                <span>
-                  {[date ? formatters.formatDate(date) : "", asTrimmedText(run.project)]
-                    .filter(Boolean)
-                    .join(" ")}
+                <span className="qw-pb-run-meta">
+                  {date ? <span>{formatters.formatDate(date)}</span> : null}
+                  {project ? (
+                    <span className="qw-pb-run-project">
+                      {!run.projectDeleted ? (
+                        <ProjectMark name={project} domain={run.projectDomain} />
+                      ) : null}
+                      <span>{project}</span>
+                    </span>
+                  ) : null}
                 </span>
                 <p className="qw-pb-text">
                   <PlaybookCitedText

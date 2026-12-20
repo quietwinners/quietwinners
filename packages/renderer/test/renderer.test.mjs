@@ -2013,6 +2013,7 @@ test("PlaybookCardView renders proof year and origin, caveats, text-fragment quo
       playbook_scope: "private",
       project_id: "proj_acme",
       project_name: "Acme App",
+      project_domain: "acme.example",
       step_notes: [
         {
           step_id: "s1",
@@ -2065,12 +2066,31 @@ test("PlaybookCardView renders proof year and origin, caveats, text-fragment quo
       runs: [],
       updated_at: "2026-12-19T00:00:00Z",
     },
+    {
+      playbook_id: "local_pb_pricing-grid",
+      playbook_scope: "private",
+      project_id: "proj_beta",
+      project_name: "Beta Studio",
+      project_domain: null,
+      step_notes: [
+        {
+          step_id: null,
+          note: "Project without domain falls back to uppercase letter mark.",
+        },
+      ],
+      runs: [],
+      updated_at: "2026-12-18T00:00:00Z",
+    },
   ];
 
   const htmlEn = renderToString(
     createElement(
       RendererProvider,
-      { locale: "en", messages: DEFAULT_MESSAGES },
+      {
+        locale: "en",
+        messages: DEFAULT_MESSAGES,
+        faviconUrl: (host) => `https://icons.example/${host}.png`,
+      },
       createElement(PlaybookCardView, {
         mode: "detail",
         playbook: {
@@ -2108,23 +2128,70 @@ test("PlaybookCardView renders proof year and origin, caveats, text-fragment quo
   // 6. Quote disclosure toggles are intentionally hidden on the rendered page while proof title #:~:text= links remain active
   assert.equal(htmlEn.includes("data-quotes-toggle"), false);
   assert.equal(htmlEn.includes("qw-pb-quotes"), false);
-  // 7. Conflicts section shows both sides and open question
-  assert.match(htmlEn, /data-section-kind="conflicts"[\s\S]*Conflicting results[\s\S]*data-conflict-side="a"[\s\S]*Showing prices directly on cards[\s\S]*data-conflict-side="b"[\s\S]*Hiding card prices until click[\s\S]*data-conflict-question="true"[\s\S]*Open question/);
-  // 8. my_notes renders step notes inside matching step with a compact project badge, deleted project cleanly labeled, and playbook/orphaned notes in My notes section
+  // 7. Contested tactic rewrites page headings, hides Time to results, and moves conflicts ahead of why/examples/steps
+  assert.match(htmlEn, /data-fact="best-for"><dt>Context<\/dt>/);
+  assert.equal(htmlEn.includes('data-fact="time"'), false, "contested tactic must hide Time to results");
+  assert.match(htmlEn, /data-section-kind="conflicts"[\s\S]*Contested tactic: conflicting results[\s\S]*data-conflict-side="a"[\s\S]*Showing prices directly on cards[\s\S]*data-conflict-side="b"[\s\S]*Hiding card prices until click[\s\S]*data-conflict-question="true"[\s\S]*Open question/);
+  assert.ok(
+    htmlEn.indexOf('data-section-kind="conflicts"') < htmlEn.indexOf('data-section-kind="why"'),
+    "contested tactic places conflicts section before why section",
+  );
+  assert.match(htmlEn, /data-section-kind="why"><h2[^>]*>Why proponents use it<\/h2>/);
+  assert.match(htmlEn, /data-section-kind="examples"><h2[^>]*>Reported cases<\/h2>/);
+  assert.match(htmlEn, /data-section-kind="how-to"><h2[^>]*>Steps used by proponents \(unverified\)<\/h2>/);
+  assert.equal(htmlEn.includes(">Why it works<"), false);
+  assert.equal(htmlEn.includes(">Best for<"), false);
+  assert.equal(htmlEn.includes("\u2014"), false, "rendered contested EN must not contain em-dash");
+  // 8. my_notes renders step notes inside matching step with project favicon mark, letter fallback, and no logo for deleted project
   const stepOneSlice = htmlEn.slice(htmlEn.indexOf('data-step-id="s1"'), htmlEn.indexOf('data-step-id="s2"'));
   assert.match(stepOneSlice, /data-my-note="step"[^>]*data-project-id="proj_acme"/);
-  assert.match(stepOneSlice, /<p class="qw-pb-my-note-label">Acme App<\/p>/);
+  assert.match(stepOneSlice, /class="qw-pb-my-note-label"[\s\S]*data-project-logo="favicon"[\s\S]*acme\.example[\s\S]*<span>Acme App<\/span>/);
   assert.equal(stepOneSlice.includes("For Acme App"), false);
   assert.match(stepOneSlice, /Compare Starter, Pro, and Team/);
   assert.match(stepOneSlice, /Acme tier headings/);
   const stepTwoSlice = htmlEn.slice(htmlEn.indexOf('data-step-id="s2"'), htmlEn.indexOf('data-section-kind="my-notes"'));
   assert.match(stepTwoSlice, /data-project-deleted="true"[\s\S]*Deleted project[\s\S]*Archived experiment note/);
-  const myNotesSection = htmlEn.slice(htmlEn.indexOf('data-section-kind="my-notes"'));
+  assert.equal(stepTwoSlice.includes("data-project-logo"), false, "deleted project note must not show project logo");
+  const myNotesSection = htmlEn.slice(htmlEn.indexOf('data-section-kind="my-notes"'), htmlEn.indexOf('data-section-kind="first-test"'));
   assert.match(myNotesSection, /Keep the annual toggle checked by default/);
   assert.match(myNotesSection, /Orphaned step note falls back cleanly/);
-  // 9. my_notes first_test and runs (with labeled source_note) render cleanly
-  assert.match(htmlEn, /data-section-kind="first-test"[\s\S]*<p class="qw-pb-my-note-label qw-pb-first-test-project">Acme App<\/p>[\s\S]*Test 3 rows on Acme App/);
-  assert.match(htmlEn, /data-section-kind="my-runs"[\s\S]*Acme App[\s\S]*Checkout clicks rose 19%[\s\S]*Source: Measured on Acme App Stripe checkout funnel\./);
+  assert.match(myNotesSection, /data-project-logo="letter"[^>]*>B<\/span><span>Beta Studio<\/span>/);
+  // 9. my_notes first_test and runs (with project logo and labeled source_note) render cleanly
+  assert.match(htmlEn, /data-section-kind="first-test"[\s\S]*data-project-logo="favicon"[\s\S]*<span>Acme App<\/span>[\s\S]*Test 3 rows on Acme App/);
+  assert.match(htmlEn, /data-section-kind="my-runs"[\s\S]*data-project-logo="favicon"[\s\S]*<span>Acme App<\/span>[\s\S]*Checkout clicks rose 19%[\s\S]*Source: Measured on Acme App Stripe checkout funnel\./);
+  // 9b. Active (non-contested) tactic keeps standard Best for / Time to results / Why it works / Steps and places conflicts after examples
+  const htmlActiveEn = renderToString(
+    createElement(
+      RendererProvider,
+      { locale: "en", messages: DEFAULT_MESSAGES },
+      createElement(PlaybookCardView, {
+        mode: "detail",
+        playbook: {
+          ...PLAYBOOK_SUMMARY,
+          id: "local_pb_pricing-grid",
+          slug: "pricing-grid",
+          title: "Compare 3 plans in one table",
+          summary: "Use a 3-plan grid to lift guide conversions.",
+          knowledgeStatus: "active",
+        },
+        detail: {
+          content: { ...v3Content, knowledge_status: "active" },
+          myNotes,
+          examples: [],
+        },
+      }),
+    ),
+  );
+  assert.match(htmlActiveEn, /data-fact="best-for"><dt>Best for<\/dt>/);
+  assert.match(htmlActiveEn, /data-fact="time"><dt>Time to results<\/dt>/);
+  assert.match(htmlActiveEn, /data-section-kind="why"><h2[^>]*>Why it works<\/h2>/);
+  assert.match(htmlActiveEn, /data-section-kind="examples"><h2[^>]*>Real examples<\/h2>/);
+  assert.match(htmlActiveEn, /data-section-kind="conflicts"><h2[^>]*>Conflicting results<\/h2>/);
+  assert.match(htmlActiveEn, /data-section-kind="how-to"><h2[^>]*>Steps<\/h2>/);
+  assert.ok(
+    htmlActiveEn.indexOf('data-section-kind="examples"') < htmlActiveEn.indexOf('data-section-kind="conflicts"'),
+    "active tactic keeps conflicts after examples",
+  );
   // 10. Never shows skip_if or dismissive boilerplate
   const plainEn = visibleText(htmlEn);
   assert.equal(plainEn.includes("Single flat-price products"), false);
@@ -2154,24 +2221,32 @@ test("PlaybookCardView renders proof year and origin, caveats, text-fragment quo
     assert.equal(htmlLoc.includes("{project}"), false, `${locale} leaked {project}`);
     assert.equal(htmlLoc.includes("{year}"), false, `${locale} leaked {year}`);
     assert.equal(htmlLoc.includes("{source}"), false, `${locale} leaked {source}`);
+    assert.equal(htmlLoc.includes("\u2014"), false, `${locale} leaked em-dash`);
     assert.equal(htmlLoc.includes("data-quotes-toggle"), false, `${locale} must not render quote disclosure toggle`);
     assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.proof.origin.controlled_test"]), `${locale} missing controlled_test label`);
     assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.proof.origin.observed_external"]), `${locale} missing observed_external label`);
-    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.secConflicts"]), `${locale} missing conflicts heading`);
+    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.context"]), `${locale} missing contested context label`);
+    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.secConflictsTactic"]), `${locale} missing contested conflicts heading`);
+    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.secWhy"]), `${locale} missing contested why heading`);
+    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.secExamples"]), `${locale} missing contested examples heading`);
+    assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.contested.secHowTo"]), `${locale} missing contested steps heading`);
     assert.ok(htmlLoc.includes(locMessages["workspace.playbooks.myNotes.deletedProject"]), `${locale} missing deleted project label`);
     if (locale === "zh-Hans") {
       assert.match(htmlLoc, /2018 \u5e74/);
       assert.match(htmlLoc, /2023 \u5e74/);
       assert.match(htmlLoc, /2024 Q3/);
       assert.match(htmlLoc, /\u7b2c\u4e09\u65b9\u89c2\u5bdf/);
-      assert.match(htmlLoc, /\u6709\u4e89\u8bae/);
+      assert.match(htmlLoc, /\u8be5\u6253\u6cd5\u5f53\u524d\u6709\u4e89\u8bae\uff0c\u5f85\u9a8c\u8bc1/);
+      assert.match(htmlLoc, /\u6d89\u53ca\u573a\u666f/);
+      assert.match(htmlLoc, /\u652f\u6301\u65b9\u7684\u903b\u8f91/);
+      assert.match(htmlLoc, /\u539f\u505a\u6cd5\u6b65\u9aa4\uff08\u4f9b\u6d4b\u8bd5\u53c2\u8003\uff09/);
       assert.match(htmlLoc, /\u6765\u6e90\uff1aMeasured on Acme App Stripe checkout funnel\./);
       assert.equal(htmlLoc.includes("2018-01"), false);
       assert.equal(htmlLoc.includes("2023-07-19"), false);
     }
     if (locale === "zh-Hant") {
       assert.match(htmlLoc, /\u7b2c\u4e09\u65b9\u89c0\u5bdf/);
-      assert.match(htmlLoc, /\u6709\u722d\u8b70/);
+      assert.match(htmlLoc, /\u9019\u9805\u6253\u6cd5\u76ee\u524d\u6709\u722d\u8b70\uff0c\u5f85\u9a57\u8b49/);
       assert.match(htmlLoc, /\u4f86\u6e90\uff1aMeasured on Acme App Stripe checkout funnel\./);
     }
   }

@@ -2052,6 +2052,7 @@
 .qw-ui .qw-pb-my-note-label {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   margin: 0 0 6px;
   padding: 2px 8px;
   border-radius: 999px;
@@ -2060,6 +2061,46 @@
   font-weight: 600;
   line-height: 1.4;
   color: var(--qw-link, #4b379b);
+}
+
+.qw-ui .qw-pb-project-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--qw-surface, #ffffff);
+}
+
+.qw-ui .qw-pb-project-mark-img {
+  display: block;
+  width: 14px;
+  height: 14px;
+  object-fit: cover;
+}
+
+.qw-ui .qw-pb-project-mark--letter {
+  background: var(--qw-cta, #783afb);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.qw-ui .qw-pb-run-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.qw-ui .qw-pb-run-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .qw-ui .qw-pb-my-note .qw-pb-text {

@@ -265,6 +265,8 @@ export interface StoredPlaybookMyNotes {
   playbook_scope: "private" | "official";
   project_id: string | null;
   project_name?: string | null;
+  /** Optional project website domain (used to render the project's logo on playbook pages). */
+  project_domain?: string | null;
   /** True when `project_id` refers to a project that has since been deleted. */
   project_deleted?: boolean;
   step_notes: Array<{

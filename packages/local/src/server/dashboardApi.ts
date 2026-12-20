@@ -498,28 +498,34 @@ async function loadLocalPlaybookMyNotes(
   const raw = await runtime.ports.playbookNotes.getPlaybookNotes(playbookId);
   if (raw.length === 0) return [];
   const reconciled = reconcileMyNotesStepIds(raw, steps);
-  const projectLookup = new Map<string, { name: string | null; deleted: boolean }>();
+  const projectLookup = new Map<
+    string,
+    { name: string | null; domain: string | null; deleted: boolean }
+  >();
   for (const entry of reconciled) {
     if (entry.project_id && !projectLookup.has(entry.project_id)) {
       if (runtime.ports.projects) {
         const proj = await runtime.ports.projects.getProjectById(entry.project_id);
         projectLookup.set(
           entry.project_id,
-          proj ? { name: proj.name, deleted: false } : { name: null, deleted: true },
+          proj
+            ? { name: proj.name, domain: proj.myDomain ?? null, deleted: false }
+            : { name: null, domain: null, deleted: true },
         );
       } else {
-        projectLookup.set(entry.project_id, { name: null, deleted: false });
+        projectLookup.set(entry.project_id, { name: null, domain: null, deleted: false });
       }
     }
   }
   return reconciled.map((entry) => {
     if (!entry.project_id) {
-      return { ...entry, project_name: null };
+      return { ...entry, project_name: null, project_domain: null };
     }
     const info = projectLookup.get(entry.project_id);
     return {
       ...entry,
       project_name: info ? info.name : null,
+      project_domain: info ? info.domain : null,
       ...(info?.deleted ? { project_deleted: true } : {}),
     };
   });

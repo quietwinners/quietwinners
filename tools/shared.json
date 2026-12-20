@@ -541,6 +541,7 @@
         "playbook_scope": { "type": "string", "enum": ["private", "official"] },
         "project_id": { "type": ["string", "null"] },
         "project_name": { "type": ["string", "null"] },
+        "project_domain": { "type": ["string", "null"] },
         "project_deleted": { "type": "boolean" },
         "step_notes": {
           "type": "array",

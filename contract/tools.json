@@ -9272,6 +9272,12 @@
                               "null"
                             ]
                           },
+                          "project_domain": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "project_deleted": {
                             "type": "boolean"
                           },
@@ -9739,6 +9745,12 @@
                               ]
                             },
                             "project_name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "project_domain": {
                               "type": [
                                 "string",
                                 "null"
@@ -11358,6 +11370,12 @@
                             ]
                           },
                           "project_name": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "project_domain": {
                             "type": [
                               "string",
                               "null"
@@ -14210,6 +14228,12 @@
                             "null"
                           ]
                         },
+                        "project_domain": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "project_deleted": {
                           "type": "boolean"
                         },
@@ -14539,6 +14563,12 @@
                           ]
                         },
                         "project_name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "project_domain": {
                           "type": [
                             "string",
                             "null"
@@ -18151,6 +18181,12 @@
                           ]
                         },
                         "project_name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "project_domain": {
                           "type": [
                             "string",
                             "null"

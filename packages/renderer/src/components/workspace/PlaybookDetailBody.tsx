@@ -52,6 +52,7 @@ import {
   hasComparisonRows,
   MyNoteCard,
   type PlaybookDisplayRun,
+  ProjectMark,
   record,
   records,
   RelatedPlaybooks,
@@ -165,6 +166,7 @@ export function PlaybookDetailBody({
       ? "workspace.playbooks.facts.myth"
       : "workspace.playbooks.facts.claim";
 
+  const isContested = status === "contested";
   const fact = (key: string, label: string, text: string): FactItem | null =>
     text ? { key, label: t(label), value: cited(text, `fact-${key}`) } : null;
   const horizon = asTrimmedText(conditions?.time_to_results);
@@ -174,14 +176,22 @@ export function PlaybookDetailBody({
           fact("claim", claimLabel, asTrimmedText(claim?.statement)),
           fact("reality", "workspace.playbooks.facts.reality", asTrimmedText(claim?.reasoning)),
         ]
-      : [
-          fact("best-for", "workspace.playbooks.atAGlance.bestFor", asTrimmedText(glance?.best_for)),
-          fact(
-            "time",
-            "workspace.playbooks.facts.time",
-            resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
-          ),
-        ]
+      : isContested
+        ? [
+            fact(
+              "best-for",
+              "workspace.playbooks.contested.context",
+              asTrimmedText(glance?.best_for),
+            ),
+          ]
+        : [
+            fact("best-for", "workspace.playbooks.atAGlance.bestFor", asTrimmedText(glance?.best_for)),
+            fact(
+              "time",
+              "workspace.playbooks.facts.time",
+              resolveEnumLabel(messages, t, "workspace.playbooks.timeRange", horizon),
+            ),
+          ]
   ).filter((item): item is FactItem => item !== null);
 
   const proof = records<PlaybookProofItem>(content?.proof);
@@ -239,6 +249,10 @@ export function PlaybookDetailBody({
   const playbookLevelNotes: StepNoteAttachment[] = [];
   const firstTestEntries: Array<{
     key: string;
+    projectId: string | null;
+    projectName: string | null;
+    projectDomain: string | null;
+    projectDeleted: boolean;
     label: string | null;
     experiment: string;
     facts: FactItem[];
@@ -248,6 +262,8 @@ export function PlaybookDetailBody({
   rawMyNotes.forEach((entry, nIdx) => {
     const projectLabel = resolveMyNoteLabel(entry);
     const projectId = asTrimmedText(entry.project_id) || null;
+    const projectName = asTrimmedText(entry.project_name) || null;
+    const projectDomain = asTrimmedText(entry.project_domain) || null;
     const projectDeleted = Boolean(entry.project_deleted);
     for (const rawSn of records<StoredPlaybookMyNotes["step_notes"][number]>(entry.step_notes)) {
       const noteText = asTrimmedText(rawSn.note);
@@ -255,6 +271,8 @@ export function PlaybookDetailBody({
       if (!noteText && snExamples.length === 0) continue;
       const attachment: StepNoteAttachment = {
         projectId,
+        projectName,
+        projectDomain,
         projectDeleted,
         label: projectLabel,
         note: noteText,
@@ -280,6 +298,10 @@ export function PlaybookDetailBody({
       if (experiment || ftFacts.length > 0) {
         firstTestEntries.push({
           key: `my-ft-${projectId ?? "general"}-${nIdx}`,
+          projectId,
+          projectName,
+          projectDomain,
+          projectDeleted,
           label: projectId || projectDeleted ? projectLabel : null,
           experiment,
           facts: ftFacts,
@@ -294,7 +316,13 @@ export function PlaybookDetailBody({
       if (!summary && !date) continue;
       myNoteRuns.push({
         date,
-        ...(runProject ? { project: runProject } : {}),
+        ...(runProject
+          ? {
+              project: runProject,
+              projectDomain,
+              projectDeleted,
+            }
+          : {}),
         outcome: run.outcome,
         summary,
         ...(asTrimmedText(run.source_note) ? { sourceNote: asTrimmedText(run.source_note) } : {}),
@@ -349,6 +377,18 @@ export function PlaybookDetailBody({
   const lead = plainPlaybookText(asTrimmedText(playbook.summary));
   const updated = asTrimmedText(updatedAt) || asTrimmedText(playbook.updatedAt);
   const risingSites = playbook.risingSitesCount ?? 0;
+
+  const conflictsHeading = isContested
+    ? t(
+        isClaim
+          ? "workspace.playbooks.contested.secConflictsClaim"
+          : "workspace.playbooks.contested.secConflictsTactic",
+      )
+    : t("workspace.playbooks.secConflicts");
+  const conflictsSection =
+    conflicts.length > 0
+      ? section("conflicts", conflictsHeading, <ConflictList conflicts={conflicts} cite={cite} />)
+      : null;
 
   return (
     <div className={joinClasses("qw-ui qw-playbook qw-playbook--detail", className)}>
@@ -458,6 +498,8 @@ export function PlaybookDetailBody({
               )
             : null}
 
+          {isContested ? conflictsSection : null}
+
           {isClaim ? (
             evidence ? section("claim-evidence", t("workspace.playbooks.secClaimEvidence"), evidence) : null
           ) : (
@@ -465,7 +507,7 @@ export function PlaybookDetailBody({
               {reasons.length > 0 || flow.length >= 2
                 ? section(
                     "why",
-                    t("workspace.playbooks.secWhy"),
+                    t(isContested ? "workspace.playbooks.contested.secWhy" : "workspace.playbooks.secWhy"),
                     <>
                       {reasons.map((text, idx) => paragraph(text, `why-${idx}`))}
                       <FlowStrip steps={flow} cite={cite} />
@@ -473,7 +515,15 @@ export function PlaybookDetailBody({
                   )
                 : null}
               {content && evidence
-                ? section("examples", t("workspace.playbooks.secExamples"), evidence)
+                ? section(
+                    "examples",
+                    t(
+                      isContested
+                        ? "workspace.playbooks.contested.secExamples"
+                        : "workspace.playbooks.secExamples",
+                    ),
+                    evidence,
+                  )
                 : null}
               {hasComparisonRows(table)
                 ? section(
@@ -485,22 +535,22 @@ export function PlaybookDetailBody({
             </>
           )}
 
-          {conflicts.length > 0
-            ? section(
-                "conflicts",
-                t("workspace.playbooks.secConflicts"),
-                <ConflictList conflicts={conflicts} cite={cite} />,
-              )
-            : null}
+          {!isContested ? conflictsSection : null}
 
           {steps.length > 0
             ? section(
                 "how-to",
-                t("workspace.playbooks.secHowTo"),
+                t(isContested ? "workspace.playbooks.contested.secHowTo" : "workspace.playbooks.secHowTo"),
                 <>
                   {prerequisites ? (
                     <p className="qw-pb-text qw-pb-need" data-subsection="prerequisites">
-                      <strong>{t("workspace.playbooks.howTo.prerequisites")}</strong>
+                      <strong>
+                        {t(
+                          isContested
+                            ? "workspace.playbooks.contested.prerequisites"
+                            : "workspace.playbooks.howTo.prerequisites",
+                        )}
+                      </strong>
                       {cited(prerequisites, "need")}
                     </p>
                   ) : null}
@@ -540,7 +590,15 @@ export function PlaybookDetailBody({
                   {firstTestEntries.map((entry) => (
                     <div key={entry.key} className="qw-pb-first-test-item">
                       {entry.label ? (
-                        <p className="qw-pb-my-note-label qw-pb-first-test-project">{entry.label}</p>
+                        <p className="qw-pb-my-note-label qw-pb-first-test-project">
+                          {entry.projectId && !entry.projectDeleted ? (
+                            <ProjectMark
+                              name={entry.projectName || entry.label}
+                              domain={entry.projectDomain}
+                            />
+                          ) : null}
+                          <span>{entry.label}</span>
+                        </p>
                       ) : null}
                       {entry.experiment ? paragraph(entry.experiment, `test-${entry.key}`) : null}
                       <FactGrid items={entry.facts} kind="first-test-lines" />
