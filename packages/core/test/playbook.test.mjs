@@ -13,16 +13,20 @@ import {
   PLAYBOOK_TAG_GROUPS,
   PLAYBOOK_TEAM_SIZE_CONDITIONS,
   PLAYBOOK_TIME_TO_RESULTS_CONDITIONS,
+  alignPlaybookStepIds,
   applyPlaybookEvolutionPatch,
   auditPlaybooks,
   buildForkedPlaybookContent,
   derivePrivatePlaybookSummary,
   detectDuplicatePlaybook,
+  ensurePlaybookStepIds,
   extractPlaybookContentMeta,
   findSameSourcePlaybooks,
   formatPlaybookVersionLabel,
   isPlaybookChangeType,
   legacyPlaybookVersionLabel,
+  mergePlaybookMyNotes,
+  mergePlaybookStepNotes,
   nextPlaybookVersionLabel,
   normalizePlaybookSourceUrl,
   normalizePlaybookTagId,
@@ -43,6 +47,10 @@ import {
   resolvePlaybookTimeToResultsCondition,
   rollbackChangeType,
   serializePlaybookDocumentMarkdown,
+  stripLegacyPlaybookFields,
+  unescapeLiteralNewlines,
+  validateMyNotesStepIds,
+  validateToolArguments,
   serializePlaybookYaml,
   serializeYamlObject,
   validatePlaybookContent,
@@ -644,14 +652,14 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(forkedSafe.related[0].id, "pb_test");
     assert.equal(forkedSafe.history.length, 1);
 
-    // 5. Strict validator catches string-instead-of-array, bad data_sources, and dangling [R9] in secondary fields.
+    // 5. Strict validator catches string-instead-of-array, bad data_sources, and dangling inline link in secondary fields.
     const strictBad = validActiveContent({
       why_it_works: "not an array",
       proof: [
         {
           ...validActiveContent().proof[0],
           data_sources: ["live_traffic_lookup", "made_up_source"],
-          takeaway: "Mentions [R9] which does not exist.",
+          takeaway: "Mentions [missing source](R9) which does not exist.",
         },
       ],
     });
@@ -747,9 +755,9 @@ describe("@quietwinners/core/playbook engine", () => {
     );
   });
 
-  test("supports grouped inline citations [R1, R2] and validates quote length limits", () => {
+  test("allows legacy grouped [R1, R2] on read, rejects inline [R#]/[Inference]/[Unverified] on new writes, and validates quote length limits", () => {
     const base = validActiveContent();
-    const twoSources = validActiveContent({
+    const twoSourcesLegacy = validActiveContent({
       why_it_works: ["Combined insight from both sources [R1, R2]."],
       why_it_works_quotes: [
         { ref: "R1", text: "First corroborating quote." },
@@ -769,8 +777,13 @@ describe("@quietwinners/core/playbook engine", () => {
         },
       ],
     });
-    const okRes = validatePlaybookContent(twoSources, { title: "Grouped Ref Test" });
-    assert.equal(okRes.ok, true, `Expected grouped refs to pass, got: ${JSON.stringify(okRes.issues)}`);
+    const legacyOkRes = validatePlaybookContent(twoSourcesLegacy, { title: "Grouped Ref Legacy", allowLegacy: true });
+    assert.equal(legacyOkRes.ok, true, `Expected legacy grouped refs to pass, got: ${JSON.stringify(legacyOkRes.issues)}`);
+
+    // New writes reject [R1], [R1, R2], [Inference], and [Unverified] while keeping [linked text](R1).
+    const rejectedNew = validatePlaybookContent(twoSourcesLegacy, { title: "Grouped Ref New" });
+    assert.equal(rejectedNew.ok, false);
+    assert.ok(rejectedNew.issues.some((i) => i.code === "DEPRECATED_INLINE_TAG" && i.path === "content.why_it_works[0]"));
 
     const overLongQuote = validActiveContent({
       proof: [
@@ -784,12 +797,12 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(longRes.ok, false);
     assert.ok(longRes.issues.some((i) => i.code === "TOO_LONG" && i.path === "content.proof[0].quotes[0].text"));
 
-    const danglingGrouped = validActiveContent({
-      why_it_works: ["Cites missing ref [R1, R9]."],
+    const danglingLink = validActiveContent({
+      why_it_works: ["Cites [missing link](R9)."],
     });
-    const badRes = validatePlaybookContent(danglingGrouped, { title: "Dangling Grouped Ref" });
+    const badRes = validatePlaybookContent(danglingLink, { title: "Dangling Link Ref" });
     assert.equal(badRes.ok, false);
-    assert.ok(badRes.issues.some((i) => i.code === "DANGLING_REFERENCE" && i.message.includes("[R9]")));
+    assert.ok(badRes.issues.some((i) => i.code === "DANGLING_REFERENCE" && i.message.includes("(R9)")));
   });
 
   test("parses YAML document markers, wrapped plain scalars, inline comments, and flow mappings while rejecting malformed YAML", () => {
@@ -1158,7 +1171,7 @@ describe("@quietwinners/core/playbook engine", () => {
         entry_kind: "tactic",
         knowledge_status: "draft",
         evidence_level: "L4",
-        notes: `Cites missing [R9] and leaks ${["sk", "live", "1234567890abcdef1234"].join("_")}`,
+        notes: `Cites missing [source](R9) and leaks ${["sk", "live", "1234567890abcdef1234"].join("_")}`,
       },
       { title: "Unsafe Draft", scope: "private", todayIso: "2026-12-13" },
     );
@@ -1357,7 +1370,7 @@ describe("@quietwinners/core/playbook engine", () => {
   test("escapes raw HTML in Markdown while preserving backtick spans, fences, comparisons, and autolinks", () => {
     const content = validActiveContent({
       how_to: {
-        prerequisites: "Button labeled Save [R1]",
+        prerequisites: "Button labeled Save",
         steps: [
           {
             title: "Embed snippet safely",
@@ -1711,7 +1724,7 @@ describe("@quietwinners/core/playbook engine", () => {
           steps: [
             {
               title: "Step 1",
-              detail: "Detail [R1].",
+              detail: "Detail.",
               examples: [
                 { kind: "compare", label: "Cmp", bad: "Old", good: "New", text: null, style: null },
                 { kind: "snippet", label: "Snip", text: "Hello", style: "prose", bad: null, good: null },
@@ -1730,7 +1743,7 @@ describe("@quietwinners/core/playbook engine", () => {
           steps: [
             {
               title: "Step 1",
-              detail: "Detail [R1].",
+              detail: "Detail.",
               examples: [
                 { kind: "compare", label: "Cmp", bad: "Old", good: "New", style: "code" },
                 { kind: "snippet", label: "Snip", text: "Hello", good: "Disallowed on snippet" },
@@ -1848,7 +1861,7 @@ describe("@quietwinners/core/playbook engine", () => {
         proof: [
           {
             ...base.proof[0],
-            metric: "+34% sign-ups [R2]",
+            metric: "+34% sign-ups [study](R2)",
             quotes: [...base.proof[0].quotes, { ref: "R2", text: "Sign-ups rose 34%." }],
           },
         ],
@@ -1858,12 +1871,12 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(inMetric.ok, true, JSON.stringify(inMetric.issues));
     assert.deepEqual(warned(inMetric, "ORPHAN_SOURCE"), []);
     for (const content of [
-      { ...base, proof: proof({ metric: "+34% [R9]" }) },
-      { ...base, flow: [{ label: "Search [R9]" }, { label: "Result" }] },
+      { ...base, proof: proof({ metric: "+34% [study](R9)" }) },
+      { ...base, flow: [{ label: "Search [study](R9)" }, { label: "Result" }] },
       {
         ...base,
         comparison_table: {
-          columns: ["Format", "CTR [R9]"],
+          columns: ["Format", "CTR [study](R9)"],
           rows: [{ cells: ["A", "1%"] }, { cells: ["B", "2%"] }],
           quotes: [{ ref: "R1", text: "A 1% vs B 2%." }],
         },
@@ -1876,7 +1889,7 @@ describe("@quietwinners/core/playbook engine", () => {
     const code = validatePlaybookContent(
       {
         ...base,
-        why_it_works: ["Read `rows[R9]` and `[text](https://example.com)` as code [R1]."],
+        why_it_works: ["Read `rows[R9]` and `[text](https://example.com)` as code."],
         how_to: {
           steps: [
             { ...base.how_to.steps[0], examples: [{ kind: "snippet", label: "Lookup", style: "code", text: "rows[R9]" }] },
@@ -1890,21 +1903,21 @@ describe("@quietwinners/core/playbook engine", () => {
 
     const unreadable = ["[policy](R1, R2)", "[policy](https://example.com/policy)", "[R1-R3]", `[${"long ".repeat(30)}](R1)`];
     for (const token of unreadable) {
-      const res = validatePlaybookContent({ ...base, why_it_works: [`It ranks [R1], see ${token}.`] }, opts);
+      const res = validatePlaybookContent({ ...base, why_it_works: [`It ranks well, see ${token}.`] }, opts);
       assert.deepEqual(warned(res, "MALFORMED_CITATION"), ["content.why_it_works[0]"], token);
       assert.equal(res.ok, true);
     }
-    const fine = validatePlaybookContent({ ...base, why_it_works: ["It ranks [R1], see [their `noindex` policy](R1)."] }, opts);
+    const fine = validatePlaybookContent({ ...base, why_it_works: ["It ranks well, see [their `noindex` policy](R1)."] }, opts);
     assert.deepEqual(fine.issues, []);
 
-    // Text people copy or scan stays free of tags.
+    // Text people copy or scan stays free of inline source links.
     const tagged = validatePlaybookContent(
       {
         ...base,
-        proof: proof({ subject: "calcexample.com [R1]" }),
-        how_to: { steps: [{ ...base.how_to.steps[0], examples: [{ kind: "compare", label: "Button", bad: "Sign up [R1]", good: "Save result" }] }] },
+        proof: proof({ subject: "calcexample.com [post](R1)" }),
+        how_to: { steps: [{ ...base.how_to.steps[0], examples: [{ kind: "compare", label: "Button", bad: "Sign up [post](R1)", good: "Save result" }] }] },
       },
-      { ...opts, title: "Free calculators [R1]", summary: "Build one [R1]." },
+      { ...opts, title: "Free calculators [post](R1)", summary: "Build one [post](R1)." },
     );
     assert.equal(tagged.ok, true, JSON.stringify(tagged.issues));
     assert.deepEqual(warned(tagged, "MISPLACED_CITATION"), [
@@ -1944,7 +1957,7 @@ describe("@quietwinners/core/playbook engine", () => {
 
     const thorough = validatePlaybookContent(
       validActiveContent({
-        why_it_works: [words(65), `${words(60)} [R1]`],
+        why_it_works: [words(65), words(60)],
         proof: Array.from({ length: 5 }, () => validActiveContent().proof[0]),
         how_to: { steps: [...bareSteps, ...bareSteps, ...bareSteps, { ...bareSteps[0], caution: cjk(100) }] },
       }),
@@ -2505,5 +2518,292 @@ describe("@quietwinners/core/playbook version labels", () => {
     for (const bad of ["new", "withdrawal", "Addition", "", null, undefined, 1]) {
       assert.equal(isPlaybookChangeType(bad), false, String(bad));
     }
+  });
+});
+
+describe("@quietwinners/core/playbook review regression coverage", () => {
+  test("merges step_notes per step_id without dropping unmentioned steps and supports explicit single-step clear", () => {
+    const first = mergePlaybookMyNotes(
+      null,
+      {
+        step_notes: [
+          { step_id: "s1", note: "Note for s1" },
+          { step_id: "s2", note: "Note for s2" },
+        ],
+      },
+      { playbookId: "local_pb_demo", playbookScope: "private", projectId: "proj_1", nowIso: "2026-12-20T00:00:00Z" },
+    );
+    assert.deepEqual(
+      first?.step_notes.map((s) => s.step_id),
+      ["s1", "s2"],
+    );
+
+    // Adding s3 preserves s1 and s2 intact.
+    const added = mergePlaybookMyNotes(
+      first,
+      { step_notes: [{ step_id: "s3", note: "Note for s3" }] },
+      { playbookId: "local_pb_demo", playbookScope: "private", projectId: "proj_1", nowIso: "2026-12-20T01:00:00Z" },
+    );
+    assert.deepEqual(
+      added?.step_notes.map((s) => [s.step_id, s.note]),
+      [
+        ["s1", "Note for s1"],
+        ["s2", "Note for s2"],
+        ["s3", "Note for s3"],
+      ],
+    );
+
+    // Explicit clear tombstone deletes only s2 while keeping s1 and s3.
+    const clearedOne = mergePlaybookStepNotes(added.step_notes, [{ step_id: "s2" }]);
+    assert.deepEqual(
+      clearedOne.map((s) => s.step_id),
+      ["s1", "s3"],
+    );
+
+    // Passing [] clears all step_notes.
+    assert.deepEqual(mergePlaybookStepNotes(added.step_notes, []), []);
+  });
+
+  test("aligns unnumbered steps by exact title on full-content replacement and rejects deleted/duplicate/invalid step IDs in set_steps", () => {
+    const previous = [
+      { id: "s1", title: "Step A" },
+      { id: "s2", title: "Step B" },
+    ];
+    // Inserting a new step in the middle without IDs must NOT steal s2 from Step B.
+    const aligned = alignPlaybookStepIds(
+      [{ title: "Step A" }, { title: "Inserted Middle" }, { title: "Step B" }],
+      previous,
+      new Set(["s1", "s2", "s3"]),
+    );
+    assert.deepEqual(
+      aligned.map((s) => [s.id, s.title]),
+      [
+        ["s1", "Step A"],
+        ["s4", "Inserted Middle"],
+        ["s2", "Step B"],
+      ],
+    );
+
+    // Legacy unnumbered content receives sequential s1, s2 on read.
+    const legacySteps = ensurePlaybookStepIds(
+      validActiveContent({ how_to: { steps: [{ title: "First" }, { title: "Second" }] } }),
+    );
+    assert.deepEqual(
+      legacySteps.how_to.steps.map((s) => s.id),
+      ["s1", "s2"],
+    );
+
+    // validateMyNotesStepIds rejects unknown step_id and lists valid IDs.
+    const badStepIssues = validateMyNotesStepIds(
+      { step_notes: [{ step_id: "s99", note: "Bad step" }] },
+      legacySteps.how_to.steps,
+    );
+    assert.equal(badStepIssues.length, 1);
+    assert.equal(badStepIssues[0].code, "UNKNOWN_STEP_ID");
+    assert.match(badStepIssues[0].message, /s1, s2/);
+
+    // patch.set_steps rejects deleted, unknown, duplicate, and malformed step IDs; append_steps rejects explicit id.
+    const base = validActiveContent({
+      how_to: {
+        steps: [
+          { id: "s1", title: "Step 1" },
+          { id: "s3", title: "Step 3" },
+        ],
+      },
+    });
+    const reusedDeleted = applyPlaybookEvolutionPatch(
+      base,
+      { set_steps: [{ id: "s1", title: "Step 1" }, { id: "s2", title: "Hijacked deleted s2" }] },
+      { action: "REFINE", changeReason: "Try reusing s2", todayIso: "2026-12-20T00:00:00Z", reservedStepIds: new Set(["s1", "s2", "s3"]) },
+    );
+    assert.equal(reusedDeleted.ok, false);
+    assert.ok(reusedDeleted.issues.some((i) => i.code === "INVALID_STEP_ID" && i.path === "patch.set_steps[1].id"));
+
+    const dupSet = applyPlaybookEvolutionPatch(
+      base,
+      { set_steps: [{ id: "s1", title: "A" }, { id: "s1", title: "B" }] },
+      { action: "REFINE", changeReason: "Duplicate id", todayIso: "2026-12-20T00:00:00Z" },
+    );
+    assert.equal(dupSet.ok, false);
+    assert.ok(dupSet.issues.some((i) => i.code === "DUPLICATE_STEP_ID"));
+
+    const malformedSet = applyPlaybookEvolutionPatch(
+      base,
+      { set_steps: [{ id: "BAD ID!", title: "A" }] },
+      { action: "REFINE", changeReason: "Bad id", todayIso: "2026-12-20T00:00:00Z" },
+    );
+    assert.equal(malformedSet.ok, false);
+    assert.ok(malformedSet.issues.some((i) => i.code === "INVALID_VALUE" && i.path === "patch.set_steps[0].id"));
+
+    const appendWithId = applyPlaybookEvolutionPatch(
+      base,
+      { append_steps: [{ id: "s4", title: "New" }] },
+      { action: "REFINE", changeReason: "Explicit id on append", todayIso: "2026-12-20T00:00:00Z" },
+    );
+    assert.equal(appendWithId.ok, false);
+    assert.ok(appendWithId.issues.some((i) => i.code === "INVALID_FIELD" && i.path === "patch.append_steps[0].id"));
+  });
+
+  test("blocks single-source L4/L5 claim_check bypasses (inflated level, duplicate URL, unquoted second source)", () => {
+    const baseSource = {
+      ref: "R1",
+      title: "Author blog post",
+      author: "Founder",
+      publisher: "Blog",
+      url: "https://example.com/myth-post?utm_source=x",
+      evidence_level: "L4",
+      origin: "author_claim",
+      published_at: "2026-10-01",
+      verified_at: "2026-12-14",
+    };
+    const makeClaim = (overrides) => ({
+      entry_kind: "claim_check",
+      knowledge_status: "active",
+      evidence_level: "L4",
+      tags: ["analytics"],
+      at_a_glance: { best_for: "Teams testing the myth" },
+      claim_verdict: {
+        statement: "Long forms always cut conversions",
+        verdict: "contradicted",
+        reasoning: "One post reported flat conversions.",
+      },
+      proof: [
+        {
+          subject: "Example Store",
+          outcome: "cautionary",
+          takeaway: "Reported no drop.",
+          quotes: [{ ref: "R1", text: "Conversions stayed flat across both forms." }],
+        },
+      ],
+      sources: [baseSource],
+      related: [],
+      ...overrides,
+    });
+
+    // 1. Inflating top-level evidence_level to L2 while sole source is L4 must still be rejected.
+    const inflatedLevel = validatePlaybookContent(makeClaim({ evidence_level: "L2" }), {
+      title: "Inflated Level Myth",
+      scope: "private",
+      todayIso: "2026-12-14",
+    });
+    assert.equal(inflatedLevel.ok, false);
+    assert.ok(inflatedLevel.issues.some((i) => i.code === "INCOMPLETE_ACTIVE_PLAYBOOK" && i.path === "content.sources"));
+
+    // 2. Duplicating the same URL (even with different query params) under R1 and R2 must still be rejected.
+    const sameUrlTwice = validatePlaybookContent(
+      makeClaim({
+        sources: [baseSource, { ...baseSource, ref: "R2", url: "https://example.com/myth-post/?utm_medium=y" }],
+        proof: [
+          {
+            subject: "Example Store",
+            outcome: "cautionary",
+            takeaway: "Reported no drop.",
+            quotes: [
+              { ref: "R1", text: "Conversions stayed flat across both forms." },
+              { ref: "R2", text: "Both variants finished at 4.1%." },
+            ],
+          },
+        ],
+      }),
+      { title: "Same URL Twice Myth", scope: "private", todayIso: "2026-12-14" },
+    );
+    assert.equal(sameUrlTwice.ok, false);
+    assert.ok(sameUrlTwice.issues.some((i) => i.code === "INCOMPLETE_ACTIVE_PLAYBOOK" && i.path === "content.sources"));
+
+    // 3. Second distinct URL that is NOT quoted must still be rejected.
+    const unquotedSecond = validatePlaybookContent(
+      makeClaim({
+        sources: [baseSource, { ...baseSource, ref: "R2", url: "https://second.example.org/other-post" }],
+      }),
+      { title: "Unquoted Second Myth", scope: "private", todayIso: "2026-12-14" },
+    );
+    assert.equal(unquotedSecond.ok, false);
+    assert.ok(unquotedSecond.issues.some((i) => i.code === "INCOMPLETE_ACTIVE_PLAYBOOK" && i.path === "content.sources"));
+
+    // 4. Two distinct URLs, both quoted -> passes.
+    const twoQuotedDistinct = validatePlaybookContent(
+      makeClaim({
+        sources: [baseSource, { ...baseSource, ref: "R2", url: "https://second.example.org/other-post" }],
+        proof: [
+          {
+            subject: "Example Store",
+            outcome: "cautionary",
+            takeaway: "Both posts reported flat conversion.",
+            quotes: [
+              { ref: "R1", text: "Conversions stayed flat across both forms." },
+              { ref: "R2", text: "Adding two fields made no measurable difference." },
+            ],
+          },
+        ],
+      }),
+      { title: "Corroborated Myth", scope: "private", todayIso: "2026-12-14" },
+    );
+    assert.equal(twoQuotedDistinct.ok, true, JSON.stringify(twoQuotedDistinct.issues));
+  });
+
+  test("rejects [R1], [Inference], [Unverified] on new writes, requires quotes on append_why_it_works, and preserves paths/code in unescapeLiteralNewlines", () => {
+    const base = validActiveContent();
+
+    // Rejects [R1], [Inference], [Unverified] on new writes while accepting [label](R1).
+    for (const badText of ["Claim backed by source [R1].", "Own deduction [Inference].", "Author claim [Unverified]."]) {
+      const res = validatePlaybookContent(
+        { ...base, why_it_works: [badText] },
+        { title: "No Inline Tags", scope: "private", todayIso: "2026-12-14" },
+      );
+      assert.equal(res.ok, false, badText);
+      assert.ok(res.issues.some((i) => i.code === "DEPRECATED_INLINE_TAG"), badText);
+    }
+
+    // append_why_it_works requires new quotes even when why_it_works_quotes already exists.
+    const missingQuotesOnAppend = applyPlaybookEvolutionPatch(
+      base,
+      { append_why_it_works: ["A brand-new causal claim with no new quote."] },
+      { action: "REFINE", changeReason: "Add mechanism", todayIso: "2026-12-20T00:00:00Z" },
+    );
+    assert.equal(missingQuotesOnAppend.ok, false);
+    assert.ok(missingQuotesOnAppend.issues.some((i) => i.code === "MISSING_QUOTES" && i.path === "patch.append_why_it_works_quotes"));
+
+    const okWithAppendQuotes = applyPlaybookEvolutionPatch(
+      base,
+      {
+        append_why_it_works: ["A brand-new causal claim backed by a quote."],
+        append_why_it_works_quotes: [{ ref: "R1", text: "Users who finish a tool stay twice as long." }],
+      },
+      { action: "REFINE", changeReason: "Add quoted mechanism", todayIso: "2026-12-20T00:00:00Z" },
+    );
+    assert.equal(okWithAppendQuotes.ok, true, JSON.stringify(okWithAppendQuotes.issues));
+    assert.equal(okWithAppendQuotes.content.why_it_works_quotes.length, 2);
+
+    // unescapeLiteralNewlines keeps Windows paths, backtick code spans, fenced blocks, and \\n untouched.
+    assert.equal(unescapeLiteralNewlines("C:\\new\\notes"), "C:\\new\\notes");
+    assert.equal(unescapeLiteralNewlines("\\\\server\\notes\\new"), "\\\\server\\notes\\new");
+    assert.equal(unescapeLiteralNewlines('Call `printf("a\\n")` then\\ncontinue'), 'Call `printf("a\\n")` then\ncontinue');
+    assert.equal(unescapeLiteralNewlines("```js\nconst s = \"a\\nb\";\n```\nLine 1\\nLine 2"), "```js\nconst s = \"a\\nb\";\n```\nLine 1\nLine 2");
+
+    // stripLegacyPlaybookFields extracts user-owned first_test and my_runs and drops retired fields.
+    const stripped = stripLegacyPlaybookFields({
+      ...base,
+      at_a_glance: { ...base.at_a_glance, cost_note: "Half day" },
+      first_test: { experiment: "Ship 1", kill_criteria: "Stop after 14d" },
+      my_runs: [{ date: "2026-12-01", project: "Acme App", outcome: "positive", summary: "Worked well" }],
+      how_to: { ...base.how_to, checks: [{ what: "Fast", verify: "Load" }] },
+      sources: [{ ...base.sources[0], excerpt: "Old excerpt" }],
+    });
+    assert.equal(stripped.cleaned.first_test, undefined);
+    assert.equal(stripped.cleaned.my_runs, undefined);
+    assert.equal(stripped.cleaned.at_a_glance?.cost_note, undefined);
+    assert.equal(stripped.cleaned.how_to.checks, undefined);
+    assert.equal(stripped.cleaned.sources[0].excerpt, undefined);
+    assert.equal(stripped.migratedFirstTest?.experiment, "Ship 1");
+    assert.equal(stripped.migratedRuns.length, 1);
+    assert.equal(stripped.migratedRuns[0].source_note, "Project: Acme App");
+
+    // validateToolArguments guides callers who pass edit fields or actions to save_my_playbook toward update_my_playbook.
+    const movedProblems = validateToolArguments("save_my_playbook", {
+      action: "evolve",
+      patch: { set_tags: ["seo"] },
+    });
+    assert.ok(movedProblems?.some((p) => p.path === "patch" && p.problem.includes("update_my_playbook")));
+    assert.ok(movedProblems?.some((p) => p.path === "action" && p.problem.includes("update_my_playbook")));
   });
 });

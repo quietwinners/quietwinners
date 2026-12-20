@@ -13,7 +13,7 @@ import type {
   PlaybookStep,
   PlaybookValidationIssue,
 } from "./types.js";
-import { assignPlaybookStepIds, parsePlaybookOfficialRelations } from "./validate.js";
+import { assignPlaybookStepIds, parsePlaybookOfficialRelations, STEP_ID_RE } from "./validate.js";
 import { normalizePlaybookSourceUrl } from "./vocab.js";
 
 export type EvolveAction = Exclude<PlaybookEvolutionAction, "NEW">;
@@ -166,6 +166,7 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "set_at_a_glance",
   "append_why_it_works",
   "set_why_it_works",
+  "append_why_it_works_quotes",
   "set_why_it_works_quotes",
   "set_flow",
   "append_proof",
@@ -190,6 +191,7 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
 
 const PAIRED_BLOCK_KEYS: ReadonlyArray<readonly [keyof PlaybookEvolutionPatch, keyof PlaybookEvolutionPatch]> = [
   ["set_why_it_works", "append_why_it_works"],
+  ["set_why_it_works_quotes", "append_why_it_works_quotes"],
   ["set_proof", "append_proof"],
   ["set_steps", "append_steps"],
   ["set_conflicts", "add_conflicts"],
@@ -433,25 +435,76 @@ export function applyPlaybookEvolutionPatch(
     }
   }
 
+  const prevWhyCount = next.why_it_works.length;
+  let appendedWhyItems = false;
   if (!conflictedSets.has("set_why_it_works")) {
     next.why_it_works =
       patch.set_why_it_works !== undefined
         ? replaceUniqueStrings(patch.set_why_it_works, "patch.set_why_it_works", issues, next.why_it_works)
         : appendUniqueStrings(next.why_it_works, patch.append_why_it_works, "patch.append_why_it_works", issues);
+    if (patch.append_why_it_works !== undefined && next.why_it_works.length > prevWhyCount) {
+      appendedWhyItems = true;
+    }
   }
 
-  if (patch.set_why_it_works_quotes === null) {
-    delete next.why_it_works_quotes;
-  } else if (patch.set_why_it_works_quotes !== undefined) {
-    const items = checkObjectArrayField<PlaybookQuote>(
-      patch.set_why_it_works_quotes,
-      "patch.set_why_it_works_quotes",
-      issues,
-    );
-    if (items) {
-      if (items.length > 0) next.why_it_works_quotes = items;
-      else delete next.why_it_works_quotes;
+  const prevWhyQuoteKeys = new Set(
+    (existing.why_it_works_quotes ?? []).map((q) => `${q.ref}\u0000${q.text.trim()}`),
+  );
+  let addedNewWhyQuote = false;
+  if (!conflictedSets.has("set_why_it_works_quotes")) {
+    if (patch.set_why_it_works_quotes === null) {
+      delete next.why_it_works_quotes;
+    } else if (patch.set_why_it_works_quotes !== undefined) {
+      const items = checkObjectArrayField<PlaybookQuote>(
+        patch.set_why_it_works_quotes,
+        "patch.set_why_it_works_quotes",
+        issues,
+      );
+      if (items) {
+        if (items.length > 0) {
+          next.why_it_works_quotes = items;
+          addedNewWhyQuote = items.some(
+            (q) =>
+              typeof q.ref === "string" &&
+              typeof q.text === "string" &&
+              q.text.trim().length > 0 &&
+              !prevWhyQuoteKeys.has(`${q.ref.trim()}\u0000${q.text.trim()}`),
+          );
+        } else {
+          delete next.why_it_works_quotes;
+        }
+      }
+    } else if (patch.append_why_it_works_quotes !== undefined) {
+      const items = checkObjectArrayField<PlaybookQuote>(
+        patch.append_why_it_works_quotes,
+        "patch.append_why_it_works_quotes",
+        issues,
+      );
+      if (items && items.length > 0) {
+        next.why_it_works_quotes = [...(next.why_it_works_quotes ?? []), ...items];
+        addedNewWhyQuote = items.some(
+          (q) =>
+            typeof q.ref === "string" &&
+            typeof q.text === "string" &&
+            q.text.trim().length > 0 &&
+            !prevWhyQuoteKeys.has(`${q.ref.trim()}\u0000${q.text.trim()}`),
+        );
+      }
     }
+  }
+
+  if (
+    appendedWhyItems &&
+    (next.knowledge_status === "active" || next.knowledge_status === "contested") &&
+    !addedNewWhyQuote
+  ) {
+    issues.push({
+      severity: "error",
+      code: "MISSING_QUOTES",
+      path: "patch.append_why_it_works_quotes",
+      message:
+        "Appending new points to why_it_works on an active playbook requires new verbatim source quotes in patch.append_why_it_works_quotes (or an updated patch.set_why_it_works_quotes).",
+    });
   }
 
   if (patch.set_flow === null) {
@@ -501,22 +554,82 @@ export function applyPlaybookEvolutionPatch(
     }
   }
 
+  const currentStepsWithIds = assignPlaybookStepIds(existing.how_to?.steps ?? []);
+  const currentStepIds = new Set<string>();
   const reservedStepIds = new Set<string>(options.reservedStepIds ?? []);
-  for (const existingStep of existing.how_to?.steps ?? []) {
+  for (const existingStep of currentStepsWithIds) {
     if (typeof existingStep?.id === "string" && existingStep.id.trim()) {
-      reservedStepIds.add(existingStep.id.trim());
+      const clean = existingStep.id.trim();
+      currentStepIds.add(clean);
+      reservedStepIds.add(clean);
     }
   }
 
   if (!conflictedSets.has("set_steps")) {
     if (patch.set_steps !== undefined) {
       const steps = checkObjectArrayField<PlaybookStep>(patch.set_steps, "patch.set_steps", issues);
-      if (steps) next.how_to.steps = assignPlaybookStepIds(steps, reservedStepIds);
+      if (steps) {
+        const seenIncomingIds = new Set<string>();
+        let stepIdError = false;
+        const availableList = [...currentStepIds].join(", ");
+        steps.forEach((step, idx) => {
+          if (step.id === undefined) return;
+          if (typeof step.id !== "string" || !STEP_ID_RE.test(step.id.trim())) {
+            stepIdError = true;
+            issues.push({
+              severity: "error",
+              code: "INVALID_VALUE",
+              path: `patch.set_steps[${idx}].id`,
+              message:
+                "Step id must be 1 to 32 lowercase letters, digits, hyphens, or underscores starting with a letter or digit.",
+            });
+            return;
+          }
+          const cleanId = step.id.trim();
+          if (seenIncomingIds.has(cleanId)) {
+            stepIdError = true;
+            issues.push({
+              severity: "error",
+              code: "DUPLICATE_STEP_ID",
+              path: `patch.set_steps[${idx}].id`,
+              message: `Duplicate step id "${cleanId}" in patch.set_steps; each step must have a unique id.`,
+            });
+            return;
+          }
+          if (!currentStepIds.has(cleanId)) {
+            stepIdError = true;
+            issues.push({
+              severity: "error",
+              code: "INVALID_STEP_ID",
+              path: `patch.set_steps[${idx}].id`,
+              message: `Step id "${cleanId}" is not on the current version${availableList ? ` (available: ${availableList})` : ""}. Omit id for newly added steps so deleted step ids are never reused.`,
+            });
+            return;
+          }
+          seenIncomingIds.add(cleanId);
+        });
+        if (!stepIdError) {
+          next.how_to.steps = assignPlaybookStepIds(steps, reservedStepIds);
+        }
+      }
     } else {
       const steps = checkObjectArrayField<PlaybookStep>(patch.append_steps, "patch.append_steps", issues);
       if (steps?.length) {
-        const baseSteps = assignPlaybookStepIds(next.how_to.steps, reservedStepIds);
-        next.how_to.steps = assignPlaybookStepIds([...baseSteps, ...steps], reservedStepIds);
+        let stepIdError = false;
+        steps.forEach((step, idx) => {
+          if (step.id !== undefined) {
+            stepIdError = true;
+            issues.push({
+              severity: "error",
+              code: "INVALID_FIELD",
+              path: `patch.append_steps[${idx}].id`,
+              message: "Omit id on patch.append_steps; the server assigns fresh step ids automatically.",
+            });
+          }
+        });
+        if (!stepIdError) {
+          next.how_to.steps = assignPlaybookStepIds([...currentStepsWithIds, ...steps], reservedStepIds);
+        }
       }
     }
   }

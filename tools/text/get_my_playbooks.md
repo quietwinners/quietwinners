@@ -38,15 +38,15 @@ Optional project id from `get_my_projects` to filter returned `my_notes` in `det
 
 ### query
 
-Optional plain-language search phrase for `list` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`).
+Optional plain-language search phrase for `list` or `dedup` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`).
 
 ### tags
 
-Optional list of catalog tag slugs to filter private playbooks in `list` mode.
+Optional list of catalog tag slugs to filter private playbooks in `list` or `dedup` mode.
 
 ### custom_tags
 
-Optional list of personal custom tag labels in `list` mode (returns entries matching all given labels, case-insensitive).
+Optional list of personal custom tag labels in `list` or `dedup` mode (returns entries matching all given labels, case-insensitive).
 
 ### budget
 
@@ -66,7 +66,7 @@ Optional time-to-results filter: `short_term`, `mid_term`, or `long_term`.
 
 ### include_superseded
 
-Include entries with `knowledge_status` `superseded` in `list` mode. Defaults to false.
+Include entries with `knowledge_status` `superseded` in `list` or `dedup` mode. Defaults to false.
 
 ### include_revisions
 
@@ -84,7 +84,7 @@ Optional list of `content` sections (`at_a_glance`, `claim_verdict`, `why_it_wor
 
 ### tags
 
-Optional list of tag slugs to filter the user's playbooks in `list` mode.
+Optional list of tag slugs to filter the user's playbooks in `list` or `dedup` mode.
 
 ### private_playbook_id
 

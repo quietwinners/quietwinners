@@ -501,6 +501,10 @@ export interface LocalPlaybookSummary {
 }
 
 export interface LocalPlaybookDetail extends LocalPlaybookSummary {
+  /** Official playbook version when this store serves an official catalog entry (omitted for local user files). */
+  officialVersion?: number;
+  /** Monotonic version counter when present on disk (defaults to 1 when omitted). */
+  baseVersion?: number;
   content: PlaybookContent;
   bodyMarkdown: string;
 }
@@ -539,6 +543,8 @@ export interface CreatePrivatePlaybookInput {
   changeType?: PlaybookChangeType | null;
   /** True when the user's personal notes (`my_notes.runs`) include own test runs. */
   hasOwnRunEvidence?: boolean;
+  /** Step IDs that must not be reused when assigning IDs to steps (e.g. from a forked source or prior import). */
+  reservedStepIds?: ReadonlySet<string>;
   source: PrivatePlaybookSource;
   nowIso: string;
   /** Run every check a save runs and return the would-be result without writing anything. */
@@ -569,6 +575,8 @@ export interface UpdatePrivatePlaybookInput {
   changeType?: PlaybookChangeType | null;
   /** True when the user's personal notes (`my_notes.runs`) include own test runs. */
   hasOwnRunEvidence?: boolean;
+  /** Step IDs that must not be reused when assigning IDs to steps (e.g. from a forked source or prior import). */
+  reservedStepIds?: ReadonlySet<string>;
   source: PrivatePlaybookSource;
   nowIso: string;
   /** Run every check a save runs and return the would-be result without writing anything. */
@@ -681,22 +689,42 @@ export interface UpsertPlaybookMyNotesInput {
   nowIso: string;
 }
 
-/** Optional storage port for per-project personal playbook notes (`my_notes`), stored separately from playbook bodies. */
+/**
+ * Storage port for per-project personal playbook notes (`my_notes`), kept separate from shareable
+ * playbook bodies.
+ *
+ * Isolation contract: multi-tenant hosted implementations MUST scope every method below strictly
+ * to the authenticated user (never returning, copying, detaching, or deleting another user's notes)
+ * and encrypt note payloads at rest. Self-hosted implementations scope notes to the active local
+ * workspace and playbooks directory.
+ */
 export interface PlaybookNotesStorePort {
+  /** Returns all personal note records for `playbookId` (optionally filtered to `projectId` plus unattached notes). */
   getPlaybookNotes(
     playbookId: string,
     options?: { projectId?: string | null },
   ): Promise<StoredPlaybookMyNotes[]>;
+  /**
+   * Creates or updates personal notes for `(playbookId, notes.project_id ?? null)`.
+   * Implementations must merge `step_notes` by `step_id` (via `mergePlaybookMyNotes`) so unmentioned
+   * steps are preserved and explicit empty entries clear only that step.
+   */
   upsertPlaybookNotes(input: UpsertPlaybookMyNotesInput): Promise<StoredPlaybookMyNotes | null>;
-  /** Clears `project_id` on notes when a project is deleted, keeping all note content intact. */
-  detachProjectFromNotes?(projectId: string, nowIso: string): Promise<number>;
-  /** Copies existing personal notes from an official/source playbook onto a newly forked copy. */
-  copyPlaybookNotes?(
+  /**
+   * Clears `project_id` on every note row belonging to `projectId` when that project is deleted.
+   * Must preserve all note content (including `first_test`, `step_notes`, and `runs`) as separate
+   * unattached rows rather than merging into or overwriting an existing general (`project_id: null`) note.
+   */
+  detachProjectFromNotes(projectId: string, nowIso: string): Promise<number>;
+  /** Copies all personal note rows from an official/source playbook onto a newly forked copy. */
+  copyPlaybookNotes(
     fromPlaybookId: string,
     toPlaybookId: string,
     toScope: "private" | "official",
     nowIso: string,
   ): Promise<void>;
+  /** Deletes all personal playbook notes owned by the current user/account (for account erasure). */
+  deleteAllPlaybookNotes(): Promise<number>;
 }
 
 export interface CorePorts {

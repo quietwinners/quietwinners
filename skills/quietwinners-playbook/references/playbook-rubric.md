@@ -50,7 +50,7 @@ Extract every independent tactic the source supports, with no cap on count; neve
 
 ## 3. Tags and conditions
 
-Call `search_playbooks` (`mode` `catalog`) for the live tags, their `parent_id`, `aliases`, and `ai_note`. Never guess slugs. Put the primary tag first, add at most two more, use a parent tag only when no child fits (never both), and follow each `ai_note`. Personal labels go in top-level `custom_tags`.
+Call `search_playbooks` (`mode` `catalog`) for the live tags, their `parent_id`, `aliases`, and `ai_note`. Never guess slugs when the catalog is available. When the catalog is empty (such as on a self-hosted server), use 1 to 3 short lowercase `snake_case` English tags, reusing tags already in your library first. Put the primary tag first, add at most two more, use a parent tag only when no child fits (never both), and follow each `ai_note`. Personal labels go in top-level `custom_tags`.
 
 Tactics carry all four `conditions`. Follow the source when it states one; otherwise judge for a small team that uses AI coding and writing tools, not for the company in the story. Use `null` only when a field cannot be judged.
 
@@ -83,12 +83,12 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 | `flow` | Optional; only when the source lays out a real multi-stage funnel or loop |
 | `conflicts` | Optional; opposing sources on the tactic, with `side_a_quotes` and `side_b_quotes` |
 | `sources[].note` | AI-facing provenance notes only (such as commercial interest or login wall); never shown on the page. Anything that affects the reader's judgment goes in `proof[].caveat` |
-| `my_notes` | Separate personal layer (never in the body): project-tailored `step_notes`, user-product examples, `first_test` (only when the user asks to try it on their product), and first-party `runs` |
+| `my_notes` | Separate personal layer (never in the body): project-tailored `step_notes`, user-product examples, `first_test`, and first-party `runs` |
 
 ### Quotes and links
 
 - Attach verbatim `quotes` (`{ ref, text, from_image? }`) directly on every field that states outside-source facts: `proof[].quotes`, `why_it_works_quotes`, `comparison_table.quotes`, and `conflicts[].side_a_quotes` / `side_b_quotes`.
-- Copy in the source's original language, one full sentence per quote, up to 500 characters. If your page-reading tool caps verbatim quotes shorter, split into multiple quote entries instead of paraphrasing.
+- Copy one continuous sentence per quote, in the source's original language, up to 500 characters. Never join passages with "...", quote each list item separately, and keep the punctuation exactly as it appears. A standalone line of data (such as "Click-through rate: 2.4%") counts as a quote. If your page-reading tool caps verbatim quotes shorter, split into multiple quote entries instead of paraphrasing.
 - When a number appears only in an image or chart, transcribe the text shown on the image and set `from_image` `true`.
 - Every number and causal claim in `takeaway`, `summary`, `why_it_works`, or `claim_verdict.reasoning` must appear in the attached `quotes`; if it is not in the quote, leave it out.
 - For official rules with no site case, put the rule quote in `proof` with `subject` set to the platform name.
@@ -102,7 +102,7 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 2. **Steps stay strictly on how to do it**: one step if one suffices. You may add practical execution advice (the actions and order to carry the tactic out), but never invent strategies, features, or premises the source did not mention. Put what the source said or observed in `proof`, never retold in `steps`. Any number in `steps` or `caution` must come from platform rules or a quote in `proof`.
 3. **Keep optional fields genuinely optional**:
    - Write `caution` only for traps the source named or mistakes that cause real loss (follow the same number rule as `steps`).
-   - Write `examples` only when copy, layout, or code genuinely helps the reader execute. Use a made-up product in the playbook body; put user-product examples in `my_notes` (do not write both copies, and never invent prices, quotas, policies, or results for any real site or the user's product).
+   - When a step asks the reader to write copy, lay out a page, or paste code, give one short example with a made-up product. Otherwise leave examples out. Put user-product examples in `my_notes` (do not write both copies, and never invent prices, quotas, policies, or results for any real site or the user's product).
    - Write `why_it_works` only when the source explains why (with `why_it_works_quotes`).
    - Do not write `first_test` during intake; write `my_notes.first_test` only when the user asks to try the tactic on their product.
    - Omit a step's `detail` when its `title` already says enough.
@@ -124,8 +124,8 @@ Write like a teammate, not a marketing deck:
 
 | Part | Avoid | Write instead |
 |---|---|---|
-| **Title** (`tactic`) | `Use transparent trial billing timelines and pre-charge reminders to lift paid conversion` | `Keep onboarding emails on one activation track instead of complex branches` |
-| **Title** (`claim_check`) | `Good onboarding emails work well` *(drops the target audience)* | `Unexpected shipping fees drive far more checkout drops than form length` |
+| **Title** (`tactic`) | `Use streamlined single-track onboarding lifecycle sequences to boost activation` | `Keep onboarding emails on one activation track instead of complex branches` |
+| **Title** (`claim_check`) | `Good onboarding emails work well` *(drops the target audience)* | `Helpful, restrained onboarding emails still perform well with developers` |
 | **Proof** | `Team reported v3-v5 ran with a 7-day trial and 11% conversion. Later v7 switched to annual-only.` | `In its public write-up, Northwind, a habit-tracking app, reported 11% trial-to-paid conversion when offering trials on both monthly and annual plans. After limiting trials to the annual plan, conversion reached 15% and revenue per 100 installs rose 38%.` *(with verbatim `quotes`)* |
 | **Step** | **Title:** `Add a pre-billing notification trigger` / **Detail:** `Send users an automated notification trigger before their free trial ends so they know a charge is coming.` | **Title:** `Email trial users before their first charge` / **Detail:** *(omit — title says it all)* / **Caution:** `Link directly to one-click cancellation; burying the cancel link triggers chargebacks instead of saving renewals.` |
 | **Example** | `snippet`: `"Hi {{name}}, your [Product] trial ends in [X] days. Click here to manage [plan]."` | `compare` — **Bad:** `"Your trial is ending soon. Upgrade today to keep enjoying all Pro features."` / **Good:** `"Your PulseMail trial ends Friday, and we will charge $29 for the annual plan then. Keep using it to stay on, or cancel in two clicks here."` |
@@ -133,7 +133,7 @@ Write like a teammate, not a marketing deck:
 ### Field notes
 
 - **`proof`**: results first, then `reference` rows. `metric` is a result of this tactic, never overall site traffic. Report what the site actually did, even if your steps improve on it. On a `claim_check`, `cautionary` speaks against the belief, `positive` for it, and one site is enough when the belief is market-wide.
-- **`claim_verdict`**: `statement` uses the words people say; `reasoning` explains what is true and adds to the title (never just "false", since the page shows both side by side); `exceptions` appears only when the source gives one. `at_a_glance.best_for` names who tends to make this mistake.
+- **`claim_verdict`**: `statement` uses the words people say; `verdict` must be one of `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`; `reasoning` explains what is true and adds to the title (never just "false", since the page shows both side by side); `exceptions` appears only when the source gives one. `at_a_glance.best_for` names who tends to make this mistake.
 - **Status**: use `contested` only when sources disagree about the tactic as written; if you rewrote around the disputed part, use `active`.
 
 ## 5. Evidence and sources
@@ -156,7 +156,7 @@ Check every outside source for these six issues and record what you find in `sou
 
 1. Survivorship: one winner shown, failures hidden.
 2. Hidden head start: aged domain, audience, newsletter, budget, brand.
-3. Mixed attribution: undisclosed ads, seeding, or press; other posts by the same author crediting another channel for the same period.
+3. Mixed attribution: undisclosed ads, seeding, or press; check the author's other posts only when SKILL.md Step 1's follow-up check applies.
 4. Commercial interest: sells a tool, course, agency, or slot.
 5. Missing denominators: relative lifts or gross revenue without baseline, churn, refunds, or spend.
 6. Age and drift: open the official page the source cites; when it changed after publication, write the steps to the current version. A tactic that depends on a platform's ranking, ad auction, store review, or policy needs a source from the last two years or the platform's current page; with neither, keep it as a `draft` or skip it.
@@ -178,7 +178,7 @@ A tactic (`title` and `summary` are top-level arguments; the JSON below is `cont
     "skip_if": "Every page would need hand-written copy or heavy server compute"
   },
   "why_it_works": [
-    "Visitors searching for a specific calculation want the answer right away, and finishing it on the page earns trust before you introduce the paid workflow."
+    "Visitors typing an exact tax formula want the number immediately rather than a long guide, so answering on the page makes them more willing to click through."
   ],
   "why_it_works_quotes": [
     {
@@ -192,22 +192,24 @@ A tactic (`title` and `summary` are top-level arguments; the JSON below is `cont
       "metric": "Organic sign-ups +34% in six weeks",
       "takeaway": "In its blog post, Example Calc, a freelance invoicing app, reported replacing static tax guides with interactive calculators. Organic sign-ups rose 34% in six weeks while paid conversion stayed flat.",
       "when": "2026-08",
-      "caveat": "Paid conversion did not change during the same six-week window.",
+      "caveat": "The calculators launched the same week as an annual discount campaign, and free-to-paid conversion stayed flat.",
       "quotes": [
         {
           "ref": "R1",
           "text": "Six weeks after replacing our static tax guides with live calculators in August, organic sign-ups were up 34%, though free-to-paid conversion stayed flat."
+        },
+        {
+          "ref": "R1",
+          "text": "We launched the calculators the same week as our annual discount campaign."
         }
       ]
     }
   ],
   "how_to": {
-    "prerequisites": "Search queries where users need a concrete calculation",
     "steps": [
       {
         "title": "Put one working calculator above the fold for each search query",
-        "detail": "Render `<div data-calc></div>` with realistic defaults and no login wall.",
-        "caution": "Vary the inputs or formula on each page; pages that only swap a keyword rarely get indexed."
+        "detail": "Render `<div data-calc></div>` with realistic defaults and no login wall."
       },
       {
         "title": "Place one product next step directly under the computed result",
@@ -229,7 +231,7 @@ A tactic (`title` and `summary` are top-level arguments; the JSON below is `cont
     "ref": "R1", "title": "How we replaced guides with calculators", "author": "Author", "publisher": "Example Blog",
     "url": "https://example.com/post", "evidence_level": "L4", "origin": "author_claim",
     "published_at": "2026-10-01", "verified_at": "2026-12-01",
-    "note": "Author sells a related tool; the launch overlapped with a promotion."
+    "note": "Author sells a related invoicing tool."
   }]
 }
 ```
@@ -247,8 +249,7 @@ A claim check (`title` and `summary` are top-level arguments; the JSON below is 
   "claim_verdict": {
     "statement": "More page views mean the product is growing",
     "verdict": "contradicted",
-    "reasoning": "Page views count every page load, so splitting a flow raises page views even when sign-ups drop",
-    "exceptions": "Page views still help size ad inventory and spot broken pagination."
+    "reasoning": "In Example App's test, splitting one pricing page into five sub-pages raised page views 60% while completed sign-ups fell 4%, showing page views can climb even as conversions drop."
   },
   "proof": [
     {
@@ -282,7 +283,7 @@ Set the source aside and read the draft in the target language as a peer seeing 
 
 Then open the source again for the last check:
 
-5. **True to the source**: Check every claim in `proof`, `why_it_works`, `comparison_table`, `conflicts`, `claim_verdict`, and step `caution`s against its verbatim `quotes` copied directly from the page rather than recalled. If the page does not say it, remove it or omit the field. Then check each quote against the prose beside it:
+5. **True to the source**: Check every claim and number in `title`, `summary`, `proof`, `why_it_works`, `comparison_table`, `conflicts`, `claim_verdict`, and any figures or rules in `how_to.steps` and `caution` against verbatim `quotes` copied directly from the page rather than recalled. If the page does not say it, remove it or omit the field. (Practical traps that prevent real loss may be written in `caution` from general experience without a source quote, but any number, limit, or claim attributed to the source or platform must come from a platform rule or a quote in `proof`.) Then check each quote against the prose beside it:
    - a percentage keeps what it is a share of: `18% of shoppers surveyed have abandoned an order over X` is not `18% of abandoned orders come from X`, and figures from two different counts are never nested in each other;
    - a sentence about two groups, sites, versions, or periods holds for each of them;
    - it is no stronger than the page: `a few` stays a few, one site's story stays that site's story, and a guess (`I think`, `maybe`, `likely`) is told as a guess, with whose it is;

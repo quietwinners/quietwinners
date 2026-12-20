@@ -239,9 +239,10 @@ describe("SQLite PRAGMA user_version migrations and remote_tasks persistence", (
         [1, "baseline_and_remote_tasks"],
         [2, "graph_and_site_diffs"],
         [3, "remote_tasks_max_credits"],
+        [4, "playbook_notes"],
       ],
     );
-    assert.equal(LATEST_SCHEMA_VERSION, 3);
+    assert.equal(LATEST_SCHEMA_VERSION, 4);
 
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-mig-"));
     const dbPath = join(tmpDir, "quietwinners.db");
@@ -394,7 +395,7 @@ describe("SQLite PRAGMA user_version migrations and remote_tasks persistence", (
 
       const store = new SqliteSiteResearchStore({ dbPath });
       try {
-        assert.equal(store.getSchemaVersion(), 3);
+        assert.equal(store.getSchemaVersion(), LATEST_SCHEMA_VERSION);
         assert.ok(tableColumns(store.db, "remote_tasks").includes("max_credits"));
         const tables = store.db
           .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -402,6 +403,7 @@ describe("SQLite PRAGMA user_version migrations and remote_tasks persistence", (
           .map((row) => row.name);
         assert.ok(tables.includes("remote_tasks"));
         assert.ok(tables.includes("site_diffs"));
+        assert.ok(tables.includes("playbook_notes"));
         assert.deepEqual(
           tables.filter((name) => name.includes("watch")),
           [],

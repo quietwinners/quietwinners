@@ -33,7 +33,16 @@ import type {
   StoredTeardown,
   UpsertDispositionInput,
 } from "@quietwinners/core";
-import { DEFAULT_PROJECT_LOGS_RETENTION, normalizeHost } from "@quietwinners/core";
+import {
+  DEFAULT_PROJECT_LOGS_RETENTION,
+  mergePlaybookMyNotes,
+  normalizeHost,
+  type PlaybookFirstTest,
+  type PlaybookPersonalRun,
+  type PlaybookStepNote,
+  type StoredPlaybookMyNotes,
+  type UpsertPlaybookMyNotesInput,
+} from "@quietwinners/core";
 
 export interface SiteSummaryRow {
   host: string;
@@ -459,6 +468,38 @@ const REMOTE_TASKS_MAX_CREDITS_V3_SQL = `
 ALTER TABLE remote_tasks ADD COLUMN max_credits REAL;
 `;
 
+const PLAYBOOK_NOTES_V4_SQL = `
+-- Per-project personal playbook notes (my_notes), isolated from shareable playbook bodies and
+-- scoped by playbooks_dir so switching QUIETWINNERS_PLAYBOOKS_DIR never mixes notes across folders.
+CREATE TABLE IF NOT EXISTS playbook_notes (
+  id TEXT PRIMARY KEY,
+  playbooks_dir TEXT NOT NULL,
+  playbook_id TEXT NOT NULL,
+  playbook_scope TEXT NOT NULL,
+  project_id TEXT,
+  detached_at TEXT,
+  step_notes_json TEXT NOT NULL DEFAULT '[]',
+  first_test_json TEXT,
+  runs_json TEXT NOT NULL DEFAULT '[]',
+  updated_at TEXT NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_playbook_notes_project
+  ON playbook_notes(playbooks_dir, playbook_id, project_id)
+  WHERE project_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_playbook_notes_general
+  ON playbook_notes(playbooks_dir, playbook_id)
+  WHERE project_id IS NULL AND detached_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_playbook_notes_lookup
+  ON playbook_notes(playbooks_dir, playbook_id, updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_playbook_notes_project_id
+  ON playbook_notes(project_id)
+  WHERE project_id IS NOT NULL;
+`;
+
 export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
   {
     version: 1,
@@ -474,6 +515,11 @@ export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
     version: 3,
     name: "remote_tasks_max_credits",
     sql: REMOTE_TASKS_MAX_CREDITS_V3_SQL,
+  },
+  {
+    version: 4,
+    name: "playbook_notes",
+    sql: PLAYBOOK_NOTES_V4_SQL,
   },
 ];
 
@@ -2310,6 +2356,322 @@ export class SqliteSiteResearchStore
       safeRollback(this.db);
       throw error;
     }
+  }
+
+  // ---- Personal playbook notes (my_notes) ----
+
+  private parsePlaybookNoteRow(row: {
+    playbook_id: string;
+    playbook_scope: string;
+    project_id: string | null;
+    detached_at: string | null;
+    step_notes_json: string;
+    first_test_json: string | null;
+    runs_json: string;
+    updated_at: string;
+  }): { entry: StoredPlaybookMyNotes; detachedAt: string | null } {
+    const stepNotes = JSON.parse(row.step_notes_json) as unknown;
+    const firstTest = row.first_test_json ? (JSON.parse(row.first_test_json) as unknown) : null;
+    const runs = JSON.parse(row.runs_json) as unknown;
+    if (!Array.isArray(stepNotes) || !Array.isArray(runs)) {
+      throw new Error("Corrupted playbook_notes row in local SQLite database.");
+    }
+    const scope = row.playbook_scope === "official" ? "official" : "private";
+    return {
+      detachedAt: row.detached_at ?? null,
+      entry: {
+        playbook_id: row.playbook_id,
+        playbook_scope: scope,
+        project_id: row.project_id ?? null,
+        step_notes: (stepNotes as PlaybookStepNote[]).map((sn) => ({
+          step_id: sn.step_id ?? null,
+          ...(sn.note !== undefined ? { note: sn.note } : {}),
+          ...(sn.examples && sn.examples.length > 0 ? { examples: sn.examples } : {}),
+        })),
+        first_test: firstTest as PlaybookFirstTest | null,
+        runs: runs as PlaybookPersonalRun[],
+        updated_at: row.updated_at,
+      },
+    };
+  }
+
+  getPlaybookNotesForDir(
+    playbooksDir: string,
+    playbookId: string,
+    options?: { projectId?: string | null },
+  ): StoredPlaybookMyNotes[] {
+    const trimmedId = playbookId.trim();
+    if (!trimmedId) return [];
+    const rows = this.db
+      .prepare(
+        `SELECT playbook_id, playbook_scope, project_id, detached_at, step_notes_json, first_test_json, runs_json, updated_at
+         FROM playbook_notes
+         WHERE playbooks_dir = ? AND playbook_id = ?`,
+      )
+      .all(playbooksDir, trimmedId) as Array<{
+      playbook_id: string;
+      playbook_scope: string;
+      project_id: string | null;
+      detached_at: string | null;
+      step_notes_json: string;
+      first_test_json: string | null;
+      runs_json: string;
+      updated_at: string;
+    }>;
+
+    const parsed = rows.map((row) => this.parsePlaybookNoteRow(row));
+    const projectFilter = options?.projectId;
+    const filtered =
+      projectFilter === undefined
+        ? parsed
+        : projectFilter === null
+          ? parsed.filter((item) => item.entry.project_id === null)
+          : parsed.filter(
+              (item) => item.entry.project_id === projectFilter || item.entry.project_id === null,
+            );
+
+    filtered.sort((a, b) => {
+      if (typeof projectFilter === "string") {
+        const aExact = a.entry.project_id === projectFilter ? 0 : 1;
+        const bExact = b.entry.project_id === projectFilter ? 0 : 1;
+        if (aExact !== bExact) return aExact - bExact;
+      }
+      const aNull = a.entry.project_id === null ? 1 : 0;
+      const bNull = b.entry.project_id === null ? 1 : 0;
+      if (aNull !== bNull) return aNull - bNull;
+      const aDetached = a.detachedAt ? 1 : 0;
+      const bDetached = b.detachedAt ? 1 : 0;
+      if (aDetached !== bDetached) return aDetached - bDetached;
+      return b.entry.updated_at.localeCompare(a.entry.updated_at);
+    });
+
+    return filtered.map((item) => item.entry);
+  }
+
+  upsertPlaybookNotesForDir(
+    playbooksDir: string,
+    input: UpsertPlaybookMyNotesInput,
+  ): StoredPlaybookMyNotes | null {
+    const playbookId = input.playbookId.trim();
+    const projectId =
+      typeof input.notes.project_id === "string" && input.notes.project_id.trim()
+        ? input.notes.project_id.trim()
+        : null;
+
+    return runWithSqliteBusyRetry(() => {
+      this.db.exec("BEGIN IMMEDIATE");
+      try {
+        const existingRow = (
+          projectId !== null
+            ? this.db
+                .prepare(
+                  `SELECT id, playbook_id, playbook_scope, project_id, detached_at, step_notes_json, first_test_json, runs_json, updated_at
+                   FROM playbook_notes
+                   WHERE playbooks_dir = ? AND playbook_id = ? AND project_id = ?`,
+                )
+                .get(playbooksDir, playbookId, projectId)
+            : this.db
+                .prepare(
+                  `SELECT id, playbook_id, playbook_scope, project_id, detached_at, step_notes_json, first_test_json, runs_json, updated_at
+                   FROM playbook_notes
+                   WHERE playbooks_dir = ? AND playbook_id = ? AND project_id IS NULL AND detached_at IS NULL`,
+                )
+                .get(playbooksDir, playbookId)
+        ) as
+          | {
+              id: string;
+              playbook_id: string;
+              playbook_scope: string;
+              project_id: string | null;
+              detached_at: string | null;
+              step_notes_json: string;
+              first_test_json: string | null;
+              runs_json: string;
+              updated_at: string;
+            }
+          | undefined;
+
+        const existingEntry = existingRow ? this.parsePlaybookNoteRow(existingRow).entry : null;
+        const merged = mergePlaybookMyNotes(existingEntry, input.notes, {
+          playbookId,
+          playbookScope: input.playbookScope,
+          projectId,
+          nowIso: input.nowIso,
+        });
+
+        if (!merged) {
+          if (existingRow) {
+            this.db.prepare("DELETE FROM playbook_notes WHERE id = ?").run(existingRow.id);
+          }
+          this.db.exec("COMMIT");
+          return null;
+        }
+
+        const stepNotesJson = JSON.stringify(merged.step_notes);
+        const firstTestJson = merged.first_test ? JSON.stringify(merged.first_test) : null;
+        const runsJson = JSON.stringify(merged.runs);
+
+        if (existingRow) {
+          this.db
+            .prepare(
+              `UPDATE playbook_notes
+               SET playbook_scope = ?, step_notes_json = ?, first_test_json = ?, runs_json = ?, updated_at = ?
+               WHERE id = ?`,
+            )
+            .run(merged.playbook_scope, stepNotesJson, firstTestJson, runsJson, merged.updated_at, existingRow.id);
+        } else {
+          this.db
+            .prepare(
+              `INSERT INTO playbook_notes
+               (id, playbooks_dir, playbook_id, playbook_scope, project_id, detached_at, step_notes_json, first_test_json, runs_json, updated_at)
+               VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+            )
+            .run(
+              randomUUID(),
+              playbooksDir,
+              merged.playbook_id,
+              merged.playbook_scope,
+              merged.project_id,
+              stepNotesJson,
+              firstTestJson,
+              runsJson,
+              merged.updated_at,
+            );
+        }
+
+        this.db.exec("COMMIT");
+        return merged;
+      } catch (error) {
+        safeRollback(this.db);
+        throw error;
+      }
+    });
+  }
+
+  detachProjectFromNotesForDir(playbooksDir: string, projectId: string, nowIso: string): number {
+    const trimmed = projectId.trim();
+    if (!trimmed) return 0;
+    return runWithSqliteBusyRetry(() => {
+      this.db.exec("BEGIN IMMEDIATE");
+      try {
+        const res = this.db
+          .prepare(
+            `UPDATE playbook_notes
+             SET project_id = NULL, detached_at = ?, updated_at = ?
+             WHERE playbooks_dir = ? AND project_id = ?`,
+          )
+          .run(nowIso, nowIso, playbooksDir, trimmed);
+        this.db.exec("COMMIT");
+        return Number(res.changes ?? 0);
+      } catch (error) {
+        safeRollback(this.db);
+        throw error;
+      }
+    });
+  }
+
+  copyPlaybookNotesForDir(
+    playbooksDir: string,
+    fromPlaybookId: string,
+    toPlaybookId: string,
+    toScope: "private" | "official",
+    nowIso: string,
+  ): void {
+    const srcId = fromPlaybookId.trim();
+    const dstId = toPlaybookId.trim();
+    if (!srcId || !dstId || srcId === dstId) return;
+
+    runWithSqliteBusyRetry(() => {
+      this.db.exec("BEGIN IMMEDIATE");
+      try {
+        const sourceRows = this.db
+          .prepare(
+            `SELECT project_id, detached_at, step_notes_json, first_test_json, runs_json
+             FROM playbook_notes
+             WHERE playbooks_dir = ? AND playbook_id = ?`,
+          )
+          .all(playbooksDir, srcId) as Array<{
+          project_id: string | null;
+          detached_at: string | null;
+          step_notes_json: string;
+          first_test_json: string | null;
+          runs_json: string;
+        }>;
+        if (sourceRows.length === 0) {
+          this.db.exec("COMMIT");
+          return;
+        }
+
+        const insertStmt = this.db.prepare(
+          `INSERT INTO playbook_notes
+           (id, playbooks_dir, playbook_id, playbook_scope, project_id, detached_at, step_notes_json, first_test_json, runs_json, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        );
+
+        for (const src of sourceRows) {
+          if (src.project_id !== null) {
+            const exists = this.db
+              .prepare(
+                `SELECT 1 FROM playbook_notes
+                 WHERE playbooks_dir = ? AND playbook_id = ? AND project_id = ?`,
+              )
+              .get(playbooksDir, dstId, src.project_id);
+            if (exists) continue;
+          } else if (src.detached_at === null) {
+            const exists = this.db
+              .prepare(
+                `SELECT 1 FROM playbook_notes
+                 WHERE playbooks_dir = ? AND playbook_id = ? AND project_id IS NULL AND detached_at IS NULL`,
+              )
+              .get(playbooksDir, dstId);
+            if (exists) continue;
+          } else {
+            const exists = this.db
+              .prepare(
+                `SELECT 1 FROM playbook_notes
+                 WHERE playbooks_dir = ? AND playbook_id = ? AND project_id IS NULL AND detached_at IS NOT NULL
+                   AND step_notes_json = ? AND COALESCE(first_test_json, '') = COALESCE(?, '') AND runs_json = ?`,
+              )
+              .get(playbooksDir, dstId, src.step_notes_json, src.first_test_json, src.runs_json);
+            if (exists) continue;
+          }
+
+          insertStmt.run(
+            randomUUID(),
+            playbooksDir,
+            dstId,
+            toScope,
+            src.project_id,
+            src.detached_at,
+            src.step_notes_json,
+            src.first_test_json,
+            src.runs_json,
+            nowIso,
+          );
+        }
+
+        this.db.exec("COMMIT");
+      } catch (error) {
+        safeRollback(this.db);
+        throw error;
+      }
+    });
+  }
+
+  deleteAllPlaybookNotesForDir(playbooksDir?: string): number {
+    return runWithSqliteBusyRetry(() => {
+      this.db.exec("BEGIN IMMEDIATE");
+      try {
+        const res = playbooksDir
+          ? this.db.prepare("DELETE FROM playbook_notes WHERE playbooks_dir = ?").run(playbooksDir)
+          : this.db.prepare("DELETE FROM playbook_notes").run();
+        this.db.exec("COMMIT");
+        return Number(res.changes ?? 0);
+      } catch (error) {
+        safeRollback(this.db);
+        throw error;
+      }
+    });
   }
 
 }

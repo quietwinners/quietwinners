@@ -9306,7 +9306,10 @@
                                   ]
                                 },
                                 "examples": {
-                                  "type": "array",
+                                  "type": [
+                                    "array",
+                                    "null"
+                                  ],
                                   "items": {
                                     "type": "object",
                                     "properties": {
@@ -9783,7 +9786,10 @@
                                     ]
                                   },
                                   "examples": {
-                                    "type": "array",
+                                    "type": [
+                                      "array",
+                                      "null"
+                                    ],
                                     "items": {
                                       "type": "object",
                                       "properties": {
@@ -10514,13 +10520,13 @@
               "maxLength": 64
             },
             "query": {
-              "description": "Optional plain-language search phrase for `list` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`).",
+              "description": "Optional plain-language search phrase for `list` or `dedup` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`).",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
             },
             "tags": {
-              "description": "Optional list of catalog tag slugs to filter private playbooks in `list` mode.",
+              "description": "Optional list of catalog tag slugs to filter private playbooks in `list` or `dedup` mode.",
               "type": "array",
               "minItems": 1,
               "maxItems": 10,
@@ -10532,7 +10538,7 @@
               }
             },
             "custom_tags": {
-              "description": "Optional list of personal custom tag labels in `list` mode (returns entries matching all given labels, case-insensitive).",
+              "description": "Optional list of personal custom tag labels in `list` or `dedup` mode (returns entries matching all given labels, case-insensitive).",
               "type": "array",
               "minItems": 1,
               "maxItems": 20,
@@ -10586,7 +10592,7 @@
               "default": false
             },
             "include_superseded": {
-              "description": "Include entries with `knowledge_status` `superseded` in `list` mode. Defaults to false.",
+              "description": "Include entries with `knowledge_status` `superseded` in `list` or `dedup` mode. Defaults to false.",
               "type": "boolean",
               "default": false
             },
@@ -11407,7 +11413,10 @@
                                   ]
                                 },
                                 "examples": {
-                                  "type": "array",
+                                  "type": [
+                                    "array",
+                                    "null"
+                                  ],
                                   "items": {
                                     "type": "object",
                                     "properties": {
@@ -12464,7 +12473,7 @@
         ],
         "local_description": "List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.\n\nIn `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`) without full bodies. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.\n\nPass `private_playbook_id` (or `mode` `detail`) for full structured `content`, `body_markdown`, and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. When you name a playbook to the user, link its title to its `url`. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.",
         "local_parameters": {
-          "tags": "Optional list of tag slugs to filter the user's playbooks in `list` mode.",
+          "tags": "Optional list of tag slugs to filter the user's playbooks in `list` or `dedup` mode.",
           "private_playbook_id": "Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `body_markdown`, and optional `revisions`.",
           "include_revisions": "When true with `private_playbook_id`, returns the five most recent content versions (`revisions`) for review or `rollback_to_version`. Archiving, restoring, and checks change no text, so they renumber the current version's revision instead of adding one. Each revision carries its `version_label` and the `change_type` that produced it (null when unrecorded). Defaults to false."
         },
@@ -12692,14 +12701,14 @@
                   "additionalProperties": false
                 },
                 "why_it_works": {
-                  "description": "Optional paragraphs explaining why users or the platform react this way. Omit when self-evident. Not allowed on a `claim_check`.",
+                  "description": "Only the reason the source itself gives. Omit when the source does not explain why. Requires `why_it_works_quotes` on active entries.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
                 "why_it_works_quotes": {
-                  "description": "Optional verbatim original-language source quotes backing causal claims in `why_it_works`.",
+                  "description": "Required on active entries whenever `why_it_works` is present.",
                   "type": "array",
                   "maxItems": 10,
                   "items": {
@@ -12712,7 +12721,7 @@
                         "maxLength": 16
                       },
                       "text": {
-                        "description": "Verbatim original-language quote (up to 500 characters).",
+                        "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 500
@@ -12730,7 +12739,7 @@
                   }
                 },
                 "flow": {
-                  "description": "Optional 2 to 6 step funnel or loop diagram when stages add clarity beyond prose.",
+                  "description": "Only when the source lays out a real multi-stage funnel or loop.",
                   "type": "array",
                   "minItems": 2,
                   "maxItems": 6,
@@ -12797,7 +12806,7 @@
                         ]
                       },
                       "when": {
-                        "description": "Optional timeframe when the result occurred (up to 80 characters, such as 2025 Q4 or Oct 2025).",
+                        "description": "Only when the event date differs from the source's `published_at`.",
                         "type": [
                           "string",
                           "null"
@@ -12805,7 +12814,7 @@
                         "maxLength": 80
                       },
                       "caveat": {
-                        "description": "Optional limitation, missing baseline, or confounding factor for this case (up to 400 characters).",
+                        "description": "Optional limitation, missing baseline, or confounding factor that affects how readers weigh this case (up to 400 characters).",
                         "type": [
                           "string",
                           "null"
@@ -12826,7 +12835,7 @@
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
@@ -12933,7 +12942,7 @@
                             "maxLength": 16
                           },
                           "text": {
-                            "description": "Verbatim original-language quote (up to 500 characters).",
+                            "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 500
@@ -12994,7 +13003,7 @@
                             ]
                           },
                           "caution": {
-                            "description": "Optional concrete trap that breaks or backfires on this step and how to avoid it.",
+                            "description": "Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.",
                             "type": [
                               "string",
                               "null"
@@ -13156,7 +13165,7 @@
                         ]
                       },
                       "note": {
-                        "description": "Optional private doubts about this source (bias, missing baseline, confounders).",
+                        "description": "Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or which original a retelling summarizes. Put facts that affect how readers weigh a result in `proof[].caveat`.",
                         "type": [
                           "string",
                           "null"
@@ -13195,7 +13204,7 @@
                       "type": "string"
                     },
                     "exceptions": {
-                      "description": "Optional cases where the belief or metric still holds.",
+                      "description": "Only exceptions the source states.",
                       "type": [
                         "string",
                         "null"
@@ -13237,7 +13246,7 @@
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
@@ -13268,7 +13277,7 @@
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
@@ -13476,14 +13485,14 @@
                   "maxLength": 64
                 },
                 "step_notes": {
-                  "description": "Optional personal notes or project-specific examples attached to a step (`step_id`, such as s1) or to the whole playbook (`step_id` null).",
+                  "description": "Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all). On create, steps without an id are numbered s1, s2, ... in order, so use those.",
                   "type": "array",
                   "maxItems": 30,
                   "items": {
                     "type": "object",
                     "properties": {
                       "step_id": {
-                        "description": "Step `id` to attach to (such as s1), or null for a playbook-level note.",
+                        "description": "Step `id` to attach to (such as s1), or null for a playbook-level note. On create, steps without an id are numbered s1, s2, ... in order, so use those.",
                         "type": [
                           "string",
                           "null"
@@ -13491,7 +13500,7 @@
                         "maxLength": 32
                       },
                       "note": {
-                        "description": "Optional personal note tailored to your product or workflow.",
+                        "description": "Optional personal note tailored to your product or workflow, or null/empty (with no `examples`) to clear this step's note.",
                         "type": [
                           "string",
                           "null"
@@ -13499,7 +13508,10 @@
                       },
                       "examples": {
                         "description": "Optional project-specific `snippet` or `compare` examples for this step.",
-                        "type": "array",
+                        "type": [
+                          "array",
+                          "null"
+                        ],
                         "items": {
                           "type": "object",
                           "properties": {
@@ -14256,7 +14268,10 @@
                                 ]
                               },
                               "examples": {
-                                "type": "array",
+                                "type": [
+                                  "array",
+                                  "null"
+                                ],
                                 "items": {
                                   "type": "object",
                                   "properties": {
@@ -14394,6 +14409,12 @@
                     }
                   ]
                 },
+                "my_notes_error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "quality_report": {
                   "type": "object",
                   "properties": {
@@ -14512,6 +14533,15 @@
                     "official"
                   ]
                 },
+                "target_verified": {
+                  "type": "boolean"
+                },
+                "notes_notice": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "redirected_from_playbook_id": {
                   "type": [
                     "string",
@@ -14569,7 +14599,10 @@
                                 ]
                               },
                               "examples": {
-                                "type": "array",
+                                "type": [
+                                  "array",
+                                  "null"
+                                ],
                                 "items": {
                                   "type": "object",
                                   "properties": {
@@ -14763,6 +14796,15 @@
                     "private",
                     "official",
                     null
+                  ]
+                },
+                "target_verified": {
+                  "type": "boolean"
+                },
+                "notes_notice": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "redirected_from_playbook_id": {
@@ -15236,33 +15278,33 @@
                   "additionalProperties": false
                 },
                 "why_it_works": {
-                  "description": "Optional paragraphs explaining why the tactic works. Disallowed on `claim_check`.",
+                  "description": "Only the reason the source itself gives. Omit when the source does not explain why. Requires `why_it_works_quotes` on active entries.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
                 "why_it_works_quotes": {
-                  "description": "Optional verbatim original-language source quotes backing `why_it_works`.",
+                  "description": "Required on active entries whenever `why_it_works` is present.",
                   "type": "array",
                   "maxItems": 10,
                   "items": {
                     "type": "object",
                     "properties": {
                       "ref": {
-                        "description": "Source citation id in `content.sources`.",
+                        "description": "Source ref (R1).",
                         "type": "string",
                         "minLength": 2,
                         "maxLength": 16
                       },
                       "text": {
-                        "description": "Verbatim original-language quote (up to 500 characters).",
+                        "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 500
                       },
                       "from_image": {
-                        "description": "Set true when transcribed from an image or chart.",
+                        "description": "True if transcribed from an image.",
                         "type": "boolean"
                       }
                     },
@@ -15274,7 +15316,7 @@
                   }
                 },
                 "flow": {
-                  "description": "Optional 2 to 6 step funnel or loop diagram.",
+                  "description": "Only when the source lays out a real multi-stage funnel or loop.",
                   "type": "array",
                   "minItems": 2,
                   "maxItems": 6,
@@ -15309,7 +15351,7 @@
                     "type": "object",
                     "properties": {
                       "subject": {
-                        "description": "Observed site, product, or study name.",
+                        "description": "Site, product, or study.",
                         "type": "string"
                       },
                       "outcome": {
@@ -15323,25 +15365,25 @@
                         ]
                       },
                       "metric": {
-                        "description": "Optional short metric specific to this tactic.",
+                        "description": "Tactic metric.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "takeaway": {
-                        "description": "Standalone factual summary of who they are, what they did, and observed results.",
+                        "description": "Standalone factual summary.",
                         "type": "string"
                       },
                       "host": {
-                        "description": "Optional normalized website hostname.",
+                        "description": "Optional host.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "when": {
-                        "description": "Optional timeframe when the result occurred (up to 80 characters).",
+                        "description": "Only when the event date differs from the source's `published_at`.",
                         "type": [
                           "string",
                           "null"
@@ -15349,7 +15391,7 @@
                         "maxLength": 80
                       },
                       "caveat": {
-                        "description": "Optional limitation or confounder for this case (up to 400 characters).",
+                        "description": "Optional limitation or confounder affecting how readers weigh this case (up to 400 characters).",
                         "type": [
                           "string",
                           "null"
@@ -15357,26 +15399,26 @@
                         "maxLength": 400
                       },
                       "quotes": {
-                        "description": "Verbatim original-language quotes from `sources`.",
+                        "description": "Source quotes.",
                         "type": "array",
                         "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source citation id in `content.sources`.",
+                              "description": "Source ref (R1).",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "Set true when transcribed from an image or chart.",
+                              "description": "True if transcribed from an image.",
                               "type": "boolean"
                             }
                           },
@@ -15388,7 +15430,7 @@
                         }
                       },
                       "verified_at": {
-                        "description": "Optional YYYY-MM-DD verification date.",
+                        "description": "YYYY-MM-DD checked.",
                         "type": [
                           "string",
                           "null"
@@ -15471,19 +15513,19 @@
                         "type": "object",
                         "properties": {
                           "ref": {
-                            "description": "Source citation id in `content.sources`.",
+                            "description": "Source ref (R1).",
                             "type": "string",
                             "minLength": 2,
                             "maxLength": 16
                           },
                           "text": {
-                            "description": "Verbatim original-language quote (up to 500 characters).",
+                            "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 500
                           },
                           "from_image": {
-                            "description": "Set true when transcribed from an image or chart.",
+                            "description": "True if transcribed from an image.",
                             "type": "boolean"
                           }
                         },
@@ -15531,21 +15573,21 @@
                             "type": "string"
                           },
                           "detail": {
-                            "description": "Optional implementation detail.",
+                            "description": "Optional detail.",
                             "type": [
                               "string",
                               "null"
                             ]
                           },
                           "caution": {
-                            "description": "Optional concrete trap and how to avoid it.",
+                            "description": "Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.",
                             "type": [
                               "string",
                               "null"
                             ]
                           },
                           "examples": {
-                            "description": "Optional general copy-ready `snippet` or `compare` examples.",
+                            "description": "Optional general examples.",
                             "type": "array",
                             "items": {
                               "type": "object",
@@ -15559,32 +15601,32 @@
                                   ]
                                 },
                                 "label": {
-                                  "description": "Short heading for the example.",
+                                  "description": "Short heading.",
                                   "type": "string"
                                 },
                                 "bad": {
-                                  "description": "Common-mistake version (for `compare`).",
+                                  "description": "Bad version.",
                                   "type": [
                                     "string",
                                     "null"
                                   ]
                                 },
                                 "good": {
-                                  "description": "Better version (for `compare`).",
+                                  "description": "Good version.",
                                   "type": [
                                     "string",
                                     "null"
                                   ]
                                 },
                                 "text": {
-                                  "description": "Copy-ready text or code (for `snippet`).",
+                                  "description": "Copy-ready text.",
                                   "type": [
                                     "string",
                                     "null"
                                   ]
                                 },
                                 "style": {
-                                  "description": "Optional style for `snippet`: `prose` or `code`.",
+                                  "description": "`prose` or `code`.",
                                   "type": [
                                     "string",
                                     "null"
@@ -15642,14 +15684,14 @@
                         ]
                       },
                       "url": {
-                        "description": "Public http(s) URL, or null when offline or internal (requires `locator`).",
+                        "description": "http(s) URL, or null (with `locator`).",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "locator": {
-                        "description": "Human-readable location for a non-URL source.",
+                        "description": "Location for non-URL source.",
                         "type": [
                           "string",
                           "null"
@@ -15679,28 +15721,28 @@
                         ]
                       },
                       "published_at": {
-                        "description": "Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).",
+                        "description": "YYYY-MM-DD, YYYY-MM, or null (with `date_note`).",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "date_note": {
-                        "description": "Timing explanation when `published_at` is null or month-only.",
+                        "description": "Timing note when undated/month-only.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "verified_at": {
-                        "description": "YYYY-MM-DD date when this source was read.",
+                        "description": "YYYY-MM-DD read date.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "note": {
-                        "description": "Optional private caveat or doubt about this source.",
+                        "description": "Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or retelling source. Put reader caveats in `proof[].caveat`.",
                         "type": [
                           "string",
                           "null"
@@ -15739,7 +15781,7 @@
                       "type": "string"
                     },
                     "exceptions": {
-                      "description": "Optional cases where the belief still applies.",
+                      "description": "Only exceptions the source states.",
                       "type": [
                         "string",
                         "null"
@@ -15760,34 +15802,34 @@
                     "type": "object",
                     "properties": {
                       "side_a": {
-                        "description": "First conflicting position.",
+                        "description": "Position A.",
                         "type": "string"
                       },
                       "side_b": {
-                        "description": "Opposing position.",
+                        "description": "Position B.",
                         "type": "string"
                       },
                       "side_a_quotes": {
-                        "description": "Verbatim source quotes supporting `side_a`.",
+                        "description": "Quotes for `side_a`.",
                         "type": "array",
                         "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source citation id in `content.sources`.",
+                              "description": "Source ref (R1).",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "Set true when transcribed from an image or chart.",
+                              "description": "True if transcribed from an image.",
                               "type": "boolean"
                             }
                           },
@@ -15799,26 +15841,26 @@
                         }
                       },
                       "side_b_quotes": {
-                        "description": "Verbatim source quotes supporting `side_b`.",
+                        "description": "Quotes for `side_b`.",
                         "type": "array",
                         "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source citation id in `content.sources`.",
+                              "description": "Source ref (R1).",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "Set true when transcribed from an image or chart.",
+                              "description": "True if transcribed from an image.",
                               "type": "boolean"
                             }
                           },
@@ -15876,13 +15918,13 @@
                   ],
                   "properties": {
                     "playbook_id": {
-                      "description": "Official playbook identifier.",
+                      "description": "Official id.",
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 80
                     },
                     "version": {
-                      "description": "Official version number.",
+                      "description": "Official version.",
                       "type": "integer",
                       "minimum": 1
                     }
@@ -15901,7 +15943,7 @@
                     "type": "object",
                     "properties": {
                       "playbook_id": {
-                        "description": "Official playbook identifier.",
+                        "description": "Official id.",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 80
@@ -15943,11 +15985,11 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "description": "Related playbook id.",
+                        "description": "Playbook id.",
                         "type": "string"
                       },
                       "why": {
-                        "description": "How the linked playbook relates.",
+                        "description": "Relation note.",
                         "type": "string"
                       }
                     },
@@ -16157,21 +16199,52 @@
                   "additionalProperties": false
                 },
                 "append_why_it_works": {
-                  "description": "Paragraphs to append to `why_it_works`.",
+                  "description": "Only reasons the source itself gives, appended to `why_it_works`. Active entries require new quotes in `append_why_it_works_quotes` or `set_why_it_works_quotes`.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
                 "set_why_it_works": {
-                  "description": "Replacement list of `why_it_works` paragraphs (cannot combine with `append_why_it_works`).",
+                  "description": "Only reasons the source itself gives (replacement list; omit or pass `[]` with `set_why_it_works_quotes` null to clear). Requires `why_it_works_quotes` on active entries.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
+                "append_why_it_works_quotes": {
+                  "description": "New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on active entries; cannot combine with `set_why_it_works_quotes`).",
+                  "type": "array",
+                  "maxItems": 10,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ref": {
+                        "description": "Source ref (R1).",
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 16
+                      },
+                      "text": {
+                        "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "from_image": {
+                        "description": "True if transcribed from an image.",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "ref",
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "set_why_it_works_quotes": {
-                  "description": "Optional replacement verbatim source quotes for `why_it_works`, or null to clear.",
+                  "description": "Required on active entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty).",
                   "type": [
                     "array",
                     "null"
@@ -16181,19 +16254,19 @@
                     "type": "object",
                     "properties": {
                       "ref": {
-                        "description": "Source citation id in `content.sources`.",
+                        "description": "Source ref (R1).",
                         "type": "string",
                         "minLength": 2,
                         "maxLength": 16
                       },
                       "text": {
-                        "description": "Verbatim original-language quote (up to 500 characters).",
+                        "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 500
                       },
                       "from_image": {
-                        "description": "Set true when transcribed from an image or chart.",
+                        "description": "True if transcribed from an image.",
                         "type": "boolean"
                       }
                     },
@@ -16205,7 +16278,7 @@
                   }
                 },
                 "set_flow": {
-                  "description": "Optional replacement 2 to 6 step flow diagram, or null to remove.",
+                  "description": "Only when the source lays out a real multi-stage funnel or loop (or null to remove).",
                   "type": [
                     "array",
                     "null"
@@ -16242,7 +16315,7 @@
                     "type": "object",
                     "properties": {
                       "subject": {
-                        "description": "Observed site, product, or study name.",
+                        "description": "Site, product, or study.",
                         "type": "string"
                       },
                       "outcome": {
@@ -16256,25 +16329,25 @@
                         ]
                       },
                       "metric": {
-                        "description": "Optional short metric specific to this tactic.",
+                        "description": "Tactic metric.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "takeaway": {
-                        "description": "Standalone factual summary of who they are, what they did, and observed results.",
+                        "description": "Standalone factual summary.",
                         "type": "string"
                       },
                       "host": {
-                        "description": "Optional normalized website hostname.",
+                        "description": "Optional host.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "when": {
-                        "description": "Optional timeframe (up to 80 characters).",
+                        "description": "Only when the event date differs from the source's `published_at`.",
                         "type": [
                           "string",
                           "null"
@@ -16282,7 +16355,7 @@
                         "maxLength": 80
                       },
                       "caveat": {
-                        "description": "Optional limitation or confounder (up to 400 characters).",
+                        "description": "Reader caveat (max 400 chars).",
                         "type": [
                           "string",
                           "null"
@@ -16290,26 +16363,26 @@
                         "maxLength": 400
                       },
                       "quotes": {
-                        "description": "Verbatim original-language quotes from `sources`.",
+                        "description": "Source quotes.",
                         "type": "array",
                         "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source citation id in `content.sources`.",
+                              "description": "Source ref (R1).",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "Set true when transcribed from an image or chart.",
+                              "description": "True if transcribed from an image.",
                               "type": "boolean"
                             }
                           },
@@ -16321,14 +16394,14 @@
                         }
                       },
                       "verified_at": {
-                        "description": "Optional YYYY-MM-DD verification date.",
+                        "description": "YYYY-MM-DD checked.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "data_sources": {
-                        "description": "Optional Quiet Winners data sources backing the metric.",
+                        "description": "Data sources.",
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -16359,7 +16432,7 @@
                     "type": "object",
                     "properties": {
                       "subject": {
-                        "description": "Observed site, product, or study name.",
+                        "description": "Site, product, or study.",
                         "type": "string"
                       },
                       "outcome": {
@@ -16373,25 +16446,25 @@
                         ]
                       },
                       "metric": {
-                        "description": "Optional short metric specific to this tactic.",
+                        "description": "Tactic metric.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "takeaway": {
-                        "description": "Standalone factual summary of who they are, what they did, and observed results.",
+                        "description": "Standalone factual summary.",
                         "type": "string"
                       },
                       "host": {
-                        "description": "Optional normalized website hostname.",
+                        "description": "Optional host.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "when": {
-                        "description": "Optional timeframe (up to 80 characters).",
+                        "description": "Only when the event date differs from the source's `published_at`.",
                         "type": [
                           "string",
                           "null"
@@ -16399,7 +16472,7 @@
                         "maxLength": 80
                       },
                       "caveat": {
-                        "description": "Optional limitation or confounder (up to 400 characters).",
+                        "description": "Reader caveat (max 400 chars).",
                         "type": [
                           "string",
                           "null"
@@ -16407,26 +16480,26 @@
                         "maxLength": 400
                       },
                       "quotes": {
-                        "description": "Verbatim original-language quotes from `sources`.",
+                        "description": "Source quotes.",
                         "type": "array",
                         "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source citation id in `content.sources`.",
+                              "description": "Source ref (R1).",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "Set true when transcribed from an image or chart.",
+                              "description": "True if transcribed from an image.",
                               "type": "boolean"
                             }
                           },
@@ -16438,14 +16511,14 @@
                         }
                       },
                       "verified_at": {
-                        "description": "Optional YYYY-MM-DD verification date.",
+                        "description": "YYYY-MM-DD checked.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "data_sources": {
-                        "description": "Optional Quiet Winners data sources backing the metric.",
+                        "description": "Data sources.",
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -16524,19 +16597,19 @@
                         "type": "object",
                         "properties": {
                           "ref": {
-                            "description": "Source citation id in `content.sources`.",
+                            "description": "Source ref (R1).",
                             "type": "string",
                             "minLength": 2,
                             "maxLength": 16
                           },
                           "text": {
-                            "description": "Verbatim original-language quote (up to 500 characters).",
+                            "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 500
                           },
                           "from_image": {
-                            "description": "Set true when transcribed from an image or chart.",
+                            "description": "True if transcribed from an image.",
                             "type": "boolean"
                           }
                         },
@@ -16568,7 +16641,7 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "description": "Optional step id (omit to let the server assign the next unused id).",
+                        "description": "Omit on `append_steps`; the server assigns the next unused id.",
                         "type": [
                           "string",
                           "null"
@@ -16576,25 +16649,25 @@
                         "maxLength": 32
                       },
                       "title": {
-                        "description": "Short imperative step title.",
+                        "description": "Step title.",
                         "type": "string"
                       },
                       "detail": {
-                        "description": "Optional implementation detail.",
+                        "description": "Optional detail.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "caution": {
-                        "description": "Optional trap and how to avoid it.",
+                        "description": "Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "examples": {
-                        "description": "Optional general copy-ready `snippet` or `compare` examples.",
+                        "description": "Optional general examples.",
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -16608,32 +16681,32 @@
                               ]
                             },
                             "label": {
-                              "description": "Short heading for the example.",
+                              "description": "Short heading.",
                               "type": "string"
                             },
                             "bad": {
-                              "description": "Common-mistake version (for `compare`).",
+                              "description": "Bad version.",
                               "type": [
                                 "string",
                                 "null"
                               ]
                             },
                             "good": {
-                              "description": "Better version (for `compare`).",
+                              "description": "Good version.",
                               "type": [
                                 "string",
                                 "null"
                               ]
                             },
                             "text": {
-                              "description": "Copy-ready text or code (for `snippet`).",
+                              "description": "Copy-ready text.",
                               "type": [
                                 "string",
                                 "null"
                               ]
                             },
                             "style": {
-                              "description": "Optional style for `snippet`: `prose` or `code`.",
+                              "description": "`prose` or `code`.",
                               "type": [
                                 "string",
                                 "null"
@@ -16666,7 +16739,7 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "description": "Existing step `id` (such as s1) to preserve note attachments, or omit for a new step.",
+                        "description": "Current version step `id` (such as s1) to preserve note attachments, or omit for a new step. Unknown or deleted ids are rejected.",
                         "type": [
                           "string",
                           "null"
@@ -16674,25 +16747,25 @@
                         "maxLength": 32
                       },
                       "title": {
-                        "description": "Short imperative step title.",
+                        "description": "Step title.",
                         "type": "string"
                       },
                       "detail": {
-                        "description": "Optional implementation detail.",
+                        "description": "Optional detail.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "caution": {
-                        "description": "Optional trap and how to avoid it.",
+                        "description": "Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "examples": {
-                        "description": "Optional general copy-ready `snippet` or `compare` examples.",
+                        "description": "Optional general examples.",
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -16706,32 +16779,32 @@
                               ]
                             },
                             "label": {
-                              "description": "Short heading for the example.",
+                              "description": "Short heading.",
                               "type": "string"
                             },
                             "bad": {
-                              "description": "Common-mistake version (for `compare`).",
+                              "description": "Bad version.",
                               "type": [
                                 "string",
                                 "null"
                               ]
                             },
                             "good": {
-                              "description": "Better version (for `compare`).",
+                              "description": "Good version.",
                               "type": [
                                 "string",
                                 "null"
                               ]
                             },
                             "text": {
-                              "description": "Copy-ready text or code (for `snippet`).",
+                              "description": "Copy-ready text.",
                               "type": [
                                 "string",
                                 "null"
                               ]
                             },
                             "style": {
-                              "description": "Optional style for `snippet`: `prose` or `code`.",
+                              "description": "`prose` or `code`.",
                               "type": [
                                 "string",
                                 "null"
@@ -16786,14 +16859,14 @@
                         ]
                       },
                       "url": {
-                        "description": "Public http(s) URL, or null when offline or internal (requires `locator`).",
+                        "description": "http(s) URL, or null (with `locator`).",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "locator": {
-                        "description": "Human-readable location for a non-URL source.",
+                        "description": "Location for non-URL source.",
                         "type": [
                           "string",
                           "null"
@@ -16823,28 +16896,28 @@
                         ]
                       },
                       "published_at": {
-                        "description": "Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).",
+                        "description": "YYYY-MM-DD, YYYY-MM, or null (with `date_note`).",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "date_note": {
-                        "description": "Timing explanation when `published_at` is null or month-only.",
+                        "description": "Timing note when undated/month-only.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "verified_at": {
-                        "description": "YYYY-MM-DD date when this source was read.",
+                        "description": "YYYY-MM-DD read date.",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "note": {
-                        "description": "Optional private caveat about this source.",
+                        "description": "Optional AI-facing provenance note (never shown on the page). Put reader caveats in `proof[].caveat`.",
                         "type": [
                           "string",
                           "null"
@@ -16931,7 +17004,7 @@
                         "type": "string"
                       },
                       "note": {
-                        "description": "Corrected source caveat, or null to clear.",
+                        "description": "Corrected AI-facing provenance note, or null to clear. Put reader caveats in `proof[].caveat`.",
                         "type": [
                           "string",
                           "null"
@@ -16970,7 +17043,7 @@
                       "type": "string"
                     },
                     "exceptions": {
-                      "description": "Optional cases where the belief still applies.",
+                      "description": "Only exceptions the source states.",
                       "type": [
                         "string",
                         "null"
@@ -16991,34 +17064,34 @@
                     "type": "object",
                     "properties": {
                       "side_a": {
-                        "description": "First conflicting position.",
+                        "description": "Position A.",
                         "type": "string"
                       },
                       "side_b": {
-                        "description": "Opposing position.",
+                        "description": "Position B.",
                         "type": "string"
                       },
                       "side_a_quotes": {
-                        "description": "Verbatim source quotes supporting `side_a`.",
+                        "description": "Quotes for `side_a`.",
                         "type": "array",
                         "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source citation id in `content.sources`.",
+                              "description": "Source ref (R1).",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "Set true when transcribed from an image or chart.",
+                              "description": "True if transcribed from an image.",
                               "type": "boolean"
                             }
                           },
@@ -17030,26 +17103,26 @@
                         }
                       },
                       "side_b_quotes": {
-                        "description": "Verbatim source quotes supporting `side_b`.",
+                        "description": "Quotes for `side_b`.",
                         "type": "array",
                         "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source citation id in `content.sources`.",
+                              "description": "Source ref (R1).",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "Set true when transcribed from an image or chart.",
+                              "description": "True if transcribed from an image.",
                               "type": "boolean"
                             }
                           },
@@ -17080,34 +17153,34 @@
                     "type": "object",
                     "properties": {
                       "side_a": {
-                        "description": "First conflicting position.",
+                        "description": "Position A.",
                         "type": "string"
                       },
                       "side_b": {
-                        "description": "Opposing position.",
+                        "description": "Position B.",
                         "type": "string"
                       },
                       "side_a_quotes": {
-                        "description": "Verbatim source quotes supporting `side_a`.",
+                        "description": "Quotes for `side_a`.",
                         "type": "array",
                         "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source citation id in `content.sources`.",
+                              "description": "Source ref (R1).",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "Set true when transcribed from an image or chart.",
+                              "description": "True if transcribed from an image.",
                               "type": "boolean"
                             }
                           },
@@ -17119,26 +17192,26 @@
                         }
                       },
                       "side_b_quotes": {
-                        "description": "Verbatim source quotes supporting `side_b`.",
+                        "description": "Quotes for `side_b`.",
                         "type": "array",
                         "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
                             "ref": {
-                              "description": "Source citation id in `content.sources`.",
+                              "description": "Source ref (R1).",
                               "type": "string",
                               "minLength": 2,
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "Verbatim original-language quote (up to 500 characters).",
+                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 500
                             },
                             "from_image": {
-                              "description": "Set true when transcribed from an image or chart.",
+                              "description": "True if transcribed from an image.",
                               "type": "boolean"
                             }
                           },
@@ -17169,11 +17242,11 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "description": "Related playbook id.",
+                        "description": "Playbook id.",
                         "type": "string"
                       },
                       "why": {
-                        "description": "How the linked playbook relates.",
+                        "description": "Relation note.",
                         "type": "string"
                       }
                     },
@@ -17191,11 +17264,11 @@
                     "type": "object",
                     "properties": {
                       "id": {
-                        "description": "Related playbook id.",
+                        "description": "Playbook id.",
                         "type": "string"
                       },
                       "why": {
-                        "description": "How the linked playbook relates.",
+                        "description": "Relation note.",
                         "type": "string"
                       }
                     },
@@ -17243,13 +17316,13 @@
                   ],
                   "properties": {
                     "playbook_id": {
-                      "description": "Official playbook identifier.",
+                      "description": "Official id.",
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 80
                     },
                     "version": {
-                      "description": "Official version number.",
+                      "description": "Official version.",
                       "type": "integer",
                       "minimum": 1
                     }
@@ -17271,7 +17344,7 @@
                     "type": "object",
                     "properties": {
                       "playbook_id": {
-                        "description": "Official playbook identifier.",
+                        "description": "Official id.",
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 80
@@ -17333,7 +17406,7 @@
                   "maxLength": 64
                 },
                 "step_notes": {
-                  "description": "Optional personal notes or project-specific examples attached to a step (`step_id`) or playbook level (`step_id` null).",
+                  "description": "Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all).",
                   "type": "array",
                   "maxItems": 30,
                   "items": {
@@ -17348,7 +17421,7 @@
                         "maxLength": 32
                       },
                       "note": {
-                        "description": "Optional personal note tailored to your product.",
+                        "description": "Optional personal note tailored to your product, or null/empty (with no `examples`) to clear this step's note.",
                         "type": [
                           "string",
                           "null"
@@ -17356,7 +17429,10 @@
                       },
                       "examples": {
                         "description": "Optional project-specific `snippet` or `compare` examples.",
-                        "type": "array",
+                        "type": [
+                          "array",
+                          "null"
+                        ],
                         "items": {
                           "type": "object",
                           "properties": {
@@ -17369,32 +17445,32 @@
                               ]
                             },
                             "label": {
-                              "description": "Short heading for the example.",
+                              "description": "Short heading.",
                               "type": "string"
                             },
                             "bad": {
-                              "description": "Common-mistake version (for `compare`).",
+                              "description": "Bad version.",
                               "type": [
                                 "string",
                                 "null"
                               ]
                             },
                             "good": {
-                              "description": "Better version (for `compare`).",
+                              "description": "Good version.",
                               "type": [
                                 "string",
                                 "null"
                               ]
                             },
                             "text": {
-                              "description": "Copy-ready text or code (for `snippet`).",
+                              "description": "Copy-ready text.",
                               "type": [
                                 "string",
                                 "null"
                               ]
                             },
                             "style": {
-                              "description": "Optional style for `snippet`: `prose` or `code`.",
+                              "description": "`prose` or `code`.",
                               "type": [
                                 "string",
                                 "null"
@@ -17454,7 +17530,7 @@
                     "type": "object",
                     "properties": {
                       "date": {
-                        "description": "YYYY-MM-DD date of the run.",
+                        "description": "YYYY-MM-DD run date.",
                         "type": "string"
                       },
                       "outcome": {
@@ -17467,11 +17543,11 @@
                         ]
                       },
                       "summary": {
-                        "description": "Concise factual note of what happened.",
+                        "description": "What happened.",
                         "type": "string"
                       },
                       "source_note": {
-                        "description": "Optional note pointing to internal analytics or context.",
+                        "description": "Optional internal context.",
                         "type": [
                           "string",
                           "null"
@@ -17494,7 +17570,7 @@
                     "type": "object",
                     "properties": {
                       "date": {
-                        "description": "YYYY-MM-DD date of the run.",
+                        "description": "YYYY-MM-DD run date.",
                         "type": "string"
                       },
                       "outcome": {
@@ -17507,11 +17583,11 @@
                         ]
                       },
                       "summary": {
-                        "description": "Concise factual note of what happened.",
+                        "description": "What happened.",
                         "type": "string"
                       },
                       "source_note": {
-                        "description": "Optional note pointing to internal analytics or context.",
+                        "description": "Optional internal context.",
                         "type": [
                           "string",
                           "null"
@@ -18132,7 +18208,10 @@
                                 ]
                               },
                               "examples": {
-                                "type": "array",
+                                "type": [
+                                  "array",
+                                  "null"
+                                ],
                                 "items": {
                                   "type": "object",
                                   "properties": {
@@ -18268,6 +18347,22 @@
                     {
                       "type": "null"
                     }
+                  ]
+                },
+                "my_notes_error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "preserved_notes_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "notes_notice": {
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "quality_report": {

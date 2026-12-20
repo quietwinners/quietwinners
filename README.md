@@ -202,8 +202,8 @@ Distill and manage growth playbooks (Claude Code, Claude on the web and desktop,
 
 - "Distill this growth post into structured Quiet Winners playbooks, check any sites it mentions, and see if it fits my current project."
 - "Extract reusable growth tactics from my teardown of `example.com` into my private playbook library."
-- "Fork the official programmatic SEO playbook into my private playbooks and adapt the first test for my product."
-- "Audit my private playbooks for stale entries, conflicts, or weak citations."
+- "Fork the official programmatic SEO playbook into my private playbooks and adapt its steps for a B2B workflow."
+- "Audit my private playbooks for stale, contested, or outdated entries."
 
 Request a hosted teardown:
 

@@ -54,7 +54,6 @@ import {
 export interface LocalRuntimeOptions {
   dbPath?: string;
   playbooksDir?: string;
-  playbookNotesPath?: string;
   providersConfigPath?: string;
   providersConfigStore?: ProviderConfigStore;
   viewerOrigin?: string | null;
@@ -246,7 +245,6 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     {
       dbPath: options.dbPath,
       playbooksDir: options.playbooksDir,
-      playbookNotesPath: options.playbookNotesPath,
       providersConfigPath: options.providersConfigPath,
       viewerOrigin: options.viewerOrigin,
     },
@@ -291,7 +289,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   const judgmentRunner = new LocalJudgmentRunner();
   const clock = { now: nowFn };
   const playbooks = new LocalPlaybookStore(config.playbooksDir, { viewerOrigin: config.viewerOrigin });
-  const playbookNotes = new LocalPlaybookNotesStore(config.playbookNotesPath);
+  const playbookNotes = new LocalPlaybookNotesStore(siteResearch, config.playbooksDir);
 
   const customProviders: DataSourceProvider[] = options.customProviders
     ? [...options.customProviders]

@@ -289,7 +289,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
 
     try {
       const content1 = makeActiveContent({
-        why_it_works: ["SecretBodyTokenV1: ship one focused formula per page [R1]."],
+        why_it_works: ["SecretBodyTokenV1: ship one focused formula per page [source](R1)."],
       });
 
       // 1. Create a structured local YAML playbook with YAML-sensitive characters.
@@ -2079,7 +2079,7 @@ Folded body text.
           change_type: "addition",
           change_reason: "Add refined takeaway while keeping custom frontmatter",
           patch: {
-            append_why_it_works: ["AI refined mechanism takeaway [R1]."],
+            append_why_it_works: ["AI refined mechanism takeaway [source](R1)."],
           },
         },
         seq,
@@ -2096,7 +2096,7 @@ Folded body text.
       assert.ok(diskAfterEvolve.includes("source: https://example.com/playbook"));
       assert.ok(diskAfterEvolve.includes("aliases:\n  - Growth Checklist\n  - Launch Playbook"));
       assert.ok(diskAfterEvolve.includes("custom_meta:\n  owner: marketing\n  priority: high"));
-      assert.ok(diskAfterEvolve.includes("AI refined mechanism takeaway [R1]."));
+      assert.ok(diskAfterEvolve.includes("AI refined mechanism takeaway [source](R1)."));
 
       const revJson = JSON.parse(
         readFileSync(join(playbooksDir, ".revisions", "local_pb_obsidian-growth.json"), "utf8"),
@@ -2184,7 +2184,7 @@ Folded body text.
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Add extra point before hand edit",
-          patch: { append_why_it_works: ["Second mechanism bullet [R1]."] },
+          patch: { append_why_it_works: ["Second mechanism bullet [source](R1)."] },
         },
         seq,
       );
@@ -2247,7 +2247,7 @@ Folded body text.
             evolution_action: "REFINE",
             change_type: "addition",
             change_reason: "Should refuse overwriting hand-edited body",
-            patch: { append_why_it_works: ["Should not wipe Obsidian note [R1]."] },
+            patch: { append_why_it_works: ["Should not wipe Obsidian note [source](R1)."] },
           }),
         (err) =>
           err?.code === "PLAYBOOK_VALIDATION_FAILED" &&
@@ -2283,7 +2283,7 @@ content:
   tags:
     - invalid tag!
   why_it_works:
-    - Works well [R1]
+    - Works well [source](R1)
   how_to:
     steps:
       - Plain string step one
@@ -2370,7 +2370,7 @@ content:
             evolution_action: "REINFORCE",
             change_type: "addition",
             change_reason: "Must not silently mutate testing or drop string steps",
-            patch: { append_why_it_works: ["Extra [R1]"] },
+            patch: { append_why_it_works: ["Extra [source](R1)"] },
           }),
         (err) => err?.code === "PLAYBOOK_VALIDATION_FAILED",
       );
@@ -2383,7 +2383,7 @@ content:
             evolution_action: "REINFORCE",
             change_type: "addition",
             change_reason: "Must not overwrite unparseable YAML",
-            patch: { append_why_it_works: ["Extra [R1]"] },
+            patch: { append_why_it_works: ["Extra [source](R1)"] },
           }),
         (err) => err?.code === "PLAYBOOK_VALIDATION_FAILED",
       );
@@ -2526,7 +2526,7 @@ content:
         "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
-        "    - Works cleanly [R1]",
+        "    - Works cleanly [source](R1)",
         "  sources:",
         "    - ref: R1",
         "      title: Valid source",
@@ -2591,7 +2591,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Add extra point",
-          patch: { append_why_it_works: ["Second bullet [R1]"] },
+          patch: { append_why_it_works: ["Second bullet [source](R1)"] },
         },
         seq,
       );
@@ -2660,7 +2660,7 @@ content:
       "  tags:",
       "    - programmatic_seo",
       "  why_it_works:",
-      "    - Works cleanly with BOM prefix [R1].",
+      "    - Works cleanly with BOM prefix [source](R1).",
       "  proof: []",
       "  how_to:",
       "    steps: []",
@@ -2683,21 +2683,21 @@ content:
     ].join("\n");
     writeFileSync(
       bomMdPath,
-      `\uFEFF---\n${bomFrontmatter}\n---\n\n# BOM Structured Card\n\nClean BOM summary.\n\n> **Tags:** programmatic_seo | **Status:** draft | **Evidence:** L4\n\n## Why it works\n\nWorks cleanly with BOM prefix [R1].\n`,
+      `\uFEFF---\n${bomFrontmatter}\n---\n\n# BOM Structured Card\n\nClean BOM summary.\n\n> **Tags:** programmatic_seo | **Status:** draft | **Evidence:** L4\n\n## Why it works\n\nWorks cleanly with BOM prefix [source](R1).\n`,
       "utf8",
     );
 
     const flowYamlPath = join(playbooksDir, "flow-root.yaml");
     writeFileSync(
       flowYamlPath,
-      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", custom_tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", tags: ["programmatic_seo"], why_it_works: ["Flow works [R1]"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", publisher: "Blog", url: "https://example.com/flow", evidence_level: "L4", origin: "author_claim", published_at: "2026-12-01", verified_at: "2026-12-13" }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
+      '{ private_playbook_id: "local_pb_flow-root", title: "Flow Root Card", summary: "Flow summary", custom_tags: ["seo"], custom_owner: "Eve", base_version: 1, archived: false, content: { entry_kind: "tactic", knowledge_status: "draft", evidence_level: "L4", tags: ["programmatic_seo"], why_it_works: ["Flow works [source](R1)"], sources: [{ ref: "R1", title: "Flow Ref", author: "Eve", publisher: "Blog", url: "https://example.com/flow", evidence_level: "L4", origin: "author_claim", published_at: "2026-12-01", verified_at: "2026-12-13" }], history: [{ at: "2026-12-13", action: "NEW", summary: "Init" }] } }\n',
       "utf8",
     );
 
     const trailingJsonPath = join(playbooksDir, "trailing-json.yaml");
     writeFileSync(
       trailingJsonPath,
-      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "custom_tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "draft",\n    "evidence_level": "L4",\n    "tags": ["programmatic_seo",],\n    "why_it_works": ["Trailing comma works [R1]",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "publisher": "Blog",\n      "url": "https://example.com/json",\n      "evidence_level": "L4",\n      "origin": "author_claim",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
+      '{\n  "private_playbook_id": "local_pb_trailing-json",\n  "title": "Trailing Comma JSON",\n  "summary": "Trailing comma summary",\n  "custom_tags": ["seo",],\n  "base_version": 1,\n  "archived": false,\n  "content": {\n    "entry_kind": "tactic",\n    "knowledge_status": "draft",\n    "evidence_level": "L4",\n    "tags": ["programmatic_seo",],\n    "why_it_works": ["Trailing comma works [source](R1)",],\n    "sources": [{\n      "ref": "R1",\n      "title": "JSON Ref",\n      "author": "Bob",\n      "publisher": "Blog",\n      "url": "https://example.com/json",\n      "evidence_level": "L4",\n      "origin": "author_claim",\n      "published_at": "2026-12-01",\n      "verified_at": "2026-12-13",\n    },],\n    "history": [{ "at": "2026-12-13", "action": "NEW", "summary": "Init", },],\n  },\n}\n',
       "utf8",
     );
 
@@ -2718,7 +2718,7 @@ content:
         "    tags:",
         "      - programmatic_seo",
         "    why_it_works:",
-        "      - Indented root works [R1]",
+        "      - Indented root works [source](R1)",
         "    sources:",
         "      - ref: R1",
         "        title: Indented Ref",
@@ -2801,7 +2801,7 @@ content:
           seq,
         );
         assert.equal(afterRollback.playbook.title, expectedTitle);
-        assert.ok(afterRollback.playbook.content.why_it_works[0].includes("[R1]"));
+        assert.ok(afterRollback.playbook.content.why_it_works[0].includes("[source](R1)"));
 
         if (id === "local_pb_bom-card") {
           const disk = readFileSync(filePath, "utf8").replace(/^\uFEFF/, "");
@@ -2820,7 +2820,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Confirm custom key survives flow evolve",
-          patch: { append_why_it_works: ["Confirmed flow [R1]"] },
+          patch: { append_why_it_works: ["Confirmed flow [source](R1)"] },
         },
         seq,
       );
@@ -2836,7 +2836,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Confirm custom key survives indented evolve",
-          patch: { append_why_it_works: ["Confirmed indented [R1]"] },
+          patch: { append_why_it_works: ["Confirmed indented [source](R1)"] },
         },
         seq,
       );
@@ -2885,13 +2885,13 @@ content:
           summary: "Contains Unicode line separators.",
           custom_tags: ["pdf"],
           content: {
-            ...makeDraftContent("Mechanism line\u2028with line separator [R1]."),
+            ...makeDraftContent("Mechanism line\u2028with line separator [source](R1)."),
             how_to: {
               prerequisites: "Source PDF",
               steps: [
                 {
                   title: "Step 1",
-                  detail: "Paste excerpt\u2028and paragraph\u2029separator cleanly [R1].",
+                  detail: "Paste excerpt\u2028and paragraph\u2029separator cleanly [source](R1).",
                 },
               ],
             },
@@ -2912,7 +2912,7 @@ content:
       assert.equal(detail.playbook.content.notes, "Note line one\u2028line two\u2029paragraph two");
       assert.equal(
         detail.playbook.content.how_to.steps[0].detail,
-        "Paste excerpt\u2028and paragraph\u2029separator cleanly [R1].",
+        "Paste excerpt\u2028and paragraph\u2029separator cleanly [source](R1).",
       );
 
       const evolved = await callChecked(
@@ -2925,7 +2925,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Add second bullet with separator",
-          patch: { append_why_it_works: ["Second\u2029bullet [R1]."] },
+          patch: { append_why_it_works: ["Second\u2029bullet [source](R1)."] },
         },
         seq,
       );
@@ -2958,7 +2958,7 @@ content:
         "  evidence_level: L4",
         "  tags:",
         "    - programmatic_seo",
-        ...(overrides.whyItWorks ?? ["  why_it_works:", "    - Valid point [R1]"]),
+        ...(overrides.whyItWorks ?? ["  why_it_works:", "    - Valid point [source](R1)"]),
         ...(overrides.howTo ?? []),
         ...(overrides.atAGlance ?? []),
         "  sources:",
@@ -3009,12 +3009,12 @@ content:
       makeBaseStructuredYaml({
         id: "local_pb_nested-custom",
         appliesTo: ["applies_to:", "  custom_scope: enterprise"],
-        whyItWorks: ["  why_it_works:", "    - Valid point [R1]", "    - { nested_map: value }"],
+        whyItWorks: ["  why_it_works:", "    - Valid point [source](R1)", "    - { nested_map: value }"],
         howTo: [
           "  how_to:",
           "    steps:",
           "      - title: Step 1",
-          "        detail: Execute cleanly [R1]",
+          "        detail: Execute cleanly [source](R1)",
           "        owner: Alice",
           "    checks:",
           "      - what: Verify launch",
@@ -3118,7 +3118,7 @@ content:
             evolution_action: "REINFORCE",
             change_type: "addition",
             change_reason: "Should block silent loss",
-            patch: { append_why_it_works: ["More [R1]"] },
+            patch: { append_why_it_works: ["More [source](R1)"] },
           },
           "PLAYBOOK_VALIDATION_FAILED",
           seq,
@@ -3137,7 +3137,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Add extra insight while keeping Obsidian properties",
-          patch: { append_why_it_works: ["Obsidian-safe evolution [R1]"] },
+          patch: { append_why_it_works: ["Obsidian-safe evolution [source](R1)"] },
         },
         seq,
       );
@@ -3176,7 +3176,7 @@ content:
           title: "Obsidian Workflow Card",
           summary: "Original summary line.",
           custom_tags: ["obsidian"],
-          content: makeDraftContent("Initial mechanism insight [R1]."),
+          content: makeDraftContent("Initial mechanism insight [source](R1)."),
         },
         seq,
       );
@@ -3212,7 +3212,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Evolve after Obsidian frontmatter edit",
-          patch: { append_why_it_works: ["Confirmed mechanism [R1]."] },
+          patch: { append_why_it_works: ["Confirmed mechanism [source](R1)."] },
         },
         seq,
       );
@@ -3247,7 +3247,7 @@ content:
           evolution_action: "REFINE",
           change_type: "addition",
           change_reason: "Evolve untouched older-renderer .md",
-          patch: { append_why_it_works: ["Upgraded cleanly [R1]."] },
+          patch: { append_why_it_works: ["Upgraded cleanly [source](R1)."] },
         },
         seq,
       );
@@ -3298,7 +3298,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Attempt evolve without reconciling hand edits",
-          patch: { append_why_it_works: ["Should block [R1]."] },
+          patch: { append_why_it_works: ["Should block [source](R1)."] },
         },
         "PLAYBOOK_VALIDATION_FAILED",
         seq,
@@ -3410,7 +3410,7 @@ content:
           change_reason: "Fold personal field notes into structured content.notes",
           reconcile_markdown_sha256: diskBodySha,
           patch: {
-            append_why_it_works: ["Confirmed post-reconciliation [R1]."],
+            append_why_it_works: ["Confirmed post-reconciliation [source](R1)."],
             set_notes: "My Personal Field Notes: Worked well on our Q4 launch.",
           },
         },
@@ -3479,7 +3479,7 @@ content:
         "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
-        "    - Works with ellipsis in notes [R1]",
+        "    - Works with ellipsis in notes [source](R1)",
         "  sources:",
         "    - ref: R1",
         "      title: Ellipsis Source",
@@ -3530,7 +3530,7 @@ content:
       "  tags:",
       "    - referrals",
       "  why_it_works:",
-      "    - Lowers CAC through referral loop [R1]",
+      "    - Lowers CAC through referral loop [source](R1)",
       "  sources:",
       "    - ref: R1",
       "      title: Referral Study",
@@ -3582,7 +3582,7 @@ content:
         "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
-        "    - Works [R1]",
+        "    - Works [source](R1)",
         "  sources:",
         "    - ref: R1",
         "      title: Numeric Source",
@@ -3674,7 +3674,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Verify trailing custom key and U+2028 custom list survive",
-          patch: { append_why_it_works: ["Confirmed [R1]"] },
+          patch: { append_why_it_works: ["Confirmed [source](R1)"] },
         },
         seq,
       );
@@ -3709,7 +3709,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Evolve dash-summary card cleanly",
-          patch: { append_why_it_works: ["Confirmed referral lift [R1]"] },
+          patch: { append_why_it_works: ["Confirmed referral lift [source](R1)"] },
         },
         seq,
       );
@@ -3779,7 +3779,7 @@ content:
           evolution_action: "REFINE",
           change_type: "addition",
           change_reason: "Must block silent deletion of numeric optional fields",
-          patch: { append_why_it_works: ["More [R1]"] },
+          patch: { append_why_it_works: ["More [source](R1)"] },
         },
         "PLAYBOOK_VALIDATION_FAILED",
         seq,
@@ -3816,7 +3816,7 @@ content:
         "  evidence_level: L4",
         "  tags:",
         "    - programmatic_seo",
-        "  why_it_works: Single concise mechanism statement [R1]",
+        "  why_it_works: Single concise mechanism statement [source](R1)",
         "  sources:",
         "    - ref: R1",
         "      title: Benign Source",
@@ -3853,7 +3853,7 @@ content:
         "  tags:",
         "    - programmatic_seo",
         "  why_it_works:",
-        "    - Works in 2024 [R1]",
+        "    - Works in 2024 [source](R1)",
         "  sources:",
         "    - ref: R1",
         "      title: Year Source",
@@ -3897,7 +3897,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Evolve benign scalar YAML",
-          patch: { append_why_it_works: ["Second bullet [R1]"] },
+          patch: { append_why_it_works: ["Second bullet [source](R1)"] },
         },
         seq,
       );
@@ -3917,7 +3917,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Keep numeric tag cleanly",
-          patch: { append_why_it_works: ["Still works [R1]"] },
+          patch: { append_why_it_works: ["Still works [source](R1)"] },
         },
         seq,
       );
@@ -4010,7 +4010,7 @@ content:
           title: "Persistent Hash Guard",
           summary: "Initial canonical summary.",
           custom_tags: ["hash"],
-          content: makeDraftContent("Core point [R1]."),
+          content: makeDraftContent("Core point [source](R1)."),
         },
         seq,
       );
@@ -4615,7 +4615,7 @@ describe("Version labels on self-hosted private playbooks", () => {
       await refusedAt(
         { action: "create", title: "Typed Create", content: makeActiveContent(), change_type: "addition" },
         "change_type",
-        /not an allowed parameter/,
+        /update_my_playbook/,
       );
       await refusedAt(
         { action: "archive", private_playbook_id: id, base_version: 1, archived: true, change_reason: "Paused", change_type: "wording" },

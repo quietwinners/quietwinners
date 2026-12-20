@@ -20,6 +20,7 @@ import {
   auditPlaybooks,
   derivePrivatePlaybookSummary,
   detectDuplicatePlaybook,
+  ensurePlaybookStepIds,
   extractPlaybookContentMeta,
   findSameSourcePlaybooks,
   FIRST_PLAYBOOK_VERSION_LABEL,
@@ -49,6 +50,7 @@ import {
   serializeYamlObject,
   slugifyPrivatePlaybookTitle,
   splitYamlKeyValue,
+  stripLegacyPlaybookFields,
   utf8ByteLength,
   validatePlaybookContent,
   type CreatePrivatePlaybookInput,
@@ -2181,7 +2183,8 @@ function toLocalSummary(record: ParsedLocalRecord): LocalPlaybookSummary {
 function toLocalDetail(record: ParsedLocalRecord): LocalPlaybookDetail {
   return {
     ...toLocalSummary(record),
-    content: record.content,
+    baseVersion: record.baseVersion,
+    content: ensurePlaybookStepIds(record.content),
     bodyMarkdown: record.bodyMarkdown,
   };
 }
@@ -2223,7 +2226,7 @@ function toPrivateDetail(
 ): StoredPrivatePlaybookDetail {
   return {
     ...toPrivateSummary(record),
-    content: record.content,
+    content: ensurePlaybookStepIds(record.content),
     bodyMarkdown: record.bodyMarkdown,
     ...(revisions !== undefined ? { revisions } : {}),
   };
@@ -2353,15 +2356,6 @@ function isValidRevision(raw: unknown): raw is LocalStoredRevision {
 const EMPTY_QUALITY_REPORT: PlaybookQualityReport = {
   warnings: [],
 };
-
-function contentHasLegacyFields(content: PlaybookContent): boolean {
-  if (content.first_test !== undefined) return true;
-  if (Array.isArray(content.my_runs) && content.my_runs.length > 0) return true;
-  if (content.at_a_glance?.cost_note !== undefined) return true;
-  if (Array.isArray(content.how_to?.checks) && content.how_to.checks.length > 0) return true;
-  if (Array.isArray(content.sources) && content.sources.some((s) => s.excerpt !== undefined)) return true;
-  return false;
-}
 
 function collectStepIdsFromContent(content: PlaybookContent | null | undefined, target: Set<string>): void {
   const steps = content?.how_to?.steps;
@@ -2956,6 +2950,34 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
   ): Promise<SavePrivatePlaybookResult> {
     const cleanTitle = input.title.replace(/[\r\n]+/g, " ").trim();
     const cleanCustomTags = normalizePrivateCustomTags(input.customTags);
+    const rootReal = this.ensureRootReal();
+    const existingAll = this.loadAllRecords();
+
+    // Check idempotent importKey BEFORE validating input.content so unnumbered steps align against
+    // the existing entry's steps and historically used step IDs instead of renumbering from s1.
+    const cleanImportKey = input.importKey?.trim() || null;
+    if (cleanImportKey) {
+      const existingByImport = existingAll.find((r) => r.importKey === cleanImportKey);
+      if (existingByImport) {
+        return this.updatePrivatePlaybook({
+          privatePlaybookId: existingByImport.privatePlaybookId,
+          expectedBaseVersion: existingByImport.baseVersion,
+          title: cleanTitle,
+          customTags: cleanCustomTags,
+          ...(input.summary !== undefined ? { summary: input.summary } : {}),
+          appliesTo: input.appliesTo,
+          content: input.content,
+          archived: false,
+          changeType: input.changeType ?? null,
+          hasOwnRunEvidence: input.hasOwnRunEvidence,
+          reservedStepIds: input.reservedStepIds,
+          source: input.source,
+          nowIso: input.nowIso,
+          ...(input.dryRun ? { dryRun: true } : {}),
+        });
+      }
+    }
+
     const validation = validatePlaybookContent(input.content, {
       title: cleanTitle,
       summary: input.summary,
@@ -2964,6 +2986,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       scope: "private",
       todayIso: input.nowIso,
       hasOwnRunEvidence: input.hasOwnRunEvidence,
+      reservedStepIds: input.reservedStepIds,
     });
     if (!validation.ok) {
       return {
@@ -2983,32 +3006,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         path: "content",
         problem: `exceeds maximum serialized size of ${MAX_PRIVATE_PLAYBOOK_BODY_BYTES} bytes`,
       };
-    }
-
-    const rootReal = this.ensureRootReal();
-    const existingAll = this.loadAllRecords();
-
-    // Idempotent import by importKey if one already exists locally.
-    const cleanImportKey = input.importKey?.trim() || null;
-    if (cleanImportKey) {
-      const existingByImport = existingAll.find((r) => r.importKey === cleanImportKey);
-      if (existingByImport) {
-        return this.updatePrivatePlaybook({
-          privatePlaybookId: existingByImport.privatePlaybookId,
-          expectedBaseVersion: existingByImport.baseVersion,
-          title: cleanTitle,
-          customTags: cleanCustomTags,
-          ...(input.summary !== undefined ? { summary: input.summary } : {}),
-          appliesTo: normalizedAppliesTo,
-          content: normalizedContent,
-          archived: false,
-          changeType: input.changeType ?? null,
-          hasOwnRunEvidence: input.hasOwnRunEvidence,
-          source: input.source,
-          nowIso: input.nowIso,
-          ...(input.dryRun ? { dryRun: true } : {}),
-        });
-      }
     }
 
     const activeExisting = existingAll
@@ -3127,11 +3124,14 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       createdAt: input.nowIso,
       raw_text: serialized,
     };
+    const initialUsedStepIds = new Set<string>(input.reservedStepIds ?? []);
+    collectStepIdsFromContent(normalizedContent, initialUsedStepIds);
     this.writeRevisions(
       rootReal,
       privatePlaybookId,
       [rev1],
       sha256Hex(normalizeMarkdownBody(finalBodyMarkdown)),
+      [...initialUsedStepIds],
     );
 
     const meta = extractPlaybookContentMeta(normalizedContent);
@@ -3261,12 +3261,19 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     if (input.reservedStepIds) {
       for (const id of input.reservedStepIds) allReservedStepIds.add(id);
     }
-    collectStepIdsFromContent(record.content, allReservedStepIds);
+    const recordContentWithIds = ensurePlaybookStepIds(record.content);
+    collectStepIdsFromContent(recordContentWithIds, allReservedStepIds);
     for (const rev of existingRevStore.revisions) {
       collectStepIdsFromContent(rev.content, allReservedStepIds);
     }
 
-    const patched = applyPlaybookEvolutionPatch(record.content, input.patch, {
+    // Legacy playbooks may still be CHECKed without rewriting content; any content edit upgrades
+    // the entry to strict v3 validation and strips retired fields (handlers migrate first_test/my_runs to my_notes).
+    const baseContentForPatch = isCheck
+      ? recordContentWithIds
+      : ensurePlaybookStepIds(stripLegacyPlaybookFields(recordContentWithIds).cleaned);
+
+    const patched = applyPlaybookEvolutionPatch(baseContentForPatch, input.patch, {
       action: input.evolutionAction,
       changeReason: input.changeReason,
       todayIso: input.nowIso,
@@ -3303,7 +3310,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       applies_to: nextAppliesTo,
       scope: "private",
       todayIso: input.nowIso,
-      allowLegacy: contentHasLegacyFields(record.content),
+      allowLegacy: isCheck,
       hasOwnRunEvidence: input.hasOwnRunEvidence,
       reservedStepIds: allReservedStepIds,
     });
@@ -3754,20 +3761,38 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       }
     }
 
-    let finalContent = nextContentRaw;
+    const existingStepsWithIds = ensurePlaybookStepIds(record.content).how_to?.steps ?? [];
+    const allReservedStepIds = new Set<string>(existingRevStore.usedStepIds);
+    if (input.reservedStepIds) {
+      for (const id of input.reservedStepIds) allReservedStepIds.add(id);
+    }
+    collectStepIdsFromContent(ensurePlaybookStepIds(record.content), allReservedStepIds);
+    for (const rev of existingRevStore.revisions) {
+      collectStepIdsFromContent(rev.content, allReservedStepIds);
+    }
+
+    const candidateContent = isArchiveOnly
+      ? nextContentRaw
+      : input.content !== undefined
+        ? input.content
+        : ensurePlaybookStepIds(stripLegacyPlaybookFields(record.content).cleaned);
+
+    let finalContent = candidateContent;
     let finalAppliesTo = nextAppliesTo;
     let qualityReport = EMPTY_QUALITY_REPORT;
     let normalizations: TermNormalization[] = [];
 
-    const check = validatePlaybookContent(nextContentRaw, {
+    const check = validatePlaybookContent(candidateContent, {
       title: nextTitle,
       summary: nextSummary,
       custom_tags: nextCustomTags,
       applies_to: nextAppliesTo,
       scope: "private",
       todayIso: input.nowIso,
-      allowLegacy: isArchiveOnly || (input.content === undefined && contentHasLegacyFields(record.content)),
+      allowLegacy: isArchiveOnly,
       hasOwnRunEvidence: input.hasOwnRunEvidence,
+      reservedStepIds: allReservedStepIds,
+      ...(input.content !== undefined && !isArchiveOnly ? { previousSteps: existingStepsWithIds } : {}),
     });
     if (!isArchiveOnly && !check.ok) {
       return {
@@ -3885,12 +3910,13 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const nextStoreSha = isArchiveOnly
       ? existingRevStore.lastStoreBodySha256
       : sha256Hex(normalizeMarkdownBody(nextBodyMarkdown));
+    collectStepIdsFromContent(finalContent, allReservedStepIds);
     this.writeRevisions(
       rootReal,
       record.privatePlaybookId,
       isArchiveOnly ? bookkeepingRevisions(revisions, record.baseVersion, newRev) : [...revisions, newRev],
       nextStoreSha,
-      existingRevStore.usedStepIds,
+      [...allReservedStepIds],
     );
 
     const meta = extractPlaybookContentMeta(finalContent);

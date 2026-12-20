@@ -48,8 +48,11 @@ import {
 } from "./planner.js";
 import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
 import {
+  alignPlaybookStepIds,
   applyPlaybookEvolutionPatch,
+  assignPlaybookStepIds,
   buildForkedPlaybookContent,
+  ensurePlaybookStepIds,
   type EvolveAction,
   isPlaybookChangeType,
   normalizePlaybookBudgetCondition,
@@ -65,7 +68,9 @@ import {
   type PlaybookChangeType,
   type PlaybookContent,
   type PlaybookEvolutionPatch,
+  type PlaybookFirstTest,
   type PlaybookMyNotesInput,
+  type PlaybookPersonalRun,
   type PlaybookStep,
   type PlaybookTeamSizeCondition,
   type PlaybookTimeToResultsCondition,
@@ -73,6 +78,8 @@ import {
   projectPlaybookContentFields,
   reconcileMyNotesStepIds,
   renderPlaybookMarkdown,
+  stripLegacyPlaybookFields,
+  validateMyNotesStepIds,
   validatePlaybookMyNotes,
 } from "./playbook/index.js";
 import type {
@@ -2166,6 +2173,7 @@ async function resolveMyNotesForRead(
   playbookId: string,
   steps: readonly PlaybookStep[],
   projectId?: string,
+  stepsKnown = true,
 ): Promise<StoredPlaybookMyNotes[]> {
   if (!ports.playbookNotes) return [];
   const rawNotes = await ports.playbookNotes.getPlaybookNotes(
@@ -2173,7 +2181,7 @@ async function resolveMyNotesForRead(
     projectId !== undefined ? { projectId } : undefined,
   );
   if (rawNotes.length === 0) return [];
-  const reconciled = steps.length > 0 ? reconcileMyNotesStepIds(rawNotes, steps) : rawNotes;
+  const reconciled = stepsKnown ? reconcileMyNotesStepIds(rawNotes, steps) : rawNotes;
   const projectNames = new Map<string, string | null>();
   for (const entry of reconciled) {
     if (entry.project_id && !projectNames.has(entry.project_id)) {
@@ -2196,7 +2204,20 @@ async function findActiveForkForOfficialPlaybook(
     includeArchived: false,
     includeSuperseded: true,
   });
-  return all.find((item) => item.upstream?.playbook_id === officialPlaybookId) ?? null;
+  const candidates = new Set<string>([officialPlaybookId]);
+  if (isLocalPrivatePlaybookId(officialPlaybookId)) {
+    candidates.add(officialPlaybookId.slice(LOCAL_PRIVATE_PLAYBOOK_PREFIX.length));
+  } else {
+    candidates.add(`${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${officialPlaybookId}`);
+  }
+  return (
+    all.find(
+      (item) =>
+        item.upstream?.playbook_id &&
+        candidates.has(item.upstream.playbook_id) &&
+        !candidates.has(item.privatePlaybookId),
+    ) ?? null
+  );
 }
 
 function formatPrivatePlaybookDetail(
@@ -2206,7 +2227,8 @@ function formatPrivatePlaybookDetail(
   fields?: readonly string[],
   myNotes?: readonly StoredPlaybookMyNotes[],
 ): Record<string, unknown> {
-  const projectedContent = projectPlaybookContentFields(item.content, fields);
+  const contentWithIds = ensurePlaybookStepIds(item.content);
+  const projectedContent = projectPlaybookContentFields(contentWithIds, fields);
   const bodyMarkdown =
     fields && fields.length > 0
       ? renderPlaybookMarkdown(item.title, item.summary, projectedContent)
@@ -2634,39 +2656,53 @@ async function handleGetPlaybook(
   const formatLocalPlaybookPayload = async (
     localMatch: NonNullable<Awaited<ReturnType<NonNullable<CorePorts["playbooks"]>["getLocalPlaybook"]>>>,
   ) => {
+    const contentWithIds = ensurePlaybookStepIds(localMatch.content);
     const relatedPlaybooks = includeRelated
-      ? await resolveLocalRelatedPlaybooks(ports, localMatch.content.related)
+      ? await resolveLocalRelatedPlaybooks(ports, contentWithIds.related)
       : undefined;
-    const projectedContent = projectPlaybookContentFields(localMatch.content, fields);
+    const projectedContent = projectPlaybookContentFields(contentWithIds, fields);
     const bodyMarkdown =
       fields && fields.length > 0
         ? renderPlaybookMarkdown(localMatch.title, localMatch.summary, projectedContent)
         : localMatch.bodyMarkdown;
-    const steps = localMatch.content.how_to?.steps ?? [];
-    const activeFork = await findActiveForkForOfficialPlaybook(ports, localMatch.playbookId);
-    const directNotes = await resolveMyNotesForRead(ports, localMatch.playbookId, steps, filterProjectId);
+    const steps = contentWithIds.how_to?.steps ?? [];
     const prefixedPrivateId = isLocalPrivatePlaybookId(localMatch.playbookId)
       ? null
       : `${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${localMatch.playbookId}`;
-    const privateAliasNotes =
-      directNotes.length === 0 && prefixedPrivateId
-        ? await resolveMyNotesForRead(ports, prefixedPrivateId, steps, filterProjectId)
-        : [];
-    const forkNotes =
-      directNotes.length === 0 &&
-      privateAliasNotes.length === 0 &&
+    const activeFork = await findActiveForkForOfficialPlaybook(ports, localMatch.playbookId);
+    // Prefer the active fork's notes first so reading the original after customizing shows current notes.
+    let forkNotes: StoredPlaybookMyNotes[] = [];
+    if (
       activeFork &&
-      activeFork.privatePlaybookId !== localMatch.playbookId
-        ? await resolveMyNotesForRead(ports, activeFork.privatePlaybookId, steps, filterProjectId)
+      activeFork.privatePlaybookId !== localMatch.playbookId &&
+      activeFork.privatePlaybookId !== prefixedPrivateId
+    ) {
+      const forkDetail = await ports.privatePlaybooks?.getPrivatePlaybook(activeFork.privatePlaybookId);
+      const forkSteps = forkDetail ? (ensurePlaybookStepIds(forkDetail.content).how_to?.steps ?? []) : [];
+      forkNotes = await resolveMyNotesForRead(
+        ports,
+        activeFork.privatePlaybookId,
+        forkSteps,
+        filterProjectId,
+        true,
+      );
+    }
+    const directNotes =
+      forkNotes.length === 0
+        ? await resolveMyNotesForRead(ports, localMatch.playbookId, steps, filterProjectId, true)
+        : [];
+    const privateAliasNotes =
+      forkNotes.length === 0 && directNotes.length === 0 && prefixedPrivateId
+        ? await resolveMyNotesForRead(ports, prefixedPrivateId, steps, filterProjectId, true)
         : [];
     const myNotes =
-      directNotes.length > 0 ? directNotes : privateAliasNotes.length > 0 ? privateAliasNotes : forkNotes;
+      forkNotes.length > 0 ? forkNotes : directNotes.length > 0 ? directNotes : privateAliasNotes;
     return {
       playbook: {
         playbook_id: localMatch.playbookId,
         title: localMatch.title,
         summary: localMatch.summary,
-        version: 1,
+        version: localMatch.officialVersion ?? localMatch.baseVersion ?? 1,
         version_label: localMatch.versionLabel,
         published_at: null,
         is_sample: false,
@@ -2867,12 +2903,14 @@ async function handleGetMyPlaybooks(
       const relatedPlaybooks = includeRelated
         ? await resolveLocalRelatedPlaybooks(ports, found.content.related)
         : undefined;
+      const foundSteps = ensurePlaybookStepIds(found.content).how_to?.steps ?? [];
       const myNotes = ports.playbookNotes
         ? await resolveMyNotesForRead(
             ports,
             found.privatePlaybookId,
-            found.content.how_to?.steps ?? [],
+            foundSteps,
             filterProjectId,
+            true,
           )
         : undefined;
       return okOutcome({
@@ -2893,12 +2931,14 @@ async function handleGetMyPlaybooks(
       const relatedPlaybooks = includeRelated
         ? await resolveLocalRelatedPlaybooks(ports, found.content.related)
         : undefined;
+      const foundSteps = ensurePlaybookStepIds(found.content).how_to?.steps ?? [];
       const myNotes = ports.playbookNotes
         ? await resolveMyNotesForRead(
             ports,
             found.privatePlaybookId,
-            found.content.how_to?.steps ?? [],
+            foundSteps,
             filterProjectId,
+            true,
           )
         : undefined;
       return okOutcome({
@@ -2993,6 +3033,11 @@ function mapSavePrivatePlaybookResult(
   action: SavePlaybookAction | UpdatePlaybookAction = "create",
   playbookUrl?: (privatePlaybookId: string) => string,
   savedMyNotes?: StoredPlaybookMyNotes | null,
+  extra?: {
+    myNotesError?: string;
+    preservedNotesCount?: number;
+    notesNotice?: string;
+  },
 ): McpToolOutcome {
   if (!result.ok) {
     if (result.code === "PRIVATE_PLAYBOOK_NOT_FOUND") {
@@ -3145,6 +3190,9 @@ function mapSavePrivatePlaybookResult(
     archive_note: pb.archiveNote ?? null,
     ...(sameSource ? { same_source_playbooks: sameSource } : {}),
     ...(savedMyNotes ? { my_notes: savedMyNotes } : {}),
+    ...(extra?.myNotesError ? { my_notes_error: extra.myNotesError } : {}),
+    ...(extra?.preservedNotesCount !== undefined ? { preserved_notes_count: extra.preservedNotesCount } : {}),
+    ...(extra?.notesNotice ? { notes_notice: extra.notesNotice } : {}),
     quality_report: result.qualityReport,
     normalizations: result.normalizations,
     updated_at: pb.updatedAt,
@@ -3232,13 +3280,71 @@ async function parseAndVerifyMyNotesArg(
   };
 }
 
+function assertMyNotesStepIdsValid(
+  notes: PlaybookMyNotesInput | null | undefined,
+  steps: readonly PlaybookStep[],
+): void {
+  if (!notes?.step_notes || notes.step_notes.length === 0) return;
+  const stepIssues = validateMyNotesStepIds(notes, steps);
+  if (stepIssues.length > 0) {
+    const detailSummary = stepIssues
+      .slice(0, 3)
+      .map((issue) => `${issue.code} (${issue.path}): ${issue.message}`)
+      .join("; ");
+    throw new McpToolError("PLAYBOOK_VALIDATION_FAILED", { issues: stepIssues }, undefined, detailSummary || undefined);
+  }
+}
+
+function formatPostSaveNotesError(playbookId: string, err: unknown): string {
+  const reason = err instanceof Error && err.message.trim() ? err.message.trim() : "storage error";
+  return `Playbook ${playbookId} was saved, but my_notes could not be saved (${reason}). Retry only the notes with save_my_playbook (action: note, private_playbook_id: "${playbookId}") without recreating the playbook.`;
+}
+
+async function migrateLegacyNotesToStore(
+  ports: CorePorts,
+  playbookId: string,
+  migratedFirstTest: PlaybookFirstTest | null,
+  migratedRuns: readonly PlaybookPersonalRun[],
+  nowIso: string,
+): Promise<void> {
+  if (!ports.playbookNotes) return;
+  if (!migratedFirstTest && migratedRuns.length === 0) return;
+  const existingGeneral = (await ports.playbookNotes.getPlaybookNotes(playbookId, { projectId: null })).find(
+    (entry) => entry.project_id === null,
+  );
+  const existingRunKeys = new Set(
+    (existingGeneral?.runs ?? []).map((r) => `${r.date}\u0000${r.outcome}\u0000${r.summary}`),
+  );
+  const runsToAppend = migratedRuns.filter(
+    (r) => !existingRunKeys.has(`${r.date}\u0000${r.outcome}\u0000${r.summary}`),
+  );
+  const patchNotes: PlaybookMyNotesInput = { project_id: null };
+  let hasChanges = false;
+  if (migratedFirstTest && !existingGeneral?.first_test) {
+    patchNotes.first_test = migratedFirstTest;
+    hasChanges = true;
+  }
+  if (runsToAppend.length > 0) {
+    patchNotes.append_runs = runsToAppend;
+    hasChanges = true;
+  }
+  if (!hasChanges) return;
+  await ports.playbookNotes.upsertPlaybookNotes({
+    playbookId,
+    playbookScope: "private",
+    notes: patchNotes,
+    nowIso,
+  });
+}
+
 async function enrichSavedMyNote(
   ports: CorePorts,
   saved: StoredPlaybookMyNotes | null,
   steps: readonly PlaybookStep[],
+  stepsKnown = true,
 ): Promise<StoredPlaybookMyNotes | null> {
   if (!saved) return null;
-  const reconciled = steps.length > 0 ? reconcileMyNotesStepIds([saved], steps)[0]! : saved;
+  const reconciled = stepsKnown ? reconcileMyNotesStepIds([saved], steps)[0]! : saved;
   const projectName =
     reconciled.project_id && ports.projects
       ? ((await ports.projects.getProjectById(reconciled.project_id))?.name ?? null)
@@ -3365,6 +3471,7 @@ async function handleSaveMyPlaybook(
     let targetScope: "private" | "official" = "private";
     let redirectedFromPlaybookId: string | null = null;
     let targetSteps: PlaybookStep[] = [];
+    let targetVerified = false;
 
     if (hasPrivate) {
       const rawId = String(args.private_playbook_id ?? "");
@@ -3382,7 +3489,8 @@ async function handleSaveMyPlaybook(
       }
       targetPlaybookId = existing.privatePlaybookId;
       targetScope = "private";
-      targetSteps = existing.content.how_to?.steps ?? [];
+      targetSteps = ensurePlaybookStepIds(existing.content).how_to?.steps ?? [];
+      targetVerified = true;
     } else {
       const rawId = String(args.playbook_id ?? "").trim();
       if (!isSafePlaybookId(rawId)) {
@@ -3398,7 +3506,8 @@ async function handleSaveMyPlaybook(
       if (directPrivate) {
         targetPlaybookId = directPrivate.privatePlaybookId;
         targetScope = "private";
-        targetSteps = directPrivate.content.how_to?.steps ?? [];
+        targetSteps = ensurePlaybookStepIds(directPrivate.content).how_to?.steps ?? [];
+        targetVerified = true;
       } else {
         // If the user already has an active customized fork of this official playbook, attach notes to the fork.
         const activeFork = await findActiveForkForOfficialPlaybook(ports, rawId);
@@ -3407,7 +3516,8 @@ async function handleSaveMyPlaybook(
           targetScope = "private";
           redirectedFromPlaybookId = rawId;
           const forkDetail = await ports.privatePlaybooks?.getPrivatePlaybook(activeFork.privatePlaybookId);
-          targetSteps = forkDetail?.content.how_to?.steps ?? [];
+          targetSteps = forkDetail ? (ensurePlaybookStepIds(forkDetail.content).how_to?.steps ?? []) : [];
+          targetVerified = Boolean(forkDetail);
         } else {
           const localPb = ports.playbooks ? await ports.playbooks.getLocalPlaybook(rawId) : null;
           if (localPb) {
@@ -3419,15 +3529,25 @@ async function handleSaveMyPlaybook(
               : null;
             targetPlaybookId = privateByAlias ? privateByAlias.privatePlaybookId : localPb.playbookId;
             targetScope = privateByAlias || isLocalPrivatePlaybookId(localPb.playbookId) ? "private" : "official";
-            targetSteps = localPb.content.how_to?.steps ?? [];
+            targetSteps = ensurePlaybookStepIds(localPb.content).how_to?.steps ?? [];
+            targetVerified = true;
           } else {
             targetPlaybookId = rawId;
             targetScope = "official";
             targetSteps = [];
+            targetVerified = false;
           }
         }
       }
     }
+
+    if (targetVerified) {
+      assertMyNotesStepIdsValid(parsedMyNotes.notes, targetSteps);
+    }
+
+    const unverifiedNotice = !targetVerified
+      ? `Playbook "${targetPlaybookId}" was not found locally, so its existence and step ids could not be verified on this server.`
+      : undefined;
 
     const storage = ports.privatePlaybooks?.storage ?? "local";
     if (validateOnly) {
@@ -3438,6 +3558,8 @@ async function handleSaveMyPlaybook(
         playbook_id: targetPlaybookId,
         private_playbook_id: targetScope === "private" ? targetPlaybookId : null,
         playbook_scope: targetScope,
+        target_verified: targetVerified,
+        ...(unverifiedNotice ? { notes_notice: unverifiedNotice } : {}),
         ...(redirectedFromPlaybookId ? { redirected_from_playbook_id: redirectedFromPlaybookId } : {}),
       });
     }
@@ -3457,7 +3579,7 @@ async function handleSaveMyPlaybook(
       notes: parsedMyNotes.notes,
       nowIso,
     });
-    const enriched = await enrichSavedMyNote(ports, upserted, targetSteps);
+    const enriched = await enrichSavedMyNote(ports, upserted, targetSteps, targetVerified);
     const url =
       targetScope === "private" && playbookUrl
         ? playbookUrl(targetPlaybookId)
@@ -3470,6 +3592,8 @@ async function handleSaveMyPlaybook(
         playbook_id: targetPlaybookId,
         private_playbook_id: targetScope === "private" ? targetPlaybookId : null,
         playbook_scope: targetScope,
+        target_verified: targetVerified,
+        ...(unverifiedNotice ? { notes_notice: unverifiedNotice } : {}),
         ...(redirectedFromPlaybookId ? { redirected_from_playbook_id: redirectedFromPlaybookId } : {}),
         ...(url ? { url } : {}),
         my_notes: enriched,
@@ -3532,7 +3656,7 @@ async function handleSaveMyPlaybook(
   const customTags = Array.isArray(args.custom_tags)
     ? normalizePrivateCustomTags(args.custom_tags.map(String))
     : [];
-  const created = await ports.privatePlaybooks.createPrivatePlaybook({
+  const createInput = {
     title: String(args.title).trim(),
     customTags,
     summary: typeof args.summary === "string" ? args.summary.trim() : undefined,
@@ -3541,23 +3665,62 @@ async function handleSaveMyPlaybook(
     allowDuplicate: args.allow_duplicate === true,
     importKey: typeof args.import_key === "string" ? args.import_key.trim() : null,
     hasOwnRunEvidence: parsedMyNotes?.hasRuns === true,
-    source: typeof args.import_key === "string" && args.import_key.trim() ? "import" : "ai_via_mcp",
+    source: (typeof args.import_key === "string" && args.import_key.trim() ? "import" : "ai_via_mcp") as
+      | "import"
+      | "ai_via_mcp",
     nowIso,
+  };
+
+  // Validate my_notes.step_notes step IDs BEFORE writing to disk so invalid step IDs never create a partial save.
+  if (parsedMyNotes?.notes.step_notes && parsedMyNotes.notes.step_notes.length > 0) {
+    const preview = await ports.privatePlaybooks.createPrivatePlaybook({
+      ...createInput,
+      dryRun: true,
+    });
+    if (!preview.ok) {
+      return mapSavePrivatePlaybookResult(preview, undefined, undefined, "create", playbookUrl);
+    }
+    assertMyNotesStepIdsValid(parsedMyNotes.notes, preview.playbook.content.how_to?.steps ?? []);
+    if (validateOnly) {
+      return mapSavePrivatePlaybookResult(preview, undefined, undefined, "create", playbookUrl);
+    }
+  }
+
+  const created = await ports.privatePlaybooks.createPrivatePlaybook({
+    ...createInput,
     ...dryRun,
   });
 
   let savedMyNotes: StoredPlaybookMyNotes | null = null;
+  let myNotesError: string | undefined;
   if (created.ok && !validateOnly && parsedMyNotes?.hasAnyField && ports.playbookNotes) {
-    const upserted = await ports.playbookNotes.upsertPlaybookNotes({
-      playbookId: created.playbook.privatePlaybookId,
-      playbookScope: "private",
-      notes: parsedMyNotes.notes,
-      nowIso,
-    });
-    savedMyNotes = await enrichSavedMyNote(ports, upserted, created.playbook.content.how_to?.steps ?? []);
+    try {
+      const upserted = await ports.playbookNotes.upsertPlaybookNotes({
+        playbookId: created.playbook.privatePlaybookId,
+        playbookScope: "private",
+        notes: parsedMyNotes.notes,
+        nowIso,
+      });
+      savedMyNotes = await enrichSavedMyNote(
+        ports,
+        upserted,
+        created.playbook.content.how_to?.steps ?? [],
+        true,
+      );
+    } catch (err) {
+      myNotesError = formatPostSaveNotesError(created.playbook.privatePlaybookId, err);
+    }
   }
 
-  return mapSavePrivatePlaybookResult(created, undefined, undefined, "create", playbookUrl, savedMyNotes);
+  return mapSavePrivatePlaybookResult(
+    created,
+    undefined,
+    undefined,
+    "create",
+    playbookUrl,
+    savedMyNotes,
+    myNotesError ? { myNotesError } : undefined,
+  );
 }
 
 async function handleUpdateMyPlaybook(
@@ -3700,6 +3863,7 @@ async function handleUpdateMyPlaybook(
     let sourceSummary = "";
     let sourceAppliesTo: PlaybookAppliesTo | undefined;
     let sourceContent: PlaybookContent | null = null;
+    let sourceVersion: number | undefined;
     let resolvedSourceId = sourceId;
 
     if (ports.playbooks) {
@@ -3709,7 +3873,8 @@ async function handleUpdateMyPlaybook(
         sourceTitle = localSrc.title;
         sourceSummary = localSrc.summary;
         sourceAppliesTo = localSrc.appliesTo;
-        sourceContent = localSrc.content;
+        sourceContent = ensurePlaybookStepIds(localSrc.content);
+        sourceVersion = localSrc.officialVersion;
       }
     }
 
@@ -3717,11 +3882,28 @@ async function handleUpdateMyPlaybook(
       throw new McpToolError("PLAYBOOK_NOT_FOUND", { playbook_id: sourceId });
     }
 
-    const existingSourceNotes = ports.playbookNotes
-      ? await ports.playbookNotes.getPlaybookNotes(resolvedSourceId)
-      : [];
+    // Look up existing notes under both the raw source ID and its local_pb_<slug> alias so local forks carry notes over.
+    const sourceNoteCandidateIds = new Set<string>([resolvedSourceId, sourceId]);
+    if (!isLocalPrivatePlaybookId(resolvedSourceId)) {
+      sourceNoteCandidateIds.add(`${LOCAL_PRIVATE_PLAYBOOK_PREFIX}${resolvedSourceId}`);
+    }
+    const existingSourceNotes: StoredPlaybookMyNotes[] = [];
+    const noteSourceIdsWithNotes: string[] = [];
+    if (ports.playbookNotes) {
+      for (const candidateId of sourceNoteCandidateIds) {
+        const found = await ports.playbookNotes.getPlaybookNotes(candidateId);
+        if (found.length > 0) {
+          noteSourceIdsWithNotes.push(candidateId);
+          existingSourceNotes.push(...found);
+        }
+      }
+    }
     const existingHasRuns = existingSourceNotes.some((n) => n.runs.length > 0);
+    const sourceStepsWithIds = sourceContent.how_to?.steps ?? [];
     const reservedStepIds = new Set<string>();
+    for (const step of sourceStepsWithIds) {
+      if (step.id) reservedStepIds.add(step.id);
+    }
     for (const note of existingSourceNotes) {
       for (const sn of note.step_notes) {
         if (sn.step_id) reservedStepIds.add(sn.step_id);
@@ -3730,15 +3912,28 @@ async function handleUpdateMyPlaybook(
 
     let finalContent: PlaybookContent;
     if (args.content && typeof args.content === "object") {
+      const incomingRaw = JSON.parse(JSON.stringify(args.content)) as PlaybookContent;
+      if (incomingRaw.how_to && Array.isArray(incomingRaw.how_to.steps)) {
+        incomingRaw.how_to.steps = alignPlaybookStepIds(
+          incomingRaw.how_to.steps,
+          sourceStepsWithIds,
+          reservedStepIds,
+        );
+      }
       finalContent = buildForkedPlaybookContent(
         resolvedSourceId,
-        args.content as PlaybookContent,
+        incomingRaw,
         nowIso,
-        undefined,
+        sourceVersion,
         typeof args.change_reason === "string" ? args.change_reason : undefined,
       );
     } else {
-      const forkedBase = buildForkedPlaybookContent(resolvedSourceId, sourceContent, nowIso);
+      const forkedBase = buildForkedPlaybookContent(
+        resolvedSourceId,
+        sourceContent,
+        nowIso,
+        sourceVersion,
+      );
       if (args.patch && typeof args.patch === "object" && !Array.isArray(args.patch)) {
         const patched = applyPlaybookEvolutionPatch(
           forkedBase,
@@ -3770,10 +3965,11 @@ async function handleUpdateMyPlaybook(
         finalContent = forkedBase;
       }
     }
+
     const customTags = Array.isArray(args.custom_tags)
       ? normalizePrivateCustomTags(args.custom_tags.map(String))
       : [];
-    const created = await ports.privatePlaybooks.createPrivatePlaybook({
+    const forkCreateInput = {
       title: typeof args.title === "string" ? args.title.trim() : sourceTitle,
       customTags,
       summary: typeof args.summary === "string" ? args.summary.trim() : sourceSummary || undefined,
@@ -3783,32 +3979,69 @@ async function handleUpdateMyPlaybook(
       importKey: typeof args.import_key === "string" ? args.import_key.trim() : null,
       changeType,
       hasOwnRunEvidence: existingHasRuns || parsedMyNotes?.hasRuns === true,
-      source: "ai_via_mcp",
+      reservedStepIds,
+      source: "ai_via_mcp" as const,
       nowIso,
+    };
+
+    if (parsedMyNotes?.notes.step_notes && parsedMyNotes.notes.step_notes.length > 0) {
+      const preview = await ports.privatePlaybooks.createPrivatePlaybook({
+        ...forkCreateInput,
+        dryRun: true,
+      });
+      if (!preview.ok) {
+        return mapSavePrivatePlaybookResult(preview, undefined, undefined, "fork", playbookUrl);
+      }
+      assertMyNotesStepIdsValid(parsedMyNotes.notes, preview.playbook.content.how_to?.steps ?? []);
+      if (validateOnly) {
+        return mapSavePrivatePlaybookResult(preview, undefined, undefined, "fork", playbookUrl);
+      }
+    }
+
+    const created = await ports.privatePlaybooks.createPrivatePlaybook({
+      ...forkCreateInput,
       ...dryRun,
     });
 
     let savedMyNotes: StoredPlaybookMyNotes | null = null;
+    let myNotesError: string | undefined;
     if (created.ok && !validateOnly && ports.playbookNotes) {
-      if (existingSourceNotes.length > 0 && ports.playbookNotes.copyPlaybookNotes) {
-        await ports.playbookNotes.copyPlaybookNotes(
-          resolvedSourceId,
-          created.playbook.privatePlaybookId,
-          "private",
-          nowIso,
-        );
-      }
-      if (parsedMyNotes?.hasAnyField) {
-        const upserted = await ports.playbookNotes.upsertPlaybookNotes({
-          playbookId: created.playbook.privatePlaybookId,
-          playbookScope: "private",
-          notes: parsedMyNotes.notes,
-          nowIso,
-        });
-        savedMyNotes = await enrichSavedMyNote(ports, upserted, created.playbook.content.how_to?.steps ?? []);
+      try {
+        for (const srcNoteId of noteSourceIdsWithNotes) {
+          await ports.playbookNotes.copyPlaybookNotes(
+            srcNoteId,
+            created.playbook.privatePlaybookId,
+            "private",
+            nowIso,
+          );
+        }
+        if (parsedMyNotes?.hasAnyField) {
+          const upserted = await ports.playbookNotes.upsertPlaybookNotes({
+            playbookId: created.playbook.privatePlaybookId,
+            playbookScope: "private",
+            notes: parsedMyNotes.notes,
+            nowIso,
+          });
+          savedMyNotes = await enrichSavedMyNote(
+            ports,
+            upserted,
+            created.playbook.content.how_to?.steps ?? [],
+            true,
+          );
+        }
+      } catch (err) {
+        myNotesError = formatPostSaveNotesError(created.playbook.privatePlaybookId, err);
       }
     }
-    return mapSavePrivatePlaybookResult(created, undefined, undefined, "fork", playbookUrl, savedMyNotes);
+    return mapSavePrivatePlaybookResult(
+      created,
+      undefined,
+      undefined,
+      "fork",
+      playbookUrl,
+      savedMyNotes,
+      myNotesError ? { myNotesError } : undefined,
+    );
   }
 
   // ---- Existing playbook actions: evolve, rollback, archive ----
@@ -3979,7 +4212,19 @@ async function handleUpdateMyPlaybook(
         }
       }
 
-      const evolved = await ports.privatePlaybooks.evolvePrivatePlaybook({
+      // Extract user-owned legacy first_test / my_runs before non-CHECK content edits so they migrate to my_notes.
+      let migratedFirstTest: PlaybookFirstTest | null = null;
+      let migratedRuns: PlaybookPersonalRun[] = [];
+      if (args.evolution_action !== "CHECK") {
+        const existingDetail = await ports.privatePlaybooks.getPrivatePlaybook(rawId);
+        if (existingDetail) {
+          const stripped = stripLegacyPlaybookFields(existingDetail.content);
+          migratedFirstTest = stripped.migratedFirstTest;
+          migratedRuns = stripped.migratedRuns;
+        }
+      }
+
+      const evolveInput = {
         privatePlaybookId: rawId,
         expectedBaseVersion,
         evolutionAction: args.evolution_action as EvolveAction,
@@ -3997,27 +4242,73 @@ async function handleUpdateMyPlaybook(
         args.reconcile_markdown_sha256.trim()
           ? { reconcileMarkdownSha256: args.reconcile_markdown_sha256.trim().toLowerCase() }
           : {}),
-        hasOwnRunEvidence: existingHasRuns || parsedMyNotes?.hasRuns === true,
+        hasOwnRunEvidence: existingHasRuns || migratedRuns.length > 0 || parsedMyNotes?.hasRuns === true,
         reservedStepIds,
-        source: "ai_via_mcp",
+        source: "ai_via_mcp" as const,
         nowIso,
+      };
+
+      // Validate my_notes.step_notes step IDs against post-patch steps BEFORE writing to disk.
+      if (parsedMyNotes?.notes.step_notes && parsedMyNotes.notes.step_notes.length > 0) {
+        const preview = await ports.privatePlaybooks.evolvePrivatePlaybook({
+          ...evolveInput,
+          dryRun: true,
+        });
+        if (!preview.ok) {
+          return mapSavePrivatePlaybookResult(preview, rawId, expectedBaseVersion, "evolve", playbookUrl);
+        }
+        assertMyNotesStepIdsValid(parsedMyNotes.notes, preview.playbook.content.how_to?.steps ?? []);
+        if (validateOnly) {
+          return mapSavePrivatePlaybookResult(preview, rawId, expectedBaseVersion, "evolve", playbookUrl);
+        }
+      }
+
+      const evolved = await ports.privatePlaybooks.evolvePrivatePlaybook({
+        ...evolveInput,
         ...dryRun,
       });
 
       let savedMyNotes: StoredPlaybookMyNotes | null = null;
-      if (evolved.ok && !validateOnly && parsedMyNotes?.hasAnyField && ports.playbookNotes) {
-        const upserted = await ports.playbookNotes.upsertPlaybookNotes({
-          playbookId: rawId,
-          playbookScope: "private",
-          notes: parsedMyNotes.notes,
-          nowIso,
-        });
-        savedMyNotes = await enrichSavedMyNote(ports, upserted, evolved.playbook.content.how_to?.steps ?? []);
+      let myNotesError: string | undefined;
+      if (evolved.ok && !validateOnly && ports.playbookNotes) {
+        try {
+          if (migratedFirstTest || migratedRuns.length > 0) {
+            await migrateLegacyNotesToStore(ports, rawId, migratedFirstTest, migratedRuns, nowIso);
+          }
+          if (parsedMyNotes?.hasAnyField) {
+            const upserted = await ports.playbookNotes.upsertPlaybookNotes({
+              playbookId: rawId,
+              playbookScope: "private",
+              notes: parsedMyNotes.notes,
+              nowIso,
+            });
+            savedMyNotes = await enrichSavedMyNote(
+              ports,
+              upserted,
+              evolved.playbook.content.how_to?.steps ?? [],
+              true,
+            );
+          }
+        } catch (err) {
+          myNotesError = formatPostSaveNotesError(rawId, err);
+        }
       }
 
-      return mapSavePrivatePlaybookResult(evolved, rawId, expectedBaseVersion, "evolve", playbookUrl, savedMyNotes);
+      return mapSavePrivatePlaybookResult(
+        evolved,
+        rawId,
+        expectedBaseVersion,
+        "evolve",
+        playbookUrl,
+        savedMyNotes,
+        myNotesError ? { myNotesError } : undefined,
+      );
     }
 
+    const mergedTargetId =
+      action === "archive" && args.archived === true && typeof args.merged_into_playbook_id === "string"
+        ? args.merged_into_playbook_id.trim()
+        : undefined;
     const updated = await ports.privatePlaybooks.updatePrivatePlaybook({
       privatePlaybookId: rawId,
       expectedBaseVersion,
@@ -4028,14 +4319,30 @@ async function handleUpdateMyPlaybook(
       ...(action === "archive" && args.archived === false && typeof args.change_reason === "string"
         ? { restoreNote: args.change_reason.trim() }
         : {}),
-      ...(action === "archive" && args.archived === true && typeof args.merged_into_playbook_id === "string"
-        ? { mergedInto: args.merged_into_playbook_id.trim() }
-        : {}),
+      ...(mergedTargetId ? { mergedInto: mergedTargetId } : {}),
       ...(action === "rollback" ? { rollbackToVersion: Number(args.rollback_to_version) } : {}),
       source: "ai_via_mcp",
       nowIso,
     });
-    return mapSavePrivatePlaybookResult(updated, rawId, expectedBaseVersion, action, playbookUrl);
+    let archiveExtra: { preservedNotesCount?: number; notesNotice?: string } | undefined;
+    if (updated.ok && mergedTargetId && ports.playbookNotes) {
+      const remainingNotes = await ports.playbookNotes.getPlaybookNotes(rawId);
+      if (remainingNotes.length > 0) {
+        archiveExtra = {
+          preservedNotesCount: remainingNotes.length,
+          notesNotice: `This archived playbook still has ${remainingNotes.length} personal note set(s) attached to ${rawId}. They remain stored under ${rawId} and are not automatically merged into ${mergedTargetId}.`,
+        };
+      }
+    }
+    return mapSavePrivatePlaybookResult(
+      updated,
+      rawId,
+      expectedBaseVersion,
+      action,
+      playbookUrl,
+      undefined,
+      archiveExtra,
+    );
   };
 
   // Strict ID-prefix routing: local_pb_* NEVER calls remote; UUID NEVER touches local disk.

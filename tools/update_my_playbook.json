@@ -71,6 +71,9 @@
             "items": { "$ref": "#/$defs/playbook_same_source_match" }
           },
           "my_notes": { "anyOf": [{ "$ref": "#/$defs/playbook_my_notes_output" }, { "type": "null" }] },
+          "my_notes_error": { "type": ["string", "null"] },
+          "preserved_notes_count": { "type": "integer", "minimum": 0 },
+          "notes_notice": { "type": ["string", "null"] },
           "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
           "normalizations": {
             "type": "array",

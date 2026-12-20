@@ -274,7 +274,47 @@ const DEPRECATED_PLAYBOOK_SCHEMA_HINTS: ReadonlyArray<{ pattern: RegExp; problem
   },
 ];
 
-function enhanceDeprecatedPlaybookProblem(tool: McpToolName, problem: McpFieldProblem): McpFieldProblem {
+const MOVED_TO_UPDATE_PLAYBOOK_KEYS = new Set([
+  "patch",
+  "evolution_action",
+  "change_type",
+  "change_reason",
+  "base_version",
+  "rollback_to_version",
+  "archived",
+  "source_playbook_id",
+  "merged_into_playbook_id",
+  "reconcile_markdown_sha256",
+]);
+
+const MOVED_TO_UPDATE_PLAYBOOK_ACTIONS = new Set(["evolve", "fork", "rollback", "archive"]);
+
+function enhanceDeprecatedPlaybookProblem(
+  tool: McpToolName,
+  problem: McpFieldProblem,
+  args: Record<string, unknown>,
+): McpFieldProblem {
+  if (tool === "save_my_playbook") {
+    if (problem.code === "additionalProperties" && MOVED_TO_UPDATE_PLAYBOOK_KEYS.has(problem.path)) {
+      return {
+        ...problem,
+        problem:
+          "moved to update_my_playbook; call update_my_playbook to evolve, fork, roll back, or archive existing playbooks",
+      };
+    }
+    if (
+      problem.path === "action" &&
+      problem.code === "enum" &&
+      typeof args.action === "string" &&
+      MOVED_TO_UPDATE_PLAYBOOK_ACTIONS.has(args.action)
+    ) {
+      return {
+        ...problem,
+        problem:
+          'save_my_playbook supports "create" or "note"; call update_my_playbook for evolve, fork, rollback, or archive',
+      };
+    }
+  }
   if (
     (tool === "save_my_playbook" || tool === "update_my_playbook") &&
     problem.code === "additionalProperties"
@@ -294,7 +334,7 @@ export function validateToolArguments(
 ): McpFieldProblem[] | null {
   const schema = mcpToolDefinition(tool).inputSchema;
   const problems = validateSchema(schema, args, schema, "").map((p) =>
-    enhanceDeprecatedPlaybookProblem(tool, p),
+    enhanceDeprecatedPlaybookProblem(tool, p, args),
   );
   return problems.length ? dedupeProblems(problems) : null;
 }

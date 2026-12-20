@@ -62,6 +62,7 @@
             "items": { "$ref": "#/$defs/playbook_same_source_match" }
           },
           "my_notes": { "anyOf": [{ "$ref": "#/$defs/playbook_my_notes_output" }, { "type": "null" }] },
+          "my_notes_error": { "type": ["string", "null"] },
           "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
           "normalizations": {
             "type": "array",
@@ -105,6 +106,8 @@
           "playbook_id": { "type": "string" },
           "private_playbook_id": { "type": ["string", "null"] },
           "playbook_scope": { "type": "string", "enum": ["private", "official"] },
+          "target_verified": { "type": "boolean" },
+          "notes_notice": { "type": ["string", "null"] },
           "redirected_from_playbook_id": { "type": ["string", "null"] },
           "url": { "$ref": "#/$defs/url" },
           "my_notes": { "anyOf": [{ "$ref": "#/$defs/playbook_my_notes_output" }, { "type": "null" }] },
@@ -127,6 +130,8 @@
           "playbook_id": { "type": ["string", "null"] },
           "private_playbook_id": { "type": ["string", "null"] },
           "playbook_scope": { "type": ["string", "null"], "enum": ["private", "official", null] },
+          "target_verified": { "type": "boolean" },
+          "notes_notice": { "type": ["string", "null"] },
           "redirected_from_playbook_id": { "type": ["string", "null"] },
           "title": { "type": "string" },
           "tags": { "type": "array", "items": { "type": "string" } },

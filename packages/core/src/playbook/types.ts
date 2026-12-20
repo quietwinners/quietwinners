@@ -391,6 +391,7 @@ export interface PlaybookEvolutionPatch {
   set_at_a_glance?: PlaybookAtAGlance | null;
   append_why_it_works?: string[];
   set_why_it_works?: string[];
+  append_why_it_works_quotes?: PlaybookQuote[];
   set_why_it_works_quotes?: PlaybookQuote[] | null;
   set_flow?: PlaybookFlowStep[] | null;
   append_proof?: PlaybookProofItem[];

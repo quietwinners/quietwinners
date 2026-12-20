@@ -49,7 +49,7 @@ const WATCH_TOOL_NAMES = [
   "update_watchlist",
   "record_watch_feedback",
 ];
-const LOCAL_CONFIG_KEYS = ["dataDir", "dbPath", "playbookNotesPath", "playbooksDir", "providersConfigPath", "viewerOrigin"];
+const LOCAL_CONFIG_KEYS = ["dataDir", "dbPath", "playbooksDir", "providersConfigPath", "viewerOrigin"];
 
 function rawHttpRequest(options, body = null) {
   return new Promise((resolve, reject) => {
@@ -165,17 +165,18 @@ async function stopChild(child, timeoutMs = 5_000) {
 }
 
 describe("SQLite schema migrations and local comparison diffs", () => {
-  it("migrates a v1 database to the latest schema (v3) without data loss, creates no local watch tables, and adds remote_tasks.max_credits", async () => {
+  it("migrates a v1 database to the latest schema (v4) without data loss, creates no local watch tables, and adds remote_tasks.max_credits and playbook_notes", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-v3-"));
     const dbPath = join(tmpDir, "quietwinners.db");
     try {
-      assert.equal(LATEST_SCHEMA_VERSION, 3);
+      assert.equal(LATEST_SCHEMA_VERSION, 4);
       assert.deepEqual(
         SQLITE_MIGRATIONS.map((m) => [m.version, m.name]),
         [
           [1, "baseline_and_remote_tasks"],
           [2, "graph_and_site_diffs"],
           [3, "remote_tasks_max_credits"],
+          [4, "playbook_notes"],
         ],
       );
 
@@ -213,10 +214,10 @@ describe("SQLite schema migrations and local comparison diffs", () => {
       );
       v1Db.close();
 
-      // Opening with the current store applies v2 (graph tables and site diffs) and v3 (max_credits).
+      // Opening with the current store applies v2 (graph tables and site diffs), v3 (max_credits), and v4 (playbook_notes).
       const store = new SqliteSiteResearchStore({ dbPath });
       try {
-        assert.equal(store.getSchemaVersion(), 3);
+        assert.equal(store.getSchemaVersion(), LATEST_SCHEMA_VERSION);
         assert.equal(store.getOrCreateSecret("billing_hmac_secret"), "v1-secret-preserved");
         assert.equal((await store.getProjectById("proj_v1keep"))?.name, "V1 Project");
         const keptTask = store.getRemoteTask("task_v1_keep");
@@ -354,7 +355,7 @@ describe("SQLite schema migrations and local comparison diffs", () => {
 
       const store = new SqliteSiteResearchStore({ dbPath });
       try {
-        assert.equal(store.getSchemaVersion(), 3);
+        assert.equal(store.getSchemaVersion(), LATEST_SCHEMA_VERSION);
         const kept = store.getRemoteTask("task_v2_keep");
         assert.equal(kept?.status, "done");
         assert.deepEqual(kept?.result, { status: "done" });

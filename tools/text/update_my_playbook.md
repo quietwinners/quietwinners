@@ -120,27 +120,27 @@ Optional short phrase naming who should skip it.
 
 ### content.why_it_works
 
-Optional paragraphs explaining why the tactic works. Disallowed on `claim_check`.
+Only the reason the source itself gives. Omit when the source does not explain why. Requires `why_it_works_quotes` on active entries.
 
 ### content.why_it_works_quotes
 
-Optional verbatim original-language source quotes backing `why_it_works`.
+Required on active entries whenever `why_it_works` is present.
 
 ### content.why_it_works_quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### content.why_it_works_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### content.why_it_works_quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### content.flow
 
-Optional 2 to 6 step funnel or loop diagram.
+Only when the source lays out a real multi-stage funnel or loop.
 
 ### content.flow[].label
 
@@ -156,7 +156,7 @@ Real-world proof rows with verbatim `quotes` from `sources`.
 
 ### content.proof[].subject
 
-Observed site, product, or study name.
+Site, product, or study.
 
 ### content.proof[].outcome
 
@@ -164,43 +164,43 @@ Observed site, product, or study name.
 
 ### content.proof[].metric
 
-Optional short metric specific to this tactic.
+Tactic metric.
 
 ### content.proof[].takeaway
 
-Standalone factual summary of who they are, what they did, and observed results.
+Standalone factual summary.
 
 ### content.proof[].host
 
-Optional normalized website hostname.
+Optional host.
 
 ### content.proof[].when
 
-Optional timeframe when the result occurred (up to 80 characters).
+Only when the event date differs from the source's `published_at`.
 
 ### content.proof[].caveat
 
-Optional limitation or confounder for this case (up to 400 characters).
+Optional limitation or confounder affecting how readers weigh this case (up to 400 characters).
 
 ### content.proof[].quotes
 
-Verbatim original-language quotes from `sources`.
+Source quotes.
 
 ### content.proof[].quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### content.proof[].quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### content.proof[].quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### content.proof[].verified_at
 
-Optional YYYY-MM-DD verification date.
+YYYY-MM-DD checked.
 
 ### content.proof[].data_sources
 
@@ -232,15 +232,15 @@ Verbatim original-language quotes backing table figures.
 
 ### content.comparison_table.quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### content.comparison_table.quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### content.comparison_table.quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### content.how_to
 
@@ -264,15 +264,15 @@ Clear action-oriented step title.
 
 ### content.how_to.steps[].detail
 
-Optional implementation detail.
+Optional detail.
 
 ### content.how_to.steps[].caution
 
-Optional concrete trap and how to avoid it.
+Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.
 
 ### content.how_to.steps[].examples
 
-Optional general copy-ready `snippet` or `compare` examples.
+Optional general examples.
 
 ### content.how_to.steps[].examples[].kind
 
@@ -280,23 +280,23 @@ Optional general copy-ready `snippet` or `compare` examples.
 
 ### content.how_to.steps[].examples[].label
 
-Short heading for the example.
+Short heading.
 
 ### content.how_to.steps[].examples[].bad
 
-Common-mistake version (for `compare`).
+Bad version.
 
 ### content.how_to.steps[].examples[].good
 
-Better version (for `compare`).
+Good version.
 
 ### content.how_to.steps[].examples[].text
 
-Copy-ready text or code (for `snippet`).
+Copy-ready text.
 
 ### content.how_to.steps[].examples[].style
 
-Optional style for `snippet`: `prose` or `code`.
+`prose` or `code`.
 
 ### content.sources
 
@@ -320,11 +320,11 @@ Publisher or platform name.
 
 ### content.sources[].url
 
-Public http(s) URL, or null when offline or internal (requires `locator`).
+http(s) URL, or null (with `locator`).
 
 ### content.sources[].locator
 
-Human-readable location for a non-URL source.
+Location for non-URL source.
 
 ### content.sources[].evidence_level
 
@@ -336,19 +336,19 @@ Evidence grade (`L1` through `L5`).
 
 ### content.sources[].published_at
 
-Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).
+YYYY-MM-DD, YYYY-MM, or null (with `date_note`).
 
 ### content.sources[].date_note
 
-Timing explanation when `published_at` is null or month-only.
+Timing note when undated/month-only.
 
 ### content.sources[].verified_at
 
-YYYY-MM-DD date when this source was read.
+YYYY-MM-DD read date.
 
 ### content.sources[].note
 
-Optional private caveat or doubt about this source.
+Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or retelling source. Put reader caveats in `proof[].caveat`.
 
 ### content.claim_verdict
 
@@ -368,7 +368,7 @@ What is actually true and why.
 
 ### content.claim_verdict.exceptions
 
-Optional cases where the belief still applies.
+Only exceptions the source states.
 
 ### content.conflicts
 
@@ -376,43 +376,43 @@ Required when `knowledge_status` is `contested`.
 
 ### content.conflicts[].side_a
 
-First conflicting position.
+Position A.
 
 ### content.conflicts[].side_b
 
-Opposing position.
+Position B.
 
 ### content.conflicts[].side_a_quotes
 
-Verbatim source quotes supporting `side_a`.
+Quotes for `side_a`.
 
 ### content.conflicts[].side_a_quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### content.conflicts[].side_a_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### content.conflicts[].side_a_quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### content.conflicts[].side_b_quotes
 
-Verbatim source quotes supporting `side_b`.
+Quotes for `side_b`.
 
 ### content.conflicts[].side_b_quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### content.conflicts[].side_b_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### content.conflicts[].side_b_quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### content.conflicts[].open_question
 
@@ -440,11 +440,11 @@ Official playbook and version this private copy builds on.
 
 ### content.upstream.playbook_id
 
-Official playbook identifier.
+Official id.
 
 ### content.upstream.version
 
-Official version number.
+Official version.
 
 ### content.official_relations
 
@@ -452,7 +452,7 @@ Explicit judgments (`replaces`, `disproves`, or `duplicates`) about official pla
 
 ### content.official_relations[].playbook_id
 
-Official playbook identifier.
+Official id.
 
 ### content.official_relations[].version
 
@@ -472,11 +472,11 @@ Optional links to related official or private playbooks.
 
 ### content.related[].id
 
-Related playbook id.
+Playbook id.
 
 ### content.related[].why
 
-How the linked playbook relates.
+Relation note.
 
 ### content.history
 
@@ -560,31 +560,47 @@ Optional replacement short phrase naming who should skip it, or null.
 
 ### patch.append_why_it_works
 
-Paragraphs to append to `why_it_works`.
+Only reasons the source itself gives, appended to `why_it_works`. Active entries require new quotes in `append_why_it_works_quotes` or `set_why_it_works_quotes`.
 
 ### patch.set_why_it_works
 
-Replacement list of `why_it_works` paragraphs (cannot combine with `append_why_it_works`).
+Only reasons the source itself gives (replacement list; omit or pass `[]` with `set_why_it_works_quotes` null to clear). Requires `why_it_works_quotes` on active entries.
+
+### patch.append_why_it_works_quotes
+
+New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on active entries; cannot combine with `set_why_it_works_quotes`).
+
+### patch.append_why_it_works_quotes[].ref
+
+Source ref (R1).
+
+### patch.append_why_it_works_quotes[].text
+
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
+
+### patch.append_why_it_works_quotes[].from_image
+
+True if transcribed from an image.
 
 ### patch.set_why_it_works_quotes
 
-Optional replacement verbatim source quotes for `why_it_works`, or null to clear.
+Required on active entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty).
 
 ### patch.set_why_it_works_quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### patch.set_why_it_works_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### patch.set_why_it_works_quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### patch.set_flow
 
-Optional replacement 2 to 6 step flow diagram, or null to remove.
+Only when the source lays out a real multi-stage funnel or loop (or null to remove).
 
 ### patch.set_flow[].label
 
@@ -600,7 +616,7 @@ Additional proof rows to append to `proof`.
 
 ### patch.append_proof[].subject
 
-Observed site, product, or study name.
+Site, product, or study.
 
 ### patch.append_proof[].outcome
 
@@ -608,47 +624,47 @@ Observed site, product, or study name.
 
 ### patch.append_proof[].metric
 
-Optional short metric specific to this tactic.
+Tactic metric.
 
 ### patch.append_proof[].takeaway
 
-Standalone factual summary of who they are, what they did, and observed results.
+Standalone factual summary.
 
 ### patch.append_proof[].host
 
-Optional normalized website hostname.
+Optional host.
 
 ### patch.append_proof[].when
 
-Optional timeframe (up to 80 characters).
+Only when the event date differs from the source's `published_at`.
 
 ### patch.append_proof[].caveat
 
-Optional limitation or confounder (up to 400 characters).
+Reader caveat (max 400 chars).
 
 ### patch.append_proof[].quotes
 
-Verbatim original-language quotes from `sources`.
+Source quotes.
 
 ### patch.append_proof[].quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### patch.append_proof[].quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### patch.append_proof[].quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### patch.append_proof[].verified_at
 
-Optional YYYY-MM-DD verification date.
+YYYY-MM-DD checked.
 
 ### patch.append_proof[].data_sources
 
-Optional Quiet Winners data sources backing the metric.
+Data sources.
 
 ### patch.set_proof
 
@@ -656,7 +672,7 @@ Replacement list of proof rows (cannot combine with `append_proof`).
 
 ### patch.set_proof[].subject
 
-Observed site, product, or study name.
+Site, product, or study.
 
 ### patch.set_proof[].outcome
 
@@ -664,47 +680,47 @@ Observed site, product, or study name.
 
 ### patch.set_proof[].metric
 
-Optional short metric specific to this tactic.
+Tactic metric.
 
 ### patch.set_proof[].takeaway
 
-Standalone factual summary of who they are, what they did, and observed results.
+Standalone factual summary.
 
 ### patch.set_proof[].host
 
-Optional normalized website hostname.
+Optional host.
 
 ### patch.set_proof[].when
 
-Optional timeframe (up to 80 characters).
+Only when the event date differs from the source's `published_at`.
 
 ### patch.set_proof[].caveat
 
-Optional limitation or confounder (up to 400 characters).
+Reader caveat (max 400 chars).
 
 ### patch.set_proof[].quotes
 
-Verbatim original-language quotes from `sources`.
+Source quotes.
 
 ### patch.set_proof[].quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### patch.set_proof[].quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### patch.set_proof[].quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### patch.set_proof[].verified_at
 
-Optional YYYY-MM-DD verification date.
+YYYY-MM-DD checked.
 
 ### patch.set_proof[].data_sources
 
-Optional Quiet Winners data sources backing the metric.
+Data sources.
 
 ### patch.set_comparison_table
 
@@ -732,15 +748,15 @@ Verbatim original-language quotes backing table figures.
 
 ### patch.set_comparison_table.quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### patch.set_comparison_table.quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### patch.set_comparison_table.quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### patch.set_prerequisites
 
@@ -752,23 +768,23 @@ Execution steps to append to `content.how_to.steps`. New steps receive fresh sta
 
 ### patch.append_steps[].id
 
-Optional step id (omit to let the server assign the next unused id).
+Omit on `append_steps`; the server assigns the next unused id.
 
 ### patch.append_steps[].title
 
-Short imperative step title.
+Step title.
 
 ### patch.append_steps[].detail
 
-Optional implementation detail.
+Optional detail.
 
 ### patch.append_steps[].caution
 
-Optional trap and how to avoid it.
+Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.
 
 ### patch.append_steps[].examples
 
-Optional general copy-ready `snippet` or `compare` examples.
+Optional general examples.
 
 ### patch.append_steps[].examples[].kind
 
@@ -776,23 +792,23 @@ Optional general copy-ready `snippet` or `compare` examples.
 
 ### patch.append_steps[].examples[].label
 
-Short heading for the example.
+Short heading.
 
 ### patch.append_steps[].examples[].bad
 
-Common-mistake version (for `compare`).
+Bad version.
 
 ### patch.append_steps[].examples[].good
 
-Better version (for `compare`).
+Good version.
 
 ### patch.append_steps[].examples[].text
 
-Copy-ready text or code (for `snippet`).
+Copy-ready text.
 
 ### patch.append_steps[].examples[].style
 
-Optional style for `snippet`: `prose` or `code`.
+`prose` or `code`.
 
 ### patch.set_steps
 
@@ -800,23 +816,23 @@ Replacement ordered list of execution steps (cannot combine with `append_steps`)
 
 ### patch.set_steps[].id
 
-Existing step `id` (such as s1) to preserve note attachments, or omit for a new step.
+Current version step `id` (such as s1) to preserve note attachments, or omit for a new step. Unknown or deleted ids are rejected.
 
 ### patch.set_steps[].title
 
-Short imperative step title.
+Step title.
 
 ### patch.set_steps[].detail
 
-Optional implementation detail.
+Optional detail.
 
 ### patch.set_steps[].caution
 
-Optional trap and how to avoid it.
+Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.
 
 ### patch.set_steps[].examples
 
-Optional general copy-ready `snippet` or `compare` examples.
+Optional general examples.
 
 ### patch.set_steps[].examples[].kind
 
@@ -824,23 +840,23 @@ Optional general copy-ready `snippet` or `compare` examples.
 
 ### patch.set_steps[].examples[].label
 
-Short heading for the example.
+Short heading.
 
 ### patch.set_steps[].examples[].bad
 
-Common-mistake version (for `compare`).
+Bad version.
 
 ### patch.set_steps[].examples[].good
 
-Better version (for `compare`).
+Good version.
 
 ### patch.set_steps[].examples[].text
 
-Copy-ready text or code (for `snippet`).
+Copy-ready text.
 
 ### patch.set_steps[].examples[].style
 
-Optional style for `snippet`: `prose` or `code`.
+`prose` or `code`.
 
 ### patch.append_sources
 
@@ -864,11 +880,11 @@ Publisher or platform name.
 
 ### patch.append_sources[].url
 
-Public http(s) URL, or null when offline or internal (requires `locator`).
+http(s) URL, or null (with `locator`).
 
 ### patch.append_sources[].locator
 
-Human-readable location for a non-URL source.
+Location for non-URL source.
 
 ### patch.append_sources[].evidence_level
 
@@ -880,19 +896,19 @@ Evidence grade (`L1` through `L5`).
 
 ### patch.append_sources[].published_at
 
-Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`).
+YYYY-MM-DD, YYYY-MM, or null (with `date_note`).
 
 ### patch.append_sources[].date_note
 
-Timing explanation when `published_at` is null or month-only.
+Timing note when undated/month-only.
 
 ### patch.append_sources[].verified_at
 
-YYYY-MM-DD date when this source was read.
+YYYY-MM-DD read date.
 
 ### patch.append_sources[].note
 
-Optional private caveat about this source.
+Optional AI-facing provenance note (never shown on the page). Put reader caveats in `proof[].caveat`.
 
 ### patch.update_sources
 
@@ -940,7 +956,7 @@ YYYY-MM-DD date when this source was re-read.
 
 ### patch.update_sources[].note
 
-Corrected source caveat, or null to clear.
+Corrected AI-facing provenance note, or null to clear. Put reader caveats in `proof[].caveat`.
 
 ### patch.set_claim_verdict
 
@@ -960,7 +976,7 @@ What is actually true and why.
 
 ### patch.set_claim_verdict.exceptions
 
-Optional cases where the belief still applies.
+Only exceptions the source states.
 
 ### patch.add_conflicts
 
@@ -968,43 +984,43 @@ New conflict entries to append; required when `evolution_action` is `CONFLICT`.
 
 ### patch.add_conflicts[].side_a
 
-First conflicting position.
+Position A.
 
 ### patch.add_conflicts[].side_b
 
-Opposing position.
+Position B.
 
 ### patch.add_conflicts[].side_a_quotes
 
-Verbatim source quotes supporting `side_a`.
+Quotes for `side_a`.
 
 ### patch.add_conflicts[].side_a_quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### patch.add_conflicts[].side_a_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### patch.add_conflicts[].side_a_quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### patch.add_conflicts[].side_b_quotes
 
-Verbatim source quotes supporting `side_b`.
+Quotes for `side_b`.
 
 ### patch.add_conflicts[].side_b_quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### patch.add_conflicts[].side_b_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### patch.add_conflicts[].side_b_quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### patch.add_conflicts[].open_question
 
@@ -1016,43 +1032,43 @@ Replacement list of conflict entries (or empty array once settled).
 
 ### patch.set_conflicts[].side_a
 
-First conflicting position.
+Position A.
 
 ### patch.set_conflicts[].side_b
 
-Opposing position.
+Position B.
 
 ### patch.set_conflicts[].side_a_quotes
 
-Verbatim source quotes supporting `side_a`.
+Quotes for `side_a`.
 
 ### patch.set_conflicts[].side_a_quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### patch.set_conflicts[].side_a_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### patch.set_conflicts[].side_a_quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### patch.set_conflicts[].side_b_quotes
 
-Verbatim source quotes supporting `side_b`.
+Quotes for `side_b`.
 
 ### patch.set_conflicts[].side_b_quotes[].ref
 
-Source citation id in `content.sources`.
+Source ref (R1).
 
 ### patch.set_conflicts[].side_b_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### patch.set_conflicts[].side_b_quotes[].from_image
 
-Set true when transcribed from an image or chart.
+True if transcribed from an image.
 
 ### patch.set_conflicts[].open_question
 
@@ -1064,11 +1080,11 @@ New related playbook links (`id` and `why`) to append.
 
 ### patch.append_related[].id
 
-Related playbook id.
+Playbook id.
 
 ### patch.append_related[].why
 
-How the linked playbook relates.
+Relation note.
 
 ### patch.set_related
 
@@ -1076,11 +1092,11 @@ Replacement list of related links (or empty array to clear).
 
 ### patch.set_related[].id
 
-Related playbook id.
+Playbook id.
 
 ### patch.set_related[].why
 
-How the linked playbook relates.
+Relation note.
 
 ### patch.set_superseded
 
@@ -1104,11 +1120,11 @@ Move the official base to `{ playbook_id, version }` after aligning or merging, 
 
 ### patch.set_upstream.playbook_id
 
-Official playbook identifier.
+Official id.
 
 ### patch.set_upstream.version
 
-Official version number.
+Official version.
 
 ### patch.set_official_relations
 
@@ -1116,7 +1132,7 @@ Replace judgments about official playbooks, or null to clear.
 
 ### patch.set_official_relations[].playbook_id
 
-Official playbook identifier.
+Official id.
 
 ### patch.set_official_relations[].version
 
@@ -1148,7 +1164,7 @@ Optional project id from `get_my_projects`, or null for general personal notes.
 
 ### my_notes.step_notes
 
-Optional personal notes or project-specific examples attached to a step (`step_id`) or playbook level (`step_id` null).
+Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all).
 
 ### my_notes.step_notes[].step_id
 
@@ -1156,7 +1172,7 @@ Step `id` (such as s1), or null for playbook level.
 
 ### my_notes.step_notes[].note
 
-Optional personal note tailored to your product.
+Optional personal note tailored to your product, or null/empty (with no `examples`) to clear this step's note.
 
 ### my_notes.step_notes[].examples
 
@@ -1168,23 +1184,23 @@ Optional project-specific `snippet` or `compare` examples.
 
 ### my_notes.step_notes[].examples[].label
 
-Short heading for the example.
+Short heading.
 
 ### my_notes.step_notes[].examples[].bad
 
-Common-mistake version (for `compare`).
+Bad version.
 
 ### my_notes.step_notes[].examples[].good
 
-Better version (for `compare`).
+Good version.
 
 ### my_notes.step_notes[].examples[].text
 
-Copy-ready text or code (for `snippet`).
+Copy-ready text.
 
 ### my_notes.step_notes[].examples[].style
 
-Optional style for `snippet`: `prose` or `code`.
+`prose` or `code`.
 
 ### my_notes.first_test
 
@@ -1208,7 +1224,7 @@ Full replacement list of your own run logs (cannot combine with `append_runs`).
 
 ### my_notes.runs[].date
 
-YYYY-MM-DD date of the run.
+YYYY-MM-DD run date.
 
 ### my_notes.runs[].outcome
 
@@ -1216,11 +1232,11 @@ YYYY-MM-DD date of the run.
 
 ### my_notes.runs[].summary
 
-Concise factual note of what happened.
+What happened.
 
 ### my_notes.runs[].source_note
 
-Optional note pointing to internal analytics or context.
+Optional internal context.
 
 ### my_notes.append_runs
 
@@ -1228,7 +1244,7 @@ Run logs to append to existing `runs` (cannot combine with `runs`).
 
 ### my_notes.append_runs[].date
 
-YYYY-MM-DD date of the run.
+YYYY-MM-DD run date.
 
 ### my_notes.append_runs[].outcome
 
@@ -1236,11 +1252,11 @@ YYYY-MM-DD date of the run.
 
 ### my_notes.append_runs[].summary
 
-Concise factual note of what happened.
+What happened.
 
 ### my_notes.append_runs[].source_note
 
-Optional note pointing to internal analytics or context.
+Optional internal context.
 
 ### reconcile_markdown_sha256
 

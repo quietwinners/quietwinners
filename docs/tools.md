@@ -769,15 +769,15 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 | `mode` | one of `list`, `dedup`, `detail`, `audit` | no | default "list" | Mode: `list` (compact metadata, default), `dedup` (minimal 6-field list for intake deduplication), `detail` (one full entry with `my_notes`; automatic when `private_playbook_id` is passed), or `audit` (health report across all private playbooks). |
 | `private_playbook_id` | string | no | up to 80 characters | Optional private playbook id (`local_pb_<slug>` locally, or a hosted UUID). Returns structured `content`, `body_markdown`, `my_notes`, and optional `revisions`. |
 | `project_id` | string | no | up to 64 characters | Optional project id from `get_my_projects` to filter returned `my_notes` in `detail` mode to that project (general personal notes with null `project_id` stay included). Omit to return all personal notes attached to the playbook with each entry's `project_name`. |
-| `query` | string | no | up to 200 characters | Optional plain-language search phrase for `list` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`). |
-| `tags` | array of string | no | at least 1 item; at most 10 items | Optional list of catalog tag slugs to filter private playbooks in `list` mode. |
-| `custom_tags` | array of string | no | at least 1 item; at most 20 items | Optional list of personal custom tag labels in `list` mode (returns entries matching all given labels, case-insensitive). |
+| `query` | string | no | up to 200 characters | Optional plain-language search phrase for `list` or `dedup` mode matching metadata (`title`, `tags`, `custom_tags`, `summary`, `best_for`). |
+| `tags` | array of string | no | at least 1 item; at most 10 items | Optional list of catalog tag slugs to filter private playbooks in `list` or `dedup` mode. |
+| `custom_tags` | array of string | no | at least 1 item; at most 20 items | Optional list of personal custom tag labels in `list` or `dedup` mode (returns entries matching all given labels, case-insensitive). |
 | `budget` | one of `zero_budget`, `low_budget`, `high_budget` | no |  | Optional budget filter: `zero_budget`, `low_budget`, or `high_budget`. |
 | `cadence` | one of `one_off`, `monthly`, `weekly`, `daily` | no |  | Optional cadence filter: `one_off`, `monthly`, `weekly`, or `daily`. |
 | `team_size` | one of `solo`, `small_team`, `large_team` | no |  | Optional minimum team size filter: `solo`, `small_team`, or `large_team`. |
 | `time_to_results` | one of `short_term`, `mid_term`, `long_term` | no |  | Optional time-to-results filter: `short_term`, `mid_term`, or `long_term`. |
 | `include_archived` | boolean | no | default false | When true, include archived items in the returned list. Defaults to false. |
-| `include_superseded` | boolean | no | default false | Include entries with `knowledge_status` `superseded` in `list` mode. Defaults to false. |
+| `include_superseded` | boolean | no | default false | Include entries with `knowledge_status` `superseded` in `list` or `dedup` mode. Defaults to false. |
 | `include_revisions` | boolean | no | default false | When true with `private_playbook_id`, returns up to five recent revisions (`revisions`) so the user can review history or pick a `rollback_to_version`. Each revision carries its `version_label` and the `change_type` that produced it (null when no content changed or no type was recorded). Defaults to false. |
 | `include_related` | boolean | no | default false | When true with `private_playbook_id`, returns compact summaries (`related_playbooks`) for one-hop linked entries in `content.related`. Defaults to false. |
 | `fields` | array of string | no | at most 20 items | Optional list of `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep in detail mode to save tokens. |
@@ -786,7 +786,7 @@ Annotations: readOnlyHint true, destructiveHint false, idempotentHint true, open
 
 On a self-hosted server these parameters read:
 
-- `tags`: Optional list of tag slugs to filter the user's playbooks in `list` mode.
+- `tags`: Optional list of tag slugs to filter the user's playbooks in `list` or `dedup` mode.
 - `private_playbook_id`: Optional playbook id (`local_pb_<slug>`). Returns structured `content`, `body_markdown`, and optional `revisions`.
 - `include_revisions`: When true with `private_playbook_id`, returns the five most recent content versions (`revisions`) for review or `rollback_to_version`. Archiving, restoring, and checks change no text, so they renumber the current version's revision instead of adding one. Each revision carries its `version_label` and the `change_type` that produced it (null when unrecorded). Defaults to false.
 
@@ -856,12 +856,12 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.at_a_glance` | object | no |  | Who the playbook fits. Active entries require `best_for`; `skip_if` is optional on `tactic` and omitted on `claim_check`. |
 | `content.at_a_glance.best_for` | string | yes |  | Short phrase naming the product or team it fits best (or who tends to hold the belief on a `claim_check`). |
 | `content.at_a_glance.skip_if` | string or null | no |  | Optional short phrase naming who should skip this tactic. |
-| `content.why_it_works` | array of string | no |  | Optional paragraphs explaining why users or the platform react this way. Omit when self-evident. Not allowed on a `claim_check`. |
-| `content.why_it_works_quotes` | array of object | no | at most 10 items | Optional verbatim original-language source quotes backing causal claims in `why_it_works`. |
+| `content.why_it_works` | array of string | no |  | Only the reason the source itself gives. Omit when the source does not explain why. Requires `why_it_works_quotes` on active entries. |
+| `content.why_it_works_quotes` | array of object | no | at most 10 items | Required on active entries whenever `why_it_works` is present. |
 | `content.why_it_works_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources` (such as R1). |
-| `content.why_it_works_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
+| `content.why_it_works_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
 | `content.why_it_works_quotes[].from_image` | boolean | no |  | Set true when the quote was transcribed from an image or chart rather than page text. |
-| `content.flow` | array of object | no | at least 2 items; at most 6 items | Optional 2 to 6 step funnel or loop diagram when stages add clarity beyond prose. |
+| `content.flow` | array of object | no | at least 2 items; at most 6 items | Only when the source lays out a real multi-stage funnel or loop. |
 | `content.flow[].label` | string | yes | up to 80 characters | Short step name (up to 80 characters). |
 | `content.flow[].sub` | string or null | no | up to 120 characters | Optional brief subtitle (up to 120 characters). |
 | `content.proof` | array of object | no |  | Real-world sites, cases, or studies observed. Each row should stand alone and carry verbatim `quotes` from `sources`. Active `tactic` needs at least one quoted `proof` row unless `my_notes.runs` supplies own-run evidence. |
@@ -870,11 +870,11 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.proof[].metric` | string or null | no |  | Optional short metric specific to this tactic, never overall unrelated site traffic. |
 | `content.proof[].takeaway` | string | yes |  | Standalone factual summary of who they are, what they did, and observed before/after numbers. |
 | `content.proof[].host` | string or null | no |  | Optional normalized website hostname for display. |
-| `content.proof[].when` | string or null | no | up to 80 characters | Optional timeframe when the result occurred (up to 80 characters, such as 2025 Q4 or Oct 2025). |
-| `content.proof[].caveat` | string or null | no | up to 400 characters | Optional limitation, missing baseline, or confounding factor for this case (up to 400 characters). |
+| `content.proof[].when` | string or null | no | up to 80 characters | Only when the event date differs from the source's `published_at`. |
+| `content.proof[].caveat` | string or null | no | up to 400 characters | Optional limitation, missing baseline, or confounding factor that affects how readers weigh this case (up to 400 characters). |
 | `content.proof[].quotes` | array of object | no | at most 10 items | Verbatim original-language quotes from `sources` supporting this proof row. |
 | `content.proof[].quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources` (such as R1). |
-| `content.proof[].quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
+| `content.proof[].quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
 | `content.proof[].quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart rather than page text. |
 | `content.proof[].verified_at` | string or null | no |  | Optional YYYY-MM-DD date when this observation was checked. |
 | `content.proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Optional Quiet Winners data sources backing the metric (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`). |
@@ -885,7 +885,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.comparison_table.rows[].cells` | array of string | yes | at least 2 items; at most 4 items | Ordered cell values matching `columns`. |
 | `content.comparison_table.quotes` | array of object | no | at most 10 items | Verbatim original-language quotes from `sources` backing figures in the table. |
 | `content.comparison_table.quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `content.comparison_table.quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
+| `content.comparison_table.quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
 | `content.comparison_table.quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
 | `content.how_to` | object | no |  | Execution instructions (`prerequisites` and ordered `steps`). Not allowed on a `claim_check`. |
 | `content.how_to.prerequisites` | string or null | no |  | Optional tools, accounts, or permissions needed before step 1. |
@@ -893,7 +893,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.how_to.steps[].id` | string or null | no | up to 32 characters | Optional stable step identifier (server assigns s1, s2, ... when omitted). |
 | `content.how_to.steps[].title` | string | yes |  | Clear action-oriented title for this step. |
 | `content.how_to.steps[].detail` | string or null | no |  | Optional implementation detail; omit when the title already says enough. |
-| `content.how_to.steps[].caution` | string or null | no |  | Optional concrete trap that breaks or backfires on this step and how to avoid it. |
+| `content.how_to.steps[].caution` | string or null | no |  | Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote. |
 | `content.how_to.steps[].examples` | array of object | no |  | Optional general copy-ready `snippet` or `compare` examples. Put examples tailored to the user's own product inside `my_notes.step_notes` instead. |
 | `content.how_to.steps[].examples[].kind` | one of `compare`, `snippet` | yes |  | Example format: `compare` (requires `bad` and `good`) or `snippet` (requires `text`). |
 | `content.how_to.steps[].examples[].label` | string | yes |  | Short heading naming what the example shows. |
@@ -913,22 +913,22 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.sources[].published_at` | string or null | no |  | Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`). |
 | `content.sources[].date_note` | string or null | no |  | Timing explanation when `published_at` is null or month-only. |
 | `content.sources[].verified_at` | string or null | no |  | Exact YYYY-MM-DD date when this source was read. |
-| `content.sources[].note` | string or null | no |  | Optional private doubts about this source (bias, missing baseline, confounders). |
+| `content.sources[].note` | string or null | no |  | Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or which original a retelling summarizes. Put facts that affect how readers weigh a result in `proof[].caveat`. |
 | `content.claim_verdict` | object | no |  | Required on an active `claim_check` and disallowed on a `tactic`. |
 | `content.claim_verdict.statement` | string | yes |  | The belief as people commonly state it. |
 | `content.claim_verdict.verdict` | one of `supported`, `partially_supported`, `contradicted`, `insufficient_evidence` | yes |  | `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`. |
 | `content.claim_verdict.reasoning` | string | yes |  | What is actually true and why the belief holds or fails. |
-| `content.claim_verdict.exceptions` | string or null | no |  | Optional cases where the belief or metric still holds. |
+| `content.claim_verdict.exceptions` | string or null | no |  | Only exceptions the source states. |
 | `content.conflicts` | array of object | no |  | Required when `knowledge_status` is `contested`. |
 | `content.conflicts[].side_a` | string | yes |  | First conflicting observation or source position. |
 | `content.conflicts[].side_b` | string | yes |  | Opposing observation or source position. |
 | `content.conflicts[].side_a_quotes` | array of object | no | at most 10 items | Verbatim source quotes supporting `side_a`. |
 | `content.conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `content.conflicts[].side_a_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
+| `content.conflicts[].side_a_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
 | `content.conflicts[].side_a_quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
 | `content.conflicts[].side_b_quotes` | array of object | no | at most 10 items | Verbatim source quotes supporting `side_b`. |
 | `content.conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `content.conflicts[].side_b_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
+| `content.conflicts[].side_b_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
 | `content.conflicts[].side_b_quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
 | `content.conflicts[].open_question` | string | yes |  | Specific question or test needed to settle the conflict. |
 | `content.superseded` | object | no |  | Required when `knowledge_status` is `superseded`. |
@@ -953,10 +953,10 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.notes` | string | no |  | User's raw idea on a quick `draft`. Never put process remarks or missing-data placeholders here. |
 | `my_notes` | object | no |  | Personal and project-specific layer stored separately from the general playbook body so your private product info never leaks into the body. Attach during `create` or via `action` `note`. |
 | `my_notes.project_id` | string or null | no | up to 64 characters | Optional project id from `get_my_projects` to scope these notes to one project, or null for general personal notes. |
-| `my_notes.step_notes` | array of object | no | at most 30 items | Optional personal notes or project-specific examples attached to a step (`step_id`, such as s1) or to the whole playbook (`step_id` null). |
-| `my_notes.step_notes[].step_id` | string or null | no | up to 32 characters | Step `id` to attach to (such as s1), or null for a playbook-level note. |
-| `my_notes.step_notes[].note` | string or null | no |  | Optional personal note tailored to your product or workflow. |
-| `my_notes.step_notes[].examples` | array of object | no |  | Optional project-specific `snippet` or `compare` examples for this step. |
+| `my_notes.step_notes` | array of object | no | at most 30 items | Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all). On create, steps without an id are numbered s1, s2, ... in order, so use those. |
+| `my_notes.step_notes[].step_id` | string or null | no | up to 32 characters | Step `id` to attach to (such as s1), or null for a playbook-level note. On create, steps without an id are numbered s1, s2, ... in order, so use those. |
+| `my_notes.step_notes[].note` | string or null | no |  | Optional personal note tailored to your product or workflow, or null/empty (with no `examples`) to clear this step's note. |
+| `my_notes.step_notes[].examples` | array or null | no |  | Optional project-specific `snippet` or `compare` examples for this step. |
 | `my_notes.step_notes[].examples[].kind` | one of `compare`, `snippet` | yes |  | Example format: `compare` or `snippet`. |
 | `my_notes.step_notes[].examples[].label` | string | yes |  | Short heading for the example. |
 | `my_notes.step_notes[].examples[].bad` | string or null | no |  | Common-mistake version (for `compare`). |
@@ -993,9 +993,9 @@ On a self-hosted server these parameters read:
 - `import_key`: Not used on a self-hosted server.
 
 Returns one of: `saved`, `note_saved`, `validated`.
-- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into`, `archive_note`, `same_source_playbooks`, `my_notes`, `quality_report`, `normalizations`, `updated_at`
-- `note_saved`: `storage`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `redirected_from_playbook_id`, `url`, `my_notes`, `updated_at`
-- `validated`: `storage`, `action`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `redirected_from_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `same_source_playbooks`, `quality_report`, `normalizations`
+- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `quality_report`, `normalizations`, `updated_at`
+- `note_saved`: `storage`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `target_verified`, `notes_notice`, `redirected_from_playbook_id`, `url`, `my_notes`, `updated_at`
+- `validated`: `storage`, `action`, `playbook_id`, `private_playbook_id`, `playbook_scope`, `target_verified`, `notes_notice`, `redirected_from_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `same_source_playbooks`, `quality_report`, `normalizations`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
 Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `MEMBERSHIP_REQUIRED`, `PLAYBOOK_NOT_FOUND`, `PROJECT_NOT_FOUND`, `PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`, `PRIVATE_PLAYBOOK_NOT_FOUND`, `PRIVATE_PLAYBOOK_LIMIT_REACHED`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR`.
@@ -1046,27 +1046,27 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.at_a_glance` | object | no |  | Audience fit (`best_for`, optional `skip_if`). |
 | `content.at_a_glance.best_for` | string | yes |  | Short phrase naming who it fits best. |
 | `content.at_a_glance.skip_if` | string or null | no |  | Optional short phrase naming who should skip it. |
-| `content.why_it_works` | array of string | no |  | Optional paragraphs explaining why the tactic works. Disallowed on `claim_check`. |
-| `content.why_it_works_quotes` | array of object | no | at most 10 items | Optional verbatim original-language source quotes backing `why_it_works`. |
-| `content.why_it_works_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `content.why_it_works_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `content.why_it_works_quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
-| `content.flow` | array of object | no | at least 2 items; at most 6 items | Optional 2 to 6 step funnel or loop diagram. |
+| `content.why_it_works` | array of string | no |  | Only the reason the source itself gives. Omit when the source does not explain why. Requires `why_it_works_quotes` on active entries. |
+| `content.why_it_works_quotes` | array of object | no | at most 10 items | Required on active entries whenever `why_it_works` is present. |
+| `content.why_it_works_quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `content.why_it_works_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `content.why_it_works_quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
+| `content.flow` | array of object | no | at least 2 items; at most 6 items | Only when the source lays out a real multi-stage funnel or loop. |
 | `content.flow[].label` | string | yes | up to 80 characters | Short step name (up to 80 characters). |
 | `content.flow[].sub` | string or null | no | up to 120 characters | Optional brief subtitle (up to 120 characters). |
 | `content.proof` | array of object | no |  | Real-world proof rows with verbatim `quotes` from `sources`. |
-| `content.proof[].subject` | string | yes |  | Observed site, product, or study name. |
+| `content.proof[].subject` | string | yes |  | Site, product, or study. |
 | `content.proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | `positive`, `mixed`, `cautionary`, or `reference`. |
-| `content.proof[].metric` | string or null | no |  | Optional short metric specific to this tactic. |
-| `content.proof[].takeaway` | string | yes |  | Standalone factual summary of who they are, what they did, and observed results. |
-| `content.proof[].host` | string or null | no |  | Optional normalized website hostname. |
-| `content.proof[].when` | string or null | no | up to 80 characters | Optional timeframe when the result occurred (up to 80 characters). |
-| `content.proof[].caveat` | string or null | no | up to 400 characters | Optional limitation or confounder for this case (up to 400 characters). |
-| `content.proof[].quotes` | array of object | no | at most 10 items | Verbatim original-language quotes from `sources`. |
-| `content.proof[].quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `content.proof[].quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `content.proof[].quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
-| `content.proof[].verified_at` | string or null | no |  | Optional YYYY-MM-DD verification date. |
+| `content.proof[].metric` | string or null | no |  | Tactic metric. |
+| `content.proof[].takeaway` | string | yes |  | Standalone factual summary. |
+| `content.proof[].host` | string or null | no |  | Optional host. |
+| `content.proof[].when` | string or null | no | up to 80 characters | Only when the event date differs from the source's `published_at`. |
+| `content.proof[].caveat` | string or null | no | up to 400 characters | Optional limitation or confounder affecting how readers weigh this case (up to 400 characters). |
+| `content.proof[].quotes` | array of object | no | at most 10 items | Source quotes. |
+| `content.proof[].quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `content.proof[].quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `content.proof[].quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
+| `content.proof[].verified_at` | string or null | no |  | YYYY-MM-DD checked. |
 | `content.proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Optional Quiet Winners data sources (`live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, or `public_playbook_stats`). |
 | `content.comparison_table` | object | no |  | Optional 2 to 6 row by 2 to 4 column comparison table. |
 | `content.comparison_table.caption` | string or null | no |  | Optional short heading for the table. |
@@ -1074,68 +1074,68 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.comparison_table.rows` | array of object | yes | at least 2 items; at most 6 items | 2 to 6 rows matching `columns`. |
 | `content.comparison_table.rows[].cells` | array of string | yes | at least 2 items; at most 4 items | Ordered cell values matching `columns`. |
 | `content.comparison_table.quotes` | array of object | no | at most 10 items | Verbatim original-language quotes backing table figures. |
-| `content.comparison_table.quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `content.comparison_table.quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `content.comparison_table.quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
+| `content.comparison_table.quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `content.comparison_table.quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `content.comparison_table.quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
 | `content.how_to` | object | no |  | Execution instructions (`prerequisites` and ordered `steps`). Disallowed on `claim_check`. |
 | `content.how_to.prerequisites` | string or null | no |  | Optional tools, accounts, or permissions needed before step 1. |
 | `content.how_to.steps` | array of object | no |  | Ordered execution steps with stable `id` values. |
 | `content.how_to.steps[].id` | string or null | no | up to 32 characters | Optional stable step identifier (keep existing ids so `my_notes.step_notes` stay attached). |
 | `content.how_to.steps[].title` | string | yes |  | Clear action-oriented step title. |
-| `content.how_to.steps[].detail` | string or null | no |  | Optional implementation detail. |
-| `content.how_to.steps[].caution` | string or null | no |  | Optional concrete trap and how to avoid it. |
-| `content.how_to.steps[].examples` | array of object | no |  | Optional general copy-ready `snippet` or `compare` examples. |
+| `content.how_to.steps[].detail` | string or null | no |  | Optional detail. |
+| `content.how_to.steps[].caution` | string or null | no |  | Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote. |
+| `content.how_to.steps[].examples` | array of object | no |  | Optional general examples. |
 | `content.how_to.steps[].examples[].kind` | one of `compare`, `snippet` | yes |  | `compare` or `snippet`. |
-| `content.how_to.steps[].examples[].label` | string | yes |  | Short heading for the example. |
-| `content.how_to.steps[].examples[].bad` | string or null | no |  | Common-mistake version (for `compare`). |
-| `content.how_to.steps[].examples[].good` | string or null | no |  | Better version (for `compare`). |
-| `content.how_to.steps[].examples[].text` | string or null | no |  | Copy-ready text or code (for `snippet`). |
-| `content.how_to.steps[].examples[].style` | one of `prose`, `code`, `null` | no |  | Optional style for `snippet`: `prose` or `code`. |
+| `content.how_to.steps[].examples[].label` | string | yes |  | Short heading. |
+| `content.how_to.steps[].examples[].bad` | string or null | no |  | Bad version. |
+| `content.how_to.steps[].examples[].good` | string or null | no |  | Good version. |
+| `content.how_to.steps[].examples[].text` | string or null | no |  | Copy-ready text. |
+| `content.how_to.steps[].examples[].style` | one of `prose`, `code`, `null` | no |  | `prose` or `code`. |
 | `content.sources` | array of object | no |  | Grounded source records read from the original pages. |
 | `content.sources[].ref` | string | yes |  | Unique citation id (R1, R2, ...). |
 | `content.sources[].title` | string | yes |  | Original title of the source. |
 | `content.sources[].author` | string or null | no |  | Author or handle. |
 | `content.sources[].publisher` | string or null | no |  | Publisher or platform name. |
-| `content.sources[].url` | string or null | no |  | Public http(s) URL, or null when offline or internal (requires `locator`). |
-| `content.sources[].locator` | string or null | no |  | Human-readable location for a non-URL source. |
+| `content.sources[].url` | string or null | no |  | http(s) URL, or null (with `locator`). |
+| `content.sources[].locator` | string or null | no |  | Location for non-URL source. |
 | `content.sources[].evidence_level` | one of `L1`, `L2`, `L3`, `L4`, `L5` | yes |  | Evidence grade (`L1` through `L5`). |
 | `content.sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`. |
-| `content.sources[].published_at` | string or null | no |  | Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`). |
-| `content.sources[].date_note` | string or null | no |  | Timing explanation when `published_at` is null or month-only. |
-| `content.sources[].verified_at` | string or null | no |  | YYYY-MM-DD date when this source was read. |
-| `content.sources[].note` | string or null | no |  | Optional private caveat or doubt about this source. |
+| `content.sources[].published_at` | string or null | no |  | YYYY-MM-DD, YYYY-MM, or null (with `date_note`). |
+| `content.sources[].date_note` | string or null | no |  | Timing note when undated/month-only. |
+| `content.sources[].verified_at` | string or null | no |  | YYYY-MM-DD read date. |
+| `content.sources[].note` | string or null | no |  | Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or retelling source. Put reader caveats in `proof[].caveat`. |
 | `content.claim_verdict` | object | no |  | Required on an active `claim_check`; disallowed on a `tactic`. |
 | `content.claim_verdict.statement` | string | yes |  | The belief as people state it. |
 | `content.claim_verdict.verdict` | one of `supported`, `partially_supported`, `contradicted`, `insufficient_evidence` | yes |  | `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`. |
 | `content.claim_verdict.reasoning` | string | yes |  | What is actually true and why. |
-| `content.claim_verdict.exceptions` | string or null | no |  | Optional cases where the belief still applies. |
+| `content.claim_verdict.exceptions` | string or null | no |  | Only exceptions the source states. |
 | `content.conflicts` | array of object | no |  | Required when `knowledge_status` is `contested`. |
-| `content.conflicts[].side_a` | string | yes |  | First conflicting position. |
-| `content.conflicts[].side_b` | string | yes |  | Opposing position. |
-| `content.conflicts[].side_a_quotes` | array of object | no | at most 10 items | Verbatim source quotes supporting `side_a`. |
-| `content.conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `content.conflicts[].side_a_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `content.conflicts[].side_a_quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
-| `content.conflicts[].side_b_quotes` | array of object | no | at most 10 items | Verbatim source quotes supporting `side_b`. |
-| `content.conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `content.conflicts[].side_b_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `content.conflicts[].side_b_quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
+| `content.conflicts[].side_a` | string | yes |  | Position A. |
+| `content.conflicts[].side_b` | string | yes |  | Position B. |
+| `content.conflicts[].side_a_quotes` | array of object | no | at most 10 items | Quotes for `side_a`. |
+| `content.conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `content.conflicts[].side_a_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `content.conflicts[].side_a_quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
+| `content.conflicts[].side_b_quotes` | array of object | no | at most 10 items | Quotes for `side_b`. |
+| `content.conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `content.conflicts[].side_b_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `content.conflicts[].side_b_quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
 | `content.conflicts[].open_question` | string | yes |  | Specific question or test needed to resolve the conflict. |
 | `content.superseded` | object | no |  | Required when `knowledge_status` is `superseded`. |
 | `content.superseded.at` | string | yes |  | YYYY-MM-DD date retired. |
 | `content.superseded.by` | string or null | no |  | Optional replacement playbook id, or null. |
 | `content.superseded.reason` | string | yes |  | Why retired or replaced. |
 | `content.upstream` | object or null | no |  | Official playbook and version this private copy builds on. |
-| `content.upstream.playbook_id` | string | yes | up to 80 characters | Official playbook identifier. |
-| `content.upstream.version` | integer | yes | min 1 | Official version number. |
+| `content.upstream.playbook_id` | string | yes | up to 80 characters | Official id. |
+| `content.upstream.version` | integer | yes | min 1 | Official version. |
 | `content.official_relations` | array of object | no | at most 20 items | Explicit judgments (`replaces`, `disproves`, or `duplicates`) about official playbooks. |
-| `content.official_relations[].playbook_id` | string | yes | up to 80 characters | Official playbook identifier. |
+| `content.official_relations[].playbook_id` | string | yes | up to 80 characters | Official id. |
 | `content.official_relations[].version` | integer | yes | min 1 | Official version reviewed. |
 | `content.official_relations[].relation` | one of `replaces`, `disproves`, `duplicates` | yes |  | `replaces`, `disproves`, or `duplicates`. |
 | `content.official_relations[].reason` | string | yes | up to 1000 characters | Evidence-backed explanation (3 to 1,000 characters). |
 | `content.related` | array of object | no |  | Optional links to related official or private playbooks. |
-| `content.related[].id` | string | yes |  | Related playbook id. |
-| `content.related[].why` | string | yes |  | How the linked playbook relates. |
+| `content.related[].id` | string | yes |  | Playbook id. |
+| `content.related[].why` | string | yes |  | Relation note. |
 | `content.history` | array of object | no |  | Chronological evolution log (`at`, `action`, `summary`). |
 | `content.history[].at` | string | yes |  | YYYY-MM-DD date of the event. |
 | `content.history[].action` | one of `NEW`, `REINFORCE`, `REFINE`, `CONFLICT`, `SUPERSEDE`, `CHECK`, `ARCHIVE`, `RESTORE` | yes |  | `NEW`, `REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`. |
@@ -1156,90 +1156,94 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_at_a_glance` | object or null | no |  | Optional replacement `at_a_glance` object (`best_for`, optional `skip_if`), or null to clear. |
 | `patch.set_at_a_glance.best_for` | string | yes |  | Replacement short phrase naming who it fits best. |
 | `patch.set_at_a_glance.skip_if` | string or null | no |  | Optional replacement short phrase naming who should skip it, or null. |
-| `patch.append_why_it_works` | array of string | no |  | Paragraphs to append to `why_it_works`. |
-| `patch.set_why_it_works` | array of string | no |  | Replacement list of `why_it_works` paragraphs (cannot combine with `append_why_it_works`). |
-| `patch.set_why_it_works_quotes` | array or null | no | at most 10 items | Optional replacement verbatim source quotes for `why_it_works`, or null to clear. |
-| `patch.set_why_it_works_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `patch.set_why_it_works_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `patch.set_why_it_works_quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
-| `patch.set_flow` | array or null | no | at most 6 items | Optional replacement 2 to 6 step flow diagram, or null to remove. |
+| `patch.append_why_it_works` | array of string | no |  | Only reasons the source itself gives, appended to `why_it_works`. Active entries require new quotes in `append_why_it_works_quotes` or `set_why_it_works_quotes`. |
+| `patch.set_why_it_works` | array of string | no |  | Only reasons the source itself gives (replacement list; omit or pass `[]` with `set_why_it_works_quotes` null to clear). Requires `why_it_works_quotes` on active entries. |
+| `patch.append_why_it_works_quotes` | array of object | no | at most 10 items | New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on active entries; cannot combine with `set_why_it_works_quotes`). |
+| `patch.append_why_it_works_quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `patch.append_why_it_works_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `patch.append_why_it_works_quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
+| `patch.set_why_it_works_quotes` | array or null | no | at most 10 items | Required on active entries whenever `why_it_works` is present (replacement list, or null to clear when `why_it_works` is empty). |
+| `patch.set_why_it_works_quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `patch.set_why_it_works_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `patch.set_why_it_works_quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
+| `patch.set_flow` | array or null | no | at most 6 items | Only when the source lays out a real multi-stage funnel or loop (or null to remove). |
 | `patch.set_flow[].label` | string | yes | up to 80 characters | Short step name. |
 | `patch.set_flow[].sub` | string or null | no | up to 120 characters | Optional brief subtitle. |
 | `patch.append_proof` | array of object | no |  | Additional proof rows to append to `proof`. |
-| `patch.append_proof[].subject` | string | yes |  | Observed site, product, or study name. |
+| `patch.append_proof[].subject` | string | yes |  | Site, product, or study. |
 | `patch.append_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | `positive`, `mixed`, `cautionary`, or `reference`. |
-| `patch.append_proof[].metric` | string or null | no |  | Optional short metric specific to this tactic. |
-| `patch.append_proof[].takeaway` | string | yes |  | Standalone factual summary of who they are, what they did, and observed results. |
-| `patch.append_proof[].host` | string or null | no |  | Optional normalized website hostname. |
-| `patch.append_proof[].when` | string or null | no | up to 80 characters | Optional timeframe (up to 80 characters). |
-| `patch.append_proof[].caveat` | string or null | no | up to 400 characters | Optional limitation or confounder (up to 400 characters). |
-| `patch.append_proof[].quotes` | array of object | no | at most 10 items | Verbatim original-language quotes from `sources`. |
-| `patch.append_proof[].quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `patch.append_proof[].quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `patch.append_proof[].quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
-| `patch.append_proof[].verified_at` | string or null | no |  | Optional YYYY-MM-DD verification date. |
-| `patch.append_proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Optional Quiet Winners data sources backing the metric. |
+| `patch.append_proof[].metric` | string or null | no |  | Tactic metric. |
+| `patch.append_proof[].takeaway` | string | yes |  | Standalone factual summary. |
+| `patch.append_proof[].host` | string or null | no |  | Optional host. |
+| `patch.append_proof[].when` | string or null | no | up to 80 characters | Only when the event date differs from the source's `published_at`. |
+| `patch.append_proof[].caveat` | string or null | no | up to 400 characters | Reader caveat (max 400 chars). |
+| `patch.append_proof[].quotes` | array of object | no | at most 10 items | Source quotes. |
+| `patch.append_proof[].quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `patch.append_proof[].quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `patch.append_proof[].quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
+| `patch.append_proof[].verified_at` | string or null | no |  | YYYY-MM-DD checked. |
+| `patch.append_proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Data sources. |
 | `patch.set_proof` | array of object | no |  | Replacement list of proof rows (cannot combine with `append_proof`). |
-| `patch.set_proof[].subject` | string | yes |  | Observed site, product, or study name. |
+| `patch.set_proof[].subject` | string | yes |  | Site, product, or study. |
 | `patch.set_proof[].outcome` | one of `positive`, `mixed`, `cautionary`, `reference` | yes |  | `positive`, `mixed`, `cautionary`, or `reference`. |
-| `patch.set_proof[].metric` | string or null | no |  | Optional short metric specific to this tactic. |
-| `patch.set_proof[].takeaway` | string | yes |  | Standalone factual summary of who they are, what they did, and observed results. |
-| `patch.set_proof[].host` | string or null | no |  | Optional normalized website hostname. |
-| `patch.set_proof[].when` | string or null | no | up to 80 characters | Optional timeframe (up to 80 characters). |
-| `patch.set_proof[].caveat` | string or null | no | up to 400 characters | Optional limitation or confounder (up to 400 characters). |
-| `patch.set_proof[].quotes` | array of object | no | at most 10 items | Verbatim original-language quotes from `sources`. |
-| `patch.set_proof[].quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `patch.set_proof[].quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `patch.set_proof[].quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
-| `patch.set_proof[].verified_at` | string or null | no |  | Optional YYYY-MM-DD verification date. |
-| `patch.set_proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Optional Quiet Winners data sources backing the metric. |
+| `patch.set_proof[].metric` | string or null | no |  | Tactic metric. |
+| `patch.set_proof[].takeaway` | string | yes |  | Standalone factual summary. |
+| `patch.set_proof[].host` | string or null | no |  | Optional host. |
+| `patch.set_proof[].when` | string or null | no | up to 80 characters | Only when the event date differs from the source's `published_at`. |
+| `patch.set_proof[].caveat` | string or null | no | up to 400 characters | Reader caveat (max 400 chars). |
+| `patch.set_proof[].quotes` | array of object | no | at most 10 items | Source quotes. |
+| `patch.set_proof[].quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `patch.set_proof[].quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `patch.set_proof[].quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
+| `patch.set_proof[].verified_at` | string or null | no |  | YYYY-MM-DD checked. |
+| `patch.set_proof[].data_sources` | array of one of `live_traffic_lookup`, `graph_traffic`, `leaderboard`, `site_research`, `official_report`, `site_diffs`, `public_playbook_stats` | no |  | Data sources. |
 | `patch.set_comparison_table` | object or null | no |  | Optional replacement 2 to 6 row comparison table, or null to remove. |
 | `patch.set_comparison_table.caption` | string or null | no |  | Optional short heading. |
 | `patch.set_comparison_table.columns` | array of string | yes | at least 2 items; at most 4 items | 2 to 4 column header labels. |
 | `patch.set_comparison_table.rows` | array of object | yes | at least 2 items; at most 6 items | 2 to 6 rows matching `columns`. |
 | `patch.set_comparison_table.rows[].cells` | array of string | yes | at least 2 items; at most 4 items | Ordered cell values matching `columns`. |
 | `patch.set_comparison_table.quotes` | array of object | no | at most 10 items | Verbatim original-language quotes backing table figures. |
-| `patch.set_comparison_table.quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `patch.set_comparison_table.quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `patch.set_comparison_table.quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
+| `patch.set_comparison_table.quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `patch.set_comparison_table.quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `patch.set_comparison_table.quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
 | `patch.set_prerequisites` | string or null | no |  | Optional replacement `prerequisites` string for `how_to`, or null to clear. |
 | `patch.append_steps` | array of object | no |  | Execution steps to append to `content.how_to.steps`. New steps receive fresh stable ids. |
-| `patch.append_steps[].id` | string or null | no | up to 32 characters | Optional step id (omit to let the server assign the next unused id). |
-| `patch.append_steps[].title` | string | yes |  | Short imperative step title. |
-| `patch.append_steps[].detail` | string or null | no |  | Optional implementation detail. |
-| `patch.append_steps[].caution` | string or null | no |  | Optional trap and how to avoid it. |
-| `patch.append_steps[].examples` | array of object | no |  | Optional general copy-ready `snippet` or `compare` examples. |
+| `patch.append_steps[].id` | string or null | no | up to 32 characters | Omit on `append_steps`; the server assigns the next unused id. |
+| `patch.append_steps[].title` | string | yes |  | Step title. |
+| `patch.append_steps[].detail` | string or null | no |  | Optional detail. |
+| `patch.append_steps[].caution` | string or null | no |  | Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote. |
+| `patch.append_steps[].examples` | array of object | no |  | Optional general examples. |
 | `patch.append_steps[].examples[].kind` | one of `compare`, `snippet` | yes |  | `compare` or `snippet`. |
-| `patch.append_steps[].examples[].label` | string | yes |  | Short heading for the example. |
-| `patch.append_steps[].examples[].bad` | string or null | no |  | Common-mistake version (for `compare`). |
-| `patch.append_steps[].examples[].good` | string or null | no |  | Better version (for `compare`). |
-| `patch.append_steps[].examples[].text` | string or null | no |  | Copy-ready text or code (for `snippet`). |
-| `patch.append_steps[].examples[].style` | one of `prose`, `code`, `null` | no |  | Optional style for `snippet`: `prose` or `code`. |
+| `patch.append_steps[].examples[].label` | string | yes |  | Short heading. |
+| `patch.append_steps[].examples[].bad` | string or null | no |  | Bad version. |
+| `patch.append_steps[].examples[].good` | string or null | no |  | Good version. |
+| `patch.append_steps[].examples[].text` | string or null | no |  | Copy-ready text. |
+| `patch.append_steps[].examples[].style` | one of `prose`, `code`, `null` | no |  | `prose` or `code`. |
 | `patch.set_steps` | array of object | no |  | Replacement ordered list of execution steps (cannot combine with `append_steps`). Keep each unchanged step's existing `id` so `my_notes.step_notes` stay attached; removed step ids are never reused. |
-| `patch.set_steps[].id` | string or null | no | up to 32 characters | Existing step `id` (such as s1) to preserve note attachments, or omit for a new step. |
-| `patch.set_steps[].title` | string | yes |  | Short imperative step title. |
-| `patch.set_steps[].detail` | string or null | no |  | Optional implementation detail. |
-| `patch.set_steps[].caution` | string or null | no |  | Optional trap and how to avoid it. |
-| `patch.set_steps[].examples` | array of object | no |  | Optional general copy-ready `snippet` or `compare` examples. |
+| `patch.set_steps[].id` | string or null | no | up to 32 characters | Current version step `id` (such as s1) to preserve note attachments, or omit for a new step. Unknown or deleted ids are rejected. |
+| `patch.set_steps[].title` | string | yes |  | Step title. |
+| `patch.set_steps[].detail` | string or null | no |  | Optional detail. |
+| `patch.set_steps[].caution` | string or null | no |  | Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote. |
+| `patch.set_steps[].examples` | array of object | no |  | Optional general examples. |
 | `patch.set_steps[].examples[].kind` | one of `compare`, `snippet` | yes |  | `compare` or `snippet`. |
-| `patch.set_steps[].examples[].label` | string | yes |  | Short heading for the example. |
-| `patch.set_steps[].examples[].bad` | string or null | no |  | Common-mistake version (for `compare`). |
-| `patch.set_steps[].examples[].good` | string or null | no |  | Better version (for `compare`). |
-| `patch.set_steps[].examples[].text` | string or null | no |  | Copy-ready text or code (for `snippet`). |
-| `patch.set_steps[].examples[].style` | one of `prose`, `code`, `null` | no |  | Optional style for `snippet`: `prose` or `code`. |
+| `patch.set_steps[].examples[].label` | string | yes |  | Short heading. |
+| `patch.set_steps[].examples[].bad` | string or null | no |  | Bad version. |
+| `patch.set_steps[].examples[].good` | string or null | no |  | Good version. |
+| `patch.set_steps[].examples[].text` | string or null | no |  | Copy-ready text. |
+| `patch.set_steps[].examples[].style` | one of `prose`, `code`, `null` | no |  | `prose` or `code`. |
 | `patch.append_sources` | array of object | no |  | New source records to append using unused ref ids (R2, R3, ...). |
 | `patch.append_sources[].ref` | string | yes |  | Unique unused citation id. |
 | `patch.append_sources[].title` | string | yes |  | Original title of the appended source. |
 | `patch.append_sources[].author` | string or null | no |  | Author or handle. |
 | `patch.append_sources[].publisher` | string or null | no |  | Publisher or platform name. |
-| `patch.append_sources[].url` | string or null | no |  | Public http(s) URL, or null when offline or internal (requires `locator`). |
-| `patch.append_sources[].locator` | string or null | no |  | Human-readable location for a non-URL source. |
+| `patch.append_sources[].url` | string or null | no |  | http(s) URL, or null (with `locator`). |
+| `patch.append_sources[].locator` | string or null | no |  | Location for non-URL source. |
 | `patch.append_sources[].evidence_level` | one of `L1`, `L2`, `L3`, `L4`, `L5` | yes |  | Evidence grade (`L1` through `L5`). |
 | `patch.append_sources[].origin` | one of `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, `synthesis` | yes |  | `official_doc`, `controlled_test`, `first_party_internal`, `observed_external`, `author_claim`, or `synthesis`. |
-| `patch.append_sources[].published_at` | string or null | no |  | Publication date in YYYY-MM-DD or YYYY-MM format, or null when undated (requires `date_note`). |
-| `patch.append_sources[].date_note` | string or null | no |  | Timing explanation when `published_at` is null or month-only. |
-| `patch.append_sources[].verified_at` | string or null | no |  | YYYY-MM-DD date when this source was read. |
-| `patch.append_sources[].note` | string or null | no |  | Optional private caveat about this source. |
+| `patch.append_sources[].published_at` | string or null | no |  | YYYY-MM-DD, YYYY-MM, or null (with `date_note`). |
+| `patch.append_sources[].date_note` | string or null | no |  | Timing note when undated/month-only. |
+| `patch.append_sources[].verified_at` | string or null | no |  | YYYY-MM-DD read date. |
+| `patch.append_sources[].note` | string or null | no |  | Optional AI-facing provenance note (never shown on the page). Put reader caveats in `proof[].caveat`. |
 | `patch.update_sources` | array of object | no |  | Corrections to existing sources matched by `ref`; send only fields that change. |
 | `patch.update_sources[].ref` | string | yes |  | Citation id of the source to correct. |
 | `patch.update_sources[].title` | string | no |  | Corrected title. |
@@ -1251,51 +1255,51 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.update_sources[].published_at` | string or null | no |  | Corrected publication date, or null when undated. |
 | `patch.update_sources[].date_note` | string or null | no |  | Corrected timing explanation, or null to clear. |
 | `patch.update_sources[].verified_at` | string | no |  | YYYY-MM-DD date when this source was re-read. |
-| `patch.update_sources[].note` | string or null | no |  | Corrected source caveat, or null to clear. |
+| `patch.update_sources[].note` | string or null | no |  | Corrected AI-facing provenance note, or null to clear. Put reader caveats in `proof[].caveat`. |
 | `patch.set_claim_verdict` | object or null | no |  | Optional replacement `claim_verdict` object, or null to clear. |
 | `patch.set_claim_verdict.statement` | string | yes |  | The belief as people state it. |
 | `patch.set_claim_verdict.verdict` | one of `supported`, `partially_supported`, `contradicted`, `insufficient_evidence` | yes |  | `supported`, `partially_supported`, `contradicted`, or `insufficient_evidence`. |
 | `patch.set_claim_verdict.reasoning` | string | yes |  | What is actually true and why. |
-| `patch.set_claim_verdict.exceptions` | string or null | no |  | Optional cases where the belief still applies. |
+| `patch.set_claim_verdict.exceptions` | string or null | no |  | Only exceptions the source states. |
 | `patch.add_conflicts` | array of object | no |  | New conflict entries to append; required when `evolution_action` is `CONFLICT`. |
-| `patch.add_conflicts[].side_a` | string | yes |  | First conflicting position. |
-| `patch.add_conflicts[].side_b` | string | yes |  | Opposing position. |
-| `patch.add_conflicts[].side_a_quotes` | array of object | no | at most 10 items | Verbatim source quotes supporting `side_a`. |
-| `patch.add_conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `patch.add_conflicts[].side_a_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `patch.add_conflicts[].side_a_quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
-| `patch.add_conflicts[].side_b_quotes` | array of object | no | at most 10 items | Verbatim source quotes supporting `side_b`. |
-| `patch.add_conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `patch.add_conflicts[].side_b_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `patch.add_conflicts[].side_b_quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
+| `patch.add_conflicts[].side_a` | string | yes |  | Position A. |
+| `patch.add_conflicts[].side_b` | string | yes |  | Position B. |
+| `patch.add_conflicts[].side_a_quotes` | array of object | no | at most 10 items | Quotes for `side_a`. |
+| `patch.add_conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `patch.add_conflicts[].side_a_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `patch.add_conflicts[].side_a_quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
+| `patch.add_conflicts[].side_b_quotes` | array of object | no | at most 10 items | Quotes for `side_b`. |
+| `patch.add_conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `patch.add_conflicts[].side_b_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `patch.add_conflicts[].side_b_quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
 | `patch.add_conflicts[].open_question` | string | yes |  | Specific question or test needed to settle the conflict. |
 | `patch.set_conflicts` | array of object | no |  | Replacement list of conflict entries (or empty array once settled). |
-| `patch.set_conflicts[].side_a` | string | yes |  | First conflicting position. |
-| `patch.set_conflicts[].side_b` | string | yes |  | Opposing position. |
-| `patch.set_conflicts[].side_a_quotes` | array of object | no | at most 10 items | Verbatim source quotes supporting `side_a`. |
-| `patch.set_conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `patch.set_conflicts[].side_a_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `patch.set_conflicts[].side_a_quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
-| `patch.set_conflicts[].side_b_quotes` | array of object | no | at most 10 items | Verbatim source quotes supporting `side_b`. |
-| `patch.set_conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters | Source citation id in `content.sources`. |
-| `patch.set_conflicts[].side_b_quotes[].text` | string | yes | up to 500 characters | Verbatim original-language quote (up to 500 characters). |
-| `patch.set_conflicts[].side_b_quotes[].from_image` | boolean | no |  | Set true when transcribed from an image or chart. |
+| `patch.set_conflicts[].side_a` | string | yes |  | Position A. |
+| `patch.set_conflicts[].side_b` | string | yes |  | Position B. |
+| `patch.set_conflicts[].side_a_quotes` | array of object | no | at most 10 items | Quotes for `side_a`. |
+| `patch.set_conflicts[].side_a_quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `patch.set_conflicts[].side_a_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `patch.set_conflicts[].side_a_quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
+| `patch.set_conflicts[].side_b_quotes` | array of object | no | at most 10 items | Quotes for `side_b`. |
+| `patch.set_conflicts[].side_b_quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
+| `patch.set_conflicts[].side_b_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
+| `patch.set_conflicts[].side_b_quotes[].from_image` | boolean | no |  | True if transcribed from an image. |
 | `patch.set_conflicts[].open_question` | string | yes |  | Specific question or test needed to settle the conflict. |
 | `patch.append_related` | array of object | no |  | New related playbook links (`id` and `why`) to append. |
-| `patch.append_related[].id` | string | yes |  | Related playbook id. |
-| `patch.append_related[].why` | string | yes |  | How the linked playbook relates. |
+| `patch.append_related[].id` | string | yes |  | Playbook id. |
+| `patch.append_related[].why` | string | yes |  | Relation note. |
 | `patch.set_related` | array of object | no |  | Replacement list of related links (or empty array to clear). |
-| `patch.set_related[].id` | string | yes |  | Related playbook id. |
-| `patch.set_related[].why` | string | yes |  | How the linked playbook relates. |
+| `patch.set_related[].id` | string | yes |  | Playbook id. |
+| `patch.set_related[].why` | string | yes |  | Relation note. |
 | `patch.set_superseded` | object or null | no |  | Optional tombstone (`at`, `by`, `reason`); auto-filled from `change_reason` when `evolution_action` is `SUPERSEDE`. |
 | `patch.set_superseded.at` | string | yes |  | YYYY-MM-DD date retired. |
 | `patch.set_superseded.by` | string or null | no |  | Optional replacement playbook id, or null. |
 | `patch.set_superseded.reason` | string | yes |  | Why retired or replaced. |
 | `patch.set_upstream` | object or null | no |  | Move the official base to `{ playbook_id, version }` after aligning or merging, or null to clear. |
-| `patch.set_upstream.playbook_id` | string | yes | up to 80 characters | Official playbook identifier. |
-| `patch.set_upstream.version` | integer | yes | min 1 | Official version number. |
+| `patch.set_upstream.playbook_id` | string | yes | up to 80 characters | Official id. |
+| `patch.set_upstream.version` | integer | yes | min 1 | Official version. |
 | `patch.set_official_relations` | array or null | no | at most 20 items | Replace judgments about official playbooks, or null to clear. |
-| `patch.set_official_relations[].playbook_id` | string | yes | up to 80 characters | Official playbook identifier. |
+| `patch.set_official_relations[].playbook_id` | string | yes | up to 80 characters | Official id. |
 | `patch.set_official_relations[].version` | integer | yes | min 1 | Official version reviewed. |
 | `patch.set_official_relations[].relation` | one of `replaces`, `disproves`, `duplicates` | yes |  | `replaces`, `disproves`, or `duplicates`. |
 | `patch.set_official_relations[].reason` | string | yes | up to 1000 characters | Evidence-backed explanation (3 to 1,000 characters). |
@@ -1303,30 +1307,30 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear. |
 | `my_notes` | object | no |  | Optional personal and project-specific notes updated alongside `evolve` or `fork` (stored separately from the general body). |
 | `my_notes.project_id` | string or null | no | up to 64 characters | Optional project id from `get_my_projects`, or null for general personal notes. |
-| `my_notes.step_notes` | array of object | no | at most 30 items | Optional personal notes or project-specific examples attached to a step (`step_id`) or playbook level (`step_id` null). |
+| `my_notes.step_notes` | array of object | no | at most 30 items | Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all). |
 | `my_notes.step_notes[].step_id` | string or null | no | up to 32 characters | Step `id` (such as s1), or null for playbook level. |
-| `my_notes.step_notes[].note` | string or null | no |  | Optional personal note tailored to your product. |
-| `my_notes.step_notes[].examples` | array of object | no |  | Optional project-specific `snippet` or `compare` examples. |
+| `my_notes.step_notes[].note` | string or null | no |  | Optional personal note tailored to your product, or null/empty (with no `examples`) to clear this step's note. |
+| `my_notes.step_notes[].examples` | array or null | no |  | Optional project-specific `snippet` or `compare` examples. |
 | `my_notes.step_notes[].examples[].kind` | one of `compare`, `snippet` | yes |  | `compare` or `snippet`. |
-| `my_notes.step_notes[].examples[].label` | string | yes |  | Short heading for the example. |
-| `my_notes.step_notes[].examples[].bad` | string or null | no |  | Common-mistake version (for `compare`). |
-| `my_notes.step_notes[].examples[].good` | string or null | no |  | Better version (for `compare`). |
-| `my_notes.step_notes[].examples[].text` | string or null | no |  | Copy-ready text or code (for `snippet`). |
-| `my_notes.step_notes[].examples[].style` | one of `prose`, `code`, `null` | no |  | Optional style for `snippet`: `prose` or `code`. |
+| `my_notes.step_notes[].examples[].label` | string | yes |  | Short heading. |
+| `my_notes.step_notes[].examples[].bad` | string or null | no |  | Bad version. |
+| `my_notes.step_notes[].examples[].good` | string or null | no |  | Good version. |
+| `my_notes.step_notes[].examples[].text` | string or null | no |  | Copy-ready text. |
+| `my_notes.step_notes[].examples[].style` | one of `prose`, `code`, `null` | no |  | `prose` or `code`. |
 | `my_notes.first_test` | object or null | no |  | Optional project-specific small trial (`experiment`, optional `pass_signal`, `kill_criteria`), or null to clear. |
 | `my_notes.first_test.experiment` | string | yes |  | Single small piece to try first on your product. |
 | `my_notes.first_test.pass_signal` | string or null | no |  | Optional observable pass signal. |
 | `my_notes.first_test.kill_criteria` | string | yes |  | Time, spend, or metric line at which to stop. |
 | `my_notes.runs` | array of object | no | at most 100 items | Full replacement list of your own run logs (cannot combine with `append_runs`). |
-| `my_notes.runs[].date` | string | yes |  | YYYY-MM-DD date of the run. |
+| `my_notes.runs[].date` | string | yes |  | YYYY-MM-DD run date. |
 | `my_notes.runs[].outcome` | one of `positive`, `mixed`, `negative` | yes |  | `positive`, `mixed`, or `negative`. |
-| `my_notes.runs[].summary` | string | yes |  | Concise factual note of what happened. |
-| `my_notes.runs[].source_note` | string or null | no |  | Optional note pointing to internal analytics or context. |
+| `my_notes.runs[].summary` | string | yes |  | What happened. |
+| `my_notes.runs[].source_note` | string or null | no |  | Optional internal context. |
 | `my_notes.append_runs` | array of object | no | at most 50 items | Run logs to append to existing `runs` (cannot combine with `runs`). |
-| `my_notes.append_runs[].date` | string | yes |  | YYYY-MM-DD date of the run. |
+| `my_notes.append_runs[].date` | string | yes |  | YYYY-MM-DD run date. |
 | `my_notes.append_runs[].outcome` | one of `positive`, `mixed`, `negative` | yes |  | `positive`, `mixed`, or `negative`. |
-| `my_notes.append_runs[].summary` | string | yes |  | Concise factual note of what happened. |
-| `my_notes.append_runs[].source_note` | string or null | no |  | Optional note pointing to internal analytics or context. |
+| `my_notes.append_runs[].summary` | string | yes |  | What happened. |
+| `my_notes.append_runs[].source_note` | string or null | no |  | Optional internal context. |
 | `reconcile_markdown_sha256` | string | no | pattern `^[0-9a-fA-F]{64}$` | Optional 64-character SHA-256 hex digest of the current local Markdown body to resolve a hand-edited Markdown conflict on `evolve`. |
 | `allow_duplicate` | boolean | no | default false | Set true during `fork` only after `PLAYBOOK_DUPLICATE_DETECTED` confirmed the near-identical title is distinct. Defaults to false. |
 | `validate_only` | boolean | no | default false | Set true with `evolve` or `fork` to run all checks without writing. Defaults to false. |
@@ -1353,7 +1357,7 @@ On a self-hosted server these parameters read:
 - `change_reason`: Concise explanation (3 to 500 characters) of why the playbook is changing. Required for `evolve` and `archive`. An `evolve` appends it to `content.history`. Archiving and restoring keep it in the file header instead (`archive_note: <reason>` while archived and `restore_note: <reason>` after restore).
 
 Returns one of: `saved`, `validated`.
-- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into`, `archive_note`, `same_source_playbooks`, `my_notes`, `quality_report`, `normalizations`, `updated_at`
+- `saved`: `storage`, `created`, `private_playbook_id`, `url`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `base_version`, `version_label`, `archived`, `import_key`, `location`, `rolled_back_from_version`, `upstream`, `official_relations`, `merged_into`, `archive_note`, `same_source_playbooks`, `my_notes`, `my_notes_error`, `preserved_notes_count`, `notes_notice`, `quality_report`, `normalizations`, `updated_at`
 - `validated`: `storage`, `action`, `private_playbook_id`, `title`, `tags`, `custom_tags`, `summary`, `entry_kind`, `knowledge_status`, `evidence_level`, `conditions`, `best_for`, `same_source_playbooks`, `quality_report`, `normalizations`
 Every result also carries `versions`, and may carry `notices` and `next`.
 

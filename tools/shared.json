@@ -487,7 +487,7 @@
       "properties": {
         "step_id": { "type": ["string", "null"], "maxLength": 32 },
         "note": { "type": ["string", "null"] },
-        "examples": { "type": "array", "items": { "$ref": "#/$defs/playbook_example_artifact" } }
+        "examples": { "type": ["array", "null"], "items": { "$ref": "#/$defs/playbook_example_artifact" } }
       },
       "additionalProperties": false
     },
@@ -869,6 +869,11 @@
         },
         "append_why_it_works": { "type": "array", "items": { "type": "string" } },
         "set_why_it_works": { "type": "array", "items": { "type": "string" } },
+        "append_why_it_works_quotes": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "$ref": "#/$defs/playbook_quote" }
+        },
         "set_why_it_works_quotes": {
           "type": ["array", "null"],
           "maxItems": 10,

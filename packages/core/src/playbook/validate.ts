@@ -64,10 +64,12 @@ export const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 export const MAX_PLAYBOOK_QUOTE_CHARS = 500;
 export const MAX_PLAYBOOK_QUOTES_PER_BLOCK = 10;
 export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 400;
-// `[R1]`, `[R1, R2]`, `[R1 02:08]`, and prose links to a source: `[their policy](R2)`.
+// `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
+const BRACKET_REF_RE =
+  /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]/g;
 const INLINE_REF_RE =
   /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]|\[[^\]\n]{1,120}\]\((R[1-9]\d*)\)/g;
-const SOURCE_LINK_RE = /\[([^\]\n]{1,120})\]\(R[1-9]\d*\)/g;
+const SOURCE_LINK_RE = /\[([^\]\n]{1,120})\]\((R[1-9]\d*)\)/g;
 const CODE_SPAN_RE = /`[^`\n]+`/g;
 // What is left once valid citations are gone but still looks like one: `[R1-R3]`, `[text](R1, R2)`, `[text](https://...)`.
 // Lengths are capped so that a pasted page full of brackets still scans in linear time.
@@ -126,6 +128,42 @@ export function extractInlineRefs(text: string): string[] {
   return out;
 }
 
+/** Refs cited via `[label](R#)` markdown source links (ignoring inline code spans). */
+export function extractSourceLinkRefs(text: string): string[] {
+  const out: string[] = [];
+  const prose = text.replace(CODE_SPAN_RE, " ");
+  const re = new RegExp(SOURCE_LINK_RE.source, "g");
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(prose)) !== null) {
+    if (match[2]) out.push(match[2]);
+  }
+  return out;
+}
+
+function findLegacyBracketRefs(text: string): string[] {
+  const prose = text.replace(CODE_SPAN_RE, " ");
+  const found: string[] = [];
+  const re = new RegExp(BRACKET_REF_RE.source, "g");
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(prose)) !== null) {
+    found.push(match[0]);
+  }
+  return [...new Set(found)];
+}
+
+function findLegacyAttributionTags(text: string): string[] {
+  const prose = text.replace(CODE_SPAN_RE, " ");
+  const found: string[] = [];
+  for (const base of [INFERENCE_TAG_RE, UNVERIFIED_TAG_RE]) {
+    const re = new RegExp(base.source, "gi");
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(prose)) !== null) {
+      found.push(match[0]);
+    }
+  }
+  return [...new Set(found)];
+}
+
 /** Prose without citation and attribution tags, for places that show plain text. */
 export function stripCitationTags(text: string): string {
   return text
@@ -140,12 +178,21 @@ function findMalformedCitations(text: string): string[] {
 }
 
 function hasLegacyAttributionTag(text: string): boolean {
-  return INFERENCE_TAG_RE.test(text) || UNVERIFIED_TAG_RE.test(text);
+  const prose = text.replace(CODE_SPAN_RE, " ");
+  return INFERENCE_TAG_RE.test(prose) || UNVERIFIED_TAG_RE.test(prose);
 }
 
-/** Replaces literal two-character `\n` (and `\r\n`) escape sequences with real line breaks. */
+// Skip fenced code blocks, inline backtick spans, Windows/UNC file paths (e.g. C:\new\notes, \\server\notes\new),
+// and already-escaped backslashes (\\) so only standalone literal \n / \r\n sequences unescape.
+const UNESCAPE_SKIP_OR_NL_RE =
+  /```[\s\S]*?```|`[^`\n]+`|(?:[A-Za-z]:(?:\\[A-Za-z0-9._-]+)+|\\\\[A-Za-z0-9._-]+(?:\\[A-Za-z0-9._-]+)+)|\\\\|\\r\\n|\\n/g;
+
+/** Replaces literal two-character `\n` (and `\r\n`) escape sequences with real line breaks outside code and paths. */
 export function unescapeLiteralNewlines(text: string): string {
-  return text.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n");
+  return text.replace(UNESCAPE_SKIP_OR_NL_RE, (match) => {
+    if (match === "\\r\\n" || match === "\\n") return "\n";
+    return match;
+  });
 }
 
 /**
@@ -194,6 +241,143 @@ export function assignPlaybookStepIds(
     assignedInPass.add(candidate);
     return { ...step, id: candidate };
   });
+}
+
+/**
+ * Ensures every step on a playbook carries a stable `id` (`s1`, `s2`, ...) on read without
+ * mutating the input. Legacy playbooks stored without step IDs receive sequential IDs immediately
+ * so callers can attach `my_notes.step_notes` to them and persist those IDs on first save.
+ */
+export function ensurePlaybookStepIds(content: PlaybookContent): PlaybookContent {
+  const steps = content.how_to?.steps;
+  if (!Array.isArray(steps) || steps.length === 0) return content;
+  const allHaveValidId = steps.every((s) => typeof s.id === "string" && STEP_ID_RE.test(s.id.trim()));
+  if (allHaveValidId) return content;
+  return {
+    ...content,
+    how_to: {
+      ...content.how_to,
+      steps: assignPlaybookStepIds(steps),
+    },
+  };
+}
+
+/**
+ * Aligns incoming steps from a full-content import or fork against `previousSteps` and
+ * `reservedStepIds`:
+ * - Explicitly supplied step IDs that exist on `previousSteps` are kept.
+ * - Unnumbered steps reuse a previous step's ID ONLY on an exact title match (when unclaimed).
+ * - All other steps receive fresh IDs that never collide with `previousSteps` or `reservedStepIds`.
+ */
+export function alignPlaybookStepIds(
+  incomingSteps: readonly PlaybookStep[],
+  previousSteps: readonly PlaybookStep[],
+  reservedStepIds?: ReadonlySet<string>,
+): PlaybookStep[] {
+  const prevWithIds = assignPlaybookStepIds(previousSteps);
+  const used = new Set<string>();
+  if (reservedStepIds) {
+    for (const id of reservedStepIds) {
+      if (STEP_ID_RE.test(id)) used.add(id);
+    }
+  }
+  const prevIdSet = new Set<string>();
+  for (const prev of prevWithIds) {
+    if (prev.id) {
+      used.add(prev.id);
+      prevIdSet.add(prev.id);
+    }
+  }
+
+  const claimedPrevIds = new Set<string>();
+  // First pass: claim any explicit valid IDs matching a current previous step.
+  const firstPass: Array<{ step: PlaybookStep; resolvedId?: string }> = incomingSteps.map((step) => {
+    const rawId = typeof step.id === "string" ? step.id.trim() : "";
+    if (rawId && STEP_ID_RE.test(rawId) && prevIdSet.has(rawId) && !claimedPrevIds.has(rawId)) {
+      claimedPrevIds.add(rawId);
+      return { step, resolvedId: rawId };
+    }
+    // Strip unowned/deleted/missing IDs so step alignment never hijacks a removed step's ID.
+    const withoutId: PlaybookStep = { ...step };
+    delete withoutId.id;
+    return { step: withoutId };
+  });
+
+  // Queue unclaimed previous step IDs by exact trimmed title.
+  const prevIdsByTitle = new Map<string, string[]>();
+  for (const prev of prevWithIds) {
+    if (!prev.id || claimedPrevIds.has(prev.id)) continue;
+    const key = prev.title.trim();
+    const list = prevIdsByTitle.get(key);
+    if (list) list.push(prev.id);
+    else prevIdsByTitle.set(key, [prev.id]);
+  }
+
+  const aligned: PlaybookStep[] = firstPass.map(({ step, resolvedId }) => {
+    if (resolvedId) return { ...step, id: resolvedId };
+    const titleKey = step.title.trim();
+    const queue = prevIdsByTitle.get(titleKey);
+    if (queue && queue.length > 0) {
+      const matchedId = queue.shift()!;
+      claimedPrevIds.add(matchedId);
+      return { ...step, id: matchedId };
+    }
+    return step;
+  });
+
+  return assignPlaybookStepIds(aligned, used);
+}
+
+/**
+ * Strips removed legacy fields (`first_test`, `my_runs`, `at_a_glance.cost_note`, `how_to.checks`,
+ * `sources[].excerpt`) from an older playbook before strict v3 validation, returning the user's
+ * own `first_test` and `my_runs` so callers can migrate them into `my_notes` without data loss.
+ */
+export function stripLegacyPlaybookFields(content: PlaybookContent): {
+  cleaned: PlaybookContent;
+  migratedFirstTest: PlaybookFirstTest | null;
+  migratedRuns: PlaybookPersonalRun[];
+} {
+  const cloned = JSON.parse(JSON.stringify(content)) as PlaybookContent;
+  const migratedFirstTest: PlaybookFirstTest | null =
+    cloned.first_test && cloned.first_test.experiment?.trim() && cloned.first_test.kill_criteria?.trim()
+      ? {
+          experiment: cloned.first_test.experiment.trim(),
+          ...(cloned.first_test.pass_signal?.trim()
+            ? { pass_signal: cloned.first_test.pass_signal.trim() }
+            : {}),
+          kill_criteria: cloned.first_test.kill_criteria.trim(),
+        }
+      : null;
+
+  const migratedRuns: PlaybookPersonalRun[] = [];
+  if (Array.isArray(cloned.my_runs)) {
+    for (const run of cloned.my_runs) {
+      if (!run || !run.date || !run.summary) continue;
+      migratedRuns.push({
+        date: run.date,
+        outcome: run.outcome,
+        summary: run.summary,
+        ...(run.project?.trim() ? { source_note: `Project: ${run.project.trim()}` } : {}),
+      });
+    }
+  }
+
+  delete cloned.first_test;
+  delete cloned.my_runs;
+  if (cloned.at_a_glance) {
+    delete cloned.at_a_glance.cost_note;
+  }
+  if (cloned.how_to) {
+    delete cloned.how_to.checks;
+  }
+  if (Array.isArray(cloned.sources)) {
+    for (const src of cloned.sources) {
+      if (src) delete src.excerpt;
+    }
+  }
+
+  return { cleaned: cloned, migratedFirstTest, migratedRuns };
 }
 
 /** Maps step notes whose `step_id` no longer matches any current step to playbook-level (`null`). */
@@ -676,15 +860,34 @@ export function validatePlaybookMyNotes(raw: unknown): ValidateMyNotesResult {
             stepId = entry.step_id.trim();
           }
         }
+        const hasNoteKey = Object.prototype.hasOwnProperty.call(entry, "note") && entry.note !== undefined;
+        const hasExamplesKey =
+          Object.prototype.hasOwnProperty.call(entry, "examples") && entry.examples !== undefined;
+        const explicitClearNote =
+          entry.note === null || (typeof entry.note === "string" && entry.note.trim() === "");
+        const explicitClearExamples =
+          entry.examples === null || (Array.isArray(entry.examples) && entry.examples.length === 0);
+
         const note = cleanOptionalString(entry.note, `${p}.note`, issues);
         const examples = parseExamples(entry.examples, `${p}.examples`, issues);
         if (!note && examples.length === 0) {
-          issues.push({
-            severity: "error",
-            code: "REQUIRED_FIELD",
-            path: p,
-            message: "Each step_note requires non-empty note text or at least one example.",
-          });
+          // Allow explicit clear tombstones (e.g. { step_id: "s1", note: null } or { step_id: "s1", note: "", examples: [] })
+          // so callers can remove a single step's note without touching other steps.
+          const isExplicitClear =
+            (hasNoteKey || hasExamplesKey) &&
+            (!hasNoteKey || explicitClearNote) &&
+            (!hasExamplesKey || explicitClearExamples);
+          if (!isExplicitClear) {
+            issues.push({
+              severity: "error",
+              code: "REQUIRED_FIELD",
+              path: p,
+              message:
+                "Each step_note requires non-empty note text or at least one example (or pass note: null / empty to clear that step's note).",
+            });
+            return;
+          }
+          stepNotes.push({ step_id: stepId });
           return;
         }
         stepNotes.push({
@@ -802,6 +1005,170 @@ export function validatePlaybookMyNotes(raw: unknown): ValidateMyNotesResult {
     hasAnyField,
     issues,
   };
+}
+
+type NormalizedStepNote = StoredPlaybookMyNotes["step_notes"][number];
+
+function cloneStepNoteEntry(item: PlaybookStepNote): NormalizedStepNote {
+  return {
+    step_id: item.step_id ?? null,
+    ...(item.note !== undefined ? { note: item.note } : {}),
+    ...(item.examples && item.examples.length > 0
+      ? { examples: item.examples.map((ex) => ({ ...ex })) }
+      : {}),
+  };
+}
+
+function isClearStepNoteTombstone(item: PlaybookStepNote): boolean {
+  return !item.note && (!item.examples || item.examples.length === 0);
+}
+
+/**
+ * Merges incoming `step_notes` with existing `step_notes` by `step_id` (shared by local and hosted stores):
+ * - Unmentioned steps stay untouched.
+ * - Mentioned steps are updated in place (keeping existing order) or appended when new.
+ * - An explicit empty tombstone (`{ step_id, note: null }` / empty) removes that step's note.
+ * - Passing an empty `incoming` array (`[]`) explicitly clears all step notes.
+ */
+export function mergePlaybookStepNotes(
+  existing: readonly PlaybookStepNote[],
+  incoming: readonly PlaybookStepNote[],
+): NormalizedStepNote[] {
+  if (incoming.length === 0) return [];
+  const incomingByKey = new Map<string | null, PlaybookStepNote[]>();
+  for (const item of incoming) {
+    const key = item.step_id ?? null;
+    const list = incomingByKey.get(key);
+    if (list) list.push(item);
+    else incomingByKey.set(key, [item]);
+  }
+
+  const emittedKeys = new Set<string | null>();
+  const out: NormalizedStepNote[] = [];
+
+  for (const item of existing) {
+    const key = item.step_id ?? null;
+    if (!incomingByKey.has(key)) {
+      if (!isClearStepNoteTombstone(item)) out.push(cloneStepNoteEntry(item));
+      continue;
+    }
+    if (emittedKeys.has(key)) continue;
+    emittedKeys.add(key);
+    for (const replacement of incomingByKey.get(key)!) {
+      if (!isClearStepNoteTombstone(replacement)) {
+        out.push(cloneStepNoteEntry(replacement));
+      }
+    }
+  }
+
+  for (const [key, items] of incomingByKey.entries()) {
+    if (emittedKeys.has(key)) continue;
+    for (const item of items) {
+      if (!isClearStepNoteTombstone(item)) {
+        out.push(cloneStepNoteEntry(item));
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Applies a `PlaybookMyNotesInput` patch onto an existing `StoredPlaybookMyNotes` record (or null).
+ * Shared by both local and hosted storage backends so `step_notes` merge, `first_test` replace/clear,
+ * and `runs` / `append_runs` behave identically everywhere. Returns `null` when the resulting note
+ * record is completely empty.
+ */
+export function mergePlaybookMyNotes(
+  existing: StoredPlaybookMyNotes | null,
+  input: PlaybookMyNotesInput,
+  meta: {
+    playbookId: string;
+    playbookScope: "private" | "official";
+    projectId: string | null;
+    nowIso: string;
+  },
+): StoredPlaybookMyNotes | null {
+  const nextStepNotes =
+    input.step_notes !== undefined
+      ? mergePlaybookStepNotes(existing?.step_notes ?? [], input.step_notes)
+      : (existing?.step_notes ?? []).filter((sn) => !isClearStepNoteTombstone(sn)).map(cloneStepNoteEntry);
+
+  const cloneFirstTestVal = (ft: PlaybookFirstTest | null | undefined): PlaybookFirstTest | null =>
+    ft
+      ? {
+          experiment: ft.experiment,
+          ...(ft.pass_signal !== undefined ? { pass_signal: ft.pass_signal } : {}),
+          kill_criteria: ft.kill_criteria,
+        }
+      : null;
+
+  const nextFirstTest =
+    input.first_test !== undefined
+      ? cloneFirstTestVal(input.first_test)
+      : cloneFirstTestVal(existing?.first_test);
+
+  const cloneRunVal = (r: PlaybookPersonalRun): PlaybookPersonalRun => ({
+    date: r.date,
+    outcome: r.outcome,
+    summary: r.summary,
+    ...(r.source_note !== undefined ? { source_note: r.source_note } : {}),
+  });
+
+  let nextRuns: PlaybookPersonalRun[];
+  if (input.runs !== undefined) {
+    nextRuns = input.runs.map(cloneRunVal);
+  } else if (input.append_runs !== undefined) {
+    nextRuns = [...(existing?.runs ?? []).map(cloneRunVal), ...input.append_runs.map(cloneRunVal)];
+  } else {
+    nextRuns = (existing?.runs ?? []).map(cloneRunVal);
+  }
+
+  if (nextStepNotes.length === 0 && nextFirstTest === null && nextRuns.length === 0) {
+    return null;
+  }
+
+  return {
+    playbook_id: meta.playbookId,
+    playbook_scope: meta.playbookScope,
+    project_id: meta.projectId,
+    step_notes: nextStepNotes,
+    first_test: nextFirstTest,
+    runs: nextRuns,
+    updated_at: meta.nowIso,
+  };
+}
+
+/**
+ * Validates that every non-null `step_id` in `notes.step_notes` matches an actual step on `steps`.
+ * Returns `UNKNOWN_STEP_ID` validation issues naming the available step IDs when any do not match.
+ */
+export function validateMyNotesStepIds(
+  notes: PlaybookMyNotesInput,
+  steps: readonly PlaybookStep[],
+): PlaybookValidationIssue[] {
+  if (!notes.step_notes || notes.step_notes.length === 0) return [];
+  const normalizedSteps = assignPlaybookStepIds(steps);
+  const validIds = normalizedSteps
+    .map((s) => (typeof s.id === "string" ? s.id.trim() : ""))
+    .filter(Boolean);
+  const validSet = new Set(validIds);
+  const issues: PlaybookValidationIssue[] = [];
+  notes.step_notes.forEach((sn, idx) => {
+    if (typeof sn.step_id === "string" && sn.step_id.length > 0 && !validSet.has(sn.step_id)) {
+      const availableMsg =
+        validIds.length > 0
+          ? `Available step ids: ${validIds.join(", ")} (or pass step_id: null for a playbook-level note).`
+          : "This playbook has no steps; pass step_id: null for a playbook-level note.";
+      issues.push({
+        severity: "error",
+        code: "UNKNOWN_STEP_ID",
+        path: `my_notes.step_notes[${idx}].step_id`,
+        message: `Step id "${sn.step_id}" does not exist on this playbook. ${availableMsg}`,
+      });
+    }
+  });
+  return issues;
 }
 
 function scanSecretsInUnknown(
@@ -1041,6 +1408,11 @@ export interface ValidatePlaybookOptions {
   hasOwnRunEvidence?: boolean;
   /** Step IDs that must not be reused when assigning new step IDs (for example removed steps). */
   reservedStepIds?: ReadonlySet<string>;
+  /**
+   * Previous version's steps when validating a full-content replacement (such as an `import_key`
+   * re-import or full-`content` fork). Unnumbered steps reuse an old ID only on exact title match.
+   */
+  previousSteps?: readonly PlaybookStep[];
 }
 
 /**
@@ -1656,7 +2028,9 @@ export function validatePlaybookContent(
   }
   const steps = allowLegacy
     ? parsedSteps
-    : assignPlaybookStepIds(parsedSteps, options.reservedStepIds);
+    : options.previousSteps
+      ? alignPlaybookStepIds(parsedSteps, options.previousSteps, options.reservedStepIds)
+      : assignPlaybookStepIds(parsedSteps, options.reservedStepIds);
 
   const checks: PlaybookCheckItem[] = [];
   if (rawHowTo.checks !== undefined && rawHowTo.checks !== null) {
@@ -2488,14 +2862,6 @@ export function validatePlaybookContent(
         });
       }
       if (!allowLegacy) {
-        if ((evidence_level === "L4" || evidence_level === "L5") && sources.length < 2) {
-          issues.push({
-            severity: "error",
-            code: "INCOMPLETE_ACTIVE_PLAYBOOK",
-            path: "content.sources",
-            message: "Active claim_check entries at L4 or L5 require at least 2 independent sources; save as draft until corroborated.",
-          });
-        }
         proof.forEach((item, idx) => {
           if (!item.quotes || item.quotes.length === 0) {
             issues.push({
@@ -2570,6 +2936,43 @@ export function validatePlaybookContent(
     checkQuoteRefs(c.side_b_quotes, `content.conflicts[${idx}].side_b_quotes`);
   });
 
+  // Active claim_check corroborated-source check: based on each quoted source's own evidence_level
+  // and distinct normalized URLs (or locators), preventing single-author L4/L5 claims from bypassing
+  // the two-source bar by inflating top-level evidence_level or duplicating the same URL under R1/R2.
+  if (
+    !allowLegacy &&
+    entry_kind === "claim_check" &&
+    (knowledge_status === "active" || knowledge_status === "contested")
+  ) {
+    const quotedSources = sources.filter((src) => (quotedCharsByRef.get(src.ref) ?? 0) > 0);
+    const hasStrongQuotedSource = quotedSources.some(
+      (src) =>
+        src.evidence_level === "L1" ||
+        src.evidence_level === "L2" ||
+        src.evidence_level === "L3",
+    );
+    if (evidence_level === "L4" || evidence_level === "L5" || !hasStrongQuotedSource) {
+      const distinctQuotedKeys = new Set<string>();
+      for (const src of quotedSources) {
+        if (src.url) {
+          const normUrl = normalizePlaybookSourceUrl(src.url) ?? src.url.trim().toLowerCase();
+          distinctQuotedKeys.add(`url:${normUrl}`);
+        } else {
+          distinctQuotedKeys.add(`loc:${(src.locator ?? src.ref).trim().toLowerCase()}`);
+        }
+      }
+      if (distinctQuotedKeys.size < 2) {
+        issues.push({
+          severity: "error",
+          code: "INCOMPLETE_ACTIVE_PLAYBOOK",
+          path: "content.sources",
+          message:
+            "Active claim_check entries backed only by L4/L5 sources require at least 2 distinct quoted sources (different URLs); save as draft until corroborated by a second independent source or L1-L3 evidence.",
+        });
+      }
+    }
+  }
+
   if (!isPrivateScope && !allowLegacy) {
     sources.forEach((src, idx) => {
       const totalChars = quotedCharsByRef.get(src.ref) ?? 0;
@@ -2595,6 +2998,60 @@ export function validatePlaybookContent(
   const statements = collectStatements(options.title, options.summary, content);
 
   for (const stmt of statements) {
+    if (!allowLegacy) {
+      const bracketRefs = findLegacyBracketRefs(stmt.text);
+      if (bracketRefs.length > 0 && stmt.path !== "title") {
+        issues.push({
+          severity: "error",
+          code: "DEPRECATED_INLINE_TAG",
+          path: stmt.path,
+          message: `Inline bracket citation ${bracketRefs[0]} was removed and would show literally to readers. Move verbatim source sentences into quotes (on proof, why_it_works_quotes, comparison_table, or conflicts) or use [linked text](R1) for an inline source link.`,
+        });
+      }
+      const attrTags = findLegacyAttributionTags(stmt.text);
+      if (attrTags.length > 0) {
+        issues.push({
+          severity: "error",
+          code: "DEPRECATED_INLINE_TAG",
+          path: stmt.path,
+          message: `Inline tag ${attrTags[0]} was removed and would show literally to readers. State who reported a claim naturally in prose and put verbatim source sentences in quotes.`,
+        });
+      }
+      const linkRefs = extractSourceLinkRefs(stmt.text);
+      for (const ref of linkRefs) {
+        if (declaredRefs.has(ref)) {
+          usedRefs.add(ref);
+        } else if (stmt.path !== "title") {
+          issues.push({
+            severity: "error",
+            code: "DANGLING_REFERENCE",
+            path: stmt.path,
+            message: `Inline source link (${ref}) does not match any source in content.sources.`,
+          });
+        }
+      }
+      if (stmt.form === "plain") {
+        if (linkRefs.length > 0 || (stmt.path === "title" && bracketRefs.length > 0)) {
+          issues.push({
+            severity: "warning",
+            code: "MISPLACED_CITATION",
+            path: stmt.path,
+            message: `${stmt.path} is shown and copied as plain text. Move source references to quotes or linked prose in the body.`,
+          });
+        }
+      } else if (stmt.form === "prose") {
+        for (const token of findMalformedCitations(stmt.text)) {
+          issues.push({
+            severity: "warning",
+            code: "MALFORMED_CITATION",
+            path: stmt.path,
+            message: `"${token.slice(0, 80)}" would show up as typed. Write [linked words](R1) with a ref from content.sources, and put source sentences in quotes.`,
+          });
+        }
+      }
+      continue;
+    }
+
     const refs = extractInlineRefs(stmt.text);
     for (const ref of refs) {
       if (declaredRefs.has(ref)) {

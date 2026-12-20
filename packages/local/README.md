@@ -90,15 +90,13 @@ Keys set as environment variables take precedence over the file and are never se
 
 ## Storage and Configuration
 
-- Local SQLite database file: `~/.quietwinners/quietwinners.db` (override with `QUIETWINNERS_DB` or `--db`). Schema upgrades run automatically via `PRAGMA user_version` migrations.
+- Local SQLite database file: `~/.quietwinners/quietwinners.db` (override with `QUIETWINNERS_DB` or `--db`). Stores site research, projects, and per-project personal playbook notes (`my_notes`, scoped by playbooks folder). Schema upgrades run automatically via `PRAGMA user_version` migrations.
 - Local playbooks directory: `~/.quietwinners/playbooks` (override with `QUIETWINNERS_PLAYBOOKS_DIR`).
-- Local personal playbook notes file: `~/.quietwinners/playbook-notes.json` (permissions `0600`; override with `QUIETWINNERS_PLAYBOOK_NOTES`).
 - Stored provider configuration: `~/.quietwinners/providers.json` (permissions `0600`).
 - Environment variables:
   - `QUIETWINNERS_DB`: custom SQLite file path.
   - `QUIETWINNERS_HOME`: custom data directory (default `~/.quietwinners`).
   - `QUIETWINNERS_PLAYBOOKS_DIR`: custom directory for local Markdown and YAML playbooks (default `~/.quietwinners/playbooks`).
-  - `QUIETWINNERS_PLAYBOOK_NOTES`: custom path for local per-project personal playbook notes (`my_notes`, default `~/.quietwinners/playbook-notes.json`).
   - `QUIETWINNERS_PROVIDERS_CONFIG`: custom path for `providers.json`.
   - `QUIETWINNERS_HOST`: HTTP server bind address (default `127.0.0.1`; set `0.0.0.0` for container or LAN deployment).
   - `QUIETWINNERS_PORT`: HTTP server port (default `3478`).
@@ -135,7 +133,7 @@ Build one fast standalone calculator page per recurring search formula.
 
 - Managed frontmatter fields: `private_playbook_id` (always `local_pb_<slug>` for local files; derived automatically from the filename if omitted), `title`, `summary` (also supports YAML block scalars such as `|` and `>`), `tags`, `base_version` (optimistic-lock revision counter), `archived`, optional `import_key`, and `updated_at` (ISO 8601 timestamp).
 - Optional classification fields for offline filtering: `growth_engine`, `stages`, `budget_tiers`, `prerequisites`, `steps`, and `risks`.
-- Custom frontmatter keys (such as `author`, `source`, or `aliases`) and top-level YAML comments are preserved when updating a playbook through `save_my_playbook`.
+- Custom frontmatter keys (such as `author`, `source`, or `aliases`) and top-level YAML comments are preserved when updating a playbook through `update_my_playbook`.
 - Up to 5 recent revision snapshots (including pre-edit raw file content) are kept under `.revisions/` inside the playbooks directory so edits can be rolled back cleanly without losing custom frontmatter.
 
 ## Self-Hosting with Docker and Reverse Proxies

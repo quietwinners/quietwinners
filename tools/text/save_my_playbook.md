@@ -132,11 +132,11 @@ Optional short phrase naming who should skip this tactic.
 
 ### content.why_it_works
 
-Optional paragraphs explaining why users or the platform react this way. Omit when self-evident. Not allowed on a `claim_check`.
+Only the reason the source itself gives. Omit when the source does not explain why. Requires `why_it_works_quotes` on active entries.
 
 ### content.why_it_works_quotes
 
-Optional verbatim original-language source quotes backing causal claims in `why_it_works`.
+Required on active entries whenever `why_it_works` is present.
 
 ### content.why_it_works_quotes[].ref
 
@@ -144,7 +144,7 @@ Source citation id in `content.sources` (such as R1).
 
 ### content.why_it_works_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### content.why_it_works_quotes[].from_image
 
@@ -152,7 +152,7 @@ Set true when the quote was transcribed from an image or chart rather than page 
 
 ### content.flow
 
-Optional 2 to 6 step funnel or loop diagram when stages add clarity beyond prose.
+Only when the source lays out a real multi-stage funnel or loop.
 
 ### content.flow[].label
 
@@ -188,11 +188,11 @@ Optional normalized website hostname for display.
 
 ### content.proof[].when
 
-Optional timeframe when the result occurred (up to 80 characters, such as 2025 Q4 or Oct 2025).
+Only when the event date differs from the source's `published_at`.
 
 ### content.proof[].caveat
 
-Optional limitation, missing baseline, or confounding factor for this case (up to 400 characters).
+Optional limitation, missing baseline, or confounding factor that affects how readers weigh this case (up to 400 characters).
 
 ### content.proof[].quotes
 
@@ -204,7 +204,7 @@ Source citation id in `content.sources` (such as R1).
 
 ### content.proof[].quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### content.proof[].quotes[].from_image
 
@@ -248,7 +248,7 @@ Source citation id in `content.sources`.
 
 ### content.comparison_table.quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### content.comparison_table.quotes[].from_image
 
@@ -280,7 +280,7 @@ Optional implementation detail; omit when the title already says enough.
 
 ### content.how_to.steps[].caution
 
-Optional concrete trap that breaks or backfires on this step and how to avoid it.
+Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote.
 
 ### content.how_to.steps[].examples
 
@@ -360,7 +360,7 @@ Exact YYYY-MM-DD date when this source was read.
 
 ### content.sources[].note
 
-Optional private doubts about this source (bias, missing baseline, confounders).
+Optional AI-facing provenance note (never shown on the page), such as commercial interest, login wall, or which original a retelling summarizes. Put facts that affect how readers weigh a result in `proof[].caveat`.
 
 ### content.claim_verdict
 
@@ -380,7 +380,7 @@ What is actually true and why the belief holds or fails.
 
 ### content.claim_verdict.exceptions
 
-Optional cases where the belief or metric still holds.
+Only exceptions the source states.
 
 ### content.conflicts
 
@@ -404,7 +404,7 @@ Source citation id in `content.sources`.
 
 ### content.conflicts[].side_a_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### content.conflicts[].side_a_quotes[].from_image
 
@@ -420,7 +420,7 @@ Source citation id in `content.sources`.
 
 ### content.conflicts[].side_b_quotes[].text
 
-Verbatim original-language quote (up to 500 characters).
+One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote.
 
 ### content.conflicts[].side_b_quotes[].from_image
 
@@ -520,15 +520,15 @@ Optional project id from `get_my_projects` to scope these notes to one project, 
 
 ### my_notes.step_notes
 
-Optional personal notes or project-specific examples attached to a step (`step_id`, such as s1) or to the whole playbook (`step_id` null).
+Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all). On create, steps without an id are numbered s1, s2, ... in order, so use those.
 
 ### my_notes.step_notes[].step_id
 
-Step `id` to attach to (such as s1), or null for a playbook-level note.
+Step `id` to attach to (such as s1), or null for a playbook-level note. On create, steps without an id are numbered s1, s2, ... in order, so use those.
 
 ### my_notes.step_notes[].note
 
-Optional personal note tailored to your product or workflow.
+Optional personal note tailored to your product or workflow, or null/empty (with no `examples`) to clear this step's note.
 
 ### my_notes.step_notes[].examples
 
