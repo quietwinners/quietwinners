@@ -170,14 +170,16 @@ export function slugifyPrivatePlaybookTitle(title: string): string {
 }
 
 /** The body sentence that can stand in for a missing summary, without its citation tags. */
-export function playbookLeadText(content: PlaybookContent): string {
+export function playbookLeadText(content: PlaybookContent | null | undefined): string {
+  const why = Array.isArray(content?.why_it_works) ? content.why_it_works : [];
+  const steps = Array.isArray(content?.how_to?.steps) ? content.how_to.steps : [];
   const lead = [
-    content.why_it_works[0],
-    content.claim_verdict?.reasoning,
-    content.notes,
-    content.how_to.steps[0]?.detail ?? content.how_to.steps[0]?.title,
-    content.first_test?.experiment,
-  ].find((text) => text?.trim());
+    why[0],
+    content?.claim_verdict?.reasoning,
+    content?.notes,
+    steps[0]?.detail ?? steps[0]?.title,
+    content?.first_test?.experiment,
+  ].find((text) => typeof text === "string" && text.trim());
   return stripCitationTags(lead ?? "");
 }
 

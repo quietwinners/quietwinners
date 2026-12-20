@@ -278,7 +278,7 @@ Set the source aside and read the draft in the target language as a peer seeing 
 
 1. **Natural voice and fresh title**: Does every field read like natural, plain prose written directly in this language — free of translated phrasing, jargon, or repeated templates from earlier entries? Was `title` drafted freshly from this language's body?
 2. **Honest and self-contained**: Are results credited only where the source credits them, and does every `proof` row make sense without opening the source or decoding internal version names? Are key limits visible in `when` or `caveat`?
-3. **Clean separation**: Are steps strictly how-to with no retold source facts or invented numbers, and is everything from the user's project profile, words, or data in `my_notes` rather than the playbook body?
+3. **Clean separation and examples**: Are steps strictly how-to with no retold source facts or invented numbers, and is everything from the user's project profile, words, or data in `my_notes` rather than the playbook body? Does every step that asks the reader to write copy, lay out a page, or paste code carry one short example?
 4. **Clean structure and sources**: No steps or conditions inside a `claim_check`, no unbacked numbers or claims, and no contradictions across fields or sources.
 
 Then open the source again for the last check:

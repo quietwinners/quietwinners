@@ -289,7 +289,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   const judgmentRunner = new LocalJudgmentRunner();
   const clock = { now: nowFn };
   const playbooks = new LocalPlaybookStore(config.playbooksDir, { viewerOrigin: config.viewerOrigin });
-  const playbookNotes = new LocalPlaybookNotesStore(siteResearch, config.playbooksDir);
+  const playbookNotes = new LocalPlaybookNotesStore(siteResearch);
 
   const customProviders: DataSourceProvider[] = options.customProviders
     ? [...options.customProviders]

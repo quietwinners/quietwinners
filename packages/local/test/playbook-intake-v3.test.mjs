@@ -824,29 +824,83 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       assert.equal(redirectedNote.playbook_scope, "private");
       assert.equal(redirectedNote.redirected_from_playbook_id, "pb_programmatic_seo");
 
-      // 6. Detaching a deleted project keeps BOTH general and detached project notes (never overwriting either first_test).
-      const detachedCount = await rt.ports.playbookNotes.detachProjectFromNotes(
-        projA.project_id,
-        "2026-12-20T12:00:00.000Z",
-      );
-      assert.ok(detachedCount >= 2);
-      const afterDetach = await callChecked(
+      // 6. Deleting a project leaves its notes intact with project_id preserved, marks project_deleted: true on read,
+      //    keeps general and deleted-project first_test separate, and still allows editing and clearing those notes.
+      rt.siteResearch.db.prepare("DELETE FROM projects WHERE id = ?").run(projA.project_id);
+      const afterProjectDelete = await callChecked(
         rt.dispatch,
         "get_my_playbooks",
         { private_playbook_id: pbId },
         seq,
       );
-      // General row + detached Alpha row + Beta row = 3 distinct rows preserved.
-      assert.equal(afterDetach.playbook.my_notes.length, 3);
-      const nullNotes = afterDetach.playbook.my_notes.filter((n) => n.project_id === null);
-      assert.equal(nullNotes.length, 2, "General and detached notes must stay separate without overwriting first_test");
-      const experiments = nullNotes.map((n) => n.first_test?.experiment).sort();
-      assert.deepEqual(experiments, [
-        "General baseline pricing toggle test",
-        "Run 14-day toggle test on Alpha App checkout",
-      ]);
-      assert.ok(nullNotes.some((n) => n.step_notes.some((sn) => sn.note.includes("Alpha App: default toggle"))));
-      assert.ok(nullNotes.some((n) => n.step_notes.some((sn) => sn.note.includes("General reminder"))));
+      assert.equal(afterProjectDelete.playbook.my_notes.length, 3);
+      const deletedProjNote = afterProjectDelete.playbook.my_notes.find((n) => n.project_id === projA.project_id);
+      const generalNoteAfter = afterProjectDelete.playbook.my_notes.find((n) => n.project_id === null);
+      assert.ok(deletedProjNote, "Deleted project note row must stay intact under its original project_id");
+      assert.equal(deletedProjNote.project_deleted, true);
+      assert.equal(deletedProjNote.project_name, null);
+      assert.equal(deletedProjNote.first_test?.experiment, "Run 14-day toggle test on Alpha App checkout");
+      assert.equal(generalNoteAfter?.first_test?.experiment, "General baseline pricing toggle test");
+
+      // Editing a deleted project's existing note succeeds (while an unknown project_id with no notes still fails).
+      const editedDeleted = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "note",
+          private_playbook_id: pbId,
+          my_notes: {
+            project_id: projA.project_id,
+            step_notes: [{ step_id: "s1", note: "Updated note after project deletion" }],
+          },
+        },
+        seq,
+      );
+      assert.equal(editedDeleted.my_notes.project_deleted, true);
+      assert.ok(
+        editedDeleted.my_notes.step_notes.some((sn) => sn.step_id === "s1" && sn.note === "Updated note after project deletion"),
+      );
+
+      // Clearing a deleted project's existing note completely deletes the row cleanly.
+      const clearedDeleted = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "note",
+          private_playbook_id: pbId,
+          my_notes: {
+            project_id: projA.project_id,
+            step_notes: [],
+            first_test: null,
+            runs: [],
+          },
+        },
+        seq,
+      );
+      assert.equal(clearedDeleted.my_notes, null);
+      const afterClearDeleted = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: pbId },
+        seq,
+      );
+      assert.equal(afterClearDeleted.playbook.my_notes.length, 2);
+
+      // Brand-new note on an unknown/deleted project with no existing notes on this playbook is still rejected.
+      await callExpectError(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "note",
+          private_playbook_id: pbId,
+          my_notes: {
+            project_id: "proj_never_existed",
+            step_notes: [{ step_id: "s1", note: "Should fail" }],
+          },
+        },
+        "PROJECT_NOT_FOUND",
+        seq,
+      );
     } finally {
       rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
@@ -888,9 +942,8 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         import { LocalPlaybookNotesStore, SqliteSiteResearchStore } from ${JSON.stringify(DIST_INDEX_URL)};
         const workerId = process.argv[1];
         const dbPath = process.argv[2];
-        const playbooksDir = process.argv[3];
         const store = new SqliteSiteResearchStore({ dbPath });
-        const notes = new LocalPlaybookNotesStore(store, playbooksDir);
+        const notes = new LocalPlaybookNotesStore(store);
         try {
           for (let i = 0; i < 50; i += 1) {
             await notes.upsertPlaybookNotes({
@@ -915,7 +968,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         new Promise((resolve, reject) => {
           const child = spawn(
             process.execPath,
-            ["--input-type=module", "-e", workerScript, workerId, concurrentDbPath, playbooksDir],
+            ["--input-type=module", "-e", workerScript, workerId, concurrentDbPath],
             { stdio: ["ignore", "pipe", "pipe"] },
           );
           let stderr = "";
@@ -932,7 +985,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       await Promise.all([runWorker("procA"), runWorker("procB")]);
 
       const verifyStore = new SqliteSiteResearchStore({ dbPath: concurrentDbPath });
-      const verifyNotes = new LocalPlaybookNotesStore(verifyStore, playbooksDir);
+      const verifyNotes = new LocalPlaybookNotesStore(verifyStore);
       try {
         const rows = await verifyNotes.getPlaybookNotes("local_pb_concurrent");
         assert.equal(rows.length, 1);
@@ -1222,8 +1275,10 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       assert.equal(afterEmptySteps.playbook.content.how_to.steps.length, 0);
       assert.deepEqual(
         afterEmptySteps.playbook.my_notes[0].step_notes.map((sn) => sn.step_id),
-        [null, null],
+        [null],
       );
+      assert.match(afterEmptySteps.playbook.my_notes[0].step_notes[0].note, /Note on draft s1/);
+      assert.match(afterEmptySteps.playbook.my_notes[0].step_notes[0].note, /Note on draft s2/);
 
       // 6. Legacy file stored without step IDs gets sequential s1, s2 on read, accepts s2 note, and persists without jumping.
       writeFileSync(
@@ -1329,7 +1384,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
     const dbPath = join(tmpDir, "quietwinners.db");
     const store = new SqliteSiteResearchStore({ dbPath });
     const localPlaybooks = new LocalPlaybookStore(playbooksDir);
-    const playbookNotes = new LocalPlaybookNotesStore(store, playbooksDir);
+    const playbookNotes = new LocalPlaybookNotesStore(store);
     const officialContent = makeQuotedTactic({
       how_to: {
         steps: [
@@ -1712,19 +1767,14 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
     }
   });
 
-  it("handles post-save notes errors gracefully, reports preserved notes on merge-archive, isolates playbooksDir, warns on unverified note targets, and supports deleteAllPlaybookNotes", async () => {
+  it("handles post-save notes errors gracefully, reports preserved notes on merge-archive, preserves notes across moved data directories, warns on unverified note targets, and supports deleteAllPlaybookNotes", async () => {
     const tmpDir = makeTempDir("qw-intake-v3-notices-");
     const dirA = join(tmpDir, "playbooks-a");
-    const dirB = join(tmpDir, "playbooks-b");
+    const dirMoved = join(tmpDir, "playbooks-moved");
     const dbPath = join(tmpDir, "quietwinners.db");
     const rtA = createLocalRuntime({
       dbPath,
       playbooksDir: dirA,
-      now: () => new Date("2026-12-20T13:00:00.000Z"),
-    });
-    const rtB = createLocalRuntime({
-      dbPath,
-      playbooksDir: dirB,
       now: () => new Date("2026-12-20T13:00:00.000Z"),
     });
     const seq = { n: 0 };
@@ -1761,18 +1811,18 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       assert.equal(unverified.target_verified, false);
       assert.match(unverified.notes_notice, /could not be verified/);
 
-      // 3. Directory isolation (playbooksDir A vs B sharing the same SQLite DB) + deleteAllPlaybookNotes.
-      const projA = await callChecked(rtA.dispatch, "save_my_project", { name: "Dir A App" }, seq);
+      // 3. Moving the playbooks folder to another path with the same SQLite DB keeps ALL notes visible.
+      const projA = await callChecked(rtA.dispatch, "save_my_project", { name: "Portable App" }, seq);
       const pbA = await callChecked(
         rtA.dispatch,
         "save_my_playbook",
         {
           action: "create",
-          title: "Shared Slug Playbook",
+          title: "Portable Notes Playbook",
           content: makeQuotedTactic(),
           my_notes: {
             project_id: projA.project_id,
-            step_notes: [{ step_id: "s1", note: "Secret note only for Dir A" }],
+            step_notes: [{ step_id: "s1", note: "Portable note surviving folder move" }],
           },
         },
         seq,
@@ -1783,28 +1833,39 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         {
           action: "note",
           private_playbook_id: pbA.private_playbook_id,
-          my_notes: { step_notes: [{ step_id: "s2", note: "Second note in Dir A" }] },
+          my_notes: { step_notes: [{ step_id: "s2", note: "Second portable note" }] },
         },
         seq,
       );
-      const pbB = await callChecked(
-        rtB.dispatch,
-        "save_my_playbook",
-        {
-          action: "create",
-          title: "Shared Slug Playbook",
-          content: makeQuotedTactic(),
-        },
-        seq,
+
+      // Copy the playbook file to a different path and open a runtime pointing there with the same SQLite DB.
+      mkdirSync(dirMoved, { recursive: true });
+      writeFileSync(
+        join(dirMoved, pbA.location),
+        readFileSync(join(dirA, pbA.location), "utf8"),
+        "utf8",
       );
-      assert.equal(pbA.private_playbook_id, pbB.private_playbook_id);
-      const detailB = await callChecked(
-        rtB.dispatch,
-        "get_my_playbooks",
-        { private_playbook_id: pbB.private_playbook_id },
-        seq,
-      );
-      assert.equal(detailB.playbook.my_notes.length, 0, "Notes from playbooksDir A must never leak into playbooksDir B");
+      const rtMoved = createLocalRuntime({
+        dbPath,
+        playbooksDir: dirMoved,
+        now: () => new Date("2026-12-20T13:10:00.000Z"),
+      });
+      try {
+        const detailMoved = await callChecked(
+          rtMoved.dispatch,
+          "get_my_playbooks",
+          { private_playbook_id: pbA.private_playbook_id },
+          seq,
+        );
+        assert.equal(detailMoved.playbook.my_notes.length, 2, "Moving playbooksDir must never hide stored notes");
+        assert.ok(
+          detailMoved.playbook.my_notes.some((n) =>
+            n.step_notes.some((sn) => sn.note === "Portable note surviving folder move"),
+          ),
+        );
+      } finally {
+        rtMoved.close();
+      }
 
       // 4. Archive with merged_into_playbook_id reports preserved_notes_count and notes_notice.
       const mergedArchive = await callChecked(
@@ -1823,34 +1884,22 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       assert.equal(mergedArchive.preserved_notes_count, 2);
       assert.match(mergedArchive.notes_notice, /2 personal note set\(s\) attached/);
 
-      // 5. deleteAllPlaybookNotes clears Dir A without touching Dir B.
-      await callChecked(
-        rtB.dispatch,
-        "save_my_playbook",
-        {
-          action: "note",
-          private_playbook_id: pbB.private_playbook_id,
-          my_notes: { step_notes: [{ step_id: "s1", note: "Dir B note" }] },
-        },
-        seq,
-      );
-      const deletedA = await rtA.ports.playbookNotes.deleteAllPlaybookNotes();
-      assert.ok(deletedA >= 2);
+      // 5. deleteAllPlaybookNotes removes every note row in the database.
+      const deletedAll = await rtA.ports.playbookNotes.deleteAllPlaybookNotes();
+      assert.ok(deletedAll >= 2);
       assert.equal((await rtA.ports.playbookNotes.getPlaybookNotes(pbA.private_playbook_id)).length, 0);
-      assert.equal((await rtB.ports.playbookNotes.getPlaybookNotes(pbB.private_playbook_id)).length, 1);
 
       // 6. Post-save notes storage failure returns status: "saved" + private_playbook_id + my_notes_error (NOT INTERNAL_ERROR).
       const failingDispatch = createToolDispatcher({
-        siteResearch: rtB.ports.siteResearch,
-        projects: rtB.ports.projects,
-        playbooks: rtB.ports.playbooks,
-        privatePlaybooks: rtB.ports.privatePlaybooks,
+        siteResearch: rtA.ports.siteResearch,
+        projects: rtA.ports.projects,
+        playbooks: rtA.ports.playbooks,
+        privatePlaybooks: rtA.ports.privatePlaybooks,
         playbookNotes: {
-          getPlaybookNotes: () => rtB.ports.playbookNotes.getPlaybookNotes("none"),
+          getPlaybookNotes: () => rtA.ports.playbookNotes.getPlaybookNotes("none"),
           upsertPlaybookNotes: async () => {
             throw new Error("simulated sqlite disk full");
           },
-          detachProjectFromNotes: async () => 0,
           copyPlaybookNotes: async () => 0,
           deleteAllPlaybookNotes: async () => 0,
         },
@@ -1874,7 +1923,576 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       assert.match(partialSave.my_notes_error, /action: note/);
     } finally {
       rtA.close();
-      rtB.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("re-imports minimal content with zero optional fields by import_key (with and without my_notes) and aligns step IDs", async () => {
+    const tmpDir = makeTempDir("qw-intake-v3-minimal-reimport-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    const dbPath = join(tmpDir, "quietwinners.db");
+    const rt = createLocalRuntime({
+      dbPath,
+      playbooksDir,
+      now: () => new Date("2026-12-20T14:00:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    // Strictly minimal active tactic: NO why_it_works, NO why_it_works_quotes, NO skip_if, NO flow,
+    // NO comparison_table, NO prerequisites, NO step detail/caution/examples, NO notes, NO related.
+    const makeMinimalTactic = (steps) => ({
+      entry_kind: "tactic",
+      knowledge_status: "active",
+      evidence_level: "L4",
+      tags: ["pricing"],
+      at_a_glance: { best_for: "Self-serve SaaS" },
+      proof: [
+        {
+          subject: "Minimal Store",
+          outcome: "positive",
+          takeaway: "Annual share rose from 20% to 31%.",
+          quotes: [{ ref: "R1", text: "Annual share rose from 20% to 31%." }],
+        },
+      ],
+      how_to: { steps },
+      sources: [
+        {
+          ref: "R1",
+          title: "Pricing test notes",
+          author: "Alex",
+          publisher: "Minimal Blog",
+          url: "https://minimal-reimport.example/post",
+          evidence_level: "L4",
+          origin: "author_claim",
+          published_at: "2026-12-01",
+          verified_at: "2026-12-20",
+        },
+      ],
+    });
+
+    try {
+      const first = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Minimal Annual Toggle",
+          import_key: "minimal-import-1",
+          content: makeMinimalTactic([{ title: "Step One" }, { title: "Step Two" }]),
+          my_notes: {
+            step_notes: [{ step_id: "s2", note: "Keep note anchored to Step Two" }],
+          },
+        },
+        seq,
+      );
+      assert.equal(first.created, true);
+
+      // 1. Re-import minimal content WITHOUT why_it_works or any optional fields (inserting a step before Step Two).
+      const second = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Minimal Annual Toggle",
+          summary: "Updated minimal summary.",
+          import_key: "minimal-import-1",
+          content: makeMinimalTactic([
+            { title: "Step One" },
+            { title: "Inserted Middle Step" },
+            { title: "Step Two" },
+          ]),
+        },
+        seq,
+      );
+      assert.equal(second.created, false);
+      assert.equal(second.private_playbook_id, first.private_playbook_id);
+      assert.equal(second.base_version, 2);
+
+      const afterSecond = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: first.private_playbook_id },
+        seq,
+      );
+      assert.deepEqual(
+        afterSecond.playbook.content.how_to.steps.map((s) => [s.id, s.title]),
+        [
+          ["s1", "Step One"],
+          ["s3", "Inserted Middle Step"],
+          ["s2", "Step Two"],
+        ],
+      );
+      assert.deepEqual(
+        afterSecond.playbook.my_notes[0].step_notes.map((sn) => [sn.step_id, sn.note]),
+        [["s2", "Keep note anchored to Step Two"]],
+      );
+
+      // 2. Re-import minimal content WITH my_notes in the same call -> aligns steps AND saves my_notes cleanly!
+      const third = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Minimal Annual Toggle",
+          import_key: "minimal-import-1",
+          content: makeMinimalTactic([
+            { title: "Step One" },
+            { title: "Inserted Middle Step" },
+            { title: "Step Two" },
+          ]),
+          my_notes: {
+            step_notes: [{ step_id: "s3", note: "Note on newly inserted s3" }],
+          },
+        },
+        seq,
+      );
+      assert.equal(third.created, false);
+      assert.equal(third.base_version, 3);
+      assert.deepEqual(
+        third.my_notes.step_notes.map((sn) => [sn.step_id, sn.note]),
+        [
+          ["s2", "Keep note anchored to Step Two"],
+          ["s3", "Note on newly inserted s3"],
+        ],
+      );
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("handles E2E step_notes partial merges, orphan edit/clear, same-call delete+clear, reserved step IDs on hand edits, and persists legacy step IDs on note", async () => {
+    const tmpDir = makeTempDir("qw-intake-v3-step-notes-r2-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    const dbPath = join(tmpDir, "quietwinners.db");
+    const rt = createLocalRuntime({
+      dbPath,
+      playbooksDir,
+      now: () => new Date("2026-12-20T14:30:00.000Z"),
+    });
+    const seq = { n: 0 };
+
+    try {
+      const created = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "create",
+          title: "Step Notes Precision Playbook",
+          content: makeQuotedTactic({
+            how_to: {
+              steps: [
+                { title: "First Step" },
+                { title: "Second Step" },
+                { title: "Third Step" },
+              ],
+            },
+          }),
+          my_notes: {
+            step_notes: [
+              { step_id: null, note: "General playbook note" },
+              { step_id: "s1", note: "Keep this s1 text" },
+              { step_id: "s2", note: "Old s2 note" },
+              { step_id: "s3", note: "Old s3 note" },
+            ],
+          },
+        },
+        seq,
+      );
+      const pbId = created.private_playbook_id;
+      const pbPath = join(playbooksDir, created.location);
+
+      // 1. Adding examples to s1 preserves s1's existing note text; updating note text preserves examples.
+      const addedEx = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "note",
+          private_playbook_id: pbId,
+          my_notes: {
+            step_notes: [
+              { step_id: "s1", examples: [{ kind: "snippet", label: "CTA", text: "Start free trial" }] },
+            ],
+          },
+        },
+        seq,
+      );
+      const s1AfterEx = addedEx.my_notes.step_notes.find((sn) => sn.step_id === "s1");
+      assert.equal(s1AfterEx.note, "Keep this s1 text");
+      assert.equal(s1AfterEx.examples.length, 1);
+
+      const updatedNote = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "note",
+          private_playbook_id: pbId,
+          my_notes: {
+            step_notes: [{ step_id: "s1", note: "Revised s1 text" }],
+          },
+        },
+        seq,
+      );
+      const s1AfterText = updatedNote.my_notes.step_notes.find((sn) => sn.step_id === "s1");
+      assert.equal(s1AfterText.note, "Revised s1 text");
+      assert.equal(s1AfterText.examples.length, 1);
+
+      // 2. Same-call delete s3 + clear s3 note removes s3 cleanly without polluting step_id: null!
+      await callChecked(
+        rt.dispatch,
+        "update_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: pbId,
+          base_version: 1,
+          evolution_action: "REFINE",
+          change_type: "scope",
+          change_reason: "Drop s3 and clear its note in one call",
+          patch: {
+            set_steps: [
+              { id: "s1", title: "First Step" },
+              { id: "s2", title: "Second Step" },
+            ],
+          },
+          my_notes: {
+            step_notes: [{ step_id: "s3", note: null, examples: null }],
+          },
+        },
+        seq,
+      );
+      const afterSameCallClear = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: pbId },
+        seq,
+      );
+      const generalAfterS3 = afterSameCallClear.playbook.my_notes[0].step_notes.find((sn) => sn.step_id === null);
+      assert.equal(generalAfterS3.note, "General playbook note", "Cleared deleted step s3 must not merge into step_id: null");
+
+      // 3. Hand-adding an unnumbered step to disk after s3 was deleted must read as s4, NEVER s3!
+      const rawDisk = readFileSync(pbPath, "utf8");
+      const stepMatch = rawDisk.match(/( +)- id: s2\n\1  title: Second Step\n/);
+      assert.ok(stepMatch, `expected serialized s2 block in YAML:\n${rawDisk}`);
+      const withHandAddedStep = rawDisk.replace(
+        stepMatch[0],
+        `${stepMatch[0]}${stepMatch[1]}- title: Hand Added Fourth Step\n`,
+      );
+      writeFileSync(pbPath, withHandAddedStep, "utf8");
+      const readAfterHandAdd = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: pbId },
+        seq,
+      );
+      assert.deepEqual(
+        readAfterHandAdd.playbook.content.how_to.steps.map((s) => s.id),
+        ["s1", "s2", "s4"],
+      );
+
+      // Restore clean 2-step file and now delete s2 WITHOUT clearing s2's note -> s2 becomes orphaned.
+      writeFileSync(pbPath, rawDisk, "utf8");
+      await callChecked(
+        rt.dispatch,
+        "update_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: pbId,
+          base_version: 2,
+          evolution_action: "REFINE",
+          change_type: "scope",
+          change_reason: "Delete s2 leaving its note orphaned",
+          patch: { set_steps: [{ id: "s1", title: "First Step" }] },
+        },
+        seq,
+      );
+      // Editing step_id: null replaces the collapsed orphan cleanly (ONE entry, never two), and clearing step_id: null deletes it!
+      const editedOrphan = await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "note",
+          private_playbook_id: pbId,
+          my_notes: { step_notes: [{ step_id: null, note: "Consolidated general + old s2 note" }] },
+        },
+        seq,
+      );
+      const nullEntries = editedOrphan.my_notes.step_notes.filter((sn) => sn.step_id === null);
+      assert.equal(nullEntries.length, 1);
+      assert.equal(nullEntries[0].note, "Consolidated general + old s2 note");
+
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "note",
+          private_playbook_id: pbId,
+          my_notes: { step_notes: [{ step_id: null, note: null, examples: null }] },
+        },
+        seq,
+      );
+      const afterClearOrphan = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: pbId },
+        seq,
+      );
+      assert.equal(
+        afterClearOrphan.playbook.my_notes[0].step_notes.some((sn) => sn.step_id === null),
+        false,
+        "Clearing step_id: null must permanently remove orphaned deleted-step notes too",
+      );
+
+      // 4. Attaching a step note to an unnumbered legacy YAML file persists step IDs directly into the file on disk.
+      const unnumberedPath = join(playbooksDir, "unnumbered-persist.yaml");
+      writeFileSync(
+        unnumberedPath,
+        [
+          "private_playbook_id: local_pb_unnumbered-persist",
+          "title: Unnumbered Persist Check",
+          "summary: Verify step IDs persist on note attach.",
+          "base_version: 1",
+          "archived: false",
+          'updated_at: "2026-12-01T00:00:00.000Z"',
+          "content:",
+          "  entry_kind: tactic",
+          "  knowledge_status: draft",
+          "  evidence_level: L4",
+          "  tags:",
+          "    - pricing",
+          "  how_to:",
+          "    steps:",
+          "      - title: Unnumbered One",
+          "      - title: Unnumbered Two",
+          "  sources: []",
+          "  history:",
+          '    - at: "2026-12-01"',
+          "      action: NEW",
+          "      summary: Init",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "note",
+          private_playbook_id: "local_pb_unnumbered-persist",
+          my_notes: { step_notes: [{ step_id: "s2", note: "Attach note to step two" }] },
+        },
+        seq,
+      );
+      const persistedYaml = readFileSync(unnumberedPath, "utf8");
+      assert.equal(persistedYaml.includes("id: s1"), true, "Step IDs must be written to disk on step note attach");
+      assert.equal(persistedYaml.includes("id: s2"), true);
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("protects legacy first_test/my_runs across same-call runs replace, first_test conflict, notes failure, and legacy fork", async () => {
+    const tmpDir = makeTempDir("qw-intake-v3-legacy-edge-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    const dbPath = join(tmpDir, "quietwinners.db");
+    mkdirSync(playbooksDir, { recursive: true });
+
+    const writeLegacyFile = (slug, url) => {
+      const filePath = join(playbooksDir, `${slug}.yaml`);
+      writeFileSync(
+        filePath,
+        [
+          `private_playbook_id: local_pb_${slug}`,
+          `title: Legacy ${slug}`,
+          "summary: Legacy entry.",
+          "base_version: 1",
+          "archived: false",
+          'updated_at: "2026-12-01T00:00:00.000Z"',
+          "content:",
+          "  entry_kind: tactic",
+          "  knowledge_status: active",
+          "  evidence_level: L4",
+          "  tags:",
+          "    - pricing",
+          "  at_a_glance:",
+          "    best_for: Bootstrapped SaaS",
+          "    cost_note: Zero cost",
+          "  proof:",
+          "    - subject: Old Case",
+          "      outcome: positive",
+          "      metric: +10%",
+          "      takeaway: Lifted annual share by 10%.",
+          "  how_to:",
+          "    steps:",
+          "      - title: Legacy Step",
+          "    checks:",
+          "      - what: Toggle",
+          "        verify: Annual default",
+          "  first_test:",
+          "    experiment: Legacy experiment from body",
+          "    kill_criteria: Drop > 5%",
+          "  my_runs:",
+          '    - date: "2026-11-15"',
+          "      outcome: positive",
+          "      summary: Legacy run from body",
+          "  sources:",
+          "    - ref: R1",
+          "      title: Legacy source",
+          "      author: Sam",
+          "      publisher: Blog",
+          `      url: ${url}`,
+          "      evidence_level: L4",
+          "      origin: author_claim",
+          '      published_at: "2026-11-01"',
+          '      verified_at: "2026-11-01"',
+          "      excerpt: Retired excerpt field",
+          "  history:",
+          '    - at: "2026-11-01"',
+          "      action: NEW",
+          "      summary: Created",
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      return filePath;
+    };
+
+    const fileA = writeLegacyFile("legacy-edge-a", "https://legacy-edge-a.example/post");
+    const fileB = writeLegacyFile("legacy-edge-b", "https://legacy-edge-b.example/post");
+    const fileC = writeLegacyFile("legacy-edge-c", "https://legacy-edge-c.example/post");
+
+    const rt = createLocalRuntime({
+      dbPath,
+      playbooksDir,
+      now: () => new Date("2026-12-20T15:00:00.000Z"),
+    });
+    const seq = { n: 0 };
+    const quotedProofPatch = {
+      set_proof: [
+        {
+          subject: "Old Case",
+          outcome: "positive",
+          metric: "+10%",
+          takeaway: "Lifted annual share by 10%.",
+          quotes: [{ ref: "R1", text: "Lifted annual share by 10%." }],
+        },
+      ],
+    };
+
+    try {
+      // 1. Evolve with existing general first_test + same-call my_notes.runs -> keeps existing first_test with notice,
+      //    AND preserves BOTH the incoming run AND the migrated legacy run!
+      await callChecked(
+        rt.dispatch,
+        "save_my_playbook",
+        {
+          action: "note",
+          private_playbook_id: "local_pb_legacy-edge-a",
+          my_notes: {
+            first_test: { experiment: "Existing newer first_test", kill_criteria: "Drop > 3%" },
+          },
+        },
+        seq,
+      );
+      const evolvedA = await callChecked(
+        rt.dispatch,
+        "update_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_legacy-edge-a",
+          base_version: 1,
+          evolution_action: "REFINE",
+          change_type: "addition",
+          change_reason: "Upgrade legacy A with incoming runs",
+          patch: quotedProofPatch,
+          my_notes: {
+            runs: [{ date: "2026-12-19", outcome: "positive", summary: "Fresh run in same call" }],
+          },
+        },
+        seq,
+      );
+      assert.match(evolvedA.notes_notice, /Legacy experiment from body/, "Conflicting legacy first_test must be surfaced in notes_notice");
+      const detailA = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: "local_pb_legacy-edge-a" },
+        seq,
+      );
+      const genA = detailA.playbook.my_notes.find((n) => n.project_id === null);
+      assert.equal(genA.first_test?.experiment, "Existing newer first_test");
+      assert.deepEqual(
+        genA.runs.map((r) => r.summary).sort(),
+        ["Fresh run in same call", "Legacy run from body"],
+      );
+      assert.equal(readFileSync(fileA, "utf8").includes("first_test:"), false);
+
+      // 2. When playbookNotes throws during legacy migration, evolve MUST fail and leave legacy fileB UNTOUCHED!
+      const rawBeforeFail = readFileSync(fileB, "utf8");
+      const failingDispatch = createToolDispatcher({
+        siteResearch: rt.ports.siteResearch,
+        projects: rt.ports.projects,
+        playbooks: rt.ports.playbooks,
+        privatePlaybooks: rt.ports.privatePlaybooks,
+        playbookNotes: {
+          getPlaybookNotes: () => rt.ports.playbookNotes.getPlaybookNotes("local_pb_legacy-edge-b"),
+          upsertPlaybookNotes: async () => {
+            throw new Error("simulated migration disk error");
+          },
+          copyPlaybookNotes: async () => 0,
+          deleteAllPlaybookNotes: async () => 0,
+        },
+        clock: { now: () => new Date("2026-12-20T15:10:00.000Z") },
+      });
+      await callExpectError(
+        failingDispatch,
+        "update_my_playbook",
+        {
+          action: "evolve",
+          private_playbook_id: "local_pb_legacy-edge-b",
+          base_version: 1,
+          evolution_action: "REFINE",
+          change_type: "addition",
+          change_reason: "Should abort without stripping legacy fields",
+          patch: quotedProofPatch,
+        },
+        "INTERNAL_ERROR",
+        seq,
+      );
+      assert.equal(readFileSync(fileB, "utf8"), rawBeforeFail, "Failed migration must never strip legacy fields from disk");
+
+      // 3. Forking a legacy-format playbook strips retired fields cleanly and migrates legacy first_test/my_runs into the fork's my_notes!
+      const forkedLegacy = await callChecked(
+        rt.dispatch,
+        "update_my_playbook",
+        {
+          action: "fork",
+          source_playbook_id: "legacy-edge-c",
+          title: "Forked Legacy C",
+          change_type: "addition",
+          change_reason: "Fork legacy entry and add quotes",
+          allow_duplicate: true,
+          patch: quotedProofPatch,
+        },
+        seq,
+      );
+      const forkYaml = readFileSync(join(playbooksDir, forkedLegacy.location), "utf8");
+      assert.equal(forkYaml.includes("excerpt:"), false);
+      assert.equal(forkYaml.includes("cost_note:"), false);
+      assert.equal(forkYaml.includes("checks:"), false);
+      assert.equal(forkYaml.includes("first_test:"), false);
+      assert.equal(forkYaml.includes("my_runs:"), false);
+      const forkDetail = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: forkedLegacy.private_playbook_id },
+        seq,
+      );
+      const forkGen = forkDetail.playbook.my_notes.find((n) => n.project_id === null);
+      assert.equal(forkGen?.first_test?.experiment, "Legacy experiment from body");
+      assert.ok(forkGen?.runs.some((r) => r.summary === "Legacy run from body"));
+      assert.ok(readFileSync(fileC, "utf8").includes("first_test:"), "Original legacy source file stays untouched on fork");
+    } finally {
+      rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
     }
   });

@@ -2774,11 +2774,123 @@ describe("@quietwinners/core/playbook review regression coverage", () => {
     assert.equal(okWithAppendQuotes.ok, true, JSON.stringify(okWithAppendQuotes.issues));
     assert.equal(okWithAppendQuotes.content.why_it_works_quotes.length, 2);
 
-    // unescapeLiteralNewlines keeps Windows paths, backtick code spans, fenced blocks, and \\n untouched.
-    assert.equal(unescapeLiteralNewlines("C:\\new\\notes"), "C:\\new\\notes");
-    assert.equal(unescapeLiteralNewlines("\\\\server\\notes\\new"), "\\\\server\\notes\\new");
+    // unescapeLiteralNewlines unescapes English colon+newline prose while keeping backticked paths/code, fences, and \\n untouched.
+    assert.equal(unescapeLiteralNewlines("Steps:\\n1. Open settings"), "Steps:\n1. Open settings");
+    assert.equal(unescapeLiteralNewlines("Subject:\\nYour trial ends Friday"), "Subject:\nYour trial ends Friday");
+    assert.equal(unescapeLiteralNewlines("Q:\\nWhat does it cost?"), "Q:\nWhat does it cost?");
+    assert.equal(unescapeLiteralNewlines("Path `C:\\new\\notes` then\\nnext"), "Path `C:\\new\\notes` then\nnext");
     assert.equal(unescapeLiteralNewlines('Call `printf("a\\n")` then\\ncontinue'), 'Call `printf("a\\n")` then\ncontinue');
     assert.equal(unescapeLiteralNewlines("```js\nconst s = \"a\\nb\";\n```\nLine 1\\nLine 2"), "```js\nconst s = \"a\\nb\";\n```\nLine 1\nLine 2");
+
+    // set_why_it_works enforces quotes on new/rewritten points consistently with append_why_it_works,
+    // while allowing re-citing an existing quote when it supports the revised wording.
+    const missingQuotesOnSet = applyPlaybookEvolutionPatch(
+      base,
+      { set_why_it_works: ["A completely rewritten mechanism with no quote passed."] },
+      { action: "REFINE", changeReason: "Rewrite mechanism", todayIso: "2026-12-20T00:00:00Z" },
+    );
+    assert.equal(missingQuotesOnSet.ok, false);
+    assert.ok(missingQuotesOnSet.issues.some((i) => i.code === "MISSING_QUOTES" && i.path === "patch.set_why_it_works_quotes"));
+
+    const existingQuote = base.why_it_works_quotes[0];
+    const okReciteExisting = applyPlaybookEvolutionPatch(
+      base,
+      {
+        set_why_it_works: ["Rewritten takeaway still supported by the existing quote."],
+        append_why_it_works_quotes: [existingQuote],
+      },
+      { action: "REFINE", changeReason: "Rewrite backed by existing quote", todayIso: "2026-12-20T00:00:00Z" },
+    );
+    assert.equal(okReciteExisting.ok, true, JSON.stringify(okReciteExisting.issues));
+    assert.equal(okReciteExisting.content.why_it_works_quotes.length, 1, "Re-cited existing quote is deduplicated");
+
+    // Tag checks avoid false positives on fenced code blocks, [R2 pricing page](R1) links, example UI copy, and CJK brackets.
+    const noFalsePositives = validatePlaybookContent(
+      {
+        ...base,
+        why_it_works: [
+          "See [R2 pricing page](R1) for details and choose \u9009\u3010\u63a8\u7406\u3011\u6a21\u578b in settings.",
+          "```js\nconst val = arr[R1];\n```",
+        ],
+        how_to: {
+          steps: [
+            {
+              ...base.how_to.steps[0],
+              examples: [
+                { kind: "compare", label: "Badge label", bad: "[Unverified]", good: "Verified" },
+              ],
+            },
+          ],
+        },
+      },
+      { title: "Clean Tags Check", scope: "private", todayIso: "2026-12-14" },
+    );
+    assert.equal(noFalsePositives.ok, true, JSON.stringify(noFalsePositives.issues));
+
+    // playbookLeadText handles minimal content with omitted why_it_works and how_to cleanly.
+    assert.equal(playbookLeadText({ entry_kind: "tactic", knowledge_status: "active", evidence_level: "L4", tags: ["pricing"] }), "");
+    assert.equal(
+      playbookLeadText({ entry_kind: "tactic", knowledge_status: "active", evidence_level: "L4", tags: ["pricing"], how_to: { steps: [{ title: "Only step title" }] } }),
+      "Only step title",
+    );
+
+    // mergePlaybookStepNotes preserves omitted fields (note vs examples), collapses deleted-step orphans before merge,
+    // and supports same-call delete+clear cleanly.
+    const exA = { kind: "snippet", label: "CTA", text: "Start free" };
+    const exB = { kind: "snippet", label: "CTA v2", text: "Try it now" };
+    const withEx = mergePlaybookStepNotes(
+      [{ step_id: "s1", note: "Keep this text" }],
+      [{ step_id: "s1", examples: [exA] }],
+      new Set(["s1", "s2"]),
+    );
+    assert.deepEqual(withEx, [{ step_id: "s1", note: "Keep this text", examples: [exA] }]);
+
+    const updatedNoteKeepEx = mergePlaybookStepNotes(
+      withEx,
+      [{ step_id: "s1", note: "Updated text" }],
+      new Set(["s1", "s2"]),
+    );
+    assert.deepEqual(updatedNoteKeepEx, [{ step_id: "s1", note: "Updated text", examples: [exA] }]);
+
+    const clearedNoteOnly = mergePlaybookStepNotes(
+      updatedNoteKeepEx,
+      [{ step_id: "s1", note: null }],
+      new Set(["s1", "s2"]),
+    );
+    assert.deepEqual(clearedNoteOnly, [{ step_id: "s1", examples: [exA] }]);
+
+    const clearedExamplesToo = mergePlaybookStepNotes(
+      clearedNoteOnly,
+      [{ step_id: "s1", examples: null }],
+      new Set(["s1", "s2"]),
+    );
+    assert.deepEqual(clearedExamplesToo, []);
+
+    // Orphaned s2 note collapses to step_id: null before merge so editing or clearing step_id: null works cleanly.
+    const orphanEdited = mergePlaybookStepNotes(
+      [{ step_id: "s2", note: "Old s2 note" }],
+      [{ step_id: null, note: "Edited orphan note" }],
+      new Set(["s1"]),
+    );
+    assert.deepEqual(orphanEdited, [{ step_id: null, note: "Edited orphan note" }]);
+
+    const orphanCleared = mergePlaybookStepNotes(
+      [{ step_id: "s2", note: "Old s2 note" }],
+      [{ step_id: null, note: null }],
+      new Set(["s1"]),
+    );
+    assert.deepEqual(orphanCleared, []);
+
+    // Same-call delete s2 + clear s2 removes s2 without polluting step_id: null.
+    const sameCallDeleteClear = mergePlaybookStepNotes(
+      [
+        { step_id: null, note: "General tip" },
+        { step_id: "s2", note: "Removed step note", examples: [exB] },
+      ],
+      [{ step_id: "s2", note: null, examples: null }],
+      new Set(["s1"]),
+    );
+    assert.deepEqual(sameCallDeleteClear, [{ step_id: null, note: "General tip" }]);
 
     // stripLegacyPlaybookFields extracts user-owned first_test and my_runs and drops retired fields.
     const stripped = stripLegacyPlaybookFields({

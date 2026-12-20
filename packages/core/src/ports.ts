@@ -30,6 +30,7 @@ import type {
   PlaybookMyNotesInput,
   PlaybookQualityReport,
   PlaybookSameSourceMatch,
+  PlaybookStep,
   PlaybookTeamSizeCondition,
   PlaybookTimeToResultsCondition,
   PlaybookValidationIssue,
@@ -678,6 +679,14 @@ export interface PrivatePlaybookStorePort {
   updatePrivatePlaybook(input: UpdatePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
   evolvePrivatePlaybook(input: EvolvePrivatePlaybookInput): Promise<SavePrivatePlaybookResult>;
   auditPrivatePlaybooks(nowIso: string): Promise<PlaybookAuditReport>;
+  /**
+   * Persists assigned step IDs onto a playbook file whose steps currently lack IDs on disk
+   * before attaching step-level notes, avoiding previously used IDs. Returns the persisted steps.
+   */
+  ensureStepIdsPersisted?(
+    privatePlaybookId: string,
+    reservedStepIds?: ReadonlySet<string>,
+  ): Promise<PlaybookStep[] | null>;
   /** Page that shows this playbook, returned after a save so the user can open it. */
   playbookUrl?(privatePlaybookId: string): string;
 }
@@ -686,6 +695,12 @@ export interface UpsertPlaybookMyNotesInput {
   playbookId: string;
   playbookScope: "private" | "official";
   notes: PlaybookMyNotesInput;
+  /**
+   * Current step IDs on the target playbook when verified. Passed into `mergePlaybookMyNotes` so
+   * orphaned notes on previously deleted steps collapse into the playbook-level (`step_id: null`)
+   * entry before merging, making them editable and clearable.
+   */
+  activeStepIds?: ReadonlySet<string>;
   nowIso: string;
 }
 
@@ -694,9 +709,13 @@ export interface UpsertPlaybookMyNotesInput {
  * playbook bodies.
  *
  * Isolation contract: multi-tenant hosted implementations MUST scope every method below strictly
- * to the authenticated user (never returning, copying, detaching, or deleting another user's notes)
- * and encrypt note payloads at rest. Self-hosted implementations scope notes to the active local
- * workspace and playbooks directory.
+ * to the authenticated user (never returning, copying, or deleting another user's notes) and
+ * encrypt note payloads at rest. Self-hosted implementations store notes in the local SQLite
+ * database (one note store per database).
+ *
+ * Deleted projects: when a project is deleted, keep its `project_id` on existing note rows intact
+ * (do not clear or merge them into `project_id: null`). Reads mark such rows `project_deleted: true`
+ * and writes still allow editing or clearing existing rows for that `project_id`.
  */
 export interface PlaybookNotesStorePort {
   /** Returns all personal note records for `playbookId` (optionally filtered to `projectId` plus unattached notes). */
@@ -706,16 +725,11 @@ export interface PlaybookNotesStorePort {
   ): Promise<StoredPlaybookMyNotes[]>;
   /**
    * Creates or updates personal notes for `(playbookId, notes.project_id ?? null)`.
-   * Implementations must merge `step_notes` by `step_id` (via `mergePlaybookMyNotes`) so unmentioned
-   * steps are preserved and explicit empty entries clear only that step.
+   * Implementations must merge `step_notes` by `step_id` (via `mergePlaybookMyNotes`, forwarding
+   * `activeStepIds` when given) so unmentioned steps and omitted fields inside a step are preserved,
+   * orphaned deleted-step notes collapse before merge, and explicit null fields clear them.
    */
   upsertPlaybookNotes(input: UpsertPlaybookMyNotesInput): Promise<StoredPlaybookMyNotes | null>;
-  /**
-   * Clears `project_id` on every note row belonging to `projectId` when that project is deleted.
-   * Must preserve all note content (including `first_test`, `step_notes`, and `runs`) as separate
-   * unattached rows rather than merging into or overwriting an existing general (`project_id: null`) note.
-   */
-  detachProjectFromNotes(projectId: string, nowIso: string): Promise<number>;
   /** Copies all personal note rows from an official/source playbook onto a newly forked copy. */
   copyPlaybookNotes(
     fromPlaybookId: string,

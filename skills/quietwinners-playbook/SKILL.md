@@ -76,7 +76,7 @@ Never fabricate sites or spend credits without approval.
 
 ### Step 6: Write it, separate `my_notes`, and read it back
 
-Draft `title`, `summary`, and `content` (< 32 KB JSON) per [references/playbook-rubric.md](references/playbook-rubric.md) (§3-§6).
+Write every reader-facing field in the language the user is using in this chat, whatever language the source is in. Only quotes, tags, and ids stay as they are. Draft `title`, `summary`, and `content` (< 32 KB JSON) per [references/playbook-rubric.md](references/playbook-rubric.md) (§3-§6).
 
 - **Separate `my_notes` from the body**: put anything drawn from the user's project profile, words, or data (project-specific step notes, tailored examples, or own runs) into `my_notes` in the same `save_my_playbook` call; keep the playbook body strictly public source facts and general guidance. During regular link intake, fill `my_notes` only when the user named a project or a project from `get_my_projects` clearly fits — if unsure, leave `my_notes` out and do not ask. Only add useful specifics; never reword a step.
 - **Read it back** with [references/playbook-rubric.md](references/playbook-rubric.md) §7, with the source open, and fix what you find before saving.
@@ -84,7 +84,7 @@ Draft `title`, `summary`, and `content` (< 32 KB JSON) per [references/playbook-
 ### Step 7: Save and answer with links
 
 1. **Save**: call `save_my_playbook` (`action` `create`, plus `my_notes` if any); it runs every check, writes nothing when one fails, and tells you which `path` to fix. When one source yields several `active` entries, draft and save 1-2 per turn instead of batch-dumping many cards in one call. Multiple distinct tactics from the same URL save without blocking (the server returns `same_source_playbooks` for context). On `PLAYBOOK_DUPLICATE_DETECTED` (near-identical title), read `existing_playbook_id`: if it is a genuinely different tactic, retry with `allow_duplicate` `true` without asking; if it is the same tactic, ask the user whether to update the existing entry instead. Never set `allow_duplicate` before a save is refused.
-2. **Link while saving**: put links in `content.related` when you create the entry: the opposing entry found in Step 3, and entries already saved from this source. Do not edit a saved entry just to add the return link.
+2. **Link while saving**: put links in `content.related` when you create the entry. Link only when a reader of one entry needs the other: an opposite result, or the next step of the same procedure. Do not edit a saved entry just to add the return link.
 3. **Answer with links**: one line per saved entry, its title linked to the `url` the save returned. Add a line only for something they chose that was not saved, and why. Do not repeat what the entries say, and leave out ids, versions, statuses, and tags.
 4. **Next step** (one sentence at most): offer to design a first small test for their product (`my_notes.first_test`) or to record results once they run it (`save_my_playbook`, `action` `note`).
 

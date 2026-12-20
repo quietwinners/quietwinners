@@ -56,7 +56,7 @@ Target storage (`hosted` or `local`) for `create` or `note`. Cloud servers store
 
 ### title
 
-Display title naming one reusable mechanism (or targeted truth on `claim_check`), drafted freshly from the body. Required for `create`.
+Display title naming one reusable mechanism (or targeted truth on `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`.
 
 ### custom_tags
 
@@ -64,7 +64,7 @@ Optional list of up to 20 personal custom tags for organizing your own private p
 
 ### summary
 
-Overall approach and observed result in plain prose. Credit only effects the source credits; on a `claim_check`, state what is true or what to do instead. Required for `create`.
+Overall approach and observed result in plain prose. Credit only effects the source credits; on a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.
 
 ### applies_to
 
@@ -80,7 +80,7 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### content
 
-General, shareable playbook body (never put the user's private product details here; put those in `my_notes`). Required for `create`.
+General, shareable playbook body (never put the user's private product details here; put those in `my_notes`). Write it in the language the user is using in this chat. Required for `create`.
 
 ### content.entry_kind
 
@@ -284,7 +284,7 @@ Only a trap the source names or a mistake that causes real loss. Numbers must co
 
 ### content.how_to.steps[].examples
 
-Optional general copy-ready `snippet` or `compare` examples. Put examples tailored to the user's own product inside `my_notes.step_notes` instead.
+Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`.
 
 ### content.how_to.steps[].examples[].kind
 
@@ -516,23 +516,23 @@ Personal and project-specific layer stored separately from the general playbook 
 
 ### my_notes.project_id
 
-Optional project id from `get_my_projects` to scope these notes to one project, or null for general personal notes.
+Optional project id from `get_my_projects` to scope these notes to one project (or a deleted project's id to edit or clear its existing notes), or null for general personal notes.
 
 ### my_notes.step_notes
 
-Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all). On create, steps without an id are numbered s1, s2, ... in order, so use those.
+Optional personal notes or project-specific examples merged per `step_id`. One note per step and one playbook-level note (`step_id` null); writing `note` or `examples` replaces that field on the same step, so include existing text you want to keep. Unmentioned steps and omitted fields inside a step stay intact; pass `null` on a field to clear only that field, `null` on both to remove the step entry, or `[]` to clear all step notes. On create, steps without an id are numbered s1, s2, ... in order, so use those.
 
 ### my_notes.step_notes[].step_id
 
-Step `id` to attach to (such as s1), or null for a playbook-level note. On create, steps without an id are numbered s1, s2, ... in order, so use those.
+Step `id` to attach to (such as s1), or null for the single playbook-level note. On create, steps without an id are numbered s1, s2, ... in order, so use those.
 
 ### my_notes.step_notes[].note
 
-Optional personal note tailored to your product or workflow, or null/empty (with no `examples`) to clear this step's note.
+Optional personal note tailored to your product or workflow (replaces this step's `note`; omit to keep existing `note`, pass `null` or empty to clear `note`).
 
 ### my_notes.step_notes[].examples
 
-Optional project-specific `snippet` or `compare` examples for this step.
+Optional project-specific `snippet` or `compare` examples for this step (replaces this step's `examples`; omit to keep existing `examples`, pass `null` or `[]` to clear `examples`).
 
 ### my_notes.step_notes[].examples[].kind
 

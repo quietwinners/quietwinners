@@ -435,22 +435,29 @@ export function applyPlaybookEvolutionPatch(
     }
   }
 
-  const prevWhyCount = next.why_it_works.length;
-  let appendedWhyItems = false;
+  const prevWhySet = new Set(
+    (Array.isArray(existing.why_it_works) ? existing.why_it_works : []).map((s) => s.trim()),
+  );
+  let addedOrChangedWhyItems = false;
   if (!conflictedSets.has("set_why_it_works")) {
     next.why_it_works =
       patch.set_why_it_works !== undefined
         ? replaceUniqueStrings(patch.set_why_it_works, "patch.set_why_it_works", issues, next.why_it_works)
         : appendUniqueStrings(next.why_it_works, patch.append_why_it_works, "patch.append_why_it_works", issues);
-    if (patch.append_why_it_works !== undefined && next.why_it_works.length > prevWhyCount) {
-      appendedWhyItems = true;
+    if (patch.set_why_it_works !== undefined || patch.append_why_it_works !== undefined) {
+      addedOrChangedWhyItems = next.why_it_works.some((s) => !prevWhySet.has(s.trim()));
     }
   }
 
-  const prevWhyQuoteKeys = new Set(
-    (existing.why_it_works_quotes ?? []).map((q) => `${q.ref}\u0000${q.text.trim()}`),
-  );
-  let addedNewWhyQuote = false;
+  let suppliedWhyQuoteInPatch = false;
+  const hasNonEmptyQuote = (items: readonly PlaybookQuote[]): boolean =>
+    items.some(
+      (q) =>
+        typeof q.ref === "string" &&
+        q.ref.trim().length > 0 &&
+        typeof q.text === "string" &&
+        q.text.trim().length > 0,
+    );
   if (!conflictedSets.has("set_why_it_works_quotes")) {
     if (patch.set_why_it_works_quotes === null) {
       delete next.why_it_works_quotes;
@@ -463,13 +470,7 @@ export function applyPlaybookEvolutionPatch(
       if (items) {
         if (items.length > 0) {
           next.why_it_works_quotes = items;
-          addedNewWhyQuote = items.some(
-            (q) =>
-              typeof q.ref === "string" &&
-              typeof q.text === "string" &&
-              q.text.trim().length > 0 &&
-              !prevWhyQuoteKeys.has(`${q.ref.trim()}\u0000${q.text.trim()}`),
-          );
+          suppliedWhyQuoteInPatch = hasNonEmptyQuote(items);
         } else {
           delete next.why_it_works_quotes;
         }
@@ -481,29 +482,37 @@ export function applyPlaybookEvolutionPatch(
         issues,
       );
       if (items && items.length > 0) {
-        next.why_it_works_quotes = [...(next.why_it_works_quotes ?? []), ...items];
-        addedNewWhyQuote = items.some(
-          (q) =>
-            typeof q.ref === "string" &&
-            typeof q.text === "string" &&
-            q.text.trim().length > 0 &&
-            !prevWhyQuoteKeys.has(`${q.ref.trim()}\u0000${q.text.trim()}`),
+        suppliedWhyQuoteInPatch = hasNonEmptyQuote(items);
+        const existingList = next.why_it_works_quotes ?? [];
+        const seenKeys = new Set(
+          existingList.map((q) => `${q.ref.trim()}\u0000${q.text.trim()}`),
         );
+        const dedupedNew = items.filter((q) => {
+          const key = `${typeof q.ref === "string" ? q.ref.trim() : ""}\u0000${typeof q.text === "string" ? q.text.trim() : ""}`;
+          if (seenKeys.has(key)) return false;
+          seenKeys.add(key);
+          return true;
+        });
+        next.why_it_works_quotes = [...existingList, ...dedupedNew];
       }
     }
   }
 
   if (
-    appendedWhyItems &&
+    addedOrChangedWhyItems &&
     (next.knowledge_status === "active" || next.knowledge_status === "contested") &&
-    !addedNewWhyQuote
+    !suppliedWhyQuoteInPatch
   ) {
+    const quotePath =
+      patch.set_why_it_works !== undefined
+        ? "patch.set_why_it_works_quotes"
+        : "patch.append_why_it_works_quotes";
     issues.push({
       severity: "error",
       code: "MISSING_QUOTES",
-      path: "patch.append_why_it_works_quotes",
+      path: quotePath,
       message:
-        "Appending new points to why_it_works on an active playbook requires new verbatim source quotes in patch.append_why_it_works_quotes (or an updated patch.set_why_it_works_quotes).",
+        "Adding or rewriting points in why_it_works on an active playbook requires supporting verbatim source quotes in patch.append_why_it_works_quotes or patch.set_why_it_works_quotes (re-citing an existing quote is allowed when it backs the new wording).",
     });
   }
 

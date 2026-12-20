@@ -837,13 +837,13 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `playbook_id` | string | no | up to 80 characters | Target private or official playbook identifier when `action` is `note`. If an active private fork exists for an official playbook, notes attach to the fork and `redirected_from_playbook_id` records the official id. |
 | `private_playbook_id` | string | no | up to 80 characters | Target private playbook identifier when `action` is `note` (`local_pb_<slug>` locally or a hosted UUID). Omit for `create`. |
 | `storage` | one of `hosted`, `local` | no |  | Target storage (`hosted` or `local`) for `create` or `note`. Cloud servers store `hosted`; self-hosted servers store `local` and reject `hosted`. |
-| `title` | string | no | up to 160 characters | Display title naming one reusable mechanism (or targeted truth on `claim_check`), drafted freshly from the body. Required for `create`. |
+| `title` | string | no | up to 160 characters | Display title naming one reusable mechanism (or targeted truth on `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`. |
 | `custom_tags` | array of string | no | at most 20 items | Optional list of up to 20 personal custom tags for organizing your own private playbooks. |
-| `summary` | string | no | up to 400 characters | Overall approach and observed result in plain prose. Credit only effects the source credits; on a `claim_check`, state what is true or what to do instead. Required for `create`. |
+| `summary` | string | no | up to 400 characters | Overall approach and observed result in plain prose. Credit only effects the source credits; on a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`. |
 | `applies_to` | object | no |  | Optional geographic or language scope (`markets` and `languages`). |
 | `applies_to.markets` | array of string | no | at most 30 items | Optional list of two-letter ISO country codes (such as US or GB). |
 | `applies_to.languages` | array of string | no | at most 20 items | Optional list of BCP 47 language tags (such as en or zh-Hans). |
-| `content` | object | no |  | General, shareable playbook body (never put the user's private product details here; put those in `my_notes`). Required for `create`. |
+| `content` | object | no |  | General, shareable playbook body (never put the user's private product details here; put those in `my_notes`). Write it in the language the user is using in this chat. Required for `create`. |
 | `content.entry_kind` | one of `tactic`, `claim_check` | yes |  | Entry type: `tactic` (reusable action a builder can run) or `claim_check` (market or platform belief that needs checking, with no conditions or steps). |
 | `content.knowledge_status` | one of `draft`, `active`, `contested`, `superseded` | yes |  | Maturity status: `draft` (quick capture or uncorroborated claim), `active` (ready to use), `contested` (requires `conflicts`), or `superseded` (requires `superseded`). |
 | `content.evidence_level` | one of `L1`, `L2`, `L3`, `L4`, `L5` | yes |  | Strength of the core conclusion: `L1` (official spec), `L2` (controlled study), `L3` (observed or first-party data), `L4` (author claim or post), or `L5` (synthesis). |
@@ -894,7 +894,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.how_to.steps[].title` | string | yes |  | Clear action-oriented title for this step. |
 | `content.how_to.steps[].detail` | string or null | no |  | Optional implementation detail; omit when the title already says enough. |
 | `content.how_to.steps[].caution` | string or null | no |  | Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote. |
-| `content.how_to.steps[].examples` | array of object | no |  | Optional general copy-ready `snippet` or `compare` examples. Put examples tailored to the user's own product inside `my_notes.step_notes` instead. |
+| `content.how_to.steps[].examples` | array of object | no |  | Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`. |
 | `content.how_to.steps[].examples[].kind` | one of `compare`, `snippet` | yes |  | Example format: `compare` (requires `bad` and `good`) or `snippet` (requires `text`). |
 | `content.how_to.steps[].examples[].label` | string | yes |  | Short heading naming what the example shows. |
 | `content.how_to.steps[].examples[].bad` | string or null | no |  | Common-mistake version (for `compare`). |
@@ -952,11 +952,11 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.history[].summary` | string | yes |  | Brief summary of the change. |
 | `content.notes` | string | no |  | User's raw idea on a quick `draft`. Never put process remarks or missing-data placeholders here. |
 | `my_notes` | object | no |  | Personal and project-specific layer stored separately from the general playbook body so your private product info never leaks into the body. Attach during `create` or via `action` `note`. |
-| `my_notes.project_id` | string or null | no | up to 64 characters | Optional project id from `get_my_projects` to scope these notes to one project, or null for general personal notes. |
-| `my_notes.step_notes` | array of object | no | at most 30 items | Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all). On create, steps without an id are numbered s1, s2, ... in order, so use those. |
-| `my_notes.step_notes[].step_id` | string or null | no | up to 32 characters | Step `id` to attach to (such as s1), or null for a playbook-level note. On create, steps without an id are numbered s1, s2, ... in order, so use those. |
-| `my_notes.step_notes[].note` | string or null | no |  | Optional personal note tailored to your product or workflow, or null/empty (with no `examples`) to clear this step's note. |
-| `my_notes.step_notes[].examples` | array or null | no |  | Optional project-specific `snippet` or `compare` examples for this step. |
+| `my_notes.project_id` | string or null | no | up to 64 characters | Optional project id from `get_my_projects` to scope these notes to one project (or a deleted project's id to edit or clear its existing notes), or null for general personal notes. |
+| `my_notes.step_notes` | array of object | no | at most 30 items | Optional personal notes or project-specific examples merged per `step_id`. One note per step and one playbook-level note (`step_id` null); writing `note` or `examples` replaces that field on the same step, so include existing text you want to keep. Unmentioned steps and omitted fields inside a step stay intact; pass `null` on a field to clear only that field, `null` on both to remove the step entry, or `[]` to clear all step notes. On create, steps without an id are numbered s1, s2, ... in order, so use those. |
+| `my_notes.step_notes[].step_id` | string or null | no | up to 32 characters | Step `id` to attach to (such as s1), or null for the single playbook-level note. On create, steps without an id are numbered s1, s2, ... in order, so use those. |
+| `my_notes.step_notes[].note` | string or null | no |  | Optional personal note tailored to your product or workflow (replaces this step's `note`; omit to keep existing `note`, pass `null` or empty to clear `note`). |
+| `my_notes.step_notes[].examples` | array or null | no |  | Optional project-specific `snippet` or `compare` examples for this step (replaces this step's `examples`; omit to keep existing `examples`, pass `null` or `[]` to clear `examples`). |
 | `my_notes.step_notes[].examples[].kind` | one of `compare`, `snippet` | yes |  | Example format: `compare` or `snippet`. |
 | `my_notes.step_notes[].examples[].label` | string | yes |  | Short heading for the example. |
 | `my_notes.step_notes[].examples[].bad` | string or null | no |  | Common-mistake version (for `compare`). |
@@ -1027,13 +1027,13 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `source_playbook_id` | string | no | up to 80 characters | Official playbook to fork when `action` is `fork` (for example pb_programmatic_seo or a slug). Pass either `patch` (applied to the official text) or rebuilt `content`, not both. |
 | `storage` | one of `hosted`, `local` | no |  | Target storage (`hosted` or `local`). Must match the ID prefix when `private_playbook_id` is supplied; self-hosted servers reject `hosted`. |
 | `base_version` | integer | no | min 1 | Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback`, `archive`, or a `fork` into an existing entry (`PRIVATE_PLAYBOOK_VERSION_CONFLICT` if stale). |
-| `title` | string | no | up to 160 characters | Optional updated display title, drafted freshly from the body in the user's language. |
+| `title` | string | no | up to 160 characters | Optional updated display title, drafted freshly from the body. Write it in the language the user is using in this chat. |
 | `custom_tags` | array of string | no | at most 20 items | Optional replacement list of up to 20 personal custom tags. |
-| `summary` | string | no | up to 400 characters | Optional updated plain-prose summary without repeating raw source URLs. |
+| `summary` | string | no | up to 400 characters | Optional updated plain-prose summary without raw source URLs. Write it in the language the user is using in this chat. |
 | `applies_to` | object | no |  | Optional updated geographic or language applicability (`markets` and `languages`). |
 | `applies_to.markets` | array of string | no | at most 30 items | Optional list of two-letter ISO country codes (such as US or GB). |
 | `applies_to.languages` | array of string | no | at most 20 items | Optional list of BCP 47 language tags (such as en or zh-Hans). |
-| `content` | object | no |  | Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`. |
+| `content` | object | no |  | Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`. Write it in the language the user is using in this chat. |
 | `content.entry_kind` | one of `tactic`, `claim_check` | yes |  | Entry type: `tactic` or `claim_check`. |
 | `content.knowledge_status` | one of `draft`, `active`, `contested`, `superseded` | yes |  | Maturity status: `draft`, `active`, `contested`, or `superseded`. |
 | `content.evidence_level` | one of `L1`, `L2`, `L3`, `L4`, `L5` | yes |  | Strength of the core conclusion: `L1` through `L5`. |
@@ -1084,7 +1084,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `content.how_to.steps[].title` | string | yes |  | Clear action-oriented step title. |
 | `content.how_to.steps[].detail` | string or null | no |  | Optional detail. |
 | `content.how_to.steps[].caution` | string or null | no |  | Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote. |
-| `content.how_to.steps[].examples` | array of object | no |  | Optional general examples. |
+| `content.how_to.steps[].examples` | array of object | no |  | Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`. |
 | `content.how_to.steps[].examples[].kind` | one of `compare`, `snippet` | yes |  | `compare` or `snippet`. |
 | `content.how_to.steps[].examples[].label` | string | yes |  | Short heading. |
 | `content.how_to.steps[].examples[].bad` | string or null | no |  | Bad version. |
@@ -1157,7 +1157,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_at_a_glance.best_for` | string | yes |  | Replacement short phrase naming who it fits best. |
 | `patch.set_at_a_glance.skip_if` | string or null | no |  | Optional replacement short phrase naming who should skip it, or null. |
 | `patch.append_why_it_works` | array of string | no |  | Only reasons the source itself gives, appended to `why_it_works`. Active entries require new quotes in `append_why_it_works_quotes` or `set_why_it_works_quotes`. |
-| `patch.set_why_it_works` | array of string | no |  | Only reasons the source itself gives (replacement list; omit or pass `[]` with `set_why_it_works_quotes` null to clear). Requires `why_it_works_quotes` on active entries. |
+| `patch.set_why_it_works` | array of string | no |  | Only reasons the source itself gives (replacement list; `[]` with `set_why_it_works_quotes` null to clear). Adding or rewriting points on active entries requires supporting quotes in `set_why_it_works_quotes` or `append_why_it_works_quotes`. |
 | `patch.append_why_it_works_quotes` | array of object | no | at most 10 items | New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on active entries; cannot combine with `set_why_it_works_quotes`). |
 | `patch.append_why_it_works_quotes[].ref` | string | yes | up to 16 characters | Source ref (R1). |
 | `patch.append_why_it_works_quotes[].text` | string | yes | up to 500 characters | One continuous passage copied exactly from the source, in its original language (up to 500 characters). No "..." joins; one list item per quote. |
@@ -1212,7 +1212,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.append_steps[].title` | string | yes |  | Step title. |
 | `patch.append_steps[].detail` | string or null | no |  | Optional detail. |
 | `patch.append_steps[].caution` | string or null | no |  | Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote. |
-| `patch.append_steps[].examples` | array of object | no |  | Optional general examples. |
+| `patch.append_steps[].examples` | array of object | no |  | Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`. |
 | `patch.append_steps[].examples[].kind` | one of `compare`, `snippet` | yes |  | `compare` or `snippet`. |
 | `patch.append_steps[].examples[].label` | string | yes |  | Short heading. |
 | `patch.append_steps[].examples[].bad` | string or null | no |  | Bad version. |
@@ -1224,7 +1224,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.set_steps[].title` | string | yes |  | Step title. |
 | `patch.set_steps[].detail` | string or null | no |  | Optional detail. |
 | `patch.set_steps[].caution` | string or null | no |  | Only a trap the source names or a mistake that causes real loss. Numbers must come from a platform rule or a proof quote. |
-| `patch.set_steps[].examples` | array of object | no |  | Optional general examples. |
+| `patch.set_steps[].examples` | array of object | no |  | Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`. |
 | `patch.set_steps[].examples[].kind` | one of `compare`, `snippet` | yes |  | `compare` or `snippet`. |
 | `patch.set_steps[].examples[].label` | string | yes |  | Short heading. |
 | `patch.set_steps[].examples[].bad` | string or null | no |  | Bad version. |
@@ -1306,11 +1306,11 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint false, op
 | `patch.mark_official_checked` | boolean | no |  | Set true with `evolution_action` `CHECK` after reviewing this entry against newer official playbooks and keeping it as is. |
 | `patch.set_notes` | string or null | no |  | Optional replacement `notes` string, or null to clear. |
 | `my_notes` | object | no |  | Optional personal and project-specific notes updated alongside `evolve` or `fork` (stored separately from the general body). |
-| `my_notes.project_id` | string or null | no | up to 64 characters | Optional project id from `get_my_projects`, or null for general personal notes. |
-| `my_notes.step_notes` | array of object | no | at most 30 items | Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all). |
-| `my_notes.step_notes[].step_id` | string or null | no | up to 32 characters | Step `id` (such as s1), or null for playbook level. |
-| `my_notes.step_notes[].note` | string or null | no |  | Optional personal note tailored to your product, or null/empty (with no `examples`) to clear this step's note. |
-| `my_notes.step_notes[].examples` | array or null | no |  | Optional project-specific `snippet` or `compare` examples. |
+| `my_notes.project_id` | string or null | no | up to 64 characters | Optional project id (or deleted project id with existing notes), or null for general notes. |
+| `my_notes.step_notes` | array of object | no | at most 30 items | Merged per `step_id` (one note per step and one at `step_id` null). Writing `note` or `examples` replaces that field on the step; omitted steps/fields stay intact; pass `null` on a field to clear it, or `[]` to clear all. |
+| `my_notes.step_notes[].step_id` | string or null | no | up to 32 characters | Step `id` (s1, ...), or null for the single playbook-level note. |
+| `my_notes.step_notes[].note` | string or null | no |  | Personal note for this step (replaces existing `note`; omit to keep, `null` to clear). |
+| `my_notes.step_notes[].examples` | array or null | no |  | Project-specific `snippet` or `compare` examples (replaces existing `examples`; omit to keep, `null` or `[]` to clear). |
 | `my_notes.step_notes[].examples[].kind` | one of `compare`, `snippet` | yes |  | `compare` or `snippet`. |
 | `my_notes.step_notes[].examples[].label` | string | yes |  | Short heading. |
 | `my_notes.step_notes[].examples[].bad` | string or null | no |  | Bad version. |

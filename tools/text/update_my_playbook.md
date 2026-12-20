@@ -44,7 +44,7 @@ Current `base_version` from `get_my_playbooks`. Required for `evolve`, `rollback
 
 ### title
 
-Optional updated display title, drafted freshly from the body in the user's language.
+Optional updated display title, drafted freshly from the body. Write it in the language the user is using in this chat.
 
 ### custom_tags
 
@@ -52,7 +52,7 @@ Optional replacement list of up to 20 personal custom tags.
 
 ### summary
 
-Optional updated plain-prose summary without repeating raw source URLs.
+Optional updated plain-prose summary without raw source URLs. Write it in the language the user is using in this chat.
 
 ### applies_to
 
@@ -68,7 +68,7 @@ Optional list of BCP 47 language tags (such as en or zh-Hans).
 
 ### content
 
-Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`.
+Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`. Write it in the language the user is using in this chat.
 
 ### content.entry_kind
 
@@ -272,7 +272,7 @@ Only a trap the source names or a mistake that causes real loss. Numbers must co
 
 ### content.how_to.steps[].examples
 
-Optional general examples.
+Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`.
 
 ### content.how_to.steps[].examples[].kind
 
@@ -564,7 +564,7 @@ Only reasons the source itself gives, appended to `why_it_works`. Active entries
 
 ### patch.set_why_it_works
 
-Only reasons the source itself gives (replacement list; omit or pass `[]` with `set_why_it_works_quotes` null to clear). Requires `why_it_works_quotes` on active entries.
+Only reasons the source itself gives (replacement list; `[]` with `set_why_it_works_quotes` null to clear). Adding or rewriting points on active entries requires supporting quotes in `set_why_it_works_quotes` or `append_why_it_works_quotes`.
 
 ### patch.append_why_it_works_quotes
 
@@ -784,7 +784,7 @@ Only a trap the source names or a mistake that causes real loss. Numbers must co
 
 ### patch.append_steps[].examples
 
-Optional general examples.
+Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`.
 
 ### patch.append_steps[].examples[].kind
 
@@ -832,7 +832,7 @@ Only a trap the source names or a mistake that causes real loss. Numbers must co
 
 ### patch.set_steps[].examples
 
-Optional general examples.
+Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`.
 
 ### patch.set_steps[].examples[].kind
 
@@ -1160,23 +1160,23 @@ Optional personal and project-specific notes updated alongside `evolve` or `fork
 
 ### my_notes.project_id
 
-Optional project id from `get_my_projects`, or null for general personal notes.
+Optional project id (or deleted project id with existing notes), or null for general notes.
 
 ### my_notes.step_notes
 
-Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all).
+Merged per `step_id` (one note per step and one at `step_id` null). Writing `note` or `examples` replaces that field on the step; omitted steps/fields stay intact; pass `null` on a field to clear it, or `[]` to clear all.
 
 ### my_notes.step_notes[].step_id
 
-Step `id` (such as s1), or null for playbook level.
+Step `id` (s1, ...), or null for the single playbook-level note.
 
 ### my_notes.step_notes[].note
 
-Optional personal note tailored to your product, or null/empty (with no `examples`) to clear this step's note.
+Personal note for this step (replaces existing `note`; omit to keep, `null` to clear).
 
 ### my_notes.step_notes[].examples
 
-Optional project-specific `snippet` or `compare` examples.
+Project-specific `snippet` or `compare` examples (replaces existing `examples`; omit to keep, `null` or `[]` to clear).
 
 ### my_notes.step_notes[].examples[].kind
 

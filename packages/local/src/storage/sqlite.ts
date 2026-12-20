@@ -469,15 +469,13 @@ ALTER TABLE remote_tasks ADD COLUMN max_credits REAL;
 `;
 
 const PLAYBOOK_NOTES_V4_SQL = `
--- Per-project personal playbook notes (my_notes), isolated from shareable playbook bodies and
--- scoped by playbooks_dir so switching QUIETWINNERS_PLAYBOOKS_DIR never mixes notes across folders.
+-- Per-project personal playbook notes (my_notes), isolated from shareable playbook bodies.
+-- One note store per local SQLite database so moving the data directory never hides notes.
 CREATE TABLE IF NOT EXISTS playbook_notes (
   id TEXT PRIMARY KEY,
-  playbooks_dir TEXT NOT NULL,
   playbook_id TEXT NOT NULL,
   playbook_scope TEXT NOT NULL,
   project_id TEXT,
-  detached_at TEXT,
   step_notes_json TEXT NOT NULL DEFAULT '[]',
   first_test_json TEXT,
   runs_json TEXT NOT NULL DEFAULT '[]',
@@ -485,15 +483,15 @@ CREATE TABLE IF NOT EXISTS playbook_notes (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_playbook_notes_project
-  ON playbook_notes(playbooks_dir, playbook_id, project_id)
+  ON playbook_notes(playbook_id, project_id)
   WHERE project_id IS NOT NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_playbook_notes_general
-  ON playbook_notes(playbooks_dir, playbook_id)
-  WHERE project_id IS NULL AND detached_at IS NULL;
+  ON playbook_notes(playbook_id)
+  WHERE project_id IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_playbook_notes_lookup
-  ON playbook_notes(playbooks_dir, playbook_id, updated_at DESC);
+  ON playbook_notes(playbook_id, updated_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_playbook_notes_project_id
   ON playbook_notes(project_id)
@@ -2364,12 +2362,11 @@ export class SqliteSiteResearchStore
     playbook_id: string;
     playbook_scope: string;
     project_id: string | null;
-    detached_at: string | null;
     step_notes_json: string;
     first_test_json: string | null;
     runs_json: string;
     updated_at: string;
-  }): { entry: StoredPlaybookMyNotes; detachedAt: string | null } {
+  }): StoredPlaybookMyNotes {
     const stepNotes = JSON.parse(row.step_notes_json) as unknown;
     const firstTest = row.first_test_json ? (JSON.parse(row.first_test_json) as unknown) : null;
     const runs = JSON.parse(row.runs_json) as unknown;
@@ -2378,25 +2375,21 @@ export class SqliteSiteResearchStore
     }
     const scope = row.playbook_scope === "official" ? "official" : "private";
     return {
-      detachedAt: row.detached_at ?? null,
-      entry: {
-        playbook_id: row.playbook_id,
-        playbook_scope: scope,
-        project_id: row.project_id ?? null,
-        step_notes: (stepNotes as PlaybookStepNote[]).map((sn) => ({
-          step_id: sn.step_id ?? null,
-          ...(sn.note !== undefined ? { note: sn.note } : {}),
-          ...(sn.examples && sn.examples.length > 0 ? { examples: sn.examples } : {}),
-        })),
-        first_test: firstTest as PlaybookFirstTest | null,
-        runs: runs as PlaybookPersonalRun[],
-        updated_at: row.updated_at,
-      },
+      playbook_id: row.playbook_id,
+      playbook_scope: scope,
+      project_id: row.project_id ?? null,
+      step_notes: (stepNotes as PlaybookStepNote[]).map((sn) => ({
+        step_id: sn.step_id ?? null,
+        ...(typeof sn.note === "string" ? { note: sn.note } : {}),
+        ...(Array.isArray(sn.examples) && sn.examples.length > 0 ? { examples: sn.examples } : {}),
+      })),
+      first_test: firstTest as PlaybookFirstTest | null,
+      runs: runs as PlaybookPersonalRun[],
+      updated_at: row.updated_at,
     };
   }
 
-  getPlaybookNotesForDir(
-    playbooksDir: string,
+  getPlaybookNotes(
     playbookId: string,
     options?: { projectId?: string | null },
   ): StoredPlaybookMyNotes[] {
@@ -2404,15 +2397,14 @@ export class SqliteSiteResearchStore
     if (!trimmedId) return [];
     const rows = this.db
       .prepare(
-        `SELECT playbook_id, playbook_scope, project_id, detached_at, step_notes_json, first_test_json, runs_json, updated_at
+        `SELECT playbook_id, playbook_scope, project_id, step_notes_json, first_test_json, runs_json, updated_at
          FROM playbook_notes
-         WHERE playbooks_dir = ? AND playbook_id = ?`,
+         WHERE playbook_id = ?`,
       )
-      .all(playbooksDir, trimmedId) as Array<{
+      .all(trimmedId) as Array<{
       playbook_id: string;
       playbook_scope: string;
       project_id: string | null;
-      detached_at: string | null;
       step_notes_json: string;
       first_test_json: string | null;
       runs_json: string;
@@ -2425,33 +2417,27 @@ export class SqliteSiteResearchStore
       projectFilter === undefined
         ? parsed
         : projectFilter === null
-          ? parsed.filter((item) => item.entry.project_id === null)
+          ? parsed.filter((entry) => entry.project_id === null)
           : parsed.filter(
-              (item) => item.entry.project_id === projectFilter || item.entry.project_id === null,
+              (entry) => entry.project_id === projectFilter || entry.project_id === null,
             );
 
     filtered.sort((a, b) => {
       if (typeof projectFilter === "string") {
-        const aExact = a.entry.project_id === projectFilter ? 0 : 1;
-        const bExact = b.entry.project_id === projectFilter ? 0 : 1;
+        const aExact = a.project_id === projectFilter ? 0 : 1;
+        const bExact = b.project_id === projectFilter ? 0 : 1;
         if (aExact !== bExact) return aExact - bExact;
       }
-      const aNull = a.entry.project_id === null ? 1 : 0;
-      const bNull = b.entry.project_id === null ? 1 : 0;
+      const aNull = a.project_id === null ? 1 : 0;
+      const bNull = b.project_id === null ? 1 : 0;
       if (aNull !== bNull) return aNull - bNull;
-      const aDetached = a.detachedAt ? 1 : 0;
-      const bDetached = b.detachedAt ? 1 : 0;
-      if (aDetached !== bDetached) return aDetached - bDetached;
-      return b.entry.updated_at.localeCompare(a.entry.updated_at);
+      return b.updated_at.localeCompare(a.updated_at);
     });
 
-    return filtered.map((item) => item.entry);
+    return filtered;
   }
 
-  upsertPlaybookNotesForDir(
-    playbooksDir: string,
-    input: UpsertPlaybookMyNotesInput,
-  ): StoredPlaybookMyNotes | null {
+  upsertPlaybookNotes(input: UpsertPlaybookMyNotesInput): StoredPlaybookMyNotes | null {
     const playbookId = input.playbookId.trim();
     const projectId =
       typeof input.notes.project_id === "string" && input.notes.project_id.trim()
@@ -2465,25 +2451,24 @@ export class SqliteSiteResearchStore
           projectId !== null
             ? this.db
                 .prepare(
-                  `SELECT id, playbook_id, playbook_scope, project_id, detached_at, step_notes_json, first_test_json, runs_json, updated_at
+                  `SELECT id, playbook_id, playbook_scope, project_id, step_notes_json, first_test_json, runs_json, updated_at
                    FROM playbook_notes
-                   WHERE playbooks_dir = ? AND playbook_id = ? AND project_id = ?`,
+                   WHERE playbook_id = ? AND project_id = ?`,
                 )
-                .get(playbooksDir, playbookId, projectId)
+                .get(playbookId, projectId)
             : this.db
                 .prepare(
-                  `SELECT id, playbook_id, playbook_scope, project_id, detached_at, step_notes_json, first_test_json, runs_json, updated_at
+                  `SELECT id, playbook_id, playbook_scope, project_id, step_notes_json, first_test_json, runs_json, updated_at
                    FROM playbook_notes
-                   WHERE playbooks_dir = ? AND playbook_id = ? AND project_id IS NULL AND detached_at IS NULL`,
+                   WHERE playbook_id = ? AND project_id IS NULL`,
                 )
-                .get(playbooksDir, playbookId)
+                .get(playbookId)
         ) as
           | {
               id: string;
               playbook_id: string;
               playbook_scope: string;
               project_id: string | null;
-              detached_at: string | null;
               step_notes_json: string;
               first_test_json: string | null;
               runs_json: string;
@@ -2491,11 +2476,12 @@ export class SqliteSiteResearchStore
             }
           | undefined;
 
-        const existingEntry = existingRow ? this.parsePlaybookNoteRow(existingRow).entry : null;
+        const existingEntry = existingRow ? this.parsePlaybookNoteRow(existingRow) : null;
         const merged = mergePlaybookMyNotes(existingEntry, input.notes, {
           playbookId,
           playbookScope: input.playbookScope,
           projectId,
+          activeStepIds: input.activeStepIds,
           nowIso: input.nowIso,
         });
 
@@ -2523,12 +2509,11 @@ export class SqliteSiteResearchStore
           this.db
             .prepare(
               `INSERT INTO playbook_notes
-               (id, playbooks_dir, playbook_id, playbook_scope, project_id, detached_at, step_notes_json, first_test_json, runs_json, updated_at)
-               VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+               (id, playbook_id, playbook_scope, project_id, step_notes_json, first_test_json, runs_json, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               randomUUID(),
-              playbooksDir,
               merged.playbook_id,
               merged.playbook_scope,
               merged.project_id,
@@ -2548,30 +2533,7 @@ export class SqliteSiteResearchStore
     });
   }
 
-  detachProjectFromNotesForDir(playbooksDir: string, projectId: string, nowIso: string): number {
-    const trimmed = projectId.trim();
-    if (!trimmed) return 0;
-    return runWithSqliteBusyRetry(() => {
-      this.db.exec("BEGIN IMMEDIATE");
-      try {
-        const res = this.db
-          .prepare(
-            `UPDATE playbook_notes
-             SET project_id = NULL, detached_at = ?, updated_at = ?
-             WHERE playbooks_dir = ? AND project_id = ?`,
-          )
-          .run(nowIso, nowIso, playbooksDir, trimmed);
-        this.db.exec("COMMIT");
-        return Number(res.changes ?? 0);
-      } catch (error) {
-        safeRollback(this.db);
-        throw error;
-      }
-    });
-  }
-
-  copyPlaybookNotesForDir(
-    playbooksDir: string,
+  copyPlaybookNotes(
     fromPlaybookId: string,
     toPlaybookId: string,
     toScope: "private" | "official",
@@ -2586,13 +2548,12 @@ export class SqliteSiteResearchStore
       try {
         const sourceRows = this.db
           .prepare(
-            `SELECT project_id, detached_at, step_notes_json, first_test_json, runs_json
+            `SELECT project_id, step_notes_json, first_test_json, runs_json
              FROM playbook_notes
-             WHERE playbooks_dir = ? AND playbook_id = ?`,
+             WHERE playbook_id = ?`,
           )
-          .all(playbooksDir, srcId) as Array<{
+          .all(srcId) as Array<{
           project_id: string | null;
-          detached_at: string | null;
           step_notes_json: string;
           first_test_json: string | null;
           runs_json: string;
@@ -2604,45 +2565,32 @@ export class SqliteSiteResearchStore
 
         const insertStmt = this.db.prepare(
           `INSERT INTO playbook_notes
-           (id, playbooks_dir, playbook_id, playbook_scope, project_id, detached_at, step_notes_json, first_test_json, runs_json, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, playbook_id, playbook_scope, project_id, step_notes_json, first_test_json, runs_json, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         );
 
         for (const src of sourceRows) {
-          if (src.project_id !== null) {
-            const exists = this.db
-              .prepare(
-                `SELECT 1 FROM playbook_notes
-                 WHERE playbooks_dir = ? AND playbook_id = ? AND project_id = ?`,
-              )
-              .get(playbooksDir, dstId, src.project_id);
-            if (exists) continue;
-          } else if (src.detached_at === null) {
-            const exists = this.db
-              .prepare(
-                `SELECT 1 FROM playbook_notes
-                 WHERE playbooks_dir = ? AND playbook_id = ? AND project_id IS NULL AND detached_at IS NULL`,
-              )
-              .get(playbooksDir, dstId);
-            if (exists) continue;
-          } else {
-            const exists = this.db
-              .prepare(
-                `SELECT 1 FROM playbook_notes
-                 WHERE playbooks_dir = ? AND playbook_id = ? AND project_id IS NULL AND detached_at IS NOT NULL
-                   AND step_notes_json = ? AND COALESCE(first_test_json, '') = COALESCE(?, '') AND runs_json = ?`,
-              )
-              .get(playbooksDir, dstId, src.step_notes_json, src.first_test_json, src.runs_json);
-            if (exists) continue;
-          }
+          const exists =
+            src.project_id !== null
+              ? this.db
+                  .prepare(
+                    `SELECT 1 FROM playbook_notes
+                     WHERE playbook_id = ? AND project_id = ?`,
+                  )
+                  .get(dstId, src.project_id)
+              : this.db
+                  .prepare(
+                    `SELECT 1 FROM playbook_notes
+                     WHERE playbook_id = ? AND project_id IS NULL`,
+                  )
+                  .get(dstId);
+          if (exists) continue;
 
           insertStmt.run(
             randomUUID(),
-            playbooksDir,
             dstId,
             toScope,
             src.project_id,
-            src.detached_at,
             src.step_notes_json,
             src.first_test_json,
             src.runs_json,
@@ -2658,13 +2606,11 @@ export class SqliteSiteResearchStore
     });
   }
 
-  deleteAllPlaybookNotesForDir(playbooksDir?: string): number {
+  deleteAllPlaybookNotes(): number {
     return runWithSqliteBusyRetry(() => {
       this.db.exec("BEGIN IMMEDIATE");
       try {
-        const res = playbooksDir
-          ? this.db.prepare("DELETE FROM playbook_notes WHERE playbooks_dir = ?").run(playbooksDir)
-          : this.db.prepare("DELETE FROM playbook_notes").run();
+        const res = this.db.prepare("DELETE FROM playbook_notes").run();
         this.db.exec("COMMIT");
         return Number(res.changes ?? 0);
       } catch (error) {

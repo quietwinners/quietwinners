@@ -251,10 +251,10 @@ export interface PlaybookConflict {
 export interface PlaybookStepNote {
   /** Step id (`content.how_to.steps[].id`) this note attaches to, or null for playbook-level notes. */
   step_id?: string | null;
-  /** Product-specific guidance or adaptation for this step or for the playbook as a whole. */
-  note?: string;
-  /** Product-specific copyable examples (`compare` or `snippet`). */
-  examples?: PlaybookExampleArtifact[];
+  /** Product-specific guidance or adaptation for this step or for the playbook as a whole; pass null to clear. */
+  note?: string | null;
+  /** Product-specific copyable examples (`compare` or `snippet`); pass null or [] to clear. */
+  examples?: PlaybookExampleArtifact[] | null;
 }
 
 export interface PlaybookPersonalRun {
@@ -283,6 +283,8 @@ export interface StoredPlaybookMyNotes {
   playbook_scope: "private" | "official";
   project_id: string | null;
   project_name?: string | null;
+  /** True when `project_id` refers to a project that has since been deleted. */
+  project_deleted?: boolean;
   step_notes: Array<{
     step_id: string | null;
     note?: string;

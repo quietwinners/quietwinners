@@ -65,17 +65,18 @@ export const MAX_PLAYBOOK_QUOTE_CHARS = 500;
 export const MAX_PLAYBOOK_QUOTES_PER_BLOCK = 10;
 export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 400;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
-const BRACKET_REF_RE =
-  /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]/g;
+const STRICT_BRACKET_REF_RE = /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)*)\]/g;
 const INLINE_REF_RE =
   /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]|\[[^\]\n]{1,120}\]\((R[1-9]\d*)\)/g;
 const SOURCE_LINK_RE = /\[([^\]\n]{1,120})\]\((R[1-9]\d*)\)/g;
+const FENCED_CODE_RE = /```[\s\S]*?```/g;
 const CODE_SPAN_RE = /`[^`\n]+`/g;
 // What is left once valid citations are gone but still looks like one: `[R1-R3]`, `[text](R1, R2)`, `[text](https://...)`.
 // Lengths are capped so that a pasted page full of brackets still scans in linear time.
 const MALFORMED_CITATION_RE = /\[[^\]\n]{1,400}\]\([^)\n]{0,400}\)|\[R\d[^\]\n]{0,200}\]/g;
 
 // Legacy attribution tags kept for stripping older playbooks when rendering plain text.
+const ASCII_ATTRIBUTION_TAG_RE = /\[(?:inference|unverified)\]/gi;
 const CJK_INFERENCE_CORE = "(?:\\u63a8\\u65ad|\\u63a8\\u6f14|\\u63a8\\u6d4b|\\u63a8\\u7406)";
 const CJK_UNVERIFIED_CORE =
   "(?:\\u672a\\u6838(?:\\u5b9e|\\u9a8c)?|\\u672a\\u9a8c\\u8bc1|\\u5f85(?:\\u6838\\u5b9e|\\u9a8c\\u8bc1))";
@@ -128,10 +129,10 @@ export function extractInlineRefs(text: string): string[] {
   return out;
 }
 
-/** Refs cited via `[label](R#)` markdown source links (ignoring inline code spans). */
+/** Refs cited via `[label](R#)` markdown source links (ignoring fenced code blocks and inline code spans). */
 export function extractSourceLinkRefs(text: string): string[] {
   const out: string[] = [];
-  const prose = text.replace(CODE_SPAN_RE, " ");
+  const prose = text.replace(FENCED_CODE_RE, " ").replace(CODE_SPAN_RE, " ");
   const re = new RegExp(SOURCE_LINK_RE.source, "g");
   let match: RegExpExecArray | null;
   while ((match = re.exec(prose)) !== null) {
@@ -140,26 +141,38 @@ export function extractSourceLinkRefs(text: string): string[] {
   return out;
 }
 
-function findLegacyBracketRefs(text: string): string[] {
-  const prose = text.replace(CODE_SPAN_RE, " ");
+function stripNonProseForTagCheck(text: string): string {
+  return text
+    .replace(FENCED_CODE_RE, " ")
+    .replace(CODE_SPAN_RE, " ")
+    .replace(SOURCE_LINK_RE, " ");
+}
+
+function findLegacyBracketRefs(text: string, declaredRefs: ReadonlySet<string>): string[] {
+  if (declaredRefs.size === 0) return [];
+  const prose = stripNonProseForTagCheck(text);
   const found: string[] = [];
-  const re = new RegExp(BRACKET_REF_RE.source, "g");
+  const re = new RegExp(STRICT_BRACKET_REF_RE.source, "g");
   let match: RegExpExecArray | null;
   while ((match = re.exec(prose)) !== null) {
-    found.push(match[0]);
+    const refs = (match[1] ?? "")
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (refs.length > 0 && refs.every((ref) => declaredRefs.has(ref))) {
+      found.push(match[0]);
+    }
   }
   return [...new Set(found)];
 }
 
 function findLegacyAttributionTags(text: string): string[] {
-  const prose = text.replace(CODE_SPAN_RE, " ");
+  const prose = stripNonProseForTagCheck(text);
   const found: string[] = [];
-  for (const base of [INFERENCE_TAG_RE, UNVERIFIED_TAG_RE]) {
-    const re = new RegExp(base.source, "gi");
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(prose)) !== null) {
-      found.push(match[0]);
-    }
+  const re = new RegExp(ASCII_ATTRIBUTION_TAG_RE.source, "gi");
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(prose)) !== null) {
+    found.push(match[0]);
   }
   return [...new Set(found)];
 }
@@ -173,19 +186,21 @@ export function stripCitationTags(text: string): string {
 }
 
 function findMalformedCitations(text: string): string[] {
-  const rest = text.replace(CODE_SPAN_RE, " ").replace(INLINE_REF_RE, " ");
+  const rest = text
+    .replace(FENCED_CODE_RE, " ")
+    .replace(CODE_SPAN_RE, " ")
+    .replace(INLINE_REF_RE, " ");
   return [...new Set(rest.match(MALFORMED_CITATION_RE) ?? [])];
 }
 
 function hasLegacyAttributionTag(text: string): boolean {
-  const prose = text.replace(CODE_SPAN_RE, " ");
+  const prose = text.replace(FENCED_CODE_RE, " ").replace(CODE_SPAN_RE, " ");
   return INFERENCE_TAG_RE.test(prose) || UNVERIFIED_TAG_RE.test(prose);
 }
 
-// Skip fenced code blocks, inline backtick spans, Windows/UNC file paths (e.g. C:\new\notes, \\server\notes\new),
-// and already-escaped backslashes (\\) so only standalone literal \n / \r\n sequences unescape.
-const UNESCAPE_SKIP_OR_NL_RE =
-  /```[\s\S]*?```|`[^`\n]+`|(?:[A-Za-z]:(?:\\[A-Za-z0-9._-]+)+|\\\\[A-Za-z0-9._-]+(?:\\[A-Za-z0-9._-]+)+)|\\\\|\\r\\n|\\n/g;
+// Skip fenced code blocks, inline backtick spans, and already-escaped backslashes (\\)
+// so only standalone literal \n / \r\n sequences unescape. File paths belong in backticks.
+const UNESCAPE_SKIP_OR_NL_RE = /```[\s\S]*?```|`[^`\n]+`|\\\\|\\r\\n|\\n/g;
 
 /** Replaces literal two-character `\n` (and `\r\n`) escape sequences with real line breaks outside code and paths. */
 export function unescapeLiteralNewlines(text: string): string {
@@ -245,10 +260,13 @@ export function assignPlaybookStepIds(
 
 /**
  * Ensures every step on a playbook carries a stable `id` (`s1`, `s2`, ...) on read without
- * mutating the input. Legacy playbooks stored without step IDs receive sequential IDs immediately
- * so callers can attach `my_notes.step_notes` to them and persist those IDs on first save.
+ * mutating the input, avoiding any IDs listed in `reservedStepIds`. Legacy playbooks stored
+ * without step IDs receive non-colliding IDs immediately so callers can attach `my_notes.step_notes`.
  */
-export function ensurePlaybookStepIds(content: PlaybookContent): PlaybookContent {
+export function ensurePlaybookStepIds(
+  content: PlaybookContent,
+  reservedStepIds?: ReadonlySet<string>,
+): PlaybookContent {
   const steps = content.how_to?.steps;
   if (!Array.isArray(steps) || steps.length === 0) return content;
   const allHaveValidId = steps.every((s) => typeof s.id === "string" && STEP_ID_RE.test(s.id.trim()));
@@ -257,7 +275,7 @@ export function ensurePlaybookStepIds(content: PlaybookContent): PlaybookContent
     ...content,
     how_to: {
       ...content.how_to,
-      steps: assignPlaybookStepIds(steps),
+      steps: assignPlaybookStepIds(steps, reservedStepIds),
     },
   };
 }
@@ -380,7 +398,54 @@ export function stripLegacyPlaybookFields(content: PlaybookContent): {
   return { cleaned: cloned, migratedFirstTest, migratedRuns };
 }
 
-/** Maps step notes whose `step_id` no longer matches any current step to playbook-level (`null`). */
+/**
+ * Collapses step notes whose `step_id` is not in `activeStepIds` into the single playbook-level
+ * (`step_id: null`) entry, preserving order and combining notes/examples without losing data.
+ */
+function collapseOrphanStepNotes(
+  entries: readonly PlaybookStepNote[],
+  activeStepIds: ReadonlySet<string>,
+): NormalizedStepNote[] {
+  const buckets = new Map<string | null, { noteParts: string[]; examples: PlaybookExampleArtifact[] }>();
+  const order: Array<string | null> = [];
+  const getBucket = (key: string | null) => {
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = { noteParts: [], examples: [] };
+      buckets.set(key, bucket);
+      order.push(key);
+    }
+    return bucket;
+  };
+  for (const item of entries) {
+    const rawKey = typeof item.step_id === "string" && item.step_id.trim() ? item.step_id.trim() : null;
+    const key = rawKey !== null && activeStepIds.has(rawKey) ? rawKey : null;
+    const noteText = typeof item.note === "string" ? item.note.trim() : "";
+    const examplesList = Array.isArray(item.examples) ? item.examples : [];
+    if (!noteText && examplesList.length === 0) continue;
+    const bucket = getBucket(key);
+    if (noteText) bucket.noteParts.push(noteText);
+    for (const ex of examplesList) bucket.examples.push({ ...ex });
+  }
+  const out: NormalizedStepNote[] = [];
+  for (const key of order) {
+    const bucket = buckets.get(key)!;
+    const mergedNote = bucket.noteParts.length > 0 ? bucket.noteParts.join("\n\n") : undefined;
+    const mergedExamples = bucket.examples.length > 0 ? bucket.examples : undefined;
+    if (!mergedNote && !mergedExamples) continue;
+    out.push({
+      step_id: key,
+      ...(mergedNote !== undefined ? { note: mergedNote } : {}),
+      ...(mergedExamples !== undefined ? { examples: mergedExamples } : {}),
+    });
+  }
+  return out;
+}
+
+/**
+ * Maps step notes whose `step_id` no longer matches any current step to the single playbook-level
+ * (`step_id: null`) entry so reads and writes share one consistent entry per step (and one at playbook level).
+ */
 export function reconcileMyNotesStepIds(
   notes: readonly StoredPlaybookMyNotes[],
   steps: readonly PlaybookStep[],
@@ -391,10 +456,7 @@ export function reconcileMyNotesStepIds(
   }
   return notes.map((entry) => ({
     ...entry,
-    step_notes: entry.step_notes.map((sn) => ({
-      ...sn,
-      step_id: sn.step_id && validIds.has(sn.step_id) ? sn.step_id : null,
-    })),
+    step_notes: collapseOrphanStepNotes(entry.step_notes, validIds),
   }));
 }
 
@@ -864,37 +926,30 @@ export function validatePlaybookMyNotes(raw: unknown): ValidateMyNotesResult {
         const hasExamplesKey =
           Object.prototype.hasOwnProperty.call(entry, "examples") && entry.examples !== undefined;
         const explicitClearNote =
-          entry.note === null || (typeof entry.note === "string" && entry.note.trim() === "");
+          hasNoteKey && (entry.note === null || (typeof entry.note === "string" && entry.note.trim() === ""));
         const explicitClearExamples =
-          entry.examples === null || (Array.isArray(entry.examples) && entry.examples.length === 0);
+          hasExamplesKey && (entry.examples === null || (Array.isArray(entry.examples) && entry.examples.length === 0));
 
         const note = cleanOptionalString(entry.note, `${p}.note`, issues);
         const examples = parseExamples(entry.examples, `${p}.examples`, issues);
-        if (!note && examples.length === 0) {
-          // Allow explicit clear tombstones (e.g. { step_id: "s1", note: null } or { step_id: "s1", note: "", examples: [] })
-          // so callers can remove a single step's note without touching other steps.
-          const isExplicitClear =
-            (hasNoteKey || hasExamplesKey) &&
-            (!hasNoteKey || explicitClearNote) &&
-            (!hasExamplesKey || explicitClearExamples);
-          if (!isExplicitClear) {
-            issues.push({
-              severity: "error",
-              code: "REQUIRED_FIELD",
-              path: p,
-              message:
-                "Each step_note requires non-empty note text or at least one example (or pass note: null / empty to clear that step's note).",
-            });
-            return;
-          }
-          stepNotes.push({ step_id: stepId });
+        if (!hasNoteKey && !hasExamplesKey) {
+          issues.push({
+            severity: "error",
+            code: "REQUIRED_FIELD",
+            path: p,
+            message:
+              "Each step_note requires note or examples (pass null on a field to clear it).",
+          });
           return;
         }
-        stepNotes.push({
-          step_id: stepId,
-          ...(note ? { note } : {}),
-          ...(examples.length > 0 ? { examples } : {}),
-        });
+        const normalizedItem: PlaybookStepNote = { step_id: stepId };
+        if (hasNoteKey) {
+          normalizedItem.note = explicitClearNote ? null : note;
+        }
+        if (hasExamplesKey) {
+          normalizedItem.examples = explicitClearExamples ? null : examples;
+        }
+        stepNotes.push(normalizedItem);
       });
       out.step_notes = stepNotes;
     }
@@ -1010,66 +1065,160 @@ export function validatePlaybookMyNotes(raw: unknown): ValidateMyNotesResult {
 type NormalizedStepNote = StoredPlaybookMyNotes["step_notes"][number];
 
 function cloneStepNoteEntry(item: PlaybookStepNote): NormalizedStepNote {
+  const noteStr = typeof item.note === "string" && item.note.trim() ? item.note : undefined;
+  const exList = Array.isArray(item.examples) && item.examples.length > 0 ? item.examples : undefined;
   return {
     step_id: item.step_id ?? null,
-    ...(item.note !== undefined ? { note: item.note } : {}),
-    ...(item.examples && item.examples.length > 0
-      ? { examples: item.examples.map((ex) => ({ ...ex })) }
-      : {}),
+    ...(noteStr !== undefined ? { note: noteStr } : {}),
+    ...(exList !== undefined ? { examples: exList.map((ex) => ({ ...ex })) } : {}),
   };
 }
 
-function isClearStepNoteTombstone(item: PlaybookStepNote): boolean {
-  return !item.note && (!item.examples || item.examples.length === 0);
+function isEmptyStoredStepNote(item: PlaybookStepNote): boolean {
+  const hasNote = typeof item.note === "string" && item.note.trim().length > 0;
+  const hasExamples = Array.isArray(item.examples) && item.examples.length > 0;
+  return !hasNote && !hasExamples;
+}
+
+/** True when a patch entry only clears `note` and/or `examples` (sets no new non-empty value). */
+export function isClearOnlyStepNote(item: PlaybookStepNote): boolean {
+  const setsNote = typeof item.note === "string" && item.note.trim().length > 0;
+  const setsExamples = Array.isArray(item.examples) && item.examples.length > 0;
+  if (setsNote || setsExamples) return false;
+  const clearsNote = item.note === null || (typeof item.note === "string" && item.note.trim() === "");
+  const clearsExamples =
+    item.examples === null || (Array.isArray(item.examples) && item.examples.length === 0);
+  // Also accept legacy empty tombstone `{ step_id }` with both omitted from older callers.
+  const bothOmitted = item.note === undefined && item.examples === undefined;
+  return clearsNote || clearsExamples || bothOmitted;
+}
+
+function applyStepNoteFieldPatch(
+  target: { note?: string; examples?: PlaybookExampleArtifact[] },
+  patch: PlaybookStepNote,
+): void {
+  // Legacy bare tombstone `{ step_id }` clears both fields.
+  if (patch.note === undefined && patch.examples === undefined) {
+    delete target.note;
+    delete target.examples;
+    return;
+  }
+  if (patch.note !== undefined) {
+    if (patch.note === null || patch.note.trim() === "") {
+      delete target.note;
+    } else {
+      target.note = patch.note;
+    }
+  }
+  if (patch.examples !== undefined) {
+    if (patch.examples === null || patch.examples.length === 0) {
+      delete target.examples;
+    } else {
+      target.examples = patch.examples.map((ex) => ({ ...ex }));
+    }
+  }
 }
 
 /**
  * Merges incoming `step_notes` with existing `step_notes` by `step_id` (shared by local and hosted stores):
- * - Unmentioned steps stay untouched.
- * - Mentioned steps are updated in place (keeping existing order) or appended when new.
- * - An explicit empty tombstone (`{ step_id, note: null }` / empty) removes that step's note.
  * - Passing an empty `incoming` array (`[]`) explicitly clears all step notes.
+ * - Unmentioned steps stay untouched; inside a mentioned step, omitted fields (`note` or `examples`)
+ *   keep their existing values while `null` (or `""` / `[]`) clears only that field.
+ * - When `activeStepIds` is provided:
+ *   1. Incoming clear-only entries targeting a step being removed in the same call are applied first.
+ *   2. Any remaining existing notes on deleted steps collapse into the single playbook-level
+ *      (`step_id: null`) entry before merging, so orphaned notes can be edited or cleared cleanly.
  */
 export function mergePlaybookStepNotes(
   existing: readonly PlaybookStepNote[],
   incoming: readonly PlaybookStepNote[],
+  activeStepIds?: ReadonlySet<string>,
 ): NormalizedStepNote[] {
   if (incoming.length === 0) return [];
-  const incomingByKey = new Map<string | null, PlaybookStepNote[]>();
-  for (const item of incoming) {
-    const key = item.step_id ?? null;
-    const list = incomingByKey.get(key);
-    if (list) list.push(item);
-    else incomingByKey.set(key, [item]);
+
+  // Step 1: Work on a copy of existing entries so we can apply exact-ID clears for deleted steps first.
+  const preBuckets = new Map<string | null, { note?: string; examples?: PlaybookExampleArtifact[] }>();
+  const preOrder: Array<string | null> = [];
+  for (const item of existing) {
+    if (isEmptyStoredStepNote(item)) continue;
+    const key = typeof item.step_id === "string" && item.step_id.trim() ? item.step_id.trim() : null;
+    let bucket = preBuckets.get(key);
+    if (!bucket) {
+      bucket = {};
+      preBuckets.set(key, bucket);
+      preOrder.push(key);
+    }
+    const clean = cloneStepNoteEntry(item);
+    if (clean.note) {
+      bucket.note = bucket.note ? `${bucket.note}\n\n${clean.note}` : clean.note;
+    }
+    if (clean.examples) {
+      bucket.examples = [...(bucket.examples ?? []), ...clean.examples];
+    }
   }
 
-  const emittedKeys = new Set<string | null>();
-  const out: NormalizedStepNote[] = [];
-
-  for (const item of existing) {
-    const key = item.step_id ?? null;
-    if (!incomingByKey.has(key)) {
-      if (!isClearStepNoteTombstone(item)) out.push(cloneStepNoteEntry(item));
+  const remainingIncoming: PlaybookStepNote[] = [];
+  for (const item of incoming) {
+    const key = typeof item.step_id === "string" && item.step_id.trim() ? item.step_id.trim() : null;
+    if (activeStepIds !== undefined && key !== null && !activeStepIds.has(key) && isClearOnlyStepNote(item)) {
+      const bucket = preBuckets.get(key);
+      if (bucket) {
+        applyStepNoteFieldPatch(bucket, item);
+      }
       continue;
     }
-    if (emittedKeys.has(key)) continue;
-    emittedKeys.add(key);
-    for (const replacement of incomingByKey.get(key)!) {
-      if (!isClearStepNoteTombstone(replacement)) {
-        out.push(cloneStepNoteEntry(replacement));
-      }
-    }
+    remainingIncoming.push(item);
   }
 
-  for (const [key, items] of incomingByKey.entries()) {
-    if (emittedKeys.has(key)) continue;
-    for (const item of items) {
-      if (!isClearStepNoteTombstone(item)) {
-        out.push(cloneStepNoteEntry(item));
-      }
-    }
+  const preList: NormalizedStepNote[] = [];
+  for (const key of preOrder) {
+    const bucket = preBuckets.get(key)!;
+    if (!bucket.note && (!bucket.examples || bucket.examples.length === 0)) continue;
+    preList.push({
+      step_id: key,
+      ...(bucket.note !== undefined ? { note: bucket.note } : {}),
+      ...(bucket.examples && bucket.examples.length > 0 ? { examples: bucket.examples } : {}),
+    });
   }
 
+  // Step 2: Collapse any remaining orphaned notes on deleted steps into the single `step_id: null` entry.
+  const baseEntries =
+    activeStepIds !== undefined ? collapseOrphanStepNotes(preList, activeStepIds) : preList;
+
+  // Step 3: Merge remaining incoming entries per step_id, preserving omitted fields inside each step.
+  const buckets = new Map<string | null, { note?: string; examples?: PlaybookExampleArtifact[] }>();
+  const order: Array<string | null> = [];
+  for (const item of baseEntries) {
+    const key = item.step_id ?? null;
+    buckets.set(key, {
+      ...(item.note !== undefined ? { note: item.note } : {}),
+      ...(item.examples ? { examples: item.examples.map((ex) => ({ ...ex })) } : {}),
+    });
+    order.push(key);
+  }
+
+  for (const patch of remainingIncoming) {
+    const key = typeof patch.step_id === "string" && patch.step_id.trim() ? patch.step_id.trim() : null;
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      if (isClearOnlyStepNote(patch)) continue;
+      bucket = {};
+      buckets.set(key, bucket);
+      order.push(key);
+    }
+    applyStepNoteFieldPatch(bucket, patch);
+  }
+
+  const out: NormalizedStepNote[] = [];
+  for (const key of order) {
+    const bucket = buckets.get(key)!;
+    if (!bucket.note && (!bucket.examples || bucket.examples.length === 0)) continue;
+    out.push({
+      step_id: key,
+      ...(bucket.note !== undefined ? { note: bucket.note } : {}),
+      ...(bucket.examples && bucket.examples.length > 0 ? { examples: bucket.examples } : {}),
+    });
+  }
   return out;
 }
 
@@ -1086,13 +1235,14 @@ export function mergePlaybookMyNotes(
     playbookId: string;
     playbookScope: "private" | "official";
     projectId: string | null;
+    activeStepIds?: ReadonlySet<string>;
     nowIso: string;
   },
 ): StoredPlaybookMyNotes | null {
   const nextStepNotes =
     input.step_notes !== undefined
-      ? mergePlaybookStepNotes(existing?.step_notes ?? [], input.step_notes)
-      : (existing?.step_notes ?? []).filter((sn) => !isClearStepNoteTombstone(sn)).map(cloneStepNoteEntry);
+      ? mergePlaybookStepNotes(existing?.step_notes ?? [], input.step_notes, meta.activeStepIds)
+      : (existing?.step_notes ?? []).filter((sn) => !isEmptyStoredStepNote(sn)).map(cloneStepNoteEntry);
 
   const cloneFirstTestVal = (ft: PlaybookFirstTest | null | undefined): PlaybookFirstTest | null =>
     ft
@@ -1140,12 +1290,14 @@ export function mergePlaybookMyNotes(
 }
 
 /**
- * Validates that every non-null `step_id` in `notes.step_notes` matches an actual step on `steps`.
- * Returns `UNKNOWN_STEP_ID` validation issues naming the available step IDs when any do not match.
+ * Validates that every non-null `step_id` in `notes.step_notes` matches an actual step on `steps`
+ * (or is a clear-only entry targeting a step in `removableStepIds`, such as a step deleted in the
+ * same evolve call). Returns `UNKNOWN_STEP_ID` validation issues naming the available step IDs otherwise.
  */
 export function validateMyNotesStepIds(
   notes: PlaybookMyNotesInput,
   steps: readonly PlaybookStep[],
+  removableStepIds?: ReadonlySet<string>,
 ): PlaybookValidationIssue[] {
   if (!notes.step_notes || notes.step_notes.length === 0) return [];
   const normalizedSteps = assignPlaybookStepIds(steps);
@@ -1156,6 +1308,9 @@ export function validateMyNotesStepIds(
   const issues: PlaybookValidationIssue[] = [];
   notes.step_notes.forEach((sn, idx) => {
     if (typeof sn.step_id === "string" && sn.step_id.length > 0 && !validSet.has(sn.step_id)) {
+      if (isClearOnlyStepNote(sn) && removableStepIds?.has(sn.step_id)) {
+        return;
+      }
       const availableMsg =
         validIds.length > 0
           ? `Available step ids: ${validIds.join(", ")} (or pass step_id: null for a playbook-level note).`
@@ -2999,7 +3154,8 @@ export function validatePlaybookContent(
 
   for (const stmt of statements) {
     if (!allowLegacy) {
-      const bracketRefs = findLegacyBracketRefs(stmt.text);
+      const isExampleField = stmt.path.includes(".examples[");
+      const bracketRefs = isExampleField ? [] : findLegacyBracketRefs(stmt.text, declaredRefs);
       if (bracketRefs.length > 0 && stmt.path !== "title") {
         issues.push({
           severity: "error",
@@ -3008,7 +3164,7 @@ export function validatePlaybookContent(
           message: `Inline bracket citation ${bracketRefs[0]} was removed and would show literally to readers. Move verbatim source sentences into quotes (on proof, why_it_works_quotes, comparison_table, or conflicts) or use [linked text](R1) for an inline source link.`,
         });
       }
-      const attrTags = findLegacyAttributionTags(stmt.text);
+      const attrTags = isExampleField ? [] : findLegacyAttributionTags(stmt.text);
       if (attrTags.length > 0) {
         issues.push({
           severity: "error",
@@ -3031,7 +3187,8 @@ export function validatePlaybookContent(
         }
       }
       if (stmt.form === "plain") {
-        if (linkRefs.length > 0 || (stmt.path === "title" && bracketRefs.length > 0)) {
+        const titleBracketWarn = stmt.path === "title" && extractInlineRefs(stmt.text).length > 0;
+        if (linkRefs.length > 0 || titleBracketWarn) {
           issues.push({
             severity: "warning",
             code: "MISPLACED_CITATION",

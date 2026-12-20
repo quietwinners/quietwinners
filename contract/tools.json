@@ -9287,6 +9287,9 @@
                               "null"
                             ]
                           },
+                          "project_deleted": {
+                            "type": "boolean"
+                          },
                           "step_notes": {
                             "type": "array",
                             "items": {
@@ -9766,6 +9769,9 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "project_deleted": {
+                              "type": "boolean"
                             },
                             "step_notes": {
                               "type": "array",
@@ -11394,6 +11400,9 @@
                               "null"
                             ]
                           },
+                          "project_deleted": {
+                            "type": "boolean"
+                          },
                           "step_notes": {
                             "type": "array",
                             "items": {
@@ -12527,7 +12536,7 @@
               ]
             },
             "title": {
-              "description": "Display title naming one reusable mechanism (or targeted truth on `claim_check`), drafted freshly from the body. Required for `create`.",
+              "description": "Display title naming one reusable mechanism (or targeted truth on `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`.",
               "type": "string",
               "minLength": 1,
               "maxLength": 160
@@ -12544,7 +12553,7 @@
               }
             },
             "summary": {
-              "description": "Overall approach and observed result in plain prose. Credit only effects the source credits; on a `claim_check`, state what is true or what to do instead. Required for `create`.",
+              "description": "Overall approach and observed result in plain prose. Credit only effects the source credits; on a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.",
               "type": "string",
               "minLength": 1,
               "maxLength": 400
@@ -12577,7 +12586,7 @@
               "additionalProperties": false
             },
             "content": {
-              "description": "General, shareable playbook body (never put the user's private product details here; put those in `my_notes`). Required for `create`.",
+              "description": "General, shareable playbook body (never put the user's private product details here; put those in `my_notes`). Write it in the language the user is using in this chat. Required for `create`.",
               "type": "object",
               "properties": {
                 "entry_kind": {
@@ -13010,7 +13019,7 @@
                             ]
                           },
                           "examples": {
-                            "description": "Optional general copy-ready `snippet` or `compare` examples. Put examples tailored to the user's own product inside `my_notes.step_notes` instead.",
+                            "description": "Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`.",
                             "type": "array",
                             "items": {
                               "type": "object",
@@ -13477,7 +13486,7 @@
               "type": "object",
               "properties": {
                 "project_id": {
-                  "description": "Optional project id from `get_my_projects` to scope these notes to one project, or null for general personal notes.",
+                  "description": "Optional project id from `get_my_projects` to scope these notes to one project (or a deleted project's id to edit or clear its existing notes), or null for general personal notes.",
                   "type": [
                     "string",
                     "null"
@@ -13485,14 +13494,14 @@
                   "maxLength": 64
                 },
                 "step_notes": {
-                  "description": "Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all). On create, steps without an id are numbered s1, s2, ... in order, so use those.",
+                  "description": "Optional personal notes or project-specific examples merged per `step_id`. One note per step and one playbook-level note (`step_id` null); writing `note` or `examples` replaces that field on the same step, so include existing text you want to keep. Unmentioned steps and omitted fields inside a step stay intact; pass `null` on a field to clear only that field, `null` on both to remove the step entry, or `[]` to clear all step notes. On create, steps without an id are numbered s1, s2, ... in order, so use those.",
                   "type": "array",
                   "maxItems": 30,
                   "items": {
                     "type": "object",
                     "properties": {
                       "step_id": {
-                        "description": "Step `id` to attach to (such as s1), or null for a playbook-level note. On create, steps without an id are numbered s1, s2, ... in order, so use those.",
+                        "description": "Step `id` to attach to (such as s1), or null for the single playbook-level note. On create, steps without an id are numbered s1, s2, ... in order, so use those.",
                         "type": [
                           "string",
                           "null"
@@ -13500,14 +13509,14 @@
                         "maxLength": 32
                       },
                       "note": {
-                        "description": "Optional personal note tailored to your product or workflow, or null/empty (with no `examples`) to clear this step's note.",
+                        "description": "Optional personal note tailored to your product or workflow (replaces this step's `note`; omit to keep existing `note`, pass `null` or empty to clear `note`).",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "examples": {
-                        "description": "Optional project-specific `snippet` or `compare` examples for this step.",
+                        "description": "Optional project-specific `snippet` or `compare` examples for this step (replaces this step's `examples`; omit to keep existing `examples`, pass `null` or `[]` to clear `examples`).",
                         "type": [
                           "array",
                           "null"
@@ -14249,6 +14258,9 @@
                             "null"
                           ]
                         },
+                        "project_deleted": {
+                          "type": "boolean"
+                        },
                         "step_notes": {
                           "type": "array",
                           "items": {
@@ -14579,6 +14591,9 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "project_deleted": {
+                          "type": "boolean"
                         },
                         "step_notes": {
                           "type": "array",
@@ -15104,7 +15119,7 @@
               "minimum": 1
             },
             "title": {
-              "description": "Optional updated display title, drafted freshly from the body in the user's language.",
+              "description": "Optional updated display title, drafted freshly from the body. Write it in the language the user is using in this chat.",
               "type": "string",
               "minLength": 1,
               "maxLength": 160
@@ -15121,7 +15136,7 @@
               }
             },
             "summary": {
-              "description": "Optional updated plain-prose summary without repeating raw source URLs.",
+              "description": "Optional updated plain-prose summary without raw source URLs. Write it in the language the user is using in this chat.",
               "type": "string",
               "minLength": 1,
               "maxLength": 400
@@ -15154,7 +15169,7 @@
               "additionalProperties": false
             },
             "content": {
-              "description": "Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`.",
+              "description": "Full rebuilt general playbook body for `fork` (alternative to `patch`). Never put private product details here; put those in `my_notes`. Write it in the language the user is using in this chat.",
               "type": "object",
               "properties": {
                 "entry_kind": {
@@ -15587,7 +15602,7 @@
                             ]
                           },
                           "examples": {
-                            "description": "Optional general examples.",
+                            "description": "Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`.",
                             "type": "array",
                             "items": {
                               "type": "object",
@@ -16206,7 +16221,7 @@
                   }
                 },
                 "set_why_it_works": {
-                  "description": "Only reasons the source itself gives (replacement list; omit or pass `[]` with `set_why_it_works_quotes` null to clear). Requires `why_it_works_quotes` on active entries.",
+                  "description": "Only reasons the source itself gives (replacement list; `[]` with `set_why_it_works_quotes` null to clear). Adding or rewriting points on active entries requires supporting quotes in `set_why_it_works_quotes` or `append_why_it_works_quotes`.",
                   "type": "array",
                   "items": {
                     "type": "string"
@@ -16667,7 +16682,7 @@
                         ]
                       },
                       "examples": {
-                        "description": "Optional general examples.",
+                        "description": "Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`.",
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -16765,7 +16780,7 @@
                         ]
                       },
                       "examples": {
-                        "description": "Optional general examples.",
+                        "description": "Required when the step asks the reader to write copy, lay out a page, or paste code: one short example with a made-up product. Omit it for any other step. Examples tailored to the user's own product go in `my_notes.step_notes`.",
                         "type": "array",
                         "items": {
                           "type": "object",
@@ -17398,7 +17413,7 @@
               "type": "object",
               "properties": {
                 "project_id": {
-                  "description": "Optional project id from `get_my_projects`, or null for general personal notes.",
+                  "description": "Optional project id (or deleted project id with existing notes), or null for general notes.",
                   "type": [
                     "string",
                     "null"
@@ -17406,14 +17421,14 @@
                   "maxLength": 64
                 },
                 "step_notes": {
-                  "description": "Optional personal notes or project-specific examples merged per `step_id` (unmentioned steps stay intact; pass `note` null/empty with no `examples` to clear one step, or `[]` to clear all).",
+                  "description": "Merged per `step_id` (one note per step and one at `step_id` null). Writing `note` or `examples` replaces that field on the step; omitted steps/fields stay intact; pass `null` on a field to clear it, or `[]` to clear all.",
                   "type": "array",
                   "maxItems": 30,
                   "items": {
                     "type": "object",
                     "properties": {
                       "step_id": {
-                        "description": "Step `id` (such as s1), or null for playbook level.",
+                        "description": "Step `id` (s1, ...), or null for the single playbook-level note.",
                         "type": [
                           "string",
                           "null"
@@ -17421,14 +17436,14 @@
                         "maxLength": 32
                       },
                       "note": {
-                        "description": "Optional personal note tailored to your product, or null/empty (with no `examples`) to clear this step's note.",
+                        "description": "Personal note for this step (replaces existing `note`; omit to keep, `null` to clear).",
                         "type": [
                           "string",
                           "null"
                         ]
                       },
                       "examples": {
-                        "description": "Optional project-specific `snippet` or `compare` examples.",
+                        "description": "Project-specific `snippet` or `compare` examples (replaces existing `examples`; omit to keep, `null` or `[]` to clear).",
                         "type": [
                           "array",
                           "null"
@@ -18188,6 +18203,9 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "project_deleted": {
+                          "type": "boolean"
                         },
                         "step_notes": {
                           "type": "array",

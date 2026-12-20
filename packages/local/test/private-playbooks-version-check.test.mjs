@@ -336,7 +336,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       );
       assert.equal(dupErr.data.existing_playbook_id, pbId);
 
-      // 1c. Invalid [R9] dangling reference triggers PLAYBOOK_VALIDATION_FAILED.
+      // 1c. Invalid (R9) dangling reference triggers PLAYBOOK_VALIDATION_FAILED.
       await callExpectError(
         rt.dispatch,
         "save_my_playbook",
@@ -344,7 +344,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
           action: "create",
           title: "Broken Ref Playbook",
           content: makeActiveContent({
-            why_it_works: ["Dangling ref [R9] should fail hard gate."],
+            why_it_works: ["Dangling ref [missing source](R9) should fail hard gate."],
           }),
         },
         "PLAYBOOK_VALIDATION_FAILED",
@@ -4365,7 +4365,7 @@ content:
       await callExpectError(
         rt.dispatch,
         "save_my_playbook",
-        { action: "create", title: "Broken reference", content: makeActiveContent({ why_it_works: ["Cites a missing source [R9]."] }), validate_only: true },
+        { action: "create", title: "Broken reference", content: makeActiveContent({ why_it_works: ["Cites a missing source [link](R9)."] }), validate_only: true },
         "PLAYBOOK_VALIDATION_FAILED",
         seq,
       );
