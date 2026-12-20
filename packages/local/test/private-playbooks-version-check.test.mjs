@@ -1191,7 +1191,7 @@ describe("Non-blocking contract version update notice", () => {
 
     // Envelopes: structured versions (interface first, registry as fallback) and the JSON text of
     // an error result, which is how a refused or quoted data request reports its versions.
-    assert.equal(extractRemoteContractVersion({ body: envelope("3.1.0") }), "3.1.0");
+    assert.equal(extractRemoteContractVersion({ body: envelope("3.1.1") }), "3.1.1");
     assert.equal(
       extractRemoteContractVersion({
         body: { result: { structuredContent: { versions: { interface: "unknown", registry: "3.0.1" } } } },

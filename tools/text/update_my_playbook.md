@@ -1160,7 +1160,7 @@ Optional personal and project-specific notes updated alongside `evolve` or `fork
 
 ### my_notes.project_id
 
-Optional project id (or deleted project id with existing notes), or null for general notes.
+Optional project id (or deleted project id with existing notes), or null for general notes. On hosted storage, saving non-empty notes with an existing `project_id` also attaches the playbook to that project as `considering` when not already attached, leaving any existing status intact (clearing notes never attaches). If the project does not exist yet, do not auto-create it; save with `project_id` null and ask whether to create and link it.
 
 ### my_notes.step_notes
 

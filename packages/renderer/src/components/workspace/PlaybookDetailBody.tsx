@@ -42,7 +42,6 @@ import {
   resolveEnumLabel,
 } from "./PlaybookCitedText.js";
 import {
-  cleanQuotes,
   ComparisonTable,
   ConflictList,
   EvidenceList,
@@ -53,7 +52,6 @@ import {
   hasComparisonRows,
   MyNoteCard,
   type PlaybookDisplayRun,
-  QuoteDisclosure,
   record,
   records,
   RelatedPlaybooks,
@@ -191,7 +189,6 @@ export function PlaybookDetailBody({
   const table = record<PlaybookComparisonTable>(content?.comparison_table);
   const stats = playbook.latestStats ?? null;
   const reasons = asTextList(content?.why_it_works);
-  const whyQuotes = cleanQuotes(content?.why_it_works_quotes);
   const flow = records<PlaybookFlowStep>(content?.flow).filter((step) => asTrimmedText(step.label));
   const conflicts = records<PlaybookConflict>(content?.conflicts).filter(
     (item) => asTrimmedText(item.side_a) || asTrimmedText(item.side_b),
@@ -471,7 +468,6 @@ export function PlaybookDetailBody({
                     t("workspace.playbooks.secWhy"),
                     <>
                       {reasons.map((text, idx) => paragraph(text, `why-${idx}`))}
-                      <QuoteDisclosure quotes={whyQuotes} cite={cite} />
                       <FlowStrip steps={flow} cite={cite} />
                     </>,
                   )

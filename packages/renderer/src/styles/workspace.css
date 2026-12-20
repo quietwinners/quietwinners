@@ -1988,86 +1988,6 @@
   color: var(--qw-ink-secondary, #4c5261);
 }
 
-.qw-ui .qw-pb-quotes {
-  margin-top: 8px;
-}
-
-.qw-ui .qw-pb-quotes-summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--qw-ink-muted, #646975);
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-}
-
-.qw-ui .qw-pb-quotes-summary::-webkit-details-marker {
-  display: none;
-}
-
-.qw-ui .qw-pb-quotes-summary:hover {
-  color: var(--qw-ink, #171a24);
-}
-
-.qw-ui .qw-pb-quotes-summary:focus-visible {
-  outline: 2px solid var(--qw-cta, #783afb);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.qw-ui .qw-pb-quotes-chevron {
-  flex: none;
-  transition: transform 140ms ease;
-}
-
-.qw-ui .qw-pb-quotes[open] > .qw-pb-quotes-summary .qw-pb-quotes-chevron {
-  transform: rotate(90deg);
-}
-
-.qw-ui .qw-pb-quote-list {
-  margin: 6px 0 0;
-  padding: 0 0 0 12px;
-  border-left: 2px solid var(--qw-border-strong, #dde1ea);
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.qw-ui .qw-pb-quote-item {
-  min-width: 0;
-}
-
-.qw-ui .qw-pb-quote-text {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.65;
-  color: var(--qw-ink-secondary, #4c5261);
-  overflow-wrap: anywhere;
-}
-
-.qw-ui .qw-pb-quote-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin-top: 3px;
-  font-size: 12.5px;
-  color: var(--qw-ink-muted, #646975);
-}
-
-.qw-ui .qw-pb-quote-tag {
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: var(--qw-surface-muted, #edeff3);
-  font-size: 11.5px;
-  color: var(--qw-ink-secondary, #4c5261);
-}
-
 .qw-ui .qw-pb-conflicts {
   margin: 0;
   padding: 0;
@@ -2130,9 +2050,15 @@
 }
 
 .qw-ui .qw-pb-my-note-label {
-  margin: 0 0 4px;
-  font-size: 13px;
-  font-weight: 620;
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(120, 58, 251, 0.1);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
   color: var(--qw-link, #4b379b);
 }
 

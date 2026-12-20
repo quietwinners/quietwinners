@@ -288,7 +288,7 @@ export const ZH_HANT_WEB_MESSAGES: Readonly<Record<WebMessageKey, string>> = {
   "playbooks.audit.issues": "驗證問題：",
   "playbooks.audit.hideDetails": "收合檢查詳情",
   "playbooks.audit.inspectDetails": "檢視檢查詳情",
-  "playbooks.audit.group.contested": "存在分歧的打法",
+  "playbooks.audit.group.contested": "有爭議的打法",
   "playbooks.audit.group.stale": "超過 180 天未複核的項目",
   "playbooks.audit.group.superseded": "已被替代的舊項目",
   "playbooks.audit.group.issues": "格式驗證錯誤",

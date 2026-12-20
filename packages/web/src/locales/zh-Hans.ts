@@ -288,7 +288,7 @@ export const ZH_HANS_WEB_MESSAGES: Readonly<Record<WebMessageKey, string>> = {
   "playbooks.audit.issues": "校验问题：",
   "playbooks.audit.hideDetails": "收起检查详情",
   "playbooks.audit.inspectDetails": "查看检查详情",
-  "playbooks.audit.group.contested": "存在分歧的打法",
+  "playbooks.audit.group.contested": "有争议的打法",
   "playbooks.audit.group.stale": "超过 180 天未复核的打法",
   "playbooks.audit.group.superseded": "已被替代的旧打法",
   "playbooks.audit.group.issues": "格式校验错误",

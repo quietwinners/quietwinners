@@ -12,7 +12,7 @@ import type {
   PlaybookSource,
   PlaybookStep,
 } from "@quietwinners/core/browser";
-import { ArrowRight, Check, ChevronRight, Copy } from "lucide-react";
+import { ArrowRight, Check, Copy } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
@@ -86,52 +86,6 @@ export function cleanQuotes(value: unknown): PlaybookQuote[] {
         : null;
     })
     .filter((q): q is PlaybookQuote => q !== null);
-}
-
-/** Collapsed-by-default disclosure showing verbatim source quotes and text-fragment source links. */
-export function QuoteDisclosure({
-  quotes,
-  cite,
-}: {
-  quotes: readonly PlaybookQuote[];
-  cite: PlaybookCiteContextValue;
-}) {
-  const { t } = useRendererContext();
-  if (quotes.length === 0) return null;
-  return (
-    <details className="qw-pb-quotes" data-quotes-toggle="true">
-      <summary className="qw-pb-quotes-summary">
-        <ChevronRight size={13} className="qw-pb-quotes-chevron" aria-hidden="true" />
-        <span>{t("workspace.playbooks.quotes.toggle", { count: quotes.length })}</span>
-      </summary>
-      <ul className="qw-pb-quote-list">
-        {quotes.map((quote, idx) => {
-          const entry = cite.entries.get(quote.ref);
-          const href = buildQuoteHref(entry?.url, quote);
-          const sourceLabel = entry?.title || quote.ref;
-          return (
-            <li key={`${quote.ref}-${idx}`} className="qw-pb-quote-item" data-quote-ref={quote.ref}>
-              <blockquote className="qw-pb-quote-text">{quote.text}</blockquote>
-              <div className="qw-pb-quote-meta">
-                {href ? (
-                  <RendererLink href={href} external className="qw-pb-link">
-                    {sourceLabel}
-                  </RendererLink>
-                ) : (
-                  <span>{sourceLabel}</span>
-                )}
-                {quote.from_image ? (
-                  <span className="qw-pb-quote-tag" data-from-image="true">
-                    {t("workspace.playbooks.quotes.fromImage")}
-                  </span>
-                ) : null}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </details>
-  );
 }
 
 function formatProofYear(
@@ -317,7 +271,6 @@ export function EvidenceList({
                 <PlaybookCitedText text={caveat} cite={cite} scopeKey={`caveat-${idx}`} />
               </p>
             ) : null}
-            <QuoteDisclosure quotes={quotes} cite={cite} />
           </CaseRow>
         );
       })}
@@ -416,7 +369,6 @@ export function ComparisonTable({
   if (!table || !parts) return null;
   const { columns, rows } = parts;
   const caption = hideCaption ? "" : asTrimmedText(table.caption);
-  const quotes = cleanQuotes(table.quotes);
   return (
     <PlaybookCitedBlock className="qw-pb-table" data-section-kind="comparison-table">
       <table>
@@ -450,12 +402,11 @@ export function ComparisonTable({
           ))}
         </tbody>
       </table>
-      <QuoteDisclosure quotes={quotes} cite={cite} />
     </PlaybookCitedBlock>
   );
 }
 
-/** Shows both opposing sides of contested findings along with any open question and source quotes. */
+/** Shows both opposing sides of contested findings along with any open question. */
 export function ConflictList({
   conflicts,
   cite,
@@ -472,8 +423,6 @@ export function ConflictList({
         const sideA = asTrimmedText(item.side_a);
         const sideB = asTrimmedText(item.side_b);
         const question = asTrimmedText(item.open_question);
-        const sideAQuotes = cleanQuotes(item.side_a_quotes);
-        const sideBQuotes = cleanQuotes(item.side_b_quotes);
         return (
           <PlaybookCitedBlock as="li" key={`conflict-${idx}`} className="qw-pb-conflict-card">
             <div className="qw-pb-conflict-sides">
@@ -483,7 +432,6 @@ export function ConflictList({
                   <p className="qw-pb-text">
                     <PlaybookCitedText text={sideA} cite={cite} scopeKey={`conflict-${idx}-a`} />
                   </p>
-                  <QuoteDisclosure quotes={sideAQuotes} cite={cite} />
                 </div>
               ) : null}
               {sideB ? (
@@ -492,7 +440,6 @@ export function ConflictList({
                   <p className="qw-pb-text">
                     <PlaybookCitedText text={sideB} cite={cite} scopeKey={`conflict-${idx}-b`} />
                   </p>
-                  <QuoteDisclosure quotes={sideBQuotes} cite={cite} />
                 </div>
               ) : null}
             </div>
@@ -736,7 +683,11 @@ export function RunLog({
                     scopeKey={`run-${idx}`}
                   />
                 </p>
-                {sourceNote ? <p className="qw-pb-run-source-note">{sourceNote}</p> : null}
+                {sourceNote ? (
+                  <p className="qw-pb-run-source-note">
+                    {t("workspace.playbooks.myRuns.source", { source: sourceNote })}
+                  </p>
+                ) : null}
               </PlaybookCitedBlock>
             );
           })}
