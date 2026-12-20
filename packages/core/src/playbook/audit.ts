@@ -62,7 +62,6 @@ export function auditPlaybooks(
 
   const contestedIds: string[] = [];
   const staleIds: string[] = [];
-  const highInferenceIds: string[] = [];
   const supersededIds: string[] = [];
   const issues: PlaybookAuditIssue[] = [];
 
@@ -90,6 +89,7 @@ export function auditPlaybooks(
       applies_to: record.appliesTo,
       scope: options.scope ?? "private",
       todayIso: options.nowIso,
+      allowLegacy: true,
     });
     for (const issue of check.issues) {
       if (issue.severity === "error") {
@@ -100,13 +100,6 @@ export function auditPlaybooks(
           message: issue.message,
         });
       }
-    }
-
-    if (
-      check.quality_report.total_statements >= 3 &&
-      check.quality_report.inference_only_ratio > 0.5
-    ) {
-      highInferenceIds.push(record.id);
     }
 
     if (status !== "superseded" && Number.isFinite(nowMs)) {
@@ -127,7 +120,6 @@ export function auditPlaybooks(
     archived_count: archivedCount,
     contested_ids: contestedIds,
     stale_ids: staleIds,
-    high_inference_ids: highInferenceIds,
     superseded_ids: supersededIds,
     issues,
   };
@@ -148,6 +140,9 @@ export function projectPlaybookContentFields(
     ...(content.conditions ? { conditions: content.conditions } : {}),
     ...(allow.has("at_a_glance") && content.at_a_glance ? { at_a_glance: content.at_a_glance } : {}),
     why_it_works: allow.has("why_it_works") ? content.why_it_works : [],
+    ...(allow.has("why_it_works") && content.why_it_works_quotes?.length
+      ? { why_it_works_quotes: content.why_it_works_quotes }
+      : {}),
     ...(allow.has("flow") && content.flow?.length ? { flow: content.flow } : {}),
     proof: allow.has("proof") ? content.proof : [],
     ...(allow.has("comparison_table") && content.comparison_table

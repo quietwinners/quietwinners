@@ -41,6 +41,7 @@ import {
 import { DEFAULT_RESUME_WINDOW_HOURS } from "./providers/quietwinners.js";
 import { LocalDataFetcher, type LocalDataFetcherOptions } from "./sources/freeSources.js";
 import { RoutedDataFetcher } from "./sources/routedFetcher.js";
+import { LocalPlaybookNotesStore } from "./storage/localPlaybookNotes.js";
 import { LocalPlaybookStore } from "./storage/localPlaybooks.js";
 import { SqliteSiteResearchStore } from "./storage/sqlite.js";
 import { LocalQuoteVerifier } from "./verify/quoteVerifier.js";
@@ -53,6 +54,7 @@ import {
 export interface LocalRuntimeOptions {
   dbPath?: string;
   playbooksDir?: string;
+  playbookNotesPath?: string;
   providersConfigPath?: string;
   providersConfigStore?: ProviderConfigStore;
   viewerOrigin?: string | null;
@@ -244,6 +246,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     {
       dbPath: options.dbPath,
       playbooksDir: options.playbooksDir,
+      playbookNotesPath: options.playbookNotesPath,
       providersConfigPath: options.providersConfigPath,
       viewerOrigin: options.viewerOrigin,
     },
@@ -288,6 +291,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   const judgmentRunner = new LocalJudgmentRunner();
   const clock = { now: nowFn };
   const playbooks = new LocalPlaybookStore(config.playbooksDir, { viewerOrigin: config.viewerOrigin });
+  const playbookNotes = new LocalPlaybookNotesStore(config.playbookNotesPath);
 
   const customProviders: DataSourceProvider[] = options.customProviders
     ? [...options.customProviders]
@@ -344,6 +348,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     projects: siteResearch,
     playbooks,
     privatePlaybooks: playbooks,
+    playbookNotes,
   };
 
   const baseDispatch = createToolDispatcher(ports);

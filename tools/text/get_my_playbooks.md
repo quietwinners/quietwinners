@@ -8,9 +8,9 @@ Read, list, or audit private playbooks
 
 List, read, or audit the user's private Quiet Winners playbooks. Read-only and spends no credits.
 
-In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, `first_test_kill_criteria`) without full bodies. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
+In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`) without full bodies. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and `body_markdown`, with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries, entries unverified for > 180 days, and entries with > 50% inference-only lines).
+Pass `private_playbook_id` (or `mode` `detail`) for full structured `content`, `body_markdown`, and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days).
 
 When you name a playbook to the user, link its title to its `url`. Name versions to people by `version_label` (such as 2.1); saves take integer `base_version`. Copies built on an official playbook carry `upstream` (`version`, `behind`, `current_version`, `withdrawn`). `official_relations` lists official playbooks an entry replaces, disproves, or duplicates. Archived entries carry `archive_note` and, after a merge, `merged_into` (plus `merged_into_withdrawn`, with the reason, once that official playbook is withdrawn). `audit` also returns `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`.
 
@@ -18,19 +18,23 @@ When you name a playbook to the user, link its title to its `url`. Name versions
 
 List, read, or audit the user's own Quiet Winners playbooks on this self-hosted server (YAML or Markdown files in the local playbooks folder, with `local_pb_<slug>` ids). Read-only and spends no credits.
 
-In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`, `first_test_kill_criteria`) without full bodies. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
+In `list` mode (default without `private_playbook_id`), returns compact metadata (`entry_kind`, `knowledge_status`, `evidence_level`, `tags`, `custom_tags`, `conditions`, `best_for`, `source_urls`, `related_ids`) without full bodies. Pass `mode` `dedup` for a minimal 6-field list (`private_playbook_id`, `title`, `summary`, `entry_kind`, `tags`, `source_urls`) when checking for duplicates before intake. Filter by `query`, `tags`, `custom_tags`, `budget`, `cadence`, `team_size`, `time_to_results`, `include_archived`, or `include_superseded`.
 
-Pass `private_playbook_id` (or `mode` `detail`) for full structured `content` and `body_markdown`, with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries, entries unverified for > 180 days, and entries with > 50% inference-only lines). Official playbooks and forks live in the Quiet Winners cloud version. When you name a playbook to the user, link its title to its `url`. Name versions to people by `version_label` (such as 2.1); saves take integer `base_version`.
+Pass `private_playbook_id` (or `mode` `detail`) for full structured `content`, `body_markdown`, and attached personal notes (`my_notes`, filtered by `project_id` or all entries with `project_name`), with optional `fields`, `include_related`, and `include_revisions` (up to five recent versions). Pass `mode` `audit` for health and freshness checks (contested entries and entries unverified for > 180 days). Official playbooks and forks live in the Quiet Winners cloud version. When you name a playbook to the user, link its title to its `url`. Name versions to people by `version_label` (such as 2.1); updates take integer `base_version`.
 
 ## Parameters
 
 ### mode
 
-Mode: `list` (compact metadata, default), `detail` (one full entry; automatic when `private_playbook_id` is passed), or `audit` (health report across all private playbooks).
+Mode: `list` (compact metadata, default), `dedup` (minimal 6-field list for intake deduplication), `detail` (one full entry with `my_notes`; automatic when `private_playbook_id` is passed), or `audit` (health report across all private playbooks).
 
 ### private_playbook_id
 
-Optional private playbook id (`local_pb_<slug>` locally, or a hosted UUID). Returns structured `content`, `body_markdown`, and optional `revisions`.
+Optional private playbook id (`local_pb_<slug>` locally, or a hosted UUID). Returns structured `content`, `body_markdown`, `my_notes`, and optional `revisions`.
+
+### project_id
+
+Optional project id from `get_my_projects` to filter returned `my_notes` in `detail` mode to that project (general personal notes with null `project_id` stay included). Omit to return all personal notes attached to the playbook with each entry's `project_name`.
 
 ### query
 
@@ -74,7 +78,7 @@ When true with `private_playbook_id`, returns compact summaries (`related_playbo
 
 ### fields
 
-Optional list of `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `first_test`, `how_to`, `sources`) to keep in detail mode to save tokens.
+Optional list of `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep in detail mode to save tokens.
 
 ## Local parameters
 

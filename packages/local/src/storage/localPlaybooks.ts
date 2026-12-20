@@ -21,6 +21,7 @@ import {
   derivePrivatePlaybookSummary,
   detectDuplicatePlaybook,
   extractPlaybookContentMeta,
+  findSameSourcePlaybooks,
   FIRST_PLAYBOOK_VERSION_LABEL,
   formatPlaybookVersionLabel,
   isPlaybookChangeType,
@@ -68,6 +69,8 @@ import {
   type PlaybookExampleArtifact,
   type PlaybookFlowStep,
   type PlaybookQualityReport,
+  type PlaybookQuote,
+  type PlaybookSameSourceMatch,
   type PlaybookTeamSizeCondition,
   type PlaybookTimeToResultsCondition,
   type PlaybookValidationIssue,
@@ -121,6 +124,7 @@ const KNOWN_CONTENT_KEYS = new Set([
   "conditions",
   "at_a_glance",
   "why_it_works",
+  "why_it_works_quotes",
   "flow",
   "proof",
   "comparison_table",
@@ -142,7 +146,8 @@ const KNOWN_APPLIES_TO_KEYS = new Set(["markets", "languages"]);
 const KNOWN_CONDITIONS_KEYS = new Set(["budget", "cadence", "team_size", "time_to_results"]);
 const KNOWN_AT_A_GLANCE_KEYS = new Set(["best_for", "skip_if", "cost_note"]);
 const KNOWN_FLOW_STEP_KEYS = new Set(["label", "sub"]);
-const KNOWN_COMPARISON_TABLE_KEYS = new Set(["caption", "columns", "rows"]);
+const KNOWN_QUOTE_KEYS = new Set(["ref", "text", "from_image"]);
+const KNOWN_COMPARISON_TABLE_KEYS = new Set(["caption", "columns", "rows", "quotes"]);
 const KNOWN_COMPARISON_ROW_KEYS = new Set(["cells"]);
 const KNOWN_PROOF_KEYS = new Set([
   "subject",
@@ -150,12 +155,15 @@ const KNOWN_PROOF_KEYS = new Set([
   "metric",
   "takeaway",
   "host",
+  "when",
+  "caveat",
+  "quotes",
   "verified_at",
   "data_sources",
 ]);
 const KNOWN_FIRST_TEST_KEYS = new Set(["experiment", "pass_signal", "kill_criteria"]);
 const KNOWN_HOW_TO_KEYS = new Set(["prerequisites", "steps", "checks"]);
-const KNOWN_STEP_KEYS = new Set(["title", "detail", "caution", "examples"]);
+const KNOWN_STEP_KEYS = new Set(["id", "title", "detail", "caution", "examples"]);
 const KNOWN_EXAMPLE_KEYS = new Set(["kind", "label", "bad", "good", "text", "style"]);
 const KNOWN_CHECK_KEYS = new Set(["what", "verify"]);
 const KNOWN_SOURCE_KEYS = new Set([
@@ -175,7 +183,7 @@ const KNOWN_SOURCE_KEYS = new Set([
 ]);
 const KNOWN_RUN_LOG_KEYS = new Set(["date", "project", "outcome", "summary"]);
 const KNOWN_CLAIM_VERDICT_KEYS = new Set(["statement", "verdict", "reasoning", "exceptions"]);
-const KNOWN_CONFLICT_KEYS = new Set(["side_a", "side_b", "open_question"]);
+const KNOWN_CONFLICT_KEYS = new Set(["side_a", "side_b", "side_a_quotes", "side_b_quotes", "open_question"]);
 const KNOWN_SUPERSEDED_KEYS = new Set(["at", "by", "reason"]);
 const KNOWN_UPSTREAM_KEYS = new Set(["playbook_id", "version"]);
 const KNOWN_OFFICIAL_RELATION_KEYS = new Set(["playbook_id", "version", "relation", "reason"]);
@@ -1151,6 +1159,52 @@ function coerceStructuredContent(
 
   const whyItWorks = strictStrList(rawContent, "why_it_works", "content.why_it_works", coercionIssues);
 
+  const collectQuotes = (rawField: unknown, fieldPath: string): PlaybookQuote[] => {
+    if (rawField === undefined || rawField === null) return [];
+    if (!Array.isArray(rawField)) {
+      coercionIssues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: fieldPath,
+        message: `${fieldPath} must be an array of { ref, text, from_image? } objects.`,
+      });
+      return [];
+    }
+    const out: PlaybookQuote[] = [];
+    rawField.forEach((entry, idx) => {
+      const obj = asRecord(entry);
+      const itemPath = `${fieldPath}[${idx}]`;
+      if (!obj) {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: itemPath,
+          message: "Each quote must be an object.",
+        });
+        return;
+      }
+      checkUnknownKeys(obj, KNOWN_QUOTE_KEYS, itemPath, coercionIssues);
+      const ref = checkOptionalStr(obj.ref, `${itemPath}.ref`) ?? "";
+      const text = checkOptionalStr(obj.text, `${itemPath}.text`) ?? "";
+      if (obj.from_image !== undefined && obj.from_image !== null && typeof obj.from_image !== "boolean") {
+        coercionIssues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `${itemPath}.from_image`,
+          message: `${itemPath}.from_image must be a boolean.`,
+        });
+      }
+      out.push({
+        ref,
+        text,
+        ...(obj.from_image === true ? { from_image: true } : {}),
+      });
+    });
+    return out;
+  };
+
+  const whyItWorksQuotes = collectQuotes(rawContent.why_it_works_quotes, "content.why_it_works_quotes");
+
   let flow: PlaybookFlowStep[] | undefined;
   if (rawContent.flow !== undefined && rawContent.flow !== null && !Array.isArray(rawContent.flow)) {
     coercionIssues.push({
@@ -1229,6 +1283,11 @@ function coerceStructuredContent(
       checkOptionalStr(obj.metric, `${itemPath}.metric`);
       checkOptionalStr(obj.takeaway, `${itemPath}.takeaway`);
       checkOptionalStr(obj.host, `${itemPath}.host`);
+      checkOptionalStr(obj.when, `${itemPath}.when`);
+      checkOptionalStr(obj.caveat, `${itemPath}.caveat`);
+      if (obj.quotes !== undefined && obj.quotes !== null) {
+        obj.quotes = collectQuotes(obj.quotes, `${itemPath}.quotes`);
+      }
       checkOptionalStr(obj.verified_at, `${itemPath}.verified_at`);
       const ds = strictStrList(obj, "data_sources", `${itemPath}.data_sources`, coercionIssues);
       if (obj.data_sources !== undefined && !Array.isArray(obj.data_sources)) {
@@ -1271,7 +1330,13 @@ function coerceStructuredContent(
         rows.push({ cells });
       });
     }
-    comparisonTable = { ...(caption ? { caption } : {}), columns, rows };
+    const tableQuotes = collectQuotes(compRaw.quotes, "content.comparison_table.quotes");
+    comparisonTable = {
+      ...(caption ? { caption } : {}),
+      columns,
+      rows,
+      ...(tableQuotes.length > 0 ? { quotes: tableQuotes } : {}),
+    };
   }
 
   const ftRaw = asRecord(rawContent.first_test);
@@ -1340,6 +1405,7 @@ function coerceStructuredContent(
         return;
       }
       checkUnknownKeys(obj, KNOWN_STEP_KEYS, itemPath, coercionIssues);
+      const id = checkOptionalStr(obj.id, `${itemPath}.id`);
       const title = checkOptionalStr(obj.title, `${itemPath}.title`);
       const detail = checkOptionalStr(obj.detail, `${itemPath}.detail`);
       const caution = checkOptionalStr(obj.caution, `${itemPath}.caution`);
@@ -1354,6 +1420,7 @@ function coerceStructuredContent(
         return;
       }
       steps.push({
+        ...(id ? { id } : {}),
         title,
         ...(detail ? { detail } : {}),
         ...(caution ? { caution } : {}),
@@ -1484,6 +1551,14 @@ function coerceStructuredContent(
     rawContent.conflicts,
     "content.conflicts",
     KNOWN_CONFLICT_KEYS,
+    (obj, itemPath) => {
+      if (obj.side_a_quotes !== undefined && obj.side_a_quotes !== null) {
+        obj.side_a_quotes = collectQuotes(obj.side_a_quotes, `${itemPath}.side_a_quotes`);
+      }
+      if (obj.side_b_quotes !== undefined && obj.side_b_quotes !== null) {
+        obj.side_b_quotes = collectQuotes(obj.side_b_quotes, `${itemPath}.side_b_quotes`);
+      }
+    },
   );
   const related = collectObjectArray<PlaybookContent["related"][number]>(
     rawContent.related,
@@ -1557,6 +1632,7 @@ function coerceStructuredContent(
       ...(conditions ? { conditions } : {}),
       ...(atAGlance ? { at_a_glance: atAGlance } : {}),
       why_it_works: whyItWorks,
+      ...(whyItWorksQuotes.length > 0 ? { why_it_works_quotes: whyItWorksQuotes } : {}),
       ...(flow ? { flow } : {}),
       proof,
       ...(comparisonTable ? { comparison_table: comparisonTable } : {}),
@@ -1666,7 +1742,6 @@ function buildDraftContentFromLooseFile(
         published_at: null,
         date_note: "Imported from local file without explicit publication date.",
         verified_at: dayIso,
-        excerpt: firstParagraph || title,
         note: "Unstructured local note imported as draft; distill and cross-check before marking active.",
       },
     ],
@@ -2129,9 +2204,8 @@ function toPrivateSummary(record: ParsedLocalRecord): StoredPrivatePlaybookSumma
     appliesTo: record.appliesTo,
     sourceUrls: meta.source_urls,
     relatedIds: meta.related_ids,
-    firstTestKillCriteria: meta.first_test_kill_criteria,
-      upstream: meta.upstream,
-      officialRelations: meta.official_relations,
+    upstream: meta.upstream,
+    officialRelations: meta.official_relations,
     baseVersion: record.baseVersion,
     versionLabel: record.versionLabel,
     archived: record.archived,
@@ -2277,13 +2351,27 @@ function isValidRevision(raw: unknown): raw is LocalStoredRevision {
 }
 
 const EMPTY_QUALITY_REPORT: PlaybookQualityReport = {
-  total_statements: 0,
-  cited_statements: 0,
-  inference_only_statements: 0,
-  unverified_statements: 0,
-  inference_only_ratio: 0,
   warnings: [],
 };
+
+function contentHasLegacyFields(content: PlaybookContent): boolean {
+  if (content.first_test !== undefined) return true;
+  if (Array.isArray(content.my_runs) && content.my_runs.length > 0) return true;
+  if (content.at_a_glance?.cost_note !== undefined) return true;
+  if (Array.isArray(content.how_to?.checks) && content.how_to.checks.length > 0) return true;
+  if (Array.isArray(content.sources) && content.sources.some((s) => s.excerpt !== undefined)) return true;
+  return false;
+}
+
+function collectStepIdsFromContent(content: PlaybookContent | null | undefined, target: Set<string>): void {
+  const steps = content?.how_to?.steps;
+  if (!Array.isArray(steps)) return;
+  for (const step of steps) {
+    if (typeof step.id === "string" && step.id.trim()) {
+      target.add(step.id.trim());
+    }
+  }
+}
 
 /** Result of a dry run: every check a save runs has passed, nothing was written. */
 function dryRunSaveResult(params: {
@@ -2302,6 +2390,7 @@ function dryRunSaveResult(params: {
   nowIso: string;
   qualityReport: PlaybookQualityReport;
   normalizations: TermNormalization[];
+  sameSourcePlaybooks?: PlaybookSameSourceMatch[];
 }): SavePrivatePlaybookResult {
   const meta = extractPlaybookContentMeta(params.content);
   return {
@@ -2311,6 +2400,9 @@ function dryRunSaveResult(params: {
     rolledBackFromVersion: null,
     qualityReport: params.qualityReport,
     normalizations: params.normalizations,
+    ...(params.sameSourcePlaybooks && params.sameSourcePlaybooks.length > 0
+      ? { sameSourcePlaybooks: params.sameSourcePlaybooks }
+      : {}),
     playbook: {
       privatePlaybookId: params.privatePlaybookId,
       storage: "local",
@@ -2327,7 +2419,6 @@ function dryRunSaveResult(params: {
       appliesTo: params.appliesTo,
       sourceUrls: meta.source_urls,
       relatedIds: meta.related_ids,
-      firstTestKillCriteria: meta.first_test_kill_criteria,
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
       baseVersion: params.baseVersion,
@@ -2428,22 +2519,23 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
   private readRevisionStore(
     rootReal: string,
     privatePlaybookId: string,
-  ): { lastStoreBodySha256: string | null; revisions: LocalStoredRevision[] } {
+  ): { lastStoreBodySha256: string | null; revisions: LocalStoredRevision[]; usedStepIds: string[] } {
     if (!isSafeLocalPrivatePlaybookId(privatePlaybookId)) {
-      return { lastStoreBodySha256: null, revisions: [] };
+      return { lastStoreBodySha256: null, revisions: [], usedStepIds: [] };
     }
     const revDir = this.resolveRevisionsDir(rootReal, false);
-    if (!revDir) return { lastStoreBodySha256: null, revisions: [] };
+    if (!revDir) return { lastStoreBodySha256: null, revisions: [], usedStepIds: [] };
     const revPath = join(revDir, `${privatePlaybookId}.json`);
     try {
       const lstat = lstatSync(revPath);
       if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > MAX_REVISION_FILE_BYTES) {
-        return { lastStoreBodySha256: null, revisions: [] };
+        return { lastStoreBodySha256: null, revisions: [], usedStepIds: [] };
       }
       const real = realpathSync(revPath);
-      if (!isInsideRoot(revDir, real)) return { lastStoreBodySha256: null, revisions: [] };
+      if (!isInsideRoot(revDir, real)) return { lastStoreBodySha256: null, revisions: [], usedStepIds: [] };
       const parsed = JSON.parse(readFileSync(real, "utf8")) as {
         last_store_body_sha256?: unknown;
+        used_step_ids?: unknown;
         revisions?: unknown;
       };
       const lastStoreBodySha256 =
@@ -2451,8 +2543,11 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         SHA256_HEX_RE.test(parsed.last_store_body_sha256)
           ? parsed.last_store_body_sha256.toLowerCase()
           : null;
+      const usedStepIds = Array.isArray(parsed.used_step_ids)
+        ? parsed.used_step_ids.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+        : [];
       if (!Array.isArray(parsed.revisions)) {
-        return { lastStoreBodySha256, revisions: [] };
+        return { lastStoreBodySha256, revisions: [], usedStepIds };
       }
       const revisions = parsed.revisions
         .filter(isValidRevision)
@@ -2465,9 +2560,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         }))
         .sort((a, b) => a.version - b.version)
         .slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
-      return { lastStoreBodySha256, revisions };
+      return { lastStoreBodySha256, revisions, usedStepIds };
     } catch {
-      return { lastStoreBodySha256: null, revisions: [] };
+      return { lastStoreBodySha256: null, revisions: [], usedStepIds: [] };
     }
   }
 
@@ -2480,13 +2575,19 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     privatePlaybookId: string,
     revisions: readonly LocalStoredRevision[],
     lastStoreBodySha256: string | null,
+    usedStepIds?: readonly string[],
   ): void {
     const revPath = this.prepareRevisionsWritePath(rootReal, privatePlaybookId);
     const trimmed = [...revisions]
       .sort((a, b) => a.version - b.version)
       .slice(-MAX_PRIVATE_PLAYBOOK_REVISIONS);
+    const stepIdSet = new Set<string>(usedStepIds ?? []);
+    for (const rev of trimmed) {
+      collectStepIdsFromContent(rev.content, stepIdSet);
+    }
     const payload = {
       ...(lastStoreBodySha256 ? { last_store_body_sha256: lastStoreBodySha256 } : {}),
+      ...(stepIdSet.size > 0 ? { used_step_ids: [...stepIdSet] } : {}),
       revisions: trimmed,
     };
     atomicWriteFile(revPath, `${JSON.stringify(payload, null, 2)}\n`);
@@ -2862,6 +2963,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       applies_to: input.appliesTo,
       scope: "private",
       todayIso: input.nowIso,
+      hasOwnRunEvidence: input.hasOwnRunEvidence,
     });
     if (!validation.ok) {
       return {
@@ -2901,6 +3003,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           content: normalizedContent,
           archived: false,
           changeType: input.changeType ?? null,
+          hasOwnRunEvidence: input.hasOwnRunEvidence,
           source: input.source,
           nowIso: input.nowIso,
           ...(input.dryRun ? { dryRun: true } : {}),
@@ -2908,19 +3011,21 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       }
     }
 
-    // Duplicate source URL or near-identical title check against non-archived/non-superseded playbooks.
+    const activeExisting = existingAll
+      .filter((r) => !r.archived && r.content.knowledge_status !== "superseded")
+      .map((r) => ({
+        id: r.privatePlaybookId,
+        title: r.title,
+        source_urls: extractPlaybookContentMeta(r.content).source_urls,
+      }));
+    const candidateDedupeUrls = playbookDedupeSourceUrls(normalizedContent);
+
+    // Near-identical title check blocks unless allowDuplicate is true; same source URL with distinct title never blocks.
     if (!input.allowDuplicate) {
-      const activeExisting = existingAll
-        .filter((r) => !r.archived && r.content.knowledge_status !== "superseded")
-        .map((r) => ({
-          id: r.privatePlaybookId,
-          title: r.title,
-          source_urls: extractPlaybookContentMeta(r.content).source_urls,
-        }));
       const dup = detectDuplicatePlaybook(
         {
           title: cleanTitle,
-          source_urls: playbookDedupeSourceUrls(normalizedContent),
+          source_urls: candidateDedupeUrls,
         },
         activeExisting,
       );
@@ -2934,6 +3039,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         };
       }
     }
+
+    const sameSourcePlaybooks = findSameSourcePlaybooks({ source_urls: candidateDedupeUrls }, activeExisting);
 
     const usedIds = new Set(existingAll.map((r) => r.privatePlaybookId));
     const usedBasenames = new Set(existingAll.map((r) => r.basenameId.toLowerCase()));
@@ -2976,6 +3083,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         nowIso: input.nowIso,
         qualityReport: validation.quality_report,
         normalizations: validation.normalizations,
+        sameSourcePlaybooks,
       });
     }
 
@@ -3043,7 +3151,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       appliesTo: normalizedAppliesTo,
       sourceUrls: meta.source_urls,
       relatedIds: meta.related_ids,
-      firstTestKillCriteria: meta.first_test_kill_criteria,
       upstream: meta.upstream,
       officialRelations: meta.official_relations,
       baseVersion: 1,
@@ -3064,6 +3171,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       rolledBackFromVersion: null,
       qualityReport: validation.quality_report,
       normalizations: validation.normalizations,
+      ...(sameSourcePlaybooks.length > 0 ? { sameSourcePlaybooks } : {}),
     };
   }
 
@@ -3148,10 +3256,21 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     const evolveChangeType: PlaybookChangeType | null = isCheck ? null : (input.changeType ?? "addition");
     const nextVersionLabel = nextPlaybookVersionLabel(record.versionLabel, evolveChangeType);
 
+    const existingRevStore = this.readRevisionStore(rootReal, record.privatePlaybookId);
+    const allReservedStepIds = new Set<string>(existingRevStore.usedStepIds);
+    if (input.reservedStepIds) {
+      for (const id of input.reservedStepIds) allReservedStepIds.add(id);
+    }
+    collectStepIdsFromContent(record.content, allReservedStepIds);
+    for (const rev of existingRevStore.revisions) {
+      collectStepIdsFromContent(rev.content, allReservedStepIds);
+    }
+
     const patched = applyPlaybookEvolutionPatch(record.content, input.patch, {
       action: input.evolutionAction,
       changeReason: input.changeReason,
       todayIso: input.nowIso,
+      reservedStepIds: allReservedStepIds,
     });
     if (!patched.ok) {
       return {
@@ -3184,6 +3303,9 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       applies_to: nextAppliesTo,
       scope: "private",
       todayIso: input.nowIso,
+      allowLegacy: contentHasLegacyFields(record.content),
+      hasOwnRunEvidence: input.hasOwnRunEvidence,
+      reservedStepIds: allReservedStepIds,
     });
     if (!validation.ok) {
       return {
@@ -3223,7 +3345,6 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       });
     }
 
-    const existingRevStore = this.readRevisionStore(rootReal, record.privatePlaybookId);
     const revisions = this.snapshotCurrentDiskRevision(rootReal, record);
     this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
 
@@ -3271,11 +3392,13 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       raw_text: serialized,
       ...(keptUserBody ? { preserved_hand_edited_body: true } : {}),
     };
+    collectStepIdsFromContent(normalizedContent, allReservedStepIds);
     this.writeRevisions(
       rootReal,
       record.privatePlaybookId,
       isCheck ? bookkeepingRevisions(revisions, record.baseVersion, newRev) : [...revisions, newRev],
       keepDiskBody ? existingRevStore.lastStoreBodySha256 : sha256Hex(normalizeMarkdownBody(nextBodyMarkdown)),
+      [...allReservedStepIds],
     );
 
     const meta = extractPlaybookContentMeta(normalizedContent);
@@ -3301,9 +3424,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: normalizedAppliesTo,
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
-        firstTestKillCriteria: meta.first_test_kill_criteria,
-      upstream: meta.upstream,
-      officialRelations: meta.official_relations,
+        upstream: meta.upstream,
+        officialRelations: meta.official_relations,
         baseVersion: nextVersion,
         versionLabel: nextVersionLabel,
         archived: nextArchived,
@@ -3484,7 +3606,13 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           (targetRev.source !== "local_file" && !targetRev.preserved_hand_edited_body))
           ? sha256Hex(normalizeMarkdownBody(bodyMd))
           : existingRevStore.lastStoreBodySha256;
-      this.writeRevisions(rootReal, record.privatePlaybookId, [...revisions, newRev], rollbackStoreSha);
+      this.writeRevisions(
+        rootReal,
+        record.privatePlaybookId,
+        [...revisions, newRev],
+        rollbackStoreSha,
+        existingRevStore.usedStepIds,
+      );
 
       const check = validatePlaybookContent(restoredContent, {
         title: restoredTitle,
@@ -3493,6 +3621,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         applies_to: restoredAppliesTo,
         scope: "private",
         todayIso: input.nowIso,
+        allowLegacy: true,
       });
       const meta = extractPlaybookContentMeta(restoredContent);
       return {
@@ -3517,9 +3646,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
           appliesTo: restoredAppliesTo,
           sourceUrls: meta.source_urls,
           relatedIds: meta.related_ids,
-          firstTestKillCriteria: meta.first_test_kill_criteria,
-      upstream: meta.upstream,
-      officialRelations: meta.official_relations,
+          upstream: meta.upstream,
+          officialRelations: meta.official_relations,
           baseVersion: nextVersion,
           versionLabel: nextVersionLabel,
           archived: record.archived,
@@ -3638,6 +3766,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       applies_to: nextAppliesTo,
       scope: "private",
       todayIso: input.nowIso,
+      allowLegacy: isArchiveOnly || (input.content === undefined && contentHasLegacyFields(record.content)),
+      hasOwnRunEvidence: input.hasOwnRunEvidence,
     });
     if (!isArchiveOnly && !check.ok) {
       return {
@@ -3760,6 +3890,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       record.privatePlaybookId,
       isArchiveOnly ? bookkeepingRevisions(revisions, record.baseVersion, newRev) : [...revisions, newRev],
       nextStoreSha,
+      existingRevStore.usedStepIds,
     );
 
     const meta = extractPlaybookContentMeta(finalContent);
@@ -3785,9 +3916,8 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
         appliesTo: finalAppliesTo,
         sourceUrls: meta.source_urls,
         relatedIds: meta.related_ids,
-        firstTestKillCriteria: meta.first_test_kill_criteria,
-      upstream: meta.upstream,
-      officialRelations: meta.official_relations,
+        upstream: meta.upstream,
+        officialRelations: meta.official_relations,
         baseVersion: nextVersion,
         versionLabel: nextVersionLabel,
         archived: nextArchived,

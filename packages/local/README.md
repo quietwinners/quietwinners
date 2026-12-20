@@ -2,7 +2,7 @@
 
 Self-hosted Quiet Winners MCP server, SQLite site research store, data provider router, web report viewer, and standalone HTML exporter. It runs entirely on your machine and needs no Quiet Winners account: free public sources work without keys, and paid data comes from the API keys you add, including an optional Quiet Winners data key.
 
-The server offers the teardown, direct data, playbook, and project tools (15 of the 28 contract tools). Leaderboards, official reports, monitoring, operator lookups, and hosted teardowns are only in the Quiet Winners cloud version.
+The server offers the teardown, direct data, playbook, and project tools (16 of the 29 contract tools). Leaderboards, official reports, monitoring, operator lookups, and hosted teardowns are only in the Quiet Winners cloud version.
 
 ## Requirements
 
@@ -92,11 +92,13 @@ Keys set as environment variables take precedence over the file and are never se
 
 - Local SQLite database file: `~/.quietwinners/quietwinners.db` (override with `QUIETWINNERS_DB` or `--db`). Schema upgrades run automatically via `PRAGMA user_version` migrations.
 - Local playbooks directory: `~/.quietwinners/playbooks` (override with `QUIETWINNERS_PLAYBOOKS_DIR`).
+- Local personal playbook notes file: `~/.quietwinners/playbook-notes.json` (permissions `0600`; override with `QUIETWINNERS_PLAYBOOK_NOTES`).
 - Stored provider configuration: `~/.quietwinners/providers.json` (permissions `0600`).
 - Environment variables:
   - `QUIETWINNERS_DB`: custom SQLite file path.
   - `QUIETWINNERS_HOME`: custom data directory (default `~/.quietwinners`).
   - `QUIETWINNERS_PLAYBOOKS_DIR`: custom directory for local Markdown and YAML playbooks (default `~/.quietwinners/playbooks`).
+  - `QUIETWINNERS_PLAYBOOK_NOTES`: custom path for local per-project personal playbook notes (`my_notes`, default `~/.quietwinners/playbook-notes.json`).
   - `QUIETWINNERS_PROVIDERS_CONFIG`: custom path for `providers.json`.
   - `QUIETWINNERS_HOST`: HTTP server bind address (default `127.0.0.1`; set `0.0.0.0` for container or LAN deployment).
   - `QUIETWINNERS_PORT`: HTTP server port (default `3478`).

@@ -400,7 +400,6 @@ describe("@quietwinners/web built bundle and SSR checks", () => {
         archived_count: 0,
         contested_ids: ["local_pb_annual-toggle"],
         stale_ids: ["local_pb_free-tools"],
-        high_inference_ids: ["local_pb_annual-toggle"],
         superseded_ids: [],
         issues: [],
       };

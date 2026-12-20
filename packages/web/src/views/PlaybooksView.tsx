@@ -222,7 +222,6 @@ function PlaybookAuditBanner({
   const warningCount =
     audit.contested_ids.length +
     audit.stale_ids.length +
-    audit.high_inference_ids.length +
     audit.issues.length;
   const hasDetails = warningCount > 0 || audit.superseded_ids.length > 0;
 
@@ -277,12 +276,6 @@ function PlaybookAuditBanner({
             >
               {t("playbooks.audit.stale")} <strong>{audit.stale_ids.length}</strong>
             </span>
-            <span
-              className={`qw-audit-metric ${audit.high_inference_ids.length > 0 ? "qw-audit-metric--warn" : ""}`}
-              data-audit-metric="high_inference"
-            >
-              {t("playbooks.audit.highInference")} <strong>{audit.high_inference_ids.length}</strong>
-            </span>
             {audit.superseded_count > 0 ? (
               <span className="qw-audit-metric" data-audit-metric="superseded">
                 {t("playbooks.audit.superseded")} <strong>{audit.superseded_count}</strong>
@@ -325,15 +318,6 @@ function PlaybookAuditBanner({
               <span className="qw-audit-group-label">{t("playbooks.audit.group.stale")}</span>
               <div className="qw-audit-id-list">
                 {audit.stale_ids.map((id) => renderIdChip(id, "stale"))}
-              </div>
-            </div>
-          ) : null}
-
-          {audit.high_inference_ids.length > 0 ? (
-            <div className="qw-audit-group" data-audit-group="high_inference">
-              <span className="qw-audit-group-label">{t("playbooks.audit.group.highInference")}</span>
-              <div className="qw-audit-id-list">
-                {audit.high_inference_ids.map((id) => renderIdChip(id, "high-inf"))}
               </div>
             </div>
           ) : null}

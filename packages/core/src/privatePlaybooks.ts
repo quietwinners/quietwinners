@@ -44,7 +44,6 @@ export interface StoredPrivatePlaybookSummary {
   appliesTo: PlaybookAppliesTo;
   sourceUrls: string[];
   relatedIds: string[];
-  firstTestKillCriteria: string[];
   /** Official playbook and version this private copy started from or was last aligned to. */
   upstream?: { playbook_id: string; version: number } | null;
   /** Judgments about official playbooks (replaces, disproves, duplicates), each against one official version. */

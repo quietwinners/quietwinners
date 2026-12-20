@@ -226,6 +226,15 @@ export function renderPlaybookMarkdown(
       lines.push(escapeRawHtmlInMultilineMarkdown(para));
       lines.push("");
     }
+    const whyQuotes = Array.isArray(content?.why_it_works_quotes) ? content.why_it_works_quotes : [];
+    for (const q of whyQuotes) {
+      const qText = safeInlineMarkdown(q?.text);
+      const qRef = safeInlineMarkdown(q?.ref);
+      if (qText) {
+        lines.push(`> "${qText}" (${qRef}${q?.from_image ? ", from image" : ""})`);
+      }
+    }
+    if (whyQuotes.length > 0) lines.push("");
     if (flowList.length > 0) {
       lines.push(
         flowList
@@ -251,12 +260,25 @@ export function renderPlaybookMarkdown(
     lines.push(isClaim ? "## Evidence" : "## Real examples");
     lines.push("");
     for (const item of proofList) {
-      const facts = [item?.outcome, item?.metric, item?.verified_at ? `verified ${item.verified_at}` : ""]
+      const facts = [
+        item?.when,
+        item?.outcome,
+        item?.metric,
+        item?.verified_at ? `verified ${item.verified_at}` : "",
+      ]
         .map(safeInlineMarkdown)
         .filter(Boolean);
+      const caveat = safeInlineMarkdown(item?.caveat);
       lines.push(
-        `- **${safeInlineMarkdown(item?.subject)}** (${facts.join(", ")}): ${safeInlineMarkdown(item?.takeaway)}`,
+        `- **${safeInlineMarkdown(item?.subject)}** (${facts.join(", ")}): ${safeInlineMarkdown(item?.takeaway)}${caveat ? ` (${caveat})` : ""}`,
       );
+      for (const q of Array.isArray(item?.quotes) ? item.quotes : []) {
+        const qText = safeInlineMarkdown(q?.text);
+        const qRef = safeInlineMarkdown(q?.ref);
+        if (qText) {
+          lines.push(`  - Quote (${qRef}${q?.from_image ? ", from image" : ""}): "${qText}"`);
+        }
+      }
     }
     if (proofList.length > 0) lines.push("");
   }
@@ -269,6 +291,13 @@ export function renderPlaybookMarkdown(
     lines.push(`| ${tableCols.map(cell).join(" | ")} |`);
     lines.push(`| ${tableCols.map(() => "---").join(" | ")} |`);
     for (const row of tableRows) lines.push(`| ${row.cells.map(cell).join(" | ")} |`);
+    for (const q of Array.isArray(table?.quotes) ? table.quotes : []) {
+      const qText = safeInlineMarkdown(q?.text);
+      const qRef = safeInlineMarkdown(q?.ref);
+      if (qText) {
+        lines.push(`> "${qText}" (${qRef}${q?.from_image ? ", from image" : ""})`);
+      }
+    }
     lines.push("");
   }
 
@@ -342,7 +371,17 @@ export function renderPlaybookMarkdown(
     lines.push("");
     for (const c of conflicts) {
       lines.push(`- **Side A:** ${safeInlineMarkdown(c?.side_a)}`);
+      for (const q of Array.isArray(c?.side_a_quotes) ? c.side_a_quotes : []) {
+        const qText = safeInlineMarkdown(q?.text);
+        const qRef = safeInlineMarkdown(q?.ref);
+        if (qText) lines.push(`  - Quote (${qRef}${q?.from_image ? ", from image" : ""}): "${qText}"`);
+      }
       lines.push(`  - **Side B:** ${safeInlineMarkdown(c?.side_b)}`);
+      for (const q of Array.isArray(c?.side_b_quotes) ? c.side_b_quotes : []) {
+        const qText = safeInlineMarkdown(q?.text);
+        const qRef = safeInlineMarkdown(q?.ref);
+        if (qText) lines.push(`  - Quote (${qRef}${q?.from_image ? ", from image" : ""}): "${qText}"`);
+      }
       lines.push(`  - **Open question:** ${safeInlineMarkdown(c?.open_question)}`);
     }
     lines.push("");

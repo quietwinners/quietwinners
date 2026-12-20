@@ -222,11 +222,11 @@ Revision `requested_version` is no longer available for this private playbook; c
 
 ## PLAYBOOK_VALIDATION_FAILED
 
-The playbook content or local file failed the checks in `issues` (refs, required fields, terms, secrets, YAML syntax, or hand-edited Markdown conflicts). Fix each reported `path` and retry `save_my_playbook`.
+Playbook content, notes, or local file failed the checks in `issues` (quotes, refs, required or removed fields, secrets, or conflicts). Fix each reported `path` and retry `save_my_playbook` or `update_my_playbook`.
 
 ## PLAYBOOK_DUPLICATE_DETECTED
 
-A playbook with a matching source URL or near-identical title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `save_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic.
+A playbook with a near-identical title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `update_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic.
 
 ## OPERATOR_NOT_FOUND
 

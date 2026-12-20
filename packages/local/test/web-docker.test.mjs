@@ -49,7 +49,7 @@ const WATCH_TOOL_NAMES = [
   "update_watchlist",
   "record_watch_feedback",
 ];
-const LOCAL_CONFIG_KEYS = ["dataDir", "dbPath", "playbooksDir", "providersConfigPath", "viewerOrigin"];
+const LOCAL_CONFIG_KEYS = ["dataDir", "dbPath", "playbookNotesPath", "playbooksDir", "providersConfigPath", "viewerOrigin"];
 
 function rawHttpRequest(options, body = null) {
   return new Promise((resolve, reject) => {
@@ -409,7 +409,7 @@ describe("Self-hosted MCP boundary: watch tools are part of the cloud version", 
       assert.equal(init.result.instructions, MCP_CONTRACT.localInstructions);
 
       const listed = (await rpc(2, "tools/list")).result.tools.map((t) => t.name);
-      assert.equal(listed.length, 15);
+      assert.equal(listed.length, 16);
       assert.deepEqual([...listed].sort(), [...SELF_HOSTED_TOOL_NAMES].sort());
       for (const name of CLOUD_ONLY_TOOL_NAMES) {
         assert.equal(listed.includes(name), false, `serve --mcp must not list cloud-only tool ${name}`);
@@ -1142,28 +1142,27 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
           at_a_glance: {
             best_for: "Self-serve SaaS with steady checkout volume",
             skip_if: "High-churn seasonal tool without refund clarity",
-            cost_note: "Half-day frontend change",
           },
-          why_it_works: ["Defaulting to annual billing increases prepaid cash flow [R1]."],
-          proof: [],
-          first_test: {
-            experiment: "Run 14-day toggle split test on pricing page [R1].",
-            pass_signal: "Annual plan share rises by at least 10 percentage points.",
-            kill_criteria: "Paid signups drop more than 20% over 7 days.",
-          },
+          why_it_works: ["Defaulting to annual billing increases prepaid cash flow."],
+          why_it_works_quotes: [
+            { ref: "R1", text: "Annual checkout share increased from 24% to 39%." },
+          ],
+          proof: [
+            {
+              subject: "Internal Checkout",
+              outcome: "positive",
+              metric: "24% -> 39% annual share",
+              takeaway: "Defaulting the billing toggle raised annual plan share from 24% to 39%.",
+              quotes: [{ ref: "R1", text: "Annual checkout share increased from 24% to 39%." }],
+            },
+          ],
           how_to: {
-            prerequisites: "Baseline monthly vs annual conversion rate [R1].",
+            prerequisites: "Baseline monthly vs annual conversion rate.",
             steps: [
               {
                 title: "Set annual as default tab",
-                detail: "Show effective monthly equivalent clearly [R1].",
-                caution: "Aggressive hidden toggles trigger chargebacks and support churn [R1].",
-              },
-            ],
-            checks: [
-              {
-                what: "Checkout drop-off monitor",
-                verify: "Compare pricing-to-checkout rate over 14 days and verify <15% checkout drop [R1].",
+                detail: "Show effective monthly equivalent clearly.",
+                caution: "Aggressive hidden toggles trigger chargebacks and support churn.",
               },
             ],
           },
@@ -1179,7 +1178,6 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
               origin: "first_party_internal",
               published_at: "2026-11-10",
               verified_at: "2026-12-01",
-              excerpt: "Annual checkout share increased from 24% to 39%.",
               note: "Single SaaS checkout funnel with seasonal traffic variation.",
             },
           ],

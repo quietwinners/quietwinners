@@ -1,6 +1,5 @@
 // Deterministic evolution patch engine, official-to-private fork helper, and lightweight metadata extractor (v3).
 import type {
-  PlaybookCheckItem,
   PlaybookConditions,
   PlaybookContent,
   PlaybookEvolutionAction,
@@ -9,12 +8,12 @@ import type {
   PlaybookHistoryAction,
   PlaybookOfficialRelation,
   PlaybookProofItem,
-  PlaybookRunLog,
+  PlaybookQuote,
   PlaybookSourceUpdate,
   PlaybookStep,
   PlaybookValidationIssue,
 } from "./types.js";
-import { parsePlaybookOfficialRelations } from "./validate.js";
+import { assignPlaybookStepIds, parsePlaybookOfficialRelations } from "./validate.js";
 import { normalizePlaybookSourceUrl } from "./vocab.js";
 
 export type EvolveAction = Exclude<PlaybookEvolutionAction, "NEW">;
@@ -23,6 +22,8 @@ export interface ApplyEvolutionOptions {
   action: EvolveAction;
   changeReason: string;
   todayIso: string;
+  /** Step IDs that must not be reused when assigning IDs to newly added steps. */
+  reservedStepIds?: ReadonlySet<string>;
 }
 
 export type ApplyEvolutionResult =
@@ -149,6 +150,14 @@ function checkObjectArrayField<T>(
 const FORBIDDEN_REPLACE_KEYS = ["set_sources", "sources", "set_history", "history"] as const;
 const FORBIDDEN_REPLACE_KEY_SET: ReadonlySet<string> = new Set(FORBIDDEN_REPLACE_KEYS);
 
+const DEPRECATED_PATCH_MESSAGES: Readonly<Record<string, string>> = {
+  append_checks: "how_to.checks was removed; fold essential actions into steps via append_steps or set_steps.",
+  set_checks: "how_to.checks was removed; fold essential actions into steps via append_steps or set_steps.",
+  set_first_test: "content.first_test was removed; save product-specific validation plans in my_notes.first_test instead.",
+  append_my_runs: "content.my_runs was removed; record your own test runs in my_notes.append_runs instead.",
+  set_my_runs: "content.my_runs was removed; record your own test runs in my_notes.runs instead.",
+};
+
 const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionPatch>([
   "knowledge_status",
   "evidence_level",
@@ -157,20 +166,16 @@ const ALLOWED_PATCH_KEYS: ReadonlySet<string> = new Set<keyof PlaybookEvolutionP
   "set_at_a_glance",
   "append_why_it_works",
   "set_why_it_works",
+  "set_why_it_works_quotes",
   "set_flow",
   "append_proof",
   "set_proof",
   "set_comparison_table",
-  "set_first_test",
   "set_prerequisites",
   "append_steps",
   "set_steps",
-  "append_checks",
-  "set_checks",
   "append_sources",
   "update_sources",
-  "append_my_runs",
-  "set_my_runs",
   "set_claim_verdict",
   "add_conflicts",
   "set_conflicts",
@@ -187,8 +192,6 @@ const PAIRED_BLOCK_KEYS: ReadonlyArray<readonly [keyof PlaybookEvolutionPatch, k
   ["set_why_it_works", "append_why_it_works"],
   ["set_proof", "append_proof"],
   ["set_steps", "append_steps"],
-  ["set_checks", "append_checks"],
-  ["set_my_runs", "append_my_runs"],
   ["set_conflicts", "add_conflicts"],
   ["set_related", "append_related"],
 ];
@@ -205,11 +208,10 @@ const SOURCE_UPDATE_KEYS: ReadonlySet<string> = new Set<keyof PlaybookSourceUpda
   "published_at",
   "date_note",
   "verified_at",
-  "excerpt",
   "note",
 ]);
 /** Optional source fields that null removes. `published_at` keeps null as its own value (an undated page). */
-const CLEARABLE_SOURCE_KEYS: ReadonlySet<string> = new Set(["locator", "date_note", "excerpt", "note"]);
+const CLEARABLE_SOURCE_KEYS: ReadonlySet<string> = new Set(["locator", "date_note", "note"]);
 
 /**
  * Applies a partial field patch to an existing PlaybookContent v3 deterministically without wiping sources or history.
@@ -249,6 +251,13 @@ export function applyPlaybookEvolutionPatch(
         code: "PATCH_FORBIDDEN_FIELD",
         path: `patch.${key}`,
         message: `Replacing or clearing ${key.replace(/^set_/, "")} is forbidden in evolve patches; use append_sources to add provenance, or update_sources to correct the details of a source already listed.`,
+      });
+    } else if (Object.prototype.hasOwnProperty.call(DEPRECATED_PATCH_MESSAGES, key)) {
+      issues.push({
+        severity: "error",
+        code: "DEPRECATED_FIELD",
+        path: `patch.${key}`,
+        message: DEPRECATED_PATCH_MESSAGES[key]!,
       });
     } else if (!ALLOWED_PATCH_KEYS.has(key)) {
       issues.push({
@@ -296,6 +305,16 @@ export function applyPlaybookEvolutionPatch(
     const existingRefs = new Set(next.sources.map((s) => s.ref));
     for (let i = 0; i < appendSources.length; i += 1) {
       const src = appendSources[i]!;
+      const rawSrcObj = src as unknown as Record<string, unknown>;
+      if (rawSrcObj.excerpt !== undefined && rawSrcObj.excerpt !== null) {
+        issues.push({
+          severity: "error",
+          code: "DEPRECATED_FIELD",
+          path: `patch.append_sources[${i}].excerpt`,
+          message:
+            "sources[].excerpt was removed; put verbatim source quotes in quotes on proof, why_it_works_quotes, comparison_table, or conflicts instead.",
+        });
+      }
       const ref = typeof src.ref === "string" ? src.ref.trim() : "";
       if (!ref) {
         issues.push({
@@ -345,12 +364,14 @@ export function applyPlaybookEvolutionPatch(
       for (const key of unknown) {
         issues.push({
           severity: "error",
-          code: key === "url" ? "PATCH_FORBIDDEN_FIELD" : "UNKNOWN_FIELD",
+          code: key === "url" ? "PATCH_FORBIDDEN_FIELD" : key === "excerpt" ? "DEPRECATED_FIELD" : "UNKNOWN_FIELD",
           path: `${path}.${key}`,
           message:
             key === "url"
               ? "A source keeps its url; add the other page with append_sources and move the citations to it."
-              : `Unknown source field "${key}".`,
+              : key === "excerpt"
+                ? "sources[].excerpt was removed; put verbatim source quotes in quotes on proof, why_it_works_quotes, comparison_table, or conflicts instead."
+                : `Unknown source field "${key}".`,
         });
       }
       if (unknown.length > 0) continue;
@@ -399,6 +420,15 @@ export function applyPlaybookEvolutionPatch(
     if (!isPlainObject(patch.set_at_a_glance)) {
       issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_at_a_glance", message: "patch.set_at_a_glance must be an object or null." });
     } else {
+      const rawAtg = patch.set_at_a_glance as unknown as Record<string, unknown>;
+      if (rawAtg.cost_note !== undefined && rawAtg.cost_note !== null) {
+        issues.push({
+          severity: "error",
+          code: "DEPRECATED_FIELD",
+          path: "patch.set_at_a_glance.cost_note",
+          message: "at_a_glance.cost_note was removed; express effort and budget in content.conditions instead.",
+        });
+      }
       next.at_a_glance = cloneValue(patch.set_at_a_glance);
     }
   }
@@ -408,6 +438,20 @@ export function applyPlaybookEvolutionPatch(
       patch.set_why_it_works !== undefined
         ? replaceUniqueStrings(patch.set_why_it_works, "patch.set_why_it_works", issues, next.why_it_works)
         : appendUniqueStrings(next.why_it_works, patch.append_why_it_works, "patch.append_why_it_works", issues);
+  }
+
+  if (patch.set_why_it_works_quotes === null) {
+    delete next.why_it_works_quotes;
+  } else if (patch.set_why_it_works_quotes !== undefined) {
+    const items = checkObjectArrayField<PlaybookQuote>(
+      patch.set_why_it_works_quotes,
+      "patch.set_why_it_works_quotes",
+      issues,
+    );
+    if (items) {
+      if (items.length > 0) next.why_it_works_quotes = items;
+      else delete next.why_it_works_quotes;
+    }
   }
 
   if (patch.set_flow === null) {
@@ -445,54 +489,6 @@ export function applyPlaybookEvolutionPatch(
     }
   }
 
-  if (patch.set_first_test === null) {
-    delete next.first_test;
-  } else if (patch.set_first_test !== undefined) {
-    if (!isPlainObject(patch.set_first_test)) {
-      issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test", message: "patch.set_first_test must be an object or null." });
-    } else {
-      const ftPatch = patch.set_first_test as Record<string, unknown>;
-      for (const k of Object.keys(ftPatch)) {
-        if (k !== "experiment" && k !== "pass_signal" && k !== "kill_criteria") {
-          issues.push({
-            severity: "error",
-            code: "UNKNOWN_FIELD",
-            path: `patch.set_first_test.${k}`,
-            message: `Unknown first_test patch field "${k}".`,
-          });
-        }
-      }
-      if (!isPlainObject(next.first_test)) {
-        next.first_test = { experiment: "", kill_criteria: "" };
-      }
-      if (ftPatch.experiment !== undefined) {
-        if (typeof ftPatch.experiment !== "string") {
-          issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test.experiment", message: "experiment must be a string." });
-        } else {
-          next.first_test.experiment = ftPatch.experiment.trim();
-        }
-      }
-      if (ftPatch.pass_signal !== undefined) {
-        if (ftPatch.pass_signal === null) {
-          delete next.first_test.pass_signal;
-        } else if (typeof ftPatch.pass_signal !== "string") {
-          issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test.pass_signal", message: "pass_signal must be a string." });
-        } else {
-          const trimmed = ftPatch.pass_signal.trim();
-          if (trimmed) next.first_test.pass_signal = trimmed;
-          else delete next.first_test.pass_signal;
-        }
-      }
-      if (ftPatch.kill_criteria !== undefined) {
-        if (typeof ftPatch.kill_criteria !== "string") {
-          issues.push({ severity: "error", code: "INVALID_TYPE", path: "patch.set_first_test.kill_criteria", message: "kill_criteria must be a string." });
-        } else {
-          next.first_test.kill_criteria = ftPatch.kill_criteria.trim();
-        }
-      }
-    }
-  }
-
   if (patch.set_prerequisites === null) {
     delete next.how_to.prerequisites;
   } else if (patch.set_prerequisites !== undefined) {
@@ -505,42 +501,22 @@ export function applyPlaybookEvolutionPatch(
     }
   }
 
+  const reservedStepIds = new Set<string>(options.reservedStepIds ?? []);
+  for (const existingStep of existing.how_to?.steps ?? []) {
+    if (typeof existingStep?.id === "string" && existingStep.id.trim()) {
+      reservedStepIds.add(existingStep.id.trim());
+    }
+  }
+
   if (!conflictedSets.has("set_steps")) {
     if (patch.set_steps !== undefined) {
       const steps = checkObjectArrayField<PlaybookStep>(patch.set_steps, "patch.set_steps", issues);
-      if (steps) next.how_to.steps = steps;
+      if (steps) next.how_to.steps = assignPlaybookStepIds(steps, reservedStepIds);
     } else {
       const steps = checkObjectArrayField<PlaybookStep>(patch.append_steps, "patch.append_steps", issues);
-      if (steps?.length) next.how_to.steps.push(...steps);
-    }
-  }
-
-  if (!conflictedSets.has("set_checks")) {
-    if (patch.set_checks !== undefined) {
-      const checks = checkObjectArrayField<PlaybookCheckItem>(patch.set_checks, "patch.set_checks", issues);
-      if (checks) {
-        if (checks.length > 0) next.how_to.checks = checks;
-        else delete next.how_to.checks;
-      }
-    } else {
-      const checks = checkObjectArrayField<PlaybookCheckItem>(patch.append_checks, "patch.append_checks", issues);
-      if (checks?.length) {
-        next.how_to.checks = [...(next.how_to.checks ?? []), ...checks];
-      }
-    }
-  }
-
-  if (!conflictedSets.has("set_my_runs")) {
-    if (patch.set_my_runs !== undefined) {
-      const runs = checkObjectArrayField<PlaybookRunLog>(patch.set_my_runs, "patch.set_my_runs", issues);
-      if (runs) {
-        if (runs.length > 0) next.my_runs = runs;
-        else delete next.my_runs;
-      }
-    } else {
-      const runs = checkObjectArrayField<PlaybookRunLog>(patch.append_my_runs, "patch.append_my_runs", issues);
-      if (runs?.length) {
-        next.my_runs = [...(next.my_runs ?? []), ...runs];
+      if (steps?.length) {
+        const baseSteps = assignPlaybookStepIds(next.how_to.steps, reservedStepIds);
+        next.how_to.steps = assignPlaybookStepIds([...baseSteps, ...steps], reservedStepIds);
       }
     }
   }
@@ -778,7 +754,6 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
   skip_if: string | null;
   source_urls: string[];
   related_ids: string[];
-  first_test_kill_criteria: string[];
   upstream: { playbook_id: string; version: number } | null;
   official_relations: Array<Pick<PlaybookOfficialRelation, "playbook_id" | "version" | "relation">>;
 } {
@@ -806,12 +781,6 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
     }
   }
 
-  const killText =
-    typeof content?.first_test?.kill_criteria === "string"
-      ? content.first_test.kill_criteria.trim()
-      : "";
-  const firstTestKillCriteria = killText ? [killText] : [];
-
   const cond: PlaybookConditions = {};
   if (content?.conditions?.budget) cond.budget = content.conditions.budget;
   if (content?.conditions?.cadence) cond.cadence = content.conditions.cadence;
@@ -837,7 +806,6 @@ export function extractPlaybookContentMeta(content: PlaybookContent): {
     skip_if: skipIf,
     source_urls: sourceUrls,
     related_ids: relatedIds,
-    first_test_kill_criteria: firstTestKillCriteria,
     upstream:
       content?.upstream && typeof content.upstream.playbook_id === "string" && typeof content.upstream.version === "number"
         ? { playbook_id: content.upstream.playbook_id, version: content.upstream.version }

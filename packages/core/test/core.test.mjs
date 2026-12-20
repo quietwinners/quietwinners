@@ -117,12 +117,12 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 28 tools", () => {
+  test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 29 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "2.18.0");
-    assert.equal(MCP_CONTRACT.tools.length, 28);
-    assert.equal(MCP_TOOL_NAMES.length, 28);
+    assert.equal(MCP_CONTRACT.interfaceVersion, "3.0.0");
+    assert.equal(MCP_CONTRACT.tools.length, 29);
+    assert.equal(MCP_TOOL_NAMES.length, 29);
     assert.equal(MCP_ERROR_CODES.length, 62);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
@@ -1200,30 +1200,37 @@ function makeSampleActiveContent() {
     at_a_glance: {
       best_for: "B2B SaaS with known incumbent competitors",
       skip_if: "Zero competitor search demand",
-      cost_note: "4-6 hours for 3 pages",
     },
     why_it_works: [
-      "Comparison pages capture switching intent directly from branded search queries [R1].",
+      "Comparison pages capture switching intent directly from branded search queries.",
     ],
-    proof: [],
-    first_test: {
-      experiment: "Ship 3 high-intent vs pages targeting top alternatives [Inference].",
-      pass_signal: "At least 50 impressions and 2 trial signups within 30 days [Inference].",
-      kill_criteria: "Zero impressions after 45 days means keyword difficulty is too high [Inference].",
-    },
+    why_it_works_quotes: [
+      {
+        ref: "R1",
+        text: "Comparison pages capture high-intent visitors comparing alternatives.",
+      },
+    ],
+    proof: [
+      {
+        subject: "Example Growth",
+        outcome: "positive",
+        metric: "4.2% vs 0.8% conversion",
+        takeaway: "Comparison pages converted at 4.2% compared to 0.8% on blog posts.",
+        quotes: [
+          {
+            ref: "R1",
+            text: "Comparison pages converted at 4.2% compared to 0.8% for top-of-funnel blog posts.",
+          },
+        ],
+      },
+    ],
     how_to: {
-      prerequisites: "List of top 5 competitors with verified pricing differences [R1].",
+      prerequisites: "List of top 5 competitors with verified pricing differences.",
       steps: [
         {
           title: "Build side-by-side matrix",
-          detail: "Publish honest feature and pricing tables with verified pricing dates [R1].",
-          caution: "Aggressive competitor bashing triggers legal takedowns and erodes buyer trust [R1].",
-        },
-      ],
-      checks: [
-        {
-          what: "Comparison pages are indexable and cite current pricing",
-          verify: "Inspect page source and confirm HTTP 200 with no noindex tag.",
+          detail: "Publish honest feature and pricing tables with verified pricing dates.",
+          caution: "Aggressive competitor bashing triggers legal takedowns and erodes buyer trust.",
         },
       ],
     },
@@ -1238,7 +1245,6 @@ function makeSampleActiveContent() {
         origin: "first_party_internal",
         published_at: "2026-10-01",
         verified_at: "2026-12-12",
-        excerpt: "Comparison pages converted at 4.2% compared to 0.8% for top-of-funnel blog posts.",
         note: "B2B SaaS dataset with existing DR 45 domain.",
       },
     ],
@@ -1299,7 +1305,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       null,
     );
     assert.equal(
-      validateToolArguments("save_my_playbook", {
+      validateToolArguments("update_my_playbook", {
         action: "rollback",
         private_playbook_id: "local_pb_comparison-pages",
         base_version: 3,
@@ -1308,12 +1314,35 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       null,
     );
     assert.equal(
-      validateToolArguments("save_my_playbook", {
+      validateToolArguments("update_my_playbook", {
         action: "fork",
         source_playbook_id: "pb_programmatic_seo",
         storage: "local",
       }),
       null,
+    );
+    assert.equal(
+      validateToolArguments("save_my_playbook", {
+        action: "note",
+        playbook_id: "pb_programmatic_seo",
+        my_notes: {
+          step_notes: [{ step_id: "s1", note: "Try on our pricing calculator first." }],
+        },
+      }),
+      null,
+    );
+    // Deprecated body fields return explicit migration hints from validateToolArguments.
+    const deprecatedCheck = validateToolArguments("save_my_playbook", {
+      action: "create",
+      title: "Deprecated Field Test",
+      content: {
+        ...makeSampleActiveContent(),
+        first_test: { experiment: "Old", kill_criteria: "Old" },
+      },
+    });
+    assert.ok(
+      Array.isArray(deprecatedCheck) &&
+        deprecatedCheck.some((p) => p.problem.includes("my_notes.first_test")),
     );
     assert.equal(
       validateToolArguments("save_my_playbook", {
@@ -1502,11 +1531,6 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     let seq = 0;
 
     const emptyQuality = {
-      total_statements: 1,
-      cited_statements: 1,
-      inference_only_statements: 0,
-      unverified_statements: 0,
-      inference_only_ratio: 0,
       warnings: [],
     };
 
@@ -1551,7 +1575,6 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
           appliesTo: input.appliesTo ?? {},
           sourceUrls: meta.source_urls,
           relatedIds: meta.related_ids,
-          firstTestKillCriteria: meta.first_test_kill_criteria,
           content: input.content,
           bodyMarkdown: bodyMd,
           baseVersion: 1,
@@ -1708,8 +1731,8 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     assert.deepEqual(created.value.tags, ["programmatic_seo", "seo"]);
     assert.deepEqual(created.value.custom_tags, ["bofu"]);
 
-    // Evolve works cleanly and appends history.
-    const evolved = await dispatch("save_my_playbook", {
+    // Evolve works cleanly via update_my_playbook and appends history.
+    const evolved = await dispatch("update_my_playbook", {
       action: "evolve",
       private_playbook_id: created.value.private_playbook_id,
       base_version: 1,
@@ -1717,7 +1740,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       change_type: "addition",
       change_reason: "Validated in own B2B launch test",
       patch: {
-        set_first_test: { experiment: "Tested 2 pages with 3.8% trial conversion [Inference]." },
+        set_prerequisites: "Top 5 competitors with pricing snapshots.",
       },
     });
     assert.equal(evolved.type, "ok");
@@ -1726,7 +1749,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     assert.equal(evolved.value.version_label, "1.1");
 
     // Block-level set_* replacement succeeds in place while rejecting set_sources via inputSchema.
-    const replaced = await dispatch("save_my_playbook", {
+    const replaced = await dispatch("update_my_playbook", {
       action: "evolve",
       private_playbook_id: created.value.private_playbook_id,
       base_version: 2,
@@ -1734,7 +1757,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       change_type: "wording",
       change_reason: "Fix step wording in place",
       patch: {
-        set_steps: [{ title: "Wrap code in backticks", detail: "Use inline backticks for HTML snippets [R1]." }],
+        set_steps: [{ title: "Wrap code in backticks", detail: "Use inline backticks for HTML snippets." }],
       },
     });
     assert.equal(replaced.type, "ok");
@@ -1747,7 +1770,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       "Wrap code in backticks",
     );
 
-    const badSetSources = validateToolArguments("save_my_playbook", {
+    const badSetSources = validateToolArguments("update_my_playbook", {
       action: "evolve",
       private_playbook_id: created.value.private_playbook_id,
       base_version: 3,
@@ -1759,7 +1782,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
 
     await assert.rejects(
       () =>
-        dispatch("save_my_playbook", {
+        dispatch("update_my_playbook", {
           action: "evolve",
           private_playbook_id: created.value.private_playbook_id,
           base_version: 3,
@@ -1780,18 +1803,18 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       private_playbook_id: id,
       base_version: 3,
       change_reason: "Tighten the first step",
-      patch: { set_prerequisites: "A keyword list with calculation intent [R1]." },
+      patch: { set_prerequisites: "A keyword list with calculation intent." },
     };
     for (const evolution_action of ["REINFORCE", "REFINE", "CONFLICT", "SUPERSEDE"]) {
-      await assert.rejects(() => dispatch("save_my_playbook", { ...evolveArgs, evolution_action }), changeTypeProblem, evolution_action);
+      await assert.rejects(() => dispatch("update_my_playbook", { ...evolveArgs, evolution_action }), changeTypeProblem, evolution_action);
     }
     await assert.rejects(
-      () => dispatch("save_my_playbook", { ...evolveArgs, evolution_action: "REFINE", change_type: "major" }),
+      () => dispatch("update_my_playbook", { ...evolveArgs, evolution_action: "REFINE", change_type: "major" }),
       (err) => changeTypeProblem(err) && err.data.fields.find((f) => f.path === "change_type").problem.startsWith("must be one of"),
     );
     await assert.rejects(
       () =>
-        dispatch("save_my_playbook", {
+        dispatch("update_my_playbook", {
           ...evolveArgs,
           evolution_action: "CHECK",
           change_type: "wording",
@@ -1800,7 +1823,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       changeTypeProblem,
     );
     await assert.rejects(
-      () => dispatch("save_my_playbook", { ...evolveArgs, evolution_action: "CHECK" }),
+      () => dispatch("update_my_playbook", { ...evolveArgs, evolution_action: "CHECK" }),
       (err) =>
         err.code === "INVALID_ARGUMENTS" &&
         err.data.fields.some((f) => f.path === "evolution_action" && f.problem.includes("patch.set_prerequisites")),
@@ -1808,7 +1831,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     );
     await assert.rejects(
       () =>
-        dispatch("save_my_playbook", {
+        dispatch("update_my_playbook", {
           ...evolveArgs,
           patch: { mark_official_checked: true },
           evolution_action: "CHECK",
@@ -1817,24 +1840,20 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       (err) => err.code === "INVALID_ARGUMENTS" && err.data.fields.some((f) => f.problem.includes("title")),
     );
     await assert.rejects(
-      () => dispatch("save_my_playbook", { action: "create", title: "Typed create", change_type: "addition", content: makeSampleActiveContent() }),
+      () => dispatch("update_my_playbook", { action: "archive", private_playbook_id: id, base_version: 3, archived: true, change_reason: "Retired", change_type: "wording" }),
       changeTypeProblem,
     );
     await assert.rejects(
-      () => dispatch("save_my_playbook", { action: "archive", private_playbook_id: id, base_version: 3, archived: true, change_reason: "Retired", change_type: "wording" }),
+      () => dispatch("update_my_playbook", { action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 1, change_type: "addition" }),
       changeTypeProblem,
     );
     await assert.rejects(
-      () => dispatch("save_my_playbook", { action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 1, change_type: "addition" }),
-      changeTypeProblem,
-    );
-    await assert.rejects(
-      () => dispatch("save_my_playbook", { action: "fork", source_playbook_id: "pb_programmatic_seo", patch: { set_prerequisites: "Own keyword list [R1]." } }),
+      () => dispatch("update_my_playbook", { action: "fork", source_playbook_id: "pb_programmatic_seo", patch: { set_prerequisites: "Own keyword list." } }),
       changeTypeProblem,
       "a fork carries changes, so it says their type",
     );
     assert.equal(records.get(id).baseVersion, 3, "refused saves wrote nothing");
-    const checked = await dispatch("save_my_playbook", {
+    const checked = await dispatch("update_my_playbook", {
       ...evolveArgs,
       evolution_action: "CHECK",
       patch: { mark_official_checked: true },
@@ -1843,8 +1862,8 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     assert.deepEqual(evolveChangeTypes.at(-1), ["CHECK", null]);
 
     // Restoring hands its required reason to the store, as archiving does.
-    await dispatch("save_my_playbook", { action: "archive", private_playbook_id: id, base_version: 4, archived: true, change_reason: "Paused" });
-    await dispatch("save_my_playbook", { action: "archive", private_playbook_id: id, base_version: 5, archived: false, change_reason: "Back in use" });
+    await dispatch("update_my_playbook", { action: "archive", private_playbook_id: id, base_version: 4, archived: true, change_reason: "Paused" });
+    await dispatch("update_my_playbook", { action: "archive", private_playbook_id: id, base_version: 5, archived: false, change_reason: "Back in use" });
     assert.deepEqual(
       updateInputs.slice(-2).map((input) => [input.archived, input.archiveNote, input.restoreNote]),
       [
@@ -1903,7 +1922,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     // Rejects combining rollback_to_version with direct edits.
     await assert.rejects(
       () =>
-        dispatch("save_my_playbook", {
+        dispatch("update_my_playbook", {
           action: "rollback",
           private_playbook_id: created.value.private_playbook_id,
           base_version: 3,

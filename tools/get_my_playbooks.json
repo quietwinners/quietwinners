@@ -8,8 +8,9 @@
   "input": {
     "type": "object",
     "properties": {
-      "mode": { "type": "string", "enum": ["list", "detail", "audit"], "default": "list" },
+      "mode": { "type": "string", "enum": ["list", "dedup", "detail", "audit"], "default": "list" },
       "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+      "project_id": { "$ref": "#/$defs/project_id" },
       "query": { "type": "string", "minLength": 1, "maxLength": 200 },
       "tags": {
         "type": "array",
@@ -89,6 +90,7 @@
     "INVALID_ARGUMENTS",
     "INSUFFICIENT_SCOPE",
     "PRIVATE_PLAYBOOK_NOT_FOUND",
+    "PROJECT_NOT_FOUND",
     "RATE_LIMITED",
     "SERVICE_UNAVAILABLE",
     "INTERNAL_ERROR"

@@ -6,15 +6,15 @@ Read one or more founder playbooks
 
 ## Description
 
-Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, optional small test or `claim_check` verdict and proof, and cited sources), monthly stats, and site examples. Read-only and spends no credits.
+Read the full Quiet Winners founder playbook for one `playbook_id`, or a batch of up to 10 shortlisted playbooks via `playbook_ids`, including structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources), attached personal notes (`my_notes`), monthly stats, and site examples. Read-only and spends no credits.
 
-Call this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage.
+Call this only for the 1 to 5 playbooks shortlisted via `search_playbooks` for the current question; do not bulk-export the library. Pass `project_id` or `context_override` so site examples match the user's product and stage; `project_id` also filters returned `my_notes` (omit to see all personal notes with `project_name`).
 
 Hosted playbooks return structured `content`, `body_markdown`, monthly adoption/tracking `stats` (no causal win-rate claims), and `benchmark`, `crash`, and `recovery` examples with `evidence_urls`. Free samples (`is_sample` true) open on any tier; other hosted playbooks need Pro or Max (`MEMBERSHIP_REQUIRED`). Signed-in users also get `my_version` (their copy and whether it is behind) and `invalidated_for_me` (an entry of theirs replaces or disproves it): advise from their copy and skip invalidated ones. Name versions to people by `version_label` (and `latest_version_label` on single reads).
 
 ## Local description
 
-Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, optional small test or `claim_check` verdict and proof, and cited sources). Read-only and spends no credits.
+Read one Quiet Winners playbook from the user's local files on this self-hosted server by `playbook_id`, or a batch of up to 10 via `playbook_ids`, including its structured content (tags, who it fits, conditions, why it works, real examples, steps with cautions, or `claim_check` verdict and proof, plus cited sources) and attached personal notes (`my_notes`). Read-only and spends no credits.
 
 Call this only for playbooks shortlisted via `search_playbooks` for the current question.
 
@@ -96,7 +96,7 @@ Optional version to list changes from, such as `upstream.version` or `official_r
 
 ### fields
 
-Optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `first_test`, `how_to`, `sources`) to keep while dropping the rest to save tokens.
+Optional list of top-level `content` sections (`at_a_glance`, `claim_verdict`, `why_it_works`, `flow`, `proof`, `comparison_table`, `how_to`, `sources`) to keep while dropping the rest to save tokens.
 
 ## Local parameters
 

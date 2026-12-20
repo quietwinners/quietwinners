@@ -1,5 +1,5 @@
 {
-  "interface_version": "2.18.0",
+  "interface_version": "3.0.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -24,6 +24,7 @@
     "get_playbook",
     "get_my_playbooks",
     "save_my_playbook",
+    "update_my_playbook",
     "get_my_projects",
     "save_my_project",
     "get_watch_updates",

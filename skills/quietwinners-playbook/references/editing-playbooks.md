@@ -1,0 +1,62 @@
+# Editing, forking, and maintaining playbooks
+
+Read this only when editing an existing private playbook, forking an official playbook, logging own experiment runs or project notes on an existing entry, rolling back, archiving, auditing library health, or syncing official updates.
+
+## Tools
+
+- `update_my_playbook`: edit (`evolve`), `fork`, `rollback`, or soft-`archive` an existing private playbook. Accepts optional `my_notes` in the same call.
+- `save_my_playbook` (`action` `note`): attach or update personal notes (`my_notes`: `step_notes`, `first_test`, `runs`, `append_runs`) on an existing private playbook (`private_playbook_id`) or an official playbook (`playbook_id`) without touching the playbook body. When the user already has an active fork of that official playbook, notes attach to the active fork (`redirected_from_playbook_id`).
+
+## Evolving a private playbook (`evolve`)
+
+1. Load the current entry via `get_my_playbooks` (`private_playbook_id`).
+2. Call `update_my_playbook` with `action` `evolve`, `private_playbook_id`, `base_version`, `evolution_action`, `change_type` (omit on `CHECK`), `change_reason`, and a partial `patch` (omit full `content`).
+3. Use `append_*` or section `set_*` inside `patch`: `set_tags`, `set_conditions`, `set_at_a_glance`, `set_why_it_works`, `set_why_it_works_quotes`, `set_flow`, `set_proof`, `set_comparison_table`, `set_prerequisites`, `set_steps`, `set_claim_verdict`, `set_conflicts`, `set_related`, `set_notes`, `append_sources`, `update_sources`, `append_proof`, `append_related`, `add_conflicts`, `set_superseded`, `set_upstream`, `set_official_relations`, `mark_official_checked`.
+   - Never mix `set_*` and `append_*` on the same field.
+   - `set_flow`, `set_comparison_table`, `set_why_it_works`, and `set_why_it_works_quotes` accept `null` (or empty) to clear.
+   - **Keep step `id`s stable**: every step carries a server-assigned `id` (such as `s1`, `s2`). When updating `set_steps`, carry back each unchanged or edited step's existing `id` so existing `my_notes.step_notes` stay on the right step; omit `id` only for new steps. Notes on removed steps fall back to playbook level (`step_id: null`).
+4. Pick `evolution_action`:
+   - `REINFORCE`: adds supporting evidence (`append_proof` + `append_sources`, or `my_notes.append_runs`). Upgrade `patch.evidence_level` to `L3` if `L4`-`L5` when first-party runs confirm the tactic.
+   - `REFINE`: updates wording, steps, scope, or promotes a `draft` to `active` (`patch.knowledge_status` `active`).
+   - `CONFLICT`: sources disagree on the tactic as written; sets `knowledge_status` `contested` and requires `patch.add_conflicts` with `side_a_quotes` and `side_b_quotes`. If you rewrite the tactic around the disputed part, set `knowledge_status` back to `active`.
+   - `SUPERSEDE`: retired tactic; sets `knowledge_status` `superseded` with `patch.set_superseded` (auto-filled if omitted).
+   - `CHECK`: records a review without changing content meaning (such as `mark_official_checked`, `set_upstream`, or `set_official_relations`); omit `change_type`.
+5. Pick `change_type` (required on every content change and `fork`; never with `CHECK`, `archive`, or `rollback`; choose the largest change):
+   - `wording`: phrasing only, same meaning.
+   - `addition`: new evidence, examples, or steps.
+   - `correction`: an earlier point no longer holds.
+   - `scope`: who it fits changed.
+6. Before saving, read the merged playbook for contradictions between old and new parts and run the read-back check in [playbook-rubric.md](playbook-rubric.md) §7.
+
+## Logging your own runs and small tests (`my_notes`)
+
+Keep user-specific notes, project examples, `first_test`, and first-party `runs` inside `my_notes`, never inside the shared playbook body.
+
+- **Log a run without editing the body**: call `save_my_playbook` (`action` `note`, `private_playbook_id` or `playbook_id`, `my_notes` with optional `project_id` and `append_runs` containing `date`, `outcome`, `summary`, optional `sources`).
+- **Log a run while updating the body** (such as raising `evidence_level` to `L3`): pass `my_notes` alongside `patch` on `update_my_playbook` (`action` `evolve`).
+- **Write a first small test**: only when the user asks to try a tactic on their product; save it in `my_notes.first_test` (`experiment`, optional `pass_signal`, `kill_criteria`) via `save_my_playbook` (`action` `note`).
+- Offer to also record the run on the user's project via `save_my_project` (confirm first).
+
+## Forking an official playbook (`fork`)
+
+Browse official playbooks with `search_playbooks` (`mode` `catalog` -> `list` -> optional `summary`) and read full cards with `get_playbook` (`playbook_id` or `playbook_ids`, 1-10; `is_sample` `true` on any tier, others require Pro/Max).
+
+- **To use an official playbook as-is**: do not fork it. Read it, attach personal notes or project examples directly via `save_my_playbook` (`action` `note`, `playbook_id`, `my_notes`), or log it on a project via `save_my_project`.
+- **To change the playbook body itself**: call `update_my_playbook` (`action` `fork`, `source_playbook_id`, `change_type`, `change_reason`) with the user's changes as `patch` (or full rebuilt `content`). The server records `content.upstream` and back-links it in `content.related`.
+
+## Versions, rollback, and archive
+
+- Always name versions to the user by `version_label` (such as `v2.1`), never by integer `version` or `base_version`.
+- `correction` and `scope` raise the major number (`v2.1` -> `v3.0`), `addition` raises the minor (`v2.1` -> `v2.2`), and `wording` raises neither. New entries and forks start at `v1.0`; `CHECK`, `archive`, and restore keep the label; `rollback` adds a minor step within the same major version and a major step otherwise.
+- Confirm before `rollback` (`rollback_to_version`, `base_version`, `change_reason`) or `archive` (`archived` `true`/`false`, `base_version`, `change_reason`) unless the user just asked for it. Archiving is reversible (soft-archive only).
+
+## Health audit, local files, and conflicts
+
+- **Audit**: call `get_my_playbooks` (`mode` `audit`, read-only) to inspect validation `issues`, `contested_ids`, `stale_ids` (> 180 days), `superseded_ids`, `upstream_behind_ids`, `upstream_withdrawn_ids`, `align_candidate_ids`, and `relation_recheck_ids`. Use `fields` for trimmed detail reads and `include_revisions` `true` (up to 5 revisions) when reviewing history.
+- **ID prefix routing**: local Markdown files in `QUIETWINNERS_PLAYBOOKS_DIR` carry `local_pb_<slug>` (with personal notes stored in a separate local file, default `~/.quietwinners/playbook-notes.json` or `QUIETWINNERS_PLAYBOOK_NOTES`); hosted cloud entries carry UUIDs. Pass `import_key` on `save_my_playbook` (`action` `create`) for idempotent local-to-hosted imports.
+- **`HAND_EDITED_MARKDOWN_CONFLICT`**: read `body_markdown` via `get_my_playbooks`, fold the user's hand edits into `patch`, confirm, and retry `update_my_playbook` (`action` `evolve`) with `reconcile_markdown_sha256`. On `YAML_PARSE_ERROR` or `UNKNOWN_FIELD`, ask the user to fix the disk YAML first.
+- **`PRIVATE_PLAYBOOK_VERSION_CONFLICT`**: refetch via `get_my_playbooks` and retry with the fresh `base_version`.
+
+## Official updates, withdrawals, overlaps, and conflicts
+
+When a forked copy shows `upstream.behind` or `upstream.withdrawn`, when `audit` surfaces `ALIGN_WITH_OFFICIAL`, `OFFICIAL_WITHDRAWN`, or `RECHECK_OFFICIAL_RELATION`, or when the user's evidence contradicts an official playbook, follow [official-updates.md](official-updates.md). The user's own verified version comes first: advise from it, and note where an official playbook disagrees with their results.

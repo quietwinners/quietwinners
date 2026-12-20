@@ -250,12 +250,52 @@ function dedupeProblems(problems: McpFieldProblem[]): McpFieldProblem[] {
   return out;
 }
 
+const DEPRECATED_PLAYBOOK_SCHEMA_HINTS: ReadonlyArray<{ pattern: RegExp; problem: string }> = [
+  {
+    pattern: /^(?:content\.sources\[\d+\]|patch\.(?:append_sources|update_sources)\[\d+\])\.excerpt$/,
+    problem:
+      "was removed; put verbatim source quotes in quotes on proof, why_it_works_quotes, comparison_table, or conflicts instead",
+  },
+  {
+    pattern: /^(?:content\.how_to\.checks|patch\.(?:append_checks|set_checks))$/,
+    problem: "was removed; fold essential actions into steps or omit checks",
+  },
+  {
+    pattern: /^(?:content\.at_a_glance|patch\.set_at_a_glance)\.cost_note$/,
+    problem: "was removed; express effort and budget in content.conditions instead",
+  },
+  {
+    pattern: /^(?:content\.first_test|patch\.set_first_test)$/,
+    problem: "was removed from playbook content; save product-specific validation plans in my_notes.first_test instead",
+  },
+  {
+    pattern: /^(?:content\.my_runs|patch\.(?:append_my_runs|set_my_runs))$/,
+    problem: "was removed from playbook content; save your own test runs in my_notes.runs or my_notes.append_runs instead",
+  },
+];
+
+function enhanceDeprecatedPlaybookProblem(tool: McpToolName, problem: McpFieldProblem): McpFieldProblem {
+  if (
+    (tool === "save_my_playbook" || tool === "update_my_playbook") &&
+    problem.code === "additionalProperties"
+  ) {
+    for (const hint of DEPRECATED_PLAYBOOK_SCHEMA_HINTS) {
+      if (hint.pattern.test(problem.path)) {
+        return { ...problem, problem: hint.problem, code: "DEPRECATED_FIELD" };
+      }
+    }
+  }
+  return problem;
+}
+
 export function validateToolArguments(
   tool: McpToolName,
   args: Record<string, unknown>,
 ): McpFieldProblem[] | null {
   const schema = mcpToolDefinition(tool).inputSchema;
-  const problems = validateSchema(schema, args, schema, "");
+  const problems = validateSchema(schema, args, schema, "").map((p) =>
+    enhanceDeprecatedPlaybookProblem(tool, p),
+  );
   return problems.length ? dedupeProblems(problems) : null;
 }
 

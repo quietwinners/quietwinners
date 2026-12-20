@@ -92,11 +92,20 @@ export type PlaybookClaimVerdict =
   | "contradicted"
   | "insufficient_evidence";
 
+export interface PlaybookQuote {
+  /** Citation ref matching an entry in `content.sources` (for example "R1"). */
+  ref: string;
+  /** Verbatim original-language sentence from the source (at most 500 characters). */
+  text: string;
+  /** True when transcribed from text inside an image, chart, or screenshot. */
+  from_image?: boolean;
+}
+
 export interface PlaybookAtAGlance {
   best_for: string;
-  /** Who should not use it. Required on tactics. */
+  /** Optional: who should not use it. */
   skip_if?: string;
-  /** The work or money it takes, in a few words, shown next to the conditions (e.g. "one afternoon"). */
+  /** @deprecated Removed from new writes; retained only for reading legacy playbooks. */
   cost_note?: string;
 }
 
@@ -113,6 +122,8 @@ export interface PlaybookComparisonTable {
   caption?: string;
   columns: string[];
   rows: PlaybookComparisonTableRow[];
+  /** Verbatim original-language quotes from `content.sources` backing this table. */
+  quotes?: PlaybookQuote[];
 }
 
 export interface PlaybookProofItem {
@@ -121,6 +132,12 @@ export interface PlaybookProofItem {
   metric?: string;
   takeaway: string;
   host?: string;
+  /** When the event or test happened (for example "2018"), only when different from source published_at. */
+  when?: string;
+  /** One factual caveat affecting how a reader weighs this row. */
+  caveat?: string;
+  /** Verbatim original-language quotes from `content.sources` backing this row. */
+  quotes?: PlaybookQuote[];
   verified_at?: string;
   data_sources?: PlaybookVerificationSource[];
 }
@@ -133,6 +150,8 @@ export interface PlaybookFirstTest {
 
 
 export interface PlaybookStep {
+  /** Stable step identifier assigned by the server (for example "s1") and preserved across edits. */
+  id?: string;
   title: string;
   /** Left out when the title already says it all. */
   detail?: string;
@@ -166,7 +185,7 @@ export interface PlaybookCheckItem {
 export interface PlaybookHowTo {
   prerequisites?: string;
   steps: PlaybookStep[];
-  /** Checks an assistant can run after the steps. Not shown on the page. */
+  /** @deprecated Removed from new writes; retained only for reading legacy playbooks. */
   checks?: PlaybookCheckItem[];
 }
 
@@ -182,7 +201,7 @@ export interface PlaybookSource {
   published_at: string | null;
   date_note?: string;
   verified_at: string;
-  /** Short original-language excerpt preserved without translation to guard against link rot. */
+  /** @deprecated Removed from new writes; retained only for reading legacy playbooks. */
   excerpt?: string;
   note?: string;
 }
@@ -199,7 +218,6 @@ export interface PlaybookSourceUpdate {
   published_at?: string | null;
   date_note?: string | null;
   verified_at?: string;
-  excerpt?: string | null;
   note?: string | null;
 }
 
@@ -223,7 +241,56 @@ export interface PlaybookClaimVerdictRecord {
 export interface PlaybookConflict {
   side_a: string;
   side_b: string;
+  /** Verbatim original-language quotes from `content.sources` backing side A. */
+  side_a_quotes?: PlaybookQuote[];
+  /** Verbatim original-language quotes from `content.sources` backing side B. */
+  side_b_quotes?: PlaybookQuote[];
   open_question: string;
+}
+
+export interface PlaybookStepNote {
+  /** Step id (`content.how_to.steps[].id`) this note attaches to, or null for playbook-level notes. */
+  step_id?: string | null;
+  /** Product-specific guidance or adaptation for this step or for the playbook as a whole. */
+  note?: string;
+  /** Product-specific copyable examples (`compare` or `snippet`). */
+  examples?: PlaybookExampleArtifact[];
+}
+
+export interface PlaybookPersonalRun {
+  date: string;
+  outcome: PlaybookRunOutcome;
+  summary: string;
+  /** Optional provenance note (for example where the numbers came from or test window). */
+  source_note?: string;
+}
+
+export interface PlaybookMyNotesInput {
+  /** Optional project id from `get_my_projects`, or null when not tied to one project. */
+  project_id?: string | null;
+  /** Step-level and playbook-level product adaptations and examples. */
+  step_notes?: PlaybookStepNote[];
+  /** Optional product-specific validation test, or null to clear it. */
+  first_test?: PlaybookFirstTest | null;
+  /** Replaces stored test runs for this project scope. Cannot combine with `append_runs`. */
+  runs?: PlaybookPersonalRun[];
+  /** Appends test runs for this project scope without overwriting earlier ones. */
+  append_runs?: PlaybookPersonalRun[];
+}
+
+export interface StoredPlaybookMyNotes {
+  playbook_id: string;
+  playbook_scope: "private" | "official";
+  project_id: string | null;
+  project_name?: string | null;
+  step_notes: Array<{
+    step_id: string | null;
+    note?: string;
+    examples?: PlaybookExampleArtifact[];
+  }>;
+  first_test?: PlaybookFirstTest | null;
+  runs: PlaybookPersonalRun[];
+  updated_at: string;
 }
 
 export interface PlaybookSuperseded {
@@ -274,21 +341,23 @@ export interface PlaybookContent {
   conditions?: PlaybookConditions;
   /** Who it fits, who it does not, and what it takes. */
   at_a_glance?: PlaybookAtAGlance;
-  /** One short paragraph on why the tactic works. Tactics only. */
+  /** Optional short paragraph on why the tactic works when the source explains why. Tactics only. */
   why_it_works: string[];
+  /** Verbatim original-language quotes from `content.sources` backing `why_it_works`. */
+  why_it_works_quotes?: PlaybookQuote[];
   /** Optional 2-6 node process/funnel flow diagram rendered when the tactic has a clear multi-stage pipeline. */
   flow?: PlaybookFlowStep[];
-  /** Real-world site or empirical evidence surfaced directly under why_it_works (optional when community-sourced). */
+  /** Real-world site, rule, or empirical evidence with source quotes. */
   proof: PlaybookProofItem[];
   /** Optional 2-6 row x 2-4 col benchmark or option comparison table when genuine numeric/structured data exists. */
   comparison_table?: PlaybookComparisonTable;
-  /** Optional smallest practical validation test, pass signal, and explicit stop-loss criteria (recommended for experiments; omit for compliance/architecture rules). */
+  /** @deprecated Removed from new writes; product-specific validation tests live in `my_notes.first_test`. */
   first_test?: PlaybookFirstTest;
   /** What to do. Empty on claim checks, which change a belief instead of asking for work. */
   how_to: PlaybookHowTo;
-  /** Grounded citations referenced inline via [R#]. */
+  /** Grounded source records referenced by `quotes` or inline `[label](R#)` links. */
   sources: PlaybookSource[];
-  /** Optional first-party run history recorded on private playbooks. */
+  /** @deprecated Removed from new writes; personal run logs live in `my_notes.runs`. */
   my_runs?: PlaybookRunLog[];
   /** Required verdict record for active claim_check entries. */
   claim_verdict?: PlaybookClaimVerdictRecord;
@@ -322,20 +391,16 @@ export interface PlaybookEvolutionPatch {
   set_at_a_glance?: PlaybookAtAGlance | null;
   append_why_it_works?: string[];
   set_why_it_works?: string[];
+  set_why_it_works_quotes?: PlaybookQuote[] | null;
   set_flow?: PlaybookFlowStep[] | null;
   append_proof?: PlaybookProofItem[];
   set_proof?: PlaybookProofItem[];
   set_comparison_table?: PlaybookComparisonTable | null;
-  set_first_test?: PlaybookFirstTestPatch | null;
   set_prerequisites?: string | null;
   append_steps?: PlaybookStep[];
   set_steps?: PlaybookStep[];
-  append_checks?: PlaybookCheckItem[];
-  set_checks?: PlaybookCheckItem[];
   append_sources?: PlaybookSource[];
   update_sources?: PlaybookSourceUpdate[];
-  append_my_runs?: PlaybookRunLog[];
-  set_my_runs?: PlaybookRunLog[];
   set_claim_verdict?: PlaybookClaimVerdictRecord | null;
   add_conflicts?: PlaybookConflict[];
   set_conflicts?: PlaybookConflict[];
@@ -365,11 +430,6 @@ export interface PlaybookValidationIssue {
 }
 
 export interface PlaybookQualityReport {
-  total_statements: number;
-  cited_statements: number;
-  inference_only_statements: number;
-  unverified_statements: number;
-  inference_only_ratio: number;
   warnings: PlaybookValidationIssue[];
 }
 
@@ -386,6 +446,12 @@ export interface PlaybookDuplicateMatch {
   existing_playbook_id: string;
   reason: string;
   matched_url: string | null;
+}
+
+export interface PlaybookSameSourceMatch {
+  private_playbook_id: string;
+  title: string;
+  matched_url: string;
 }
 
 export interface PlaybookAuditIssue {
@@ -405,7 +471,6 @@ export interface PlaybookAuditReport {
   archived_count: number;
   contested_ids: string[];
   stale_ids: string[];
-  high_inference_ids: string[];
   superseded_ids: string[];
   /** Private copies whose official playbook is newer than their base. */
   upstream_behind_ids?: string[];

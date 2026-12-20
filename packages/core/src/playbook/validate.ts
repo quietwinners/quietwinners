@@ -1,6 +1,6 @@
-// Deterministic three-tier validator for PlaybookContent v3: attribution closure, open-set tags,
-// structured conditions, visual block constraints, secret scanning, tiered private/public gates,
-// and duplicate detection.
+// Deterministic three-tier validator for PlaybookContent v3: quote format and reference closure,
+// open-set tags, structured conditions, stable step IDs, personal notes validation, secret scanning,
+// tiered private/public gates, and duplicate detection.
 import type {
   PlaybookAppliesTo,
   PlaybookAtAGlance,
@@ -16,16 +16,22 @@ import type {
   PlaybookFirstTest,
   PlaybookFlowStep,
   PlaybookHistoryItem,
+  PlaybookMyNotesInput,
+  PlaybookPersonalRun,
   PlaybookProofItem,
   PlaybookQualityReport,
+  PlaybookQuote,
   PlaybookRelatedLink,
   PlaybookRunLog,
+  PlaybookSameSourceMatch,
   PlaybookSource,
   PlaybookStep,
+  PlaybookStepNote,
   PlaybookOfficialRelation,
   PlaybookValidationIssue,
   PlaybookValidationResult,
   PlaybookValidationScope,
+  StoredPlaybookMyNotes,
   TermNormalization,
 } from "./types.js";
 import {
@@ -54,6 +60,10 @@ import {
 const DAY_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const PARTIAL_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/;
 const REF_ID_RE = /^R[1-9]\d*$/;
+export const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+export const MAX_PLAYBOOK_QUOTE_CHARS = 500;
+export const MAX_PLAYBOOK_QUOTES_PER_BLOCK = 10;
+export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 400;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]`, and prose links to a source: `[their policy](R2)`.
 const INLINE_REF_RE =
   /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)+)\]|\[(R[1-9]\d*)(?:\s+[^\]]{1,80})?\]|\[[^\]\n]{1,120}\]\((R[1-9]\d*)\)/g;
@@ -63,7 +73,7 @@ const CODE_SPAN_RE = /`[^`\n]+`/g;
 // Lengths are capped so that a pasted page full of brackets still scans in linear time.
 const MALFORMED_CITATION_RE = /\[[^\]\n]{1,400}\]\([^)\n]{0,400}\)|\[R\d[^\]\n]{0,200}\]/g;
 
-// English attribution tags plus common CJK bracketed equivalents written via Unicode escapes to keep source ASCII-only.
+// Legacy attribution tags kept for stripping older playbooks when rendering plain text.
 const CJK_INFERENCE_CORE = "(?:\\u63a8\\u65ad|\\u63a8\\u6f14|\\u63a8\\u6d4b|\\u63a8\\u7406)";
 const CJK_UNVERIFIED_CORE =
   "(?:\\u672a\\u6838(?:\\u5b9e|\\u9a8c)?|\\u672a\\u9a8c\\u8bc1|\\u5f85(?:\\u6838\\u5b9e|\\u9a8c\\u8bc1))";
@@ -82,19 +92,6 @@ const UNVERIFIED_TAG_RE = buildLocalizedTagRegex("unverified", CJK_UNVERIFIED_CO
 const CITATION_TAG_RE = new RegExp(
   `[ \\t]{0,4}(?:${INLINE_REF_RE.source}|${INFERENCE_TAG_RE.source}|${UNVERIFIED_TAG_RE.source})`,
   "gi",
-);
-
-// High-precision detector for misspelled or unsupported attribution tags (never flags normal links or UI labels).
-const UNKNOWN_TORTOISE_TAG_RE = /\u3014([^\u3014\u3015]{1,16})\u3015/g;
-const UNKNOWN_ASCII_ATTR_RE =
-  /(?<![A-Za-z0-9_`])(\[(?:inferred|assumption|assumed|speculation|guess|hypothesis|unconfirmed|unproven)\])(?![(`])/gi;
-const UNKNOWN_LOWERCASE_REF_RE =
-  /(?<![A-Za-z0-9_`])(\[(?:[Rr][1-9]\d*(?:\s*,\s*[Rr][1-9]\d*)+|r[1-9]\d*(?:\s+[^\]]{1,80})?)\])(?![(`])/g;
-const UNKNOWN_CJK_NEAR_MISS_CORE =
-  "(?:\\u5047\\u8bbe|\\u731c\\u6d4b|\\u4f30\\u8ba1|\\u672a\\u8bc1\\u5b9e|\\u5f85\\u786e\\u8ba4)";
-const UNKNOWN_CJK_ATTR_RE = new RegExp(
-  `(\\[${UNKNOWN_CJK_NEAR_MISS_CORE}\\]|\\u3010${UNKNOWN_CJK_NEAR_MISS_CORE}\\u3011|\\uff3b${UNKNOWN_CJK_NEAR_MISS_CORE}\\uff3d)`,
-  "g",
 );
 
 const SECRET_PATTERNS: ReadonlyArray<{ name: string; regex: RegExp }> = [
@@ -142,39 +139,79 @@ function findMalformedCitations(text: string): string[] {
   return [...new Set(rest.match(MALFORMED_CITATION_RE) ?? [])];
 }
 
-export function hasInferenceTag(text: string): boolean {
-  return INFERENCE_TAG_RE.test(text);
+function hasLegacyAttributionTag(text: string): boolean {
+  return INFERENCE_TAG_RE.test(text) || UNVERIFIED_TAG_RE.test(text);
 }
 
-export function hasUnverifiedTag(text: string): boolean {
-  return UNVERIFIED_TAG_RE.test(text);
+/** Replaces literal two-character `\n` (and `\r\n`) escape sequences with real line breaks. */
+export function unescapeLiteralNewlines(text: string): string {
+  return text.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n");
 }
 
-export function findUnknownAttributionTags(text: string): string[] {
-  const found: string[] = [];
-  const seen = new Set<string>();
-  const add = (token: string) => {
-    if (seen.has(token)) return;
-    if (INFERENCE_TAG_RE.test(token) || UNVERIFIED_TAG_RE.test(token)) return;
-    seen.add(token);
-    found.push(token);
+/**
+ * Assigns stable step IDs (`s1`, `s2`, ...) to steps that do not carry one while preserving existing
+ * IDs and never reusing IDs listed in `reservedStepIds` (for example removed steps that notes still
+ * reference).
+ */
+export function assignPlaybookStepIds(
+  steps: readonly PlaybookStep[],
+  reservedStepIds?: ReadonlySet<string>,
+): PlaybookStep[] {
+  const used = new Set<string>();
+  let maxNum = 0;
+  const noteId = (id: string) => {
+    used.add(id);
+    const match = /^s([1-9]\d*)$/.exec(id);
+    if (match) {
+      const n = Number.parseInt(match[1]!, 10);
+      if (Number.isSafeInteger(n) && n > maxNum) maxNum = n;
+    }
   };
+  if (reservedStepIds) {
+    for (const id of reservedStepIds) {
+      if (STEP_ID_RE.test(id)) noteId(id);
+    }
+  }
+  for (const step of steps) {
+    if (typeof step.id === "string" && STEP_ID_RE.test(step.id.trim())) {
+      noteId(step.id.trim());
+    }
+  }
 
-  for (const match of text.matchAll(UNKNOWN_TORTOISE_TAG_RE)) {
-    if (match[0]) add(match[0]);
+  const assignedInPass = new Set<string>();
+  return steps.map((step) => {
+    const rawId = typeof step.id === "string" ? step.id.trim() : "";
+    if (rawId && STEP_ID_RE.test(rawId) && !assignedInPass.has(rawId)) {
+      assignedInPass.add(rawId);
+      return { ...step, id: rawId };
+    }
+    let candidate = "";
+    do {
+      maxNum += 1;
+      candidate = `s${maxNum}`;
+    } while (used.has(candidate) || assignedInPass.has(candidate));
+    used.add(candidate);
+    assignedInPass.add(candidate);
+    return { ...step, id: candidate };
+  });
+}
+
+/** Maps step notes whose `step_id` no longer matches any current step to playbook-level (`null`). */
+export function reconcileMyNotesStepIds(
+  notes: readonly StoredPlaybookMyNotes[],
+  steps: readonly PlaybookStep[],
+): StoredPlaybookMyNotes[] {
+  const validIds = new Set<string>();
+  for (const step of steps) {
+    if (typeof step.id === "string" && step.id.trim()) validIds.add(step.id.trim());
   }
-  for (const match of text.matchAll(UNKNOWN_LOWERCASE_REF_RE)) {
-    const token = match[1];
-    if (!token || !/r[1-9]\d*/.test(token)) continue;
-    add(token);
-  }
-  for (const match of text.matchAll(UNKNOWN_ASCII_ATTR_RE)) {
-    if (match[1]) add(match[1]);
-  }
-  for (const match of text.matchAll(UNKNOWN_CJK_ATTR_RE)) {
-    if (match[1]) add(match[1]);
-  }
-  return found;
+  return notes.map((entry) => ({
+    ...entry,
+    step_notes: entry.step_notes.map((sn) => ({
+      ...sn,
+      step_id: sn.step_id && validIds.has(sn.step_id) ? sn.step_id : null,
+    })),
+  }));
 }
 
 /** Most judgments about official playbooks one private playbook can carry. */
@@ -349,6 +386,95 @@ function truncateSafe(raw: string, maxLen: number): string {
   return cps.length <= maxLen ? raw : cps.slice(0, maxLen).join("");
 }
 
+function parseQuotes(
+  raw: unknown,
+  path: string,
+  issues: PlaybookValidationIssue[],
+): PlaybookQuote[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path,
+      message: `${path} must be an array of { ref, text, from_image? } quote objects.`,
+    });
+    return [];
+  }
+  if (raw.length > MAX_PLAYBOOK_QUOTES_PER_BLOCK) {
+    issues.push({
+      severity: "error",
+      code: "TOO_MANY_ITEMS",
+      path,
+      message: `${path} may contain at most ${MAX_PLAYBOOK_QUOTES_PER_BLOCK} quotes.`,
+    });
+  }
+  const out: PlaybookQuote[] = [];
+  raw.slice(0, MAX_PLAYBOOK_QUOTES_PER_BLOCK).forEach((entry, idx) => {
+    const p = `${path}[${idx}]`;
+    if (!isPlainObject(entry)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: p,
+        message: "Each quote must be an object with ref and text.",
+      });
+      return;
+    }
+    const ref = typeof entry.ref === "string" ? entry.ref.trim() : "";
+    const text = cleanOptionalString(entry.text, `${p}.text`, issues) ?? "";
+    let ok = true;
+    if (!REF_ID_RE.test(ref)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_REF",
+        path: `${p}.ref`,
+        message: 'Quote ref must follow "R1", "R2", ... format.',
+      });
+      ok = false;
+    }
+    if (!text) {
+      issues.push({
+        severity: "error",
+        code: "REQUIRED_FIELD",
+        path: `${p}.text`,
+        message: "Quote text is required.",
+      });
+      ok = false;
+    } else if (Array.from(text).length > MAX_PLAYBOOK_QUOTE_CHARS) {
+      issues.push({
+        severity: "error",
+        code: "TOO_LONG",
+        path: `${p}.text`,
+        message: `Quote text must be at most ${MAX_PLAYBOOK_QUOTE_CHARS} characters; split longer passages into separate quotes.`,
+      });
+      ok = false;
+    }
+    let fromImage: boolean | undefined;
+    if (entry.from_image !== undefined && entry.from_image !== null) {
+      if (typeof entry.from_image !== "boolean") {
+        issues.push({
+          severity: "error",
+          code: "INVALID_TYPE",
+          path: `${p}.from_image`,
+          message: "Quote from_image must be a boolean.",
+        });
+        ok = false;
+      } else if (entry.from_image) {
+        fromImage = true;
+      }
+    }
+    if (ok) {
+      out.push({
+        ref,
+        text,
+        ...(fromImage ? { from_image: true } : {}),
+      });
+    }
+  });
+  return out;
+}
+
 function parseExamples(
   raw: unknown,
   path: string,
@@ -375,8 +501,10 @@ function parseExamples(
         issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.label`, message: "example.label is required." });
       }
       if (kind === "compare") {
-        const bad = cleanOptionalString(ex.bad, `${p}.bad`, issues) ?? "";
-        const good = cleanOptionalString(ex.good, `${p}.good`, issues) ?? "";
+        const rawBad = cleanOptionalString(ex.bad, `${p}.bad`, issues) ?? "";
+        const rawGood = cleanOptionalString(ex.good, `${p}.good`, issues) ?? "";
+        const bad = rawBad ? unescapeLiteralNewlines(rawBad) : "";
+        const good = rawGood ? unescapeLiteralNewlines(rawGood) : "";
         if (!bad || !good) {
           issues.push({
             severity: "error",
@@ -406,9 +534,9 @@ function parseExamples(
           examples.push({ kind: "compare", label, bad, good });
         }
       } else if (kind === "snippet") {
-        const text = cleanOptionalString(ex.text, `${p}.text`, issues) ?? "";
+        const rawText = cleanOptionalString(ex.text, `${p}.text`, issues) ?? "";
         const rawStyle = cleanOptionalString(ex.style, `${p}.style`, issues);
-        if (!text) {
+        if (!rawText) {
           issues.push({
             severity: "error",
             code: "REQUIRED_FIELD",
@@ -438,6 +566,8 @@ function parseExamples(
         }
         if (label) {
           const style = rawStyle === "code" ? "code" : rawStyle === "prose" ? "prose" : undefined;
+          // Auto-convert literal two-character \n into real line breaks except in code snippets.
+          const text = style === "code" ? rawText : unescapeLiteralNewlines(rawText);
           examples.push({ kind: "snippet", label, text, ...(style ? { style } : {}) });
         }
       } else {
@@ -451,6 +581,227 @@ function parseExamples(
     });
   }
   return examples;
+}
+
+export interface ValidateMyNotesResult {
+  ok: boolean;
+  notes: PlaybookMyNotesInput;
+  hasRuns: boolean;
+  hasAnyField: boolean;
+  issues: PlaybookValidationIssue[];
+}
+
+/** Validates and normalizes `my_notes` (personal adaptations, examples, first_test, and runs). */
+export function validatePlaybookMyNotes(raw: unknown): ValidateMyNotesResult {
+  const issues: PlaybookValidationIssue[] = [];
+  if (!isPlainObject(raw)) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_TYPE",
+      path: "my_notes",
+      message: "my_notes must be an object.",
+    });
+    return { ok: false, notes: {}, hasRuns: false, hasAnyField: false, issues };
+  }
+
+  scanSecretsInUnknown(raw, "my_notes", issues);
+
+  const allowedKeys = new Set(["project_id", "step_notes", "first_test", "runs", "append_runs"]);
+  for (const key of Object.keys(raw)) {
+    if (raw[key] !== undefined && !allowedKeys.has(key)) {
+      issues.push({
+        severity: "error",
+        code: "UNKNOWN_FIELD",
+        path: `my_notes.${key}`,
+        message: `Unknown my_notes field "${key}".`,
+      });
+    }
+  }
+
+  const out: PlaybookMyNotesInput = {};
+  let hasAnyField = false;
+
+  if (raw.project_id !== undefined) {
+    if (raw.project_id === null) {
+      out.project_id = null;
+    } else if (typeof raw.project_id === "string") {
+      const trimmed = raw.project_id.trim();
+      if (!trimmed || trimmed.length > 64) {
+        issues.push({
+          severity: "error",
+          code: "INVALID_VALUE",
+          path: "my_notes.project_id",
+          message: "my_notes.project_id must be a non-empty string (up to 64 characters) or null.",
+        });
+      } else {
+        out.project_id = trimmed;
+      }
+    } else {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "my_notes.project_id",
+        message: "my_notes.project_id must be a string or null.",
+      });
+    }
+  }
+
+  if (raw.step_notes !== undefined) {
+    hasAnyField = true;
+    if (!Array.isArray(raw.step_notes)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "my_notes.step_notes",
+        message: "my_notes.step_notes must be an array of { step_id?, note?, examples? } objects.",
+      });
+    } else {
+      const stepNotes: PlaybookStepNote[] = [];
+      raw.step_notes.forEach((entry, idx) => {
+        const p = `my_notes.step_notes[${idx}]`;
+        if (!isPlainObject(entry)) {
+          issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each step_note must be an object." });
+          return;
+        }
+        let stepId: string | null = null;
+        if (entry.step_id !== undefined && entry.step_id !== null) {
+          if (typeof entry.step_id !== "string" || !STEP_ID_RE.test(entry.step_id.trim())) {
+            issues.push({
+              severity: "error",
+              code: "INVALID_VALUE",
+              path: `${p}.step_id`,
+              message: "step_id must match a valid step id (lowercase letters, digits, hyphens, underscores) or null.",
+            });
+          } else {
+            stepId = entry.step_id.trim();
+          }
+        }
+        const note = cleanOptionalString(entry.note, `${p}.note`, issues);
+        const examples = parseExamples(entry.examples, `${p}.examples`, issues);
+        if (!note && examples.length === 0) {
+          issues.push({
+            severity: "error",
+            code: "REQUIRED_FIELD",
+            path: p,
+            message: "Each step_note requires non-empty note text or at least one example.",
+          });
+          return;
+        }
+        stepNotes.push({
+          step_id: stepId,
+          ...(note ? { note } : {}),
+          ...(examples.length > 0 ? { examples } : {}),
+        });
+      });
+      out.step_notes = stepNotes;
+    }
+  }
+
+  if (raw.first_test !== undefined) {
+    hasAnyField = true;
+    if (raw.first_test === null) {
+      out.first_test = null;
+    } else if (!isPlainObject(raw.first_test)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "my_notes.first_test",
+        message: "my_notes.first_test must be an object with experiment, optional pass_signal, and kill_criteria, or null.",
+      });
+    } else {
+      const experiment = cleanOptionalString(raw.first_test.experiment, "my_notes.first_test.experiment", issues) ?? "";
+      const pass_signal = cleanOptionalString(raw.first_test.pass_signal, "my_notes.first_test.pass_signal", issues);
+      const kill_criteria = cleanOptionalString(raw.first_test.kill_criteria, "my_notes.first_test.kill_criteria", issues) ?? "";
+      if (!experiment || !kill_criteria) {
+        issues.push({
+          severity: "error",
+          code: "REQUIRED_FIELD",
+          path: "my_notes.first_test",
+          message: "my_notes.first_test requires non-empty experiment and kill_criteria.",
+        });
+      } else {
+        out.first_test = {
+          experiment,
+          ...(pass_signal ? { pass_signal } : {}),
+          kill_criteria,
+        };
+      }
+    }
+  }
+
+  if (raw.runs !== undefined && raw.append_runs !== undefined) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_FIELD",
+      path: "my_notes.runs",
+      message: "Provide either my_notes.runs or my_notes.append_runs, not both.",
+    });
+  }
+
+  const parseRunList = (listRaw: unknown, path: string): PlaybookPersonalRun[] => {
+    if (!Array.isArray(listRaw)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path,
+        message: `${path} must be an array of { date, outcome, summary, source_note? } objects.`,
+      });
+      return [];
+    }
+    const runsOut: PlaybookPersonalRun[] = [];
+    listRaw.forEach((run, idx) => {
+      const p = `${path}[${idx}]`;
+      if (!isPlainObject(run)) {
+        issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each run must be an object." });
+        return;
+      }
+      const date = cleanOptionalString(run.date, `${p}.date`, issues) ?? "";
+      const outcome = typeof run.outcome === "string" ? run.outcome.trim() : "";
+      const summary = cleanOptionalString(run.summary, `${p}.summary`, issues) ?? "";
+      const source_note = cleanOptionalString(run.source_note, `${p}.source_note`, issues);
+      if (!DAY_DATE_RE.test(date)) {
+        issues.push({ severity: "error", code: "INVALID_DATE", path: `${p}.date`, message: "run.date must be YYYY-MM-DD." });
+      }
+      if (!(PLAYBOOK_RUN_OUTCOMES as readonly string[]).includes(outcome)) {
+        issues.push({
+          severity: "error",
+          code: "INVALID_ENUM",
+          path: `${p}.outcome`,
+          message: `run.outcome must be one of: ${PLAYBOOK_RUN_OUTCOMES.join(", ")}.`,
+        });
+      }
+      if (!summary) {
+        issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.summary`, message: "run.summary is required." });
+      }
+      runsOut.push({
+        date,
+        outcome: (PLAYBOOK_RUN_OUTCOMES as readonly string[]).includes(outcome)
+          ? (outcome as PlaybookPersonalRun["outcome"])
+          : "mixed",
+        summary,
+        ...(source_note ? { source_note } : {}),
+      });
+    });
+    return runsOut;
+  };
+
+  if (raw.runs !== undefined) {
+    hasAnyField = true;
+    out.runs = parseRunList(raw.runs, "my_notes.runs");
+  }
+  if (raw.append_runs !== undefined) {
+    hasAnyField = true;
+    out.append_runs = parseRunList(raw.append_runs, "my_notes.append_runs");
+  }
+
+  const hasRuns = (out.runs?.length ?? 0) > 0 || (out.append_runs?.length ?? 0) > 0;
+  return {
+    ok: !issues.some((i) => i.severity === "error"),
+    notes: out,
+    hasRuns,
+    hasAnyField,
+    issues,
+  };
 }
 
 function scanSecretsInUnknown(
@@ -605,6 +956,8 @@ function collectStatements(
     pushPlain(`content.proof[${idx}].subject`, item.subject);
     pushStr(`content.proof[${idx}].metric`, item.metric, false);
     pushStr(`content.proof[${idx}].takeaway`, item.takeaway, false);
+    pushStr(`content.proof[${idx}].when`, item.when, false);
+    pushStr(`content.proof[${idx}].caveat`, item.caveat, false);
   });
   if (content.comparison_table) {
     pushStr("content.comparison_table.caption", content.comparison_table.caption, false);
@@ -676,6 +1029,18 @@ export interface ValidatePlaybookOptions {
   scope?: PlaybookValidationScope;
   /** Reference ISO timestamp or YYYY-MM-DD date used for private-scope auto-filled defaults. */
   todayIso?: string;
+  /**
+   * True when reading or auditing older playbooks stored before removed fields were retired and
+   * quotes became required. New writes always leave this false.
+   */
+  allowLegacy?: boolean;
+  /**
+   * True when the user's personal notes (`my_notes.runs`) already carry first-party test runs for
+   * this private playbook, satisfying the active tactic evidence requirement without external proof.
+   */
+  hasOwnRunEvidence?: boolean;
+  /** Step IDs that must not be reused when assigning new step IDs (for example removed steps). */
+  reservedStepIds?: ReadonlySet<string>;
 }
 
 /**
@@ -689,6 +1054,8 @@ export function validatePlaybookContent(
   const normalizations: TermNormalization[] = [];
   const scope: PlaybookValidationScope = options.scope === "private" ? "private" : "public";
   const isPrivateScope = scope === "private";
+  const allowLegacy = options.allowLegacy === true;
+  const hasOwnRunEvidence = isPrivateScope && options.hasOwnRunEvidence === true;
   const todayDay =
     typeof options.todayIso === "string" && DAY_DATE_RE.test(options.todayIso.slice(0, 10))
       ? options.todayIso.slice(0, 10)
@@ -869,18 +1236,30 @@ export function validatePlaybookContent(
         severity: "error",
         code: "INVALID_TYPE",
         path: "content.at_a_glance",
-        message: "at_a_glance must be an object with best_for, skip_if, and optional cost_note.",
+        message: "at_a_glance must be an object with best_for and optional skip_if.",
       });
     } else {
       const best_for = cleanOptionalString(rawContent.at_a_glance.best_for, "content.at_a_glance.best_for", issues) ?? "";
       const skip_if = cleanOptionalString(rawContent.at_a_glance.skip_if, "content.at_a_glance.skip_if", issues) ?? "";
-      const cost_note = cleanOptionalString(rawContent.at_a_glance.cost_note, "content.at_a_glance.cost_note", issues);
-      if (!best_for || (!skip_if && entry_kind === "tactic")) {
+      let cost_note: string | undefined;
+      if (rawContent.at_a_glance.cost_note !== undefined && rawContent.at_a_glance.cost_note !== null) {
+        if (!allowLegacy) {
+          issues.push({
+            severity: "error",
+            code: "DEPRECATED_FIELD",
+            path: "content.at_a_glance.cost_note",
+            message: "at_a_glance.cost_note was removed; express effort and budget in content.conditions instead.",
+          });
+        } else {
+          cost_note = cleanOptionalString(rawContent.at_a_glance.cost_note, "content.at_a_glance.cost_note", issues);
+        }
+      }
+      if (!best_for) {
         issues.push({
           severity: "error",
           code: "REQUIRED_FIELD",
-          path: "content.at_a_glance",
-          message: "at_a_glance requires best_for, and skip_if on tactics.",
+          path: "content.at_a_glance.best_for",
+          message: "at_a_glance.best_for is required.",
         });
       }
       if (best_for || skip_if || cost_note) {
@@ -893,8 +1272,9 @@ export function validatePlaybookContent(
     }
   }
 
-  // 4. Core editorial sections: why_it_works, optional flow, proof, optional comparison_table, optional first_test, how_to
+  // 4. Core editorial sections: why_it_works (+ quotes), optional flow, proof (+ quotes), optional comparison_table (+ quotes), how_to
   const why_it_works = cleanStringArray(rawContent.why_it_works, "content.why_it_works", issues);
+  const why_it_works_quotes = parseQuotes(rawContent.why_it_works_quotes, "content.why_it_works_quotes", issues);
 
   let flow: PlaybookFlowStep[] | undefined;
   if (rawContent.flow !== undefined && rawContent.flow !== null) {
@@ -967,6 +1347,9 @@ export function validatePlaybookContent(
       const metric = cleanOptionalString(item.metric, `${p}.metric`, issues);
       const rawHost = cleanOptionalString(item.host, `${p}.host`, issues);
       const host = rawHost ? rawHost.toLowerCase() : undefined;
+      const when = cleanOptionalString(item.when, `${p}.when`, issues);
+      const caveat = cleanOptionalString(item.caveat, `${p}.caveat`, issues);
+      const quotes = parseQuotes(item.quotes, `${p}.quotes`, issues);
       const verified_at = cleanOptionalString(item.verified_at, `${p}.verified_at`, issues);
 
       if (!subject) {
@@ -982,6 +1365,12 @@ export function validatePlaybookContent(
       }
       if (!takeaway) {
         issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.takeaway`, message: "proof.takeaway is required." });
+      }
+      if (when && Array.from(when).length > 80) {
+        issues.push({ severity: "error", code: "TOO_LONG", path: `${p}.when`, message: "proof.when must be at most 80 characters." });
+      }
+      if (caveat && Array.from(caveat).length > 400) {
+        issues.push({ severity: "error", code: "TOO_LONG", path: `${p}.caveat`, message: "proof.caveat must be at most 400 characters." });
       }
       if (verified_at && !DAY_DATE_RE.test(verified_at)) {
         issues.push({
@@ -1019,6 +1408,9 @@ export function validatePlaybookContent(
         ...(metric ? { metric } : {}),
         takeaway,
         ...(host ? { host } : {}),
+        ...(when ? { when } : {}),
+        ...(caveat ? { caveat } : {}),
+        ...(quotes.length > 0 ? { quotes } : {}),
         ...(verified_at ? { verified_at } : {}),
         ...(data_sources ? { data_sources } : {}),
       });
@@ -1149,11 +1541,13 @@ export function validatePlaybookContent(
           rows.push({ cells });
         });
       }
+      const tableQuotes = parseQuotes(rawContent.comparison_table.quotes, "content.comparison_table.quotes", issues);
       if (columnsValid && columns.length >= 2 && rows.length >= 2) {
         comparison_table = {
           ...(caption ? { caption } : {}),
           columns,
           rows,
+          ...(tableQuotes.length > 0 ? { quotes: tableQuotes } : {}),
         };
       }
     }
@@ -1161,7 +1555,14 @@ export function validatePlaybookContent(
 
   let first_test: PlaybookFirstTest | undefined;
   if (rawContent.first_test !== undefined && rawContent.first_test !== null) {
-    if (!isPlainObject(rawContent.first_test)) {
+    if (!allowLegacy) {
+      issues.push({
+        severity: "error",
+        code: "DEPRECATED_FIELD",
+        path: "content.first_test",
+        message: "content.first_test was removed; save product-specific validation plans in my_notes.first_test instead.",
+      });
+    } else if (!isPlainObject(rawContent.first_test)) {
       issues.push({
         severity: "error",
         code: "INVALID_TYPE",
@@ -1193,13 +1594,14 @@ export function validatePlaybookContent(
   }
   const prerequisites = cleanOptionalString(rawHowTo.prerequisites, "content.how_to.prerequisites", issues);
 
-  const steps: PlaybookStep[] = [];
+  const parsedSteps: PlaybookStep[] = [];
+  const seenStepIds = new Set<string>();
   if (rawHowTo.steps !== undefined && rawHowTo.steps !== null && !Array.isArray(rawHowTo.steps)) {
     issues.push({
       severity: "error",
       code: "INVALID_TYPE",
       path: "content.how_to.steps",
-      message: "content.how_to.steps must be an array of { title, detail? } objects.",
+      message: "content.how_to.steps must be an array of { id?, title, detail? } objects.",
     });
   } else if (Array.isArray(rawHowTo.steps)) {
     rawHowTo.steps.forEach((step, idx) => {
@@ -1207,6 +1609,28 @@ export function validatePlaybookContent(
       if (!isPlainObject(step)) {
         issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each step must be an object with a title and an optional detail." });
         return;
+      }
+      const rawStepId = cleanOptionalString(step.id, `${p}.id`, issues);
+      let stepId: string | undefined;
+      if (rawStepId !== undefined) {
+        if (!STEP_ID_RE.test(rawStepId)) {
+          issues.push({
+            severity: "error",
+            code: "INVALID_VALUE",
+            path: `${p}.id`,
+            message: "Step id must be 1 to 32 lowercase letters, digits, hyphens, or underscores starting with a letter or digit.",
+          });
+        } else if (seenStepIds.has(rawStepId)) {
+          issues.push({
+            severity: "error",
+            code: "DUPLICATE_STEP_ID",
+            path: `${p}.id`,
+            message: `Duplicate step id "${rawStepId}"; each step must have a unique id.`,
+          });
+        } else {
+          seenStepIds.add(rawStepId);
+          stepId = rawStepId;
+        }
       }
       const title = cleanOptionalString(step.title, `${p}.title`, issues) ?? "";
       const detail = cleanOptionalString(step.detail, `${p}.detail`, issues);
@@ -1221,7 +1645,8 @@ export function validatePlaybookContent(
       }
       const caution = cleanOptionalString(step.caution, `${p}.caution`, issues);
       const stepExamples = parseExamples(step.examples, `${p}.examples`, issues);
-      steps.push({
+      parsedSteps.push({
+        ...(stepId ? { id: stepId } : {}),
         title,
         ...(detail ? { detail } : {}),
         ...(caution ? { caution } : {}),
@@ -1229,35 +1654,47 @@ export function validatePlaybookContent(
       });
     });
   }
+  const steps = allowLegacy
+    ? parsedSteps
+    : assignPlaybookStepIds(parsedSteps, options.reservedStepIds);
 
   const checks: PlaybookCheckItem[] = [];
-  if (rawHowTo.checks !== undefined && rawHowTo.checks !== null && !Array.isArray(rawHowTo.checks)) {
-    issues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.how_to.checks",
-      message: "content.how_to.checks must be an array of { what, verify } objects.",
-    });
-  } else if (Array.isArray(rawHowTo.checks)) {
-    rawHowTo.checks.forEach((chk, idx) => {
-      const p = `content.how_to.checks[${idx}]`;
-      if (!isPlainObject(chk)) {
-        issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each check item must be an object." });
-        return;
-      }
-      const what = cleanOptionalString(chk.what, `${p}.what`, issues) ?? "";
-      const verify = cleanOptionalString(chk.verify, `${p}.verify`, issues) ?? "";
-      if (!what || !verify) {
-        issues.push({
-          severity: "error",
-          code: "REQUIRED_FIELD",
-          path: p,
-          message: "Each check item requires non-empty what and verify strings.",
-        });
-        return;
-      }
-      checks.push({ what, verify });
-    });
+  if (rawHowTo.checks !== undefined && rawHowTo.checks !== null) {
+    if (!allowLegacy) {
+      issues.push({
+        severity: "error",
+        code: "DEPRECATED_FIELD",
+        path: "content.how_to.checks",
+        message: "content.how_to.checks was removed; fold essential actions into content.how_to.steps or omit checks.",
+      });
+    } else if (!Array.isArray(rawHowTo.checks)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "content.how_to.checks",
+        message: "content.how_to.checks must be an array of { what, verify } objects.",
+      });
+    } else {
+      rawHowTo.checks.forEach((chk, idx) => {
+        const p = `content.how_to.checks[${idx}]`;
+        if (!isPlainObject(chk)) {
+          issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each check item must be an object." });
+          return;
+        }
+        const what = cleanOptionalString(chk.what, `${p}.what`, issues) ?? "";
+        const verify = cleanOptionalString(chk.verify, `${p}.verify`, issues) ?? "";
+        if (!what || !verify) {
+          issues.push({
+            severity: "error",
+            code: "REQUIRED_FIELD",
+            path: p,
+            message: "Each check item requires non-empty what and verify strings.",
+          });
+          return;
+        }
+        checks.push({ what, verify });
+      });
+    }
   }
 
   // 5. Sources validation (tiered by scope and status)
@@ -1284,13 +1721,13 @@ export function validatePlaybookContent(
         path: "content.sources",
         message: "At least 1 grounded source is required in content.sources.",
       });
-    } else if (knowledge_status === "active" || knowledge_status === "contested") {
+    } else if ((knowledge_status === "active" || knowledge_status === "contested") && !hasOwnRunEvidence) {
       issues.push({
         severity: "warning",
         code: "NO_SOURCES",
         path: "content.sources",
         message:
-          "No sources attached; add at least 1 first-party or external source to strengthen traceability and prepare for public promotion.",
+          "No sources attached; add at least 1 source with quotes to back claims.",
       });
     }
   } else {
@@ -1486,23 +1923,20 @@ export function validatePlaybookContent(
         });
       }
 
-      const rawExcerpt = cleanOptionalString(rawSrc.excerpt, `${p}.excerpt`, issues);
-      const excerpt = rawExcerpt ? truncateSafe(rawExcerpt, 400) : undefined;
-      // Public entries quote every outside page they cite, so a reviewer can check the claim against the original.
-      if (
-        !isPrivateScope &&
-        url !== null &&
-        !excerpt &&
-        originRaw !== "first_party_internal" &&
-        originRaw !== "synthesis"
-      ) {
-        issues.push({
-          severity: "error",
-          code: "REQUIRED_FIELD",
-          path: `${p}.excerpt`,
-          message:
-            "Public playbooks need a verbatim excerpt (up to 400 characters, in the original language) for every outside source with a url. Open the original page, not a summary of it, and copy the sentence this playbook relies on.",
-        });
+      let excerpt: string | undefined;
+      if (rawSrc.excerpt !== undefined && rawSrc.excerpt !== null) {
+        if (!allowLegacy) {
+          issues.push({
+            severity: "error",
+            code: "DEPRECATED_FIELD",
+            path: `${p}.excerpt`,
+            message:
+              "sources[].excerpt was removed; put verbatim source quotes in quotes on proof, why_it_works_quotes, comparison_table, or conflicts instead.",
+          });
+        } else {
+          const rawExcerpt = cleanOptionalString(rawSrc.excerpt, `${p}.excerpt`, issues);
+          excerpt = rawExcerpt ? truncateSafe(rawExcerpt, 400) : undefined;
+        }
       }
       const note = cleanOptionalString(rawSrc.note, `${p}.note`, issues);
 
@@ -1526,49 +1960,58 @@ export function validatePlaybookContent(
     });
   }
 
-  // 6. Optional structured blocks: my_runs, claim_verdict, conflicts, superseded, related, history, notes
+  // 6. Optional structured blocks: legacy my_runs, claim_verdict, conflicts, superseded, related, history, notes
   const my_runs: PlaybookRunLog[] = [];
-  if (rawContent.my_runs !== undefined && rawContent.my_runs !== null && !Array.isArray(rawContent.my_runs)) {
-    issues.push({
-      severity: "error",
-      code: "INVALID_TYPE",
-      path: "content.my_runs",
-      message: "content.my_runs must be an array of run log objects.",
-    });
-  } else if (Array.isArray(rawContent.my_runs)) {
-    rawContent.my_runs.forEach((run, idx) => {
-      const p = `content.my_runs[${idx}]`;
-      if (!isPlainObject(run)) {
-        issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each run log must be an object." });
-        return;
-      }
-      const date = cleanOptionalString(run.date, `${p}.date`, issues) ?? "";
-      const project = cleanOptionalString(run.project, `${p}.project`, issues);
-      const outcome = typeof run.outcome === "string" ? run.outcome.trim() : "";
-      const summaryText = cleanOptionalString(run.summary, `${p}.summary`, issues) ?? "";
-      if (!DAY_DATE_RE.test(date)) {
-        issues.push({ severity: "error", code: "INVALID_DATE", path: `${p}.date`, message: "my_runs.date must be YYYY-MM-DD." });
-      }
-      if (!(PLAYBOOK_RUN_OUTCOMES as readonly string[]).includes(outcome)) {
-        issues.push({
-          severity: "error",
-          code: "INVALID_ENUM",
-          path: `${p}.outcome`,
-          message: `my_runs.outcome must be one of: ${PLAYBOOK_RUN_OUTCOMES.join(", ")}.`,
-        });
-      }
-      if (!summaryText) {
-        issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.summary`, message: "my_runs.summary is required." });
-      }
-      my_runs.push({
-        date,
-        ...(project ? { project } : {}),
-        outcome: (PLAYBOOK_RUN_OUTCOMES as readonly string[]).includes(outcome)
-          ? (outcome as PlaybookRunLog["outcome"])
-          : "mixed",
-        summary: summaryText,
+  if (rawContent.my_runs !== undefined && rawContent.my_runs !== null) {
+    if (!allowLegacy) {
+      issues.push({
+        severity: "error",
+        code: "DEPRECATED_FIELD",
+        path: "content.my_runs",
+        message: "content.my_runs was removed; save your own test runs in my_notes.runs or my_notes.append_runs instead.",
       });
-    });
+    } else if (!Array.isArray(rawContent.my_runs)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path: "content.my_runs",
+        message: "content.my_runs must be an array of run log objects.",
+      });
+    } else {
+      rawContent.my_runs.forEach((run, idx) => {
+        const p = `content.my_runs[${idx}]`;
+        if (!isPlainObject(run)) {
+          issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each run log must be an object." });
+          return;
+        }
+        const date = cleanOptionalString(run.date, `${p}.date`, issues) ?? "";
+        const project = cleanOptionalString(run.project, `${p}.project`, issues);
+        const outcome = typeof run.outcome === "string" ? run.outcome.trim() : "";
+        const summaryText = cleanOptionalString(run.summary, `${p}.summary`, issues) ?? "";
+        if (!DAY_DATE_RE.test(date)) {
+          issues.push({ severity: "error", code: "INVALID_DATE", path: `${p}.date`, message: "my_runs.date must be YYYY-MM-DD." });
+        }
+        if (!(PLAYBOOK_RUN_OUTCOMES as readonly string[]).includes(outcome)) {
+          issues.push({
+            severity: "error",
+            code: "INVALID_ENUM",
+            path: `${p}.outcome`,
+            message: `my_runs.outcome must be one of: ${PLAYBOOK_RUN_OUTCOMES.join(", ")}.`,
+          });
+        }
+        if (!summaryText) {
+          issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.summary`, message: "my_runs.summary is required." });
+        }
+        my_runs.push({
+          date,
+          ...(project ? { project } : {}),
+          outcome: (PLAYBOOK_RUN_OUTCOMES as readonly string[]).includes(outcome)
+            ? (outcome as PlaybookRunLog["outcome"])
+            : "mixed",
+          summary: summaryText,
+        });
+      });
+    }
   }
 
   let claim_verdict: PlaybookClaimVerdictRecord | undefined;
@@ -1631,6 +2074,8 @@ export function validatePlaybookContent(
       }
       const side_a = typeof c.side_a === "string" ? c.side_a.trim() : "";
       const side_b = typeof c.side_b === "string" ? c.side_b.trim() : "";
+      const side_a_quotes = parseQuotes(c.side_a_quotes, `${p}.side_a_quotes`, issues);
+      const side_b_quotes = parseQuotes(c.side_b_quotes, `${p}.side_b_quotes`, issues);
       const open_question = typeof c.open_question === "string" ? c.open_question.trim() : "";
       if (!side_a || !side_b || !open_question) {
         issues.push({
@@ -1641,7 +2086,13 @@ export function validatePlaybookContent(
         });
         return;
       }
-      conflicts.push({ side_a, side_b, open_question });
+      conflicts.push({
+        side_a,
+        side_b,
+        ...(side_a_quotes.length > 0 ? { side_a_quotes } : {}),
+        ...(side_b_quotes.length > 0 ? { side_b_quotes } : {}),
+        open_question,
+      });
     });
   }
 
@@ -1849,6 +2300,7 @@ export function validatePlaybookContent(
     ...(conditions ? { conditions } : {}),
     ...(at_a_glance ? { at_a_glance } : {}),
     why_it_works,
+    ...(why_it_works_quotes.length > 0 ? { why_it_works_quotes } : {}),
     ...(flow ? { flow } : {}),
     proof,
     ...(comparison_table ? { comparison_table } : {}),
@@ -1892,17 +2344,19 @@ export function validatePlaybookContent(
   if (isPrivateDraft) {
     const hasSubstance =
       why_it_works.length > 0 ||
+      proof.length > 0 ||
       steps.length > 0 ||
       Boolean(first_test?.experiment) ||
       Boolean(claim_verdict) ||
-      Boolean(notes);
+      Boolean(notes) ||
+      hasOwnRunEvidence;
     if (!hasSubstance) {
       issues.push({
         severity: "error",
         code: "REQUIRED_FIELD",
         path: "content",
         message:
-          "Private draft playbooks require at least one body note or entry (why_it_works, how_to.steps, first_test.experiment, claim_verdict, or notes).",
+          "Private draft playbooks require at least one body note or entry (why_it_works, proof, how_to.steps, claim_verdict, notes, or own test runs in my_notes).",
       });
     }
   }
@@ -1913,6 +2367,7 @@ export function validatePlaybookContent(
       ? [
           ["conditions", Boolean(conditions)],
           ["why_it_works", why_it_works.length > 0],
+          ["why_it_works_quotes", why_it_works_quotes.length > 0],
           ["flow", Boolean(flow)],
           ["first_test", Boolean(first_test)],
           ["how_to", steps.length > 0 || Boolean(prerequisites) || checks.length > 0],
@@ -1929,18 +2384,27 @@ export function validatePlaybookContent(
       message:
         entry_kind === "claim_check"
           ? `Claim checks have no ${field}: put what is true in claim_verdict.reasoning, where the belief still applies in claim_verdict.exceptions, and the evidence in proof. Save work to carry out as a separate tactic and link it in related.`
-          : "Tactics have no claim_verdict: describe the tactic in why_it_works and how_to. For a belief to correct, create a claim_check instead; a saved entry keeps its type, so archive the old one.",
+          : "Tactics have no claim_verdict: describe the tactic in how_to and proof. For a belief to correct, create a claim_check instead; a saved entry keeps its type, so archive the old one.",
+    });
+  }
+
+  if (why_it_works.length === 0 && why_it_works_quotes.length > 0) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_FIELD",
+      path: "content.why_it_works_quotes",
+      message: "why_it_works_quotes requires non-empty why_it_works.",
     });
   }
 
   if (knowledge_status === "active" || knowledge_status === "contested") {
     if (entry_kind === "tactic") {
-      if (!at_a_glance || !at_a_glance.best_for || !at_a_glance.skip_if) {
+      if (!at_a_glance || !at_a_glance.best_for) {
         issues.push({
           severity: "error",
           code: "INCOMPLETE_ACTIVE_PLAYBOOK",
           path: "content.at_a_glance",
-          message: "Active tactics require at_a_glance with best_for and skip_if.",
+          message: "Active tactics require at_a_glance.best_for.",
         });
       }
       if (!conditions) {
@@ -1951,14 +2415,6 @@ export function validatePlaybookContent(
           message: "State budget, cadence, team_size, and time_to_results so readers can filter for this tactic and see what it takes.",
         });
       }
-      if (why_it_works.length === 0) {
-        issues.push({
-          severity: "error",
-          code: "INCOMPLETE_ACTIVE_PLAYBOOK",
-          path: "content.why_it_works",
-          message: "Active tactics require at least 1 paragraph in content.why_it_works.",
-        });
-      }
       if (steps.length === 0) {
         issues.push({
           severity: "error",
@@ -1967,7 +2423,46 @@ export function validatePlaybookContent(
           message: "Active tactics require at least 1 concrete execution step in content.how_to.steps.",
         });
       }
-      if (first_test && (!first_test.experiment || !first_test.kill_criteria)) {
+      if (!allowLegacy) {
+        if (why_it_works.length > 0 && why_it_works_quotes.length === 0) {
+          issues.push({
+            severity: "error",
+            code: "MISSING_QUOTES",
+            path: "content.why_it_works_quotes",
+            message: "When why_it_works is provided, include verbatim source quotes in content.why_it_works_quotes (or omit why_it_works when the source does not explain why).",
+          });
+        }
+        proof.forEach((item, idx) => {
+          if (!item.quotes || item.quotes.length === 0) {
+            issues.push({
+              severity: "error",
+              code: "MISSING_QUOTES",
+              path: `content.proof[${idx}].quotes`,
+              message: "Every proof entry on an active playbook requires at least 1 verbatim quote in quotes.",
+            });
+          }
+        });
+        const hasQuotedProof = proof.some((item) => (item.quotes?.length ?? 0) > 0);
+        if (!hasQuotedProof && !hasOwnRunEvidence) {
+          issues.push({
+            severity: "error",
+            code: "INCOMPLETE_ACTIVE_PLAYBOOK",
+            path: "content.proof",
+            message: isPrivateScope
+              ? "Active tactics require at least 1 proof entry with source quotes, or your own test run in my_notes.runs."
+              : "Active public tactics require at least 1 proof entry with source quotes.",
+          });
+        }
+        if (comparison_table && (!comparison_table.quotes || comparison_table.quotes.length === 0)) {
+          issues.push({
+            severity: "error",
+            code: "MISSING_QUOTES",
+            path: "content.comparison_table.quotes",
+            message: "comparison_table requires at least 1 verbatim quote from content.sources in comparison_table.quotes.",
+          });
+        }
+      }
+      if (allowLegacy && first_test && (!first_test.experiment || !first_test.kill_criteria)) {
         issues.push({
           severity: "error",
           code: "INCOMPLETE_ACTIVE_PLAYBOOK",
@@ -1992,18 +2487,112 @@ export function validatePlaybookContent(
           message: "Active claim checks require at least 1 proof entry or a comparison_table as evidence.",
         });
       }
+      if (!allowLegacy) {
+        if ((evidence_level === "L4" || evidence_level === "L5") && sources.length < 2) {
+          issues.push({
+            severity: "error",
+            code: "INCOMPLETE_ACTIVE_PLAYBOOK",
+            path: "content.sources",
+            message: "Active claim_check entries at L4 or L5 require at least 2 independent sources; save as draft until corroborated.",
+          });
+        }
+        proof.forEach((item, idx) => {
+          if (!item.quotes || item.quotes.length === 0) {
+            issues.push({
+              severity: "error",
+              code: "MISSING_QUOTES",
+              path: `content.proof[${idx}].quotes`,
+              message: "Every proof entry on an active claim_check requires at least 1 verbatim quote in quotes.",
+            });
+          }
+        });
+        if (comparison_table && (!comparison_table.quotes || comparison_table.quotes.length === 0)) {
+          issues.push({
+            severity: "error",
+            code: "MISSING_QUOTES",
+            path: "content.comparison_table.quotes",
+            message: "comparison_table requires at least 1 verbatim quote from content.sources in comparison_table.quotes.",
+          });
+        }
+      }
+    }
+    if (!allowLegacy) {
+      conflicts.forEach((conflict, idx) => {
+        if (!conflict.side_a_quotes || conflict.side_a_quotes.length === 0) {
+          issues.push({
+            severity: "error",
+            code: "MISSING_QUOTES",
+            path: `content.conflicts[${idx}].side_a_quotes`,
+            message: "Each conflict requires at least 1 verbatim quote in side_a_quotes.",
+          });
+        }
+        if (!conflict.side_b_quotes || conflict.side_b_quotes.length === 0) {
+          issues.push({
+            severity: "error",
+            code: "MISSING_QUOTES",
+            path: `content.conflicts[${idx}].side_b_quotes`,
+            message: "Each conflict requires at least 1 verbatim quote in side_b_quotes.",
+          });
+        }
+      });
     }
   }
 
-  // 9. Reference closure ([R#] zero-dangling + zero-orphan) & attribution statistics
+  // 9. Reference closure (quotes[].ref + inline [label](R#) zero-dangling + zero-orphan)
   const declaredRefs = new Set(sources.map((s) => s.ref));
   const usedRefs = new Set<string>();
-  const statements = collectStatements(options.title, options.summary, content);
+  const quotedCharsByRef = new Map<string, number>();
 
-  let totalStatements = 0;
-  let citedStatements = 0;
-  let inferenceOnlyStatements = 0;
-  let unverifiedStatements = 0;
+  const checkQuoteRefs = (quotes: readonly PlaybookQuote[] | undefined, basePath: string) => {
+    if (!quotes) return;
+    quotes.forEach((q, idx) => {
+      if (declaredRefs.has(q.ref)) {
+        usedRefs.add(q.ref);
+        quotedCharsByRef.set(q.ref, (quotedCharsByRef.get(q.ref) ?? 0) + Array.from(q.text).length);
+      } else {
+        issues.push({
+          severity: "error",
+          code: "DANGLING_REFERENCE",
+          path: `${basePath}[${idx}].ref`,
+          message: `Quote ref "${q.ref}" does not match any source in content.sources.`,
+        });
+      }
+    });
+  };
+
+  checkQuoteRefs(why_it_works_quotes, "content.why_it_works_quotes");
+  proof.forEach((item, idx) => checkQuoteRefs(item.quotes, `content.proof[${idx}].quotes`));
+  if (comparison_table) {
+    checkQuoteRefs(comparison_table.quotes, "content.comparison_table.quotes");
+  }
+  conflicts.forEach((c, idx) => {
+    checkQuoteRefs(c.side_a_quotes, `content.conflicts[${idx}].side_a_quotes`);
+    checkQuoteRefs(c.side_b_quotes, `content.conflicts[${idx}].side_b_quotes`);
+  });
+
+  if (!isPrivateScope && !allowLegacy) {
+    sources.forEach((src, idx) => {
+      const totalChars = quotedCharsByRef.get(src.ref) ?? 0;
+      if (src.url && src.origin !== "synthesis" && totalChars === 0) {
+        issues.push({
+          severity: "error",
+          code: "MISSING_QUOTES",
+          path: `content.sources[${idx}]`,
+          message: `Public playbooks require at least 1 verbatim quote for outside source ${src.ref} in proof, why_it_works_quotes, comparison_table, or conflicts.`,
+        });
+      }
+      if (totalChars > MAX_PUBLIC_SOURCE_QUOTES_CHARS) {
+        issues.push({
+          severity: "error",
+          code: "TOO_LONG",
+          path: `content.sources[${idx}]`,
+          message: `Public playbooks allow at most ${MAX_PUBLIC_SOURCE_QUOTES_CHARS} total quoted characters per source (${src.ref} currently has ${totalChars}); trim non-essential quotes first.`,
+        });
+      }
+    });
+  }
+
+  const statements = collectStatements(options.title, options.summary, content);
 
   for (const stmt of statements) {
     const refs = extractInlineRefs(stmt.text);
@@ -2021,12 +2610,12 @@ export function validatePlaybookContent(
       }
     }
     if (stmt.form === "plain") {
-      if (refs.length > 0 || hasInferenceTag(stmt.text) || hasUnverifiedTag(stmt.text)) {
+      if (refs.length > 0 || hasLegacyAttributionTag(stmt.text)) {
         issues.push({
           severity: "warning",
           code: "MISPLACED_CITATION",
           path: stmt.path,
-          message: `${stmt.path} is shown and copied as plain text. Move the citation tag to the sentence in the body that states the fact.`,
+          message: `${stmt.path} is shown and copied as plain text. Move source references to quotes or linked prose in the body.`,
         });
       }
     } else if (stmt.form === "prose") {
@@ -2035,25 +2624,7 @@ export function validatePlaybookContent(
           severity: "warning",
           code: "MALFORMED_CITATION",
           path: stmt.path,
-          message: `"${token.slice(0, 80)}" would show up as typed. Write [R1], [R1, R2], or [linked words](R1) with one ref from content.sources.`,
-        });
-      }
-    }
-    if (stmt.checkAttribution) {
-      totalStatements += 1;
-      const hasRef = refs.length > 0;
-      const hasInf = hasInferenceTag(stmt.text);
-      const hasUnv = hasUnverifiedTag(stmt.text);
-      if (hasRef) citedStatements += 1;
-      if (hasInf && !hasRef) inferenceOnlyStatements += 1;
-      if (hasUnv) unverifiedStatements += 1;
-      const unknownTags = findUnknownAttributionTags(stmt.text);
-      for (const badTag of unknownTags) {
-        issues.push({
-          severity: "warning",
-          code: "UNKNOWN_ATTRIBUTION_TAG",
-          path: stmt.path,
-          message: `Unrecognized attribution tag "${badTag}"; use canonical [R#], [Inference], or [Unverified] so attribution checks count it accurately.`,
+          message: `"${token.slice(0, 80)}" would show up as typed. Write [linked words](R1) with a ref from content.sources, and put source sentences in quotes.`,
         });
       }
     }
@@ -2066,19 +2637,9 @@ export function validatePlaybookContent(
           severity: isPrivateScope ? "warning" : "error",
           code: "ORPHAN_SOURCE",
           path: `content.sources[${idx}]`,
-          message: `Source "${src.ref}" is declared in content.sources but never cited inline as [${src.ref}].`,
+          message: `Source "${src.ref}" is declared in content.sources but never referenced by any quote or [label](${src.ref}) link.`,
         });
       }
-    });
-  }
-
-  const inferenceRatio = totalStatements > 0 ? Math.round((inferenceOnlyStatements / totalStatements) * 1000) / 1000 : 0;
-  if (totalStatements >= 3 && inferenceRatio > 0.5) {
-    issues.push({
-      severity: "warning",
-      code: "HIGH_INFERENCE_RATIO",
-      path: "content",
-      message: `${Math.round(inferenceRatio * 100)}% of statements are inference-only without direct source citations; add verifiable sources or factual checks where possible.`,
     });
   }
 
@@ -2092,11 +2653,6 @@ export function validatePlaybookContent(
     normalizations,
     issues,
     quality_report: {
-      total_statements: totalStatements,
-      cited_statements: citedStatements,
-      inference_only_statements: inferenceOnlyStatements,
-      unverified_statements: unverifiedStatements,
-      inference_only_ratio: inferenceRatio,
       warnings,
     },
   };
@@ -2136,7 +2692,50 @@ export function playbookDedupeSourceUrls(content: unknown): string[] {
   return urls;
 }
 
-/** Checks incoming playbook against existing summaries by normalized source URLs or high title similarity. */
+/**
+ * Finds non-archived existing playbooks that share a normalized source URL with `candidate`.
+ * Same-URL entries with distinct titles are allowed to save; callers surface these matches as a note.
+ */
+export function findSameSourcePlaybooks(
+  candidate: {
+    source_urls: readonly string[];
+  },
+  existing: ReadonlyArray<{
+    id: string;
+    title: string;
+    source_urls: readonly string[];
+    archived?: boolean;
+  }>,
+): PlaybookSameSourceMatch[] {
+  const candidateUrls = new Set(
+    candidate.source_urls
+      .map(normalizePlaybookSourceUrl)
+      .filter((u): u is string => u !== null),
+  );
+  if (candidateUrls.size === 0) return [];
+  const matches: PlaybookSameSourceMatch[] = [];
+  for (const item of existing) {
+    if (item.archived) continue;
+    for (const rawUrl of item.source_urls) {
+      const norm = normalizePlaybookSourceUrl(rawUrl);
+      if (norm && candidateUrls.has(norm)) {
+        matches.push({
+          private_playbook_id: item.id,
+          title: item.title,
+          matched_url: norm,
+        });
+        break;
+      }
+    }
+  }
+  return matches;
+}
+
+/**
+ * Checks incoming playbook against existing summaries by high title similarity (>= 80%).
+ * Sharing a source URL with a distinct title no longer blocks creation; use `findSameSourcePlaybooks`
+ * to return an informational note instead.
+ */
 export function detectDuplicatePlaybook(
   candidate: {
     title: string;
@@ -2157,22 +2756,20 @@ export function detectDuplicatePlaybook(
 
   for (const item of existing) {
     if (item.archived) continue;
-    for (const rawUrl of item.source_urls) {
-      const norm = normalizePlaybookSourceUrl(rawUrl);
-      if (norm && candidateUrls.has(norm)) {
-        return {
-          existing_playbook_id: item.id,
-          reason: `Source URL already recorded in "${item.title}". Use action "evolve" to reinforce, refine, conflict, or supersede the existing playbook, or pass allow_duplicate: true for a distinct tactic from the same article.`,
-          matched_url: norm,
-        };
-      }
-    }
     const sim = titleTokenSimilarity(candidate.title, item.title);
     if (sim >= 0.8) {
+      let matchedUrl: string | null = null;
+      for (const rawUrl of item.source_urls) {
+        const norm = normalizePlaybookSourceUrl(rawUrl);
+        if (norm && candidateUrls.has(norm)) {
+          matchedUrl = norm;
+          break;
+        }
+      }
       return {
         existing_playbook_id: item.id,
-        reason: `Title closely matches existing playbook "${item.title}" (similarity ${Math.round(sim * 100)}%). Use action "evolve" instead of creating a duplicate, or pass allow_duplicate: true.`,
-        matched_url: null,
+        reason: `Title closely matches existing playbook "${item.title}" (similarity ${Math.round(sim * 100)}%). Use update_my_playbook with action "evolve" instead of creating a duplicate, or pass allow_duplicate: true.`,
+        matched_url: matchedUrl,
       };
     }
   }
@@ -2197,11 +2794,6 @@ function makeEmptyFallbackContent(): PlaybookContent {
 
 function emptyQualityReport(issues: PlaybookValidationIssue[]): PlaybookQualityReport {
   return {
-    total_statements: 0,
-    cited_statements: 0,
-    inference_only_statements: 0,
-    unverified_statements: 0,
-    inference_only_ratio: 0,
     warnings: issues.filter((i) => i.severity === "warning"),
   };
 }

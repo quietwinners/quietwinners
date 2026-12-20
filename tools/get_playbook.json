@@ -51,6 +51,10 @@
               "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
               "content": { "$ref": "#/$defs/playbook_content_output" },
               "body_markdown": { "type": "string" },
+              "my_notes": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/playbook_my_notes_output" }
+              },
               "my_version": { "$ref": "#/$defs/playbook_my_version" },
               "invalidated_for_me": { "$ref": "#/$defs/playbook_invalidated_for_me" }
             },
@@ -77,6 +81,10 @@
                 "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
                 "content": { "$ref": "#/$defs/playbook_content_output" },
                 "body_markdown": { "type": "string" },
+                "my_notes": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/playbook_my_notes_output" }
+                },
                 "my_version": { "$ref": "#/$defs/playbook_my_version" },
                 "invalidated_for_me": { "$ref": "#/$defs/playbook_invalidated_for_me" }
               },

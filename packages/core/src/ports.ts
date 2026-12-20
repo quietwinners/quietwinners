@@ -27,10 +27,13 @@ import type {
   PlaybookEvidenceLevel,
   PlaybookEvolutionPatch,
   PlaybookKnowledgeStatus,
+  PlaybookMyNotesInput,
   PlaybookQualityReport,
+  PlaybookSameSourceMatch,
   PlaybookTeamSizeCondition,
   PlaybookTimeToResultsCondition,
   PlaybookValidationIssue,
+  StoredPlaybookMyNotes,
   TermNormalization,
 } from "./playbook/index.js";
 import type {
@@ -534,6 +537,8 @@ export interface CreatePrivatePlaybookInput {
    * unrecorded type counting as an addition.
    */
   changeType?: PlaybookChangeType | null;
+  /** True when the user's personal notes (`my_notes.runs`) include own test runs. */
+  hasOwnRunEvidence?: boolean;
   source: PrivatePlaybookSource;
   nowIso: string;
   /** Run every check a save runs and return the would-be result without writing anything. */
@@ -562,6 +567,8 @@ export interface UpdatePrivatePlaybookInput {
    * label themselves and ignore it.
    */
   changeType?: PlaybookChangeType | null;
+  /** True when the user's personal notes (`my_notes.runs`) include own test runs. */
+  hasOwnRunEvidence?: boolean;
   source: PrivatePlaybookSource;
   nowIso: string;
   /** Run every check a save runs and return the would-be result without writing anything. */
@@ -582,6 +589,10 @@ export interface EvolvePrivatePlaybookInput {
   appliesTo?: PlaybookAppliesTo;
   archived?: boolean;
   reconcileMarkdownSha256?: string;
+  /** True when stored or incoming `my_notes.runs` provide own test runs for this playbook. */
+  hasOwnRunEvidence?: boolean;
+  /** Step IDs that must not be reused when assigning IDs to newly added steps. */
+  reservedStepIds?: ReadonlySet<string>;
   source: PrivatePlaybookSource;
   nowIso: string;
   /** Run every check a save runs and return the would-be result without writing anything. */
@@ -598,6 +609,8 @@ export type SavePrivatePlaybookResult =
       rolledBackFromVersion: number | null;
       qualityReport: PlaybookQualityReport;
       normalizations: TermNormalization[];
+      /** Non-blocking notice of existing playbooks sharing a source URL with a distinct title. */
+      sameSourcePlaybooks?: PlaybookSameSourceMatch[];
     }
   | { ok: false; code: "PRIVATE_PLAYBOOK_NOT_FOUND" }
   | {
@@ -661,6 +674,31 @@ export interface PrivatePlaybookStorePort {
   playbookUrl?(privatePlaybookId: string): string;
 }
 
+export interface UpsertPlaybookMyNotesInput {
+  playbookId: string;
+  playbookScope: "private" | "official";
+  notes: PlaybookMyNotesInput;
+  nowIso: string;
+}
+
+/** Optional storage port for per-project personal playbook notes (`my_notes`), stored separately from playbook bodies. */
+export interface PlaybookNotesStorePort {
+  getPlaybookNotes(
+    playbookId: string,
+    options?: { projectId?: string | null },
+  ): Promise<StoredPlaybookMyNotes[]>;
+  upsertPlaybookNotes(input: UpsertPlaybookMyNotesInput): Promise<StoredPlaybookMyNotes | null>;
+  /** Clears `project_id` on notes when a project is deleted, keeping all note content intact. */
+  detachProjectFromNotes?(projectId: string, nowIso: string): Promise<number>;
+  /** Copies existing personal notes from an official/source playbook onto a newly forked copy. */
+  copyPlaybookNotes?(
+    fromPlaybookId: string,
+    toPlaybookId: string,
+    toScope: "private" | "official",
+    nowIso: string,
+  ): Promise<void>;
+}
+
 export interface CorePorts {
   registry?: Registry;
   siteResearch: SiteResearchPort;
@@ -672,4 +710,5 @@ export interface CorePorts {
   projects?: ProjectStorePort;
   playbooks?: LocalPlaybookStorePort;
   privatePlaybooks?: PrivatePlaybookStorePort;
+  playbookNotes?: PlaybookNotesStorePort;
 }

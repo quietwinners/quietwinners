@@ -30,8 +30,8 @@ Run it when an entry shows `behind` `true` (the audit lists these in `upstream_b
    - a number cited against a source that no longer says it;
    - `conditions` or `skip_if` that no longer match the steps.
 
-   Fix each one, then read it back with rubric §8.
-6. Check it with `save_my_playbook` and `validate_only` `true`, using:
+   Fix each one, then read it back with rubric §7.
+6. Check it with `update_my_playbook` and `validate_only` `true`, using:
    - `action` `fork`, `source_playbook_id`, and the copy's `private_playbook_id` and `base_version`;
    - the user's kept changes as `patch`, which the server applies to the latest official version, or the whole rebuilt text as `content`;
    - a `change_type` for what the rebuild does to the copy's meaning, usually the largest official `change_type` it takes in (a `wording`-only update is `wording`); the copy's label moves by it;
@@ -43,21 +43,21 @@ Run it when an entry shows `behind` `true` (the audit lists these in `upstream_b
    - which of their own changes were kept, adjusted or dropped, and why.
 
    Name the three versions once by their labels. Save only after they confirm.
-8. If the user declines the update, leave the copy as it is and move its base to the current official version: `evolve` with `evolution_action` `CHECK` and `patch.set_upstream`, saying so in `change_reason`. The copy keeps its label, and the reminder stops until the next official change.
+8. If the user declines the update, leave the copy as it is and move its base to the current official version: `update_my_playbook` (`action` `evolve`, `evolution_action` `CHECK`, `patch.set_upstream`), saying so in `change_reason`. The copy keeps its label, and the reminder stops until the next official change.
 
 Never merge field by field or line by line. Two edits in different places can still contradict each other.
 
 ## 2. Check the user's entries against new official playbooks
 
-Offer this once when the audit carries the `ALIGN_WITH_OFFICIAL` hint, or when the user asks. Never start it unasked. `align_candidate_ids` lists entries with no official base whose type and main tag match official playbooks published since the entry was last checked.
+Offer this once when the audit carries the `ALIGN_WITH_OFFICIAL` hint, or when the user asks. Never start it unasked. `align_candidate_ids` lists entries with no official base whose type and tags match official playbooks published since the entry was last checked.
 
 1. For each candidate, find the official playbooks that cover the same tactic with the same-tag sweep (SKILL.md step 3), and read them.
 2. Ask one question per pair: does the user's entry hold anything the official one lacks, such as their own runs, project evidence, steps, limits or sources? Rewording does not count. Their own runs always count.
 3. Put each candidate in one row:
-   - **Covered** (the same tactic, nothing more): archive it with `merged_into_playbook_id` and a `change_reason` naming the official playbook. The projects it was in move to the official playbook, and it shows again on its own if that playbook is withdrawn or the user can no longer read it.
-   - **Adds something**: rebuild it on the current official version and keep the additions: `fork` with `source_playbook_id`, its `private_playbook_id` and `base_version`, following steps 4 to 7 of the merge above.
+   - **Covered** (the same tactic, nothing more): archive it via `update_my_playbook` (`action` `archive`, `archived` `true`, `merged_into_playbook_id`, and a `change_reason` naming the official playbook). The projects it was in move to the official playbook, and it shows again on its own if that playbook is withdrawn or the user can no longer read it.
+   - **Adds something**: rebuild it on the current official version and keep the additions: `update_my_playbook` (`action` `fork`, `source_playbook_id`, its `private_playbook_id`, and `base_version`), following steps 4 to 7 of the merge above.
    - **Contradicts**: see section 5.
-   - **Different tactic**, or no official counterpart: keep it, and mark it checked with `evolve`, `evolution_action` `CHECK`, `patch.mark_official_checked` `true`, and a `change_reason` naming what was compared.
+   - **Different tactic**, or no official counterpart: keep it, and mark it checked with `update_my_playbook` (`action` `evolve`, `evolution_action` `CHECK`, `patch.mark_official_checked` `true`, and a `change_reason` naming what was compared).
    - **Unsure**: leave it as it is and tell the user.
 4. Show one plain list (which entry, which official playbook covers it, what you would do, what is kept) and get one approval for it. Then work through the approved ones and report once.
 
@@ -69,11 +69,11 @@ When a copy shows `upstream.withdrawn` (the audit lists these in `upstream_withd
 - `invalid`: tell the user why (`note`). If their own runs show it still works for them, keep it as their own entry by clearing its base (`CHECK` with `patch.set_upstream` `null`); otherwise archive it with the reason.
 - `other` (withdrawn for a reason outside its content): keep it as their own entry by clearing its base the same way.
 
-An entry the user archived into an official playbook (`merged_into`) shows again in their lists, still archived, when that official playbook is withdrawn (`merged_into_withdrawn` says why) or they can no longer read it. When the user wants to use or edit it, offer to restore it first: `action` `archive`, `archived` `false`, and a `change_reason` that says why.
+An entry the user archived into an official playbook (`merged_into`) shows again in their lists, still archived, when that official playbook is withdrawn (`merged_into_withdrawn` says why) or they can no longer read it. When the user wants to use or edit it, offer to restore it first: `update_my_playbook` (`action` `archive`, `archived` `false`, and a `change_reason` that says why).
 
 ## 4. Recheck a judgment about an official playbook
 
-`content.official_relations` records the official version each judgment was made against. When that official playbook changes later (the audit lists these in `relation_recheck_ids`), read the changes with `get_playbook` and `changes_since` set to that version. If a correction fixed what the user's evidence disproved, drop the judgment; if it still holds, record it again with the new version. Save with `patch.set_official_relations` and `evolution_action` `CHECK`.
+`content.official_relations` records the official version each judgment was made against. When that official playbook changes later (the audit lists these in `relation_recheck_ids`), read the changes with `get_playbook` and `changes_since` set to that version. If a correction fixed what the user's evidence disproved, drop the judgment; if it still holds, record it again with the new version. Save with `update_my_playbook` (`action` `evolve`, `evolution_action` `CHECK`, `patch.set_official_relations`).
 
 ## 5. The user's evidence contradicts an official playbook
 

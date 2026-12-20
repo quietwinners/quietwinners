@@ -48,31 +48,38 @@ function makeActiveContent(overrides = {}) {
     at_a_glance: {
       best_for: "Domains with existing topical authority",
       skip_if: "Thin cloned calculators without unique UX",
-      cost_note: "1-2 days first tool, 3h each next",
     },
     why_it_works: [
-      `SecretBodyTokenV${n}: ship one focused calculator per high-intent query [R1].`,
+      `SecretBodyTokenV${n}: ship one focused calculator per high-intent query.`,
     ],
-    proof: [],
-    first_test: {
-      experiment: "Launch 1 standalone calculator page [Inference].",
-      pass_signal: "100 organic clicks within 60 days [Inference].",
-      kill_criteria: "Under 20 impressions after 45 days despite indexing [Inference].",
-    },
+    why_it_works_quotes: [
+      {
+        ref: "R1",
+        text: `Calculator ${n} drove steady organic signups from high-intent queries.`,
+      },
+    ],
+    proof: [
+      {
+        subject: `calc-case-${n}.example`,
+        outcome: "positive",
+        metric: "Steady organic signups",
+        takeaway: `Calculator ${n} drove steady organic signups on an established SaaS domain.`,
+        quotes: [
+          {
+            ref: "R1",
+            text: `Calculator ${n} drove steady organic signups.`,
+          },
+        ],
+      },
+    ],
     how_to: {
-      prerequisites: "Verified keyword list with calculation intent [R1].",
+      prerequisites: "Verified keyword list with calculation intent.",
       steps: [
         {
           title: "Build interactive tool page",
-          detail: "Ship standalone calculator with instant result and clean schema markup [R1].",
-          caution: "Thin cloned tools without unique UX fail to rank [R1].",
+          detail: "Ship standalone calculator with instant result and clean schema markup.",
+          caution: "Thin cloned tools without unique UX fail to rank.",
           examples: [{ kind: "snippet", label: "Result button", text: "Save this result", style: "prose" }],
-        },
-      ],
-      checks: [
-        {
-          what: "Calculator renders server-side HTML and is indexable",
-          verify: "Inspect raw HTML response and confirm HTTP 200 with H1 present.",
         },
       ],
     },
@@ -87,7 +94,6 @@ function makeActiveContent(overrides = {}) {
         origin: "first_party_internal",
         published_at: "2026-10-01",
         verified_at: "2026-12-12",
-        excerpt: `Calculator ${n} drove steady organic signups.`,
         note: "Measured on an established SaaS domain.",
       },
     ],
@@ -105,7 +111,7 @@ function makeDraftContent(note = "Quick draft note.", urlSuffix = null) {
     knowledge_status: "draft",
     evidence_level: "L4",
     tags: ["content_marketing"],
-    why_it_works: [`${note} [R1]`],
+    why_it_works: [note],
     proof: [],
     how_to: { steps: [] },
     sources: [
@@ -119,7 +125,6 @@ function makeDraftContent(note = "Quick draft note.", urlSuffix = null) {
         origin: "author_claim",
         published_at: "2026-12-01",
         verified_at: "2026-12-12",
-        excerpt: note,
       },
     ],
     conflicts: [],
@@ -316,14 +321,15 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       const rawFile = readFileSync(join(playbooksDir, created.location), "utf8");
       assert.match(rawFile, /^private_playbook_id: local_pb_programmatic-seo-free-calculators-2026\n/);
 
-      // 1b. Duplicate source URL triggers PLAYBOOK_DUPLICATE_DETECTED unless allow_duplicate: true.
+      // 1b. Near-identical title triggers PLAYBOOK_DUPLICATE_DETECTED unless allow_duplicate: true,
+      // while same source URL with a distinct title saves and returns same_source_playbooks.
       const dupErr = await callExpectError(
         rt.dispatch,
         "save_my_playbook",
         {
           action: "create",
-          title: "Completely Different Title Same Source",
-          content: content1,
+          title: 'Programmatic SEO: Free Calculators 2026',
+          content: makeActiveContent(),
         },
         "PLAYBOOK_DUPLICATE_DETECTED",
         seq,
@@ -407,19 +413,19 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       const projected = await callChecked(
         rt.dispatch,
         "get_my_playbooks",
-        { private_playbook_id: pbId, fields: ["first_test"] },
+        { private_playbook_id: pbId, fields: ["proof"] },
         seq,
       );
-      assert.ok(projected.playbook.content.first_test.kill_criteria.length > 0);
+      assert.equal(projected.playbook.content.proof.length, 1);
       assert.equal(projected.playbook.content.why_it_works.length, 0);
       assert.equal(projected.playbook.body_markdown.includes("## Sources"), false);
       assert.equal(projected.playbook.body_markdown.includes("## Why it works"), false);
-      assert.ok(projected.playbook.body_markdown.includes("## Validate before scaling"));
+      assert.ok(projected.playbook.body_markdown.includes("## Real examples"));
 
       // 4. Evolve with REINFORCE + stale base_version triggers PRIVATE_PLAYBOOK_VERSION_CONFLICT.
       const v2 = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: pbId,
@@ -427,7 +433,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Version 2 corroborated in production launch",
-          patch: { set_first_test: { experiment: "Version 2 experiment note [Inference]." } },
+          patch: { set_prerequisites: "Version 2 prerequisites note." },
         },
         seq,
       );
@@ -435,7 +441,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
 
       const conflict = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: pbId,
@@ -456,7 +462,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       for (let current = 2; current < 6; current += 1) {
         const res = await callChecked(
           rt.dispatch,
-          "save_my_playbook",
+          "update_my_playbook",
           {
             action: "evolve",
             private_playbook_id: pbId,
@@ -484,7 +490,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
 
       const revMissing = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "rollback",
           private_playbook_id: pbId,
@@ -499,7 +505,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
 
       const rolled = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "rollback",
           private_playbook_id: pbId,
@@ -517,7 +523,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
         { private_playbook_id: pbId, include_revisions: true },
         seq,
       );
-      assert.match(afterRollback.playbook.body_markdown, /Version 2 experiment note/);
+      assert.match(afterRollback.playbook.body_markdown, /Version 2 prerequisites note/);
       assert.equal(afterRollback.playbook.content.notes, undefined);
 
       // 5b. Audit mode validates the local directory cleanly.
@@ -529,7 +535,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       // 6. Soft-archive and restore.
       const archived = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "archive",
           change_reason: "Archive in a test",
@@ -550,7 +556,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
 
       await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: pbId,
@@ -566,7 +572,7 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
 
       const restored = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "archive",
           change_reason: "Archive in a test",
@@ -622,7 +628,7 @@ ${longLooseTail}
       // Archiving and restoring a loose .md must NOT truncate or overwrite its raw Markdown body.
       const legacyArch = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_legacy-notes", base_version: 1, archived: true },
         seq,
       );
@@ -633,7 +639,7 @@ ${longLooseTail}
       assert.match(readFileSync(join(playbooksDir, "legacy-notes.md"), "utf8"), /archive_note: "Archive in a test"/);
       const noReason = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", private_playbook_id: "local_pb_legacy-notes", base_version: 2, archived: false },
         "INVALID_ARGUMENTS",
         seq,
@@ -642,7 +648,7 @@ ${longLooseTail}
 
       const legacyUnarch = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_legacy-notes", base_version: 2, archived: false },
         seq,
       );
@@ -662,7 +668,7 @@ ${longLooseTail}
 
       const legacyUpdated = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_legacy-notes",
@@ -678,7 +684,7 @@ ${longLooseTail}
 
       const legacyRollback = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "rollback",
           private_playbook_id: "local_pb_legacy-notes",
@@ -850,7 +856,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       ]) {
         const writeMiss = await callExpectError(
           rt.dispatch,
-          "save_my_playbook",
+          "update_my_playbook",
           writeArgs,
           "PRIVATE_PLAYBOOK_NOT_FOUND",
           seq,
@@ -861,7 +867,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
 
       const localToHosted = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_local-one",
@@ -879,7 +885,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
 
       const otherToLocal = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: hostedStyleId,
@@ -917,7 +923,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       const localTwoBefore = readFileSync(join(playbooksDir, "local-two.md"), "utf8");
       const localUpdated = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_local-one",
@@ -986,7 +992,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       const sourceId = source.location.replace(/\.yaml$/, "");
       const forked = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "fork",
           change_type: "addition",
@@ -1015,7 +1021,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       const treeBeforeRefusedForks = snapshotTree(playbooksDir);
       const officialFork = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "fork", source_playbook_id: "pb_official_sample", change_type: "addition", patch: { set_notes: "x" } },
         "PLAYBOOK_NOT_FOUND",
         seq,
@@ -1023,7 +1029,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       assert.deepEqual(officialFork.data, { playbook_id: "pb_official_sample" });
       const hostedFork = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "fork", source_playbook_id: sourceId, storage: "hosted", change_type: "addition", patch: { set_notes: "x" } },
         "INVALID_ARGUMENTS",
         seq,
@@ -1031,7 +1037,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       assert.ok(hostedFork.data.fields.some((f) => f.path === "storage"));
       const forkInto = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "fork", source_playbook_id: sourceId, private_playbook_id: forked.private_playbook_id, base_version: 1 },
         "INVALID_ARGUMENTS",
         seq,
@@ -1039,7 +1045,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       assert.ok(forkInto.data.fields.some((f) => f.path === "private_playbook_id"));
       const forkBoth = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "fork",
           change_type: "addition",
@@ -1054,7 +1060,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       // A fork is the user's own version, so it must carry their changes.
       const forkPlain = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "fork", source_playbook_id: sourceId },
         "INVALID_ARGUMENTS",
         seq,
@@ -1065,7 +1071,7 @@ CONFIDENTIAL_LOCAL_BODY_TWO
       // A copy can record its official base; the self-hosted server reports it without a newer version.
       const rebased = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: forked.private_playbook_id,
@@ -1556,7 +1562,7 @@ Copied SEO body.
 
       const updated = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_seo-guide",
@@ -1748,7 +1754,7 @@ Local body.
 
       const aiOverwrite = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: created.private_playbook_id,
@@ -1764,7 +1770,7 @@ Local body.
 
       const rolledBack = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "rollback",
           private_playbook_id: created.private_playbook_id,
@@ -1911,7 +1917,7 @@ Long filename body.
       rmSync(revDir, { recursive: true, force: true });
       writeFileSync(revDir, "not-a-directory", "utf8");
       await assert.rejects(() =>
-        rt.dispatch("save_my_playbook", {
+        rt.dispatch("update_my_playbook", {
           action: "evolve",
           private_playbook_id: guardPb.private_playbook_id,
           base_version: 1,
@@ -1928,7 +1934,7 @@ Long filename body.
       mkdirSync(outsideDir, { recursive: true });
       symlinkSync(outsideDir, revDir);
       await assert.rejects(() =>
-        rt.dispatch("save_my_playbook", {
+        rt.dispatch("update_my_playbook", {
           action: "evolve",
           private_playbook_id: guardPb.private_playbook_id,
           base_version: 1,
@@ -2064,7 +2070,7 @@ Folded body text.
 
       const evolved = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_obsidian-growth",
@@ -2101,7 +2107,7 @@ Folded body text.
 
       const rolled = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "rollback",
           private_playbook_id: "local_pb_obsidian-growth",
@@ -2170,7 +2176,7 @@ Folded body text.
       // Evolve while body still matches canonical render -> succeeds and keeps custom frontmatter.
       const evolved1 = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_structured-obsidian",
@@ -2202,7 +2208,7 @@ Folded body text.
       // Archiving and restoring preserve custom frontmatter and hand-edited body verbatim.
       const archived = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "archive",
           change_reason: "Archive in a test",
@@ -2219,7 +2225,7 @@ Folded body text.
 
       const restored = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "archive",
           change_reason: "Archive in a test",
@@ -2234,7 +2240,7 @@ Folded body text.
       // Evolve refuses silent overwrite of hand-edited Markdown body.
       await assert.rejects(
         () =>
-          rt.dispatch("save_my_playbook", {
+          rt.dispatch("update_my_playbook", {
             action: "evolve",
             private_playbook_id: "local_pb_structured-obsidian",
             base_version: 4,
@@ -2357,7 +2363,7 @@ content:
       // Evolve refuses silent overwrite of both broken YAML and coerced hand-written YAML.
       await assert.rejects(
         () =>
-          rt.dispatch("save_my_playbook", {
+          rt.dispatch("update_my_playbook", {
             action: "evolve",
             private_playbook_id: "local_pb_hand-yaml",
             base_version: 1,
@@ -2370,7 +2376,7 @@ content:
       );
       await assert.rejects(
         () =>
-          rt.dispatch("save_my_playbook", {
+          rt.dispatch("update_my_playbook", {
             action: "evolve",
             private_playbook_id: "local_pb_broken-syntax",
             base_version: 1,
@@ -2385,7 +2391,7 @@ content:
       // Archive-only preserves every comment, custom key, invalid status, and string step verbatim.
       const archived = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "archive",
           change_reason: "Archive in a test",
@@ -2409,7 +2415,7 @@ content:
       // took no revision of their own, so the hand-written text is the one revision, now numbered 3.
       const restored = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "archive",
           change_reason: "Archive in a test",
@@ -2429,7 +2435,7 @@ content:
       assert.deepEqual(handRevisions.playbook.revisions.map((r) => [r.version, r.source]), [[3, "local_file"]]);
       const rolled = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "rollback",
           private_playbook_id: "local_pb_hand-yaml",
@@ -2577,7 +2583,7 @@ content:
       // Evolving tricky-comments.yaml must not splice indented content lines above content:.
       const evolved = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_tricky-comments",
@@ -2604,7 +2610,7 @@ content:
       // Archiving leading-blank.md must not create duplicate --- frontmatter blocks.
       const archivedMd = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "archive",
           change_reason: "Archive in a test",
@@ -2750,7 +2756,7 @@ content:
       ]) {
         const archived = await callChecked(
           rt.dispatch,
-          "save_my_playbook",
+          "update_my_playbook",
           { action: "archive", change_reason: "Archive in a test", private_playbook_id: id, base_version: 1, archived: true },
           seq,
         );
@@ -2768,7 +2774,7 @@ content:
 
         const restored = await callChecked(
           rt.dispatch,
-          "save_my_playbook",
+          "update_my_playbook",
           { action: "archive", change_reason: "Archive in a test", private_playbook_id: id, base_version: 2, archived: false },
           seq,
         );
@@ -2781,7 +2787,7 @@ content:
         // Archiving and restoring took no revision of their own: the text is the one revision, numbered 3.
         const rolled = await callChecked(
           rt.dispatch,
-          "save_my_playbook",
+          "update_my_playbook",
           { action: "rollback", private_playbook_id: id, base_version: 3, rollback_to_version: 3 },
           seq,
         );
@@ -2806,7 +2812,7 @@ content:
       // Evolving flow-root and indented-doc preserves their custom top-level keys cleanly.
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_flow-root",
@@ -2822,7 +2828,7 @@ content:
 
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_indented-doc",
@@ -2839,7 +2845,7 @@ content:
       // Archiving an unparseable YAML file must fail with YAML_PARSE_ERROR instead of returning archived: true.
       const brokenArchiveErr = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "archive",
           change_reason: "Archive in a test",
@@ -2911,7 +2917,7 @@ content:
 
       const evolved = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: id,
@@ -3104,7 +3110,7 @@ content:
       for (const badId of ["local_pb_long-summary", "local_pb_bad-tags", "local_pb_nested-custom"]) {
         await callExpectError(
           rt.dispatch,
-          "save_my_playbook",
+          "update_my_playbook",
           {
             action: "evolve",
             private_playbook_id: badId,
@@ -3123,7 +3129,7 @@ content:
       assert.deepEqual(issuesFor("local_pb_obsidian-props"), []);
       const evolvedObsidian = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_obsidian-props",
@@ -3198,7 +3204,7 @@ content:
 
       const evolve1 = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: id,
@@ -3233,7 +3239,7 @@ content:
       );
       const evolve2 = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: id,
@@ -3284,7 +3290,7 @@ content:
 
       const blockedErr = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: id,
@@ -3316,7 +3322,7 @@ content:
       for (const blindNotes of ["Blind reminder note", null]) {
         const blindErr = await callExpectError(
           rt.dispatch,
-          "save_my_playbook",
+          "update_my_playbook",
           {
             action: "evolve",
             private_playbook_id: id,
@@ -3339,7 +3345,7 @@ content:
       // Wrong/stale reconcile_markdown_sha256 must also block!
       await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: id,
@@ -3357,7 +3363,7 @@ content:
       // reconcile_markdown_sha256 must be rejected on non-evolve actions such as archive.
       await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "archive",
           change_reason: "Archive in a test",
@@ -3373,13 +3379,13 @@ content:
       // Archiving and restoring the hand-edited .md must NOT erase conflict detection.
       const archivedHand = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: id, base_version: 3, archived: true },
         seq,
       );
       const restoredHand = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: id, base_version: archivedHand.base_version, archived: false },
         seq,
       );
@@ -3394,7 +3400,7 @@ content:
       // 4. Resolve HAND_EDITED_MARKDOWN_CONFLICT explicitly via MCP using reconcile_markdown_sha256!
       const resolvedEvolve = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: id,
@@ -3428,7 +3434,7 @@ content:
       // Rolling back to the pre-reconciliation version still restores the original hand-edited Markdown verbatim!
       const rolledBack = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "rollback",
           private_playbook_id: id,
@@ -3621,7 +3627,7 @@ content:
       // 1a. Loose ellipsis archive stays parseable.
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_loose-ellipsis", base_version: 1, archived: true },
         seq,
       );
@@ -3637,7 +3643,7 @@ content:
       // 1b. Structured ellipsis archive updates status in-place (no duplicate base_version) and evolve keeps trailing custom keys + U+2028 list.
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_struct-ellipsis", base_version: 1, archived: true },
         seq,
       );
@@ -3654,13 +3660,13 @@ content:
 
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_struct-ellipsis", base_version: 2, archived: false },
         seq,
       );
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_struct-ellipsis",
@@ -3680,7 +3686,7 @@ content:
       const archiveStart = Date.now();
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_leading-blanks-archive", base_version: 1, archived: true },
         seq,
       );
@@ -3695,7 +3701,7 @@ content:
       );
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_dash-summary",
@@ -3725,13 +3731,13 @@ content:
       );
       const arch1 = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_dash-summary", base_version: 2, archived: true },
         seq,
       );
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: "local_pb_dash-summary", base_version: arch1.base_version, archived: false },
         seq,
       );
@@ -3765,7 +3771,7 @@ content:
 
       await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_numeric-optionals",
@@ -3883,7 +3889,7 @@ content:
       );
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_obsidian-benign",
@@ -3903,7 +3909,7 @@ content:
 
       const evolvedNumTags = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: "local_pb_numeric-tags",
@@ -3917,12 +3923,12 @@ content:
       );
       assert.deepEqual(evolvedNumTags.custom_tags, ["2024", "seo"]);
 
-      // 3. Emoji title/summary/tag/excerpt measured by Unicode code points must create, audit, and evolve losslessly,
+      // 3. Emoji title/summary/tag/quote measured by Unicode code points must create, audit, and evolve losslessly,
       // and loose .md with emoji body + non-string tag objects must neither split surrogate pairs nor stringify "[object Object]".
       const emojiTitle = "\u{1F680}".repeat(150);
-      const emojiExcerpt = "\u{1F680}".repeat(390);
-      const emojiDraft = makeDraftContent("Emoji length test [R1].");
-      emojiDraft.sources[0].excerpt = emojiExcerpt;
+      const emojiQuote = "\u{1F680}".repeat(390);
+      const emojiDraft = makeDraftContent("Emoji length test.");
+      emojiDraft.why_it_works_quotes = [{ ref: "R1", text: emojiQuote }];
       const emojiCreated = await callChecked(
         rt.dispatch,
         "save_my_playbook",
@@ -3942,9 +3948,9 @@ content:
         seq,
       );
       assert.equal(
-        emojiDetail.playbook.content.sources[0].excerpt,
-        emojiExcerpt,
-        "390-emoji excerpt must not be truncated by UTF-16 code units",
+        emojiDetail.playbook.content.why_it_works_quotes[0].text,
+        emojiQuote,
+        "390-emoji quote must not be truncated by UTF-16 code units",
       );
       const auditEmoji = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "audit" }, seq);
       assert.deepEqual(
@@ -3953,7 +3959,7 @@ content:
       );
       await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: emojiCreated.private_playbook_id,
@@ -3961,7 +3967,7 @@ content:
           evolution_action: "REINFORCE",
           change_type: "addition",
           change_reason: "Evolve emoji-titled card cleanly",
-          patch: { append_why_it_works: ["Confirmed emoji code points [R1]."] },
+          patch: { append_why_it_works: ["Confirmed emoji code points."] },
         },
         seq,
       );
@@ -3971,7 +3977,7 @@ content:
         { private_playbook_id: emojiCreated.private_playbook_id },
         seq,
       );
-      assert.equal(emojiAfterEvolve.playbook.content.sources[0].excerpt, emojiExcerpt);
+      assert.equal(emojiAfterEvolve.playbook.content.why_it_works_quotes[0].text, emojiQuote);
 
       // Loose .md with object tag and 250-emoji body must neither emit "[object Object]" nor split a surrogate pair.
       writeFileSync(
@@ -3987,11 +3993,11 @@ content:
       );
       assert.deepEqual(looseEmojiDetail.playbook.custom_tags, ["2025", "growth"]);
       assert.deepEqual(looseEmojiDetail.playbook.tags, ["growth"]);
-      const looseExcerpt = looseEmojiDetail.playbook.content.sources[0].excerpt ?? "";
+      const looseNotes = looseEmojiDetail.playbook.content.notes ?? "";
       assert.equal(
-        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(looseExcerpt),
+        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(looseNotes),
         false,
-        "Loose .md excerpt must not contain lone UTF-16 surrogates",
+        "Loose .md notes must not contain lone UTF-16 surrogates",
       );
 
       // 4. Store-written .md -> hand-edit body -> archive -> unarchive -> hand-edit summary line AGAIN
@@ -4026,13 +4032,13 @@ content:
       for (let round = 0; round < 3; round += 1) {
         const a = await callChecked(
           rt.dispatch,
-          "save_my_playbook",
+          "update_my_playbook",
           { action: "archive", change_reason: "Archive in a test", private_playbook_id: cycleId, base_version: curVer, archived: true },
           seq,
         );
         const u = await callChecked(
           rt.dispatch,
-          "save_my_playbook",
+          "update_my_playbook",
           { action: "archive", change_reason: "Archive in a test", private_playbook_id: cycleId, base_version: a.base_version, archived: false },
           seq,
         );
@@ -4054,7 +4060,7 @@ content:
       // Blind set_notes must STILL be blocked by HAND_EDITED_MARKDOWN_CONFLICT!
       const stillBlocked = await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: cycleId,
@@ -4161,7 +4167,7 @@ content:
       // 2. Tier 2: evolve private draft to active with catalog tags & conditions and minimal first-party source.
       const promotedActive = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: createdDraft.private_playbook_id,
@@ -4181,22 +4187,19 @@ content:
             set_at_a_glance: {
               best_for: "Generative or UGC apps taking card payments",
               skip_if: "Static content sites without user inputs",
-              cost_note: "Half-day middleware + tiny API spend",
             },
             append_why_it_works: [
-              "Moderate both inputs and outputs so abusive generations cannot trigger card-network fines [R1].",
+              "Moderate both inputs and outputs so abusive generations cannot trigger card-network fines.",
             ],
-            set_first_test: {
-              experiment: "Run 50 red-team test prompts against staging before enabling live billing [R1].",
-              pass_signal: "All disallowed test prompts blocked with under 200ms added latency [R1].",
-              kill_criteria: "Pause public signups if any red-team prompt bypasses output screening [R1].",
-            },
-            set_prerequisites: "Synchronous pre-check hook on every public generation endpoint [R1].",
+            set_why_it_works_quotes: [
+              { ref: "R1", text: "Blocked all disallowed test prompts before live billing." },
+            ],
+            set_prerequisites: "Synchronous pre-check hook on every public generation endpoint.",
             append_steps: [
               {
                 title: "Add input and output classifier middleware",
-                detail: "Block disallowed prompts before generation and scan rendered outputs before delivery [R1].",
-                caution: "Checking only inputs misses rephrasing that produces disallowed output [R1].",
+                detail: "Block disallowed prompts before generation and scan rendered outputs before delivery.",
+                caution: "Checking only inputs misses rephrasing that produces disallowed output.",
               },
             ],
             append_sources: [
@@ -4207,6 +4210,20 @@ content:
                 evidence_level: "L4",
                 origin: "first_party_internal",
                 published_at: null,
+              },
+            ],
+          },
+          my_notes: {
+            first_test: {
+              experiment: "Run 50 red-team test prompts against staging before enabling live billing.",
+              pass_signal: "All disallowed test prompts blocked with under 200ms added latency.",
+              kill_criteria: "Pause public signups if any red-team prompt bypasses output screening.",
+            },
+            append_runs: [
+              {
+                date: "2026-12-13",
+                outcome: "positive",
+                summary: "Staging red-team suite blocked 50/50 disallowed prompts with 140ms median latency.",
               },
             ],
           },
@@ -4254,7 +4271,6 @@ content:
             at_a_glance: {
               best_for: "SaaS",
               skip_if: "None",
-              cost_note: "1 day",
             },
             why_it_works: ["Some tactic without tags."],
             how_to: {
@@ -4292,10 +4308,14 @@ content:
       origin: "official_doc",
       published_at: "2026-11-01",
       verified_at: "2026-12-18",
-      excerpt: "Trials end automatically unless the customer adds a payment method.",
     };
     const withDoc = (text) => {
-      const base = makeActiveContent({ why_it_works: [`${text} [R1, R2].`] });
+      const base = makeActiveContent({
+        why_it_works: [text],
+        why_it_works_quotes: [
+          { ref: "R2", text: "Trials end automatically unless the customer adds a payment method." },
+        ],
+      });
       return { ...base, sources: [...base.sources, officialDoc] };
     };
     const files = () => (readdirSync(playbooksDir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name));
@@ -4354,7 +4374,7 @@ content:
       const before = readFileSync(join(playbooksDir, saved.location), "utf8");
       const evolveChecked = await callChecked(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: saved.private_playbook_id,
@@ -4376,7 +4396,7 @@ content:
       // 6. Archive and rollback have nothing to check.
       await callExpectError(
         rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         { action: "archive", change_reason: "Archive in a test", private_playbook_id: saved.private_playbook_id, base_version: saved.base_version, archived: true, validate_only: true },
         "INVALID_ARGUMENTS",
         seq,
@@ -4401,13 +4421,14 @@ describe("Version labels on self-hosted private playbooks", () => {
       now: () => new Date(baseMs + ++tick * 1000),
     });
     const seq = { n: 0 };
+    const toolFor = (args) => (args?.action === "create" || args?.action === "note" ? "save_my_playbook" : "update_my_playbook");
     return {
       tmpDir,
       playbooksDir,
       rt,
-      save: (args) => callChecked(rt.dispatch, "save_my_playbook", args, seq),
+      save: (args) => callChecked(rt.dispatch, toolFor(args), args, seq),
       read: (tool, args) => callChecked(rt.dispatch, tool, args, seq),
-      refuse: (args) => callExpectError(rt.dispatch, "save_my_playbook", args, "INVALID_ARGUMENTS", seq),
+      refuse: (args) => callExpectError(rt.dispatch, toolFor(args), args, "INVALID_ARGUMENTS", seq),
       headerLabel: (fileName) => /^version_label: (.*)$/m.exec(readFileSync(join(playbooksDir, fileName), "utf8"))?.[1] ?? null,
     };
   }
@@ -4594,7 +4615,7 @@ describe("Version labels on self-hosted private playbooks", () => {
       await refusedAt(
         { action: "create", title: "Typed Create", content: makeActiveContent(), change_type: "addition" },
         "change_type",
-        /not used with create/,
+        /not an allowed parameter/,
       );
       await refusedAt(
         { action: "archive", private_playbook_id: id, base_version: 1, archived: true, change_reason: "Paused", change_type: "wording" },
@@ -4877,7 +4898,7 @@ describe("Version labels on self-hosted private playbooks", () => {
       // An edit that would render the body again still asks to reconcile the hand-written text first.
       const refused = await callExpectError(
         t.rt.dispatch,
-        "save_my_playbook",
+        "update_my_playbook",
         {
           action: "evolve",
           private_playbook_id: id,

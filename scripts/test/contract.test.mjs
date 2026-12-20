@@ -306,9 +306,9 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.18.0');
-  assert.equal(contract.registry_version, '2.18.0');
-  assert.equal(contract.tools.length, 28);
+  assert.equal(contract.interface_version, '3.0.0');
+  assert.equal(contract.registry_version, '3.0.0');
+  assert.equal(contract.tools.length, 29);
 
   const tools = builtTools();
   const savedSchema = tools.save_teardown_report.outputSchema.oneOf.find((v) => v.properties?.status?.const === 'saved');
@@ -349,11 +349,11 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 2.18.0 defines 28 tools, operator graph & monitoring, focus-only teardowns, Playbook v3 open-set tags, 4 conditions, optional flow/comparison_table/first_test, progressive search_playbooks, batch get_playbook, and validation error codes', () => {
+test('contract 3.0.0 defines 29 tools, splits update_my_playbook from save_my_playbook, adds quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '2.18.0');
-  assert.equal(contract.registry_version, '2.18.0');
-  assert.equal(contract.tools.length, 28);
+  assert.equal(contract.interface_version, '3.0.0');
+  assert.equal(contract.registry_version, '3.0.0');
+  assert.equal(contract.tools.length, 29);
 
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
@@ -366,11 +366,11 @@ test('contract 2.18.0 defines 28 tools, operator graph & monitoring, focus-only 
   }
   assert.ok(!/quietwinners login/.test(JSON.stringify(contract)), 'the contract must not tell anyone to run quietwinners login');
 
-  // 2.12.0 self-hosted wording: tools and next steps it offers have local text that never sends
+  // Self-hosted wording: tools and next steps it offers have local text that never sends
   // the AI to a cloud-only tool, and failed automatic sources say why in the finished task
   const cloudOnlyNames = ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'request_hosted_teardown', 'get_watch_updates', 'get_watchlist', 'update_watchlist', 'record_watch_feedback', 'get_operator_profile', 'quote_operator_xray', 'run_operator_xray'];
   const withLocal = contract.tools.filter((t) => t.contract.local_description).map((t) => t.definition.name).sort();
-  assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks']);
+  assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks', 'update_my_playbook']);
   for (const name of withLocal) assert.ok(!cloudOnlyNames.includes(name), `${name} is not offered on a self-hosted server`);
   const localHints = contract.hints.filter((h) => h.local_message);
   assert.deepEqual(localHints.map((h) => h.code).sort(), ['CONFIRM_FREE_PLAN', 'QUERY_SUGGESTED_SOURCE', 'READ_PLAYBOOK', 'REPLAN', 'RUN_JUDGMENT', 'SHARE_LINK']);
@@ -379,10 +379,10 @@ test('contract 2.18.0 defines 28 tools, operator graph & monitoring, focus-only 
   }
   assert.deepEqual(byName.confirm_teardown_plan.contract.background_result.properties.collected.items.properties.note, { type: ['string', 'null'] });
 
-  // 2.13.0 self-hosted parameter wording: each local parameter text belongs to a real parameter
+  // Self-hosted parameter wording: each local parameter text belongs to a real parameter
   // and never sends the AI to a cloud-only tool
   const withLocalParams = contract.tools.filter((t) => t.contract.local_parameters).map((t) => t.definition.name).sort();
-  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'get_my_playbooks', 'get_playbook', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'save_teardown_report', 'search_playbooks']);
+  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'get_my_playbooks', 'get_playbook', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'save_teardown_report', 'search_playbooks', 'update_my_playbook']);
   // 2.13.2: search_playbooks no longer points a self-hosted client to the empty tag catalog
   assert.ok(!/discover live slugs/.test(byName.search_playbooks.contract.local_parameters.tags));
   for (const name of withLocalParams) {
@@ -417,12 +417,13 @@ test('contract 2.18.0 defines 28 tools, operator graph & monitoring, focus-only 
     'confirm_teardown_plan',
   );
 
-  // 1. get_my_playbooks (v3: tags, custom_tags, 4 conditions)
+  // 1. get_my_playbooks (3.0.0: list, dedup, detail, audit + project_id, exact audit key set)
   assert.equal(byName.get_my_playbooks.definition.annotations.readOnlyHint, true);
   assert.equal(byName.get_my_playbooks.contract.spends_credits, false);
   for (const param of [
     'mode',
     'private_playbook_id',
+    'project_id',
     'query',
     'tags',
     'custom_tags',
@@ -440,6 +441,7 @@ test('contract 2.18.0 defines 28 tools, operator graph & monitoring, focus-only 
   ]) {
     assert.ok(param in tools.get_my_playbooks.inputSchema.properties, `get_my_playbooks missing input ${param}`);
   }
+  assert.deepEqual(tools.get_my_playbooks.inputSchema.properties.mode.enum, ['list', 'dedup', 'detail', 'audit']);
   assert.equal('phase' in tools.get_my_playbooks.inputSchema.properties, false);
   assert.equal('category' in tools.get_my_playbooks.inputSchema.properties, false);
   assert.deepEqual(tools.get_my_playbooks.inputSchema.properties.budget.enum, [
@@ -458,36 +460,65 @@ test('contract 2.18.0 defines 28 tools, operator graph & monitoring, focus-only 
   assert.ok('audit' in tools.get_my_playbooks.outputSchema.properties);
   assert.ok('next_cursor' in tools.get_my_playbooks.outputSchema.properties);
   assert.deepEqual(
+    Object.keys(tools.get_my_playbooks.outputSchema.properties.audit.anyOf[0].properties).sort(),
+    [
+      'active_count',
+      'align_candidate_ids',
+      'archived_count',
+      'contested_count',
+      'contested_ids',
+      'draft_count',
+      'issues',
+      'ok',
+      'relation_recheck_ids',
+      'stale_ids',
+      'superseded_count',
+      'superseded_ids',
+      'total_playbooks',
+      'upstream_behind_ids',
+      'upstream_withdrawn_ids',
+    ],
+  );
+  assert.deepEqual(
     tools.get_my_playbooks.outputSchema.properties.limits.properties.max_playbooks.type,
     ['integer', 'null'],
   );
 
-  // 2. save_my_playbook (v3: custom_tags, content.tags, conditions, flow, comparison_table, optional first_test)
+  // 2. save_my_playbook (3.0.0: create + note + my_notes, no patch; compact size well below 46 KB)
   assert.equal(byName.save_my_playbook.definition.annotations.readOnlyHint, false);
   assert.equal(byName.save_my_playbook.definition.annotations.destructiveHint, false);
   assert.equal(byName.save_my_playbook.contract.spends_credits, false);
   assert.equal(byName.save_my_playbook.contract.caller, 'main');
   for (const param of [
     'action',
+    'playbook_id',
     'private_playbook_id',
-    'source_playbook_id',
     'storage',
-    'base_version',
     'title',
     'custom_tags',
     'summary',
     'applies_to',
     'content',
-    'evolution_action',
-    'change_reason',
-    'patch',
+    'my_notes',
     'allow_duplicate',
-    'archived',
-    'rollback_to_version',
+    'validate_only',
     'import_key',
   ]) {
     assert.ok(param in tools.save_my_playbook.inputSchema.properties, `save_my_playbook missing input ${param}`);
   }
+  assert.deepEqual(tools.save_my_playbook.inputSchema.properties.action.enum, ['create', 'note']);
+  for (const moved of ['patch', 'evolution_action', 'change_type', 'change_reason', 'source_playbook_id', 'base_version', 'archived', 'rollback_to_version']) {
+    assert.equal(moved in tools.save_my_playbook.inputSchema.properties, false, `save_my_playbook should not expose ${moved}`);
+    assert.equal(moved in tools.update_my_playbook.inputSchema.properties, true, `update_my_playbook missing ${moved}`);
+  }
+  const saveMcpSize = Buffer.byteLength(
+    JSON.stringify({
+      name: tools.save_my_playbook.name,
+      description: tools.save_my_playbook.description,
+      parameters: tools.save_my_playbook.inputSchema,
+    }),
+  );
+  assert.ok(saveMcpSize < 35000, `save_my_playbook schema should stay compact (< 35 KB), got ${saveMcpSize} bytes`);
   assert.ok(!('body_markdown' in tools.save_my_playbook.inputSchema.properties), 'save_my_playbook uses structured content, not raw body_markdown');
   assert.deepEqual(tools.save_my_playbook.inputSchema.properties.content.required, [
     'entry_kind',
@@ -495,37 +526,41 @@ test('contract 2.18.0 defines 28 tools, operator graph & monitoring, focus-only 
     'evidence_level',
   ]);
   const contentProps = tools.save_my_playbook.inputSchema.properties.content.properties;
-  // 2.9.0: check a save without writing, and answer with a saved or validated shape.
   assert.equal(tools.save_my_playbook.inputSchema.properties.validate_only.type, 'boolean');
-  assert.match(tools.save_my_playbook.inputSchema.properties.validate_only.description, /without writing anything/);
-  assert.deepEqual(tools.save_my_playbook.outputSchema.properties.status.enum, ['saved', 'validated']);
+  assert.deepEqual(tools.save_my_playbook.outputSchema.properties.status.enum, ['saved', 'note_saved', 'validated']);
   const validatedShape = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'validated');
-  assert.deepEqual(validatedShape.properties.action.enum, ['create', 'evolve', 'fork']);
+  assert.deepEqual(validatedShape.properties.action.enum, ['create', 'note']);
   assert.ok(!validatedShape.required.includes('private_playbook_id'));
-  assert.match(tools.save_my_playbook.inputSchema.properties.allow_duplicate.description, /only after a save returned/);
-  // Work from originals, quote them on public entries, and approve a batch once.
-  assert.match(contentProps.sources.description, /not from a summary or retelling/);
-  // 2.16.0: one plain question, no second confirmation, and a link to each saved playbook.
   const saveTool = contract.tools.find((t) => t.definition.name === 'save_my_playbook');
   for (const description of [tools.save_my_playbook.description, saveTool.contract.local_description]) {
     assert.match(description, /Ask the user once before saving: list what you would save in plain words/);
-    assert.match(description, /without showing them again or asking where to store them/);
-    assert.match(description, /each saved playbook's `url` as a link on its title/);
+    assert.match(description, /link each `url` on its title/);
   }
   const savedShape = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'saved');
   assert.ok(savedShape.required.includes('url'));
+  assert.ok('same_source_playbooks' in savedShape.properties);
+  assert.ok('my_notes' in savedShape.properties);
   assert.equal('url' in validatedShape.properties, false);
-  assert.match(
-    contentProps.sources.items.properties.excerpt.description,
-    /Required on public playbooks for every outside source with a url/,
-  );
+  // Removed fields are absent from the 3.0.0 input schema
+  assert.equal('excerpt' in contentProps.sources.items.properties, false);
+  assert.equal('checks' in contentProps.how_to.properties, false);
+  assert.equal('cost_note' in contentProps.at_a_glance.properties, false);
+  assert.equal('first_test' in contentProps, false);
+  assert.equal('my_runs' in contentProps, false);
+  // New 3.0.0 fields exist
+  assert.ok('quotes' in contentProps.proof.items.properties);
+  assert.ok('when' in contentProps.proof.items.properties);
+  assert.ok('caveat' in contentProps.proof.items.properties);
+  assert.ok('why_it_works_quotes' in contentProps);
+  assert.ok('quotes' in contentProps.comparison_table.properties);
+  assert.ok('side_a_quotes' in contentProps.conflicts.items.properties);
+  assert.ok('side_b_quotes' in contentProps.conflicts.items.properties);
+  assert.ok('id' in contentProps.how_to.properties.steps.items.properties);
   assert.equal('primary_phase' in contentProps, false);
   assert.equal('secondary_phases' in contentProps, false);
   assert.equal('categories' in contentProps, false);
   assert.equal(contentProps.tags.type, 'array');
   assert.equal(contentProps.tags.maxItems, 3);
-  // Every field gets an option, and the cut-offs in the tool text match the rubric.
-  assert.match(contentProps.conditions.description, /Pick one option for every field/);
   const rubric = readFileSync(
     join(ROOT, 'skills', 'quietwinners-playbook', 'references', 'playbook-rubric.md'),
     'utf8',
@@ -548,36 +583,36 @@ test('contract 2.18.0 defines 28 tools, operator graph & monitoring, focus-only 
   assert.equal(contentProps.comparison_table.properties.columns.type, 'array');
   assert.equal(contentProps.how_to.additionalProperties, false);
   assert.equal(contentProps.how_to.properties.steps.items.properties.title.type, 'string');
-  assert.equal(contentProps.how_to.properties.checks.items.properties.verify.type, 'string');
   assert.deepEqual(contentProps.how_to.properties.steps.items.properties.caution.type, ['string', 'null']);
   assert.equal(contentProps.how_to.properties.steps.items.properties.examples.items.properties.label.type, 'string');
   for (const gone of ['thesis', 'watch_outs']) assert.equal(gone in contentProps, false, gone);
   assert.equal('examples' in contentProps.how_to.properties, false);
-  assert.equal(contentProps.first_test.properties.kill_criteria.type, 'string');
-  // A claim check names only who tends to hold the belief.
   assert.deepEqual(contentProps.at_a_glance.required, ['best_for']);
   assert.deepEqual(contentProps.claim_verdict.properties.exceptions.type, ['string', 'null']);
-  assert.equal('cost_note' in contentProps.at_a_glance.properties, true);
   assert.equal('time_note' in contentProps.at_a_glance.properties, false);
   assert.ok(contentProps.sources.items.properties.origin.enum.includes('official_doc'));
   assert.deepEqual(contentProps.proof.items.properties.outcome.enum, ['positive', 'mixed', 'cautionary', 'reference']);
-  const patchProps = tools.save_my_playbook.inputSchema.properties.patch.properties;
+
+  // 2b. update_my_playbook (3.0.0: evolve, fork, rollback, archive + patch + my_notes)
+  assert.equal(byName.update_my_playbook.definition.annotations.readOnlyHint, false);
+  assert.equal(byName.update_my_playbook.definition.annotations.destructiveHint, false);
+  assert.equal(byName.update_my_playbook.contract.spends_credits, false);
+  assert.equal(byName.update_my_playbook.contract.caller, 'main');
+  assert.deepEqual(tools.update_my_playbook.inputSchema.properties.action.enum, ['evolve', 'fork', 'rollback', 'archive']);
+  const patchProps = tools.update_my_playbook.inputSchema.properties.patch.properties;
   assert.equal(patchProps.append_proof.items.properties.outcome.type, 'string');
   assert.deepEqual(patchProps.set_claim_verdict.type, ['object', 'null']);
-  // 2.7.0 block-level set_* replacement keys (never allowing sources/history replacement)
   for (const key of [
     'set_tags',
     'set_conditions',
     'set_at_a_glance',
     'set_why_it_works',
+    'set_why_it_works_quotes',
     'set_flow',
     'set_proof',
     'set_comparison_table',
-    'set_first_test',
     'set_prerequisites',
     'set_steps',
-    'set_checks',
-    'set_my_runs',
     'set_claim_verdict',
     'set_conflicts',
     'set_related',
@@ -585,11 +620,13 @@ test('contract 2.18.0 defines 28 tools, operator graph & monitoring, focus-only 
   ]) {
     assert.ok(key in patchProps, `patch missing ${key}`);
   }
+  for (const droppedPatch of ['set_first_test', 'set_checks', 'append_checks', 'set_my_runs', 'append_my_runs']) {
+    assert.equal(droppedPatch in patchProps, false, `patch should drop ${droppedPatch}`);
+  }
   assert.equal('set_sources' in patchProps, false);
-  // A listed source can be corrected but never pointed at another page
   assert.equal('url' in patchProps.update_sources.items.properties, false);
   assert.equal('set_history' in patchProps, false);
-  assert.equal(tools.save_my_playbook.inputSchema.properties.patch.additionalProperties, false);
+  assert.equal(tools.update_my_playbook.inputSchema.properties.patch.additionalProperties, false);
   assert.match(tools.save_my_playbook.description, /ask the user once before saving/i);
 
   // 1.9.0 lookup_site_traffic redirect_target, DOMAIN_REDIRECTS notice, and LOOKUP_REDIRECT_TARGET hint
@@ -804,21 +841,19 @@ test('contract 2.15.0 labels playbook versions major.minor and asks for the chan
   const isLabel = (schema) => schema?.type === 'string' && schema.pattern === defs.playbook_version_label.pattern;
   const isNullableLabel = (schema) => schema?.anyOf?.length === 2 && isLabel(schema.anyOf[0]) && schema.anyOf[1].type === 'null';
 
-  // Input: an optional change type, a plain enum with no anyOf.
-  const save = tools.save_my_playbook;
-  assert.deepEqual(save.inputSchema.properties.change_type.enum, ['wording', 'addition', 'correction', 'scope']);
-  assert.ok(!save.inputSchema.required?.includes('change_type'));
-  assert.ok(!JSON.stringify(save.inputSchema.properties.change_type).includes('anyOf'));
-  const ctText = save.inputSchema.properties.change_type.description;
-  for (const word of ['wording', 'addition', 'correction', 'scope', '`evolve`', '`CHECK`', '`fork`', '`create`', '`archive`', '`rollback`', '1.0']) {
+  // Input: an optional change type on update_my_playbook, a plain enum with no anyOf.
+  const upd = tools.update_my_playbook;
+  assert.deepEqual(upd.inputSchema.properties.change_type.enum, ['wording', 'addition', 'correction', 'scope']);
+  assert.ok(!upd.inputSchema.required?.includes('change_type'));
+  assert.ok(!JSON.stringify(upd.inputSchema.properties.change_type).includes('anyOf'));
+  const ctText = upd.inputSchema.properties.change_type.description;
+  for (const word of ['wording', 'addition', 'correction', 'scope', '`evolve`', '`CHECK`', '`fork`']) {
     assert.ok(ctText.includes(word), `change_type wording names ${word}`);
   }
-  assert.match(save.description, /`change_type`/);
-  assert.match(save.inputSchema.properties.rollback_to_version.description, /2\.4 back to 2\.1 gives 2\.5/);
-  assert.match(save.inputSchema.properties.evolution_action.description, /keeps the version label/);
+  assert.match(upd.description, /`change_type`/);
 
   // Outputs.
-  const saved = save.outputSchema.oneOf.find((v) => v.properties.status.const === 'saved');
+  const saved = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'saved');
   assert.ok(isLabel(saved.properties.version_label) && saved.required.includes('version_label'));
   const upstream = saved.properties.upstream.anyOf[0];
   assert.ok(isNullableLabel(upstream.properties.version_label) && isNullableLabel(upstream.properties.current_version_label));
@@ -827,7 +862,8 @@ test('contract 2.15.0 labels playbook versions major.minor and asks for the chan
   const mine = tools.get_my_playbooks.outputSchema.properties;
   const summary = mine.playbooks.items;
   const detail = mine.playbook.anyOf[0];
-  for (const shape of [summary, detail]) assert.ok(isLabel(shape.properties.version_label) && shape.required.includes('version_label'));
+  assert.ok(isLabel(summary.properties.version_label));
+  assert.ok(isLabel(detail.properties.version_label) && detail.required.includes('version_label'));
   // Every playbook an answer can name comes with the page that shows it.
   const found = tools.search_playbooks.outputSchema.properties;
   for (const shape of [summary, detail, found.private_playbooks.items, found.playbooks.items]) assert.ok(shape.properties.url, 'url');
@@ -856,10 +892,10 @@ test('contract 2.15.0 labels playbook versions major.minor and asks for the chan
 test('contract 2.15.1 tells a self-hosted client where archive and restore reasons are kept and why revision numbers move', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
-  const reason = byName.save_my_playbook.contract.local_parameters.change_reason;
+  const reason = byName.update_my_playbook.contract.local_parameters.change_reason;
   for (const word of ['`archive_note: <reason>`', '`restore_note: <reason>`', 'file header', '`content.history`']) assert.ok(reason.includes(word), word);
   // The cloud wording still says the reason goes into the history.
-  assert.match(byName.save_my_playbook.definition.inputSchema.properties.change_reason.description, /appended to `content.history`/);
+  assert.match(byName.update_my_playbook.definition.inputSchema.properties.change_reason.description, /appended to `content.history`/);
   assert.match(byName.get_my_playbooks.contract.local_parameters.include_revisions, /renumber the current version's revision/);
 });
 

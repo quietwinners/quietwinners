@@ -13,6 +13,7 @@ export * from "./server/stdio.js";
 export * from "./sources/freeSources.js";
 export * from "./sources/routedFetcher.js";
 export * from "./status.js";
+export * from "./storage/localPlaybookNotes.js";
 export * from "./storage/localPlaybooks.js";
 export * from "./storage/sqlite.js";
 export * from "./verify/quoteVerifier.js";
