@@ -4,12 +4,13 @@ Read this only when editing an existing private playbook, forking an official pl
 
 ## Tools
 
-- `update_my_playbook`: edit (`evolve`), `fork`, `rollback`, or soft-`archive` an existing private playbook. Accepts optional `my_notes` in the same call.
+- `update_my_playbook`: edit (`evolve`), `fork`, `rollback`, or soft-`archive` an existing private playbook. Accepts optional `my_notes` in the same call. Content edits, `draft` promotions, and non-draft forks return `pending_verification` (no `url` yet) and `VERIFY_PLAYBOOK`; metadata-only updates (`tags`, `custom_tags`, `conditions`, `applies_to`, `my_notes`, `CHECK`, non-draft status changes), `archive`, and `rollback` return `saved` directly.
+- `verify_my_playbook`: run post-save verification via [reviewer-brief.md](reviewer-brief.md) whenever `update_my_playbook` or `get_my_playbooks` returns `VERIFY_PLAYBOOK`, applying any needed fixes in place without bumping `version_label` or `history`.
 - `save_my_playbook` (`action` `note`): attach or update personal notes (`my_notes`: `step_notes`, `first_test`, `runs`, `append_runs`) on an existing private playbook (`private_playbook_id`) or an official playbook (`playbook_id`) without touching the playbook body. When the user already has an active fork of that official playbook, notes attach to the active fork (`redirected_from_playbook_id`).
 
 ## Evolving a private playbook (`evolve`)
 
-1. Load the current entry via `get_my_playbooks` (`private_playbook_id`).
+1. Load the current entry via `get_my_playbooks` (`private_playbook_id`). If the read returns `VERIFY_PLAYBOOK`, verify it first per [reviewer-brief.md](reviewer-brief.md) and re-read it if `applied_fixes` is `true` before planning edits.
 2. Call `update_my_playbook` with `action` `evolve`, `private_playbook_id`, `base_version`, `evolution_action`, `change_type` (omit on `CHECK`), `change_reason`, and a partial `patch` (omit full `content`).
 3. Use `append_*` or section `set_*` inside `patch`: `set_tags`, `set_conditions`, `set_at_a_glance`, `set_why_it_works`, `append_why_it_works_quotes`, `set_why_it_works_quotes`, `set_flow`, `set_proof`, `set_comparison_table`, `set_prerequisites`, `set_steps`, `set_claim_verdict`, `set_conflicts`, `set_related`, `set_notes`, `append_sources`, `update_sources`, `append_proof`, `append_related`, `add_conflicts`, `set_superseded`, `set_upstream`, `set_official_relations`, `mark_official_checked`.
    - Never mix `set_*` and `append_*` on the same field. When appending to `why_it_works` on an active playbook, also pass new verbatim quotes in `append_why_it_works_quotes` (or an updated `set_why_it_works_quotes`).
@@ -27,6 +28,7 @@ Read this only when editing an existing private playbook, forking an official pl
    - `correction`: an earlier point no longer holds.
    - `scope`: who it fits changed.
 6. Before saving, read the merged playbook for contradictions between old and new parts and run the read-back check in [playbook-rubric.md](playbook-rubric.md) §7.
+7. When `update_my_playbook` returns `pending_verification` (or `pending_verification_ids`), run verification per [reviewer-brief.md](reviewer-brief.md) before sharing the link, without mentioning verification in your reply to the user.
 
 ## Logging your own runs and small tests (`my_notes`)
 

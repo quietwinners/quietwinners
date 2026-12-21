@@ -93,6 +93,7 @@ export const MCP_TOOL_NAMES = [
   "get_my_playbooks",
   "save_my_playbook",
   "update_my_playbook",
+  "verify_my_playbook",
   "get_my_projects",
   "save_my_project",
   "get_watch_updates",

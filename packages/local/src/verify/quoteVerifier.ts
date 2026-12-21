@@ -1,5 +1,11 @@
-// SSRF-safe local quote verifier with linear-time HTML text extraction and per-item result isolation.
-import type { QuoteVerifierPort, QuoteVerifyRequest, QuoteVerifyResult } from "@quietwinners/core";
+// SSRF-safe local quote verifier and linear-time structured HTML-to-text extractor.
+import {
+  findQuote,
+  sourceWithOffsets,
+  type QuoteVerifierPort,
+  type QuoteVerifyRequest,
+  type QuoteVerifyResult,
+} from "@quietwinners/core";
 
 import {
   asciiLowerCode,
@@ -30,7 +36,51 @@ const NAMED_ENTITIES: Record<string, string> = {
   pound: "GBP",
 };
 
-const SKIP_BLOCK_TAGS = new Set(["script", "style", "noscript", "svg", "template"]);
+const SKIP_BLOCK_TAGS = new Set(["script", "style", "noscript", "svg", "template", "iframe"]);
+
+const BLOCK_BREAK_TAGS = new Set([
+  "p",
+  "div",
+  "section",
+  "article",
+  "main",
+  "header",
+  "footer",
+  "nav",
+  "aside",
+  "blockquote",
+  "pre",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "ul",
+  "ol",
+  "dl",
+  "dt",
+  "dd",
+  "details",
+  "summary",
+  "figure",
+  "figcaption",
+  "hr",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+]);
+
+const HEADING_PREFIX: Readonly<Record<string, string>> = {
+  h1: "# ",
+  h2: "## ",
+  h3: "### ",
+  h4: "#### ",
+  h5: "##### ",
+  h6: "###### ",
+};
 
 export function decodeHtmlEntities(input: string): string {
   return input.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (full, entity: string) => {
@@ -61,10 +111,28 @@ export function extractHtmlTitle(html: string): string | undefined {
   return cleaned || undefined;
 }
 
+export function extractHtmlMetaDescription(html: string): string | undefined {
+  const headEnd = indexOfOpenTagAsciiCI(html, "body", 0);
+  const slice = headEnd > 0 ? html.slice(0, Math.min(headEnd, 64 * 1024)) : html.slice(0, 64 * 1024);
+  const re = /<meta\b[^>]{1,1000}>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(slice)) !== null) {
+    const tag = match[0];
+    if (!/\b(?:name|property)\s*=\s*["'](?:description|og:description)["']/i.test(tag)) continue;
+    const contentMatch = /\bcontent\s*=\s*(?:"([^"]{1,1000})"|'([^']{1,1000})')/i.exec(tag);
+    const rawContent = contentMatch?.[1] ?? contentMatch?.[2];
+    if (rawContent) {
+      const cleaned = normalizeText(decodeHtmlEntities(rawContent));
+      if (cleaned) return cleaned;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Extracts visible text from HTML in strict O(n) linear time without backtracking regexes
  * or whole-document toLowerCase() copies (preserving exact UTF-16 offsets across Unicode chars).
- * Strips HTML comments, non-visible container elements (script/style/noscript/svg/template), and tags.
+ * Strips HTML comments, non-visible container elements (script/style/noscript/svg/template/iframe), and tags.
  */
 export function extractVisibleText(raw: string, contentType: string | null): string {
   const isHtml =
@@ -87,7 +155,6 @@ export function extractVisibleText(raw: string, contentType: string | null): str
       parts.push(raw.slice(i, lt));
     }
 
-    // HTML comment <!-- ... -->
     if (raw.startsWith("<!--", lt)) {
       const endComment = raw.indexOf("-->", lt + 4);
       parts.push(" ");
@@ -95,14 +162,9 @@ export function extractVisibleText(raw: string, contentType: string | null): str
       continue;
     }
 
-    // Find end of opening/closing tag in O(tag length)
     const gt = raw.indexOf(">", lt + 1);
-    if (gt < 0) {
-      // Unclosed tag at EOF
-      break;
-    }
+    if (gt < 0) break;
 
-    // Parse ASCII-lowercased tag name directly from `raw` so offsets never drift on Unicode chars.
     let nameStart = lt + 1;
     while (nameStart < gt && raw.charCodeAt(nameStart) <= 32) nameStart += 1;
     let nameEnd = nameStart;
@@ -120,17 +182,13 @@ export function extractVisibleText(raw: string, contentType: string | null): str
     parts.push(" ");
 
     if (tagName && hasBoundary && SKIP_BLOCK_TAGS.has(tagName)) {
-      // Self-closing tag (e.g. <svg/>) does not consume a closing tag
       const isSelfClosing = gt > lt + 1 && raw.charCodeAt(gt - 1) === 47;
       if (isSelfClosing) {
         i = gt + 1;
         continue;
       }
       const closeIdx = findClosingTagAsciiCI(raw, tagName, gt + 1);
-      if (closeIdx < 0) {
-        // Unclosed script/style block consumes until EOF in linear time (matches HTML5 parsing)
-        break;
-      }
+      if (closeIdx < 0) break;
       const closeGt = raw.indexOf(">", closeIdx + 2 + tagName.length);
       i = closeGt < 0 ? len : closeGt + 1;
       continue;
@@ -140,6 +198,205 @@ export function extractVisibleText(raw: string, contentType: string | null): str
   }
 
   return decodeHtmlEntities(parts.join(""));
+}
+
+export interface StructuredPageText {
+  title: string | null;
+  text: string;
+  isHtml: boolean;
+}
+
+/**
+ * Extracts structured, paragraph-preserving text from HTML (including collapsed DOM sections such
+ * as `<details>` or accordions) in strict O(n) linear time for playbook review and pagination.
+ */
+export function extractStructuredPageText(
+  raw: string,
+  contentType: string | null,
+): StructuredPageText {
+  const lowerCt = (contentType ?? "").toLowerCase();
+  const isHtml =
+    lowerCt.includes("text/html") ||
+    lowerCt.includes("application/xhtml") ||
+    (!lowerCt && /<(?:!doctype|html|head|body|article|main|p|div)\b/i.test(raw.slice(0, 2048)));
+  if (!isHtml) {
+    const cleanedPlain = raw.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    return { title: null, text: cleanedPlain, isHtml: false };
+  }
+
+  const title = extractHtmlTitle(raw) ?? null;
+  const metaDesc = extractHtmlMetaDescription(raw);
+
+  const len = raw.length;
+  const parts: string[] = [];
+  let i = 0;
+
+  while (i < len) {
+    const lt = raw.indexOf("<", i);
+    if (lt < 0) {
+      parts.push(raw.slice(i));
+      break;
+    }
+    if (lt > i) {
+      parts.push(raw.slice(i, lt));
+    }
+
+    if (raw.startsWith("<!--", lt)) {
+      const endComment = raw.indexOf("-->", lt + 4);
+      parts.push(" ");
+      i = endComment < 0 ? len : endComment + 3;
+      continue;
+    }
+
+    const gt = raw.indexOf(">", lt + 1);
+    if (gt < 0) break;
+
+    let nameStart = lt + 1;
+    while (nameStart < gt && raw.charCodeAt(nameStart) <= 32) nameStart += 1;
+    let isClosing = false;
+    if (nameStart < gt && raw.charCodeAt(nameStart) === 47 /* / */) {
+      isClosing = true;
+      nameStart += 1;
+      while (nameStart < gt && raw.charCodeAt(nameStart) <= 32) nameStart += 1;
+    }
+    let nameEnd = nameStart;
+    let tagName = "";
+    while (nameEnd < gt) {
+      const ch = asciiLowerCode(raw.charCodeAt(nameEnd));
+      if ((ch >= 97 && ch <= 122) || (ch >= 48 && ch <= 57) || ch === 45 || ch === 58) {
+        tagName += String.fromCharCode(ch);
+        nameEnd += 1;
+      } else {
+        break;
+      }
+    }
+    const hasBoundary = isTagBoundary(raw, nameEnd);
+
+    if (!isClosing && tagName && hasBoundary && SKIP_BLOCK_TAGS.has(tagName)) {
+      const isSelfClosing = gt > lt + 1 && raw.charCodeAt(gt - 1) === 47;
+      if (isSelfClosing) {
+        i = gt + 1;
+        continue;
+      }
+      const closeIdx = findClosingTagAsciiCI(raw, tagName, gt + 1);
+      if (closeIdx < 0) break;
+      const closeGt = raw.indexOf(">", closeIdx + 2 + tagName.length);
+      i = closeGt < 0 ? len : closeGt + 1;
+      continue;
+    }
+
+    if (!isClosing && tagName === "title" && hasBoundary) {
+      const closeIdx = findClosingTagAsciiCI(raw, "title", gt + 1);
+      if (closeIdx >= 0) {
+        const closeGt = raw.indexOf(">", closeIdx + 7);
+        i = closeGt < 0 ? len : closeGt + 1;
+        continue;
+      }
+    }
+
+    if (tagName && hasBoundary) {
+      if (tagName === "br") {
+        parts.push("\n");
+      } else if (tagName === "li") {
+        parts.push(isClosing ? "\n" : "\n- ");
+      } else if (tagName === "td" || tagName === "th") {
+        parts.push(isClosing ? " | " : " ");
+      } else if (!isClosing && HEADING_PREFIX[tagName]) {
+        parts.push(`\n\n${HEADING_PREFIX[tagName]}`);
+      } else if (BLOCK_BREAK_TAGS.has(tagName)) {
+        parts.push("\n\n");
+      } else {
+        parts.push(" ");
+      }
+    } else {
+      parts.push(" ");
+    }
+
+    i = gt + 1;
+  }
+
+  const decoded = decodeHtmlEntities(parts.join("")).replace(/\r\n/g, "\n");
+  const lines = decoded.split("\n").map((line) =>
+    line
+      .replace(/\u00a0/g, " ")
+      .replace(/[ \t]+/g, " ")
+      .replace(/^\|\s*|\s*\|$/g, "")
+      .trim(),
+  );
+
+  // Collapse consecutive empty lines into at most one empty line (paragraph separator `\n\n`).
+  const paragraphs: string[] = [];
+  let blankRun = 0;
+  for (const line of lines) {
+    if (!line || line === "-" || /^#{1,6}$/.test(line)) {
+      blankRun += 1;
+      continue;
+    }
+    if (paragraphs.length > 0 && blankRun > 0) {
+      paragraphs.push("");
+    }
+    paragraphs.push(line);
+    blankRun = 0;
+  }
+
+  let bodyText = paragraphs.join("\n").trim();
+  const preamble: string[] = [];
+  if (title && !bodyText.toLowerCase().includes(title.toLowerCase().slice(0, 60))) {
+    preamble.push(`# ${title}`);
+  }
+  if (metaDesc && !bodyText.toLowerCase().includes(metaDesc.toLowerCase().slice(0, 60))) {
+    preamble.push(metaDesc);
+  }
+  if (preamble.length > 0) {
+    bodyText = bodyText ? `${preamble.join("\n\n")}\n\n${bodyText}` : preamble.join("\n\n");
+  }
+
+  return { title, text: bodyText, isHtml: true };
+}
+
+const BOT_CHALLENGE_RE =
+  /(?:just a moment\.\.\.|checking your browser|enable javascript and cookies to continue|attention required!\s*\|\s*cloudflare|cf-browser-verification|ddos-guard|verify you are human|pardon our interruption|access denied)/i;
+const LOGIN_URL_RE = /\/(?:login|log-in|signin|sign-in|auth\/login|accounts\/login|session\/new)(?:\/|\?|$)/i;
+const LOGIN_TEXT_RE =
+  /(?:sign in to continue|log in to continue|you must be logged in|please sign in|members only|create a free account to read)/i;
+const JS_REQUIRED_RE =
+  /(?:you need to enable javascript to run this app|please enable javascript|javascript is required|this site requires javascript)/i;
+
+/** Detects bot-challenge, login-wall, or empty JavaScript shell responses on HTTP 200 HTML pages. */
+export function detectUnreadableHtmlPage(
+  rawHtml: string,
+  extractedText: string,
+  finalUrl: string,
+): { status: "blocked" | "login_wall" | "empty_shell"; detail: string } | null {
+  const trimmed = extractedText.trim();
+  const shortBody = trimmed.length < 1200;
+
+  if (shortBody && BOT_CHALLENGE_RE.test(`${rawHtml.slice(0, 8192)}\n${trimmed}`)) {
+    return {
+      status: "blocked",
+      detail: "Page returned a bot-protection or anti-scrape challenge instead of article content.",
+    };
+  }
+  if (shortBody && (LOGIN_URL_RE.test(finalUrl) || LOGIN_TEXT_RE.test(trimmed))) {
+    return {
+      status: "login_wall",
+      detail: "Page requires signing in before showing its content.",
+    };
+  }
+  const hasScript = /<script\b/i.test(rawHtml);
+  if (
+    trimmed.length < 180 &&
+    (JS_REQUIRED_RE.test(trimmed) ||
+      (hasScript &&
+        /(?:id\s*=\s*["'](?:root|app|__next|__nuxt)["']|window\.__|data-reactroot)/i.test(rawHtml)) ||
+      (hasScript && trimmed.length < 40))
+  ) {
+    return {
+      status: "empty_shell",
+      detail: "Page rendered only a client-side JavaScript shell without article text.",
+    };
+  }
+  return null;
 }
 
 export function normalizeText(text: string): string {
@@ -181,11 +438,11 @@ export class LocalQuoteVerifier implements QuoteVerifierPort {
           });
           if (res.status >= 200 && res.status < 300) {
             const contentType = res.headers.get("content-type");
-            const visible = normalizeText(extractVisibleText(res.text, contentType)).toLowerCase();
+            const visible = extractVisibleText(res.text, contentType).normalize("NFC");
+            const preparedHaystack = sourceWithOffsets(visible);
             const title = extractHtmlTitle(res.text);
             for (const { index, req } of group) {
-              const needle = normalizeText(req.quote).toLowerCase();
-              if (!needle) {
+              if (!normalizeText(req.quote)) {
                 results[index] = {
                   ref: req.ref,
                   status: "rejected",
@@ -194,7 +451,7 @@ export class LocalQuoteVerifier implements QuoteVerifierPort {
                 };
                 continue;
               }
-              if (visible.includes(needle)) {
+              if (findQuote(visible, req.quote, { preparedHaystack })) {
                 results[index] = {
                   ref: req.ref,
                   status: "verified",

@@ -306,19 +306,21 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
         },
         seq,
       );
+      assert.equal(created.status, "pending_verification");
       assert.equal(created.storage, "local");
       assert.equal(created.created, true);
+      assert.equal(created.url, undefined);
       assert.match(created.private_playbook_id, /^local_pb_programmatic-seo-free-calculators-2026$/);
       assert.equal(created.base_version, 1);
-      assert.equal(created.archived, false);
-      assert.equal(created.location, "programmatic-seo-free-calculators-2026.yaml");
-      assert.deepEqual(created.tags, ["free_tools", "programmatic_seo"]);
-      assert.deepEqual(created.custom_tags, ["SEO", "free-tools", "b2b:growth"]);
-      assert.equal(created.rolled_back_from_version, null);
       assert.ok(created.quality_report);
 
       const pbId = created.private_playbook_id;
-      const rawFile = readFileSync(join(playbooksDir, created.location), "utf8");
+      const createdDetail = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: pbId }, seq);
+      assert.equal(createdDetail.playbook.archived, false);
+      assert.equal(createdDetail.playbook.location, "programmatic-seo-free-calculators-2026.yaml");
+      assert.deepEqual(createdDetail.playbook.tags, ["free_tools", "programmatic_seo"]);
+      assert.deepEqual(createdDetail.playbook.custom_tags, ["SEO", "free-tools", "b2b:growth"]);
+      const rawFile = readFileSync(join(playbooksDir, createdDetail.playbook.location), "utf8");
       assert.match(rawFile, /^private_playbook_id: local_pb_programmatic-seo-free-calculators-2026\n/);
 
       // 1b. Near-identical title triggers PLAYBOOK_DUPLICATE_DETECTED unless allow_duplicate: true,
@@ -989,7 +991,13 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         },
         seq,
       );
-      const sourceId = source.location.replace(/\.yaml$/, "");
+      const sourceDetail = await callChecked(
+        rt.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: source.private_playbook_id },
+        seq,
+      );
+      const sourceId = sourceDetail.playbook.location.replace(/\.yaml$/, "");
       const forked = await callChecked(
         rt.dispatch,
         "update_my_playbook",
@@ -1015,8 +1023,8 @@ CONFIDENTIAL_LOCAL_BODY_TWO
         seq,
       );
       assert.ok(forkedDetail.playbook.related_ids.includes(sourceId));
-      assert.equal(forked.upstream, null, "a self-hosted fork copies the file and has no official version");
-      assert.equal(forkedDetail.playbook.upstream, null);
+      assert.equal(forked.status, "pending_verification");
+      assert.equal(forkedDetail.playbook.upstream, null, "a self-hosted fork copies the file and has no official version");
 
       const treeBeforeRefusedForks = snapshotTree(playbooksDir);
       const officialFork = await callExpectError(
@@ -4222,9 +4230,9 @@ content:
         },
         seq,
       );
+      assert.equal(promotedActive.status, "pending_verification");
       assert.equal(promotedActive.base_version, 2);
       assert.equal(promotedActive.knowledge_status, "active");
-      assert.deepEqual(promotedActive.tags, ["content_moderation", "payment_risk"]);
 
       const loadedActive = await callChecked(
         rt.dispatch,
@@ -4232,6 +4240,7 @@ content:
         { private_playbook_id: createdDraft.private_playbook_id },
         seq,
       );
+      assert.deepEqual(loadedActive.playbook.tags, ["content_moderation", "payment_risk"]);
       const src = loadedActive.playbook.content.sources[0];
       assert.equal(src.author, "Owner");
       assert.equal(src.publisher, "First-party notes");
@@ -4327,14 +4336,15 @@ content:
       mkdirSync(playbooksDir, { recursive: true });
       assert.deepEqual(files(), []);
 
-      // 2. The real save answers with status saved.
+      // 2. The real save answers with status pending_verification (active create).
       const saved = await callChecked(
         rt.dispatch,
         "save_my_playbook",
         { action: "create", title: "Give annual plans the longest trial", content: withDoc("Annual buyers need time to decide") },
         seq,
       );
-      assert.equal(saved.status, "saved");
+      assert.equal(saved.status, "pending_verification");
+      assert.equal(saved.url, undefined);
       assert.equal(files().length, 1);
 
       // 3. A different lever that only shares the official doc is not a duplicate.
@@ -4344,7 +4354,7 @@ content:
         { action: "create", title: "Remind trial users before the first charge", content: withDoc("Reminders lower refund requests") },
         seq,
       );
-      assert.equal(other.status, "saved");
+      assert.equal(other.status, "pending_verification");
 
       // 4. A dry run still reports the errors a save would.
       await callExpectError(
@@ -4363,7 +4373,8 @@ content:
       );
 
       // 5. A dry run of an evolve keeps the file and the version as they were.
-      const before = readFileSync(join(playbooksDir, saved.location), "utf8");
+      const savedLocation = (await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: saved.private_playbook_id }, seq)).playbook.location;
+      const before = readFileSync(join(playbooksDir, savedLocation), "utf8");
       const evolveChecked = await callChecked(
         rt.dispatch,
         "update_my_playbook",
@@ -4381,7 +4392,7 @@ content:
       );
       assert.equal(evolveChecked.status, "validated");
       assert.equal(evolveChecked.private_playbook_id, saved.private_playbook_id);
-      assert.equal(readFileSync(join(playbooksDir, saved.location), "utf8"), before);
+      assert.equal(readFileSync(join(playbooksDir, savedLocation), "utf8"), before);
       const detail = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: saved.private_playbook_id }, seq);
       assert.equal(detail.playbook.base_version, saved.base_version);
 
@@ -4435,8 +4446,9 @@ describe("Version labels on self-hosted private playbooks", () => {
         content: makeActiveContent(),
       });
       assert.deepEqual([created.base_version, created.version_label], [1, "1.0"]);
-      assert.equal(t.headerLabel(created.location), '"1.0"', "written quoted so YAML keeps it a string");
       const id = created.private_playbook_id;
+      const createdLocation = (await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.location;
+      assert.equal(t.headerLabel(createdLocation), '"1.0"', "written quoted so YAML keeps it a string");
       const evolve = (base_version, change_type, note) =>
         t.save({
           action: "evolve",
@@ -4457,7 +4469,7 @@ describe("Version labels on self-hosted private playbooks", () => {
 
       const archived = await t.save({ action: "archive", private_playbook_id: id, base_version: 4, archived: true, change_reason: "Paused for now" });
       assert.deepEqual([archived.base_version, archived.version_label], [5, "2.0"]);
-      assert.equal(t.headerLabel(created.location), '"2.0"');
+      assert.equal(t.headerLabel(createdLocation), '"2.0"');
       const restored = await t.save({ action: "archive", private_playbook_id: id, base_version: 5, archived: false, change_reason: "Back in use" });
       assert.deepEqual([restored.base_version, restored.version_label], [6, "2.0"]);
       // Archiving and restoring took no rollback slot: version 4's revision now carries the restored file.
@@ -4467,14 +4479,14 @@ describe("Version labels on self-hosted private playbooks", () => {
       // Back to a version of the same major number: a minor step, and the restored file carries the new label.
       const sameMajor = await t.save({ action: "rollback", private_playbook_id: id, base_version: 6, rollback_to_version: 3 });
       assert.deepEqual([sameMajor.base_version, sameMajor.version_label, sameMajor.rolled_back_from_version], [7, "2.1", 3]);
-      assert.equal(t.headerLabel(created.location), '"2.1"');
+      assert.equal(t.headerLabel(createdLocation), '"2.1"');
 
       // Back across major numbers: a major step, so the label never moves backwards.
       const rescoped = await evolve(7, "scope", "Only for sites that already have search demand.");
       assert.deepEqual([rescoped.base_version, rescoped.version_label], [8, "3.0"]);
       const crossMajor = await t.save({ action: "rollback", private_playbook_id: id, base_version: 8, rollback_to_version: 2 });
       assert.deepEqual([crossMajor.base_version, crossMajor.version_label], [9, "4.0"]);
-      const header = readFileSync(join(t.playbooksDir, created.location), "utf8").split("\ncontent:")[0];
+      const header = readFileSync(join(t.playbooksDir, createdLocation), "utf8").split("\ncontent:")[0];
       assert.equal(header.match(/^version_label:/gm)?.length, 1, "rewrites keep a single label line");
 
       const checked = await t.save({
@@ -4543,7 +4555,7 @@ describe("Version labels on self-hosted private playbooks", () => {
       assert.deepEqual(forkDetail.playbook.revisions.map((rev) => [rev.version, rev.version_label, rev.change_type]), [[1, "1.0", "scope"]]);
 
       // A dry run reports nothing new and writes nothing; the label moves only on the real save.
-      const before = readFileSync(join(t.playbooksDir, created.location), "utf8");
+      const before = readFileSync(join(t.playbooksDir, createdLocation), "utf8");
       await t.save({
         action: "evolve",
         private_playbook_id: id,
@@ -4554,7 +4566,7 @@ describe("Version labels on self-hosted private playbooks", () => {
         patch: { set_notes: "Dry run note." },
         validate_only: true,
       });
-      assert.equal(readFileSync(join(t.playbooksDir, created.location), "utf8"), before);
+      assert.equal(readFileSync(join(t.playbooksDir, createdLocation), "utf8"), before);
     } finally {
       t.rt.close();
       rmSync(t.tmpDir, { recursive: true, force: true });
@@ -4571,7 +4583,7 @@ describe("Version labels on self-hosted private playbooks", () => {
         content: makeActiveContent(),
       });
       const id = created.private_playbook_id;
-      const sourceId = created.location.replace(/\.yaml$/, "");
+      const sourceId = (await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.location.replace(/\.yaml$/, "");
       const tree = snapshotTree(t.playbooksDir);
       const refusedAt = async (args, path, pattern) => {
         const error = await t.refuse(args);
@@ -4645,7 +4657,8 @@ describe("Version labels on self-hosted private playbooks", () => {
         content: makeActiveContent(),
       });
       const id = created.private_playbook_id;
-      const yamlPath = join(t.playbooksDir, created.location);
+      const createdLocation = (await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.location;
+      const yamlPath = join(t.playbooksDir, createdLocation);
       writeFileSync(yamlPath, stripLabel(readFileSync(yamlPath, "utf8")), "utf8");
 
       const loaded = await t.read("get_my_playbooks", { private_playbook_id: id });
@@ -4696,7 +4709,8 @@ describe("Version labels on self-hosted private playbooks", () => {
         content: makeActiveContent(),
       });
       const id = created.private_playbook_id;
-      const file = join(t.playbooksDir, created.location);
+      const createdLocation = (await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.location;
+      const file = join(t.playbooksDir, createdLocation);
       for (let base_version = 1; base_version < 5; base_version += 1) {
         await t.save({
           action: "evolve",
@@ -4777,7 +4791,8 @@ describe("Version labels on self-hosted private playbooks", () => {
         content: makeActiveContent(),
       });
       const id = created.private_playbook_id;
-      const file = join(t.playbooksDir, created.location);
+      const createdLocation = (await t.read("get_my_playbooks", { private_playbook_id: id })).playbook.location;
+      const file = join(t.playbooksDir, createdLocation);
       const revPath = join(t.playbooksDir, ".revisions", `${id}.json`);
       await t.save({
         action: "archive",

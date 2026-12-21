@@ -165,11 +165,11 @@ async function stopChild(child, timeoutMs = 5_000) {
 }
 
 describe("SQLite schema migrations and local comparison diffs", () => {
-  it("migrates a v1 database to the latest schema (v4) without data loss, creates no local watch tables, and adds remote_tasks.max_credits and playbook_notes", async () => {
+  it("migrates a v1 database to the latest schema (v5) without data loss, creates no local watch tables, and adds remote_tasks.max_credits, playbook_notes, and playbook_verifications", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-v3-"));
     const dbPath = join(tmpDir, "quietwinners.db");
     try {
-      assert.equal(LATEST_SCHEMA_VERSION, 4);
+      assert.equal(LATEST_SCHEMA_VERSION, 5);
       assert.deepEqual(
         SQLITE_MIGRATIONS.map((m) => [m.version, m.name]),
         [
@@ -177,6 +177,7 @@ describe("SQLite schema migrations and local comparison diffs", () => {
           [2, "graph_and_site_diffs"],
           [3, "remote_tasks_max_credits"],
           [4, "playbook_notes"],
+          [5, "playbook_verifications"],
         ],
       );
 
@@ -410,7 +411,7 @@ describe("Self-hosted MCP boundary: watch tools are part of the cloud version", 
       assert.equal(init.result.instructions, MCP_CONTRACT.localInstructions);
 
       const listed = (await rpc(2, "tools/list")).result.tools.map((t) => t.name);
-      assert.equal(listed.length, 16);
+      assert.equal(listed.length, 17);
       assert.deepEqual([...listed].sort(), [...SELF_HOSTED_TOOL_NAMES].sort());
       for (const name of CLOUD_ONLY_TOOL_NAMES) {
         assert.equal(listed.includes(name), false, `serve --mcp must not list cloud-only tool ${name}`);

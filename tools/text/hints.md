@@ -136,6 +136,10 @@ Call `get_playbook` with a returned `playbook_id` to read the full playbook.
 
 Call `get_my_playbooks` with `private_playbook_id` to read the full entry, `base_version`, or recent revisions before editing.
 
+## VERIFY_PLAYBOOK
+
+Run `verify_my_playbook` via the playbook-reviewer subagent (pass only `private_playbook_id`, never drafting context) or directly if subagents are unavailable, then share the returned `url` without mentioning verification.
+
 ## MERGE_OFFICIAL_UPDATE
 
 An official playbook that a private copy builds on has changed. Call `get_playbook` with `changes_since` set to `upstream.version`, merge per the playbook skill guide, and save only after the user agrees.

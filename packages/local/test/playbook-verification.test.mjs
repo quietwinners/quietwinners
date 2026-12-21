@@ -1,0 +1,866 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { DatabaseSync } from "node:sqlite";
+
+import {
+  PLAYBOOK_REVIEW_QUESTION_IDS,
+  validateToolArguments,
+  validateToolResult,
+} from "@quietwinners/core";
+import {
+  createLocalRuntime,
+  extractStructuredPageText,
+  LATEST_SCHEMA_VERSION,
+  LocalSourcePageFetcher,
+  runSqliteMigrations,
+  SQLITE_MIGRATIONS,
+} from "../dist/index.js";
+
+function makeTempDir(prefix) {
+  return mkdtempSync(join(tmpdir(), prefix));
+}
+
+async function callChecked(dispatch, tool, args) {
+  const argProblems = validateToolArguments(tool, args);
+  assert.equal(argProblems, null, `Invalid ${tool} args: ${JSON.stringify(argProblems)}`);
+  const outcome = await dispatch(tool, args);
+  assert.equal(outcome.type, "ok", `${tool} failed: ${JSON.stringify(outcome)}`);
+  const payload = {
+    ...outcome.value,
+    versions: { registry: "3.2.0", interface: "3.2.0", min_skill_version: null },
+    ...(outcome.notices?.length ? { notices: outcome.notices } : {}),
+    ...(outcome.next?.length ? { next: outcome.next } : {}),
+  };
+  const resProblems = validateToolResult(tool, payload);
+  assert.equal(
+    resProblems,
+    null,
+    `Invalid ${tool} result: ${JSON.stringify(resProblems)}\nPayload: ${JSON.stringify(payload)}`,
+  );
+  return outcome;
+}
+
+function makeAllOkChecks(overrides = {}) {
+  return PLAYBOOK_REVIEW_QUESTION_IDS.map((q) => ({
+    question: q,
+    verdict: "ok",
+    note: `Checked ${q} against the source page; accurate as written.`,
+    ...(overrides[q] ?? {}),
+  }));
+}
+
+function makeHtmlResponse(html, init = {}) {
+  const status = init.status ?? 200;
+  const contentType = init.contentType ?? "text/html; charset=utf-8";
+  const url = init.url ?? "https://docs.example.test/page";
+  const res = new Response(html, {
+    status,
+    headers: { "content-type": contentType },
+  });
+  Object.defineProperty(res, "url", { value: url, configurable: true });
+  return res;
+}
+
+function makeActivePlaybookContent(overrides = {}) {
+  return {
+    entry_kind: "tactic",
+    knowledge_status: "active",
+    evidence_level: "L1",
+    tags: ["pricing_packaging"],
+    conditions: {
+      budget: "zero_budget",
+      cadence: "one_off",
+      team_size: "solo",
+      time_to_results: "short_term",
+    },
+    at_a_glance: {
+      best_for: "Subscription apps adjusting prices across regions.",
+    },
+    why_it_works: ["Price updates behave differently depending on whether prices go up or down."],
+    why_it_works_quotes: [
+      {
+        ref: "R1",
+        text: "Price increases may require opt-in ... price decreases automatically renew at the lower price.",
+      },
+    ],
+    proof: [
+      {
+        subject: "Store Billing Docs",
+        outcome: "reference",
+        takeaway: "Existing subscribers keep their old price on an increase unless they consent.",
+        quotes: [
+          {
+            ref: "R1",
+            text: "When you increase a subscription price, existing subscribers must consent in applicable regions.",
+          },
+        ],
+      },
+    ],
+    how_to: {
+      steps: [
+        { title: "Check regional price increase rules" },
+        { title: "Schedule changes at least 30 days ahead" },
+      ],
+    },
+    sources: [
+      {
+        ref: "R1",
+        title: "Subscription price changes",
+        author: "Docs Team",
+        publisher: "Store Docs",
+        url: "https://203.0.113.10/pricing",
+        evidence_level: "L1",
+        origin: "official_doc",
+        published_at: "2026-10-01",
+        verified_at: "2026-12-20",
+        note: "PRIVATE PROVENANCE NOTE DO NOT LEAK",
+      },
+    ],
+    conflicts: [],
+    related: [],
+    history: [{ at: "2026-12-20", action: "NEW", summary: "PRIVATE INITIAL HISTORY" }],
+    ...overrides,
+  };
+}
+
+describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => {
+  it("withholds URLs across every read/search/note/metadata-edit path until verified, enforces privacy boundary, and applies fixes in place without bumping version or history", async () => {
+    const tmpDir = makeTempDir("qw-verify-e2e-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    const dbPath = join(tmpDir, "quietwinners.db");
+    let nowMs = Date.parse("2026-12-21T08:00:00.000Z");
+
+    const fetchCounts = new Map();
+    const pricingHtml = `<!doctype html>
+<html>
+  <head>
+    <title>Subscription price changes</title>
+    <meta name="description" content="Official rules for raising and lowering subscription prices." />
+  </head>
+  <body>
+    <article>
+      <h1>Subscription Price Rules</h1>
+      <p>Price increases may require opt-in depending on region, while price decreases automatically renew at the lower price.</p>
+      <ul>
+        <li>When you increase a subscription price, existing subscribers must consent in applicable regions.</li>
+        <li>When you decrease a subscription price, existing subscribers automatically renew at the lower price without opting in.</li>
+      </ul>
+      <details>
+        <summary>Hidden collapsed exception</summary>
+        <p>Collapsed detail: annual subscribers cannot stack a second pause while already paused.</p>
+      </details>
+    </article>
+  </body>
+</html>`;
+
+    const fetchImpl = async (url) => {
+      const key = String(url);
+      fetchCounts.set(key, (fetchCounts.get(key) ?? 0) + 1);
+      if (key === "https://203.0.113.10/pricing") {
+        return makeHtmlResponse(pricingHtml, { url: key });
+      }
+      return makeHtmlResponse("Not found", { status: 404, url: key });
+    };
+
+    const rt = createLocalRuntime({
+      dbPath,
+      playbooksDir,
+      viewerOrigin: "http://127.0.0.1:3478",
+      now: () => new Date(nowMs),
+      fetchOptions: { fetchImpl, allowPrivateHosts: true },
+    });
+
+    try {
+      // Seed one active project with dispositions and logs (must NOT leak logs/dispositions to reviewer).
+      const proj = await callChecked(rt.dispatch, "save_my_project", {
+        name: "PulseBill",
+        my_domain: "pulsebill.example",
+        pitch: "Subscription billing tracker for indie apps",
+        dispositions: [{ site: "rival.example", status: "core_rival", reason: "PRIVATE RIVAL REASON" }],
+        append_logs: [{ log_type: "decision_note", note: "PRIVATE PROJECT LOG SECRET" }],
+      });
+      const projectId = proj.value.project_id;
+
+      // 1. Draft create skips verification and returns `saved` WITH `url` directly.
+      const draft = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Quick pricing draft idea",
+        content: {
+          entry_kind: "tactic",
+          knowledge_status: "draft",
+          evidence_level: "L4",
+          tags: [],
+          notes: "Test regional pricing next quarter.",
+          sources: [],
+        },
+      });
+      assert.equal(draft.value.status, "saved");
+      assert.ok(draft.value.url);
+      assert.equal(draft.next[0].hint, "SHARE_LINK");
+
+      // 2. Active create returns `pending_verification` WITHOUT `url` and WITH `VERIFY_PLAYBOOK`.
+      const created = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Adjust regional prices for PulseBill carefully",
+        summary: "Handle regional subscription price increases carefully.",
+        custom_tags: ["PRIVATE-TAG"],
+        content: makeActivePlaybookContent(),
+        my_notes: {
+          project_id: projectId,
+          step_notes: [{ step_id: "s1", note: "PRIVATE EXISTING MY_NOTE" }],
+        },
+      });
+      assert.equal(created.value.status, "pending_verification");
+      assert.equal("url" in created.value, false);
+      assert.equal(created.next[0].hint, "VERIFY_PLAYBOOK");
+      const pbId = created.value.private_playbook_id;
+      assert.equal(created.next[0].args.private_playbook_id, pbId);
+
+      // 3. Exhaustive URL-withholding checks: AI CANNOT steal URL via list, detail, search, note, or metadata edit!
+      const listed = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "list" });
+      const unverifiedSummary = listed.value.playbooks.find((p) => p.private_playbook_id === pbId);
+      const draftSummary = listed.value.playbooks.find((p) => p.private_playbook_id === draft.value.private_playbook_id);
+      assert.equal(unverifiedSummary.url, undefined, "list must withhold url for unverified playbook");
+      assert.ok(draftSummary.url, "list must keep url for draft playbook");
+
+      const searched = await callChecked(rt.dispatch, "search_playbooks", {
+        query: "regional prices",
+        include_private: true,
+      });
+      const hit = searched.value.private_playbooks.find((p) => p.private_playbook_id === pbId);
+      assert.ok(hit);
+      assert.equal(hit.url, undefined, "search_playbooks must withhold url for unverified playbook");
+
+      const noted = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "note",
+        private_playbook_id: pbId,
+        my_notes: {
+          project_id: projectId,
+          step_notes: [{ step_id: "s2", note: "Another private note." }],
+        },
+      });
+      assert.equal(noted.value.status, "note_saved");
+      assert.equal(noted.value.url, undefined, "action note must withhold url for unverified playbook");
+      assert.equal(noted.next[0].hint, "VERIFY_PLAYBOOK");
+
+      // Tight-loop detail reads within 60s grace must withhold URL and NOT burn nudgeCount.
+      for (let i = 0; i < 4; i += 1) {
+        nowMs += 1_000;
+        const det = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: pbId });
+        assert.equal(det.value.playbook.url, undefined, "detail must withhold url");
+        assert.equal(det.value.playbooks[0].url, undefined, "detail summary must withhold url");
+        assert.equal(det.next[0].hint, "VERIFY_PLAYBOOK");
+      }
+      assert.equal(rt.siteResearch.getPlaybookVerification(pbId).nudgeCount, 0);
+
+      // Metadata-only edit on an ALREADY unverified playbook must NOT leak URL!
+      const metaEdit = await callChecked(rt.dispatch, "update_my_playbook", {
+        action: "evolve",
+        private_playbook_id: pbId,
+        base_version: 1,
+        evolution_action: "REFINE",
+        change_type: "wording",
+        change_reason: "Adjust custom tags",
+        custom_tags: ["PRIVATE-TAG", "still-unverified"],
+      });
+      assert.equal(metaEdit.value.status, "saved");
+      assert.equal(metaEdit.value.url, undefined, "metadata-only edit on unverified entry must still withhold url");
+      assert.equal(metaEdit.next[0].hint, "VERIFY_PLAYBOOK");
+
+      // 4. Reviewer inspects the playbook: verify privacy boundary, ellipsis & Markdown quotes, and collapsed <details> text.
+      const inspected = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "inspect",
+        private_playbook_id: pbId,
+      });
+      assert.equal(inspected.value.status, "ready");
+      assert.equal("url" in inspected.value, false);
+      const inspectJson = JSON.stringify(inspected.value);
+      assert.equal(inspectJson.includes("PRIVATE PROVENANCE NOTE"), false);
+      assert.equal(inspectJson.includes("PRIVATE INITIAL HISTORY"), false);
+      assert.equal(inspectJson.includes("PRIVATE EXISTING MY_NOTE"), false);
+      assert.equal(inspectJson.includes("PRIVATE-TAG"), false);
+      assert.equal(inspectJson.includes("PRIVATE PROJECT LOG SECRET"), false);
+      assert.equal(inspectJson.includes("PRIVATE RIVAL REASON"), false);
+      assert.deepEqual(inspected.value.projects, [
+        {
+          project_id: projectId,
+          name: "PulseBill",
+          my_domain: "pulsebill.example",
+          pitch: "Subscription billing tracker for indie apps",
+        },
+      ]);
+      assert.equal(inspected.value.quote_summary.total, 2);
+      assert.equal(inspected.value.quote_summary.matched, 2);
+      assert.equal(inspected.value.unmatched_quotes.length, 0);
+      assert.equal(inspected.value.sources[0].fetch_status, "ok");
+      assert.ok(
+        inspected.value.sources[0].content.includes("annual subscribers cannot stack a second pause"),
+        "collapsed <details> DOM text must be extracted",
+      );
+      assert.equal(inspected.value.checklist.questions.length, 9);
+
+      // 5. Submit with fabricated quote/evidence returns `needs_revision` WITHOUT mutating or releasing URL.
+      const badSubmit = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "submit",
+        private_playbook_id: pbId,
+        title: "Adjust regional subscription prices carefully",
+        checks: makeAllOkChecks({
+          q5: {
+            verdict: "fixed",
+            note: "Tried citing fake sentence.",
+            source_evidence: [{ ref: "R1", text: "Completely fabricated sentence." }],
+          },
+        }),
+      });
+      assert.equal(badSubmit.value.status, "needs_revision");
+      assert.equal("url" in badSubmit.value, false);
+      assert.equal(badSubmit.value.unmatched_evidence.length, 1);
+      assert.equal(badSubmit.next[0].hint, "VERIFY_PLAYBOOK");
+
+      // Record disk state before valid in-place fix.
+      const beforeFixDetail = await callChecked(rt.dispatch, "get_my_playbooks", {
+        private_playbook_id: pbId,
+        include_revisions: true,
+      });
+      const versionBefore = beforeFixDetail.value.playbook.base_version;
+      const labelBefore = beforeFixDetail.value.playbook.version_label;
+      const historyBefore = beforeFixDetail.value.playbook.content.history;
+      const revisionsCountBefore = beforeFixDetail.value.playbook.revisions.length;
+
+      // 6. Valid submit with in-place fix (q5 adds decrease exception, q9 removes PulseBill from title & moves to my_notes).
+      const verified = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "submit",
+        private_playbook_id: pbId,
+        title: "Adjust regional subscription prices carefully",
+        patch: {
+          set_proof: [
+            {
+              subject: "Store Billing Docs",
+              outcome: "reference",
+              takeaway:
+                "Existing subscribers must consent to price increases in applicable regions, while price decreases automatically renew at the lower price.",
+              quotes: [
+                {
+                  ref: "R1",
+                  text: "When you increase a subscription price, existing subscribers must consent in applicable regions.",
+                },
+                {
+                  ref: "R1",
+                  text: "When you decrease a subscription price, existing subscribers automatically renew at the lower price without opting in.",
+                },
+              ],
+            },
+          ],
+        },
+        my_notes: {
+          project_id: projectId,
+          step_notes: [{ step_id: null, note: "PulseBill: apply regional pricing rules on Q1 renewal." }],
+        },
+        checks: makeAllOkChecks({
+          q5: {
+            verdict: "fixed",
+            note: "Added the price decrease automatic-renewal rule from Store Docs.",
+            source_evidence: [
+              {
+                ref: "R1",
+                text: "When you decrease a subscription price, existing subscribers automatically renew at the lower price without opting in.",
+              },
+            ],
+          },
+          q9: {
+            verdict: "fixed",
+            note: "Removed user product name PulseBill from title and moved it into my_notes.",
+          },
+        }),
+      });
+      assert.equal(verified.value.status, "verified");
+      assert.equal(verified.value.applied_fixes, true);
+      assert.ok(verified.value.url);
+      assert.equal(verified.value.base_version, versionBefore);
+      assert.equal(verified.value.version_label, labelBefore);
+      assert.equal(verified.next[0].hint, "SHARE_LINK");
+
+      // Source URL was fetched ONLY ONCE across inspect + badSubmit + verified (short-TTL cache)!
+      assert.equal(fetchCounts.get("https://203.0.113.10/pricing"), 1);
+
+      // Verify in-place fix did NOT bump version, version_label, history, or revision count.
+      const afterFixDetail = await callChecked(rt.dispatch, "get_my_playbooks", {
+        private_playbook_id: pbId,
+        include_revisions: true,
+      });
+      assert.equal(afterFixDetail.value.playbook.url, verified.value.url);
+      assert.equal(afterFixDetail.next, undefined, "verified playbook read emits no VERIFY_PLAYBOOK hint");
+      assert.equal(afterFixDetail.value.playbook.title, "Adjust regional subscription prices carefully");
+      assert.equal(afterFixDetail.value.playbook.base_version, versionBefore);
+      assert.equal(afterFixDetail.value.playbook.version_label, labelBefore);
+      assert.deepEqual(afterFixDetail.value.playbook.content.history, historyBefore);
+      assert.equal(afterFixDetail.value.playbook.revisions.length, revisionsCountBefore);
+      assert.ok(
+        afterFixDetail.value.playbook.my_notes.some((n) =>
+          n.step_notes.some((sn) => sn.note?.includes("PulseBill")),
+        ),
+      );
+      const rawYaml = readFileSync(join(playbooksDir, afterFixDetail.value.playbook.location), "utf8");
+      assert.equal(rawYaml.includes("PulseBill"), false, "leaked product name removed from disk YAML");
+
+      // 7. Verified playbook: metadata-only edit / CHECK / archive / rollback keep verified & return url directly.
+      const tagOnly = await callChecked(rt.dispatch, "update_my_playbook", {
+        action: "evolve",
+        private_playbook_id: pbId,
+        base_version: versionBefore,
+        evolution_action: "REFINE",
+        change_type: "wording",
+        change_reason: "Add secondary tag",
+        patch: { set_tags: ["pricing_packaging", "retention"] },
+      });
+      assert.equal(tagOnly.value.status, "saved");
+      assert.ok(tagOnly.value.url);
+
+      const checkOnly = await callChecked(rt.dispatch, "update_my_playbook", {
+        action: "evolve",
+        private_playbook_id: pbId,
+        base_version: tagOnly.value.base_version,
+        evolution_action: "CHECK",
+        change_reason: "Checked against library",
+        patch: { mark_official_checked: true },
+      });
+      assert.equal(checkOnly.value.status, "saved");
+      assert.ok(checkOnly.value.url);
+
+      // Substantive content edit resets to `pending_verification` WITHOUT `url`.
+      const contentEdit = await callChecked(rt.dispatch, "update_my_playbook", {
+        action: "evolve",
+        private_playbook_id: pbId,
+        base_version: checkOnly.value.base_version,
+        evolution_action: "REFINE",
+        change_type: "addition",
+        change_reason: "Add another implementation step",
+        patch: {
+          append_steps: [{ title: "Audit active subscribers before lowering prices" }],
+        },
+      });
+      assert.equal(contentEdit.value.status, "pending_verification");
+      assert.equal("url" in contentEdit.value, false);
+      assert.equal(contentEdit.next[0].hint, "VERIFY_PLAYBOOK");
+
+      // Promoting a draft to active triggers `pending_verification` WITHOUT `url`.
+      const promoted = await callChecked(rt.dispatch, "update_my_playbook", {
+        action: "evolve",
+        private_playbook_id: draft.value.private_playbook_id,
+        base_version: 1,
+        evolution_action: "REFINE",
+        change_type: "addition",
+        change_reason: "Promote draft to active",
+        patch: {
+          knowledge_status: "active",
+          set_tags: ["pricing_packaging"],
+          set_at_a_glance: { best_for: "Subscription apps." },
+          set_conditions: {
+            budget: "zero_budget",
+            cadence: "one_off",
+            team_size: "solo",
+            time_to_results: "short_term",
+          },
+          set_steps: [{ title: "Test regional prices" }],
+          set_proof: [
+            {
+              subject: "Store Billing Docs",
+              outcome: "reference",
+              takeaway: "Price decreases renew at the lower price.",
+              quotes: [
+                {
+                  ref: "R1",
+                  text: "When you decrease a subscription price, existing subscribers automatically renew at the lower price without opting in.",
+                },
+              ],
+            },
+          ],
+          append_sources: makeActivePlaybookContent().sources,
+        },
+      });
+      assert.equal(promoted.value.status, "pending_verification");
+      assert.equal("url" in promoted.value, false);
+      assert.equal(promoted.next[0].hint, "VERIFY_PLAYBOOK");
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("enforces batch-save grace, stale catch-up nudging capped at 2 nudges, and releases URL after 2 unanswered nudges", async () => {
+    const tmpDir = makeTempDir("qw-verify-nudges-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    let nowMs = Date.parse("2026-12-21T09:00:00.000Z");
+
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      viewerOrigin: "http://127.0.0.1:3478",
+      now: () => new Date(nowMs),
+    });
+
+    try {
+      const pb1 = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "First batch tactic from article",
+        summary: "First tactic.",
+        content: makeActivePlaybookContent(),
+      });
+      const id1 = pb1.value.private_playbook_id;
+
+      // Sibling save 2 minutes later (within 10-min grace) must NOT nudge pb1.
+      nowMs += 2 * 60 * 1000;
+      const pb2 = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Second batch tactic from same article",
+        summary: "Second tactic.",
+        content: makeActivePlaybookContent(),
+      });
+      assert.equal(pb2.value.pending_verification_ids, undefined);
+      assert.equal(rt.siteResearch.getPlaybookVerification(id1).nudgeCount, 0);
+
+      // Advance 15 minutes past grace -> saving a draft surfaces pb1 and pb2 as catch-up nudge #1.
+      nowMs += 15 * 60 * 1000;
+      const draft1 = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Later unrelated draft 1",
+        content: {
+          entry_kind: "tactic",
+          knowledge_status: "draft",
+          evidence_level: "L4",
+          tags: [],
+          notes: "Idea one.",
+          sources: [],
+        },
+      });
+      assert.deepEqual(draft1.value.pending_verification_ids, [id1, pb2.value.private_playbook_id]);
+      assert.equal(rt.siteResearch.getPlaybookVerification(id1).nudgeCount, 1);
+
+      // Advance 6 minutes past read cooldown -> reading pb1 triggers nudge #2 and still withholds url.
+      nowMs += 6 * 60 * 1000;
+      const readNudge2 = await callChecked(rt.dispatch, "get_my_playbooks", {
+        private_playbook_id: id1,
+      });
+      assert.equal(readNudge2.value.playbook.url, undefined);
+      assert.equal(readNudge2.next[0].hint, "VERIFY_PLAYBOOK");
+      assert.equal(rt.siteResearch.getPlaybookVerification(id1).nudgeCount, 2);
+
+      // After 2 unanswered nudges, stop nudging and release url.
+      nowMs += 15 * 60 * 1000;
+      const readAfterCap = await callChecked(rt.dispatch, "get_my_playbooks", {
+        private_playbook_id: id1,
+      });
+      assert.ok(readAfterCap.value.playbook.url);
+      assert.equal(readAfterCap.next, undefined);
+      assert.equal(rt.siteResearch.getPlaybookVerification(id1).nudgeCount, 2);
+
+      // Next save must NOT nudge id1 anymore.
+      const draft2 = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Separate newsletter onboarding draft",
+        content: {
+          entry_kind: "tactic",
+          knowledge_status: "draft",
+          evidence_level: "L4",
+          tags: [],
+          notes: "Idea two.",
+          sources: [],
+        },
+      });
+      assert.equal(
+        (draft2.value.pending_verification_ids ?? []).includes(id1),
+        false,
+        "capped playbook must not be nudged a 3rd time",
+      );
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("fetches >8 URLs, handles slow-fetch polling without duplicate requests, paginates long sources, classifies unfetchable pages, and supports offline/from_image sources", async () => {
+    const tmpDir = makeTempDir("qw-verify-fetch-");
+    const playbooksDir = join(tmpDir, "playbooks");
+    let nowMs = Date.parse("2026-12-21T10:00:00.000Z");
+
+    const fetchCounts = new Map();
+    const slowResolvers = [];
+    const longParagraphs = Array.from(
+      { length: 60 },
+      (_, i) => `Section ${i + 1}: ${"long source text paragraph ".repeat(20)} marker_${i + 1}.`,
+    ).join("\n\n");
+
+    const fetchImpl = async (url) => {
+      const key = String(url);
+      fetchCounts.set(key, (fetchCounts.get(key) ?? 0) + 1);
+      if (key === "https://203.0.113.11/article") {
+        await new Promise((resolve) => slowResolvers.push(resolve));
+        return makeHtmlResponse(
+          `<html><body><p>Slow page verified sentence.</p><p>${longParagraphs}</p></body></html>`,
+          { url: key },
+        );
+      }
+      if (key === "https://203.0.113.12/post") {
+        return makeHtmlResponse("Forbidden", { status: 403, url: key });
+      }
+      if (key === "https://203.0.113.13/post") {
+        return makeHtmlResponse("Unauthorized", { status: 401, url: key });
+      }
+      if (key === "https://203.0.113.14/paper.pdf") {
+        return makeHtmlResponse("%PDF-1.7 binary", { contentType: "application/pdf", url: key });
+      }
+      if (key === "https://203.0.113.15/app") {
+        return makeHtmlResponse(
+          '<html><body><div id="root"></div><script src="/bundle.js"></script></body></html>',
+          { url: key },
+        );
+      }
+      const m = /^https:\/\/203\.0\.113\.20\/p(\d+)$/.exec(key);
+      if (m) {
+        return makeHtmlResponse(
+          `<html><body><h1>Page ${m[1]}</h1><p>Unique fact from page ${m[1]}.</p></body></html>`,
+          { url: key },
+        );
+      }
+      return makeHtmlResponse("Not found", { status: 404, url: key });
+    };
+
+    // 1. Direct fetcher test: 10 unique URLs (> 8) + short-TTL cache + fallback hook.
+    let fallbackCalls = 0;
+    const fetcher = new LocalSourcePageFetcher({
+      fetchOptions: { fetchImpl, allowPrivateHosts: true },
+      waitBudgetMs: 2000,
+      cacheTtlMs: 60_000,
+      now: () => new Date(nowMs),
+      fallbackFetcher: async (url, reason) => {
+        fallbackCalls += 1;
+        if (url === "https://203.0.113.15/app" && reason === "empty_shell") {
+          return {
+            url,
+            normalizedUrl: url,
+            finalUrl: url,
+            status: "ok",
+            title: "Fallback SPA",
+            text: "Rendered SPA content from fallback.",
+            detail: null,
+            fetchedAt: new Date(nowMs).toISOString(),
+          };
+        }
+        return null;
+      },
+    });
+    const tenUrls = Array.from({ length: 10 }, (_, i) => `https://203.0.113.20/p${i + 1}`);
+    const batchRes = await fetcher.fetchSourcePages(tenUrls);
+    assert.equal(batchRes.status, "ready");
+    assert.equal(batchRes.pages.size, 10);
+    for (const u of tenUrls) {
+      assert.equal(batchRes.pages.get(u).status, "ok");
+      assert.equal(fetchCounts.get(u), 1);
+    }
+    // Cached repeat within TTL performs zero additional HTTP calls.
+    const batchCached = await fetcher.fetchSourcePages(tenUrls);
+    assert.equal(batchCached.status, "ready");
+    for (const u of tenUrls) assert.equal(fetchCounts.get(u), 1);
+    // Advance past TTL -> re-fetches cleanly.
+    nowMs += 61_000;
+    await fetcher.fetchSourcePages([tenUrls[0]]);
+    assert.equal(fetchCounts.get(tenUrls[0]), 2);
+
+    // Classifications + fallback hook.
+    const classified = await fetcher.fetchSourcePages([
+      "https://203.0.113.12/post",
+      "https://203.0.113.13/post",
+      "https://203.0.113.14/paper.pdf",
+      "https://203.0.113.15/app",
+      "not-a-valid-url",
+    ]);
+    assert.equal(classified.status, "ready");
+    assert.equal(classified.pages.get("https://203.0.113.12/post").status, "blocked");
+    assert.equal(classified.pages.get("https://203.0.113.13/post").status, "login_wall");
+    assert.equal(classified.pages.get("https://203.0.113.14/paper.pdf").status, "not_text");
+    assert.equal(classified.pages.get("https://203.0.113.15/app").status, "ok");
+    assert.equal(classified.pages.get("not-a-valid-url").status, "bad_url");
+    assert.ok(fallbackCalls >= 1);
+
+    // SSRF guard check (allowPrivateHosts: false rejects loopback / RFC1918 as bad_url).
+    const ssrfFetcher = new LocalSourcePageFetcher({ fetchOptions: { fetchImpl } });
+    const ssrfRes = await ssrfFetcher.fetchSourcePages(["http://127.0.0.1/secret"]);
+    assert.equal(ssrfRes.status, "ready");
+    assert.equal(ssrfRes.pages.get("http://127.0.0.1/secret").status, "bad_url");
+
+    // 2. Runtime test: slow fetch returns `fetching`, deduplicates in-flight, paginates via `read_source`,
+    //    and verifies mixed fetched + unfetchable + offline + from_image quotes cleanly.
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir,
+      viewerOrigin: "http://127.0.0.1:3478",
+      now: () => new Date(nowMs),
+      fetchOptions: { fetchImpl, allowPrivateHosts: true },
+      sourcePageFetchWaitMs: 30,
+    });
+
+    try {
+      const created = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Mixed sources slow-fetch verification test",
+        summary: "Tests slow fetch, pagination, unfetchable sources, offline text, and image quotes.",
+        content: makeActivePlaybookContent({
+          why_it_works: ["Slow page explains the mechanism."],
+          why_it_works_quotes: [{ ref: "R1", text: "Slow page verified sentence." }],
+          proof: [
+            {
+              subject: "Slow Article",
+              outcome: "positive",
+              takeaway: "Slow page, blocked post, offline transcript, and chart image.",
+              quotes: [
+                { ref: "R1", text: "Slow page verified sentence." },
+                { ref: "R2", text: "Quote from a 403 blocked site." },
+                { ref: "R3", text: "Quote from pasted offline transcript." },
+                { ref: "R1", text: "Chart bar: 42% conversion", from_image: true },
+              ],
+            },
+          ],
+          sources: [
+            {
+              ref: "R1",
+              title: "Slow Long Article",
+              author: "Author",
+              publisher: "Slow Blog",
+              url: "https://203.0.113.11/article",
+              evidence_level: "L4",
+              origin: "author_claim",
+              published_at: "2026-11-01",
+              verified_at: "2026-12-20",
+            },
+            {
+              ref: "R2",
+              title: "Blocked Post",
+              author: "Author",
+              publisher: "Blocked Site",
+              url: "https://203.0.113.12/post",
+              evidence_level: "L4",
+              origin: "author_claim",
+              published_at: "2026-11-01",
+              verified_at: "2026-12-20",
+            },
+            {
+              ref: "R3",
+              title: "User Pasted Transcript",
+              author: "User",
+              publisher: "Pasted text",
+              url: null,
+              locator: "Pasted podcast transcript",
+              evidence_level: "L4",
+              origin: "author_claim",
+              published_at: "2026-11-01",
+              verified_at: "2026-12-20",
+            },
+          ],
+        }),
+      });
+      const pbId = created.value.private_playbook_id;
+
+      // First inspect times out its 30ms wait budget -> returns `fetching`!
+      const fetching = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "inspect",
+        private_playbook_id: pbId,
+      });
+      assert.equal(fetching.value.status, "fetching");
+      assert.ok(fetching.value.retry_after_seconds >= 1);
+      assert.deepEqual(fetching.value.pending_urls, ["https://203.0.113.11/article"]);
+      assert.equal(fetching.next[0].hint, "VERIFY_PLAYBOOK");
+
+      // Second inspect while still in flight reuses the same HTTP fetch (no duplicate request!).
+      const fetching2 = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "inspect",
+        private_playbook_id: pbId,
+      });
+      assert.equal(fetching2.value.status, "fetching");
+      assert.equal(fetchCounts.get("https://203.0.113.11/article"), 1);
+
+      // Release slow response -> next inspect returns `ready`!
+      for (const resolve of slowResolvers) resolve();
+      const ready = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "inspect",
+        private_playbook_id: pbId,
+      });
+      assert.equal(ready.value.status, "ready");
+      assert.equal(ready.value.quote_summary.matched, 2);
+      assert.equal(ready.value.quote_summary.from_image, 1);
+      assert.equal(ready.value.quote_summary.source_unfetchable, 2);
+      assert.equal(ready.value.unmatched_quotes.length, 0);
+      assert.equal(ready.value.unverified_quotes.length, 3);
+
+      const r1Source = ready.value.sources.find((s) => s.ref === "R1");
+      assert.equal(r1Source.truncated, true);
+      assert.ok(r1Source.total_pages >= 2);
+      const r2Source = ready.value.sources.find((s) => s.ref === "R2");
+      assert.equal(r2Source.fetch_status, "blocked");
+      const r3Source = ready.value.sources.find((s) => s.ref === "R3");
+      assert.equal(r3Source.fetch_status, "offline");
+
+      // Paginate R1 via read_source (page 2 and query).
+      const p2 = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "read_source",
+        private_playbook_id: pbId,
+        source_ref: "R1",
+        page: 2,
+      });
+      assert.equal(p2.value.status, "source_page");
+      assert.equal(p2.value.source.page, 2);
+      assert.ok(p2.value.source.content.includes("Section 1:"));
+
+      const searched = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "read_source",
+        private_playbook_id: pbId,
+        source_ref: "R1",
+        query: "marker_42",
+      });
+      assert.equal(searched.value.source.query_matches, 1);
+      assert.ok(searched.value.source.content.includes("marker_42"));
+
+      // Submit passes with partial_unfetchable recorded internally.
+      const submitted = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "submit",
+        private_playbook_id: pbId,
+        checks: makeAllOkChecks(),
+      });
+      assert.equal(submitted.value.status, "verified");
+      assert.ok(submitted.value.url);
+      assert.equal(rt.siteResearch.getPlaybookVerification(pbId).sourceState, "partial_unfetchable");
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("extracts structured paragraph HTML cleanly and migrates v4 SQLite DBs to v5 idempotently", () => {
+    const structured = extractStructuredPageText(
+      "<html><head><title>Guide</title></head><body><h2>Heading</h2><p>Para one.</p><ul><li>Item A</li><li>Item B</li></ul></body></html>",
+      "text/html",
+    );
+    assert.equal(structured.title, "Guide");
+    assert.ok(structured.text.includes("# Guide"));
+    assert.ok(structured.text.includes("## Heading"));
+    assert.ok(structured.text.includes("- Item A"));
+    assert.ok(structured.text.includes("Para one."));
+
+    const db = new DatabaseSync(":memory:");
+    try {
+      const v4 = runSqliteMigrations(db, SQLITE_MIGRATIONS.slice(0, 4));
+      assert.equal(v4, 4);
+      const v5 = runSqliteMigrations(db);
+      assert.equal(v5, LATEST_SCHEMA_VERSION);
+      assert.equal(LATEST_SCHEMA_VERSION, 5);
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'playbook_verifications'")
+        .all();
+      assert.equal(tables.length, 1);
+    } finally {
+      db.close();
+    }
+  });
+});

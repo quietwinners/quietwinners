@@ -34,6 +34,8 @@ import type {
   PlaybookTeamSizeCondition,
   PlaybookTimeToResultsCondition,
   PlaybookValidationIssue,
+  PlaybookVerificationStateRecord,
+  SourcePagesFetchOutcome,
   StoredPlaybookMyNotes,
   TermNormalization,
 } from "./playbook/index.js";
@@ -694,8 +696,36 @@ export interface PrivatePlaybookStorePort {
     privatePlaybookId: string,
     reservedStepIds?: ReadonlySet<string>,
   ): Promise<PlaybookStep[] | null>;
+  /**
+   * Applies post-save verification fixes in place without bumping `baseVersion`, `versionLabel`,
+   * `content.history`, or appending a new revision.
+   */
+  applyVerificationFixesInPlace?(input: {
+    privatePlaybookId: string;
+    title?: string;
+    summary?: string;
+    appliesTo?: PlaybookAppliesTo;
+    content: PlaybookContent;
+    hasOwnRunEvidence?: boolean;
+    reservedStepIds?: ReadonlySet<string>;
+    nowIso: string;
+  }): Promise<SavePrivatePlaybookResult>;
   /** Page that shows this playbook, returned after a save so the user can open it. */
   playbookUrl?(privatePlaybookId: string): string;
+}
+
+/**
+ * Storage and source-page fetching port for post-save playbook verification (`verify_my_playbook`).
+ */
+export interface PlaybookVerificationPort {
+  getVerificationState(privatePlaybookId: string): Promise<PlaybookVerificationStateRecord | null>;
+  listUnverifiedStates(): Promise<PlaybookVerificationStateRecord[]>;
+  setVerificationState(record: PlaybookVerificationStateRecord): Promise<void>;
+  /**
+   * Fetches (or returns cached) public source pages for the given URLs.
+   * Returns `{ status: "fetching", ... }` when one or more fetches exceed the synchronous wait budget.
+   */
+  fetchSourcePages(urls: readonly string[]): Promise<SourcePagesFetchOutcome>;
 }
 
 export interface UpsertPlaybookMyNotesInput {
@@ -760,4 +790,5 @@ export interface CorePorts {
   playbooks?: LocalPlaybookStorePort;
   privatePlaybooks?: PrivatePlaybookStorePort;
   playbookNotes?: PlaybookNotesStorePort;
+  playbookVerification?: PlaybookVerificationPort;
 }

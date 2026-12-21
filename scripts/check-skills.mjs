@@ -31,8 +31,13 @@ const REFERENCE_TARGETS = {
 const PLUGIN = 'quietwinners';
 const SKILLS_DIR = 'skills';
 const TEARDOWN = 'skills/quietwinners-teardown';
+const PLAYBOOK = 'skills/quietwinners-playbook';
 const COMMANDS = ['qw-board', 'qw-playbook', 'qw-site', 'qw-teardown'];
-const AGENT_BRIEFS = { researcher: `${TEARDOWN}/references/worker-brief.md`, writer: `${TEARDOWN}/references/writer-brief.md` };
+const AGENT_BRIEFS = {
+  researcher: `${TEARDOWN}/references/worker-brief.md`,
+  writer: `${TEARDOWN}/references/writer-brief.md`,
+  'playbook-reviewer': `${PLAYBOOK}/references/reviewer-brief.md`,
+};
 const BUILT_IN_TOOLS = new Set(['Read', 'Grep', 'Glob', 'WebSearch', 'WebFetch']);
 
 const errors = [];

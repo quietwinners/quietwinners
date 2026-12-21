@@ -1226,6 +1226,158 @@
       ],
       "additionalProperties": false
     },
+    "playbook_review_question_id": {
+      "type": "string",
+      "enum": ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8", "q9"]
+    },
+    "playbook_review_check": {
+      "type": "object",
+      "properties": {
+        "question": { "$ref": "#/$defs/playbook_review_question_id" },
+        "verdict": { "type": "string", "enum": ["ok", "fixed"] },
+        "note": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "source_evidence": {
+          "type": "array",
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/playbook_quote" }
+        }
+      },
+      "required": ["question", "verdict", "note"],
+      "additionalProperties": false
+    },
+    "playbook_review_source_fetch_status": {
+      "type": "string",
+      "enum": [
+        "ok",
+        "blocked",
+        "login_wall",
+        "not_text",
+        "empty_shell",
+        "timeout",
+        "unreachable",
+        "bad_url",
+        "dns_failed",
+        "paid_limit_reached",
+        "known_unfetchable",
+        "offline"
+      ]
+    },
+    "playbook_review_source_page": {
+      "type": "object",
+      "properties": {
+        "ref": { "type": "string" },
+        "url": { "type": ["string", "null"] },
+        "final_url": { "type": ["string", "null"] },
+        "fetch_status": { "$ref": "#/$defs/playbook_review_source_fetch_status" },
+        "title": { "type": ["string", "null"] },
+        "page": { "type": "integer", "minimum": 1 },
+        "total_pages": { "type": "integer", "minimum": 0 },
+        "total_chars": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" },
+        "content": { "type": ["string", "null"] },
+        "query_matches": { "type": "integer", "minimum": 0 },
+        "detail": { "type": ["string", "null"] }
+      },
+      "required": ["ref", "url", "fetch_status", "page", "total_pages", "total_chars", "truncated", "content"],
+      "additionalProperties": false
+    },
+    "playbook_review_quote_summary": {
+      "type": "object",
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "matched": { "type": "integer", "minimum": 0 },
+        "not_found": { "type": "integer", "minimum": 0 },
+        "from_image": { "type": "integer", "minimum": 0 },
+        "source_unfetchable": { "type": "integer", "minimum": 0 },
+        "bad_source_url": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["total", "matched", "not_found", "from_image", "source_unfetchable", "bad_source_url"],
+      "additionalProperties": false
+    },
+    "playbook_review_unmatched_quote": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string" },
+        "ref": { "type": "string" },
+        "url": { "type": ["string", "null"] },
+        "text": { "type": "string" },
+        "reason": { "type": "string", "enum": ["not_found", "bad_source_url"] },
+        "detail": { "type": "string" }
+      },
+      "required": ["path", "ref", "url", "text", "reason", "detail"],
+      "additionalProperties": false
+    },
+    "playbook_review_unverified_quote": {
+      "type": "object",
+      "properties": {
+        "path": { "type": "string" },
+        "ref": { "type": "string" },
+        "url": { "type": ["string", "null"] },
+        "text": { "type": "string" },
+        "reason": { "type": "string", "enum": ["from_image", "source_unfetchable"] },
+        "detail": { "type": "string" }
+      },
+      "required": ["path", "ref", "url", "text", "reason", "detail"],
+      "additionalProperties": false
+    },
+    "playbook_review_unmatched_evidence": {
+      "type": "object",
+      "properties": {
+        "question": { "$ref": "#/$defs/playbook_review_question_id" },
+        "ref": { "type": "string" },
+        "url": { "type": ["string", "null"] },
+        "text": { "type": "string" },
+        "reason": { "type": "string", "enum": ["not_found", "bad_source_url", "unknown_ref"] },
+        "detail": { "type": "string" }
+      },
+      "required": ["question", "ref", "url", "text", "reason", "detail"],
+      "additionalProperties": false
+    },
+    "playbook_review_draft": {
+      "type": "object",
+      "properties": {
+        "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
+        "base_version": { "type": "integer", "minimum": 1 },
+        "version_label": { "$ref": "#/$defs/playbook_version_label" },
+        "content": { "$ref": "#/$defs/playbook_content_output" }
+      },
+      "required": ["private_playbook_id", "title", "summary", "base_version", "version_label", "content"],
+      "additionalProperties": false
+    },
+    "playbook_review_project_brief": {
+      "type": "object",
+      "properties": {
+        "project_id": { "$ref": "#/$defs/project_id" },
+        "name": { "type": "string" },
+        "my_domain": { "type": ["string", "null"] },
+        "pitch": { "type": ["string", "null"] }
+      },
+      "required": ["project_id", "name", "my_domain", "pitch"],
+      "additionalProperties": false
+    },
+    "playbook_review_checklist": {
+      "type": "object",
+      "properties": {
+        "method": { "type": "array", "items": { "type": "string" } },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "$ref": "#/$defs/playbook_review_question_id" },
+              "prompt": { "type": "string" }
+            },
+            "required": ["id", "prompt"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["method", "questions"],
+      "additionalProperties": false
+    },
     "watch_id": {
       "type": "string",
       "minLength": 1,

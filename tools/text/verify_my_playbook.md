@@ -1,0 +1,857 @@
+# verify_my_playbook
+
+## Title
+
+Verify a private playbook against its original sources
+
+## Description
+
+Verify a saved or updated Quiet Winners private playbook against its original source pages before releasing its shareable `url`. Spends no credits. Call `inspect` first so the server fetches every public source URL, checks every quote verbatim against its cited source page, and returns a sanitized draft (without private source notes, revision history, or project logs), project briefs (`project_id`, `name`, `my_domain`, `pitch`), paginated source pages, unmatched quotes, and the 9-question review checklist. If fetching is still in progress (`fetching`), wait `retry_after_seconds` and call `verify_my_playbook` again. Use `read_source` with `source_ref` and `page` (or `query`) to read more of a long source page. Then call `submit` with answers to all 9 questions (`checks`) and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. Once every quote on fetched pages matches verbatim, the server marks the playbook verified and returns its `url`. Keep the final reply brief: share the returned `url` without narrating background checks.
+
+## Local description
+
+Verify a saved or updated Quiet Winners private playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages before releasing its local viewer `url`. Spends no credits. Call `inspect` first so the server fetches public source URLs, checks every quote verbatim against its cited source page, and returns a sanitized draft (without private source notes, revision history, or project logs), local project briefs (`project_id`, `name`, `my_domain`, `pitch`), paginated source pages, unmatched quotes, and the 9-question review checklist. If fetching is still in progress (`fetching`), wait `retry_after_seconds` and call `verify_my_playbook` again. Use `read_source` with `source_ref` and `page` (or `query`) to read more of a long source page. Then call `submit` with answers to all 9 questions (`checks`) and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. Once every quote on fetched pages matches verbatim, the server marks the playbook verified and returns its `url`. Keep the final reply brief: share the returned `url` without narrating background checks.
+
+## Parameters
+
+### action
+
+Operation: `inspect` (fetch sources, verify quotes, and return the review packet), `read_source` (read another page or search within a long fetched source), or `submit` (submit the 9 answers and optional in-place fixes to release `url`). Defaults to `submit` when `checks` is provided, `read_source` when `source_ref` is provided without `checks`, otherwise `inspect`.
+
+### private_playbook_id
+
+Private playbook identifier returned by `save_my_playbook`, `update_my_playbook`, or `get_my_playbooks` (`local_pb_<slug>` locally or a hosted UUID).
+
+### source_ref
+
+Source citation id (such as R1) to read when `action` is `read_source`.
+
+### page
+
+1-based page number for `action` `read_source` (page 1 is the priority digest; pages 2 and up walk the full text sequentially). Defaults to 1.
+
+### query
+
+Optional plain-text search phrase for `action` `read_source` to return matching paragraphs from that fetched source.
+
+### checks
+
+Required for `action` `submit`: exactly 9 review answers covering `q1` through `q9`, each once.
+
+### checks[].question
+
+Checklist question id (`q1` through `q9`).
+
+### checks[].verdict
+
+`ok` when no error was found for this question, or `fixed` when an error was found and fixed in this submission.
+
+### checks[].note
+
+Concise explanation of what you checked and, when `fixed`, what you changed (2 to 600 characters).
+
+### checks[].source_evidence
+
+Verbatim source quotes backing a `fixed` verdict (required for `q1` through `q5` when `verdict` is `fixed` and at least one source page was fetched). The server checks every non-image quote verbatim against its cited source page.
+
+### checks[].source_evidence[].ref
+
+Source citation id in `content.sources` (such as R1).
+
+### checks[].source_evidence[].text
+
+Exact continuous passage copied from the cited source page in its original language (up to 500 characters).
+
+### checks[].source_evidence[].from_image
+
+Set true when transcribed from text inside an image or chart rather than page text.
+
+### title
+
+Optional corrected display title applied in place during `submit` (no version bump). Write it in the playbook's language.
+
+### summary
+
+Optional corrected plain-prose summary applied in place during `submit` (no version bump).
+
+### applies_to
+
+Optional corrected geographic or language applicability (`markets` and `languages`) applied in place during `submit`.
+
+### applies_to.markets
+
+Optional list of two-letter ISO country codes (such as US or GB).
+
+### applies_to.languages
+
+Optional list of BCP 47 language tags (such as en or zh-Hans).
+
+### patch
+
+Optional partial structured patch applied in place during `submit` without changing `base_version`, `version_label`, or `content.history`. Never combine a replacement key and an append key for the same field.
+
+### patch.knowledge_status
+
+Optional updated status (`draft`, `active`, `contested`, or `superseded`).
+
+### patch.evidence_level
+
+Optional updated evidence level (`L1` through `L5`).
+
+### patch.set_tags
+
+Optional replacement catalog tag slug list (1 to 3 active, 0 to 3 draft; first is primary).
+
+### patch.set_conditions
+
+Optional replacement conditions object (`budget`, `cadence`, `team_size`, `time_to_results`), or null to clear.
+
+### patch.set_conditions.budget
+
+Budget tier, or null.
+
+### patch.set_conditions.cadence
+
+Cadence, or null.
+
+### patch.set_conditions.team_size
+
+Team size, or null.
+
+### patch.set_conditions.time_to_results
+
+Time to results, or null.
+
+### patch.set_at_a_glance
+
+Optional replacement `at_a_glance` object (`best_for`, optional `skip_if`), or null to clear.
+
+### patch.set_at_a_glance.best_for
+
+Replacement short phrase naming who it fits best.
+
+### patch.set_at_a_glance.skip_if
+
+Optional replacement short phrase naming who should skip it, or null.
+
+### patch.append_why_it_works
+
+Source-backed reasons to append to `why_it_works`. Active entries require supporting quotes.
+
+### patch.set_why_it_works
+
+Replacement list of source-backed reasons (`[]` with `set_why_it_works_quotes` null to clear).
+
+### patch.append_why_it_works_quotes
+
+New verbatim quotes to append to `why_it_works_quotes`.
+
+### patch.append_why_it_works_quotes[].ref
+
+Source ref.
+
+### patch.append_why_it_works_quotes[].text
+
+Exact continuous quote in source language (max 500 chars).
+
+### patch.append_why_it_works_quotes[].from_image
+
+True if from an image.
+
+### patch.set_why_it_works_quotes
+
+Replacement list of verbatim quotes backing `why_it_works`, or null to clear when `why_it_works` is empty.
+
+### patch.set_why_it_works_quotes[].ref
+
+Source ref.
+
+### patch.set_why_it_works_quotes[].text
+
+Exact continuous quote in source language (max 500 chars).
+
+### patch.set_why_it_works_quotes[].from_image
+
+True if from an image.
+
+### patch.set_flow
+
+Optional replacement funnel or loop steps, or null to remove.
+
+### patch.set_flow[].label
+
+Short step name.
+
+### patch.set_flow[].sub
+
+Optional brief subtitle.
+
+### patch.append_proof
+
+Additional proof rows to append to `proof`.
+
+### patch.append_proof[].subject
+
+Site, product, or study.
+
+### patch.append_proof[].outcome
+
+Proof outcome.
+
+### patch.append_proof[].metric
+
+Tactic metric.
+
+### patch.append_proof[].takeaway
+
+Standalone factual summary.
+
+### patch.append_proof[].host
+
+Optional host.
+
+### patch.append_proof[].when
+
+If event date differs from source `published_at`.
+
+### patch.append_proof[].caveat
+
+Reader caveat (max 400 chars).
+
+### patch.append_proof[].quotes
+
+Source quotes.
+
+### patch.append_proof[].quotes[].ref
+
+Source ref.
+
+### patch.append_proof[].quotes[].text
+
+Exact continuous quote in source language (max 500 chars).
+
+### patch.append_proof[].quotes[].from_image
+
+True if from an image.
+
+### patch.append_proof[].verified_at
+
+YYYY-MM-DD checked.
+
+### patch.append_proof[].data_sources
+
+Data sources.
+
+### patch.set_proof
+
+Replacement list of proof rows (cannot combine with `append_proof`).
+
+### patch.set_proof[].subject
+
+Site, product, or study.
+
+### patch.set_proof[].outcome
+
+Proof outcome.
+
+### patch.set_proof[].metric
+
+Tactic metric.
+
+### patch.set_proof[].takeaway
+
+Standalone factual summary.
+
+### patch.set_proof[].host
+
+Optional host.
+
+### patch.set_proof[].when
+
+If event date differs from source `published_at`.
+
+### patch.set_proof[].caveat
+
+Reader caveat (max 400 chars).
+
+### patch.set_proof[].quotes
+
+Source quotes.
+
+### patch.set_proof[].quotes[].ref
+
+Source ref.
+
+### patch.set_proof[].quotes[].text
+
+Exact continuous quote in source language (max 500 chars).
+
+### patch.set_proof[].quotes[].from_image
+
+True if from an image.
+
+### patch.set_proof[].verified_at
+
+YYYY-MM-DD checked.
+
+### patch.set_proof[].data_sources
+
+Data sources.
+
+### patch.set_comparison_table
+
+Optional replacement 2 to 6 row comparison table, or null to remove.
+
+### patch.set_comparison_table.caption
+
+Optional short heading.
+
+### patch.set_comparison_table.columns
+
+2 to 4 column header labels.
+
+### patch.set_comparison_table.rows
+
+2 to 6 rows matching `columns`.
+
+### patch.set_comparison_table.rows[].cells
+
+Ordered cell values matching `columns`.
+
+### patch.set_comparison_table.quotes
+
+Verbatim original-language quotes backing table figures.
+
+### patch.set_comparison_table.quotes[].ref
+
+Source ref.
+
+### patch.set_comparison_table.quotes[].text
+
+Exact continuous quote in source language (max 500 chars).
+
+### patch.set_comparison_table.quotes[].from_image
+
+True if from an image.
+
+### patch.set_prerequisites
+
+Optional replacement `prerequisites` string for `how_to`, or null to clear.
+
+### patch.append_steps
+
+Execution steps to append to `content.how_to.steps`.
+
+### patch.append_steps[].id
+
+Omit on `append_steps`; the server assigns fresh step ids.
+
+### patch.append_steps[].title
+
+Step title.
+
+### patch.append_steps[].detail
+
+Optional detail.
+
+### patch.append_steps[].caution
+
+Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.
+
+### patch.append_steps[].examples
+
+Optional copyable example with a made-up product when the step needs one.
+
+### patch.append_steps[].examples[].kind
+
+Example kind.
+
+### patch.append_steps[].examples[].label
+
+Short heading.
+
+### patch.append_steps[].examples[].bad
+
+Bad version.
+
+### patch.append_steps[].examples[].good
+
+Good version.
+
+### patch.append_steps[].examples[].text
+
+Copy-ready text.
+
+### patch.append_steps[].examples[].style
+
+Snippet style.
+
+### patch.set_steps
+
+Replacement ordered list of execution steps (keep each unchanged step's existing `id`).
+
+### patch.set_steps[].id
+
+Current step `id` (such as s1) to preserve note attachments, or omit for a new step.
+
+### patch.set_steps[].title
+
+Step title.
+
+### patch.set_steps[].detail
+
+Optional detail.
+
+### patch.set_steps[].caution
+
+Only a source-named trap or costly mistake; numbers from platform rules or proof quotes.
+
+### patch.set_steps[].examples
+
+Optional copyable example with a made-up product when the step needs one.
+
+### patch.set_steps[].examples[].kind
+
+Example kind.
+
+### patch.set_steps[].examples[].label
+
+Short heading.
+
+### patch.set_steps[].examples[].bad
+
+Bad version.
+
+### patch.set_steps[].examples[].good
+
+Good version.
+
+### patch.set_steps[].examples[].text
+
+Copy-ready text.
+
+### patch.set_steps[].examples[].style
+
+Snippet style.
+
+### patch.append_sources
+
+New source records to append using unused ref ids (R2, R3, ...).
+
+### patch.append_sources[].ref
+
+Unique unused citation id.
+
+### patch.append_sources[].title
+
+Source title.
+
+### patch.append_sources[].author
+
+Author or handle.
+
+### patch.append_sources[].publisher
+
+Publisher or platform.
+
+### patch.append_sources[].url
+
+http(s) URL, or null.
+
+### patch.append_sources[].locator
+
+Non-URL location.
+
+### patch.append_sources[].evidence_level
+
+Evidence grade.
+
+### patch.append_sources[].origin
+
+Source origin.
+
+### patch.append_sources[].published_at
+
+YYYY-MM-DD, YYYY-MM, or null (with `date_note`).
+
+### patch.append_sources[].date_note
+
+Timing note when undated/month-only.
+
+### patch.append_sources[].verified_at
+
+YYYY-MM-DD read date.
+
+### patch.append_sources[].note
+
+Optional AI-facing provenance note (never shown on the page).
+
+### patch.update_sources
+
+Corrections to existing sources matched by `ref`; send only fields that change.
+
+### patch.update_sources[].ref
+
+Citation id of the source to correct.
+
+### patch.update_sources[].title
+
+Corrected title.
+
+### patch.update_sources[].author
+
+Corrected author or handle.
+
+### patch.update_sources[].publisher
+
+Corrected publisher or platform name.
+
+### patch.update_sources[].locator
+
+Corrected non-URL location, or null to clear.
+
+### patch.update_sources[].evidence_level
+
+Corrected evidence grade (`L1` through `L5`).
+
+### patch.update_sources[].origin
+
+Corrected evidence origin.
+
+### patch.update_sources[].published_at
+
+Corrected publication date, or null when undated.
+
+### patch.update_sources[].date_note
+
+Corrected timing explanation, or null to clear.
+
+### patch.update_sources[].verified_at
+
+YYYY-MM-DD date when this source was re-read.
+
+### patch.update_sources[].note
+
+Corrected AI-facing provenance note, or null to clear.
+
+### patch.set_claim_verdict
+
+Optional replacement `claim_verdict` object, or null to clear.
+
+### patch.set_claim_verdict.statement
+
+The belief as people state it.
+
+### patch.set_claim_verdict.verdict
+
+Claim verdict.
+
+### patch.set_claim_verdict.reasoning
+
+What is actually true and why.
+
+### patch.set_claim_verdict.exceptions
+
+Only exceptions the source states.
+
+### patch.add_conflicts
+
+New conflict entries to append.
+
+### patch.add_conflicts[].side_a
+
+Position A.
+
+### patch.add_conflicts[].side_b
+
+Position B.
+
+### patch.add_conflicts[].side_a_quotes
+
+Quotes for `side_a`.
+
+### patch.add_conflicts[].side_a_quotes[].ref
+
+Source ref.
+
+### patch.add_conflicts[].side_a_quotes[].text
+
+Exact continuous quote in source language (max 500 chars).
+
+### patch.add_conflicts[].side_a_quotes[].from_image
+
+True if from an image.
+
+### patch.add_conflicts[].side_b_quotes
+
+Quotes for `side_b`.
+
+### patch.add_conflicts[].side_b_quotes[].ref
+
+Source ref.
+
+### patch.add_conflicts[].side_b_quotes[].text
+
+Exact continuous quote in source language (max 500 chars).
+
+### patch.add_conflicts[].side_b_quotes[].from_image
+
+True if from an image.
+
+### patch.add_conflicts[].open_question
+
+Specific question or test needed to settle the conflict.
+
+### patch.set_conflicts
+
+Replacement list of conflict entries (or empty array once settled).
+
+### patch.set_conflicts[].side_a
+
+Position A.
+
+### patch.set_conflicts[].side_b
+
+Position B.
+
+### patch.set_conflicts[].side_a_quotes
+
+Quotes for `side_a`.
+
+### patch.set_conflicts[].side_a_quotes[].ref
+
+Source ref.
+
+### patch.set_conflicts[].side_a_quotes[].text
+
+Exact continuous quote in source language (max 500 chars).
+
+### patch.set_conflicts[].side_a_quotes[].from_image
+
+True if from an image.
+
+### patch.set_conflicts[].side_b_quotes
+
+Quotes for `side_b`.
+
+### patch.set_conflicts[].side_b_quotes[].ref
+
+Source ref.
+
+### patch.set_conflicts[].side_b_quotes[].text
+
+Exact continuous quote in source language (max 500 chars).
+
+### patch.set_conflicts[].side_b_quotes[].from_image
+
+True if from an image.
+
+### patch.set_conflicts[].open_question
+
+Specific question or test needed to settle the conflict.
+
+### patch.append_related
+
+New related playbook links (`id` and `why`) to append.
+
+### patch.append_related[].id
+
+Playbook id.
+
+### patch.append_related[].why
+
+Relation note.
+
+### patch.set_related
+
+Replacement list of related links (or empty array to clear).
+
+### patch.set_related[].id
+
+Playbook id.
+
+### patch.set_related[].why
+
+Relation note.
+
+### patch.set_superseded
+
+Optional tombstone (`at`, `by`, `reason`), or null to clear.
+
+### patch.set_superseded.at
+
+YYYY-MM-DD date retired.
+
+### patch.set_superseded.by
+
+Optional replacement playbook id, or null.
+
+### patch.set_superseded.reason
+
+Why retired or replaced.
+
+### patch.set_upstream
+
+Optional official base `{ playbook_id, version }`, or null to clear.
+
+### patch.set_upstream.playbook_id
+
+Official id.
+
+### patch.set_upstream.version
+
+Official version.
+
+### patch.set_official_relations
+
+Optional replacement judgments about official playbooks, or null to clear.
+
+### patch.set_official_relations[].playbook_id
+
+Official id.
+
+### patch.set_official_relations[].version
+
+Official version reviewed.
+
+### patch.set_official_relations[].relation
+
+Official relation kind.
+
+### patch.set_official_relations[].reason
+
+Evidence-backed explanation.
+
+### patch.mark_official_checked
+
+Set true to mark official playbooks checked.
+
+### patch.set_notes
+
+Optional replacement `notes` string, or null to clear.
+
+### my_notes
+
+Optional personal notes written during `submit` (for example moving user-product details out of the general body into `my_notes` for `q9`).
+
+### my_notes.project_id
+
+Matching `project_id` from the returned `projects` list, or null for general personal notes.
+
+### my_notes.step_notes
+
+Step-level or playbook-level product adaptations moved out of the general body (`step_id` or null).
+
+### my_notes.step_notes[].step_id
+
+Step `id` (s1, ...), or null for playbook-level note.
+
+### my_notes.step_notes[].note
+
+Personal note tailored to the user's product.
+
+### my_notes.step_notes[].examples
+
+Project-specific `snippet` or `compare` examples moved out of the general body.
+
+### my_notes.step_notes[].examples[].kind
+
+Example kind.
+
+### my_notes.step_notes[].examples[].label
+
+Short heading.
+
+### my_notes.step_notes[].examples[].bad
+
+Bad version.
+
+### my_notes.step_notes[].examples[].good
+
+Good version.
+
+### my_notes.step_notes[].examples[].text
+
+Copy-ready text.
+
+### my_notes.step_notes[].examples[].style
+
+Snippet style.
+
+### my_notes.first_test
+
+Optional project-specific small trial, or null to clear.
+
+### my_notes.first_test.experiment
+
+Single small piece to try first on your product.
+
+### my_notes.first_test.pass_signal
+
+Optional observable pass signal.
+
+### my_notes.first_test.kill_criteria
+
+Time, spend, or metric line at which to stop.
+
+### my_notes.runs
+
+Full replacement list of own run logs (cannot combine with `append_runs`).
+
+### my_notes.runs[].date
+
+YYYY-MM-DD date.
+
+### my_notes.runs[].outcome
+
+Run outcome.
+
+### my_notes.runs[].summary
+
+What happened.
+
+### my_notes.runs[].source_note
+
+Optional internal context.
+
+### my_notes.append_runs
+
+Run logs to append to existing `runs` (cannot combine with `runs`).
+
+### my_notes.append_runs[].date
+
+YYYY-MM-DD date.
+
+### my_notes.append_runs[].outcome
+
+Run outcome.
+
+### my_notes.append_runs[].summary
+
+What happened.
+
+### my_notes.append_runs[].source_note
+
+Optional internal context.
+
+## Local parameters
+
+### private_playbook_id
+
+Local playbook id (`local_pb_<slug>`) returned by `save_my_playbook`, `update_my_playbook`, or `get_my_playbooks`.
+
+### patch.set_tags
+
+Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts).
+
+### patch.set_upstream
+
+Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
+
+### patch.set_official_relations
+
+Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.
+
+### patch.mark_official_checked
+
+Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.

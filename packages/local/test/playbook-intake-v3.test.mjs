@@ -144,8 +144,9 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         },
         seq,
       );
-      assert.equal(slimOk.status, "saved");
+      assert.equal(slimOk.status, "pending_verification");
       assert.equal(slimOk.created, true);
+      assert.equal(slimOk.url, undefined);
 
       // 2. Active tactic without proof AND without my_notes.runs fails.
       await callExpectError(
@@ -185,7 +186,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         },
         seq,
       );
-      assert.equal(ownRunOk.status, "saved");
+      assert.equal(ownRunOk.status, "pending_verification");
       assert.equal(ownRunOk.my_notes.runs.length, 1);
 
       // 4. Unknown body fields are rejected with standard additionalProperties errors.
@@ -421,8 +422,9 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
           },
           seq,
         );
-        assert.equal(res.status, "saved");
+        assert.equal(res.status, "pending_verification");
         assert.equal(res.created, true);
+        assert.equal(res.url, undefined);
         if (i === 0) {
           assert.equal(res.same_source_playbooks, undefined);
         } else {
@@ -535,7 +537,8 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         seq,
       );
       const pbId = created.private_playbook_id;
-      const pbFilePath = join(playbooksDir, created.location);
+      const createdDetail = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: pbId }, seq);
+      const pbFilePath = join(playbooksDir, createdDetail.playbook.location);
       const yamlAfterCreate = readFileSync(pbFilePath, "utf8");
       assert.equal(existsSync(dbPath), true, "Local SQLite database must exist");
       if (process.platform !== "win32") {
@@ -608,7 +611,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
       assert.equal(detailAlpha.playbook.my_notes[1].project_id, null);
 
       // get_playbook also returns attached my_notes cleanly.
-      const slug = created.location.replace(/\.yaml$/, "");
+      const slug = createdDetail.playbook.location.replace(/\.yaml$/, "");
       const readViaGetPlaybook = await callChecked(
         rt.dispatch,
         "get_playbook",
@@ -1088,7 +1091,7 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
 
       // 4. Full-content fork inserting another unnumbered step before Step Beta -> Step Beta STILL keeps s2, new step gets s5,
       //    and copied note stays attached to Step Beta (s2)!
-      const slug = imported.location.replace(/\.yaml$/, "");
+      const slug = afterReimport.playbook.location.replace(/\.yaml$/, "");
       const forkedFull = await callChecked(
         rt.dispatch,
         "update_my_playbook",
@@ -1547,11 +1550,18 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         seq,
       );
 
+      const pbADetail = await callChecked(
+        rtA.dispatch,
+        "get_my_playbooks",
+        { private_playbook_id: pbA.private_playbook_id },
+        seq,
+      );
+      const pbALocation = pbADetail.playbook.location;
       // Copy the playbook file to a different path and open a runtime pointing there with the same SQLite DB.
       mkdirSync(dirMoved, { recursive: true });
       writeFileSync(
-        join(dirMoved, pbA.location),
-        readFileSync(join(dirA, pbA.location), "utf8"),
+        join(dirMoved, pbALocation),
+        readFileSync(join(dirA, pbALocation), "utf8"),
         "utf8",
       );
       const rtMoved = createLocalRuntime({
@@ -1809,7 +1819,8 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         seq,
       );
       const pbId = created.private_playbook_id;
-      const pbPath = join(playbooksDir, created.location);
+      const createdMeta = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: pbId }, seq);
+      const pbPath = join(playbooksDir, createdMeta.playbook.location);
 
       // 1. Adding examples to s1 preserves s1's existing note text; updating note text preserves examples.
       const addedEx = await callChecked(
@@ -2155,7 +2166,8 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         seq,
       );
       assert.equal(cjkCreated.private_playbook_id, "local_pb_email-onboarding");
-      assert.equal(cjkCreated.location, "email-onboarding.yaml");
+      const cjkDetail = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: cjkCreated.private_playbook_id }, seq);
+      assert.equal(cjkDetail.playbook.location, "email-onboarding.yaml");
       assert.ok(existsSync(join(playbooksDir, "email-onboarding.yaml")));
     } finally {
       rt.close();

@@ -6,10 +6,10 @@ Install the Quiet Winners plugin. One install adds the MCP server, all three ski
 
 ## What you get
 
-- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory and teardown plans, with site tracking coming soon.
-- The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.
+- The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans, with site tracking coming soon.
+- The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill and verify growth playbooks against their original sources, and write reports.
 - Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.
-- The research and writing subagents the teardown skill hands work to.
+- The research, writing, and playbook-review subagents the teardown and playbook skills hand work to.
 
 ## Before you start
 

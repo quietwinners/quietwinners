@@ -88,13 +88,16 @@
               "additionalProperties": false
             }
           },
+          "pending_verification_ids": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/private_playbook_id" }
+          },
           "updated_at": { "$ref": "#/$defs/datetime" }
         },
         "required": [
           "storage",
           "created",
           "private_playbook_id",
-          "url",
           "title",
           "tags",
           "custom_tags",
@@ -106,6 +109,56 @@
           "base_version",
           "version_label",
           "archived",
+          "quality_report",
+          "updated_at"
+        ]
+      },
+      "pending_verification": {
+        "type": "object",
+        "properties": {
+          "storage": { "type": "string", "enum": ["hosted", "local"] },
+          "created": { "type": "boolean" },
+          "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+          "title": { "type": "string" },
+          "entry_kind": { "$ref": "#/$defs/playbook_entry_kind" },
+          "knowledge_status": { "$ref": "#/$defs/playbook_knowledge_status" },
+          "base_version": { "type": "integer", "minimum": 1 },
+          "version_label": { "$ref": "#/$defs/playbook_version_label" },
+          "same_source_playbooks": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/playbook_same_source_match" }
+          },
+          "my_notes": { "anyOf": [{ "$ref": "#/$defs/playbook_my_notes_output" }, { "type": "null" }] },
+          "my_notes_error": { "type": ["string", "null"] },
+          "quality_report": { "$ref": "#/$defs/playbook_quality_report" },
+          "normalizations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": { "type": "string" },
+                "from": { "type": "string" },
+                "to": { "type": "string" }
+              },
+              "required": ["field", "from", "to"],
+              "additionalProperties": false
+            }
+          },
+          "pending_verification_ids": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/private_playbook_id" }
+          },
+          "updated_at": { "$ref": "#/$defs/datetime" }
+        },
+        "required": [
+          "storage",
+          "created",
+          "private_playbook_id",
+          "title",
+          "entry_kind",
+          "knowledge_status",
+          "base_version",
+          "version_label",
           "quality_report",
           "updated_at"
         ]
@@ -177,5 +230,5 @@
     "INTERNAL_ERROR"
   ],
   "notices": [],
-  "hints": ["SHARE_LINK", "INSPECT_PRIVATE_PLAYBOOKS", "CONNECT_ACCOUNT"]
+  "hints": ["SHARE_LINK", "VERIFY_PLAYBOOK", "INSPECT_PRIVATE_PLAYBOOKS", "CONNECT_ACCOUNT"]
 }

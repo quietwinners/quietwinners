@@ -39,7 +39,10 @@ import {
   normalizeHost,
   type PlaybookFirstTest,
   type PlaybookPersonalRun,
+  type PlaybookSourceVerificationState,
   type PlaybookStepNote,
+  type PlaybookVerificationStateRecord,
+  type PlaybookVerificationStatus,
   type StoredPlaybookMyNotes,
   type UpsertPlaybookMyNotesInput,
 } from "@quietwinners/core";
@@ -498,6 +501,22 @@ CREATE INDEX IF NOT EXISTS idx_playbook_notes_project_id
   WHERE project_id IS NOT NULL;
 `;
 
+const PLAYBOOK_VERIFICATIONS_V5_SQL = `
+-- Post-save verification state and catch-up nudge counters for private playbooks.
+CREATE TABLE IF NOT EXISTS playbook_verifications (
+  private_playbook_id TEXT PRIMARY KEY,
+  status TEXT NOT NULL,
+  verified_at TEXT,
+  nudge_count INTEGER NOT NULL DEFAULT 0,
+  last_nudged_at TEXT,
+  source_state TEXT,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_playbook_verifications_status_nudge
+  ON playbook_verifications(status, nudge_count, updated_at);
+`;
+
 export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
   {
     version: 1,
@@ -518,6 +537,11 @@ export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
     version: 4,
     name: "playbook_notes",
     sql: PLAYBOOK_NOTES_V4_SQL,
+  },
+  {
+    version: 5,
+    name: "playbook_verifications",
+    sql: PLAYBOOK_VERIFICATIONS_V5_SQL,
   },
 ];
 
@@ -2613,6 +2637,115 @@ export class SqliteSiteResearchStore
         const res = this.db.prepare("DELETE FROM playbook_notes").run();
         this.db.exec("COMMIT");
         return Number(res.changes ?? 0);
+      } catch (error) {
+        safeRollback(this.db);
+        throw error;
+      }
+    });
+  }
+
+  // ---- Private playbook verification state ----
+
+  private parsePlaybookVerificationRow(row: {
+    private_playbook_id: string;
+    status: string;
+    verified_at: string | null;
+    nudge_count: number;
+    last_nudged_at: string | null;
+    source_state: string | null;
+    updated_at: string;
+  }): PlaybookVerificationStateRecord {
+    const status: PlaybookVerificationStatus =
+      row.status === "verified" || row.status === "not_required" ? row.status : "unverified";
+    const sourceState: PlaybookSourceVerificationState | null =
+      row.source_state === "all_fetched" ||
+      row.source_state === "partial_unfetchable" ||
+      row.source_state === "no_fetchable_sources"
+        ? row.source_state
+        : null;
+    return {
+      privatePlaybookId: row.private_playbook_id,
+      status,
+      verifiedAt: row.verified_at ?? null,
+      nudgeCount: Number.isFinite(row.nudge_count) ? Math.max(0, Math.trunc(row.nudge_count)) : 0,
+      lastNudgedAt: row.last_nudged_at ?? null,
+      sourceState,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  getPlaybookVerification(privatePlaybookId: string): PlaybookVerificationStateRecord | null {
+    const id = privatePlaybookId.trim();
+    if (!id) return null;
+    const row = this.db
+      .prepare(
+        `SELECT private_playbook_id, status, verified_at, nudge_count, last_nudged_at, source_state, updated_at
+         FROM playbook_verifications
+         WHERE private_playbook_id = ?`,
+      )
+      .get(id) as
+      | {
+          private_playbook_id: string;
+          status: string;
+          verified_at: string | null;
+          nudge_count: number;
+          last_nudged_at: string | null;
+          source_state: string | null;
+          updated_at: string;
+        }
+      | undefined;
+    return row ? this.parsePlaybookVerificationRow(row) : null;
+  }
+
+  listUnverifiedPlaybookVerifications(): PlaybookVerificationStateRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT private_playbook_id, status, verified_at, nudge_count, last_nudged_at, source_state, updated_at
+         FROM playbook_verifications
+         WHERE status = 'unverified'
+         ORDER BY updated_at ASC, private_playbook_id ASC`,
+      )
+      .all() as Array<{
+      private_playbook_id: string;
+      status: string;
+      verified_at: string | null;
+      nudge_count: number;
+      last_nudged_at: string | null;
+      source_state: string | null;
+      updated_at: string;
+    }>;
+    return rows.map((row) => this.parsePlaybookVerificationRow(row));
+  }
+
+  setPlaybookVerification(record: PlaybookVerificationStateRecord): void {
+    const id = record.privatePlaybookId.trim();
+    if (!id) return;
+    runWithSqliteBusyRetry(() => {
+      this.db.exec("BEGIN IMMEDIATE");
+      try {
+        this.db
+          .prepare(
+            `INSERT INTO playbook_verifications
+             (private_playbook_id, status, verified_at, nudge_count, last_nudged_at, source_state, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(private_playbook_id) DO UPDATE SET
+               status = excluded.status,
+               verified_at = excluded.verified_at,
+               nudge_count = excluded.nudge_count,
+               last_nudged_at = excluded.last_nudged_at,
+               source_state = excluded.source_state,
+               updated_at = excluded.updated_at`,
+          )
+          .run(
+            id,
+            record.status,
+            record.verifiedAt ?? null,
+            Math.max(0, Math.trunc(record.nudgeCount)),
+            record.lastNudgedAt ?? null,
+            record.sourceState ?? null,
+            record.updatedAt,
+          );
+        this.db.exec("COMMIT");
       } catch (error) {
         safeRollback(this.db);
         throw error;

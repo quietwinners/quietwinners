@@ -222,7 +222,7 @@ Revision `requested_version` is no longer available for this private playbook; c
 
 ## PLAYBOOK_VALIDATION_FAILED
 
-Playbook content, notes, or local file failed the checks in `issues` (quotes, refs, required or removed fields, secrets, or conflicts). Fix each reported `path` and retry `save_my_playbook` or `update_my_playbook`.
+Playbook content, notes, review checks, or local file failed the checks in `issues`. Fix each reported `path` and retry `save_my_playbook`, `update_my_playbook`, or `verify_my_playbook`.
 
 ## PLAYBOOK_DUPLICATE_DETECTED
 

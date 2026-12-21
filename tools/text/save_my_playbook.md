@@ -6,35 +6,29 @@ Save a private playbook or personal notes
 
 ## Description
 
-Create a private Quiet Winners growth playbook or attach personal project notes (`my_notes`) to an existing private or official playbook. Spends no credits and never hard-deletes. To edit, fork, roll back, or archive an existing playbook, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save right away, then link each `url` on its title without repeating its content. Never call from scheduled runs.
+Create a private Quiet Winners growth playbook or attach personal project notes (`my_notes`) to an existing private or official playbook. Spends no credits and never hard-deletes. To edit, fork, roll back, or archive an existing playbook, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save right away. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url` — run `verify_my_playbook` (via the playbook-reviewer subagent when available), then reply in the user's language linking each `url` on its title without repeating its content or mentioning verification. Drafts and `note` saves return `url` directly. Never call from scheduled runs.
 
-Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. Keep the body general and shareable; put user product details, project-specific examples, `first_test`, and `runs` inside `my_notes`.
+Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put user product details, project examples, `first_test`, and `runs` inside `my_notes`.
 
-Write directly in the user's language as an experienced builder sharing notes with a peer:
-- Draft every field natively from the substance, and write `title` freshly from the body (never translate another language's title).
-- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim original-language `quotes` from `sources`.
-- An active `tactic` needs at least one `proof` row with `quotes` or own-run evidence in `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional.
-- An active `claim_check` at `L4` or `L5` requires at least 2 sources; keep single-source claims in `draft`.
+Write directly in the user's language like a builder sharing notes with a peer:
+- Draft every field natively, and write `title` freshly from the body (never translate titles).
+- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.
+- Active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. Active `L4` or `L5` `claim_check` needs >= 2 sources.
 
-Saves check fields, secrets, quotes, tags, and near-identical titles (`PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL save without blocking and return `same_source_playbooks`.
-
-Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` (or `private_playbook_id`) and `my_notes`.
+Saves check fields, secrets, quotes, tags, and near-identical titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.
 
 ## Local description
 
-Create a private Quiet Winners playbook on this self-hosted server (`local_pb_<slug>` in the local playbooks directory) or attach personal project notes (`my_notes`) stored separately alongside it. Spends no credits and never hard-deletes. To edit, fork, roll back, or archive an existing playbook, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save right away, then link each `url` on its title without repeating its content. Never call from scheduled runs.
+Create a private Quiet Winners playbook locally (`local_pb_<slug>`) or attach personal project notes (`my_notes`) stored separately alongside it. Spends no credits and never hard-deletes. To edit, fork, roll back, or archive an existing playbook, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids. Their answer approves every entry it covers: save right away. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url` — run `verify_my_playbook` (via the playbook-reviewer subagent when available), then reply in the user's language linking each `url` on its title without repeating its content or mentioning verification. Drafts and `note` saves return `url` directly. Never call from scheduled runs.
 
-Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they only stop believing or measuring something. Keep the body general and shareable; put user product details, project-specific examples, `first_test`, and `runs` inside `my_notes`.
+Pick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put user product details, project examples, `first_test`, and `runs` inside `my_notes`.
 
-Write directly in the user's language as an experienced builder sharing notes with a peer:
-- Draft every field natively from the substance, and write `title` freshly from the body (never translate another language's title).
-- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim original-language `quotes` from `sources`.
-- An active `tactic` needs at least one `proof` row with `quotes` or own-run evidence in `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional.
-- An active `claim_check` at `L4` or `L5` requires at least 2 sources; keep single-source claims in `draft`.
+Write directly in the user's language like a builder sharing notes with a peer:
+- Draft every field natively, and write `title` freshly from the body (never translate titles).
+- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.
+- Active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. Active `L4` or `L5` `claim_check` needs >= 2 sources.
 
-Saves check fields, secrets, quotes, tags, and near-identical titles (`PLAYBOOK_VALIDATION_FAILED` or `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL save without blocking and return `same_source_playbooks`.
-
-Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` (or `private_playbook_id`) and `my_notes`.
+Saves check fields, secrets, quotes, tags, and near-identical titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.
 
 ## Parameters
 
@@ -312,7 +306,7 @@ Optional rendering style for `snippet`: `prose` or `code`.
 
 ### content.sources
 
-Source records from the original pages read. Every `ref` cited in `quotes` must appear here.
+Source records for the exact pages where each quoted sentence appears. Every `ref` cited in `quotes` must point to the page that actually contains that quote (never attribute a quote taken from a retelling to a different site's URL).
 
 ### content.sources[].ref
 

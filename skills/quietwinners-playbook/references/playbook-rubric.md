@@ -89,9 +89,10 @@ Write as an experienced builder sharing practical notes with a peer who never sa
 
 - Attach verbatim `quotes` (`{ ref, text, from_image? }`) directly on every field that states outside-source facts: `proof[].quotes`, `why_it_works_quotes`, `comparison_table.quotes`, and `conflicts[].side_a_quotes` / `side_b_quotes`.
 - Copy one continuous sentence per quote, in the source's original language, up to 500 characters. Never join passages with "...", quote each list item separately, and keep the punctuation exactly as it appears. A standalone line of data (such as "Click-through rate: 2.4%") counts as a quote. If your page-reading tool caps verbatim quotes shorter, split into multiple quote entries instead of paraphrasing.
+- **Exact source URL match**: every quote's `ref` must point to the exact source page where that verbatim sentence actually appears. Never copy a sentence from a retelling, roundup, or saved transcript and point `ref` to a different product or homepage URL — either cite the retelling page (at <= `L4`) or, when the original page cannot be fetched, pass the exact source passages to the reviewer.
 - When a number appears only in an image or chart, transcribe the text shown on the image and set `from_image` `true`.
 - Every number and causal claim in `takeaway`, `summary`, `why_it_works`, or `claim_verdict.reasoning` must appear in the attached `quotes`; if it is not in the quote, leave it out.
-- For official rules with no site case, put the rule quote in `proof` with `subject` set to the platform name.
+- For official rules with no site case, put the rule quote in `proof` with `subject` set to the platform name. When covering official rules of platforms, card networks, or app stores, state every condition and exception completely (such as price increases vs. decreases, all selectable durations, monthly vs. annual billing, or pause/eligibility limits) — never write half a rule.
 - User-run experiment results belong in `my_notes.runs` without quotes; an `active` tactic backed only by `my_notes.runs` is valid with `proof: []`.
 - `[their spam policy](R2)` links words inline to a source (`ref` in parentheses, never a URL). Never write inline `[R1]`, `[Inference]`, or `[Unverified]` tags anywhere in the body. Note who reported an unverified claim naturally in prose (such as "In its public write-up, Example reported...").
 - Keep schema keys, tag slugs, condition enums, and `[link text](R2)` `ref` ids in ASCII in every language. Wrap code and HTML in backticks.
@@ -289,6 +290,7 @@ Then open the source again for the last check:
    - it is no stronger than the page: `a few` stays a few, one site's story stays that site's story, and a guess (`I think`, `maybe`, `likely`) is told as a guess, with whose it is;
    - what the author advises is told as advice, never as something a site did or measured;
    - a result on the same page that points the other way is in the entry too;
-   - a fact from another page has that page in `sources`.
+   - any official rule of a platform, card network, or app store states all conditions and exceptions completely (price increases vs. decreases, all duration options, monthly vs. annual billing, and eligibility restrictions);
+   - every quote's `ref` points to the exact page where that verbatim sentence appears, and a fact from another page has that page in `sources`.
 
    `examples` in the body have no source behind them, so they claim nothing about a real site and give the user's own product no figure the user did not supply. Sample figures belong to a made-up product; user-product examples belong in `my_notes`.

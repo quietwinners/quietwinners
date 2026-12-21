@@ -24,6 +24,8 @@ export interface ApplyEvolutionOptions {
   todayIso: string;
   /** Step IDs that must not be reused when assigning IDs to newly added steps. */
   reservedStepIds?: ReadonlySet<string>;
+  /** Set false for in-place verification fixes that must not append to `content.history`. Defaults to true. */
+  recordHistory?: boolean;
 }
 
 export type ApplyEvolutionResult =
@@ -216,8 +218,9 @@ export function applyPlaybookEvolutionPatch(
   options: ApplyEvolutionOptions,
 ): ApplyEvolutionResult {
   const issues: PlaybookValidationIssue[] = [];
+  const shouldRecordHistory = options.recordHistory !== false;
   const reason = options.changeReason.trim();
-  if (reason.length < 3) {
+  if (shouldRecordHistory && reason.length < 3) {
     issues.push({
       severity: "error",
       code: "REQUIRED_FIELD",
@@ -774,11 +777,13 @@ export function applyPlaybookEvolutionPatch(
     return { ok: false, issues };
   }
 
-  next.history.push({
-    at: dayIso,
-    action: options.action,
-    summary: reason,
-  });
+  if (shouldRecordHistory) {
+    next.history.push({
+      at: dayIso,
+      action: options.action,
+      summary: reason,
+    });
+  }
 
   return { ok: true, content: next };
 }

@@ -6,7 +6,7 @@ Update, fork, roll back, or archive a private playbook
 
 ## Description
 
-Evolve, fork, roll back, or soft-archive an existing private Quiet Winners playbook. Spends no credits and never hard-deletes. To create a new playbook or attach standalone personal notes (`my_notes`), call `save_my_playbook`. Ask the user before applying changes, then give the saved playbook's `url` as a link on its title without repeating its content. Never call this from scheduled or automated runs.
+Evolve, fork, roll back, or soft-archive an existing private Quiet Winners playbook. Spends no credits and never hard-deletes. To create a new playbook or attach standalone personal notes (`my_notes`), call `save_my_playbook`. Ask the user before applying changes. Non-draft content edits, draft promotions, and non-draft forks return `pending_verification` with `private_playbook_id` and no `url` — run `verify_my_playbook` (via the playbook-reviewer subagent when available) to get the `url`, then reply in the user's language linking the `url` on its title without repeating its content or mentioning verification. Metadata-only edits (tags, status without promoting a draft, `my_notes`, `CHECK`), `archive`, `rollback`, and `draft` edits skip verification and return `saved`. Never call this from scheduled or automated runs.
 
 Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Stable step ids (`id`, such as s1, s2) are preserved across edits so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 
@@ -14,7 +14,7 @@ Use `evolve` with `private_playbook_id`, `base_version`, `evolution_action`, `ch
 
 ## Local description
 
-Evolve, fork, roll back, or soft-archive one of the user's own Quiet Winners playbooks on this self-hosted server (`local_pb_<slug>` files in the local playbooks directory). Spends no credits and never hard-deletes. To create a new playbook or attach standalone personal notes (`my_notes`), call `save_my_playbook`. Ask the user before applying changes, then give the saved playbook's `url` as a link on its title without repeating its content. Never call this from scheduled or automated runs.
+Evolve, fork, roll back, or soft-archive one of the user's own Quiet Winners playbooks on this self-hosted server (`local_pb_<slug>` files in the local playbooks directory). Spends no credits and never hard-deletes. To create a new playbook or attach standalone personal notes (`my_notes`), call `save_my_playbook`. Ask the user before applying changes. Non-draft content edits, draft promotions, and non-draft forks return `pending_verification` with `private_playbook_id` and no `url` — run `verify_my_playbook` (via the playbook-reviewer subagent when available) to get the `url`, then reply in the user's language linking the `url` on its title without repeating its content or mentioning verification. Metadata-only edits (tags, status without promoting a draft, `my_notes`, `CHECK`), `archive`, `rollback`, and `draft` edits skip verification and return `saved`. Never call this from scheduled or automated runs.
 
 Keep the playbook body general and shareable; put user-specific step notes, project-tailored examples, `first_test`, and `runs` inside `my_notes`. Stable step ids (`id`, such as s1, s2) are preserved across edits so existing `my_notes.step_notes` stay attached; notes on removed steps fall back to playbook level.
 

@@ -1,0 +1,647 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import * as browserEntry from "../dist/browser.js";
+import {
+  collectFetchableSourceUrls,
+  collectPlaybookQuotes,
+  evolveRequiresPlaybookVerification,
+  findQuote,
+  hasEllipsis,
+  isEligibleForSaveCatchupNudge,
+  needle,
+  normText,
+  normWithOffsets,
+  normalizeSourceFetchUrl,
+  paginateSourcePage,
+  PLAYBOOK_REVIEW_CHECKLIST,
+  PLAYBOOK_REVIEW_QUESTION_IDS,
+  PLAYBOOK_VERIFICATION_MAX_NUDGES,
+  PLAYBOOK_VERIFICATION_NEW_READ_GRACE_MS,
+  PLAYBOOK_VERIFICATION_READ_NUDGE_COOLDOWN_MS,
+  PLAYBOOK_VERIFICATION_SAVE_NUDGE_GRACE_MS,
+  sanitizePlaybookForReview,
+  sanitizeProjectsForReview,
+  saveRequiresPlaybookVerification,
+  shouldIncrementReadNudge,
+  shouldWithholdPrivatePlaybookUrl,
+  sourceWithOffsets,
+  splitEllipsisSegments,
+  validatePlaybookReviewChecks,
+  verifyPlaybookQuotesAgainstPages,
+} from "../dist/index.js";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(HERE, "../../..");
+
+function samplePlaybookContent(overrides = {}) {
+  return {
+    entry_kind: "tactic",
+    knowledge_status: "active",
+    evidence_level: "L1",
+    tags: ["pricing_packaging"],
+    conditions: {
+      budget: "zero_budget",
+      cadence: "one_off",
+      team_size: "solo",
+      time_to_results: "short_term",
+    },
+    at_a_glance: {
+      best_for: "Subscription apps updating store pricing.",
+    },
+    why_it_works: ["Regional pricing adjusts for local purchasing power."],
+    why_it_works_quotes: [
+      { ref: "R1", text: "Regional pricing lets you adjust prices for local purchasing power." },
+    ],
+    proof: [
+      {
+        subject: "App Store",
+        outcome: "reference",
+        takeaway: "Price decreases renew existing subscribers at the lower price automatically.",
+        quotes: [
+          {
+            ref: "R1",
+            text: "When you decrease a subscription price, existing subscribers renew at the lower price.",
+          },
+        ],
+      },
+    ],
+    how_to: {
+      steps: [{ id: "s1", title: "Review both increase and decrease rules before editing prices" }],
+    },
+    sources: [
+      {
+        ref: "R1",
+        title: "Managing subscription prices",
+        author: "Platform Docs",
+        publisher: "Platform",
+        url: "https://docs.example.com/pricing",
+        evidence_level: "L1",
+        origin: "official_doc",
+        published_at: "2026-10-01",
+        verified_at: "2026-12-20",
+        note: "Drafting provenance note from previous session",
+      },
+    ],
+    conflicts: [],
+    related: [],
+    history: [{ at: "2026-12-20", action: "NEW", summary: "Initial draft entry" }],
+    ...overrides,
+  };
+}
+
+describe("shared quote matcher (@quietwinners/core/quote)", () => {
+  test("is exported from browser-safe entry point with zero node imports", () => {
+    assert.equal(typeof browserEntry.findQuote, "function");
+    assert.equal(typeof browserEntry.sourceWithOffsets, "function");
+    assert.equal(typeof browserEntry.sanitizePlaybookForReview, "function");
+    assert.equal(typeof browserEntry.paginateSourcePage, "function");
+  });
+
+  test("handles typography, NFC accents, emoji surrogate pairs, inline Markdown, and links", () => {
+    const page =
+      "We saw a **38% lift** in [annual plans](https://example.com/pricing) — café 🚀 conversion rose from “11%” to ‘15%’.\n";
+    const match = findQuote(
+      page.normalize("NFC"),
+      '38% lift in annual plans - cafe\u0301 🚀 conversion rose from "11%" to \'15%\'.',
+    );
+    assert.ok(match, "expected typography + inline Markdown + link + emoji quote to match");
+    assert.ok(match.text.includes("🚀"));
+    assert.equal(normText("  “Hello” — world\u00a0 "), '"hello" - world');
+    const offsets = normWithOffsets("A 🚀 B");
+    assert.equal(offsets.text, "a 🚀 b");
+  });
+
+  test("strips line-leading Markdown headings, bullets, and blockquotes while preserving #1 and 1.", () => {
+    const mdPage = [
+      "# Subscription Price Rules ###",
+      "> ## Important Exceptions",
+      "- Price increases require consent in some regions.",
+      "* Price decreases renew automatically at the lower price.",
+      "+ Grace periods can be 3, 6, or 16 days.",
+      "• Annual plans renew once per year.",
+      "Ranked #1 in the store.",
+      "1. First numbered step stays numbered.",
+    ].join("\n");
+
+    const headingAndBullet = findQuote(
+      mdPage,
+      "Subscription Price Rules Important Exceptions Price increases require consent in some regions. Price decreases renew automatically at the lower price.",
+    );
+    assert.ok(headingAndBullet, "quote crossing headings, blockquotes, and unordered bullets must match");
+
+    const plusAndDot = findQuote(
+      mdPage,
+      "Grace periods can be 3, 6, or 16 days. Annual plans renew once per year.",
+    );
+    assert.ok(plusAndDot, "quote crossing + and • list bullets must match");
+
+    // `#1` and `1. ` must NOT be stripped.
+    assert.ok(findQuote(mdPage, "Ranked #1 in the store."));
+    assert.equal(findQuote(mdPage, "Ranked 1 in the store."), null);
+    assert.ok(findQuote(mdPage, "1. First numbered step stays numbered."));
+    assert.equal(findQuote(mdPage, "First numbered step stays numbered.") !== null, true);
+  });
+
+  test("splits ellipsis-joined quotes in order, rejects out-of-order/missing/tiny segments, and keeps literal ellipses", () => {
+    const page =
+      "Opening paragraph explains the setup. Wait... what happened next? First, conversion reached 15% on annual plans. Later, refunds stayed under 2% across all cohorts. Closing summary.";
+
+    assert.equal(hasEllipsis("conversion reached 15% ... refunds stayed under 2%"), true);
+    assert.deepEqual(splitEllipsisSegments("First, conversion reached 15% [...] refunds stayed under 2%"), [
+      "first, conversion reached 15%",
+      "refunds stayed under 2%",
+    ]);
+
+    // Literal ellipsis matches contiguously.
+    assert.ok(findQuote(page, "Wait... what happened next?"));
+
+    // Ordered multi-segment match succeeds with `...`, `[...]`, `…`, `[…]`.
+    for (const sep of ["...", "[...]", "…", "[…]"]) {
+      const m = findQuote(page, `conversion reached 15% ${sep} refunds stayed under 2%`);
+      assert.ok(m, `ellipsis separator ${sep} should match`);
+      assert.ok(m.start > 0);
+    }
+
+    // Leading/trailing ellipsis trims cleanly.
+    assert.ok(findQuote(page, "...conversion reached 15%..."));
+
+    // Out-of-order segments must FAIL.
+    assert.equal(
+      findQuote(page, "refunds stayed under 2% ... conversion reached 15%"),
+      null,
+    );
+
+    // Missing second segment must FAIL.
+    assert.equal(
+      findQuote(page, "conversion reached 15% ... fabricated 99% retention"),
+      null,
+    );
+
+    // Tiny segments (< 2 chars or total < 6 chars) must FAIL to prevent false positives.
+    assert.equal(findQuote(page, "a ... b"), null);
+    assert.equal(findQuote(page, "..."), null);
+
+    // CJK ellipsis match works cleanly (escaped to keep repo ASCII/English-only).
+    const cjkPartA = "\u7528\u6237\u6ce8\u518c\u540e\u7b2c\u4e00\u5929\u6536\u5230\u6b22\u8fce\u90ae\u4ef6";
+    const cjkPartB = "\u6700\u7ec8\u7559\u5b58\u7387\u63d0\u5347\u4e8624%";
+    const cjkPage = `${cjkPartA}\uff0c\u5e76\u5728\u7b2c\u4e03\u5929\u6536\u5230\u6848\u4f8b\u62c6\u89e3\u3002${cjkPartB}\u3002`;
+    assert.ok(findQuote(cjkPage, `${cjkPartA}\u2026${cjkPartB}`));
+    assert.equal(findQuote(cjkPage, `${cjkPartB}\u2026${cjkPartA}`), null);
+  });
+
+  test("runs in linear time on 256 KB adversarial Markdown inputs", () => {
+    const chunk = "- **unclosed `tick [link](not-closed **repeat " + "a".repeat(80) + "\n";
+    const big = chunk.repeat(2200) + "\n## Target Heading\n- Exact target sentence worth verifying.\n";
+    assert.ok(big.length > 250_000);
+    const t0 = performance.now();
+    const prepared = sourceWithOffsets(big);
+    const m = findQuote(big, "Target Heading Exact target sentence worth verifying.", {
+      preparedHaystack: prepared,
+    });
+    const elapsedMs = performance.now() - t0;
+    assert.ok(m, "target quote must match in large document");
+    assert.ok(elapsedMs < 500, `expected linear-time match (<500ms), took ${elapsedMs.toFixed(1)}ms`);
+  });
+});
+
+describe("playbook verification engine (@quietwinners/core/playbook/review)", () => {
+  test("decides verification triggers accurately for creates, drafts, content edits, metadata edits, forks, archive, and rollback", () => {
+    assert.equal(saveRequiresPlaybookVerification("draft"), false);
+    assert.equal(saveRequiresPlaybookVerification("active"), true);
+    assert.equal(saveRequiresPlaybookVerification("contested"), true);
+    assert.equal(saveRequiresPlaybookVerification("superseded"), true);
+
+    // Archive, rollback, CHECK, draft saves, and metadata-only edits skip verification.
+    assert.equal(
+      evolveRequiresPlaybookVerification({ action: "archive", resultingStatus: "active", resultingArchived: true }),
+      false,
+    );
+    assert.equal(
+      evolveRequiresPlaybookVerification({ action: "rollback", resultingStatus: "active" }),
+      false,
+    );
+    assert.equal(
+      evolveRequiresPlaybookVerification({
+        action: "evolve",
+        evolutionAction: "CHECK",
+        previousStatus: "active",
+        resultingStatus: "active",
+        patch: { mark_official_checked: true },
+      }),
+      false,
+    );
+    assert.equal(
+      evolveRequiresPlaybookVerification({
+        action: "evolve",
+        evolutionAction: "REFINE",
+        previousStatus: "active",
+        resultingStatus: "active",
+        patch: {
+          set_tags: ["pricing_packaging"],
+          set_conditions: { budget: "zero_budget" },
+          set_related: [{ id: "pb_1", why: "Related." }],
+        },
+      }),
+      false,
+    );
+    assert.equal(
+      evolveRequiresPlaybookVerification({
+        action: "evolve",
+        evolutionAction: "SUPERSEDE",
+        previousStatus: "active",
+        resultingStatus: "superseded",
+        patch: { knowledge_status: "superseded", set_superseded: { at: "2026-12-20", reason: "Retired." } },
+      }),
+      false,
+    );
+    assert.equal(
+      evolveRequiresPlaybookVerification({
+        action: "evolve",
+        evolutionAction: "REFINE",
+        previousStatus: "draft",
+        resultingStatus: "draft",
+        titleChanged: true,
+        patch: { set_steps: [{ title: "Updated draft step" }] },
+      }),
+      false,
+    );
+
+    // Draft promotion, title/summary/body edits, and non-draft forks require verification.
+    assert.equal(
+      evolveRequiresPlaybookVerification({
+        action: "evolve",
+        evolutionAction: "REFINE",
+        previousStatus: "draft",
+        resultingStatus: "active",
+        patch: { knowledge_status: "active" },
+      }),
+      true,
+    );
+    assert.equal(
+      evolveRequiresPlaybookVerification({
+        action: "evolve",
+        evolutionAction: "REFINE",
+        previousStatus: "active",
+        resultingStatus: "active",
+        titleChanged: true,
+      }),
+      true,
+    );
+    assert.equal(
+      evolveRequiresPlaybookVerification({
+        action: "evolve",
+        evolutionAction: "REINFORCE",
+        previousStatus: "active",
+        resultingStatus: "active",
+        patch: { append_proof: [] },
+      }),
+      true,
+    );
+    assert.equal(
+      evolveRequiresPlaybookVerification({ action: "fork", resultingStatus: "active" }),
+      true,
+    );
+    assert.equal(
+      evolveRequiresPlaybookVerification({ action: "fork", resultingStatus: "draft" }),
+      false,
+    );
+  });
+
+  test("enforces URL withholding, 2-nudge cap, batch-save grace, and read-loop cooldown", () => {
+    const baseMs = Date.parse("2026-12-21T10:00:00.000Z");
+    const freshUnverified = {
+      privatePlaybookId: "local_pb_test",
+      status: "unverified",
+      verifiedAt: null,
+      nudgeCount: 0,
+      lastNudgedAt: null,
+      sourceState: null,
+      updatedAt: new Date(baseMs).toISOString(),
+    };
+
+    assert.equal(shouldWithholdPrivatePlaybookUrl(freshUnverified, "active", false), true);
+    assert.equal(shouldWithholdPrivatePlaybookUrl(freshUnverified, "draft", false), false);
+    assert.equal(shouldWithholdPrivatePlaybookUrl(freshUnverified, "active", true), false);
+    assert.equal(shouldWithholdPrivatePlaybookUrl(null, "active", false), false);
+    assert.equal(
+      shouldWithholdPrivatePlaybookUrl(
+        { ...freshUnverified, nudgeCount: PLAYBOOK_VERIFICATION_MAX_NUDGES },
+        "active",
+        false,
+      ),
+      false,
+    );
+
+    // Immediate read within 60s grace must NOT burn a nudge.
+    assert.equal(shouldIncrementReadNudge(freshUnverified, baseMs + 5_000), false);
+    assert.equal(
+      shouldIncrementReadNudge(freshUnverified, baseMs + PLAYBOOK_VERIFICATION_NEW_READ_GRACE_MS),
+      true,
+    );
+
+    // Repeated reads within 5-minute cooldown must NOT burn the second nudge.
+    const nudgedOnce = {
+      ...freshUnverified,
+      nudgeCount: 1,
+      lastNudgedAt: new Date(baseMs + 120_000).toISOString(),
+    };
+    assert.equal(shouldIncrementReadNudge(nudgedOnce, baseMs + 125_000), false);
+    assert.equal(
+      shouldIncrementReadNudge(nudgedOnce, baseMs + 120_000 + PLAYBOOK_VERIFICATION_READ_NUDGE_COOLDOWN_MS),
+      true,
+    );
+
+    // Sibling saves within 10-minute grace must NOT nudge earlier entries in the same batch.
+    assert.equal(
+      isEligibleForSaveCatchupNudge(freshUnverified, baseMs + 60_000, "local_pb_other"),
+      false,
+    );
+    assert.equal(
+      isEligibleForSaveCatchupNudge(
+        freshUnverified,
+        baseMs + PLAYBOOK_VERIFICATION_SAVE_NUDGE_GRACE_MS,
+        "local_pb_test",
+      ),
+      false,
+    );
+    assert.equal(
+      isEligibleForSaveCatchupNudge(
+        freshUnverified,
+        baseMs + PLAYBOOK_VERIFICATION_SAVE_NUDGE_GRACE_MS,
+        "local_pb_other",
+      ),
+      true,
+    );
+  });
+
+  test("sanitizes reviewer draft and projects strictly (zero private notes, history, logs, or URLs)", () => {
+    const content = samplePlaybookContent();
+    const detail = {
+      privatePlaybookId: "local_pb_pricing",
+      storage: "local",
+      title: "Price rules",
+      tags: ["pricing_packaging"],
+      customTags: ["secret-custom-tag"],
+      summary: "Check both increase and decrease rules.",
+      entryKind: "tactic",
+      knowledgeStatus: "active",
+      evidenceLevel: "L1",
+      conditions: content.conditions,
+      bestFor: content.at_a_glance.best_for,
+      skipIf: null,
+      appliesTo: { markets: ["US"] },
+      sourceUrls: ["https://docs.example.com/pricing"],
+      relatedIds: [],
+      baseVersion: 2,
+      versionLabel: "1.1",
+      archived: false,
+      archiveNote: "secret archive note",
+      mergedInto: null,
+      importKey: "secret_import_key",
+      location: "pricing.yaml",
+      updatedAt: "2026-12-20T10:00:00.000Z",
+      content,
+      bodyMarkdown: "# Price rules",
+      revisions: [{ version: 1, versionLabel: "1.0", title: "Old" }],
+    };
+
+    const sanitized = sanitizePlaybookForReview(detail);
+    assert.equal("history" in sanitized.content, false);
+    assert.equal("note" in sanitized.content.sources[0], false);
+    assert.equal("custom_tags" in sanitized, false);
+    assert.equal("my_notes" in sanitized, false);
+    assert.equal("revisions" in sanitized, false);
+    assert.equal("url" in sanitized, false);
+    assert.equal("location" in sanitized, false);
+    assert.equal("import_key" in sanitized, false);
+    assert.equal(JSON.stringify(sanitized).includes("Drafting provenance note"), false);
+    assert.equal(JSON.stringify(sanitized).includes("Initial draft entry"), false);
+
+    const projectBriefs = sanitizeProjectsForReview([
+      {
+        id: "proj_1",
+        name: "Alpha App",
+        myDomain: "alpha.example",
+        pitch: "B2B invoicing tool",
+        matrixColumns: ["traffic.visits"],
+        status: "active",
+        baseVersion: 1,
+        updatedAt: "2026-12-20T10:00:00.000Z",
+        updatedVia: "local_mcp",
+      },
+      {
+        id: "proj_archived",
+        name: "Old Archived App",
+        myDomain: "old.example",
+        pitch: "Should be hidden",
+        matrixColumns: [],
+        status: "archived",
+        baseVersion: 1,
+        updatedAt: "2026-12-20T10:00:00.000Z",
+        updatedVia: "local_mcp",
+      },
+    ]);
+    assert.deepEqual(projectBriefs, [
+      {
+        project_id: "proj_1",
+        name: "Alpha App",
+        my_domain: "alpha.example",
+        pitch: "B2B invoicing tool",
+      },
+    ]);
+  });
+
+  test("paginates long source pages with smart page 1 digest, sequential pages 2..N, and query filtering", () => {
+    const source = samplePlaybookContent().sources[0];
+    const paragraphs = [
+      "Opening introduction explaining subscription pricing policy.",
+      "Second opening paragraph with scope details.",
+    ];
+    for (let i = 0; i < 40; i += 1) {
+      paragraphs.push(`Filler section ${i}: ${"general background wording ".repeat(22)}`);
+    }
+    paragraphs.push(
+      "Key rule exception: When you decrease a subscription price, existing subscribers renew at the lower price automatically without opt-in.",
+    );
+    paragraphs.push("Numeric impact: 18% of annual plans renewed under the lower tier within 30 days.");
+    for (let i = 40; i < 65; i += 1) {
+      paragraphs.push(`Later section ${i}: ${"additional background wording ".repeat(22)}`);
+    }
+    paragraphs.push("Closing section summarizing how to verify regional tiers.");
+    const fullText = paragraphs.join("\n\n");
+    assert.ok(fullText.length > 35_000);
+
+    const quoteOffset = fullText.indexOf("When you decrease a subscription price");
+    const fetchedPage = {
+      url: source.url,
+      normalizedUrl: normalizeSourceFetchUrl(source.url),
+      finalUrl: source.url,
+      status: "ok",
+      title: "Managing subscription prices",
+      text: fullText,
+      detail: null,
+      fetchedAt: "2026-12-21T00:00:00.000Z",
+    };
+
+    const page1 = paginateSourcePage(source, fetchedPage, {
+      page: 1,
+      pageSize: 8000,
+      matchedOffsets: [quoteOffset],
+    });
+    assert.equal(page1.page, 1);
+    assert.ok(page1.total_pages >= 5);
+    assert.equal(page1.truncated, true);
+    assert.ok(page1.content.includes("Opening introduction"));
+    assert.ok(page1.content.includes("When you decrease a subscription price"));
+    assert.ok(page1.content.includes("Closing section summarizing"));
+    assert.ok(page1.content.includes('action="read_source"'));
+
+    const page2 = paginateSourcePage(source, fetchedPage, { page: 2, pageSize: 8000 });
+    assert.equal(page2.page, 2);
+    assert.ok(page2.content.includes("Opening introduction"));
+
+    const queried = paginateSourcePage(source, fetchedPage, {
+      page: 1,
+      query: "existing subscribers renew",
+      pageSize: 8000,
+    });
+    assert.equal(queried.query_matches, 1);
+    assert.ok(queried.content.includes("existing subscribers renew at the lower price"));
+  });
+
+  test("validates all 9 checks, source_evidence verification, and quote collection", () => {
+    const content = samplePlaybookContent();
+    assert.equal(collectPlaybookQuotes(content).length, 2);
+    assert.deepEqual(collectFetchableSourceUrls(content.sources), [
+      "https://docs.example.com/pricing",
+    ]);
+
+    const normUrl = normalizeSourceFetchUrl("https://docs.example.com/pricing");
+    const pages = new Map([
+      [
+        normUrl,
+        {
+          url: "https://docs.example.com/pricing",
+          normalizedUrl: normUrl,
+          finalUrl: "https://docs.example.com/pricing",
+          status: "ok",
+          title: "Pricing",
+          text:
+            "Regional pricing lets you adjust prices for local purchasing power.\n\nWhen you decrease a subscription price, existing subscribers renew at the lower price.",
+          detail: null,
+          fetchedAt: "2026-12-21T00:00:00.000Z",
+        },
+      ],
+    ]);
+
+    const quoteReport = verifyPlaybookQuotesAgainstPages(content, pages);
+    assert.equal(quoteReport.quote_summary.matched, 2);
+    assert.equal(quoteReport.unmatched_quotes.length, 0);
+    assert.equal(quoteReport.sourceState, "all_fetched");
+
+    // All 9 ok passes cleanly.
+    const allOkChecks = PLAYBOOK_REVIEW_QUESTION_IDS.map((q) => ({
+      question: q,
+      verdict: "ok",
+      note: "Checked against source; no misleading error found.",
+    }));
+    const okRes = validatePlaybookReviewChecks(allOkChecks, {
+      hasAnyMutation: false,
+      hasFetchedSourcePage: true,
+      content,
+      pagesByNormalizedUrl: pages,
+    });
+    assert.equal(okRes.issues.length, 0);
+    assert.equal(okRes.unmatched_evidence.length, 0);
+
+    // Fixed on q5 without mutation and without source_evidence fails hard.
+    const badFixed = allOkChecks.map((c) =>
+      c.question === "q5" ? { ...c, verdict: "fixed", note: "Added decrease exception." } : c,
+    );
+    const badRes = validatePlaybookReviewChecks(badFixed, {
+      hasAnyMutation: false,
+      hasFetchedSourcePage: true,
+      content,
+      pagesByNormalizedUrl: pages,
+    });
+    assert.ok(badRes.issues.some((i) => i.code === "MISSING_SOURCE_EVIDENCE"));
+    assert.ok(badRes.issues.some((i) => i.code === "FIX_WITHOUT_CHANGES"));
+
+    // Fixed on q5 with fabricated source_evidence reports unmatched_evidence.
+    const fakeEvidence = allOkChecks.map((c) =>
+      c.question === "q5"
+        ? {
+            ...c,
+            verdict: "fixed",
+            note: "Added exception.",
+            source_evidence: [{ ref: "R1", text: "This sentence does not exist on the page." }],
+          }
+        : c,
+    );
+    const fakeRes = validatePlaybookReviewChecks(fakeEvidence, {
+      hasAnyMutation: true,
+      hasFetchedSourcePage: true,
+      content,
+      pagesByNormalizedUrl: pages,
+    });
+    assert.equal(fakeRes.issues.length, 0);
+    assert.equal(fakeRes.unmatched_evidence.length, 1);
+    assert.equal(fakeRes.unmatched_evidence[0].reason, "not_found");
+  });
+
+  test("encodes source-URL quote matching, user chat language, and complete official rule conditions in checklist, agent, and skills", () => {
+    // 1. Official rules condition completeness in checklist q5, rubric, and reviewer brief.
+    const q5 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.id === "q5");
+    assert.ok(q5);
+    assert.match(q5.prompt, /official rules of platforms, card networks, or app stores/i);
+    assert.match(q5.prompt, /price increases vs\. decreases/i);
+
+    const skillMd = readFileSync(
+      resolve(REPO_ROOT, "skills/quietwinners-playbook/SKILL.md"),
+      "utf8",
+    );
+    const rubricMd = readFileSync(
+      resolve(REPO_ROOT, "skills/quietwinners-playbook/references/playbook-rubric.md"),
+      "utf8",
+    );
+    const reviewerBriefMd = readFileSync(
+      resolve(REPO_ROOT, "skills/quietwinners-playbook/references/reviewer-brief.md"),
+      "utf8",
+    );
+    const batchMd = readFileSync(
+      resolve(REPO_ROOT, "skills/quietwinners-playbook/references/batch-intake.md"),
+      "utf8",
+    );
+    const reviewerAgentMd = readFileSync(
+      resolve(REPO_ROOT, "agents/playbook-reviewer.md"),
+      "utf8",
+    );
+
+    // 2. Exact source page URL rule for quotes.
+    assert.match(skillMd, /exact source page where that verbatim sentence appears/i);
+    assert.match(rubricMd, /exact source page where that verbatim sentence actually appears/i);
+
+    // 3. Reply in user's chat language (not just playbook fields).
+    assert.match(skillMd, /every chat reply to the user.*in the language the user is using in this chat/i);
+    assert.match(batchMd, /in the user's chat language/i);
+
+    // 4. Official rules completeness in rubric & reviewer docs.
+    assert.match(rubricMd, /official rules of platforms, card networks, or app stores/i);
+    assert.match(reviewerBriefMd, /official rules of platforms, card networks, or app stores/i);
+    assert.match(reviewerAgentMd, /official rules of platforms, card networks, or app stores/i);
+
+    // 5. Reviewer subagent is strictly restricted to verify_my_playbook only.
+    const toolsLine = /^tools:\s*(.+)$/m.exec(reviewerAgentMd)?.[1] ?? "";
+    assert.deepEqual(
+      toolsLine.split(",").map((s) => s.trim()),
+      [
+        "mcp__plugin_quietwinners_quietwinners__verify_my_playbook",
+        "mcp__quietwinners__verify_my_playbook",
+      ],
+    );
+  });
+});

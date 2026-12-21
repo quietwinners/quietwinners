@@ -3954,6 +3954,185 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     };
   }
 
+  async applyVerificationFixesInPlace(input: {
+    privatePlaybookId: string;
+    title?: string;
+    summary?: string;
+    appliesTo?: PlaybookAppliesTo;
+    content: PlaybookContent;
+    hasOwnRunEvidence?: boolean;
+    reservedStepIds?: ReadonlySet<string>;
+    nowIso: string;
+  }): Promise<SavePrivatePlaybookResult> {
+    const located = this.findRecordByPrivateId(input.privatePlaybookId);
+    if (!located) {
+      return { ok: false, code: "PRIVATE_PLAYBOOK_NOT_FOUND" };
+    }
+    const { rootReal, record } = located;
+
+    const rawPath = join(rootReal, record.fileName);
+    const lstat = lstatSync(rawPath);
+    if (lstat.isSymbolicLink() || !lstat.isFile()) {
+      return { ok: false, code: "PRIVATE_PLAYBOOK_NOT_FOUND" };
+    }
+    if (record.archived) {
+      return { ok: false, code: "PRIVATE_PLAYBOOK_ARCHIVED" };
+    }
+
+    const existingRevStore = this.readRevisionStore(rootReal, record.privatePlaybookId);
+    const allReservedStepIds = this.collectReservedStepIdsForRecord(
+      rootReal,
+      record,
+      input.reservedStepIds,
+    );
+    const existingWithIds = ensurePlaybookStepIds(record.content, allReservedStepIds);
+    const existingSteps = existingWithIds.how_to?.steps ?? [];
+    collectStepIdsFromContent(existingWithIds, allReservedStepIds);
+
+    const nextTitle =
+      input.title !== undefined ? input.title.replace(/[\r\n]+/g, " ").trim() : record.title;
+    const nextAppliesTo = input.appliesTo ?? record.appliesTo;
+    // Never mutate content.history during in-place verification fixes.
+    const candidateContent: PlaybookContent = {
+      ...input.content,
+      history: JSON.parse(JSON.stringify(record.content.history ?? [])) as PlaybookContent["history"],
+    };
+    const rawSummaryInput =
+      input.summary !== undefined ? input.summary.replace(/[\r\n]+/g, " ").trim() : record.summary;
+
+    const validation = validatePlaybookContent(candidateContent, {
+      title: nextTitle,
+      summary: rawSummaryInput || undefined,
+      custom_tags: record.customTags,
+      applies_to: nextAppliesTo,
+      scope: "private",
+      todayIso: input.nowIso,
+      hasOwnRunEvidence: input.hasOwnRunEvidence,
+      reservedStepIds: allReservedStepIds,
+      previousSteps: existingSteps,
+    });
+    if (!validation.ok) {
+      return {
+        ok: false,
+        code: "PLAYBOOK_VALIDATION_FAILED",
+        issues: validation.issues,
+      };
+    }
+
+    const normalizedContent: PlaybookContent = {
+      ...validation.content,
+      history: JSON.parse(JSON.stringify(record.content.history ?? [])) as PlaybookContent["history"],
+    };
+    const normalizedAppliesTo = validation.applies_to ?? nextAppliesTo;
+    const nextSummary =
+      input.summary !== undefined
+        ? derivePrivatePlaybookSummary(nextTitle, playbookLeadText(normalizedContent), input.summary)
+        : record.summary;
+
+    if (utf8ByteLength(JSON.stringify(normalizedContent)) > MAX_PRIVATE_PLAYBOOK_BODY_BYTES) {
+      return {
+        ok: false,
+        code: "INVALID_ARGUMENTS",
+        path: "patch",
+        problem: `verified content exceeds maximum serialized size of ${MAX_PRIVATE_PLAYBOOK_BODY_BYTES} bytes`,
+      };
+    }
+
+    this.prepareRevisionsWritePath(rootReal, record.privatePlaybookId);
+    const nextBodyMarkdown = renderPlaybookMarkdown(nextTitle, nextSummary, normalizedContent);
+    const serialized = serializeRecordForExt(record.ext, {
+      privatePlaybookId: record.privatePlaybookId,
+      title: nextTitle,
+      summary: nextSummary,
+      customTags: record.customTags,
+      baseVersion: record.baseVersion,
+      versionLabel: record.versionLabel,
+      archived: record.archived,
+      archiveNote: record.archiveNote,
+      mergedInto: record.mergedInto,
+      restoreNote: record.restoreNote,
+      importKey: record.importKey,
+      updatedAt: record.updatedAt,
+      appliesTo: normalizedAppliesTo,
+      content: normalizedContent,
+      extraFrontmatterLines: record.extraFrontmatterLines,
+    });
+
+    atomicWriteFile(record.realPath, serialized);
+
+    // Update the matching current revision snapshot in place without adding a new revision.
+    const revisions = [...existingRevStore.revisions];
+    const matchIdx = revisions.findIndex((rev) => rev.version === record.baseVersion);
+    const updatedRev: LocalStoredRevision = {
+      version: record.baseVersion,
+      versionLabel: record.versionLabel,
+      changeType: matchIdx >= 0 ? revisions[matchIdx]!.changeType : null,
+      title: nextTitle,
+      customTags: [...record.customTags],
+      summary: nextSummary,
+      appliesTo: normalizedAppliesTo,
+      content: normalizedContent,
+      bodyMarkdown: nextBodyMarkdown,
+      source: matchIdx >= 0 ? revisions[matchIdx]!.source : "ai_via_mcp",
+      createdAt: matchIdx >= 0 ? revisions[matchIdx]!.createdAt : record.updatedAt,
+      raw_text: serialized,
+    };
+    if (matchIdx >= 0) {
+      revisions[matchIdx] = updatedRev;
+    } else if (revisions.length > 0) {
+      revisions[revisions.length - 1] = updatedRev;
+    } else {
+      revisions.push(updatedRev);
+    }
+
+    collectStepIdsFromContent(normalizedContent, allReservedStepIds);
+    this.writeRevisions(
+      rootReal,
+      record.privatePlaybookId,
+      revisions,
+      sha256Hex(normalizeMarkdownBody(nextBodyMarkdown)),
+      [...allReservedStepIds],
+    );
+
+    const meta = extractPlaybookContentMeta(normalizedContent);
+    return {
+      ok: true,
+      created: false,
+      rolledBackFromVersion: null,
+      qualityReport: validation.quality_report,
+      normalizations: validation.normalizations,
+      playbook: {
+        privatePlaybookId: record.privatePlaybookId,
+        storage: "local",
+        title: nextTitle,
+        tags: meta.tags,
+        customTags: [...record.customTags],
+        summary: nextSummary,
+        entryKind: meta.entry_kind,
+        knowledgeStatus: meta.knowledge_status,
+        evidenceLevel: meta.evidence_level,
+        conditions: meta.conditions,
+        bestFor: meta.best_for,
+        skipIf: meta.skip_if,
+        appliesTo: normalizedAppliesTo,
+        sourceUrls: meta.source_urls,
+        relatedIds: meta.related_ids,
+        upstream: meta.upstream,
+        officialRelations: meta.official_relations,
+        baseVersion: record.baseVersion,
+        versionLabel: record.versionLabel,
+        archived: record.archived,
+        archiveNote: record.archiveNote,
+        mergedInto: record.mergedInto,
+        importKey: record.importKey,
+        location: record.fileName,
+        updatedAt: record.updatedAt,
+        content: normalizedContent,
+        bodyMarkdown: nextBodyMarkdown,
+      },
+    };
+  }
+
   async auditPrivatePlaybooks(
     nowIso: string,
     options?: { ownRunPlaybookIds?: ReadonlySet<string> },

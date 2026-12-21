@@ -43,8 +43,13 @@ import { LocalDataFetcher, type LocalDataFetcherOptions } from "./sources/freeSo
 import { RoutedDataFetcher } from "./sources/routedFetcher.js";
 import { LocalPlaybookNotesStore } from "./storage/localPlaybookNotes.js";
 import { LocalPlaybookStore } from "./storage/localPlaybooks.js";
+import { LocalPlaybookVerificationPort } from "./storage/localPlaybookVerification.js";
 import { SqliteSiteResearchStore } from "./storage/sqlite.js";
 import { LocalQuoteVerifier } from "./verify/quoteVerifier.js";
+import {
+  LocalSourcePageFetcher,
+  type SourcePageFallbackFetcher,
+} from "./verify/sourcePageFetcher.js";
 import {
   ContractVersionNotifier,
   type ReleaseVersionProvider,
@@ -61,6 +66,12 @@ export interface LocalRuntimeOptions {
   now?: () => Date;
   env?: NodeJS.ProcessEnv;
   fetchOptions?: SafeFetchOptions;
+  /** Synchronous wait budget (ms) for `verify_my_playbook` source fetching before returning `fetching`. */
+  sourcePageFetchWaitMs?: number;
+  /** Short-TTL cache duration (ms) for fetched playbook source pages. */
+  sourcePageCacheTtlMs?: number;
+  /** Optional fallback reader for unreachable playbook source pages (off by default locally). */
+  sourcePageFallbackFetcher?: SourcePageFallbackFetcher;
   dataFetcherOptions?: LocalDataFetcherOptions;
   /** fetch used by every keyed provider, including Quiet Winners data (tests pass a fake). */
   byokFetchImpl?: typeof fetch;
@@ -290,6 +301,14 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   const clock = { now: nowFn };
   const playbooks = new LocalPlaybookStore(config.playbooksDir, { viewerOrigin: config.viewerOrigin });
   const playbookNotes = new LocalPlaybookNotesStore(siteResearch);
+  const sourcePageFetcher = new LocalSourcePageFetcher({
+    fetchOptions: options.fetchOptions,
+    waitBudgetMs: options.sourcePageFetchWaitMs,
+    cacheTtlMs: options.sourcePageCacheTtlMs,
+    now: nowFn,
+    fallbackFetcher: options.sourcePageFallbackFetcher,
+  });
+  const playbookVerification = new LocalPlaybookVerificationPort(siteResearch, sourcePageFetcher);
 
   const customProviders: DataSourceProvider[] = options.customProviders
     ? [...options.customProviders]
@@ -347,6 +366,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     playbooks,
     privatePlaybooks: playbooks,
     playbookNotes,
+    playbookVerification,
   };
 
   const baseDispatch = createToolDispatcher(ports);

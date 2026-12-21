@@ -42,7 +42,7 @@ const SERVER_PREFIX = 'mcp__quietwinners__';
 test('the repository as committed passes', () => {
   const r = check(copy());
   assert.equal(r.status, 0, r.out);
-  assert.match(r.out, /Skill check passed: 3 skills, 2 agents, 4 commands\./);
+  assert.match(r.out, /Skill check passed: 3 skills, 3 agents, 4 commands\./);
 });
 
 for (const [name, mutate, pattern] of [
@@ -57,6 +57,8 @@ for (const [name, mutate, pattern] of [
   ['a research agent with a tool its brief forbids (standalone prefix)', (d) => edit(d, 'agents/researcher.md', (s) => s.replace('tools: Read,', `tools: Read, ${SERVER_PREFIX}save_teardown_report,`)), /forbids save_teardown_report, but the agent's tools include it/],
   ['a research agent missing a plugin-prefixed tool its brief allows', (d) => edit(d, 'agents/researcher.md', (s) => s.replace(`, ${PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave out mcp__plugin_quietwinners_quietwinners__record_findings/],
   ['a research agent missing a standalone-prefixed tool its brief allows', (d) => edit(d, 'agents/researcher.md', (s) => s.replace(`, ${SERVER_PREFIX}record_findings`, '')), /allows record_findings, but the agent's tools leave out mcp__quietwinners__record_findings/],
+  ['a playbook-reviewer agent with a tool its brief forbids', (d) => edit(d, 'agents/playbook-reviewer.md', (s) => s.replace(`${PREFIX}verify_my_playbook`, `${PREFIX}verify_my_playbook, ${PREFIX}save_my_playbook`)), /forbids save_my_playbook, but the agent's tools include it/],
+  ['a playbook-reviewer agent missing verify_my_playbook', (d) => edit(d, 'agents/playbook-reviewer.md', (s) => s.replace(`, ${SERVER_PREFIX}verify_my_playbook`, '')), /allows verify_my_playbook, but the agent's tools leave out mcp__quietwinners__verify_my_playbook/],
   ['an agent tool with an unknown MCP prefix', (d) => edit(d, 'agents/writer.md', (s) => s.replace(`${PREFIX}save_teardown_report`, 'mcp__other__save_teardown_report')), /"mcp__other__save_teardown_report" is not a known tool/],
   ['a missing command', (d) => rmSync(join(d, 'commands', 'qw-site.md')), /commands\/qw-site\.md: missing/],
   ['a missing playbook command', (d) => rmSync(join(d, 'commands', 'qw-playbook.md')), /commands\/qw-playbook\.md: missing/],

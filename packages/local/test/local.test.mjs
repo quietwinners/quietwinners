@@ -719,9 +719,9 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         });
         assert.equal(authMcp.status, 200);
         const toolsJson = await authMcp.json();
-        // A self-hosted server lists only its own 16 tools, never the cloud-only ones.
+        // A self-hosted server lists only its own 17 tools, never the cloud-only ones.
         const listedNames = toolsJson.result.tools.map((t) => t.name);
-        assert.equal(listedNames.length, 16);
+        assert.equal(listedNames.length, 17);
         assert.deepEqual(listedNames, [...SELF_HOSTED_TOOL_NAMES]);
         assert.ok(listedNames.every((name) => !CLOUD_ONLY_TOOL_NAMES.has(name)));
 
@@ -1723,7 +1723,7 @@ describe("Self-hosted runtime boundary for cloud-only tools", () => {
       assert.equal(dataProvider?.isConfigured(), true, "The fake Quiet Winners data key must be configured");
 
       assert.equal(CLOUD_ONLY_TOOL_NAMES.size, 13);
-      assert.equal(SELF_HOSTED_TOOL_NAMES.length, 16);
+      assert.equal(SELF_HOSTED_TOOL_NAMES.length, 17);
       let seq = 0;
       for (const name of CLOUD_ONLY_TOOL_NAMES) {
         assert.ok(!SELF_HOSTED_TOOL_NAMES.includes(name), `${name} must not be a self-hosted tool`);

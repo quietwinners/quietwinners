@@ -306,9 +306,9 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.1.1');
-  assert.equal(contract.registry_version, '3.1.1');
-  assert.equal(contract.tools.length, 29);
+  assert.equal(contract.interface_version, '3.2.0');
+  assert.equal(contract.registry_version, '3.2.0');
+  assert.equal(contract.tools.length, 30);
 
   const tools = builtTools();
   const savedSchema = tools.save_teardown_report.outputSchema.oneOf.find((v) => v.properties?.status?.const === 'saved');
@@ -349,11 +349,11 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 3.1.0 defines 29 tools, splits update_my_playbook from save_my_playbook, adds quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
+test('contract 3.2.0 defines 30 tools, splits update_my_playbook from save_my_playbook, adds verify_my_playbook and pending_verification, quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.1.1');
-  assert.equal(contract.registry_version, '3.1.1');
-  assert.equal(contract.tools.length, 29);
+  assert.equal(contract.interface_version, '3.2.0');
+  assert.equal(contract.registry_version, '3.2.0');
+  assert.equal(contract.tools.length, 30);
 
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
@@ -370,7 +370,7 @@ test('contract 3.1.0 defines 29 tools, splits update_my_playbook from save_my_pl
   // the AI to a cloud-only tool, and failed automatic sources say why in the finished task
   const cloudOnlyNames = ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'request_hosted_teardown', 'get_watch_updates', 'get_watchlist', 'update_watchlist', 'record_watch_feedback', 'get_operator_profile', 'quote_operator_xray', 'run_operator_xray'];
   const withLocal = contract.tools.filter((t) => t.contract.local_description).map((t) => t.definition.name).sort();
-  assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks', 'update_my_playbook']);
+  assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
   for (const name of withLocal) assert.ok(!cloudOnlyNames.includes(name), `${name} is not offered on a self-hosted server`);
   const localHints = contract.hints.filter((h) => h.local_message);
   assert.deepEqual(localHints.map((h) => h.code).sort(), ['CONFIRM_FREE_PLAN', 'QUERY_SUGGESTED_SOURCE', 'READ_PLAYBOOK', 'REPLAN', 'RUN_JUDGMENT', 'SHARE_LINK']);
@@ -382,7 +382,7 @@ test('contract 3.1.0 defines 29 tools, splits update_my_playbook from save_my_pl
   // Self-hosted parameter wording: each local parameter text belongs to a real parameter
   // and never sends the AI to a cloud-only tool
   const withLocalParams = contract.tools.filter((t) => t.contract.local_parameters).map((t) => t.definition.name).sort();
-  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'get_my_playbooks', 'get_playbook', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'save_teardown_report', 'search_playbooks', 'update_my_playbook']);
+  assert.deepEqual(withLocalParams, ['confirm_teardown_plan', 'get_my_playbooks', 'get_playbook', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'save_teardown_report', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
   // 2.13.2: search_playbooks no longer points a self-hosted client to the empty tag catalog
   assert.ok(!/discover live slugs/.test(byName.search_playbooks.contract.local_parameters.tags));
   for (const name of withLocalParams) {
@@ -527,20 +527,55 @@ test('contract 3.1.0 defines 29 tools, splits update_my_playbook from save_my_pl
   ]);
   const contentProps = tools.save_my_playbook.inputSchema.properties.content.properties;
   assert.equal(tools.save_my_playbook.inputSchema.properties.validate_only.type, 'boolean');
-  assert.deepEqual(tools.save_my_playbook.outputSchema.properties.status.enum, ['saved', 'note_saved', 'validated']);
+  assert.deepEqual(tools.save_my_playbook.outputSchema.properties.status.enum, ['saved', 'pending_verification', 'note_saved', 'validated']);
   const validatedShape = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'validated');
   assert.deepEqual(validatedShape.properties.action.enum, ['create', 'note']);
   assert.ok(!validatedShape.required.includes('private_playbook_id'));
+  const pendingShape = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'pending_verification');
+  assert.ok(pendingShape, 'save_my_playbook must define pending_verification output variant');
+  assert.equal('url' in pendingShape.properties, false, 'pending_verification must never expose url');
+  assert.ok(pendingShape.required.includes('private_playbook_id'));
   const saveTool = contract.tools.find((t) => t.definition.name === 'save_my_playbook');
   for (const description of [tools.save_my_playbook.description, saveTool.contract.local_description]) {
     assert.match(description, /Ask the user once before saving: list what you would save in plain words/);
-    assert.match(description, /link each `url` on its title/);
+    assert.match(description, /linking each `url` on its title/);
   }
   const savedShape = tools.save_my_playbook.outputSchema.oneOf.find((v) => v.properties.status.const === 'saved');
   assert.ok(savedShape.required.includes('url'));
   assert.ok('same_source_playbooks' in savedShape.properties);
   assert.ok('my_notes' in savedShape.properties);
   assert.equal('url' in validatedShape.properties, false);
+  // 3.2.0 verify_my_playbook & update_my_playbook pending_verification
+  assert.equal(byName.verify_my_playbook.contract.caller, 'any');
+  assert.equal(byName.verify_my_playbook.contract.slow, false);
+  assert.equal(byName.verify_my_playbook.contract.spends_credits, false);
+  assert.deepEqual(tools.verify_my_playbook.inputSchema.properties.action.enum, ['inspect', 'read_source', 'submit']);
+  assert.deepEqual(tools.verify_my_playbook.outputSchema.properties.status.enum, [
+    'fetching',
+    'ready',
+    'source_page',
+    'needs_revision',
+    'verified',
+  ]);
+  for (const noUrlStatus of ['fetching', 'ready', 'source_page', 'needs_revision']) {
+    const v = tools.verify_my_playbook.outputSchema.oneOf.find((s) => s.properties.status.const === noUrlStatus);
+    assert.ok(v, `verify_my_playbook missing ${noUrlStatus} variant`);
+    assert.equal('url' in v.properties, false, `verify_my_playbook ${noUrlStatus} must not expose url`);
+  }
+  const verifiedVariant = tools.verify_my_playbook.outputSchema.oneOf.find((s) => s.properties.status.const === 'verified');
+  assert.ok(verifiedVariant.required.includes('url'));
+  const updatePending = tools.update_my_playbook.outputSchema.oneOf.find((s) => s.properties.status.const === 'pending_verification');
+  assert.ok(updatePending, 'update_my_playbook must define pending_verification variant');
+  assert.equal('url' in updatePending.properties, false, 'update_my_playbook pending_verification must not expose url');
+  const updateSaved = tools.update_my_playbook.outputSchema.oneOf.find((s) => s.properties.status.const === 'saved');
+  assert.equal(updateSaved.required.includes('url'), false, 'update_my_playbook saved variant keeps url optional when unverified');
+  assert.equal(contract.hints.find((h) => h.code === 'VERIFY_PLAYBOOK')?.tool, 'verify_my_playbook');
+  assert.ok(byName.save_my_playbook.contract.hints.includes('VERIFY_PLAYBOOK'));
+  assert.ok(byName.update_my_playbook.contract.hints.includes('VERIFY_PLAYBOOK'));
+  assert.ok(byName.get_my_playbooks.contract.hints.includes('VERIFY_PLAYBOOK'));
+  // Install guides disclose automatic post-save verification using user AI quota
+  const installClaude = readFileSync(join(ROOT, 'install', 'claude-code.md'), 'utf8');
+  assert.match(installClaude, /automatically check saved playbooks against their original sources using your AI's own quota/i);
   // Removed fields are absent from the 3.0.0 input schema
   assert.equal('excerpt' in contentProps.sources.items.properties, false);
   assert.equal('checks' in contentProps.how_to.properties, false);

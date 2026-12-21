@@ -11,10 +11,10 @@
     },
     "gets": "What you get",
     "parts": {
-      "tools": "The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks, project memory and teardown plans, with site tracking coming soon.",
-      "skills": "The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill growth playbooks, and write reports.",
+      "tools": "The Quiet Winners MCP tools: the leaderboard, reports, traffic lookups, playbooks (which automatically check saved playbooks against their original sources using your AI's own quota), project memory and teardown plans, with site tracking coming soon.",
+      "skills": "The teardown, leaderboard, and playbook skills, which tell your agent how to research sites, distill and verify growth playbooks against their original sources, and write reports.",
       "commands": "Four slash commands: qw-teardown, qw-site, qw-board and qw-playbook.",
-      "subagents": "The research and writing subagents the teardown skill hands work to."
+      "subagents": "The research, writing, and playbook-review subagents the teardown and playbook skills hand work to."
     },
     "short": {
       "tools": "tools",

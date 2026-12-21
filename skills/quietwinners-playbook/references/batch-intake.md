@@ -18,7 +18,7 @@ Use this when the user hands over many items at once: a file or export, a list o
 
 ## 2. One list, one approval
 
-Format the list following SKILL.md step 4, with three batch-specific additions:
+Format the list in the user's chat language following SKILL.md step 4, with three batch-specific additions:
 
 - End each line with where it comes from so the user can tell items apart (site or author, plus topic when two items share a site; give a source count when it draws on more than three).
 - Put rows that update an existing entry under their own heading.
@@ -29,7 +29,7 @@ Wait for the user to approve, strike, or reorder. Triage at most about 50 items 
 ## 3. Work through the approved rows
 
 - For each row, open any original you have not read yet and run Deep Distill steps 1, 2, 5, and 6 from SKILL.md. The official-link drift check and selective author follow-up check (the three source types in SKILL.md step 1) wait until now, so struck rows cost nothing. Take numbers, verbatim `quotes`, and conclusions from the original only.
-- Save approved rows without a second preview. Draft and save 1-2 active entries per turn rather than batch-dumping many full cards in one call, so each entry reads naturally on its own.
+- Save approved rows without a second preview. Draft and save 1-2 active entries per turn rather than batch-dumping many full cards in one call, so each entry reads naturally on its own. Once all entries from one article are saved, dispatch post-save verification per [reviewer-brief.md](reviewer-brief.md) (you may verify a finished article while drafting the next, then collect all verified links before replying).
 - If the originals or checks change a row (it fails rubric §1, the author later reported something else, or it matches a different playbook), do not save that row. Report what changed.
 - When a later row covers the same tactic as an entry saved earlier in the same batch, update that entry via `update_my_playbook` (`action` `evolve`) instead of creating a second `NEW`.
 - Multiple distinct tactics from the same URL save without blocking; pass `allow_duplicate` only after a near-identical-title `PLAYBOOK_DUPLICATE_DETECTED` refusal when you read the existing entry and confirmed it is a different tactic.
@@ -37,4 +37,4 @@ Wait for the user to approve, strike, or reorder. Triage at most about 50 items 
 
 ## 4. Report once
 
-End with one short answer: each saved entry as a link (SKILL.md step 7), what turned out different in the original and now waits for the user, what you could not open, and where the next round starts. Leave out skipped items the user has already seen.
+End with one short answer in the user's chat language: each saved entry as a verified link (SKILL.md step 7 — never mention verification), what turned out different in the original and now waits for the user, what you could not open, and where the next round starts. Leave out skipped items the user has already seen.
