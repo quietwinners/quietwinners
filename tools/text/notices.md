@@ -14,7 +14,7 @@ Locked leaderboard rows are hidden on the free tier; upgrade your Quiet Winners 
 
 ## OFFICIAL_REPORT_AVAILABLE
 
-An official Quiet Winners teardown report already exists for this site; check its price with `get_teardown_report` before running a teardown.
+An official teardown report exists for this site; use `official_report` to compare its `issue`, price, and scope against a self-run teardown, and call `get_teardown_report` only if the user wants to preview or unlock it.
 
 ## OFFICIAL_REPORT_PURCHASED
 

@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.3.0');
-  assert.equal(contract.registry_version, '3.3.0');
+  assert.equal(contract.interface_version, '3.4.0');
+  assert.equal(contract.registry_version, '3.4.0');
   assert.equal(contract.tools.length, 30);
 
   const tools = builtTools();
@@ -351,8 +351,8 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
 
 test('contract 3.2.0 defines 30 tools, splits update_my_playbook from save_my_playbook, adds verify_my_playbook and pending_verification, quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.3.0');
-  assert.equal(contract.registry_version, '3.3.0');
+  assert.equal(contract.interface_version, '3.4.0');
+  assert.equal(contract.registry_version, '3.4.0');
   assert.equal(contract.tools.length, 30);
 
   const tools = builtTools();
@@ -1049,8 +1049,8 @@ for (const [runner, run] of [
 
 test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and aligns teardown pricing, coming-soon, and API tokens wording', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.3.0');
-  assert.equal(contract.registry_version, '3.3.0');
+  assert.equal(contract.interface_version, '3.4.0');
+  assert.equal(contract.registry_version, '3.4.0');
 
   const tools = builtTools();
   const reportOut = tools.get_teardown_report.outputSchema;
@@ -1072,6 +1072,38 @@ test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and alig
   assert.ok(!/Connect AI/.test(errorText), 'error messages must refer to the API tokens page');
   const hostsText = readFileSync(join(ROOT, 'install', 'hosts.json'), 'utf8');
   assert.ok(!/Connect AI/.test(hostsText), 'install/hosts.json must refer to the API tokens page');
+});
+
+test('contract 3.4.0 adds official report comparison metadata, wall-clock duration bounds, and chapter section_count', () => {
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  assert.equal(contract.interface_version, '3.4.0');
+  assert.equal(contract.registry_version, '3.4.0');
+
+  const tools = builtTools();
+  const planOut = tools.plan_teardown.outputSchema;
+  const officialProps = planOut.properties.official_report.properties;
+  for (const field of ['issue', 'data_as_of', 'languages', 'chapters_count', 'has_scorecard']) {
+    assert.ok(field in officialProps, `plan_teardown.official_report must expose optional ${field}`);
+    assert.ok(!planOut.properties.official_report.required.includes(field), `${field} must stay optional`);
+  }
+  const effortProps = planOut.properties.host_effort.properties;
+  for (const field of ['minutes_low', 'minutes_high']) {
+    assert.ok(field in effortProps, `plan_teardown.host_effort must expose optional ${field}`);
+    assert.ok(!planOut.properties.host_effort.required.includes(field), `${field} must stay optional`);
+  }
+  assert.ok('full_mode_comparison' in planOut.properties, 'plan_teardown must expose optional full_mode_comparison');
+  assert.ok(!planOut.required.includes('full_mode_comparison'), 'full_mode_comparison must stay optional');
+
+  const chapterProps = tools.get_teardown_report.outputSchema.properties.chapters.items.properties;
+  assert.deepEqual(chapterProps.section_count, { type: 'integer', minimum: 0 });
+  assert.ok(!tools.get_teardown_report.outputSchema.properties.chapters.items.required.includes('section_count'));
+
+  assert.match(tools.plan_teardown.description, /full_mode_comparison/);
+  assert.match(tools.plan_teardown.description, /minutes_low/);
+  assert.match(tools.get_teardown_report.description, /section_count/);
+  const noticesText = JSON.stringify(contract.notices);
+  assert.match(noticesText, /OFFICIAL_REPORT_AVAILABLE/);
+  assert.doesNotMatch(noticesText, /check its price with `get_teardown_report`/);
 });
 
 test('the copy scripts ignore git variables a hook exports', () => {

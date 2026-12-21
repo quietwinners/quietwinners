@@ -14,7 +14,7 @@ Call `get_teardown_report` with `chapter` to read the official report one chapte
 
 ## READ_OFFICIAL_REPORT
 
-Call `get_teardown_report` to read this site's official teardown report first.
+Call `get_teardown_report` when the user wants to read, preview, or unlock this site's official teardown report.
 
 ## INSTALL_SKILL
 

@@ -96,7 +96,8 @@
           "properties": {
             "key": { "type": "string" },
             "title": { "type": "string" },
-            "available": { "type": "boolean" }
+            "available": { "type": "boolean" },
+            "section_count": { "type": "integer", "minimum": 0 }
           },
           "required": ["key", "title", "available"]
         }

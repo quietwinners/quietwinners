@@ -38,6 +38,7 @@ import { canonicalParams, checkQueryItems, stableParamsJson } from "./params.js"
 import {
   agentQuestionCount,
   capRangeUnits,
+  hostEffortMinutes,
   hostEffortTokens,
   normalizeScope,
   planAssignments,
@@ -396,10 +397,14 @@ async function handlePlanTeardown(
     reg,
     mergeRequirements(delta.required, delta.background),
   );
-  const effort = hostEffortTokens(
+  const subagentGroups = assignments.filter((a) => a.runner === "subagent").length;
+  const effort = hostEffortTokens(agentQuestions, subagentGroups);
+  const effortTime = hostEffortMinutes({
     agentQuestions,
-    assignments.filter((a) => a.runner === "subagent").length,
-  );
+    researchGroups: subagentGroups,
+    mode: scoped.scope.mode,
+    handsOnIncluded: scopeReq.handsOn === "included",
+  });
 
   const notices: McpNotice[] = [];
   const next: McpNextStep[] = [];
@@ -474,6 +479,8 @@ async function handlePlanTeardown(
         questions: agentQuestions,
         tokens_low: effort.low,
         tokens_high: effort.high,
+        minutes_low: effortTime.low,
+        minutes_high: effortTime.high,
       },
       official_report: official,
       plan_token: token,

@@ -1,6 +1,6 @@
 {
-  "interface_version": "3.3.0",
-  "registry_version": "3.3.0",
+  "interface_version": "3.4.0",
+  "registry_version": "3.4.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -488,7 +488,7 @@
       "definition": {
         "name": "get_teardown_report",
         "title": "Read an official teardown report",
-        "description": "Read an official Quiet Winners teardown report for a website, returning `one_pager` and the `chapters` list by default (`chapters[].available` shows whether each chapter is readable) or one `chapter` with cited evidence. Newer reports (`format_version` `v2_mcp`) also return structured `overview_findings` and public `overview_evidence` on overview and locked responses. Read-only and spends no credits.\n\nUse when an official report exists (`rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Read one `chapter` at a time; full reports are too large for one call. Use `get_site_research` for private research or in-progress findings; on `REPORT_NOT_FOUND`, offer a self-run teardown with `plan_teardown`.\n\nLong chapters split into whole-section parts under ~20,000 tokens: `chapter.part` gives index and total, and when `chapter.next_cursor` is not null, pass it as `cursor` for the next part. Each part includes only evidence cited by its sections (overflowing evidence continues in the next part with empty `markdown`). For `observation` items, `evidence[].quote` is a reader-facing summary rather than verbatim page text. Quotes over ~800 chars trim cleanly and set `quote_truncated` (true) and `quote_length` (full length in Unicode code points); open `url` for the full text.\n\nWhen `access.purchased` is false, chapter prose is omitted (even on open leaderboard rows, which include only the site name and one-page summary), `cursor` is ignored, and `access` returns `price_credits`, `balance_credits`, and a short-lived `confirm_code`. Share price and balance in plain words; once the user agrees, call `buy_teardown_report` with `confirm_code`, then read chapter by chapter.",
+        "description": "Read an official Quiet Winners teardown report for a website, returning `one_pager` and the `chapters` list by default (`chapters[].available` shows whether each chapter is readable) or one `chapter` with cited evidence. Newer reports (`format_version` `v2_mcp`) also return structured `overview_findings` and public `overview_evidence` on overview and locked responses. Read-only and spends no credits.\n\nUse when an official report exists (`rows[].report.exists` on the leaderboard or `official_report.exists` in `plan_teardown`). Read one `chapter` at a time; full reports are too large for one call. Use `get_site_research` for private research or in-progress findings; on `REPORT_NOT_FOUND`, offer a self-run teardown with `plan_teardown`.\n\nLong chapters split into whole-section parts under ~20,000 tokens: `chapter.part` gives index and total, and when `chapter.next_cursor` is not null, pass it as `cursor` for the next part. Each part includes only evidence cited by its sections (overflowing evidence continues in the next part with empty `markdown`). For `observation` items, `evidence[].quote` is a reader-facing summary rather than verbatim page text. Quotes over ~800 chars trim cleanly and set `quote_truncated` (true) and `quote_length` (full length in Unicode code points); open `url` for the full text.\n\nWhen `access.purchased` is false, chapter prose and paid chapter subtitles are omitted (`chapters` lists standard chapter names and `section_count` only, alongside the site name and one-page summary), `cursor` is ignored, and `access` returns `price_credits`, `balance_credits`, and a short-lived `confirm_code`. Share price and balance in plain words; once the user agrees, call `buy_teardown_report` with `confirm_code`, then read chapter by chapter.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -829,6 +829,10 @@
                   },
                   "available": {
                     "type": "boolean"
+                  },
+                  "section_count": {
+                    "type": "integer",
+                    "minimum": 0
                   }
                 },
                 "required": [
@@ -2253,7 +2257,7 @@
       "definition": {
         "name": "plan_teardown",
         "title": "Plan and quote a site teardown",
-        "description": "For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners website teardown, returning a signed `plan_token`. Read-only: creates no plan and spends or reserves nothing.\n\nUse this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar. Use `lookup_site_traffic` for a traffic/age check or `get_teardown_report` for an existing official report.\n\nReturns `scope` (questions vs. reused findings and `hands_on` status), `assignments_preview` (provisional; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots` quoted on `find-a-direction`/`full`, skipped on `quick`/`focus`-only; `evidence_screenshots` bill as used; `quote_check_fetches` cost zero credits up to the plan cap), `judgments`, `quote`, `host_effort` (`questions` and rough `tokens_low`-`tokens_high`, mostly cached reads), `official_report`, and a short-lived `plan_token` (`plan_token_expires_at`).\n\nShare exact `quote.credits` and `quote.balance_credits` in plain words; call `confirm_teardown_plan` only after approval (confirm directly if `quote.credits` is 0). If `official_report.purchased` is true, suggest reading it first (chart data charges separately); if `official_report.exists` is true and not purchased, quote `official_report.price_credits` beside `quote.credits` so the user can choose unlocking the finished report now or running a self-run teardown. If `quote.enough_balance` is false, share `ADD_CREDITS` links.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host\":{\"browser\":false,\"subagents\":false}}\n{\"site\":\"example.com\",\"mode\":\"full\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n```",
+        "description": "For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners website teardown, returning a signed `plan_token`. Read-only: creates no plan and spends or reserves nothing.\n\nUse when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar. Use `lookup_site_traffic` for traffic/age or `get_teardown_report` for an official report.\n\nReturns `scope`, `assignments_preview` (provisional), `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots` on `find-a-direction`/`full`; `evidence_screenshots` bill as used; `quote_check_fetches` cost zero credits up to the cap), `judgments`, `quote`, `host_effort` (`questions`, `tokens_low`-`tokens_high`, `minutes_low`-`minutes_high` — full runs take tens of minutes), `official_report` (`issue`, `data_as_of`, `price_credits`, `languages`, `chapters_count`, `has_scorecard`), optional `full_mode_comparison`, and `plan_token`.\n\nShare exact `quote.credits`, cap (`quote.max_credits`), `quote.balance_credits`, wait time, and AI effort plainly without internal reservation or question breakdowns; confirm only after approval (or directly if 0). If `official_report.purchased` is true, suggest reading it first. If `official_report.exists` and not purchased, skip calling `get_teardown_report` just to quote; compare `official_report.price_credits` (instant, zero AI quota, noting `issue`/`data_as_of`) against `quote.credits` (plus `full_mode_comparison`) and offer `focus` for recent changes. If `quote.enough_balance` is false, share `ADD_CREDITS` links.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host\":{\"browser\":false,\"subagents\":false}}\n{\"site\":\"example.com\",\"mode\":\"full\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -2637,6 +2641,20 @@
                     "null"
                   ],
                   "minimum": 0
+                },
+                "minutes_low": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "minutes_high": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
                 }
               },
               "required": [
@@ -2651,6 +2669,28 @@
                 },
                 "purchased": {
                   "type": "boolean"
+                },
+                "issue": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "data_as_of": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "published_at": {
                   "anyOf": [
@@ -2668,11 +2708,98 @@
                     "number",
                     "null"
                   ]
+                },
+                "languages": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+                  }
+                },
+                "chapters_count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "has_scorecard": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
                 }
               },
               "required": [
                 "exists",
                 "purchased"
+              ]
+            },
+            "full_mode_comparison": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "credits": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "max_credits": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "questions": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "tokens_low": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "tokens_high": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "minutes_low": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "minutes_high": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "hands_on": {
+                      "type": "string",
+                      "enum": [
+                        "included",
+                        "skipped_no_browser",
+                        "not_in_scope"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "credits",
+                    "max_credits",
+                    "questions",
+                    "hands_on"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "plan_token": {
@@ -2897,7 +3024,7 @@
           "RATE_LIMITED",
           "INTERNAL_ERROR"
         ],
-        "local_description": "For the main agent: calculate the scope, task preview, and data lists for a Quiet Winners website teardown on this self-hosted server, returning a signed `plan_token`. Read-only: creates no plan. A self-hosted server spends no Quiet Winners credits, so `quote.credits` is always 0 and balance fields do not apply.\n\nUse this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar.\n\nReturns `scope` (questions vs. reused local findings and `hands_on` status), `assignments_preview` (provisional; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (free public sources plus configured user keys; do not query manually), `agent_triggered_sources`, `judgments`, `quote`, `host_effort` (`questions` and rough `tokens_low`-`tokens_high`), and a short-lived `plan_token` (`plan_token_expires_at`). `official_report` is always empty and `on_board` always false here.\n\nCall `confirm_teardown_plan` with `plan_token` right away: nothing needs approval. An automatic source with no covering key fails after confirming and names the keys that supply it.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host\":{\"browser\":false,\"subagents\":false}}\n{\"site\":\"example.com\",\"mode\":\"quick\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n```",
+        "local_description": "For the main agent: calculate the scope, task preview, and data lists for a Quiet Winners website teardown on this self-hosted server, returning a signed `plan_token`. Read-only: creates no plan. A self-hosted server spends no Quiet Winners credits, so `quote.credits` is always 0 and balance fields do not apply.\n\nUse this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar.\n\nReturns `scope` (questions vs. reused local findings and `hands_on` status), `assignments_preview` (provisional; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (free public sources plus configured user keys; do not query manually), `agent_triggered_sources`, `judgments`, `quote`, `host_effort` (`questions`, rough `tokens_low`-`tokens_high`, and rough wall-clock `minutes_low`-`minutes_high`), and a short-lived `plan_token` (`plan_token_expires_at`). `official_report` is always empty and `on_board` always false here.\n\nCall `confirm_teardown_plan` with `plan_token` right away: nothing needs approval. An automatic source with no covering key fails after confirming and names the keys that supply it.\n\nExamples:\n```json\n{\"site\":\"example.com\",\"mode\":\"find-a-direction\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n{\"site\":\"example.com\",\"focus\":[\"how-much-it-makes\"],\"host\":{\"browser\":false,\"subagents\":false}}\n{\"site\":\"example.com\",\"mode\":\"quick\",\"host\":{\"browser\":true,\"subagents\":true},\"skill_version\":\"0.1.0\"}\n```",
         "local_parameters": {
           "max_credits": "Ignored on a self-hosted server: its plans never spend credits, so the cap stays 0.",
           "force_refresh_questions": "Optional list of question ids to fetch fresh instead of reusing recent findings. Any question can be refreshed at zero cost."
@@ -28700,7 +28827,7 @@
     },
     {
       "code": "OFFICIAL_REPORT_AVAILABLE",
-      "message": "An official Quiet Winners teardown report already exists for this site; check its price with `get_teardown_report` before running a teardown."
+      "message": "An official teardown report exists for this site; use `official_report` to compare its `issue`, price, and scope against a self-run teardown, and call `get_teardown_report` only if the user wants to preview or unlock it."
     },
     {
       "code": "OFFICIAL_REPORT_PURCHASED",
@@ -28770,7 +28897,7 @@
     {
       "code": "READ_OFFICIAL_REPORT",
       "tool": "get_teardown_report",
-      "message": "Call `get_teardown_report` to read this site's official teardown report first."
+      "message": "Call `get_teardown_report` when the user wants to read, preview, or unlock this site's official teardown report."
     },
     {
       "code": "INSTALL_SKILL",

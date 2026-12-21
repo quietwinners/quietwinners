@@ -8,11 +8,11 @@ Plan and quote a site teardown
 
 For the main agent: calculate the scope, task preview, data lists, and credit quote for a Quiet Winners website teardown, returning a signed `plan_token`. Read-only: creates no plan and spends or reserves nothing.
 
-Use this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar. Use `lookup_site_traffic` for a traffic/age check or `get_teardown_report` for an existing official report.
+Use when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar. Use `lookup_site_traffic` for traffic/age or `get_teardown_report` for an official report.
 
-Returns `scope` (questions vs. reused findings and `hands_on` status), `assignments_preview` (provisional; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots` quoted on `find-a-direction`/`full`, skipped on `quick`/`focus`-only; `evidence_screenshots` bill as used; `quote_check_fetches` cost zero credits up to the plan cap), `judgments`, `quote`, `host_effort` (`questions` and rough `tokens_low`-`tokens_high`, mostly cached reads), `official_report`, and a short-lived `plan_token` (`plan_token_expires_at`).
+Returns `scope`, `assignments_preview` (provisional), `auto_fetched_on_confirm`, `agent_triggered_sources`, `usage_charges` (`site_screenshots` on `find-a-direction`/`full`; `evidence_screenshots` bill as used; `quote_check_fetches` cost zero credits up to the cap), `judgments`, `quote`, `host_effort` (`questions`, `tokens_low`-`tokens_high`, `minutes_low`-`minutes_high` — full runs take tens of minutes), `official_report` (`issue`, `data_as_of`, `price_credits`, `languages`, `chapters_count`, `has_scorecard`), optional `full_mode_comparison`, and `plan_token`.
 
-Share exact `quote.credits` and `quote.balance_credits` in plain words; call `confirm_teardown_plan` only after approval (confirm directly if `quote.credits` is 0). If `official_report.purchased` is true, suggest reading it first (chart data charges separately); if `official_report.exists` is true and not purchased, quote `official_report.price_credits` beside `quote.credits` so the user can choose unlocking the finished report now or running a self-run teardown. If `quote.enough_balance` is false, share `ADD_CREDITS` links.
+Share exact `quote.credits`, cap (`quote.max_credits`), `quote.balance_credits`, wait time, and AI effort plainly without internal reservation or question breakdowns; confirm only after approval (or directly if 0). If `official_report.purchased` is true, suggest reading it first. If `official_report.exists` and not purchased, skip calling `get_teardown_report` just to quote; compare `official_report.price_credits` (instant, zero AI quota, noting `issue`/`data_as_of`) against `quote.credits` (plus `full_mode_comparison`) and offer `focus` for recent changes. If `quote.enough_balance` is false, share `ADD_CREDITS` links.
 
 Examples:
 ```json
@@ -27,7 +27,7 @@ For the main agent: calculate the scope, task preview, and data lists for a Quie
 
 Use this when the user asks to tear down a site, see how it grew or makes money, or decide whether to build something similar.
 
-Returns `scope` (questions vs. reused local findings and `hands_on` status), `assignments_preview` (provisional; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (free public sources plus configured user keys; do not query manually), `agent_triggered_sources`, `judgments`, `quote`, `host_effort` (`questions` and rough `tokens_low`-`tokens_high`), and a short-lived `plan_token` (`plan_token_expires_at`). `official_report` is always empty and `on_board` always false here.
+Returns `scope` (questions vs. reused local findings and `hands_on` status), `assignments_preview` (provisional; final `assignments` come from `confirm_teardown_plan`), `auto_fetched_on_confirm` (free public sources plus configured user keys; do not query manually), `agent_triggered_sources`, `judgments`, `quote`, `host_effort` (`questions`, rough `tokens_low`-`tokens_high`, and rough wall-clock `minutes_low`-`minutes_high`), and a short-lived `plan_token` (`plan_token_expires_at`). `official_report` is always empty and `on_board` always false here.
 
 Call `confirm_teardown_plan` with `plan_token` right away: nothing needs approval. An automatic source with no covering key fails after confirming and names the keys that supply it.
 

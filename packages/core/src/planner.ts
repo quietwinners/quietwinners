@@ -544,6 +544,53 @@ export function hostEffortTokens(
   return { low: tokens(0.6 * agentQuestions), high: tokens(agentQuestions) };
 }
 
+export interface HostEffortTimeInput {
+  agentQuestions: number;
+  researchGroups: number;
+  mode: string | null;
+  handsOnIncluded: boolean;
+}
+
+function roundEffortMinutes(minutes: number): number {
+  if (minutes <= 0) return 0;
+  if (minutes <= 15) return Math.max(1, Math.round(minutes));
+  return Math.round(minutes / 5) * 5;
+}
+
+/**
+ * Rough wall-clock duration estimate in minutes for a self-run teardown, covering server
+ * collection, research turns (accelerated when split across parallel subagents), hands-on browser
+ * checks when in scope, judgments, and report writing.
+ */
+export function hostEffortMinutes(input: HostEffortTimeInput): { low: number; high: number } {
+  const questions = Math.max(0, input.agentQuestions);
+  const parallelFactor = input.researchGroups >= 2 ? Math.min(input.researchGroups, 4) * 0.65 : 1;
+  const researchLow = (questions * 0.45) / parallelFactor;
+  const researchHigh = (questions * 0.8) / parallelFactor;
+
+  let baseLow = 2;
+  let baseHigh = 4;
+  if (input.mode === "full") {
+    baseLow = 12;
+    baseHigh = 22;
+  } else if (input.mode === "find-a-direction") {
+    baseLow = 6;
+    baseHigh = 12;
+  } else if (input.mode === "quick") {
+    baseLow = 3;
+    baseHigh = 6;
+  }
+
+  if (input.handsOnIncluded) {
+    baseLow += 4;
+    baseHigh += 8;
+  }
+
+  const low = roundEffortMinutes(baseLow + researchLow);
+  const high = Math.max(low, roundEffortMinutes(baseHigh + researchHigh));
+  return { low, high };
+}
+
 /** Creates a zero-price list covering every data and judgment question for free/local planning. */
 export function zeroPriceList(reg: Registry, version = "local-free"): PriceList {
   const data: Record<string, number> = {};

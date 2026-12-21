@@ -197,8 +197,13 @@ export interface StoredTask {
 export interface OfficialReportMeta {
   exists: boolean;
   purchased: boolean;
+  issue?: string | null;
+  data_as_of?: string | null;
   published_at: string | null;
   price_credits: number | null;
+  languages?: string[];
+  chapters_count?: number | null;
+  has_scorecard?: boolean | null;
 }
 
 /** Port 1: Site research, plan, evidence, panel, task, and saved teardown persistence. */

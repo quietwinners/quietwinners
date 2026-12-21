@@ -12,7 +12,7 @@ Use when an official report exists (`rows[].report.exists` on the leaderboard or
 
 Long chapters split into whole-section parts under ~20,000 tokens: `chapter.part` gives index and total, and when `chapter.next_cursor` is not null, pass it as `cursor` for the next part. Each part includes only evidence cited by its sections (overflowing evidence continues in the next part with empty `markdown`). For `observation` items, `evidence[].quote` is a reader-facing summary rather than verbatim page text. Quotes over ~800 chars trim cleanly and set `quote_truncated` (true) and `quote_length` (full length in Unicode code points); open `url` for the full text.
 
-When `access.purchased` is false, chapter prose is omitted (even on open leaderboard rows, which include only the site name and one-page summary), `cursor` is ignored, and `access` returns `price_credits`, `balance_credits`, and a short-lived `confirm_code`. Share price and balance in plain words; once the user agrees, call `buy_teardown_report` with `confirm_code`, then read chapter by chapter.
+When `access.purchased` is false, chapter prose and paid chapter subtitles are omitted (`chapters` lists standard chapter names and `section_count` only, alongside the site name and one-page summary), `cursor` is ignored, and `access` returns `price_credits`, `balance_credits`, and a short-lived `confirm_code`. Share price and balance in plain words; once the user agrees, call `buy_teardown_report` with `confirm_code`, then read chapter by chapter.
 
 ## Parameters
 

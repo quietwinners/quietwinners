@@ -123,7 +123,9 @@
         "properties": {
           "questions": { "type": "integer", "minimum": 0 },
           "tokens_low": { "type": ["integer", "null"], "minimum": 0 },
-          "tokens_high": { "type": ["integer", "null"], "minimum": 0 }
+          "tokens_high": { "type": ["integer", "null"], "minimum": 0 },
+          "minutes_low": { "type": ["integer", "null"], "minimum": 0 },
+          "minutes_high": { "type": ["integer", "null"], "minimum": 0 }
         },
         "required": ["questions"]
       },
@@ -132,10 +134,35 @@
         "properties": {
           "exists": { "type": "boolean" },
           "purchased": { "type": "boolean" },
+          "issue": { "anyOf": [{ "$ref": "#/$defs/issue" }, { "type": "null" }] },
+          "data_as_of": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
           "published_at": { "anyOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
-          "price_credits": { "type": ["number", "null"] }
+          "price_credits": { "type": ["number", "null"] },
+          "languages": { "type": "array", "items": { "$ref": "#/$defs/language" } },
+          "chapters_count": { "type": ["integer", "null"], "minimum": 0 },
+          "has_scorecard": { "type": ["boolean", "null"] }
         },
         "required": ["exists", "purchased"]
+      },
+      "full_mode_comparison": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "credits": { "$ref": "#/$defs/credits" },
+              "max_credits": { "$ref": "#/$defs/credits" },
+              "questions": { "type": "integer", "minimum": 0 },
+              "tokens_low": { "type": ["integer", "null"], "minimum": 0 },
+              "tokens_high": { "type": ["integer", "null"], "minimum": 0 },
+              "minutes_low": { "type": ["integer", "null"], "minimum": 0 },
+              "minutes_high": { "type": ["integer", "null"], "minimum": 0 },
+              "hands_on": { "type": "string", "enum": ["included", "skipped_no_browser", "not_in_scope"] }
+            },
+            "required": ["credits", "max_credits", "questions", "hands_on"],
+            "additionalProperties": false
+          },
+          { "type": "null" }
+        ]
       },
       "plan_token": { "$ref": "#/$defs/plan_token" },
       "plan_token_expires_at": { "$ref": "#/$defs/datetime" }

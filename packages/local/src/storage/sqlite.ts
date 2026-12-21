@@ -965,8 +965,13 @@ export class SqliteSiteResearchStore
     return {
       exists: false,
       purchased: false,
+      issue: null,
+      data_as_of: null,
       published_at: null,
       price_credits: null,
+      languages: [],
+      chapters_count: null,
+      has_scorecard: null,
     };
   }
 

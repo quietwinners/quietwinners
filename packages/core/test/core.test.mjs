@@ -33,6 +33,7 @@ import {
   figureShapeProblems,
   filterVisibleWatchUpdates,
   handleMcpMessage,
+  hostEffortMinutes,
   hostEffortTokens,
   inputsShaOf,
   isFigureOnly,
@@ -120,7 +121,7 @@ describe("registry & closure snapshots", () => {
   test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 30 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
-    assert.equal(MCP_CONTRACT.interfaceVersion, "3.3.0");
+    assert.equal(MCP_CONTRACT.interfaceVersion, "3.4.0");
     assert.equal(MCP_CONTRACT.tools.length, 30);
     assert.equal(MCP_TOOL_NAMES.length, 30);
     assert.equal(MCP_ERROR_CODES.length, 62);
@@ -225,6 +226,15 @@ describe("planner invariants & properties", () => {
     assert.ok(assignments.length >= 1);
     const effort = hostEffortTokens(10, 1);
     assert.ok(effort.low > 0 && effort.high >= effort.low);
+
+    const quickMin = hostEffortMinutes({ agentQuestions: 12, researchGroups: 0, mode: "quick", handsOnIncluded: false });
+    const dirMin = hostEffortMinutes({ agentQuestions: 36, researchGroups: 2, mode: "find-a-direction", handsOnIncluded: false });
+    const fullParallel = hostEffortMinutes({ agentQuestions: 70, researchGroups: 4, mode: "full", handsOnIncluded: true });
+    const fullSeq = hostEffortMinutes({ agentQuestions: 68, researchGroups: 0, mode: "full", handsOnIncluded: false });
+    assert.ok(quickMin.low >= 5 && quickMin.high >= quickMin.low);
+    assert.ok(dirMin.low >= 15 && dirMin.high >= 30);
+    assert.ok(fullParallel.low >= 25 && fullParallel.high >= 45);
+    assert.ok(fullSeq.low > fullParallel.low && fullSeq.high > fullParallel.high);
   });
 
   test("split vs combined focus produces identical closed requirement set", () => {
