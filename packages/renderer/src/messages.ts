@@ -411,7 +411,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.proof.dataSourcesSeparator": ", ",
   "workspace.playbooks.proof.dataSource.live_traffic_lookup": "Traffic checker",
   "workspace.playbooks.proof.dataSource.graph_traffic": "Traffic history",
-  "workspace.playbooks.proof.dataSource.leaderboard": "Leaderboard",
+  "workspace.playbooks.proof.dataSource.leaderboard": "Rising sites",
   "workspace.playbooks.proof.dataSource.site_research": "Site research",
   "workspace.playbooks.proof.dataSource.official_report": "Official report",
   "workspace.playbooks.proof.dataSource.site_diffs": "Observed site changes",

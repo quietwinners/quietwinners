@@ -410,7 +410,7 @@ export const ES_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.proof.dataSourcesSeparator": ", ",
   "workspace.playbooks.proof.dataSource.live_traffic_lookup": "Consulta de tráfico",
   "workspace.playbooks.proof.dataSource.graph_traffic": "Historial de tráfico",
-  "workspace.playbooks.proof.dataSource.leaderboard": "Ranking de sitios",
+  "workspace.playbooks.proof.dataSource.leaderboard": "Sitios en alza",
   "workspace.playbooks.proof.dataSource.site_research": "Investigación del sitio",
   "workspace.playbooks.proof.dataSource.official_report": "Informe oficial",
   "workspace.playbooks.proof.dataSource.site_diffs": "Cambios observados del sitio",

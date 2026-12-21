@@ -248,7 +248,7 @@ export function renderPlaybookMarkdown(
     const proofDataSourceLabels: Record<string, string> = {
       live_traffic_lookup: "Traffic checker",
       graph_traffic: "Traffic history",
-      leaderboard: "Leaderboard",
+      leaderboard: "Rising sites",
       site_research: "Site research",
       official_report: "Official report",
       site_diffs: "Observed site changes",

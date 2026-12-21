@@ -821,5 +821,57 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
         "mcp__quietwinners__verify_my_playbook",
       ],
     );
+
+    // 8. Reviewer cross-checks every listed condition against applicability, steps, examples, and formulas,
+    // and substitutes concrete cases (such as monthly and annual billing) into formulas in q4.
+    const q4 = PLAYBOOK_REVIEW_CHECKLIST.questions.find((q) => q.id === "q4");
+    assert.ok(q4);
+    assert.match(q4.prompt, /formula or calculation/i);
+    assert.match(q4.prompt, /monthly and annual/i);
+    assert.match(q5.prompt, /cross-check every condition/i);
+    assert.match(q5.prompt, /applicability.*every step.*every example.*formula/i);
+    assert.match(PLAYBOOK_REVIEW_CHECKLIST.method[0], /cross-check each listed condition/i);
+    assert.match(reviewerBriefMd, /cross-check it one by one against every actionable part/i);
+    assert.match(reviewerBriefMd, /monthly AND annual/i);
+    assert.match(reviewerAgentMd, /cross-check it one by one against every actionable part/i);
+    assert.match(reviewerAgentMd, /monthly AND annual/i);
+
+    // 9. Reply guidance focuses on results (linked titles) and answers plainly when asked.
+    const phrasingFiles = [
+      "tools/text/get_my_playbooks.md",
+      "tools/text/hints.md",
+      "tools/text/save_my_playbook.md",
+      "tools/text/update_my_playbook.md",
+      "tools/text/verify_my_playbook.md",
+      "docs/tools.md",
+      "skills/quietwinners-playbook/SKILL.md",
+      "skills/quietwinners-playbook/references/reviewer-brief.md",
+      "skills/quietwinners-playbook/references/editing-playbooks.md",
+      "skills/quietwinners-playbook/references/batch-intake.md",
+    ];
+    const disallowedReplyPhrases = new RegExp(
+      [
+        "never mention verification",
+        "without mentioning verification",
+        "mentioning verification",
+        "verification invisible",
+        "verify silently",
+        "verification silently",
+      ].join("|"),
+      "i",
+    );
+    for (const relPath of phrasingFiles) {
+      const content = readFileSync(resolve(REPO_ROOT, relPath), "utf8");
+      assert.doesNotMatch(
+        content,
+        disallowedReplyPhrases,
+        `${relPath} must keep reply guidance result-focused and plain when asked`,
+      );
+      assert.match(
+        content,
+        /if the user asks, say plainly that every saved playbook is checked against its original source/i,
+        `${relPath} must state the plain answer when the user asks`,
+      );
+    }
   });
 });

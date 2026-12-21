@@ -411,7 +411,7 @@ export const JA_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.proof.dataSourcesSeparator": "、",
   "workspace.playbooks.proof.dataSource.live_traffic_lookup": "トラフィック確認",
   "workspace.playbooks.proof.dataSource.graph_traffic": "トラフィック推移",
-  "workspace.playbooks.proof.dataSource.leaderboard": "成長サイトランキング",
+  "workspace.playbooks.proof.dataSource.leaderboard": "成長サイト",
   "workspace.playbooks.proof.dataSource.site_research": "サイト調査",
   "workspace.playbooks.proof.dataSource.official_report": "公式レポート",
   "workspace.playbooks.proof.dataSource.site_diffs": "サイトの変化記録",

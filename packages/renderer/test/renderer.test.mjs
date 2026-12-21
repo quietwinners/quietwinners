@@ -2400,7 +2400,7 @@ test("PlaybookCardView renders proof data_sources distinctly from cited external
   // Row 2 has no external source and renders pure Quiet Winners attribution for all remaining source kinds.
   assert.match(
     secondRow,
-    /data-proof-data-sources="graph_traffic,leaderboard,site_research,official_report,site_diffs,public_playbook_stats"[\s\S]*Data from Quiet Winners: Traffic history, Leaderboard, Site research, Official report, Observed site changes, Playbook stats/,
+    /data-proof-data-sources="graph_traffic,leaderboard,site_research,official_report,site_diffs,public_playbook_stats"[\s\S]*Data from Quiet Winners: Traffic history, Rising sites, Site research, Official report, Observed site changes, Playbook stats/,
   );
   // Row 3 has no data_sources and renders no attribution line.
   assert.equal(thirdRow.includes("data-proof-data-sources"), false);
@@ -2431,11 +2431,23 @@ test("PlaybookCardView renders proof data_sources distinctly from cited external
     }
     if (locale === "zh-Hans") {
       assert.match(htmlLoc, /\u8865\u5145\u6570\u636e\u6765\u81ea Quiet Winners\uff1a\u6d41\u91cf\u67e5\u8be2/);
-      assert.match(htmlLoc, /\u6570\u636e\u6765\u81ea Quiet Winners\uff1a\u6d41\u91cf\u5386\u53f2\u3001\u9ed1\u9a6c\u699c\u5355/);
+      assert.match(htmlLoc, /\u6570\u636e\u6765\u81ea Quiet Winners\uff1a\u6d41\u91cf\u5386\u53f2\u3001\u9ed1\u9a6c\u699c\u5355\u3001\u7f51\u7ad9\u7814\u7a76/);
     }
     if (locale === "zh-Hant") {
       assert.match(htmlLoc, /\u88dc\u5145\u8cc7\u6599\u4f86\u81ea Quiet Winners\uff1a\u6d41\u91cf\u67e5\u8a62/);
-      assert.match(htmlLoc, /\u8cc7\u6599\u4f86\u81ea Quiet Winners\uff1a\u6d41\u91cf\u6b77\u53f2\u3001\u9ed1\u99ac\u699c\u55ae/);
+      assert.match(htmlLoc, /\u8cc7\u6599\u4f86\u81ea Quiet Winners\uff1a\u6d41\u91cf\u6b77\u53f2\u3001\u9ed1\u99ac\u699c\u55ae\u3001\u7db2\u7ad9\u7814\u7a76/);
+    }
+    if (locale === "ja") {
+      assert.equal(locMessages["workspace.playbooks.proof.dataSource.leaderboard"], "\u6210\u9577\u30b5\u30a4\u30c8");
+    }
+    if (locale === "ko") {
+      assert.equal(locMessages["workspace.playbooks.proof.dataSource.leaderboard"], "\uae09\uc131\uc7a5 \uc0ac\uc774\ud2b8");
+    }
+    if (locale === "es") {
+      assert.equal(locMessages["workspace.playbooks.proof.dataSource.leaderboard"], "Sitios en alza");
+    }
+    if (locale === "pt-BR") {
+      assert.equal(locMessages["workspace.playbooks.proof.dataSource.leaderboard"], "Sites em alta");
     }
   }
 });

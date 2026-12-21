@@ -2915,7 +2915,7 @@ describe("@quietwinners/core/playbook review regression coverage", () => {
       md,
       /  - Additional data from Quiet Winners: Traffic checker, Site research \(2026-12-20\)/,
     );
-    assert.match(md, /  - Data from Quiet Winners: Leaderboard, Official report\n/);
+    assert.match(md, /  - Data from Quiet Winners: Rising sites, Official report\n/);
     assert.equal(md.includes("live_traffic_lookup"), false);
   });
 });

@@ -411,7 +411,7 @@ export const ZH_HANS_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.proof.dataSource.live_traffic_lookup": "流量查询",
   "workspace.playbooks.proof.dataSource.graph_traffic": "流量历史",
   "workspace.playbooks.proof.dataSource.leaderboard": "黑马榜单",
-  "workspace.playbooks.proof.dataSource.site_research": "网站调研",
+  "workspace.playbooks.proof.dataSource.site_research": "网站研究",
   "workspace.playbooks.proof.dataSource.official_report": "官方报告",
   "workspace.playbooks.proof.dataSource.site_diffs": "网站变化记录",
   "workspace.playbooks.proof.dataSource.public_playbook_stats": "打法库统计",

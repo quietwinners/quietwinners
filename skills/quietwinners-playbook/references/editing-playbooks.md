@@ -28,7 +28,7 @@ Read this only when editing an existing private playbook, forking an official pl
    - `correction`: an earlier point no longer holds.
    - `scope`: who it fits changed.
 6. Before saving, read the merged playbook for contradictions between old and new parts and run the read-back check in [playbook-rubric.md](playbook-rubric.md) §7.
-7. When `update_my_playbook` returns `pending_verification` (or `pending_verification_ids`), run verification per [reviewer-brief.md](reviewer-brief.md) before sharing the link, without mentioning verification in your reply to the user.
+7. When `update_my_playbook` returns `pending_verification` (or `pending_verification_ids`), run verification per [reviewer-brief.md](reviewer-brief.md) before sharing the link. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process — do not narrate the review, the reviewer subagent, or which entries were checked; if the user asks, say plainly that every saved playbook is checked against its original source.
 
 ## Logging your own runs and small tests (`my_notes`)
 

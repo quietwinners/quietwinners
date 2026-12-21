@@ -222,8 +222,8 @@ export interface PlaybookReviewChecklist {
 
 export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
   method: [
-    "Do q5 first: call read_source to read the full source page(s) whenever a source is truncated — and ALWAYS read full source pages for official rules of platforms, card networks, or app stores — list every opposite result, caveat, condition, and exception before comparing against the draft, then check whether the draft includes them.",
-    "Check every fact one-to-one against the verbatim quotes beside it, paying close attention to denominators, baselines, sample scope, who made the claim, and whether a claim is speculation.",
+    "Do q5 first: call read_source to read the full source page(s) whenever a source is truncated — and ALWAYS read full source pages for official rules of platforms, card networks, or app stores — list every opposite result, caveat, eligibility requirement, time window, and exception from the source before comparing against the draft. Then cross-check each listed condition one by one against every actionable part of the draft — applicability (when_to_use, when_not_to_use, conditions), every step, every example (emails, UI copy, code), and every formula or worked calculation: does that part actually satisfy the condition? Any place that violates a condition is a defect to fix, even if the rule is quoted elsewhere.",
+    "Check every fact one-to-one against the verbatim quotes beside it, paying close attention to denominators, baselines, sample scope, who made the claim, and whether a claim is speculation. Whenever the draft states a formula or calculation, plug in concrete values for every case the draft covers (such as monthly vs. annual billing, or different plans and durations) and verify the result and units hold in every case.",
     "Fix only errors that would mislead a reader or cause wrong execution; do not add optional polish or bloat.",
     "Quotes marked from_image come from images, charts, or screenshots and will not appear in plain page text.",
     "proof[].host names the site the case is about, not the website hosting the article.",
@@ -249,12 +249,12 @@ export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
     {
       id: "q4",
       prompt:
-        "For every percentage or number, what is it a percentage of, what is it compared against, and over what time window?",
+        "For every percentage, number, or formula, what is it a percentage of, what is it compared against, and over what time window? Whenever the draft states a formula or calculation, substitute concrete values for every case the draft covers (such as monthly and annual billing, or different plans) and check whether the result and units still hold.",
     },
     {
       id: "q5",
       prompt:
-        "Does the same source page contain opposite results or essential conditions left out of the draft? When covering official rules of platforms, card networks, or app stores, are all conditions and exceptions stated completely (such as price increases vs. decreases, all duration options, or monthly vs. annual billing)?",
+        "Does the same source page contain opposite results or essential conditions left out of the draft? When covering official rules of platforms, card networks, or app stores, are all conditions and exceptions stated completely (such as price increases vs. decreases, all duration options, or monthly vs. annual billing)? Cross-check every condition listed from the source against every actionable part of the draft — applicability, every step, every example (emails, copy, code), and every formula or calculation — and confirm none violate a condition.",
     },
     {
       id: "q6",

@@ -410,7 +410,7 @@ export const KO_MESSAGES: Readonly<Record<string, string>> = {
   "workspace.playbooks.proof.dataSourcesSeparator": ", ",
   "workspace.playbooks.proof.dataSource.live_traffic_lookup": "트래픽 조회",
   "workspace.playbooks.proof.dataSource.graph_traffic": "트래픽 추이",
-  "workspace.playbooks.proof.dataSource.leaderboard": "급성장 사이트 랭킹",
+  "workspace.playbooks.proof.dataSource.leaderboard": "급성장 사이트",
   "workspace.playbooks.proof.dataSource.site_research": "사이트 조사",
   "workspace.playbooks.proof.dataSource.official_report": "공식 리포트",
   "workspace.playbooks.proof.dataSource.site_diffs": "사이트 변화 기록",
