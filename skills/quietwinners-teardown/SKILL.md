@@ -35,6 +35,7 @@ Hosted teardowns run by Quiet Winners (`request_hosted_teardown`, cloud version)
 9. **Deliver**:
    - `focus` only: call `confirm_teardown_plan` (`action` `complete`), answer in chat with numbers, calculations, and source links, and note quoted vs. actual credits spent (`spent_credits`).
    - `mode`: dispatch the writer, wait for the **My reports** `url` and `spent_credits`, and share the link with quoted vs. actual credits spent in plain words before ending your turn.
+   - **Reusable playbooks** (only when `quietwinners-playbook` is available, never on `quick`): if the writer returned borrowable leads (or your own findings on `focus`-only or subagent-free runs surfaced concrete reusable moves), follow the post-teardown offer path in `quietwinners-playbook` to append a short candidate list after the report link or answer — without checking or calling playbook tools before delivering. Omit the section when no leads qualify. When the user picks items, hand off to `quietwinners-playbook`.
 
 ## Split the work
 
