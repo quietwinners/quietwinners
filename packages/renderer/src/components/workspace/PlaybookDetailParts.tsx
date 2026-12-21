@@ -12,7 +12,7 @@ import type {
   PlaybookSource,
   PlaybookStep,
 } from "@quietwinners/core/browser";
-import { ArrowRight, Check, Copy } from "lucide-react";
+import { ArrowRight, Check, Copy, Database } from "lucide-react";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { RendererLink, sanitizeRendererHref, useRendererContext } from "../../i18n.js";
@@ -112,6 +112,29 @@ function formatProofOrigin(
   if (!token) return "";
   const key = `workspace.playbooks.proof.origin.${token}`;
   return Object.prototype.hasOwnProperty.call(messages, key) ? t(key) : "";
+}
+
+function formatProofDataSources(
+  rawSources: unknown,
+  messages: Readonly<Record<string, string>>,
+  t: (key: string) => string,
+): { tokens: string[]; labels: string[] } {
+  if (!Array.isArray(rawSources) || rawSources.length === 0) {
+    return { tokens: [], labels: [] };
+  }
+  const seen = new Set<string>();
+  const tokens: string[] = [];
+  const labels: string[] = [];
+  for (const raw of rawSources) {
+    const token = asTrimmedText(raw);
+    if (!token || seen.has(token)) continue;
+    const key = `workspace.playbooks.proof.dataSource.${token}`;
+    if (!Object.prototype.hasOwnProperty.call(messages, key)) continue;
+    seen.add(token);
+    tokens.push(token);
+    labels.push(t(key));
+  }
+  return { tokens, labels };
 }
 
 /** One evidence row: the site's logo, its name, year and origin, the number that matters, and what happened. */
@@ -250,6 +273,32 @@ export function EvidenceList({
         const caseMeta = [yearLabel, originLabel]
           .filter(Boolean)
           .join(t("workspace.playbooks.listSeparator"));
+        const { tokens: dataSourceTokens, labels: dataSourceLabels } = formatProofDataSources(
+          item.data_sources,
+          messages,
+          t,
+        );
+        const verifiedAtRaw = asTrimmedText(item.verified_at);
+        const verifiedDate = verifiedAtRaw ? formatters.formatDate(verifiedAtRaw) : "";
+        const hasExternalSource = Boolean(primaryLinkEntry || primaryMetaSource);
+        const dataSourcesText =
+          dataSourceLabels.length > 0
+            ? t(
+                hasExternalSource
+                  ? verifiedDate
+                    ? "workspace.playbooks.proof.dataSourcesAddedWithDate"
+                    : "workspace.playbooks.proof.dataSourcesAdded"
+                  : verifiedDate
+                    ? "workspace.playbooks.proof.dataSourcesWithDate"
+                    : "workspace.playbooks.proof.dataSources",
+                {
+                  sources: dataSourceLabels.join(
+                    t("workspace.playbooks.proof.dataSourcesSeparator"),
+                  ),
+                  ...(verifiedDate ? { date: verifiedDate } : {}),
+                },
+              )
+            : "";
 
         return (
           <CaseRow
@@ -271,6 +320,20 @@ export function EvidenceList({
             {caveat ? (
               <p className="qw-pb-text qw-pb-case-caveat" data-proof-caveat="true">
                 <PlaybookCitedText text={caveat} cite={cite} scopeKey={`caveat-${idx}`} />
+              </p>
+            ) : null}
+            {dataSourcesText ? (
+              <p
+                className="qw-pb-case-data-sources"
+                data-proof-data-sources={dataSourceTokens.join(",")}
+              >
+                <Database
+                  className="qw-pb-case-data-sources-icon"
+                  size={13}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+                <span>{dataSourcesText}</span>
               </p>
             ) : null}
           </CaseRow>

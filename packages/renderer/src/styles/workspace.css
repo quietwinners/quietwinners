@@ -1988,6 +1988,22 @@
   color: var(--qw-ink-secondary, #4c5261);
 }
 
+.qw-ui .qw-pb-case-data-sources {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--qw-ink-muted, #646975);
+}
+
+.qw-ui .qw-pb-case-data-sources-icon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--qw-ink-faint, #959bad);
+}
+
 .qw-ui .qw-pb-conflicts {
   margin: 0;
   padding: 0;

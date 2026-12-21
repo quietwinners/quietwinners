@@ -2887,4 +2887,35 @@ describe("@quietwinners/core/playbook review regression coverage", () => {
     assert.ok(movedProblems?.some((p) => p.path === "patch" && p.problem.includes("update_my_playbook")));
     assert.ok(movedProblems?.some((p) => p.path === "action" && p.problem.includes("update_my_playbook")));
   });
+
+  test("renderPlaybookMarkdown renders proof data_sources with readable labels and distinguishes quoted rows", () => {
+    const content = validActiveContent({
+      proof: [
+        {
+          subject: "PulseNote",
+          host: "pulsenote.example",
+          outcome: "positive",
+          metric: "180K monthly visits",
+          takeaway: "In-app referral loop drove sign-ups; current traffic is 180K monthly visits.",
+          quotes: [{ ref: "R1", text: "Referrals accounted for 35% of new sign-ups." }],
+          verified_at: "2026-12-20",
+          data_sources: ["live_traffic_lookup", "site_research"],
+        },
+        {
+          subject: "BoardWave",
+          host: "boardwave.example",
+          outcome: "reference",
+          takeaway: "Featured on the monthly board with an official report.",
+          data_sources: ["leaderboard", "official_report"],
+        },
+      ],
+    });
+    const md = renderPlaybookMarkdown("Referral Loop", "Add an in-app referral prompt.", content);
+    assert.match(
+      md,
+      /  - Additional data from Quiet Winners: Traffic checker, Site research \(2026-12-20\)/,
+    );
+    assert.match(md, /  - Data from Quiet Winners: Leaderboard, Official report\n/);
+    assert.equal(md.includes("live_traffic_lookup"), false);
+  });
 });

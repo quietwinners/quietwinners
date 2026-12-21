@@ -1444,7 +1444,13 @@ test("PlaybookCardView draws a tactic as overview, body and closing, with materi
   const firstRow = html.slice(html.indexOf('data-proof-outcome="positive"'), html.indexOf('data-proof-outcome="cautionary"'));
   assert.match(firstRow, /href="https:\/\/safe-source\.example\/converter-analysis#:~:text=[^"]*"[\s\S]*fastpdf\.example[\s\S]*\+34% sign-ups/);
   assert.match(firstRow, /title="Converter Studio Growth Analysis"/);
-  assert.match(html, /data-proof-outcome="cautionary"[\s\S]*thinclone\.example/);
+  assert.match(
+    firstRow,
+    /data-proof-data-sources="live_traffic_lookup,site_research"[\s\S]*Additional data from Quiet Winners: Traffic checker, Site research \(Dec 2, 2026\)/,
+  );
+  const secondRow = html.slice(html.indexOf('data-proof-outcome="cautionary"'), html.indexOf('data-section-kind="comparison"'));
+  assert.match(secondRow, /thinclone\.example/);
+  assert.equal(secondRow.includes("data-proof-data-sources"), false);
   // Options to choose between sit under the table's own caption, not under "Real examples".
   assert.match(
     html,
@@ -2311,5 +2317,125 @@ test("PlaybookCardView renders proof year and origin, caveats, text-fragment quo
         contestedClaimHtml.indexOf('data-section-kind="claim-evidence"'),
       `${locale} contested claim places conflicts before evidence`,
     );
+  }
+});
+
+test("PlaybookCardView renders proof data_sources distinctly from cited external sources across all 7 locales", () => {
+  const allDataSourceTokens = [
+    "live_traffic_lookup",
+    "graph_traffic",
+    "leaderboard",
+    "site_research",
+    "official_report",
+    "site_diffs",
+    "public_playbook_stats",
+  ];
+  const content = buildStructuredPlaybookContent({
+    proof: [
+      {
+        subject: "PulseNote",
+        host: "pulsenote.example",
+        outcome: "positive",
+        metric: "180K monthly visits",
+        takeaway: "Founder described an in-app referral loop on a podcast; current traffic reaches 180K monthly visits.",
+        quotes: [{ ref: "R1", text: "Referrals grew to 35% of new sign-ups once the prompt sat inside the editor." }],
+        verified_at: "2026-12-20",
+        data_sources: ["live_traffic_lookup", "live_traffic_lookup", "unknown_token"],
+      },
+      {
+        subject: "BoardWave",
+        host: "boardwave.example",
+        outcome: "reference",
+        metric: "3 consecutive board appearances",
+        takeaway: "Tracked directly in Quiet Winners across traffic, research, reports, site changes, and playbook stats.",
+        data_sources: allDataSourceTokens.slice(1),
+      },
+      {
+        subject: "QuoteOnly",
+        host: "quoteonly.example",
+        outcome: "mixed",
+        takeaway: "Only backed by an external article quote with no extra data sources.",
+        quotes: [{ ref: "R2", text: "Switching to annual defaults lowered trial starts by 6%." }],
+      },
+    ],
+    sources: [
+      {
+        ref: "R1",
+        title: "Builder Podcast Episode 19",
+        author: "Alex Host",
+        publisher: "Indie Audio",
+        url: "https://audio.example/ep19",
+        evidence_level: "L4",
+        origin: "author_claim",
+        published_at: "2025-04-10",
+        verified_at: "2026-12-20",
+      },
+      {
+        ref: "R2",
+        title: "Annual Billing Retrospective",
+        author: "Sam Writer",
+        publisher: "Growth Notes",
+        url: "https://notes.example/annual",
+        evidence_level: "L3",
+        origin: "first_party_internal",
+        published_at: "2025-08-01",
+        verified_at: "2026-12-20",
+      },
+    ],
+  });
+
+  const htmlEn = renderPlaybook({
+    playbook: PLAYBOOK_SUMMARY,
+    detail: { content, examples: [] },
+  });
+  const firstRow = htmlEn.slice(htmlEn.indexOf('data-proof-outcome="positive"'), htmlEn.indexOf('data-proof-outcome="reference"'));
+  const secondRow = htmlEn.slice(htmlEn.indexOf('data-proof-outcome="reference"'), htmlEn.indexOf('data-proof-outcome="mixed"'));
+  const thirdRow = htmlEn.slice(htmlEn.indexOf('data-proof-outcome="mixed"'), htmlEn.indexOf('data-section-kind="comparison"'));
+
+  // Row 1 cites an external podcast AND supplements with live_traffic_lookup (deduped, unknown token dropped).
+  assert.match(
+    firstRow,
+    /data-proof-data-sources="live_traffic_lookup"[\s\S]*Additional data from Quiet Winners: Traffic checker \(Dec 20, 2026\)/,
+  );
+  // Row 2 has no external source and renders pure Quiet Winners attribution for all remaining source kinds.
+  assert.match(
+    secondRow,
+    /data-proof-data-sources="graph_traffic,leaderboard,site_research,official_report,site_diffs,public_playbook_stats"[\s\S]*Data from Quiet Winners: Traffic history, Leaderboard, Site research, Official report, Observed site changes, Playbook stats/,
+  );
+  // Row 3 has no data_sources and renders no attribution line.
+  assert.equal(thirdRow.includes("data-proof-data-sources"), false);
+
+  for (const locale of SUPPORTED_LOCALES) {
+    const locMessages = getLocaleMessages(locale);
+    const htmlLoc = renderToString(
+      createElement(
+        RendererProvider,
+        { locale, messages: locMessages },
+        createElement(PlaybookCardView, {
+          mode: "detail",
+          playbook: PLAYBOOK_SUMMARY,
+          detail: { content, examples: [] },
+        }),
+      ),
+    );
+    assert.equal(htmlLoc.includes("workspace.playbooks."), false, `${locale} leaked message key`);
+    assert.equal(htmlLoc.includes("{sources}"), false, `${locale} leaked {sources}`);
+    assert.equal(htmlLoc.includes("{date}"), false, `${locale} leaked {date}`);
+    assert.equal(htmlLoc.includes("\u2014"), false, `${locale} leaked em-dash`);
+    assert.equal(htmlLoc.includes("\u00b7"), false, `${locale} leaked middle dot`);
+    for (const token of allDataSourceTokens) {
+      const label = locMessages[`workspace.playbooks.proof.dataSource.${token}`];
+      assert.ok(label && label.trim().length > 0, `${locale} missing label for ${token}`);
+      assert.ok(htmlLoc.includes(label), `${locale} did not render label "${label}" for ${token}`);
+      assert.equal(visibleText(htmlLoc).includes(token), false, `${locale} leaked raw enum ${token}`);
+    }
+    if (locale === "zh-Hans") {
+      assert.match(htmlLoc, /\u8865\u5145\u6570\u636e\u6765\u81ea Quiet Winners\uff1a\u6d41\u91cf\u67e5\u8be2/);
+      assert.match(htmlLoc, /\u6570\u636e\u6765\u81ea Quiet Winners\uff1a\u6d41\u91cf\u5386\u53f2\u3001\u9ed1\u9a6c\u699c\u5355/);
+    }
+    if (locale === "zh-Hant") {
+      assert.match(htmlLoc, /\u88dc\u5145\u8cc7\u6599\u4f86\u81ea Quiet Winners\uff1a\u6d41\u91cf\u67e5\u8a62/);
+      assert.match(htmlLoc, /\u8cc7\u6599\u4f86\u81ea Quiet Winners\uff1a\u6d41\u91cf\u6b77\u53f2\u3001\u9ed1\u99ac\u699c\u55ae/);
+    }
   }
 });

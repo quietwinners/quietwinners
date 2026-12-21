@@ -245,6 +245,15 @@ export function renderPlaybookMarkdown(
   if (proofList.length > 0 || (isClaim && hasTable)) {
     lines.push(isClaim ? "## Evidence" : "## Real examples");
     lines.push("");
+    const proofDataSourceLabels: Record<string, string> = {
+      live_traffic_lookup: "Traffic checker",
+      graph_traffic: "Traffic history",
+      leaderboard: "Leaderboard",
+      site_research: "Site research",
+      official_report: "Official report",
+      site_diffs: "Observed site changes",
+      public_playbook_stats: "Playbook stats",
+    };
     for (const item of proofList) {
       const facts = [
         item?.when,
@@ -258,6 +267,22 @@ export function renderPlaybookMarkdown(
       lines.push(
         `- **${safeInlineMarkdown(item?.subject)}** (${facts.join(", ")}): ${safeInlineMarkdown(item?.takeaway)}${caveat ? ` (${caveat})` : ""}`,
       );
+      const rawDataSources = Array.isArray(item?.data_sources) ? item.data_sources : [];
+      const dataSourceLabels = Array.from(
+        new Set(
+          rawDataSources
+            .map((token) => proofDataSourceLabels[safeText(token)])
+            .filter((label): label is string => Boolean(label)),
+        ),
+      );
+      if (dataSourceLabels.length > 0) {
+        const hasQuotes = Array.isArray(item?.quotes) && item.quotes.length > 0;
+        const prefix = hasQuotes ? "Additional data from Quiet Winners" : "Data from Quiet Winners";
+        const verifiedAt = safeInlineMarkdown(item?.verified_at);
+        lines.push(
+          `  - ${prefix}: ${dataSourceLabels.join(", ")}${verifiedAt ? ` (${verifiedAt})` : ""}`,
+        );
+      }
       for (const q of Array.isArray(item?.quotes) ? item.quotes : []) {
         const qText = safeInlineMarkdown(q?.text);
         const qRef = safeInlineMarkdown(q?.ref);
