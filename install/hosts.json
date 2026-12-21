@@ -432,7 +432,8 @@
       ],
       "notes": [
         "Chat does not run subagents, so a teardown runs in one conversation.",
-        "Skills need code execution to be turned on in your settings."
+        "Skills need code execution to be turned on in your settings.",
+        "Claude Cowork shares the plugins and connectors you set up in Claude."
       ],
       "docs": [
         {
@@ -442,6 +443,244 @@
         {
           "title": "Custom connectors using remote MCP",
           "url": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp"
+        }
+      ]
+    },
+    {
+      "id": "openclaw",
+      "name": "OpenClaw",
+      "tier": 2,
+      "summary": "Add the Quiet Winners MCP server to OpenClaw and install the three skills.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "requirements": [
+        "Node.js 22.20 or later, for npx skills."
+      ],
+      "install": [
+        {
+          "text": "Add the remote MCP server:",
+          "lang": "bash",
+          "code": [
+            "openclaw mcp add {{server_name}} --url {{server_url}} --transport streamable-http"
+          ]
+        },
+        {
+          "text": "Install the skills (pick OpenClaw when prompted):",
+          "lang": "bash",
+          "code": [
+            "npx skills add {{repo}} -g"
+          ]
+        },
+        {
+          "text": "On a remote server or Docker gateway without a browser, add the server to openclaw.json with a personal access token from the Quiet Winners API tokens page (set a daily credit limit on that token):",
+          "more": true,
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"mcp\": {",
+            "    \"servers\": {",
+            "      \"{{server_name}}\": {",
+            "        \"url\": \"{{server_url}}\",",
+            "        \"transport\": \"streamable-http\",",
+            "        \"headers\": {",
+            "          \"Authorization\": \"Bearer ${QUIETWINNERS_MCP_TOKEN}\"",
+            "        }",
+            "      }",
+            "    }",
+            "  }",
+            "}"
+          ]
+        },
+        {
+          "text": "Instead of npx skills, clone this repository and copy the skills into ~/.openclaw/skills:",
+          "more": true,
+          "lang": "bash",
+          "code": [
+            "git clone {{repo_url}} quietwinners-repo",
+            "mkdir -p ~/.openclaw/skills",
+            "cp -R quietwinners-repo/skills/* ~/.openclaw/skills/"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Sign in with OAuth in your browser (or use the API token setup under Other ways to install on a headless server):",
+          "lang": "bash",
+          "code": [
+            "openclaw mcp login {{server_name}}"
+          ]
+        }
+      ],
+      "update": [
+        {
+          "text": "Update the skills:",
+          "lang": "bash",
+          "code": [
+            "npx skills update -g"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Sign out, remove the {{server_name}} entry from openclaw.json (or Settings > MCP in the Control UI), then remove the skills:",
+          "lang": "bash",
+          "code": [
+            "openclaw mcp logout {{server_name}}",
+            "npx skills remove --global {{repo}}"
+          ]
+        }
+      ],
+      "scheduled_tasks": [
+        {
+          "text": "For headless or cron-driven agents, configure a read-only personal access token from the Quiet Winners API tokens page and limit scheduled prompts to `get_watch_updates`:",
+          "lang": "text",
+          "code": [
+            "Poll Quiet Winners `get_watch_updates` with the previous cursor, summarize material updates, and save `next_cursor`.",
+            "Keep scheduled runs strictly read-only; do not call write tools or credit-spending tools.",
+            "On HTTP 401, report that the read-only personal access token may have expired (up to 1 year lifetime) and needs to be regenerated on the API tokens page."
+          ]
+        }
+      ],
+      "self_hosted": [
+        {
+          "text": "Install the skills as above, then add the self-hosted server:",
+          "lang": "bash",
+          "code": [
+            "openclaw mcp add {{server_name}} --command node --arg /path/to/quietwinners/packages/local/dist/cli.js --arg mcp"
+          ]
+        }
+      ],
+      "notes": [
+        "Run openclaw mcp doctor {{server_name}} --probe after signing in to check that the tools are reachable.",
+        "Leaderboard lookups, traffic checks and saving playbooks run fast in chat channels; full teardowns take longer and work best with a frontier model and generous tool timeout."
+      ],
+      "docs": [
+        {
+          "title": "Connect MCP servers",
+          "url": "https://docs.openclaw.ai/tools/mcp"
+        },
+        {
+          "title": "Skills",
+          "url": "https://docs.openclaw.ai/tools/skills"
+        }
+      ]
+    },
+    {
+      "id": "hermes",
+      "name": "Hermes Agent",
+      "tier": 2,
+      "summary": "Add the Quiet Winners MCP server to Hermes Agent and install the three skills.",
+      "gets": [
+        "tools",
+        "skills"
+      ],
+      "install": [
+        {
+          "text": "Add the remote MCP server with OAuth:",
+          "lang": "bash",
+          "code": [
+            "hermes mcp add {{server_name}} --url {{server_url}} --auth oauth"
+          ]
+        },
+        {
+          "text": "Get the skills from this repository and copy them into ~/.hermes/skills:",
+          "lang": "bash",
+          "code": [
+            "git clone {{repo_url}} quietwinners-repo",
+            "mkdir -p ~/.hermes/skills",
+            "cp -R quietwinners-repo/skills/* ~/.hermes/skills/"
+          ]
+        },
+        {
+          "text": "On a remote server or Docker container without a browser, add the server to ~/.hermes/config.yaml with a personal access token from the Quiet Winners API tokens page (store the token in ~/.hermes/.env and set a daily credit limit):",
+          "more": true,
+          "lang": "yaml",
+          "code": [
+            "mcp_servers:",
+            "  {{server_name}}:",
+            "    url: \"{{server_url}}\"",
+            "    headers:",
+            "      Authorization: \"Bearer ${QUIETWINNERS_MCP_TOKEN}\""
+          ]
+        },
+        {
+          "text": "If you have Node.js 22.20 or later, you can also install the skills with npx skills (pick Hermes Agent when prompted):",
+          "more": true,
+          "lang": "bash",
+          "code": [
+            "npx skills add {{repo}} -g"
+          ]
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Hermes opens your browser to sign in when you add the server with --auth oauth. To sign in again later, run:",
+          "lang": "bash",
+          "code": [
+            "hermes mcp login {{server_name}}"
+          ]
+        },
+        {
+          "text": "In an active session, reload MCP servers without restarting:",
+          "lang": "text",
+          "code": [
+            "/reload-mcp"
+          ]
+        }
+      ],
+      "update": [
+        {
+          "text": "Pull the latest skills and copy them again:",
+          "lang": "bash",
+          "code": [
+            "git -C quietwinners-repo pull",
+            "cp -R quietwinners-repo/skills/* ~/.hermes/skills/"
+          ]
+        }
+      ],
+      "remove": [
+        {
+          "text": "Delete the {{server_name}} entry from ~/.hermes/config.yaml, then remove the skills:",
+          "lang": "bash",
+          "code": [
+            "rm -r ~/.hermes/skills/quietwinners-teardown ~/.hermes/skills/quietwinners-board ~/.hermes/skills/quietwinners-playbook"
+          ]
+        }
+      ],
+      "scheduled_tasks": [
+        {
+          "text": "For headless or cron-driven agents, configure a read-only personal access token from the Quiet Winners API tokens page and limit scheduled prompts to `get_watch_updates`:",
+          "lang": "text",
+          "code": [
+            "Poll Quiet Winners `get_watch_updates` with the previous cursor, summarize material updates, and save `next_cursor`.",
+            "Keep scheduled runs strictly read-only; do not call write tools or credit-spending tools.",
+            "On HTTP 401, report that the read-only personal access token may have expired (up to 1 year lifetime) and needs to be regenerated on the API tokens page."
+          ]
+        }
+      ],
+      "self_hosted": [
+        {
+          "text": "Copy in the skills as above, then add the self-hosted server:",
+          "lang": "bash",
+          "code": [
+            "hermes mcp add {{server_name}} --command node --args /path/to/quietwinners/packages/local/dist/cli.js mcp"
+          ]
+        }
+      ],
+      "notes": [
+        "Run hermes mcp test {{server_name}} after signing in to verify the connection.",
+        "Leaderboard lookups, traffic checks and saving playbooks run fast in chat channels; full teardowns take longer and work best with a frontier model and generous tool timeout."
+      ],
+      "docs": [
+        {
+          "title": "MCP in Hermes Agent",
+          "url": "https://hermesagent.com/docs/user-guide/features/mcp"
+        },
+        {
+          "title": "Skills System",
+          "url": "https://hermesagent.com/docs/user-guide/features/skills"
         }
       ]
     },
@@ -1002,6 +1241,61 @@
         {
           "title": "Connect to custom MCP servers",
           "url": "https://developers.openai.com/api/docs/guides/custom-mcp-server"
+        }
+      ]
+    },
+    {
+      "id": "perplexity",
+      "name": "Perplexity",
+      "tier": 3,
+      "summary": "Add the Quiet Winners MCP server to Perplexity to use the tools: the leaderboard, reports and traffic lookups. Teardowns need an agent that loads skills.",
+      "gets": [
+        "tools"
+      ],
+      "install": [
+        {
+          "text": "Open Plugins in Perplexity, choose Add custom, then Add MCP connector. Give it a name, paste {{server_url}} as the server URL, choose Streamable HTTP, and save."
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Sign in to Quiet Winners when prompted, or supply a personal access token from the Quiet Winners API tokens page if your Perplexity plan asks for an API key."
+        }
+      ],
+      "self_hosted": "Perplexity connects only to remote servers, so it cannot use the self-hosted server. Use an agent that can start a local MCP server.",
+      "docs": [
+        {
+          "title": "Custom MCP connectors",
+          "url": "https://docs.perplexity.ai/docs/agent-api/tools/connectors"
+        }
+      ]
+    },
+    {
+      "id": "grok",
+      "name": "Grok",
+      "tier": 3,
+      "summary": "Add the Quiet Winners MCP server to Grok on the web to use the tools: the leaderboard, reports and traffic lookups. Teardowns need an agent that loads skills.",
+      "gets": [
+        "tools"
+      ],
+      "install": [
+        {
+          "text": "Open grok.com/connectors, choose Add Connector, then select Custom. Paste {{server_url}} as the server URL and confirm."
+        }
+      ],
+      "sign_in": [
+        {
+          "text": "Grok opens the Quiet Winners sign-in page while you set the connector up. Sign in there."
+        }
+      ],
+      "self_hosted": "Grok on the web connects only to remote servers, so it cannot use the self-hosted server. Use an agent that can start a local MCP server.",
+      "notes": [
+        "On Grok Business and Enterprise workspaces, a team administrator must enable the custom connector first in console.x.ai."
+      ],
+      "docs": [
+        {
+          "title": "Remote MCP tools",
+          "url": "https://docs.grok.com/developers/tools/remote-mcp"
         }
       ]
     }

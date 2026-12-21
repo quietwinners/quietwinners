@@ -49,6 +49,7 @@ To check it, ask your agent: "Run a quick Quiet Winners teardown of example.com.
 
 - Chat does not run subagents, so a teardown runs in one conversation.
 - Skills need code execution to be turned on in your settings.
+- Claude Cowork shares the plugins and connectors you set up in Claude.
 
 ## Official documentation
 

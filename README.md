@@ -81,7 +81,7 @@ Then start a new session. Guide: [install/codex.md](install/codex.md).
 npx skills add quietwinners/quietwinners
 ```
 
-Then add the MCP server in your client's settings. Guides for OpenCode, Gemini CLI, VS Code, Antigravity, and other clients: [install/README.md](install/README.md).
+Then add the MCP server in your client's settings. Guides for OpenClaw, Hermes Agent, OpenCode, Gemini CLI, VS Code, Antigravity, and other clients: [install/README.md](install/README.md).
 
 ### Self-hosted mode
 
@@ -153,9 +153,9 @@ Free public sources need no key. Paid data questions (traffic, search, ads, revi
 
 See [packages/local/README.md](packages/local/README.md) for the `providers.json` format and every option.
 
-### Manual MCP configuration (and ChatGPT)
+### Manual MCP configuration (and web chat apps)
 
-Point your MCP client at `https://mcp.quietwinners.com/mcp`. Clients connected without the skills installed (including ChatGPT) support the query tools only.
+Point your MCP client at `https://mcp.quietwinners.com/mcp`. Clients connected without the skills installed (including ChatGPT, Perplexity, and Grok) support the query tools only.
 
 ```json
 {
@@ -168,7 +168,7 @@ Point your MCP client at `https://mcp.quietwinners.com/mcp`. Clients connected w
 }
 ```
 
-Configuration syntax varies by client; see [install/README.md](install/README.md). For ChatGPT, see [install/chatgpt.md](install/chatgpt.md).
+Configuration syntax varies by client; see [install/README.md](install/README.md). For web chat connectors, see [install/chatgpt.md](install/chatgpt.md), [install/perplexity.md](install/perplexity.md), and [install/grok.md](install/grok.md).
 
 If too many requests from the same IP address fail authentication within a minute, the endpoint returns HTTP 429 with JSON-RPC error code `-32029` before any tool runs. Wait a minute, then reconnect. This limit is separate from tool-level error codes.
 
@@ -178,7 +178,7 @@ For full tool definitions, parameters, and error codes, see [docs/tools.md](docs
 
 Once connected, ask in plain language.
 
-Query the leaderboard, traffic, and official reports (Claude Code, Claude on the web and desktop, Cursor (now Grok Build), Codex, ChatGPT):
+Query the leaderboard, traffic, and official reports (Claude Code, Claude on the web and desktop, Cursor (now Grok Build), Codex, OpenClaw, Hermes Agent, ChatGPT, Perplexity, Grok):
 
 - "Which websites are taking off on Quiet Winners this month?"
 - "Check if `example.com` is on the latest Quiet Winners leaderboard."
