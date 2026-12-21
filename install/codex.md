@@ -69,12 +69,12 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 ## Scheduled tracking checks (coming soon)
 
-For recurring Codex automations, authenticate with a read-only personal access token from the Quiet Winners Connect AI page and restrict the task prompt to `get_watch_updates`:
+For recurring Codex automations, authenticate with a read-only personal access token from the Quiet Winners API tokens page and restrict the task prompt to `get_watch_updates`:
 
 ```text
 Run `get_watch_updates` with the last stored cursor and report new tracked-site changes concisely.
 Keep this run read-only; do not edit project memory or spend credits.
-On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated on the Connect AI page.
+On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated on the API tokens page.
 ```
 
 ## Self-hosted server

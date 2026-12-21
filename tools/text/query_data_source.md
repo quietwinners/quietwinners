@@ -10,7 +10,7 @@ For research subagents: query Quiet Winners paid data sources inside a confirmed
 
 Use for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source that failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch multiple `items` per call. Do not re-fetch automatic sources that already matched the right entity, and use `lookup_site_traffic` or `search_leaderboard` outside a plan.
 
-Bills per item within `max_credits` (`PLAN_CAP_REACHED`) and per-source caps (`SOURCE_ITEM_LIMIT_REACHED`); identical retries return `cached` free. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items charge nothing, leave other items intact, and set `error_code`: `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, or `SITE_RESTRICTED`.
+Bills per item — or per matching `country`/`language` batch for `demand_terms.volume` (batch same-country, same-language keywords in one call) — within `max_credits` (`PLAN_CAP_REACHED`) and per-source caps (`SOURCE_ITEM_LIMIT_REACHED`); identical retries return `cached` free. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items charge nothing, leave other items intact, and set `error_code`: `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, or `SITE_RESTRICTED`.
 
 Examples:
 ```json

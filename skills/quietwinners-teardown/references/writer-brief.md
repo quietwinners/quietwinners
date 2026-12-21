@@ -46,7 +46,7 @@ Draft `one_pager` and in-scope chapters directly in `{language}` around the lock
 
 ## Step 3: check and save
 
-Run `save_teardown_report` (`dry_run` `true`) on the complete draft. Fix all `errors`, review `warnings` (`SOFT_LIMIT_EXCEEDED`, `NUMBER_MISMATCH`, and unfillable gaps from `coverage.missing`), and re-check until `ok` is `true`. Save with `dry_run` `false` using `{idempotency_key}` (`dry_run` does not consume it; on `RATE_LIMITED`, wait at least `retry_after_seconds` and retry with the same key; reuse it on timeouts too).
+Run `save_teardown_report` (`dry_run` `true`) on the complete draft. Fix all `errors`, review `warnings` (`SOFT_LIMIT_EXCEEDED` and unfillable gaps from `coverage.missing`), and re-check until `ok` is `true`. Save with `dry_run` `false` using `{idempotency_key}` (`dry_run` does not consume it; on `RATE_LIMITED`, wait at least `retry_after_seconds` and retry with the same key; reuse it on timeouts too).
 
 ## Hands-on results
 
@@ -70,6 +70,7 @@ Report browser hands-on findings in words via a `probe_log` figure; never attach
 - `save_my_project`: main agent only (requires user confirmation).
 - `save_my_playbook`: main agent only (requires user confirmation).
 - `update_my_playbook`: main agent only (requires user confirmation).
+- `verify_my_playbook`: playbook review only (outside this teardown plan).
 - `update_watchlist`: main agent only, cloud version.
 - `record_watch_feedback`: main agent only, cloud version.
 - `query_site_data`: outside this teardown plan.

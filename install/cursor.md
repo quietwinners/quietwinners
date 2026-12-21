@@ -55,7 +55,7 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 ## Scheduled tracking checks (coming soon)
 
-For scheduled background runs, use a read-only personal access token from the Quiet Winners Connect AI page and call only `get_watch_updates` by default:
+For scheduled background runs, use a read-only personal access token from the Quiet Winners API tokens page and call only `get_watch_updates` by default:
 
 ```text
 Call `get_watch_updates` with the last cursor, summarize material changes, and store `next_cursor`.

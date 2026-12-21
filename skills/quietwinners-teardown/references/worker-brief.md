@@ -47,6 +47,7 @@ Read every file above before researching. They set required sources, `value` sha
 - `save_my_project`: main agent only (requires user approval).
 - `save_my_playbook`: main agent only (requires user approval).
 - `update_my_playbook`: main agent only (requires user approval).
+- `verify_my_playbook`: playbook review only (outside this teardown plan).
 - `update_watchlist`: main agent only, cloud version (manages watches and requires user approval).
 - `record_watch_feedback`: main agent only, cloud version (outside this teardown plan).
 - `query_site_data`: outside this teardown plan (use `query_data_source` inside the active plan).

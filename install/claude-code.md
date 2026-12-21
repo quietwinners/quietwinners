@@ -94,12 +94,12 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 ## Scheduled tracking checks (coming soon)
 
-Create a read-only personal access token on the Quiet Winners Connect AI page so unattended runs cannot write project memory or spend credits. Point your scheduled job at a prompt that calls only `get_watch_updates`:
+Create a read-only personal access token on the Quiet Winners API tokens page so unattended runs cannot write project memory or spend credits. Point your scheduled job at a prompt that calls only `get_watch_updates`:
 
 ```text
 Call Quiet Winners `get_watch_updates` using the saved cursor (omit cursor on the first run) and summarize any material rival changes for this repo.
 Do not call write tools or credit-spending tools. Save the new `next_cursor` locally.
-If the server returns HTTP 401, stop and tell me that my read-only personal access token may have reached its 1-year expiry and needs to be regenerated on the Connect AI page.
+If the server returns HTTP 401, stop and tell me that my read-only personal access token may have reached its 1-year expiry and needs to be regenerated on the API tokens page.
 ```
 
 ## Self-hosted server

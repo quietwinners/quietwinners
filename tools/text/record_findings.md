@@ -6,7 +6,7 @@ Record evidence and findings
 
 ## Description
 
-For research subagents (or main agent working directly or recording host judgments): batch-save evidence and findings in your private Quiet Winners site research. Fetches public URLs to verify quotes; charges only new screenshots and paid quote-check fetches (`usage_charges`) within the cap, and past the cap skips the screenshot or saves `host_quoted_unverified`; slow calls return `pending` with `task_id` for `get_task_result`.
+For research subagents (or main agent working directly or recording host judgments): batch-save evidence and findings in your private Quiet Winners site research. Fetches public URLs to verify quotes; charges only new screenshots (`usage_charges`) within the cap (quote verification fetches cost zero credits up to the cap), and past a cap skips the screenshot or saves `host_quoted_unverified`; slow calls return `pending` with `task_id` for `get_task_result`.
 
 **Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call, `statement` <= 300 chars, sub-item answers <= 500 chars. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports (`save_teardown_report`), unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
 

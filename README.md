@@ -3,9 +3,6 @@
 Quiet Winners connects your AI agent to growth data, structured research methods, and evidence checks so it can find fast-growing websites and break down how they grow, make money, and can be built.
 
 [Website](https://quietwinners.com) | [Tool Reference](docs/tools.md) | [Contributing](CONTRIBUTING.md)
-<!-- X profile link -->
-
-<!-- demo gif -->
 
 ## Why
 
@@ -41,7 +38,7 @@ Turn external growth articles, social threads, completed teardowns, official Qui
 
 - **Browse and fork official playbooks** (`search_playbooks`, `get_playbook`, `update_my_playbook`): filter by product lifecycle phase (`idea_validation`, `product_design`, `build_ship`, `acquisition`, `activation_revenue`, `retention_growth`) and 18 categories, inspect cohort stats and real examples, attach personal `my_notes`, or fork official playbooks into your private library.
 - **Distill articles, teardowns, and first-party notes** (`get_my_playbooks`, `save_my_playbook`, `verify_my_playbook`): run zero-friction Quick Capture (`draft` inbox) or Deep Distill (`active`) with quote-grounded evidence, automatic post-save source verification (using your AI's own quota), multi-tactic splitting, site cross-checking, separate personal `my_notes` (step notes, user-product examples, `first_test`, and own `runs`), and optional project fit checks.
-- **Evolve with first-party evidence and audit library health** (`update_my_playbook`, `get_my_playbooks`): record post-test outcomes (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`), roll back up to five revisions, or run `get_my_playbooks` (`mode: "audit"`) to catch stale, contested, or outdated entries. Save private playbooks to your hosted account (Pro or Max) or keep them locally in `QUIETWINNERS_PLAYBOOKS_DIR` at zero credit cost.
+- **Evolve with first-party evidence and audit library health** (`update_my_playbook`, `get_my_playbooks`): record post-test outcomes (`REINFORCE`, `REFINE`, `CONFLICT`, or `SUPERSEDE`), roll back up to five revisions, or run `get_my_playbooks` (`mode: "audit"`) to catch stale, contested, or outdated entries. Save private playbooks to your hosted Quiet Winners account (available on Free, Pro, and Max) or keep them locally in `QUIETWINNERS_PLAYBOOKS_DIR` at zero credit cost.
 
 ## Quick start
 

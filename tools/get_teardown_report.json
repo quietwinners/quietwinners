@@ -20,6 +20,7 @@
   "output": {
     "type": "object",
     "properties": {
+      "format_version": { "type": "string", "enum": ["v1_legacy", "v2_mcp"] },
       "site": { "$ref": "#/$defs/host_name" },
       "report": {
         "type": "object",
@@ -44,6 +45,50 @@
         "required": ["purchased", "open_row", "price_credits", "balance_credits"]
       },
       "one_pager": { "anyOf": [{ "$ref": "#/$defs/one_pager" }, { "type": "null" }] },
+      "overview_findings": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "question": { "$ref": "#/$defs/question_id" },
+            "status": { "$ref": "#/$defs/finding_status" },
+            "claim_type": { "anyOf": [{ "$ref": "#/$defs/claim_type" }, { "type": "null" }] },
+            "value": {},
+            "statement": { "type": "string" },
+            "sub_items": {
+              "type": ["array", "null"],
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string" },
+                  "status": { "$ref": "#/$defs/sub_item_status" },
+                  "answer": { "type": "string" },
+                  "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence_id" } }
+                },
+                "required": ["id", "answer"]
+              }
+            },
+            "evidence_ids": { "type": "array", "items": { "$ref": "#/$defs/evidence_id" } },
+            "as_of": { "type": ["string", "null"] }
+          },
+          "required": ["question", "status", "claim_type", "value", "statement", "sub_items", "evidence_ids"]
+        }
+      },
+      "overview_evidence": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/evidence_id" },
+            "url": { "$ref": "#/$defs/url" },
+            "quote": { "type": ["string", "null"] },
+            "quote_truncated": { "type": "boolean" },
+            "quote_length": { "type": "integer", "minimum": 0 },
+            "kind": { "type": "string", "enum": ["quote", "observation", "data"] }
+          },
+          "required": ["id", "kind"]
+        }
+      },
       "chapters": {
         "type": "array",
         "items": {

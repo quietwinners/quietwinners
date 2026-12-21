@@ -249,7 +249,7 @@ Use only server-captured assets (home/pricing screenshots, queued public screens
 
 `save_teardown_report` checks evidence IDs, figure references and placement (none in `one_pager`), `calc` shape, length limits (`lengths`), and surfaces remaining `coverage.missing` gaps in `warnings`.
 
-This server version does not auto-check prose numbers against cited evidence, so verify them against site research yourself. Fix any `NUMBER_MISMATCH` warning before saving.
+The server does not auto-check prose numbers against cited evidence, so verify every number in prose against site research yourself before saving.
 
 ### No facts outside site research
 
@@ -261,7 +261,7 @@ Put verbatim original-language quotes inside `quotes` figures (via `refs`) or qu
 
 ## Language notes
 
-- Choosing `language`: pass a BCP 47 tag matching the user's language (`en`, `zh-Hans`, etc.). The web UI supports English and Chinese directly; other languages follow Rules 9 and 10.
+- Choosing `language`: pass a BCP 47 tag matching the user's language (`en`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `es`, `pt-BR`, etc.). The web UI and renderer support those seven languages directly; other languages follow Rules 9 and 10.
 - English drafts: follow Rule 6 for address, Rule 8 for headings and figure titles, and standard money shorthand (`$53K/month`, `$1.2M/year`).
 - Chinese drafts: follow Rule 6 (no second-person pronoun; name readers or builders with plain nouns). Keep subtitles and headings within 14 characters using natural Chinese wording — no coined compounds, stiff four-character idioms, or translated clause patterns. Use standard ten-thousand and hundred-million units and full-width Chinese sentence punctuation.
 - Japanese, Korean, Spanish, Portuguese, and other languages: follow each language's own natural heading, register, and punctuation habits rather than mirroring English phrasing.

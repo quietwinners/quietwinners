@@ -56,12 +56,12 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 ## Scheduled tracking checks (coming soon)
 
-For headless or cron-driven agents, configure a read-only personal access token from the Quiet Winners Connect AI page and limit scheduled prompts to `get_watch_updates`:
+For headless or cron-driven agents, configure a read-only personal access token from the Quiet Winners API tokens page and limit scheduled prompts to `get_watch_updates`:
 
 ```text
 Poll Quiet Winners `get_watch_updates` with the previous cursor, summarize material updates, and save `next_cursor`.
 Keep scheduled runs strictly read-only; do not call write tools or credit-spending tools.
-On HTTP 401, report that the read-only personal access token may have expired (up to 1 year lifetime) and needs to be regenerated on the Connect AI page.
+On HTTP 401, report that the read-only personal access token may have expired (up to 1 year lifetime) and needs to be regenerated on the API tokens page.
 ```
 
 ## Self-hosted server

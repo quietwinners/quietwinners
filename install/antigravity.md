@@ -71,12 +71,12 @@ Ask your agent: "Which sites are growing fastest on Quiet Winners this month?" I
 
 ## Scheduled tracking checks (coming soon)
 
-When setting up a recurring Antigravity automation, use a read-only personal access token from the Quiet Winners Connect AI page and default only to `get_watch_updates`:
+When setting up a recurring Antigravity automation, use a read-only personal access token from the Quiet Winners API tokens page and default only to `get_watch_updates`:
 
 ```text
 Call Quiet Winners `get_watch_updates` using the stored cursor, report material tracked-site updates, and save `next_cursor`.
 Do not call memory-writing or credit-spending tools.
-If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated on the Connect AI page.
+If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated on the API tokens page.
 ```
 
 ## Self-hosted server

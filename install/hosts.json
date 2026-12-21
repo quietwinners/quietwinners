@@ -141,12 +141,12 @@
       ],
       "scheduled_tasks": [
         {
-          "text": "Create a read-only personal access token on the Quiet Winners Connect AI page so unattended runs cannot write project memory or spend credits. Point your scheduled job at a prompt that calls only `get_watch_updates`:",
+          "text": "Create a read-only personal access token on the Quiet Winners API tokens page so unattended runs cannot write project memory or spend credits. Point your scheduled job at a prompt that calls only `get_watch_updates`:",
           "lang": "text",
           "code": [
             "Call Quiet Winners `get_watch_updates` using the saved cursor (omit cursor on the first run) and summarize any material rival changes for this repo.",
             "Do not call write tools or credit-spending tools. Save the new `next_cursor` locally.",
-            "If the server returns HTTP 401, stop and tell me that my read-only personal access token may have reached its 1-year expiry and needs to be regenerated on the Connect AI page."
+            "If the server returns HTTP 401, stop and tell me that my read-only personal access token may have reached its 1-year expiry and needs to be regenerated on the API tokens page."
           ]
         }
       ],
@@ -248,12 +248,12 @@
       ],
       "scheduled_tasks": [
         {
-          "text": "For recurring Codex automations, authenticate with a read-only personal access token from the Quiet Winners Connect AI page and restrict the task prompt to `get_watch_updates`:",
+          "text": "For recurring Codex automations, authenticate with a read-only personal access token from the Quiet Winners API tokens page and restrict the task prompt to `get_watch_updates`:",
           "lang": "text",
           "code": [
             "Run `get_watch_updates` with the last stored cursor and report new tracked-site changes concisely.",
             "Keep this run read-only; do not edit project memory or spend credits.",
-            "On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated on the Connect AI page."
+            "On HTTP 401, report that the read-only personal access token may have reached its 1-year expiry and must be recreated on the API tokens page."
           ]
         }
       ],
@@ -343,7 +343,7 @@
       ],
       "scheduled_tasks": [
         {
-          "text": "For scheduled background runs, use a read-only personal access token from the Quiet Winners Connect AI page and call only `get_watch_updates` by default:",
+          "text": "For scheduled background runs, use a read-only personal access token from the Quiet Winners API tokens page and call only `get_watch_updates` by default:",
           "lang": "text",
           "code": [
             "Call `get_watch_updates` with the last cursor, summarize material changes, and store `next_cursor`.",
@@ -518,12 +518,12 @@
       ],
       "scheduled_tasks": [
         {
-          "text": "When setting up a recurring Antigravity automation, use a read-only personal access token from the Quiet Winners Connect AI page and default only to `get_watch_updates`:",
+          "text": "When setting up a recurring Antigravity automation, use a read-only personal access token from the Quiet Winners API tokens page and default only to `get_watch_updates`:",
           "lang": "text",
           "code": [
             "Call Quiet Winners `get_watch_updates` using the stored cursor, report material tracked-site updates, and save `next_cursor`.",
             "Do not call memory-writing or credit-spending tools.",
-            "If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated on the Connect AI page."
+            "If authentication fails with HTTP 401, tell me the read-only token may have reached its 1-year expiry and should be regenerated on the API tokens page."
           ]
         }
       ],
@@ -939,12 +939,12 @@
       ],
       "scheduled_tasks": [
         {
-          "text": "For headless or cron-driven agents, configure a read-only personal access token from the Quiet Winners Connect AI page and limit scheduled prompts to `get_watch_updates`:",
+          "text": "For headless or cron-driven agents, configure a read-only personal access token from the Quiet Winners API tokens page and limit scheduled prompts to `get_watch_updates`:",
           "lang": "text",
           "code": [
             "Poll Quiet Winners `get_watch_updates` with the previous cursor, summarize material updates, and save `next_cursor`.",
             "Keep scheduled runs strictly read-only; do not call write tools or credit-spending tools.",
-            "On HTTP 401, report that the read-only personal access token may have expired (up to 1 year lifetime) and needs to be regenerated on the Connect AI page."
+            "On HTTP 401, report that the read-only personal access token may have expired (up to 1 year lifetime) and needs to be regenerated on the API tokens page."
           ]
         }
       ],

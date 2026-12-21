@@ -736,7 +736,7 @@ describe("Local dashboard JSON APIs, secret redaction, and non-loopback HTTP sec
       const dataDetail = parsedSettings.byokDetails.find((b) => b.id === "quietwinners");
       assert.equal(dataDetail?.displayName, "Quiet Winners data");
       assert.equal(dataDetail?.envVar, "QUIETWINNERS_API_KEY");
-      assert.equal(dataDetail?.keyUrl, "https://quietwinners.com/settings/api-access");
+      assert.equal(dataDetail?.keyUrl, "https://quietwinners.com/api-tokens");
       assert.equal(dataDetail?.configured, true);
       assert.equal(dataDetail?.source, "config");
       assert.equal(parsedSettings.providers.byok.quietwinners?.configured, true);

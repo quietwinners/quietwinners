@@ -53,7 +53,7 @@ const BYOK_DISPLAY_NAMES: Readonly<Record<OfficialByokProviderId, string>> = {
 };
 
 /** Where a user creates a Quiet Winners data key (an access token limited to data requests). */
-export const QUIETWINNERS_DATA_KEY_URL = "https://quietwinners.com/settings/api-access";
+export const QUIETWINNERS_DATA_KEY_URL = "https://quietwinners.com/api-tokens";
 
 const VALID_BYOK_SET = new Set<string>(OFFICIAL_BYOK_PROVIDERS);
 

@@ -306,8 +306,8 @@ test('contract 2.3.0 keeps backlinks and exact rankings out of teardown plans an
 
 test('contract 2.4.0 returns spent_credits on save_teardown_report, removes planned learn-growth and build-one presets, and notes hosted draft expiry', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.2.1');
-  assert.equal(contract.registry_version, '3.2.1');
+  assert.equal(contract.interface_version, '3.3.0');
+  assert.equal(contract.registry_version, '3.3.0');
   assert.equal(contract.tools.length, 30);
 
   const tools = builtTools();
@@ -351,8 +351,8 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
 
 test('contract 3.2.0 defines 30 tools, splits update_my_playbook from save_my_playbook, adds verify_my_playbook and pending_verification, quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
-  assert.equal(contract.interface_version, '3.2.1');
-  assert.equal(contract.registry_version, '3.2.1');
+  assert.equal(contract.interface_version, '3.3.0');
+  assert.equal(contract.registry_version, '3.3.0');
   assert.equal(contract.tools.length, 30);
 
   const tools = builtTools();
@@ -1046,6 +1046,33 @@ for (const [runner, run] of [
     assert.equal(missing.status, 2);
   });
 }
+
+test('contract 3.3.0 adds v2_mcp overview fields on get_teardown_report and aligns teardown pricing, coming-soon, and API tokens wording', () => {
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  assert.equal(contract.interface_version, '3.3.0');
+  assert.equal(contract.registry_version, '3.3.0');
+
+  const tools = builtTools();
+  const reportOut = tools.get_teardown_report.outputSchema;
+  assert.deepEqual(reportOut.properties.format_version, { type: 'string', enum: ['v1_legacy', 'v2_mcp'] });
+  assert.equal(reportOut.properties.overview_findings?.type, 'array');
+  assert.equal(reportOut.properties.overview_evidence?.type, 'array');
+  for (const optionalKey of ['format_version', 'overview_findings', 'overview_evidence']) {
+    assert.ok(!reportOut.required.includes(optionalKey), `${optionalKey} must stay optional for v1_legacy reports`);
+  }
+
+  assert.match(tools.get_teardown_report.description, /v2_mcp/);
+  assert.match(tools.plan_teardown.description, /quote_check_fetches.*zero credits/i);
+  assert.match(tools.plan_teardown.description, /official_report\.price_credits/);
+  assert.match(tools.record_findings.description, /zero credits/i);
+  assert.match(tools.query_data_source.description, /demand_terms\.volume/);
+  assert.match(tools.get_site_research.description, /get_operator_profile.*coming soon/i);
+
+  const errorText = JSON.stringify(contract.errors);
+  assert.ok(!/Connect AI/.test(errorText), 'error messages must refer to the API tokens page');
+  const hostsText = readFileSync(join(ROOT, 'install', 'hosts.json'), 'utf8');
+  assert.ok(!/Connect AI/.test(hostsText), 'install/hosts.json must refer to the API tokens page');
+});
 
 test('the copy scripts ignore git variables a hook exports', () => {
   const repo = copyRepo();
