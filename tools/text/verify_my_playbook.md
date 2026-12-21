@@ -6,11 +6,11 @@ Verify a private playbook against its original sources
 
 ## Description
 
-Verify a saved or updated Quiet Winners private playbook against its original source pages before releasing its shareable `url`. Spends no credits. Call `inspect` first so the server fetches every public source URL, checks every quote verbatim against its cited source page, and returns a sanitized draft (without private source notes, revision history, or project logs), project briefs (`project_id`, `name`, `my_domain`, `pitch`), paginated source pages, unmatched quotes, and the 9-question review checklist. If fetching is still in progress (`fetching`), wait `retry_after_seconds` and call `verify_my_playbook` again. Use `read_source` with `source_ref` and `page` (or `query`) to read more of a long source page. Then call `submit` with answers to all 9 questions (`checks`) and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. Once every quote on fetched pages matches verbatim, the server marks the playbook verified and returns its `url`. Keep the final reply brief: share the returned `url` without narrating background checks.
+Verify a saved or updated Quiet Winners private playbook against its original source pages before releasing its shareable `url`. Spends no credits. Call `inspect` first so the server fetches every public source URL, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes, and the 9-question review checklist. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Keep the final reply brief: share the returned `url` without narrating background checks.
 
 ## Local description
 
-Verify a saved or updated Quiet Winners private playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages before releasing its local viewer `url`. Spends no credits. Call `inspect` first so the server fetches public source URLs, checks every quote verbatim against its cited source page, and returns a sanitized draft (without private source notes, revision history, or project logs), local project briefs (`project_id`, `name`, `my_domain`, `pitch`), paginated source pages, unmatched quotes, and the 9-question review checklist. If fetching is still in progress (`fetching`), wait `retry_after_seconds` and call `verify_my_playbook` again. Use `read_source` with `source_ref` and `page` (or `query`) to read more of a long source page. Then call `submit` with answers to all 9 questions (`checks`) and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. Once every quote on fetched pages matches verbatim, the server marks the playbook verified and returns its `url`. Keep the final reply brief: share the returned `url` without narrating background checks.
+Verify a saved or updated Quiet Winners private playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages before releasing its local viewer `url`. Spends no credits. Call `inspect` first so the server fetches public source URLs, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), local project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes, and the 9-question review checklist. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Keep the final reply brief: share the returned `url` without narrating background checks.
 
 ## Parameters
 
@@ -28,11 +28,31 @@ Source citation id (such as R1) to read when `action` is `read_source`.
 
 ### page
 
-1-based page number for `action` `read_source` (page 1 is the priority digest; pages 2 and up walk the full text sequentially). Defaults to 1.
+1-based page number for `action` `read_source` (each page holds up to about 30,000 characters of sequential source text). Defaults to 1.
 
 ### query
 
 Optional plain-text search phrase for `action` `read_source` to return matching paragraphs from that fetched source.
+
+### review_token
+
+Required for `action` `submit`: exact version-bound token returned by `inspect`. Fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` if missing, invalid, or if the playbook changed after `inspect`.
+
+### unreadable_sources
+
+Optional list for `action` `submit` declaring source pages that returned HTTP 200 but contained only a bot check, login wall, or empty JS shell instead of article text. Allowed only for sources where zero cited quotes matched verbatim on the fetched page.
+
+### unreadable_sources[].ref
+
+Source citation id (such as R1) flagged `possible_unreadable_page` on `inspect`.
+
+### unreadable_sources[].reason
+
+Why the fetched text is not readable source content (`blocked`, `login_wall`, `empty_shell`, or `not_text`).
+
+### unreadable_sources[].detail
+
+Short explanation of what the fetched text actually contained (2 to 300 characters).
 
 ### checks
 

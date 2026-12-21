@@ -13,9 +13,12 @@ import {
 import {
   createLocalRuntime,
   extractStructuredPageText,
+  extractVisibleText,
   LATEST_SCHEMA_VERSION,
   LocalSourcePageFetcher,
+  resolvePublicDns,
   runSqliteMigrations,
+  SafeFetchError,
   SQLITE_MIGRATIONS,
 } from "../dist/index.js";
 
@@ -270,14 +273,39 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       assert.equal(metaEdit.value.url, undefined, "metadata-only edit on unverified entry must still withhold url");
       assert.equal(metaEdit.next[0].hint, "VERIFY_PLAYBOOK");
 
-      // 4. Reviewer inspects the playbook: verify privacy boundary, ellipsis & Markdown quotes, and collapsed <details> text.
+      // 4. Calling submit WITHOUT inspect/review_token MUST be rejected (cannot skip verification).
+      await assert.rejects(
+        () =>
+          rt.dispatch("verify_my_playbook", {
+            action: "submit",
+            private_playbook_id: pbId,
+            checks: makeAllOkChecks(),
+          }),
+        (err) => err?.code === "INVALID_ARGUMENTS",
+      );
+
+      await assert.rejects(
+        () =>
+          rt.dispatch("verify_my_playbook", {
+            action: "submit",
+            private_playbook_id: pbId,
+            review_token: "rev_v1_forged000000_0000000000000000",
+            checks: makeAllOkChecks(),
+          }),
+        (err) => err?.code === "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+      );
+
+      // 5. Reviewer inspects the playbook: verify privacy boundary, review_token, ellipsis & Markdown quotes, and collapsed <details> text.
       const inspected = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "inspect",
         private_playbook_id: pbId,
       });
       assert.equal(inspected.value.status, "ready");
+      assert.equal(typeof inspected.value.review_token, "string");
+      assert.ok(inspected.value.review_token.length > 10);
       assert.equal("url" in inspected.value, false);
       const inspectJson = JSON.stringify(inspected.value);
+      assert.ok(inspectJson.length < 40_000);
       assert.equal(inspectJson.includes("PRIVATE PROVENANCE NOTE"), false);
       assert.equal(inspectJson.includes("PRIVATE INITIAL HISTORY"), false);
       assert.equal(inspectJson.includes("PRIVATE EXISTING MY_NOTE"), false);
@@ -302,10 +330,11 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       );
       assert.equal(inspected.value.checklist.questions.length, 9);
 
-      // 5. Submit with fabricated quote/evidence returns `needs_revision` WITHOUT mutating or releasing URL.
+      // 6. Submit with fabricated quote/evidence returns `needs_revision` WITHOUT mutating or releasing URL.
       const badSubmit = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "submit",
         private_playbook_id: pbId,
+        review_token: inspected.value.review_token,
         title: "Adjust regional subscription prices carefully",
         checks: makeAllOkChecks({
           q5: {
@@ -316,6 +345,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         }),
       });
       assert.equal(badSubmit.value.status, "needs_revision");
+      assert.equal(badSubmit.value.review_token, inspected.value.review_token);
       assert.equal("url" in badSubmit.value, false);
       assert.equal(badSubmit.value.unmatched_evidence.length, 1);
       assert.equal(badSubmit.next[0].hint, "VERIFY_PLAYBOOK");
@@ -330,10 +360,11 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       const historyBefore = beforeFixDetail.value.playbook.content.history;
       const revisionsCountBefore = beforeFixDetail.value.playbook.revisions.length;
 
-      // 6. Valid submit with in-place fix (q5 adds decrease exception, q9 removes PulseBill from title & moves to my_notes).
+      // 7. Valid submit with in-place fix (q5 adds decrease exception, q9 removes PulseBill from title & moves to my_notes).
       const verified = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "submit",
         private_playbook_id: pbId,
+        review_token: inspected.value.review_token,
         title: "Adjust regional subscription prices carefully",
         patch: {
           set_proof: [
@@ -445,6 +476,57 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       assert.equal(contentEdit.value.status, "pending_verification");
       assert.equal("url" in contentEdit.value, false);
       assert.equal(contentEdit.next[0].hint, "VERIFY_PLAYBOOK");
+
+      // Concurrent writer edit after inspect MUST reject stale reviewer submit with PRIVATE_PLAYBOOK_VERSION_CONFLICT!
+      const inspectBeforeRace = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "inspect",
+        private_playbook_id: pbId,
+      });
+      const raceWriterEdit = await callChecked(rt.dispatch, "update_my_playbook", {
+        action: "evolve",
+        private_playbook_id: pbId,
+        base_version: contentEdit.value.base_version,
+        evolution_action: "REFINE",
+        change_type: "addition",
+        change_reason: "Writer adds another step concurrently",
+        patch: {
+          append_steps: [{ title: "Concurrent writer step preserved" }],
+        },
+      });
+      assert.equal(raceWriterEdit.value.status, "pending_verification");
+      await assert.rejects(
+        () =>
+          rt.dispatch("verify_my_playbook", {
+            action: "submit",
+            private_playbook_id: pbId,
+            review_token: inspectBeforeRace.value.review_token,
+            checks: makeAllOkChecks({
+              q6: { verdict: "fixed", note: "Stale step tweak." },
+            }),
+            patch: {
+              set_steps: inspectBeforeRace.value.playbook.content.how_to.steps,
+            },
+          }),
+        (err) => err?.code === "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+      );
+      const afterRaceRead = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: pbId });
+      assert.ok(
+        afterRaceRead.value.playbook.content.how_to.steps.some(
+          (s) => s.title === "Concurrent writer step preserved",
+        ),
+        "stale reviewer submit must never overwrite concurrent writer edit",
+      );
+
+      // Rolling back unverified edits to the previously verified version restores verified status and releases URL!
+      const rolledBack = await callChecked(rt.dispatch, "update_my_playbook", {
+        action: "rollback",
+        private_playbook_id: pbId,
+        base_version: raceWriterEdit.value.base_version,
+        rollback_to_version: checkOnly.value.base_version,
+        change_reason: "Roll back to verified revision",
+      });
+      assert.equal(rolledBack.value.status, "saved");
+      assert.ok(rolledBack.value.url, "rollback to verified content restores verified URL");
 
       // Promoting a draft to active triggers `pending_verification` WITHOUT `url`.
       const promoted = await callChecked(rt.dispatch, "update_my_playbook", {
@@ -575,6 +657,29 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
         false,
         "capped playbook must not be nudged a 3rd time",
       );
+
+      // Legacy non-draft entry with NO verification row: treated as unverified, URL withheld, first read backfills row & nudges!
+      const legacyCreated = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "Legacy entry missing verification row",
+        summary: "Simulated pre-migration entry.",
+        content: makeActivePlaybookContent(),
+      });
+      const legacyId = legacyCreated.value.private_playbook_id;
+      rt.siteResearch.db.prepare("DELETE FROM playbook_verifications WHERE private_playbook_id = ?").run(legacyId);
+      assert.equal(rt.siteResearch.getPlaybookVerification(legacyId), null);
+
+      const legacyList = await callChecked(rt.dispatch, "get_my_playbooks", { mode: "list" });
+      const legacyListItem = legacyList.value.playbooks.find((p) => p.private_playbook_id === legacyId);
+      assert.equal(legacyListItem.url, undefined, "list must withhold URL for legacy entry without verification row");
+
+      const legacyRead = await callChecked(rt.dispatch, "get_my_playbooks", { private_playbook_id: legacyId });
+      assert.equal(legacyRead.value.playbook.url, undefined, "first read of legacy entry must withhold URL");
+      assert.equal(legacyRead.next[0].hint, "VERIFY_PLAYBOOK");
+      const backfilled = rt.siteResearch.getPlaybookVerification(legacyId);
+      assert.ok(backfilled, "first read of legacy entry must backfill verification row");
+      assert.equal(backfilled.status, "unverified");
+      assert.equal(backfilled.nudgeCount, 1);
     } finally {
       rt.close();
       rmSync(tmpDir, { recursive: true, force: true });
@@ -589,7 +694,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
     const fetchCounts = new Map();
     const slowResolvers = [];
     const longParagraphs = Array.from(
-      { length: 60 },
+      { length: 120 },
       (_, i) => `Section ${i + 1}: ${"long source text paragraph ".repeat(20)} marker_${i + 1}.`,
     ).join("\n\n");
 
@@ -685,11 +790,40 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
     assert.equal(classified.pages.get("not-a-valid-url").status, "bad_url");
     assert.ok(fallbackCalls >= 1);
 
-    // SSRF guard check (allowPrivateHosts: false rejects loopback / RFC1918 as bad_url).
+    // SSRF guard check: literal loopback is bad_url; domain resolved to proxy reserved IP (198.18.0.1) is unreachable (not bad_url)!
     const ssrfFetcher = new LocalSourcePageFetcher({ fetchOptions: { fetchImpl } });
     const ssrfRes = await ssrfFetcher.fetchSourcePages(["http://127.0.0.1/secret"]);
     assert.equal(ssrfRes.status, "ready");
     assert.equal(ssrfRes.pages.get("http://127.0.0.1/secret").status, "bad_url");
+
+    const proxyFetcher = new LocalSourcePageFetcher({
+      fetchOptions: {
+        dnsLookup: async () => [{ address: "198.18.0.1", family: 4 }],
+        fetchImpl,
+      },
+    });
+    const proxyRes = await proxyFetcher.fetchSourcePages(["https://example.com/"]);
+    assert.equal(proxyRes.status, "ready");
+    assert.equal(proxyRes.pages.get("https://example.com/").status, "unreachable");
+
+    const dnsFailFetcher = new LocalSourcePageFetcher({
+      fetchOptions: {
+        dnsLookup: async () => {
+          throw new SafeFetchError("NETWORK_ERROR", "ENOTFOUND example.invalid", "dns_lookup_failed");
+        },
+        fetchImpl,
+      },
+    });
+    const dnsFailRes = await dnsFailFetcher.fetchSourcePages(["https://example.invalid/"]);
+    assert.equal(dnsFailRes.status, "ready");
+    assert.equal(dnsFailRes.pages.get("https://example.invalid/").status, "dns_failed");
+
+    assert.equal(resolvePublicDns(undefined, { QUIETWINNERS_PUBLIC_DNS: "1" }), true);
+    assert.equal(resolvePublicDns(undefined, { QUIETWINNERS_PUBLIC_DNS: "false" }), false);
+    assert.equal(
+      resolvePublicDns(undefined, { QUIETWINNERS_PUBLIC_DNS: "https://8.8.8.8/resolve" }),
+      "https://8.8.8.8/resolve",
+    );
 
     // 2. Runtime test: slow fetch returns `fetching`, deduplicates in-flight, paginates via `read_source`,
     //    and verifies mixed fetched + unfetchable + offline + from_image quotes cleanly.
@@ -802,7 +936,18 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       const r3Source = ready.value.sources.find((s) => s.ref === "R3");
       assert.equal(r3Source.fetch_status, "offline");
 
-      // Paginate R1 via read_source (page 2 and query).
+      // Paginate R1 via read_source (page 1 starts at Section 1, page 2 continues, each < 40k chars, plus query).
+      const p1 = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "read_source",
+        private_playbook_id: pbId,
+        source_ref: "R1",
+        page: 1,
+      });
+      assert.equal(p1.value.status, "source_page");
+      assert.equal(p1.value.source.page, 1);
+      assert.ok(p1.value.source.content.includes("Section 1:"));
+      assert.ok(JSON.stringify(p1.value).length < 40_000);
+
       const p2 = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "read_source",
         private_playbook_id: pbId,
@@ -811,7 +956,8 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       });
       assert.equal(p2.value.status, "source_page");
       assert.equal(p2.value.source.page, 2);
-      assert.ok(p2.value.source.content.includes("Section 1:"));
+      assert.ok(p2.value.source.content.length > 0);
+      assert.ok(JSON.stringify(p2.value).length < 40_000);
 
       const searched = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "read_source",
@@ -826,6 +972,7 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       const submitted = await callChecked(rt.dispatch, "verify_my_playbook", {
         action: "submit",
         private_playbook_id: pbId,
+        review_token: ready.value.review_token,
         checks: makeAllOkChecks(),
       });
       assert.equal(submitted.value.status, "verified");
@@ -837,17 +984,118 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
     }
   });
 
-  it("extracts structured paragraph HTML cleanly and migrates v4 SQLite DBs to v5 idempotently", () => {
-    const structured = extractStructuredPageText(
-      "<html><head><title>Guide</title></head><body><h2>Heading</h2><p>Para one.</p><ul><li>Item A</li><li>Item B</li></ul></body></html>",
-      "text/html",
-    );
-    assert.equal(structured.title, "Guide");
-    assert.ok(structured.text.includes("# Guide"));
+  it("preserves inline punctuation, table cells without pipes, <template>/<noscript> text, and reviewer unreadable_sources for zero-match JS shells", async () => {
+    const html = `<html><head><title>Checkout Guide</title></head><body>
+      <h2>Heading</h2>
+      <p>Show total cost on the <a href="/p">product page</a>, before <strong>checkout</strong><!-- -->.</p>
+      <table><tr><th>Plan</th><th>Price</th></tr><tr><td>Pro</td><td>$39/mo</td></tr></table>
+      <ul><li>Item A</li><li>Item B</li></ul>
+      <template data-announcement><p>Hidden template announcement banner stays verifiable.</p></template>
+      <noscript><p>Noscript fallback notice stays verifiable.</p></noscript>
+    </body></html>`;
+    const structured = extractStructuredPageText(html, "text/html");
+    assert.equal(structured.title, "Checkout Guide");
+    assert.ok(structured.text.includes("# Checkout Guide"));
     assert.ok(structured.text.includes("## Heading"));
+    assert.ok(structured.text.includes("Show total cost on the product page, before checkout."));
+    assert.ok(structured.text.includes("Pro $39/mo"));
+    assert.equal(structured.text.includes(" | "), false, "table cells must not insert pipe separators");
     assert.ok(structured.text.includes("- Item A"));
-    assert.ok(structured.text.includes("Para one."));
+    assert.ok(structured.text.includes("Hidden template announcement banner stays verifiable."));
+    assert.ok(structured.text.includes("Noscript fallback notice stays verifiable."));
+    assert.ok(
+      structured.text.indexOf("Show total cost") < structured.text.indexOf("Hidden template announcement"),
+      "template/noscript content should append after main body text",
+    );
 
+    const visible = extractVisibleText(html, "text/html");
+    assert.ok(visible.includes("Show total cost on the product page, before checkout."));
+    assert.ok(visible.includes("Hidden template announcement banner stays verifiable."));
+
+    // End-to-end JS shell (~250 chars nav/footer) flagged possible_unreadable_page and accepted via unreadable_sources.
+    const tmpDir = makeTempDir("qw-verify-shell-");
+    const shellUrl = "https://203.0.113.45/help-shell";
+    const shellHtml = `<html><body><div id="root"></div><nav>${"Products Pricing Docs Support Sign in Help Center ".repeat(4)}</nav><footer>Copyright 2026 Example Inc. Privacy Terms Cookies.</footer><script src="/app.js"></script></body></html>`;
+    const rt = createLocalRuntime({
+      dbPath: ":memory:",
+      playbooksDir: join(tmpDir, "playbooks"),
+      viewerOrigin: "http://127.0.0.1:3478",
+      fetchOptions: {
+        allowPrivateHosts: true,
+        fetchImpl: async () => makeHtmlResponse(shellHtml, { url: shellUrl }),
+      },
+    });
+    try {
+      const created = await callChecked(rt.dispatch, "save_my_playbook", {
+        action: "create",
+        title: "JS shell help page verification test",
+        summary: "Tests reviewer judgment on zero-match JS shells.",
+        content: makeActivePlaybookContent({
+          why_it_works: ["Pause rules prevent double pausing."],
+          why_it_works_quotes: [{ ref: "R1", text: "Paused subscriptions cannot be paused again." }],
+          proof: [
+            {
+              subject: "Billing Portal",
+              outcome: "reference",
+              takeaway: "Paused subscriptions cannot be paused again.",
+              quotes: [{ ref: "R1", text: "Paused subscriptions cannot be paused again." }],
+            },
+          ],
+          sources: [
+            {
+              ref: "R1",
+              title: "Billing portal docs",
+              author: "Docs",
+              publisher: "Portal",
+              url: shellUrl,
+              evidence_level: "L1",
+              origin: "official_doc",
+              published_at: "2026-10-01",
+              verified_at: "2026-12-20",
+            },
+          ],
+        }),
+      });
+      const pbId = created.value.private_playbook_id;
+      const ins = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "inspect",
+        private_playbook_id: pbId,
+      });
+      assert.equal(ins.value.sources[0].fetch_status, "ok");
+      assert.equal(ins.value.sources[0].possible_unreadable_page, true);
+
+      // Without unreadable_sources -> needs_revision.
+      const withoutFlag = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "submit",
+        private_playbook_id: pbId,
+        review_token: ins.value.review_token,
+        checks: makeAllOkChecks(),
+      });
+      assert.equal(withoutFlag.value.status, "needs_revision");
+
+      // With unreadable_sources -> verified and recorded as no_fetchable_sources!
+      const withFlag = await callChecked(rt.dispatch, "verify_my_playbook", {
+        action: "submit",
+        private_playbook_id: pbId,
+        review_token: ins.value.review_token,
+        unreadable_sources: [
+          {
+            ref: "R1",
+            reason: "empty_shell",
+            detail: "Fetched HTML contained only navigation and footer chrome with a JS root container.",
+          },
+        ],
+        checks: makeAllOkChecks(),
+      });
+      assert.equal(withFlag.value.status, "verified");
+      assert.ok(withFlag.value.url);
+      assert.equal(rt.siteResearch.getPlaybookVerification(pbId).sourceState, "no_fetchable_sources");
+    } finally {
+      rt.close();
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
+
+    // SQLite v4 -> v5 migration check.
     const db = new DatabaseSync(":memory:");
     try {
       const v4 = runSqliteMigrations(db, SQLITE_MIGRATIONS.slice(0, 4));
@@ -855,10 +1103,10 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       const v5 = runSqliteMigrations(db);
       assert.equal(v5, LATEST_SCHEMA_VERSION);
       assert.equal(LATEST_SCHEMA_VERSION, 5);
-      const tables = db
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'playbook_verifications'")
-        .all();
-      assert.equal(tables.length, 1);
+      const cols = db.prepare("PRAGMA table_info(playbook_verifications)").all().map((c) => c.name);
+      assert.ok(cols.includes("inspect_token"));
+      assert.ok(cols.includes("inspect_fingerprint"));
+      assert.ok(cols.includes("verified_fingerprint"));
     } finally {
       db.close();
     }

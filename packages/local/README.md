@@ -2,7 +2,7 @@
 
 Self-hosted Quiet Winners MCP server, SQLite site research store, data provider router, web report viewer, and standalone HTML exporter. It runs entirely on your machine and needs no Quiet Winners account: free public sources work without keys, and paid data comes from the API keys you add, including an optional Quiet Winners data key.
 
-The server offers the teardown, direct data, playbook, and project tools (16 of the 29 contract tools). Leaderboards, official reports, monitoring, operator lookups, and hosted teardowns are only in the Quiet Winners cloud version.
+The server offers the teardown, direct data, playbook, and project tools (17 of the 30 contract tools). Leaderboards, official reports, monitoring, operator lookups, and hosted teardowns are only in the Quiet Winners cloud version.
 
 ## Requirements
 
@@ -106,6 +106,7 @@ Keys set as environment variables take precedence over the file and are never se
   - `QUIETWINNERS_TRUSTED_PROXY_HEADER`: optional client IP header name (such as `x-forwarded-for` or `x-real-ip`) read only from trusted reverse proxies so auth rate limiting tracks each client IP independently.
   - `QUIETWINNERS_TRUSTED_PROXY_IPS`: optional comma-separated allowlist of trusted proxy peer IP addresses (defaults to loopback and private network addresses when `QUIETWINNERS_TRUSTED_PROXY_HEADER` is set).
   - `QUIETWINNERS_VIEWER_URL`: optional base URL used when formatting saved teardown links.
+  - `QUIETWINNERS_PUBLIC_DNS`: set `1` or `true` (or an `https://` DNS-over-HTTPS JSON endpoint URL, or pass `--public-dns`) to resolve public hostnames via public DNS over HTTPS (`1.1.1.1` / `8.8.8.8`) instead of the OS resolver. Helpful when a local proxy returns reserved fake-IP addresses (such as `198.18.0.0/15`), while still blocking any resolved private or reserved IP address.
   - `QUIETWINNERS_NO_UPDATE_CHECK`: set `1`, `true`, or `yes` to suppress the one-time notice when a newer Quiet Winners contract version is available.
   - `SIMILARWEB_API_KEY`, `AHREFS_API_KEY`, `SEMRUSH_API_KEY`, `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`, `QUIETWINNERS_API_KEY`: data provider keys.
 

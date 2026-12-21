@@ -36,7 +36,8 @@ const NAMED_ENTITIES: Record<string, string> = {
   pound: "GBP",
 };
 
-const SKIP_BLOCK_TAGS = new Set(["script", "style", "noscript", "svg", "template", "iframe"]);
+const SKIP_BLOCK_TAGS = new Set(["script", "style", "svg", "iframe"]);
+const DEFERRED_HIDDEN_TAGS = new Set(["template", "noscript"]);
 
 const BLOCK_BREAK_TAGS = new Set([
   "p",
@@ -55,6 +56,7 @@ const BLOCK_BREAK_TAGS = new Set([
   "tbody",
   "tfoot",
   "tr",
+  "caption",
   "ul",
   "ol",
   "dl",
@@ -64,6 +66,12 @@ const BLOCK_BREAK_TAGS = new Set([
   "summary",
   "figure",
   "figcaption",
+  "address",
+  "fieldset",
+  "legend",
+  "form",
+  "option",
+  "dialog",
   "hr",
   "h1",
   "h2",
@@ -130,103 +138,15 @@ export function extractHtmlMetaDescription(html: string): string | undefined {
 }
 
 /**
- * Extracts visible text from HTML in strict O(n) linear time without backtracking regexes
- * or whole-document toLowerCase() copies (preserving exact UTF-16 offsets across Unicode chars).
- * Strips HTML comments, non-visible container elements (script/style/noscript/svg/template/iframe), and tags.
+ * Scans HTML in strict O(n) linear time without inserting spaces around inline tags (`a`, `strong`,
+ * `em`, `span`, `code`, etc.) or HTML comments, matching browser text flow. Collects `<template>`
+ * and `<noscript>` inner HTML so it can be appended cleanly after main body text.
  */
-export function extractVisibleText(raw: string, contentType: string | null): string {
-  const isHtml =
-    !contentType ||
-    contentType.includes("text/html") ||
-    contentType.includes("application/xhtml");
-  if (!isHtml) return raw;
-
-  const len = raw.length;
-  const parts: string[] = [];
-  let i = 0;
-
-  while (i < len) {
-    const lt = raw.indexOf("<", i);
-    if (lt < 0) {
-      parts.push(raw.slice(i));
-      break;
-    }
-    if (lt > i) {
-      parts.push(raw.slice(i, lt));
-    }
-
-    if (raw.startsWith("<!--", lt)) {
-      const endComment = raw.indexOf("-->", lt + 4);
-      parts.push(" ");
-      i = endComment < 0 ? len : endComment + 3;
-      continue;
-    }
-
-    const gt = raw.indexOf(">", lt + 1);
-    if (gt < 0) break;
-
-    let nameStart = lt + 1;
-    while (nameStart < gt && raw.charCodeAt(nameStart) <= 32) nameStart += 1;
-    let nameEnd = nameStart;
-    let tagName = "";
-    while (nameEnd < gt) {
-      const ch = asciiLowerCode(raw.charCodeAt(nameEnd));
-      if ((ch >= 97 && ch <= 122) || (ch >= 48 && ch <= 57) || ch === 45 || ch === 58) {
-        tagName += String.fromCharCode(ch);
-        nameEnd += 1;
-      } else {
-        break;
-      }
-    }
-    const hasBoundary = isTagBoundary(raw, nameEnd);
-    parts.push(" ");
-
-    if (tagName && hasBoundary && SKIP_BLOCK_TAGS.has(tagName)) {
-      const isSelfClosing = gt > lt + 1 && raw.charCodeAt(gt - 1) === 47;
-      if (isSelfClosing) {
-        i = gt + 1;
-        continue;
-      }
-      const closeIdx = findClosingTagAsciiCI(raw, tagName, gt + 1);
-      if (closeIdx < 0) break;
-      const closeGt = raw.indexOf(">", closeIdx + 2 + tagName.length);
-      i = closeGt < 0 ? len : closeGt + 1;
-      continue;
-    }
-
-    i = gt + 1;
-  }
-
-  return decodeHtmlEntities(parts.join(""));
-}
-
-export interface StructuredPageText {
-  title: string | null;
-  text: string;
-  isHtml: boolean;
-}
-
-/**
- * Extracts structured, paragraph-preserving text from HTML (including collapsed DOM sections such
- * as `<details>` or accordions) in strict O(n) linear time for playbook review and pagination.
- */
-export function extractStructuredPageText(
+function scanHtmlToParts(
   raw: string,
-  contentType: string | null,
-): StructuredPageText {
-  const lowerCt = (contentType ?? "").toLowerCase();
-  const isHtml =
-    lowerCt.includes("text/html") ||
-    lowerCt.includes("application/xhtml") ||
-    (!lowerCt && /<(?:!doctype|html|head|body|article|main|p|div)\b/i.test(raw.slice(0, 2048)));
-  if (!isHtml) {
-    const cleanedPlain = raw.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-    return { title: null, text: cleanedPlain, isHtml: false };
-  }
-
-  const title = extractHtmlTitle(raw) ?? null;
-  const metaDesc = extractHtmlMetaDescription(raw);
-
+  mode: "visible" | "structured",
+  deferredOut: string[] | null,
+): string {
   const len = raw.length;
   const parts: string[] = [];
   let i = 0;
@@ -243,7 +163,6 @@ export function extractStructuredPageText(
 
     if (raw.startsWith("<!--", lt)) {
       const endComment = raw.indexOf("-->", lt + 4);
-      parts.push(" ");
       i = endComment < 0 ? len : endComment + 3;
       continue;
     }
@@ -271,9 +190,9 @@ export function extractStructuredPageText(
       }
     }
     const hasBoundary = isTagBoundary(raw, nameEnd);
+    const isSelfClosing = gt > lt + 1 && raw.charCodeAt(gt - 1) === 47;
 
     if (!isClosing && tagName && hasBoundary && SKIP_BLOCK_TAGS.has(tagName)) {
-      const isSelfClosing = gt > lt + 1 && raw.charCodeAt(gt - 1) === 47;
       if (isSelfClosing) {
         i = gt + 1;
         continue;
@@ -285,7 +204,23 @@ export function extractStructuredPageText(
       continue;
     }
 
-    if (!isClosing && tagName === "title" && hasBoundary) {
+    if (!isClosing && deferredOut && tagName && hasBoundary && DEFERRED_HIDDEN_TAGS.has(tagName)) {
+      if (isSelfClosing) {
+        i = gt + 1;
+        continue;
+      }
+      const closeIdx = findClosingTagAsciiCI(raw, tagName, gt + 1);
+      if (closeIdx < 0) {
+        deferredOut.push(raw.slice(gt + 1));
+        break;
+      }
+      deferredOut.push(raw.slice(gt + 1, closeIdx));
+      const closeGt = raw.indexOf(">", closeIdx + 2 + tagName.length);
+      i = closeGt < 0 ? len : closeGt + 1;
+      continue;
+    }
+
+    if (mode === "structured" && !isClosing && tagName === "title" && hasBoundary) {
       const closeIdx = findClosingTagAsciiCI(raw, "title", gt + 1);
       if (closeIdx >= 0) {
         const closeGt = raw.indexOf(">", closeIdx + 7);
@@ -295,32 +230,72 @@ export function extractStructuredPageText(
     }
 
     if (tagName && hasBoundary) {
-      if (tagName === "br") {
-        parts.push("\n");
-      } else if (tagName === "li") {
-        parts.push(isClosing ? "\n" : "\n- ");
-      } else if (tagName === "td" || tagName === "th") {
-        parts.push(isClosing ? " | " : " ");
-      } else if (!isClosing && HEADING_PREFIX[tagName]) {
-        parts.push(`\n\n${HEADING_PREFIX[tagName]}`);
-      } else if (BLOCK_BREAK_TAGS.has(tagName)) {
-        parts.push("\n\n");
+      if (mode === "structured") {
+        if (tagName === "br") {
+          parts.push("\n");
+        } else if (tagName === "li") {
+          parts.push(isClosing ? "\n" : "\n- ");
+        } else if (tagName === "td" || tagName === "th") {
+          parts.push(" ");
+        } else if (!isClosing && HEADING_PREFIX[tagName]) {
+          parts.push(`\n\n${HEADING_PREFIX[tagName]}`);
+        } else if (BLOCK_BREAK_TAGS.has(tagName)) {
+          parts.push("\n\n");
+        }
+        // Inline tags emit nothing so adjacent punctuation/words stay intact (like browser rendering).
       } else {
-        parts.push(" ");
+        if (
+          tagName === "br" ||
+          tagName === "li" ||
+          tagName === "td" ||
+          tagName === "th" ||
+          tagName === "title" ||
+          BLOCK_BREAK_TAGS.has(tagName)
+        ) {
+          parts.push(" ");
+        }
       }
-    } else {
-      parts.push(" ");
     }
 
     i = gt + 1;
   }
 
-  const decoded = decodeHtmlEntities(parts.join("")).replace(/\r\n/g, "\n");
-  const lines = decoded.split("\n").map((line) =>
+  return decodeHtmlEntities(parts.join(""));
+}
+
+/**
+ * Extracts readable text from HTML in strict O(n) linear time without backtracking regexes
+ * or whole-document toLowerCase() copies (preserving exact UTF-16 offsets across Unicode chars).
+ * Keeps `<template>` and `<noscript>` content appended after main text and never inserts spaces
+ * around inline tags (`a`, `strong`, `em`, `span`, etc.).
+ */
+export function extractVisibleText(raw: string, contentType: string | null): string {
+  const isHtml =
+    !contentType ||
+    contentType.includes("text/html") ||
+    contentType.includes("application/xhtml");
+  if (!isHtml) return raw;
+
+  const deferred: string[] = [];
+  const main = scanHtmlToParts(raw, "visible", deferred);
+  if (deferred.length === 0) return main;
+  const extras = deferred
+    .map((chunk) => scanHtmlToParts(chunk, "visible", null).trim())
+    .filter(Boolean);
+  return extras.length > 0 ? `${main} ${extras.join(" ")}` : main;
+}
+
+export interface StructuredPageText {
+  title: string | null;
+  text: string;
+  isHtml: boolean;
+}
+
+function cleanStructuredLines(decoded: string): string {
+  const lines = decoded.replace(/\r\n/g, "\n").split("\n").map((line) =>
     line
       .replace(/\u00a0/g, " ")
       .replace(/[ \t]+/g, " ")
-      .replace(/^\|\s*|\s*\|$/g, "")
       .trim(),
   );
 
@@ -338,8 +313,44 @@ export function extractStructuredPageText(
     paragraphs.push(line);
     blankRun = 0;
   }
+  return paragraphs.join("\n").trim();
+}
 
-  let bodyText = paragraphs.join("\n").trim();
+/**
+ * Extracts structured, paragraph-preserving text from HTML (including collapsed DOM sections such
+ * as `<details>`, `<template>`, and `<noscript>`) in strict O(n) linear time for playbook review.
+ * Inline tags emit no extra spaces and table cells separate with a single space.
+ */
+export function extractStructuredPageText(
+  raw: string,
+  contentType: string | null,
+): StructuredPageText {
+  const lowerCt = (contentType ?? "").toLowerCase();
+  const isHtml =
+    lowerCt.includes("text/html") ||
+    lowerCt.includes("application/xhtml") ||
+    (!lowerCt && /<(?:!doctype|html|head|body|article|main|p|div)\b/i.test(raw.slice(0, 2048)));
+  if (!isHtml) {
+    const cleanedPlain = raw.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    return { title: null, text: cleanedPlain, isHtml: false };
+  }
+
+  const title = extractHtmlTitle(raw) ?? null;
+  const metaDesc = extractHtmlMetaDescription(raw);
+
+  const deferred: string[] = [];
+  const mainDecoded = scanHtmlToParts(raw, "structured", deferred);
+  let bodyText = cleanStructuredLines(mainDecoded);
+
+  if (deferred.length > 0) {
+    const extraBlocks = deferred
+      .map((chunk) => cleanStructuredLines(scanHtmlToParts(chunk, "structured", null)))
+      .filter(Boolean);
+    if (extraBlocks.length > 0) {
+      bodyText = bodyText ? `${bodyText}\n\n${extraBlocks.join("\n\n")}` : extraBlocks.join("\n\n");
+    }
+  }
+
   const preamble: string[] = [];
   if (title && !bodyText.toLowerCase().includes(title.toLowerCase().slice(0, 60))) {
     preamble.push(`# ${title}`);
@@ -354,46 +365,20 @@ export function extractStructuredPageText(
   return { title, text: bodyText, isHtml: true };
 }
 
-const BOT_CHALLENGE_RE =
-  /(?:just a moment\.\.\.|checking your browser|enable javascript and cookies to continue|attention required!\s*\|\s*cloudflare|cf-browser-verification|ddos-guard|verify you are human|pardon our interruption|access denied)/i;
-const LOGIN_URL_RE = /\/(?:login|log-in|signin|sign-in|auth\/login|accounts\/login|session\/new)(?:\/|\?|$)/i;
-const LOGIN_TEXT_RE =
-  /(?:sign in to continue|log in to continue|you must be logged in|please sign in|members only|create a free account to read)/i;
-const JS_REQUIRED_RE =
-  /(?:you need to enable javascript to run this app|please enable javascript|javascript is required|this site requires javascript)/i;
-
-/** Detects bot-challenge, login-wall, or empty JavaScript shell responses on HTTP 200 HTML pages. */
+/**
+ * Detects completely empty HTTP 200 HTML responses. Non-empty bot challenges, login walls, or
+ * JS-only navigation shells are left for the reviewer to judge when zero cited quotes match
+ * (no keyword wordlists or character-length thresholds).
+ */
 export function detectUnreadableHtmlPage(
-  rawHtml: string,
+  _rawHtml: string,
   extractedText: string,
-  finalUrl: string,
-): { status: "blocked" | "login_wall" | "empty_shell"; detail: string } | null {
-  const trimmed = extractedText.trim();
-  const shortBody = trimmed.length < 1200;
-
-  if (shortBody && BOT_CHALLENGE_RE.test(`${rawHtml.slice(0, 8192)}\n${trimmed}`)) {
-    return {
-      status: "blocked",
-      detail: "Page returned a bot-protection or anti-scrape challenge instead of article content.",
-    };
-  }
-  if (shortBody && (LOGIN_URL_RE.test(finalUrl) || LOGIN_TEXT_RE.test(trimmed))) {
-    return {
-      status: "login_wall",
-      detail: "Page requires signing in before showing its content.",
-    };
-  }
-  const hasScript = /<script\b/i.test(rawHtml);
-  if (
-    trimmed.length < 180 &&
-    (JS_REQUIRED_RE.test(trimmed) ||
-      (hasScript &&
-        /(?:id\s*=\s*["'](?:root|app|__next|__nuxt)["']|window\.__|data-reactroot)/i.test(rawHtml)) ||
-      (hasScript && trimmed.length < 40))
-  ) {
+  _finalUrl: string,
+): { status: "empty_shell"; detail: string } | null {
+  if (!extractedText.trim()) {
     return {
       status: "empty_shell",
-      detail: "Page rendered only a client-side JavaScript shell without article text.",
+      detail: "Page returned no readable text.",
     };
   }
   return null;

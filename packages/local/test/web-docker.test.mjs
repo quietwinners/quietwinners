@@ -49,7 +49,14 @@ const WATCH_TOOL_NAMES = [
   "update_watchlist",
   "record_watch_feedback",
 ];
-const LOCAL_CONFIG_KEYS = ["dataDir", "dbPath", "playbooksDir", "providersConfigPath", "viewerOrigin"];
+const LOCAL_CONFIG_KEYS = [
+  "dataDir",
+  "dbPath",
+  "playbooksDir",
+  "providersConfigPath",
+  "publicDns",
+  "viewerOrigin",
+];
 
 function rawHttpRequest(options, body = null) {
   return new Promise((resolve, reject) => {

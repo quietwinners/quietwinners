@@ -702,6 +702,7 @@ export interface PrivatePlaybookStorePort {
    */
   applyVerificationFixesInPlace?(input: {
     privatePlaybookId: string;
+    expectedBaseVersion?: number;
     title?: string;
     summary?: string;
     appliesTo?: PlaybookAppliesTo;
@@ -719,6 +720,10 @@ export interface PrivatePlaybookStorePort {
  */
 export interface PlaybookVerificationPort {
   getVerificationState(privatePlaybookId: string): Promise<PlaybookVerificationStateRecord | null>;
+  /** Batch lookup for list/search URL withholding; falls back to per-id lookups when omitted. */
+  getVerificationStates?(
+    privatePlaybookIds: readonly string[],
+  ): Promise<ReadonlyMap<string, PlaybookVerificationStateRecord>>;
   listUnverifiedStates(): Promise<PlaybookVerificationStateRecord[]>;
   setVerificationState(record: PlaybookVerificationStateRecord): Promise<void>;
   /**

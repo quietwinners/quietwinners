@@ -224,15 +224,25 @@ export class LocalSourcePageFetcher {
       });
     } catch (error) {
       if (error instanceof SafeFetchError) {
-        if (error.code === "INVALID_URL" || error.code === "BLOCKED_HOST") {
+        if (error.code === "INVALID_URL") {
           return makeResult("bad_url", error.message);
+        }
+        if (error.code === "BLOCKED_HOST") {
+          if (error.reason === "literal_private_host") {
+            return makeResult("bad_url", error.message);
+          }
+          return makeResult(
+            "unreachable",
+            `${error.message}. If a local proxy maps public domains to reserved IP addresses, enable public DNS (QUIETWINNERS_PUBLIC_DNS=1 or --public-dns).`,
+          );
         }
         if (error.code === "TIMEOUT") {
           return makeResult("timeout", error.message);
         }
         if (
           error.code === "NETWORK_ERROR" &&
-          /ENOTFOUND|EAI_NONAME|DNS lookup failed/i.test(error.message)
+          (error.reason === "dns_lookup_failed" ||
+            /ENOTFOUND|EAI_NONAME|DNS lookup failed/i.test(error.message))
         ) {
           return makeResult("dns_failed", error.message);
         }

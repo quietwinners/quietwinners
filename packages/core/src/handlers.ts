@@ -50,9 +50,12 @@ import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
 import {
   alignPlaybookStepIds,
   applyPlaybookEvolutionPatch,
+  applyReviewerUnreadableSources,
   assignPlaybookStepIds,
+  buildBoundedInspectPayload,
   buildForkedPlaybookContent,
   collectFetchableSourceUrls,
+  DEFAULT_SOURCE_PAGE_CHARS,
   ensurePlaybookStepIds,
   evolveRequiresPlaybookVerification,
   type EvolveAction,
@@ -66,7 +69,6 @@ import {
   normalizePlaybookTimeToResultsCondition,
   normalizeSourceFetchUrl,
   paginateSourcePage,
-  PLAYBOOK_REVIEW_CHECKLIST,
   type PlaybookAppliesTo,
   type PlaybookAuditReport,
   type PlaybookBudgetCondition,
@@ -78,6 +80,7 @@ import {
   type PlaybookStep,
   type PlaybookTeamSizeCondition,
   type PlaybookTimeToResultsCondition,
+  type PlaybookVerificationStateRecord,
   type StoredPlaybookMyNotes,
   projectPlaybookContentFields,
   reconcileMyNotesStepIds,
@@ -2140,6 +2143,34 @@ function playbookLink(
   return url ? { url } : {};
 }
 
+function computePlaybookContentFingerprint(
+  detail: Pick<StoredPrivatePlaybookDetail, "title" | "summary" | "appliesTo" | "content">,
+): string {
+  const { history: _ignoredHistory, ...contentWithoutHistory } = ensurePlaybookStepIds(detail.content);
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        title: detail.title,
+        summary: detail.summary,
+        appliesTo: detail.appliesTo ?? null,
+        content: contentWithoutHistory,
+      }),
+    )
+    .digest("hex")
+    .slice(0, 32);
+}
+
+function computePlaybookReviewFingerprint(
+  detail: Pick<StoredPrivatePlaybookDetail, "baseVersion" | "title" | "summary" | "appliesTo" | "content">,
+): string {
+  return `v${detail.baseVersion}:${computePlaybookContentFingerprint(detail)}`;
+}
+
+function generatePlaybookReviewToken(baseVersion: number, fingerprint: string): string {
+  const nonce = randomUUID().replace(/-/g, "").slice(0, 16);
+  return `rev_v${baseVersion}_${fingerprint.slice(-12)}_${nonce}`;
+}
+
 async function isPrivatePlaybookUrlWithheld(
   ports: CorePorts,
   item: Pick<StoredPrivatePlaybookSummary, "privatePlaybookId" | "knowledgeStatus" | "archived">,
@@ -2158,11 +2189,27 @@ async function withheldPrivatePlaybookIds(
 ): Promise<Set<string>> {
   const out = new Set<string>();
   if (!ports.playbookVerification || items.length === 0) return out;
-  const unverified = await ports.playbookVerification.listUnverifiedStates();
-  if (unverified.length === 0) return out;
-  const byId = new Map(unverified.map((s) => [s.privatePlaybookId, s]));
+  const candidateIds = items
+    .filter((item) => !item.archived && item.knowledgeStatus !== "draft")
+    .map((item) => item.privatePlaybookId);
+  if (candidateIds.length === 0) return out;
+
+  let byId: ReadonlyMap<string, PlaybookVerificationStateRecord>;
+  if (ports.playbookVerification.getVerificationStates) {
+    byId = await ports.playbookVerification.getVerificationStates(candidateIds);
+  } else {
+    const entries = await Promise.all(
+      candidateIds.map(async (id) => [id, await ports.playbookVerification!.getVerificationState(id)] as const),
+    );
+    const map = new Map<string, PlaybookVerificationStateRecord>();
+    for (const [id, st] of entries) {
+      if (st) map.set(id, st);
+    }
+    byId = map;
+  }
+
   for (const item of items) {
-    const state = byId.get(item.privatePlaybookId);
+    const state = byId.get(item.privatePlaybookId) ?? null;
     if (shouldWithholdPrivatePlaybookUrl(state, item.knowledgeStatus, item.archived)) {
       out.add(item.privatePlaybookId);
     }
@@ -3047,19 +3094,47 @@ async function handleGetMyPlaybooks(
           )
         : undefined;
       const nowDate = ports.clock.now();
-      const state = ports.playbookVerification
+      const nowIso = nowDate.toISOString();
+      let state = ports.playbookVerification
         ? await ports.playbookVerification.getVerificationState(found.privatePlaybookId)
         : null;
+      const isLegacyUnrecorded =
+        Boolean(ports.playbookVerification) &&
+        !state &&
+        !found.archived &&
+        found.knowledgeStatus !== "draft";
+      if (isLegacyUnrecorded && ports.playbookVerification) {
+        // Legacy non-draft entry without a verification row: treat as unverified and record first nudge.
+        state = {
+          privatePlaybookId: found.privatePlaybookId,
+          status: "unverified",
+          verifiedAt: null,
+          nudgeCount: 1,
+          lastNudgedAt: nowIso,
+          sourceState: null,
+          updatedAt: nowIso,
+          inspectToken: null,
+          inspectFingerprint: null,
+          verifiedFingerprint: null,
+        };
+        await ports.playbookVerification.setVerificationState(state);
+      }
       const withholdUrl = shouldWithholdPrivatePlaybookUrl(
         state,
         found.knowledgeStatus,
         found.archived,
       );
-      if (withholdUrl && state && ports.playbookVerification && shouldIncrementReadNudge(state, nowDate.getTime())) {
+      if (
+        !isLegacyUnrecorded &&
+        withholdUrl &&
+        state &&
+        ports.playbookVerification &&
+        shouldIncrementReadNudge(state, nowDate.getTime())
+      ) {
         await ports.playbookVerification.setVerificationState({
           ...state,
           nudgeCount: state.nudgeCount + 1,
-          lastNudgedAt: nowDate.toISOString(),
+          lastNudgedAt: nowIso,
         });
       }
       return okOutcome(
@@ -4625,6 +4700,7 @@ async function handleUpdateMyPlaybook(
           summaryChanged,
           patch: args.patch as PlaybookEvolutionPatch | undefined,
         });
+        const existingVerification = await ports.playbookVerification.getVerificationState(rawId);
         if (needsVerification) {
           pendingVerification = true;
           await ports.playbookVerification.setVerificationState({
@@ -4635,6 +4711,9 @@ async function handleUpdateMyPlaybook(
             lastNudgedAt: null,
             sourceState: null,
             updatedAt: nowIso,
+            inspectToken: null,
+            inspectFingerprint: null,
+            verifiedFingerprint: existingVerification?.verifiedFingerprint ?? null,
           });
         } else if (evolved.playbook.knowledgeStatus === "draft") {
           await ports.playbookVerification.setVerificationState({
@@ -4645,8 +4724,23 @@ async function handleUpdateMyPlaybook(
             lastNudgedAt: null,
             sourceState: null,
             updatedAt: nowIso,
+            inspectToken: null,
+            inspectFingerprint: null,
+            verifiedFingerprint: existingVerification?.verifiedFingerprint ?? null,
           });
         } else {
+          if (existingVerification) {
+            const nextVerifiedFp =
+              existingVerification.status === "verified"
+                ? computePlaybookContentFingerprint(evolved.playbook)
+                : (existingVerification.verifiedFingerprint ?? null);
+            await ports.playbookVerification.setVerificationState({
+              ...existingVerification,
+              inspectToken: null,
+              inspectFingerprint: null,
+              verifiedFingerprint: nextVerifiedFp,
+            });
+          }
           withholdUrl = await isPrivatePlaybookUrlWithheld(ports, evolved.playbook);
         }
         pendingVerificationIds = await collectAndRecordSaveCatchupNudges(
@@ -4705,6 +4799,37 @@ async function handleUpdateMyPlaybook(
     }
     let withholdUrl = false;
     if (updated.ok && ports.playbookVerification) {
+      const existingState = await ports.playbookVerification.getVerificationState(rawId);
+      if (action === "rollback") {
+        const rolledContentFp = computePlaybookContentFingerprint(updated.playbook);
+        if (
+          existingState?.verifiedFingerprint &&
+          existingState.verifiedFingerprint === rolledContentFp
+        ) {
+          await ports.playbookVerification.setVerificationState({
+            ...existingState,
+            status: "verified",
+            verifiedAt: existingState.verifiedAt ?? nowIso,
+            nudgeCount: 0,
+            lastNudgedAt: null,
+            inspectToken: null,
+            inspectFingerprint: null,
+            updatedAt: nowIso,
+          });
+        } else if (existingState?.inspectToken) {
+          await ports.playbookVerification.setVerificationState({
+            ...existingState,
+            inspectToken: null,
+            inspectFingerprint: null,
+          });
+        }
+      } else if (existingState?.inspectToken) {
+        await ports.playbookVerification.setVerificationState({
+          ...existingState,
+          inspectToken: null,
+          inspectFingerprint: null,
+        });
+      }
       withholdUrl = await isPrivatePlaybookUrlWithheld(ports, updated.playbook);
     }
     const mergedExtra =
@@ -4786,6 +4911,8 @@ async function handleVerifyMyPlaybook(
       "source_ref",
       "page",
       "query",
+      "review_token",
+      "unreadable_sources",
       "checks",
       "title",
       "summary",
@@ -4813,16 +4940,38 @@ async function handleVerifyMyPlaybook(
     ) {
       problems.push({ path: "query", problem: "must be a non-empty string up to 200 characters" });
     }
-    for (const key of ["checks", "title", "summary", "applies_to", "patch", "my_notes"]) {
+    for (const key of [
+      "review_token",
+      "unreadable_sources",
+      "checks",
+      "title",
+      "summary",
+      "applies_to",
+      "patch",
+      "my_notes",
+    ]) {
       if (args[key] !== undefined) {
         problems.push({ path: key, problem: 'not used when action is "read_source"' });
       }
     }
   } else {
+    if (typeof args.review_token !== "string" || !args.review_token.trim()) {
+      problems.push({
+        path: "review_token",
+        problem:
+          'required when action is "submit"; call verify_my_playbook with action "inspect" first and pass back its review_token',
+      });
+    }
     if (!Array.isArray(args.checks)) {
       problems.push({
         path: "checks",
         problem: 'required array of 9 checklist answers (q1..q9) when action is "submit"',
+      });
+    }
+    if (args.unreadable_sources !== undefined && !Array.isArray(args.unreadable_sources)) {
+      problems.push({
+        path: "unreadable_sources",
+        problem: "must be an array of unreadable source entries",
       });
     }
     for (const key of ["source_ref", "page", "query"]) {
@@ -4923,30 +5072,39 @@ async function handleVerifyMyPlaybook(
       return fetchingOutcome(fetched);
     }
 
-    const quoteReport = verifyPlaybookQuotesAgainstPages(detail.content, fetched.pages);
-    const sources = (detail.content.sources ?? []).map((src) => {
-      const normUrl =
-        typeof src.url === "string" && src.url.trim() ? normalizeSourceFetchUrl(src.url) : "";
-      const page = normUrl ? fetched.pages.get(normUrl) : undefined;
-      const matchedOffsets = normUrl ? quoteReport.matchedOffsetsByUrl.get(normUrl) : undefined;
-      return paginateSourcePage(src, page, { page: 1, matchedOffsets });
+    const fingerprint = computePlaybookReviewFingerprint(detail);
+    const reviewToken = generatePlaybookReviewToken(detail.baseVersion, fingerprint);
+    const existingState = await ports.playbookVerification.getVerificationState(detail.privatePlaybookId);
+    await ports.playbookVerification.setVerificationState({
+      privatePlaybookId: detail.privatePlaybookId,
+      status: existingState?.status ?? (detail.knowledgeStatus === "draft" ? "not_required" : "unverified"),
+      verifiedAt: existingState?.verifiedAt ?? null,
+      nudgeCount: existingState?.nudgeCount ?? 0,
+      lastNudgedAt: existingState?.lastNudgedAt ?? null,
+      sourceState: existingState?.sourceState ?? null,
+      updatedAt: existingState?.updatedAt ?? nowIso,
+      inspectToken: reviewToken,
+      inspectFingerprint: fingerprint,
+      verifiedFingerprint: existingState?.verifiedFingerprint ?? null,
     });
+
+    const quoteReport = verifyPlaybookQuotesAgainstPages(detail.content, fetched.pages);
     const projects = ports.projects
       ? sanitizeProjectsForReview(await ports.projects.listProjects({ includeArchived: false }))
       : [];
 
-    return okOutcome({
-      status: "ready",
+    const payload = buildBoundedInspectPayload({
       storage: detail.storage,
-      private_playbook_id: detail.privatePlaybookId,
+      privatePlaybookId: detail.privatePlaybookId,
+      reviewToken,
       playbook: sanitizePlaybookForReview(detail),
       projects,
-      sources,
-      quote_summary: quoteReport.quote_summary,
-      unmatched_quotes: quoteReport.unmatched_quotes,
-      unverified_quotes: quoteReport.unverified_quotes,
-      checklist: PLAYBOOK_REVIEW_CHECKLIST,
+      sources: detail.content.sources ?? [],
+      pagesByNormalizedUrl: fetched.pages,
+      quoteReport,
     });
+
+    return okOutcome({ ...payload });
   }
 
   // ---- Action: read_source ----
@@ -4974,15 +5132,17 @@ async function handleVerifyMyPlaybook(
     const pageData = normUrl ? fetched.pages.get(normUrl) : undefined;
     const requestedPage = typeof args.page === "number" ? args.page : 1;
     const queryStr = typeof args.query === "string" && args.query.trim() ? args.query.trim() : undefined;
-    let matchedOffsets: number[] | undefined;
-    if (requestedPage === 1 && !queryStr && pageData?.status === "ok") {
+    let possibleUnreadablePage = false;
+    if (pageData?.status === "ok" && normUrl) {
       const report = verifyPlaybookQuotesAgainstPages(detail.content, fetched.pages);
-      matchedOffsets = report.matchedOffsetsByUrl.get(normUrl);
+      possibleUnreadablePage = report.zeroMatchUrls.has(normUrl);
     }
     const paginated = paginateSourcePage(source, pageData, {
       page: requestedPage,
       query: queryStr,
-      matchedOffsets,
+      pageSize: DEFAULT_SOURCE_PAGE_CHARS,
+      mode: "sequential",
+      possibleUnreadablePage,
     });
     return okOutcome({
       status: "source_page",
@@ -4992,6 +5152,24 @@ async function handleVerifyMyPlaybook(
   }
 
   // ---- Action: submit ----
+  const submittedReviewToken = String(args.review_token).trim();
+  const currentFingerprint = computePlaybookReviewFingerprint(detail);
+  const currentState = await ports.playbookVerification.getVerificationState(detail.privatePlaybookId);
+  if (
+    !currentState?.inspectToken ||
+    currentState.inspectToken !== submittedReviewToken ||
+    currentState.inspectFingerprint !== currentFingerprint
+  ) {
+    throw new McpToolError(
+      "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+      {
+        private_playbook_id: detail.privatePlaybookId,
+        current_base_version: detail.baseVersion,
+      },
+      [nextStep("VERIFY_PLAYBOOK", { private_playbook_id: detail.privatePlaybookId })],
+      'The playbook changed after inspect or the review_token is invalid/expired. Call verify_my_playbook with action "inspect" first and submit against the current version.',
+    );
+  }
   const parsedMyNotes = parseMyNotesArg(args.my_notes);
   if (parsedMyNotes) {
     await verifyMyNotesProjectId(ports, parsedMyNotes.notes.project_id, [detail.privatePlaybookId]);
@@ -5116,12 +5294,31 @@ async function handleVerifyMyPlaybook(
     return fetchingOutcome(fetched);
   }
 
-  const quoteReport = verifyPlaybookQuotesAgainstPages(finalContent, fetched.pages);
+  const baseQuoteReport = verifyPlaybookQuotesAgainstPages(finalContent, fetched.pages);
+  const unreadableApplied = applyReviewerUnreadableSources(
+    finalContent,
+    fetched.pages,
+    baseQuoteReport,
+    args.unreadable_sources,
+  );
+  if (unreadableApplied.issues.length > 0) {
+    const detailSummary = unreadableApplied.issues
+      .slice(0, 3)
+      .map((issue) => `${issue.code} (${issue.path}): ${issue.message}`)
+      .join("; ");
+    throw new McpToolError(
+      "PLAYBOOK_VALIDATION_FAILED",
+      { issues: unreadableApplied.issues },
+      undefined,
+      detailSummary || undefined,
+    );
+  }
+  const quoteReport = unreadableApplied.quoteReport;
   const checksResult = validatePlaybookReviewChecks(args.checks, {
     hasAnyMutation,
     hasFetchedSourcePage: quoteReport.hasFetchedSourcePage,
     content: finalContent,
-    pagesByNormalizedUrl: fetched.pages,
+    pagesByNormalizedUrl: unreadableApplied.effectivePages,
   });
   if (checksResult.issues.length > 0) {
     const detailSummary = checksResult.issues
@@ -5141,6 +5338,7 @@ async function handleVerifyMyPlaybook(
       {
         status: "needs_revision",
         private_playbook_id: detail.privatePlaybookId,
+        review_token: submittedReviewToken,
         unmatched_quotes: quoteReport.unmatched_quotes,
         unmatched_evidence: checksResult.unmatched_evidence,
       },
@@ -5160,6 +5358,7 @@ async function handleVerifyMyPlaybook(
     }
     const applied = await ports.privatePlaybooks.applyVerificationFixesInPlace({
       privatePlaybookId: detail.privatePlaybookId,
+      expectedBaseVersion: detail.baseVersion,
       ...(hasTitleEdit ? { title: candidateTitle } : {}),
       ...(hasSummaryEdit ? { summary: candidateSummary } : {}),
       ...(hasAppliesToEdit ? { appliesTo: finalAppliesTo } : {}),
@@ -5203,6 +5402,9 @@ async function handleVerifyMyPlaybook(
     lastNudgedAt: null,
     sourceState: quoteReport.sourceState,
     updatedAt: nowIso,
+    inspectToken: null,
+    inspectFingerprint: null,
+    verifiedFingerprint: computePlaybookContentFingerprint(finalDetail),
   });
 
   const url = playbookUrl

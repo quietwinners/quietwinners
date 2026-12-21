@@ -502,7 +502,7 @@ CREATE INDEX IF NOT EXISTS idx_playbook_notes_project_id
 `;
 
 const PLAYBOOK_VERIFICATIONS_V5_SQL = `
--- Post-save verification state and catch-up nudge counters for private playbooks.
+-- Post-save verification state, inspect tokens, and catch-up nudge counters for private playbooks.
 CREATE TABLE IF NOT EXISTS playbook_verifications (
   private_playbook_id TEXT PRIMARY KEY,
   status TEXT NOT NULL,
@@ -510,6 +510,9 @@ CREATE TABLE IF NOT EXISTS playbook_verifications (
   nudge_count INTEGER NOT NULL DEFAULT 0,
   last_nudged_at TEXT,
   source_state TEXT,
+  inspect_token TEXT,
+  inspect_fingerprint TEXT,
+  verified_fingerprint TEXT,
   updated_at TEXT NOT NULL
 );
 
@@ -2653,6 +2656,9 @@ export class SqliteSiteResearchStore
     nudge_count: number;
     last_nudged_at: string | null;
     source_state: string | null;
+    inspect_token: string | null;
+    inspect_fingerprint: string | null;
+    verified_fingerprint: string | null;
     updated_at: string;
   }): PlaybookVerificationStateRecord {
     const status: PlaybookVerificationStatus =
@@ -2670,6 +2676,9 @@ export class SqliteSiteResearchStore
       nudgeCount: Number.isFinite(row.nudge_count) ? Math.max(0, Math.trunc(row.nudge_count)) : 0,
       lastNudgedAt: row.last_nudged_at ?? null,
       sourceState,
+      inspectToken: row.inspect_token ?? null,
+      inspectFingerprint: row.inspect_fingerprint ?? null,
+      verifiedFingerprint: row.verified_fingerprint ?? null,
       updatedAt: row.updated_at,
     };
   }
@@ -2679,7 +2688,8 @@ export class SqliteSiteResearchStore
     if (!id) return null;
     const row = this.db
       .prepare(
-        `SELECT private_playbook_id, status, verified_at, nudge_count, last_nudged_at, source_state, updated_at
+        `SELECT private_playbook_id, status, verified_at, nudge_count, last_nudged_at, source_state,
+                inspect_token, inspect_fingerprint, verified_fingerprint, updated_at
          FROM playbook_verifications
          WHERE private_playbook_id = ?`,
       )
@@ -2691,16 +2701,53 @@ export class SqliteSiteResearchStore
           nudge_count: number;
           last_nudged_at: string | null;
           source_state: string | null;
+          inspect_token: string | null;
+          inspect_fingerprint: string | null;
+          verified_fingerprint: string | null;
           updated_at: string;
         }
       | undefined;
     return row ? this.parsePlaybookVerificationRow(row) : null;
   }
 
+  getPlaybookVerifications(
+    privatePlaybookIds: readonly string[],
+  ): Map<string, PlaybookVerificationStateRecord> {
+    const out = new Map<string, PlaybookVerificationStateRecord>();
+    const ids = [...new Set(privatePlaybookIds.map((id) => id.trim()).filter(Boolean))];
+    if (ids.length === 0) return out;
+    const placeholders = ids.map(() => "?").join(", ");
+    const rows = this.db
+      .prepare(
+        `SELECT private_playbook_id, status, verified_at, nudge_count, last_nudged_at, source_state,
+                inspect_token, inspect_fingerprint, verified_fingerprint, updated_at
+         FROM playbook_verifications
+         WHERE private_playbook_id IN (${placeholders})`,
+      )
+      .all(...ids) as Array<{
+      private_playbook_id: string;
+      status: string;
+      verified_at: string | null;
+      nudge_count: number;
+      last_nudged_at: string | null;
+      source_state: string | null;
+      inspect_token: string | null;
+      inspect_fingerprint: string | null;
+      verified_fingerprint: string | null;
+      updated_at: string;
+    }>;
+    for (const row of rows) {
+      const parsed = this.parsePlaybookVerificationRow(row);
+      out.set(parsed.privatePlaybookId, parsed);
+    }
+    return out;
+  }
+
   listUnverifiedPlaybookVerifications(): PlaybookVerificationStateRecord[] {
     const rows = this.db
       .prepare(
-        `SELECT private_playbook_id, status, verified_at, nudge_count, last_nudged_at, source_state, updated_at
+        `SELECT private_playbook_id, status, verified_at, nudge_count, last_nudged_at, source_state,
+                inspect_token, inspect_fingerprint, verified_fingerprint, updated_at
          FROM playbook_verifications
          WHERE status = 'unverified'
          ORDER BY updated_at ASC, private_playbook_id ASC`,
@@ -2712,6 +2759,9 @@ export class SqliteSiteResearchStore
       nudge_count: number;
       last_nudged_at: string | null;
       source_state: string | null;
+      inspect_token: string | null;
+      inspect_fingerprint: string | null;
+      verified_fingerprint: string | null;
       updated_at: string;
     }>;
     return rows.map((row) => this.parsePlaybookVerificationRow(row));
@@ -2726,14 +2776,18 @@ export class SqliteSiteResearchStore
         this.db
           .prepare(
             `INSERT INTO playbook_verifications
-             (private_playbook_id, status, verified_at, nudge_count, last_nudged_at, source_state, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)
+             (private_playbook_id, status, verified_at, nudge_count, last_nudged_at, source_state,
+              inspect_token, inspect_fingerprint, verified_fingerprint, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT(private_playbook_id) DO UPDATE SET
                status = excluded.status,
                verified_at = excluded.verified_at,
                nudge_count = excluded.nudge_count,
                last_nudged_at = excluded.last_nudged_at,
                source_state = excluded.source_state,
+               inspect_token = excluded.inspect_token,
+               inspect_fingerprint = excluded.inspect_fingerprint,
+               verified_fingerprint = excluded.verified_fingerprint,
                updated_at = excluded.updated_at`,
           )
           .run(
@@ -2743,6 +2797,9 @@ export class SqliteSiteResearchStore
             Math.max(0, Math.trunc(record.nudgeCount)),
             record.lastNudgedAt ?? null,
             record.sourceState ?? null,
+            record.inspectToken ?? null,
+            record.inspectFingerprint ?? null,
+            record.verifiedFingerprint ?? null,
             record.updatedAt,
           );
         this.db.exec("COMMIT");

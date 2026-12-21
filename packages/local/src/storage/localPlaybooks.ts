@@ -3956,6 +3956,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
 
   async applyVerificationFixesInPlace(input: {
     privatePlaybookId: string;
+    expectedBaseVersion?: number;
     title?: string;
     summary?: string;
     appliesTo?: PlaybookAppliesTo;
@@ -3977,6 +3978,17 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
     }
     if (record.archived) {
       return { ok: false, code: "PRIVATE_PLAYBOOK_ARCHIVED" };
+    }
+    if (
+      input.expectedBaseVersion !== undefined &&
+      record.baseVersion !== input.expectedBaseVersion
+    ) {
+      return {
+        ok: false,
+        code: "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
+        currentVersion: record.baseVersion,
+        updatedAt: record.updatedAt,
+      };
     }
 
     const existingRevStore = this.readRevisionStore(rootReal, record.privatePlaybookId);

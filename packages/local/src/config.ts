@@ -11,6 +11,7 @@ export interface LocalRuntimeConfig {
   playbooksDir: string;
   providersConfigPath: string;
   viewerOrigin: string | null;
+  publicDns: boolean | string;
 }
 
 export function defaultDataDir(env: NodeJS.ProcessEnv = process.env): string {
@@ -70,12 +71,29 @@ export function normalizeEndpointForComparison(raw: string | undefined): string 
   }
 }
 
+export function resolvePublicDns(
+  override?: boolean | string,
+  env: NodeJS.ProcessEnv = process.env,
+): boolean | string {
+  const raw = override !== undefined ? override : env.QUIETWINNERS_PUBLIC_DNS;
+  if (typeof raw === "boolean") return raw;
+  if (typeof raw !== "string") return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  const lower = trimmed.toLowerCase();
+  if (lower === "0" || lower === "false" || lower === "no") return false;
+  if (lower === "1" || lower === "true" || lower === "yes") return true;
+  if (trimmed.startsWith("https://")) return trimmed;
+  return true;
+}
+
 export function loadLocalConfig(
   options: {
     dbPath?: string;
     playbooksDir?: string;
     providersConfigPath?: string;
     viewerOrigin?: string | null;
+    publicDns?: boolean | string;
   } = {},
   env: NodeJS.ProcessEnv = process.env,
 ): LocalRuntimeConfig {
@@ -89,5 +107,6 @@ export function loadLocalConfig(
     playbooksDir: resolvePlaybooksDir(options.playbooksDir, env),
     providersConfigPath: resolveProvidersConfigPath(options.providersConfigPath, env),
     viewerOrigin,
+    publicDns: resolvePublicDns(options.publicDns, env),
   };
 }

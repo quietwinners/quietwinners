@@ -49,7 +49,7 @@ Default workflow for substantive articles, case write-ups, teardown findings, an
 
 Apply [references/playbook-rubric.md](references/playbook-rubric.md) (§1-§2, §5):
 
-- **One standalone tactic or market-wide `claim_check` per entry**: brands appear only in `proof`. Extract every independent tactic the source supports with no cap on count; never pad duplicates or invent steps for a `claim_check`.
+- **One standalone tactic or market-wide `claim_check` per entry**: brands appear only in `proof`. Split A from B when both are true: a builder could adopt just one of them, and its effect can be observed separately once shipped. Keep changes shipped and measured together (and sequential steps of one move) in one entry, and keep each entry's evidence strictly about its own move. Extract every independent tactic the source supports with no cap on count; never pad duplicates or invent steps for a `claim_check`.
 - **`active` vs. `draft`**: save as `active` only when both the method and observed results are clear; put passing mentions or unmeasured ideas in `draft`.
 
 ### Step 3: Live tag catalog, deduplication, and opposing links
@@ -86,12 +86,13 @@ Write every reader-facing field in the language the user is using in this chat, 
 ### Step 7: Save, verify silently, and answer with links
 
 1. **Save**: call `save_my_playbook` (`action` `create`, plus `my_notes` if any); it runs every check, writes nothing when one fails, and tells you which `path` to fix. Non-draft saves return `status` `pending_verification` with `private_playbook_id` and `VERIFY_PLAYBOOK` (no `url` yet); `draft` saves return `url` immediately. When the user picked several entries from one source, save them one call at a time without asking again. Multiple distinct tactics from the same URL save without blocking (`same_source_playbooks`). On `PLAYBOOK_DUPLICATE_DETECTED` (near-identical title), read `existing_playbook_id`: if it is a genuinely different tactic, retry with `allow_duplicate` `true` without asking; if it is the same tactic, ask the user whether to update the existing entry instead. Never set `allow_duplicate` before a save is refused.
-2. **Link while saving**: put links in `content.related` when you create the entry. Link only when a reader of one entry needs the other: an opposite result, or the next step of the same procedure. Do not edit a saved entry just to add the return link.
+2. **Link while saving**: put links in `content.related` when you create the entry. Link only in three cases: an opposite result, the next step of the same procedure, or entries split from the same source (so readers see the full picture through links instead of merging them). Do not edit a saved entry just to add the return link.
 3. **Verify before sharing links**: whenever `save_my_playbook`, `update_my_playbook`, or `get_my_playbooks` returns `VERIFY_PLAYBOOK` (or `pending_verification_ids`), run post-save verification per [references/reviewer-brief.md](references/reviewer-brief.md) to get the verified `url`.
-   - On clients with subagents, dispatch the playbook-reviewer subagent with ONLY the `private_playbook_id`(s) (plus raw source passages or image transcriptions ONLY for offline, image-only, or unfetchable sources).
-   - On clients without subagents, call `verify_my_playbook` yourself (`inspect` -> optional `read_source` -> `submit`).
+   - On clients with the installed `playbook-reviewer` subagent (Claude Code, Cursor), dispatch it with ONLY the `private_playbook_id`(s) (plus raw source passages or image transcriptions ONLY for offline, image-only, or unfetchable sources).
+   - On clients with generic subagents (such as Antigravity, Codex, or OpenCode), start a fresh subagent with MCP tool access, pass the **Reviewer instructions** section from [references/reviewer-brief.md](references/reviewer-brief.md), and pass ONLY the `private_playbook_id`(s) (plus raw excerpts ONLY for offline, image-only, or unfetchable sources).
+   - On clients without subagents, call `verify_my_playbook` yourself (`inspect` -> `read_source` -> `submit` with `review_token`).
    - If reading an existing entry triggered catch-up verification and `applied_fixes` is `true`, re-read the updated entry before advising or editing.
-4. **Answer with links (in the user's chat language)**: one line per saved entry, its title linked to the verified `url`. Add a line only for something they chose that was not saved, and why. Never mention verification, reviewers, subagents, or unverified status in the reply; do not repeat what the entries say, and leave out ids, versions, statuses, and tags.
+4. **Answer with links (in the user's chat language)**: one line per saved entry, its title linked to the exact verified `url` returned by the tool (never guess or construct a playbook URL). Add a line only for something they chose that was not saved, and why. Never mention verification, reviewers, subagents, or unverified status in the reply; do not repeat what the entries say, and leave out ids, versions, statuses, and tags.
 5. **Next step** (one sentence at most, in the user's chat language): offer to design a first small test for their product (`my_notes.first_test`) or to record results once they run it (`save_my_playbook`, `action` `note`).
 
 ## Project fit, when the user asks about their own product (tactics only)

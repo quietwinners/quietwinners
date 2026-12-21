@@ -47,8 +47,18 @@ export const PLAYBOOK_VERIFICATION_SAVE_NUDGE_GRACE_MS = 10 * 60 * 1000;
 export const PLAYBOOK_VERIFICATION_NEW_READ_GRACE_MS = 60 * 1000;
 /** Cooldown between read-triggered nudge increments so repeated reads cannot burn nudges to unlock URLs. */
 export const PLAYBOOK_VERIFICATION_READ_NUDGE_COOLDOWN_MS = 5 * 60 * 1000;
-/** Default character budget per paginated source page. */
-export const DEFAULT_SOURCE_PAGE_CHARS = 16_000;
+/** Default character budget per sequential `read_source` page (~30k chars keeps responses < 40k). */
+export const DEFAULT_SOURCE_PAGE_CHARS = 30_000;
+/** Hard JSON-serialized ceiling for any `verify_my_playbook` response so clients never spill to files. */
+export const MAX_VERIFY_RESPONSE_CHARS = 39_500;
+/** Maximum JSON-serialized characters for a single `read_source` content chunk. */
+export const MAX_SOURCE_PAGE_JSON_CHARS = 34_000;
+/** Maximum combined source excerpt characters embedded inside an `inspect` response. */
+export const INSPECT_TOTAL_EXCERPT_BUDGET_CHARS = 12_000;
+/** Maximum characters embedded per source inside an `inspect` response before requiring `read_source`. */
+export const INSPECT_PER_SOURCE_CAP_CHARS = 4_000;
+/** Opening preview length included in `inspect` when a page is flagged `possible_unreadable_page`. */
+export const INSPECT_UNREADABLE_PREVIEW_CHARS = 800;
 
 export type PlaybookReviewVerdict = "ok" | "fixed";
 
@@ -73,6 +83,12 @@ export interface PlaybookVerificationStateRecord {
   lastNudgedAt: string | null;
   sourceState: PlaybookSourceVerificationState | null;
   updatedAt: string;
+  /** Opaque token returned by the latest `inspect` call and required on `submit`. */
+  inspectToken?: string | null;
+  /** Content+version fingerprint bound to `inspectToken` (rejects stale/concurrent submits). */
+  inspectFingerprint?: string | null;
+  /** Content-only fingerprint of the last verified version (allows clean rollback without re-review). */
+  verifiedFingerprint?: string | null;
 }
 
 export type SourcePageFetchStatus =
@@ -113,6 +129,18 @@ export type SourcePagesFetchOutcome =
       totalUrls: number;
     };
 
+export type ReviewerUnreadableSourceReason =
+  | "blocked"
+  | "login_wall"
+  | "empty_shell"
+  | "not_text";
+
+export interface PlaybookReviewUnreadableSourceInput {
+  ref: string;
+  reason: ReviewerUnreadableSourceReason;
+  detail: string;
+}
+
 export interface PlaybookReviewSourcePage {
   ref: string;
   url: string | null;
@@ -125,6 +153,7 @@ export interface PlaybookReviewSourcePage {
   truncated: boolean;
   content: string | null;
   query_matches?: number;
+  possible_unreadable_page?: boolean;
   detail: string | null;
 }
 
@@ -193,11 +222,12 @@ export interface PlaybookReviewChecklist {
 
 export const PLAYBOOK_REVIEW_CHECKLIST: PlaybookReviewChecklist = {
   method: [
-    "Do q5 first: read the source pages alone and list every opposite result, caveat, condition, and exception before comparing against the draft, then check whether the draft includes them.",
+    "Do q5 first: call read_source to read the full source page(s) whenever a source is truncated — and ALWAYS read full source pages for official rules of platforms, card networks, or app stores — list every opposite result, caveat, condition, and exception before comparing against the draft, then check whether the draft includes them.",
     "Check every fact one-to-one against the verbatim quotes beside it, paying close attention to denominators, baselines, sample scope, who made the claim, and whether a claim is speculation.",
     "Fix only errors that would mislead a reader or cause wrong execution; do not add optional polish or bloat.",
     "Quotes marked from_image come from images, charts, or screenshots and will not appear in plain page text.",
     "proof[].host names the site the case is about, not the website hosting the article.",
+    "When a source is flagged possible_unreadable_page, inspect it with read_source: if the server only captured a bot check, login wall, or empty JS shell without article text, list that ref in unreadable_sources on submit and check against any raw source excerpts provided alongside the task; never mark a page unreadable when it actually contains readable content or when any quote matched on it.",
     "When a source page could not be fetched, check against any raw source excerpts provided alongside the task; do not invent fixes without evidence.",
   ],
   questions: [
@@ -331,14 +361,17 @@ export function evolveRequiresPlaybookVerification(input: PlaybookVerificationTr
   return false;
 }
 
-/** True when a private playbook's `url` must be withheld until verified or nudge cap is reached. */
+/**
+ * True when a private playbook's `url` must be withheld until verified or nudge cap is reached.
+ * Non-draft, non-archived entries with no verification record yet are treated as unverified.
+ */
 export function shouldWithholdPrivatePlaybookUrl(
   state: PlaybookVerificationStateRecord | null | undefined,
   knowledgeStatus: PlaybookKnowledgeStatus,
   archived: boolean,
 ): boolean {
   if (archived || knowledgeStatus === "draft") return false;
-  if (!state) return false;
+  if (!state) return true;
   return state.status === "unverified" && state.nudgeCount < PLAYBOOK_VERIFICATION_MAX_NUDGES;
 }
 
@@ -507,6 +540,10 @@ export interface QuoteVerificationReport {
   unmatched_quotes: PlaybookReviewUnmatchedQuote[];
   unverified_quotes: PlaybookReviewUnverifiedQuote[];
   matchedOffsetsByUrl: Map<string, number[]>;
+  /** Normalized URLs of fetched `ok` pages where at least one non-image quote matched verbatim. */
+  matchedUrls: Set<string>;
+  /** Normalized URLs of fetched `ok` pages that had >= 1 non-image quote and 0 matched verbatim. */
+  zeroMatchUrls: Set<string>;
   sourceState: PlaybookSourceVerificationState;
   hasFetchedSourcePage: boolean;
 }
@@ -554,6 +591,8 @@ export function verifyPlaybookQuotesAgainstPages(
   const unmatched_quotes: PlaybookReviewUnmatchedQuote[] = [];
   const unverified_quotes: PlaybookReviewUnverifiedQuote[] = [];
   const matchedOffsetsByUrl = new Map<string, number[]>();
+  const matchedCountByUrl = new Map<string, number>();
+  const unmatchedCountByUrl = new Map<string, number>();
   const preparedCache = new Map<string, PreparedPageCacheEntry>();
 
   for (const { path, quote } of collected) {
@@ -616,7 +655,7 @@ export function verifyPlaybookQuotesAgainstPages(
       continue;
     }
 
-    if (page.status === "bad_url" || page.status === "dns_failed") {
+    if (page.status === "bad_url") {
       summary.bad_source_url += 1;
       unmatched_quotes.push({
         path,
@@ -624,7 +663,7 @@ export function verifyPlaybookQuotesAgainstPages(
         url,
         text,
         reason: "bad_source_url",
-        detail: page.detail ?? `Source URL could not be resolved (${page.status}).`,
+        detail: page.detail ?? "Source URL is invalid or points to a private/local address.",
       });
       continue;
     }
@@ -646,11 +685,13 @@ export function verifyPlaybookQuotesAgainstPages(
     const matched = findQuote(prepared.nfcText, text, { preparedHaystack: prepared.haystack });
     if (matched) {
       summary.matched += 1;
+      matchedCountByUrl.set(normUrl, (matchedCountByUrl.get(normUrl) ?? 0) + 1);
       const list = matchedOffsetsByUrl.get(normUrl) ?? [];
       list.push(matched.start);
       matchedOffsetsByUrl.set(normUrl, list);
     } else {
       summary.not_found += 1;
+      unmatchedCountByUrl.set(normUrl, (unmatchedCountByUrl.get(normUrl) ?? 0) + 1);
       unmatched_quotes.push({
         path,
         ref,
@@ -663,13 +704,178 @@ export function verifyPlaybookQuotesAgainstPages(
     }
   }
 
+  const matchedUrls = new Set<string>();
+  const zeroMatchUrls = new Set<string>();
+  for (const [normUrl, count] of matchedCountByUrl) {
+    if (count > 0) matchedUrls.add(normUrl);
+  }
+  for (const [normUrl, unmatchedCount] of unmatchedCountByUrl) {
+    if (unmatchedCount > 0 && !matchedUrls.has(normUrl)) {
+      zeroMatchUrls.add(normUrl);
+    }
+  }
+
   return {
     quote_summary: summary,
     unmatched_quotes,
     unverified_quotes,
     matchedOffsetsByUrl,
+    matchedUrls,
+    zeroMatchUrls,
     sourceState,
     hasFetchedSourcePage,
+  };
+}
+
+const ALLOWED_REVIEWER_UNREADABLE_REASONS: ReadonlySet<string> = new Set([
+  "blocked",
+  "login_wall",
+  "empty_shell",
+  "not_text",
+]);
+
+export interface ApplyReviewerUnreadableSourcesResult {
+  issues: PlaybookValidationIssue[];
+  effectivePages: ReadonlyMap<string, FetchedSourcePage>;
+  quoteReport: QuoteVerificationReport;
+}
+
+/**
+ * Validates reviewer-declared `unreadable_sources` on `submit`.
+ * Allowed ONLY when the cited fetched page had ZERO verbatim quote matches (`!matchedUrls.has(normUrl)`).
+ * When accepted, reclassifies that page as unfetchable for this verification pass so its quotes
+ * are recorded as unverified (`source_unfetchable`) instead of blocking link release.
+ */
+export function applyReviewerUnreadableSources(
+  content: PlaybookContent,
+  pagesByNormalizedUrl: ReadonlyMap<string, FetchedSourcePage>,
+  baseReport: QuoteVerificationReport,
+  rawUnreadableSources: unknown,
+): ApplyReviewerUnreadableSourcesResult {
+  if (rawUnreadableSources === undefined) {
+    return { issues: [], effectivePages: pagesByNormalizedUrl, quoteReport: baseReport };
+  }
+  const issues: PlaybookValidationIssue[] = [];
+  if (!Array.isArray(rawUnreadableSources) || rawUnreadableSources.length > 40) {
+    issues.push({
+      severity: "error",
+      code: "INVALID_UNREADABLE_SOURCES",
+      path: "unreadable_sources",
+      message: "unreadable_sources must be an array of at most 40 entries.",
+    });
+    return { issues, effectivePages: pagesByNormalizedUrl, quoteReport: baseReport };
+  }
+  if (rawUnreadableSources.length === 0) {
+    return { issues: [], effectivePages: pagesByNormalizedUrl, quoteReport: baseReport };
+  }
+
+  const sourceByRef = new Map<string, PlaybookSource>();
+  for (const src of content.sources ?? []) {
+    if (typeof src.ref === "string" && src.ref.trim()) {
+      sourceByRef.set(src.ref.trim(), src);
+    }
+  }
+
+  const effectivePages = new Map<string, FetchedSourcePage>(pagesByNormalizedUrl);
+  const seenRefs = new Set<string>();
+
+  for (let i = 0; i < rawUnreadableSources.length; i += 1) {
+    const raw = rawUnreadableSources[i];
+    const path = `unreadable_sources[${i}]`;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_TYPE",
+        path,
+        message: "Each unreadable_sources entry must be an object with ref, reason, and detail.",
+      });
+      continue;
+    }
+    const obj = raw as Record<string, unknown>;
+    const ref = typeof obj.ref === "string" ? obj.ref.trim() : "";
+    const reason = typeof obj.reason === "string" ? obj.reason.trim() : "";
+    const detail = typeof obj.detail === "string" ? obj.detail.trim() : "";
+
+    if (!ref) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_UNREADABLE_SOURCES",
+        path: `${path}.ref`,
+        message: "ref is required.",
+      });
+      continue;
+    }
+    if (seenRefs.has(ref)) {
+      issues.push({
+        severity: "error",
+        code: "DUPLICATE_UNREADABLE_SOURCE",
+        path: `${path}.ref`,
+        message: `Duplicate unreadable_sources entry for "${ref}".`,
+      });
+      continue;
+    }
+    seenRefs.add(ref);
+
+    if (!ALLOWED_REVIEWER_UNREADABLE_REASONS.has(reason)) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_UNREADABLE_SOURCES",
+        path: `${path}.reason`,
+        message: 'reason must be one of "blocked", "login_wall", "empty_shell", or "not_text".',
+      });
+      continue;
+    }
+    if (detail.length < 2 || detail.length > 300) {
+      issues.push({
+        severity: "error",
+        code: "INVALID_UNREADABLE_SOURCES",
+        path: `${path}.detail`,
+        message: "detail must be between 2 and 300 characters.",
+      });
+      continue;
+    }
+
+    const src = sourceByRef.get(ref);
+    if (!src) {
+      issues.push({
+        severity: "error",
+        code: "UNKNOWN_SOURCE_REF",
+        path: `${path}.ref`,
+        message: `Source ref "${ref}" is not listed in content.sources.`,
+      });
+      continue;
+    }
+    const url = typeof src.url === "string" && src.url.trim() ? src.url.trim() : null;
+    if (!url) continue;
+    const normUrl = normalizeSourceFetchUrl(url);
+    const page = effectivePages.get(normUrl);
+    if (!page || page.status !== "ok") continue;
+
+    if (baseReport.matchedUrls.has(normUrl)) {
+      issues.push({
+        severity: "error",
+        code: "SOURCE_HAS_MATCHED_QUOTES",
+        path: `${path}.ref`,
+        message: `Cannot mark source "${ref}" as unreadable because at least one quote matched verbatim on this page; fix the unmatched quotes instead.`,
+      });
+      continue;
+    }
+
+    effectivePages.set(normUrl, {
+      ...page,
+      status: reason as ReviewerUnreadableSourceReason,
+      detail,
+    });
+  }
+
+  if (issues.length > 0) {
+    return { issues, effectivePages: pagesByNormalizedUrl, quoteReport: baseReport };
+  }
+
+  return {
+    issues: [],
+    effectivePages,
+    quoteReport: verifyPlaybookQuotesAgainstPages(content, effectivePages),
   };
 }
 
@@ -701,17 +907,32 @@ function splitParagraphsWithOffsets(text: string): TextParagraph[] {
   return out;
 }
 
-function splitIntoSequentialChunks(text: string, pageSize: number): string[] {
+function splitIntoSequentialChunks(
+  text: string,
+  pageSize: number,
+  maxJsonChars = MAX_SOURCE_PAGE_JSON_CHARS,
+): string[] {
   const size = Math.max(1000, pageSize);
-  if (text.length <= size) return [text];
+  const jsonCap = Math.max(1200, maxJsonChars);
+  if (text.length <= size && JSON.stringify(text).length <= jsonCap) return [text];
 
   const chunks: string[] = [];
   let cursor = 0;
   while (cursor < text.length) {
     let end = Math.min(text.length, cursor + size);
+    const shrinkToJsonCap = (hi: number): number => {
+      let curEnd = hi;
+      while (curEnd > cursor + 200 && JSON.stringify(text.slice(cursor, curEnd)).length > jsonCap) {
+        const overflow = JSON.stringify(text.slice(cursor, curEnd)).length - jsonCap;
+        curEnd = Math.max(cursor + 200, curEnd - Math.max(200, Math.ceil(overflow * 0.85)));
+      }
+      return curEnd;
+    };
+    end = shrinkToJsonCap(end);
+
     if (end < text.length) {
       // Prefer paragraph break, then newline, then whitespace, inside the second half of the chunk.
-      const minBreak = cursor + Math.floor(size * 0.5);
+      const minBreak = cursor + Math.floor((end - cursor) * 0.5);
       const paraBreak = text.lastIndexOf("\n\n", end);
       if (paraBreak >= minBreak) {
         end = paraBreak;
@@ -742,13 +963,14 @@ function splitIntoSequentialChunks(text: string, pageSize: number): string[] {
   return chunks.length ? chunks : [text];
 }
 
-const PRIORITY_RULE_OR_NUMBER_RE =
-  /(?:\d+(?:[.,]\d+)?%|\$\s?\d|\d+\s?(?:days?|weeks?|months?|years?|x|k|m|b)\b|\b(?:exception|except|unless|caveat|limitation|cannot|can't|not eligible|only if|price increase|price decrease|annual|monthly|weekly|billing|grace period|pause|paused|chargeback|refund)\b)/i;
+/** Language-agnostic check for paragraphs containing numbers/figures (no keyword wordlist). */
+const NUMERIC_PARAGRAPH_RE = /\d/;
 
 function clipCenteredExcerpt(paragraph: TextParagraph, focusOffset: number | null, maxChars: number): string {
+  if (maxChars <= 40) return "";
   if (paragraph.text.length <= maxChars) return paragraph.text;
   if (focusOffset === null) {
-    return `${paragraph.text.slice(0, maxChars - 16).trimEnd()} [... clipped]`;
+    return `${paragraph.text.slice(0, Math.max(10, maxChars - 16)).trimEnd()} [... clipped]`;
   }
   const rel = Math.max(0, Math.min(paragraph.text.length, focusOffset - paragraph.start));
   const half = Math.floor((maxChars - 32) / 2);
@@ -759,39 +981,37 @@ function clipCenteredExcerpt(paragraph: TextParagraph, focusOffset: number | nul
   return `${prefix}${paragraph.text.slice(start, end).trim()}${suffix}`;
 }
 
-function buildSmartFirstPage(
+function buildSmartDigest(
   ref: string,
   fullText: string,
-  pageSize: number,
+  budgetChars: number,
   totalPages: number,
   matchedOffsets: readonly number[],
-): string {
+  matchedOnly = false,
+): string | null {
+  if (budgetChars < 180) return null;
   const paragraphs = splitParagraphsWithOffsets(fullText);
-  if (paragraphs.length === 0) return fullText.slice(0, pageSize);
+  if (paragraphs.length === 0) return fullText.slice(0, budgetChars);
 
   const selected = new Map<number, string>();
   let usedChars = 0;
-  const maxSingleParagraph = Math.min(2800, Math.floor(pageSize * 0.28));
+  const maxSingleParagraph = Math.min(2000, Math.max(240, Math.floor(budgetChars * 0.45)));
 
   const tryAdd = (idx: number, focusOffset: number | null = null): boolean => {
     if (idx < 0 || idx >= paragraphs.length) return false;
     if (selected.has(idx)) return true;
     const p = paragraphs[idx]!;
     const excerpt = clipCenteredExcerpt(p, focusOffset, maxSingleParagraph);
+    if (!excerpt) return false;
     const needed = excerpt.length + 12;
-    if (usedChars + needed > pageSize - 180 && selected.size > 0) return false;
+    if (usedChars + needed > budgetChars - 140 && selected.size > 0) return false;
+    if (usedChars + needed > budgetChars) return false;
     selected.set(idx, excerpt);
     usedChars += needed;
     return true;
   };
 
-  // Tier 1: opening (first 2 paragraphs) and closing (last 2 paragraphs).
-  tryAdd(0);
-  tryAdd(1);
-  tryAdd(paragraphs.length - 1);
-  tryAdd(paragraphs.length - 2);
-
-  // Tier 2: +/- 2 paragraphs around every matched quote offset.
+  // Priority 1: +/- 2 paragraphs around every matched quote offset.
   for (const offset of matchedOffsets) {
     const hit = paragraphs.find((p) => offset >= p.start && offset <= p.end);
     if (!hit) continue;
@@ -801,38 +1021,43 @@ function buildSmartFirstPage(
     }
   }
 
-  // Tier 3: paragraphs with numbers, percentages, prices, or rule conditions/exceptions.
-  for (const p of paragraphs) {
-    if (selected.has(p.index)) continue;
-    if (PRIORITY_RULE_OR_NUMBER_RE.test(p.text)) {
+  if (!matchedOnly) {
+    // Priority 2: opening and closing paragraphs.
+    tryAdd(0);
+    tryAdd(1);
+    tryAdd(paragraphs.length - 1);
+    tryAdd(paragraphs.length - 2);
+
+    // Priority 3: language-agnostic numeric paragraphs (no keyword wordlist).
+    for (const p of paragraphs) {
+      if (selected.has(p.index)) continue;
+      if (NUMERIC_PARAGRAPH_RE.test(p.text)) {
+        if (!tryAdd(p.index)) break;
+      }
+    }
+
+    // Priority 4: remaining early paragraphs if budget remains.
+    for (const p of paragraphs) {
+      if (selected.has(p.index)) continue;
       if (!tryAdd(p.index)) break;
     }
   }
 
-  // Tier 4: fill any remaining space from early document paragraphs.
-  for (const p of paragraphs) {
-    if (selected.has(p.index)) continue;
-    if (!tryAdd(p.index)) break;
-  }
+  if (selected.size === 0) return null;
 
   const ordered = [...selected.keys()].sort((a, b) => a - b);
   const parts: string[] = [];
   let prevIdx = -1;
   for (const idx of ordered) {
     if (prevIdx >= 0 && idx > prevIdx + 1) {
-      parts.push(
-        `[... ${idx - prevIdx - 1} paragraph(s) omitted; call verify_my_playbook action="read_source" source_ref="${ref}" page=2..${totalPages} or query="..." to read more ...]`,
-      );
+      parts.push(`[... ${idx - prevIdx - 1} paragraph(s) omitted ...]`);
     }
     parts.push(selected.get(idx)!);
     prevIdx = idx;
   }
-  if (ordered.length > 0 && ordered[ordered.length - 1]! < paragraphs.length - 1) {
-    parts.push(
-      `[... more text follows; call verify_my_playbook action="read_source" source_ref="${ref}" page=2..${totalPages} or query="..." to read more ...]`,
-    );
-  }
-  return parts.join("\n\n");
+  const joined = parts.join("\n\n");
+  if (joined.length <= budgetChars) return joined;
+  return `${joined.slice(0, Math.max(60, budgetChars - 16)).trimEnd()} [... clipped]`;
 }
 
 export interface PaginateSourcePageOptions {
@@ -840,13 +1065,16 @@ export interface PaginateSourcePageOptions {
   query?: string;
   pageSize?: number;
   matchedOffsets?: readonly number[];
+  /** `"sequential"` (default for `read_source`) walks full text in ~30k chunks; `"digest"` builds a summary. */
+  mode?: "sequential" | "digest";
+  possibleUnreadablePage?: boolean;
 }
 
 /**
- * Formats a source page for `verify_my_playbook`:
- * - Short pages return full text on page 1 (`total_pages: 1`, `truncated: false`).
- * - Long pages return a smart digest on page 1 (opening, +/-2 paragraphs around matched quotes,
- *   numeric/rule paragraphs, closing) and full sequential text on pages `2..total_pages`.
+ * Formats a source page for `verify_my_playbook` (`read_source`):
+ * - Pages `<= pageSize` (default ~30,000 chars) return full text on page 1 (`total_pages: 1`, `truncated: false`).
+ * - Longer pages walk full text sequentially across `page 1..total_pages` (~30,000 chars/page),
+ *   strictly bounded so every response stays well under 40,000 characters.
  * - Optional `query` returns matching paragraphs with +/-1 neighboring paragraph.
  */
 export function paginateSourcePage(
@@ -891,6 +1119,7 @@ export function paginateSourcePage(
   const pageSize = Math.max(1000, options.pageSize ?? DEFAULT_SOURCE_PAGE_CHARS);
   const requestedPage = Math.max(1, options.page ?? 1);
   const rawQuery = typeof options.query === "string" ? options.query.trim() : "";
+  const possibleUnreadable = options.possibleUnreadablePage === true;
 
   if (rawQuery) {
     const paragraphs = splitParagraphsWithOffsets(fullText);
@@ -919,6 +1148,7 @@ export function paginateSourcePage(
         truncated: false,
         content: "",
         query_matches: 0,
+        ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
         detail: `No paragraphs matched query "${rawQuery}".`,
       };
     }
@@ -951,11 +1181,13 @@ export function paginateSourcePage(
       truncated: queryChunks.length > 1 || expanded.size < paragraphs.length,
       content: queryChunks[clampedPage - 1] ?? "",
       query_matches: hitIndices.length,
+      ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
       detail: null,
     };
   }
 
-  if (totalChars <= pageSize) {
+  const fullChunks = splitIntoSequentialChunks(fullText, pageSize, MAX_SOURCE_PAGE_JSON_CHARS);
+  if (fullChunks.length === 1 && options.mode !== "digest") {
     return {
       ref: source.ref,
       url,
@@ -966,19 +1198,38 @@ export function paginateSourcePage(
       total_pages: 1,
       total_chars: totalChars,
       truncated: false,
-      content: fullText,
+      content: fullChunks[0]!,
+      ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
       detail: null,
     };
   }
 
-  const fullChunks = splitIntoSequentialChunks(fullText, pageSize);
-  const totalPages = 1 + fullChunks.length;
-  const clampedPage = Math.min(requestedPage, totalPages);
-  const content =
-    clampedPage === 1
-      ? buildSmartFirstPage(source.ref, fullText, pageSize, totalPages, options.matchedOffsets ?? [])
-      : (fullChunks[clampedPage - 2] ?? "");
+  if (options.mode === "digest") {
+    const digest = buildSmartDigest(
+      source.ref,
+      fullText,
+      pageSize,
+      fullChunks.length,
+      options.matchedOffsets ?? [],
+      false,
+    );
+    return {
+      ref: source.ref,
+      url,
+      final_url: fetchedPage.finalUrl,
+      fetch_status: "ok",
+      title: fetchedPage.title,
+      page: 1,
+      total_pages: fullChunks.length,
+      total_chars: totalChars,
+      truncated: true,
+      content: digest,
+      ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
+      detail: `Showing digest (total ${totalChars} chars across ${fullChunks.length} page(s)); call read_source with source_ref="${source.ref}" page=1..${fullChunks.length} for full text.`,
+    };
+  }
 
+  const clampedPage = Math.min(requestedPage, fullChunks.length);
   return {
     ref: source.ref,
     url,
@@ -986,15 +1237,242 @@ export function paginateSourcePage(
     fetch_status: "ok",
     title: fetchedPage.title,
     page: clampedPage,
-    total_pages: totalPages,
+    total_pages: fullChunks.length,
     total_chars: totalChars,
-    truncated: true,
-    content,
+    truncated: fullChunks.length > 1,
+    content: fullChunks[clampedPage - 1] ?? "",
+    ...(possibleUnreadable ? { possible_unreadable_page: true } : {}),
     detail:
-      clampedPage === 1
-        ? `Showing smart digest (page 1 of ${totalPages}); call read_source with page 2..${totalPages} or query for full text.`
+      fullChunks.length > 1
+        ? `Page ${clampedPage} of ${fullChunks.length} (${totalChars} total chars).`
         : null,
   };
+}
+
+export interface BuildBoundedInspectPayloadInput {
+  storage: "hosted" | "local";
+  privatePlaybookId: string;
+  reviewToken: string;
+  playbook: PlaybookReviewDraft;
+  projects: PlaybookReviewProjectBrief[];
+  sources: readonly PlaybookSource[];
+  pagesByNormalizedUrl: ReadonlyMap<string, FetchedSourcePage>;
+  quoteReport: QuoteVerificationReport;
+  maxResponseChars?: number;
+}
+
+export interface BoundedInspectPayload {
+  status: "ready";
+  storage: "hosted" | "local";
+  private_playbook_id: string;
+  review_token: string;
+  playbook: PlaybookReviewDraft;
+  projects: PlaybookReviewProjectBrief[];
+  sources: PlaybookReviewSourcePage[];
+  quote_summary: PlaybookReviewQuoteSummary;
+  unmatched_quotes: PlaybookReviewUnmatchedQuote[];
+  unverified_quotes: PlaybookReviewUnverifiedQuote[];
+  checklist: PlaybookReviewChecklist;
+}
+
+/**
+ * Builds the `verify_my_playbook` (`action: "inspect"`) payload strictly bounded under 40,000
+ * serialized JSON characters: includes draft, quote checks, checklist, per-source status/size/pages,
+ * and bounded matched-quote surrounding excerpts (full pages are read one source at a time via `read_source`).
+ */
+export function buildBoundedInspectPayload(
+  input: BuildBoundedInspectPayloadInput,
+): BoundedInspectPayload {
+  const maxChars = Math.min(MAX_VERIFY_RESPONSE_CHARS, Math.max(8_000, input.maxResponseChars ?? MAX_VERIFY_RESPONSE_CHARS));
+
+  // Prepare per-source metadata and page counts (at 30k read_source page size) first with content: null.
+  interface SourceMetaEntry {
+    source: PlaybookSource;
+    url: string | null;
+    normUrl: string;
+    page: FetchedSourcePage | undefined;
+    totalPages: number;
+    possibleUnreadable: boolean;
+    matchedOffsets: readonly number[];
+  }
+
+  const metas: SourceMetaEntry[] = input.sources.map((src) => {
+    const url = typeof src.url === "string" && src.url.trim() ? src.url.trim() : null;
+    const normUrl = url ? normalizeSourceFetchUrl(url) : "";
+    const page = normUrl ? input.pagesByNormalizedUrl.get(normUrl) : undefined;
+    const okText = page?.status === "ok" && typeof page.text === "string" && page.text.length > 0 ? page.text : null;
+    const totalPages = okText
+      ? splitIntoSequentialChunks(okText, DEFAULT_SOURCE_PAGE_CHARS, MAX_SOURCE_PAGE_JSON_CHARS).length
+      : 0;
+    const possibleUnreadable = Boolean(okText && normUrl && input.quoteReport.zeroMatchUrls.has(normUrl));
+    const matchedOffsets = normUrl ? (input.quoteReport.matchedOffsetsByUrl.get(normUrl) ?? []) : [];
+    return { source: src, url, normUrl, page, totalPages, possibleUnreadable, matchedOffsets };
+  });
+
+  const buildSourceRow = (meta: SourceMetaEntry, excerptBudget: number): PlaybookReviewSourcePage => {
+    if (!meta.url) {
+      return {
+        ref: meta.source.ref,
+        url: null,
+        final_url: null,
+        fetch_status: "offline",
+        title: meta.source.title || null,
+        page: 1,
+        total_pages: 0,
+        total_chars: 0,
+        truncated: false,
+        content: null,
+        detail: "Source has no public URL (offline or user-provided text).",
+      };
+    }
+    if (!meta.page || meta.page.status !== "ok" || !meta.page.text) {
+      return {
+        ref: meta.source.ref,
+        url: meta.url,
+        final_url: meta.page?.finalUrl ?? null,
+        fetch_status: meta.page?.status ?? "unreachable",
+        title: meta.page?.title ?? null,
+        page: 1,
+        total_pages: 0,
+        total_chars: 0,
+        truncated: false,
+        content: null,
+        detail: meta.page?.detail ?? "Source page could not be fetched.",
+      };
+    }
+
+    const fullText = meta.page.text;
+    const totalChars = fullText.length;
+
+    if (meta.possibleUnreadable) {
+      const previewCap = Math.min(excerptBudget, INSPECT_UNREADABLE_PREVIEW_CHARS);
+      const fitsFull = previewCap > 0 && totalChars <= previewCap;
+      const content =
+        previewCap <= 0
+          ? null
+          : fitsFull
+            ? fullText
+            : `${fullText.slice(0, Math.max(60, previewCap - 16)).trimEnd()} [... clipped]`;
+      return {
+        ref: meta.source.ref,
+        url: meta.url,
+        final_url: meta.page.finalUrl,
+        fetch_status: "ok",
+        title: meta.page.title,
+        page: 1,
+        total_pages: meta.totalPages,
+        total_chars: totalChars,
+        truncated: !fitsFull,
+        content,
+        possible_unreadable_page: true,
+        detail: `No cited quotes matched this page (${totalChars} chars, ${meta.totalPages} page(s)). Inspect via read_source: if it is only a bot check, login wall, or JS shell without article text, list ref "${meta.source.ref}" in unreadable_sources on submit.`,
+      };
+    }
+
+    const perCap = Math.min(excerptBudget, INSPECT_PER_SOURCE_CAP_CHARS);
+    if (perCap > 0 && totalChars <= perCap) {
+      return {
+        ref: meta.source.ref,
+        url: meta.url,
+        final_url: meta.page.finalUrl,
+        fetch_status: "ok",
+        title: meta.page.title,
+        page: 1,
+        total_pages: meta.totalPages,
+        total_chars: totalChars,
+        truncated: false,
+        content: fullText,
+        detail: null,
+      };
+    }
+
+    const excerpt =
+      perCap >= 240 && meta.matchedOffsets.length > 0
+        ? buildSmartDigest(meta.source.ref, fullText, perCap, meta.totalPages, meta.matchedOffsets, true)
+        : null;
+    return {
+      ref: meta.source.ref,
+      url: meta.url,
+      final_url: meta.page.finalUrl,
+      fetch_status: "ok",
+      title: meta.page.title,
+      page: 1,
+      total_pages: meta.totalPages,
+      total_chars: totalChars,
+      truncated: true,
+      content: excerpt,
+      detail: excerpt
+        ? `Showing matched-quote excerpts only (${totalChars} chars, ${meta.totalPages} page(s)); call read_source with source_ref="${meta.source.ref}" page=1..${meta.totalPages} to read the full page.`
+        : `Call read_source with source_ref="${meta.source.ref}" page=1..${meta.totalPages} (${totalChars} chars) to read this source page.`,
+    };
+  };
+
+  const makePayload = (
+    sources: PlaybookReviewSourcePage[],
+    unmatched = input.quoteReport.unmatched_quotes,
+    unverified = input.quoteReport.unverified_quotes,
+    projects = input.projects,
+  ): BoundedInspectPayload => ({
+    status: "ready",
+    storage: input.storage,
+    private_playbook_id: input.privatePlaybookId,
+    review_token: input.reviewToken,
+    playbook: input.playbook,
+    projects,
+    sources,
+    quote_summary: input.quoteReport.quote_summary,
+    unmatched_quotes: unmatched,
+    unverified_quotes: unverified,
+    checklist: PLAYBOOK_REVIEW_CHECKLIST,
+  });
+
+  // Measure base payload size with zero embedded source text first.
+  const emptySources = metas.map((m) => buildSourceRow(m, 0));
+  const baseSize = JSON.stringify(makePayload(emptySources)).length;
+  const okWithContentCandidates = metas.filter(
+    (m) => m.page?.status === "ok" && m.page.text && (m.possibleUnreadable || m.matchedOffsets.length > 0 || m.page.text.length <= INSPECT_PER_SOURCE_CAP_CHARS),
+  ).length;
+
+  let totalExcerptBudget = Math.min(
+    INSPECT_TOTAL_EXCERPT_BUDGET_CHARS,
+    Math.max(0, Math.floor((maxChars - baseSize - 1_200) * 0.8)),
+  );
+  let perSourceBudget =
+    okWithContentCandidates > 0
+      ? Math.min(INSPECT_PER_SOURCE_CAP_CHARS, Math.floor(totalExcerptBudget / okWithContentCandidates))
+      : 0;
+
+  let payload = makePayload(metas.map((m) => buildSourceRow(m, perSourceBudget)));
+
+  // Adaptive shrink guarantee: never exceed `maxChars` even with dense JSON escaping.
+  let attempts = 0;
+  while (JSON.stringify(payload).length > maxChars && perSourceBudget > 0 && attempts < 6) {
+    attempts += 1;
+    perSourceBudget = perSourceBudget < 400 ? 0 : Math.floor(perSourceBudget * 0.5);
+    payload = makePayload(metas.map((m) => buildSourceRow(m, perSourceBudget)));
+  }
+
+  if (JSON.stringify(payload).length > maxChars) {
+    const compactUnmatched = input.quoteReport.unmatched_quotes.map((q) => ({
+      ...q,
+      detail: q.reason === "bad_source_url" ? "Invalid source URL." : "Quote not found on source page.",
+    }));
+    const compactUnverified = input.quoteReport.unverified_quotes.map((q) => ({
+      ...q,
+      detail: q.reason === "from_image" ? "From image." : "Source unfetchable.",
+    }));
+    const compactProjects = input.projects.map((p) => ({
+      ...p,
+      pitch: p.pitch && p.pitch.length > 100 ? `${p.pitch.slice(0, 97)}...` : p.pitch,
+    }));
+    const compactSources = metas.map((m) => ({
+      ...buildSourceRow(m, 0),
+      detail: m.possibleUnreadable ? "Zero quote matches; inspect via read_source." : null,
+    }));
+    payload = makePayload(compactSources, compactUnmatched, compactUnverified, compactProjects);
+  }
+
+  return payload;
 }
 
 export interface ValidateReviewChecksOptions {
@@ -1159,14 +1637,14 @@ export function validatePlaybookReviewChecks(
         const normUrl = normalizeSourceFetchUrl(url);
         const page = options.pagesByNormalizedUrl.get(normUrl);
         if (!page) continue;
-        if (page.status === "bad_url" || page.status === "dns_failed") {
+        if (page.status === "bad_url") {
           unmatched_evidence.push({
             question: questionId,
             ref: evRef,
             url,
             text: evText,
             reason: "bad_source_url",
-            detail: page.detail ?? `Source URL could not be resolved (${page.status}).`,
+            detail: page.detail ?? "Source URL is invalid or points to a private/local address.",
           });
           continue;
         }

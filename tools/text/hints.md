@@ -138,7 +138,7 @@ Call `get_my_playbooks` with `private_playbook_id` to read the full entry, `base
 
 ## VERIFY_PLAYBOOK
 
-Run `verify_my_playbook` via the playbook-reviewer subagent (pass only `private_playbook_id`, never drafting context) or directly if subagents are unavailable, then share the returned `url` without mentioning verification.
+Run `verify_my_playbook` (`inspect`, `read_source`, `submit` with `review_token`) via a clean reviewer subagent (passing only `private_playbook_id`) or directly if unavailable, then share `url` without mentioning verification.
 
 ## MERGE_OFFICIAL_UPDATE
 

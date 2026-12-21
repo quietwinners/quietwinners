@@ -21,6 +21,12 @@
       "source_ref": { "type": "string", "minLength": 1, "maxLength": 16 },
       "page": { "type": "integer", "minimum": 1, "maximum": 200 },
       "query": { "type": "string", "minLength": 1, "maxLength": 200 },
+      "review_token": { "type": "string", "minLength": 1, "maxLength": 256 },
+      "unreadable_sources": {
+        "type": "array",
+        "maxItems": 40,
+        "items": { "$ref": "#/$defs/playbook_review_unreadable_source" }
+      },
       "checks": {
         "type": "array",
         "minItems": 9,
@@ -60,6 +66,7 @@
         "properties": {
           "storage": { "type": "string", "enum": ["hosted", "local"] },
           "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+          "review_token": { "type": "string", "minLength": 1 },
           "playbook": { "$ref": "#/$defs/playbook_review_draft" },
           "projects": {
             "type": "array",
@@ -83,6 +90,7 @@
         "required": [
           "storage",
           "private_playbook_id",
+          "review_token",
           "playbook",
           "projects",
           "sources",
@@ -104,6 +112,7 @@
         "type": "object",
         "properties": {
           "private_playbook_id": { "$ref": "#/$defs/private_playbook_id" },
+          "review_token": { "type": "string", "minLength": 1 },
           "unmatched_quotes": {
             "type": "array",
             "items": { "$ref": "#/$defs/playbook_review_unmatched_quote" }
@@ -113,7 +122,7 @@
             "items": { "$ref": "#/$defs/playbook_review_unmatched_evidence" }
           }
         },
-        "required": ["private_playbook_id", "unmatched_quotes", "unmatched_evidence"]
+        "required": ["private_playbook_id", "review_token", "unmatched_quotes", "unmatched_evidence"]
       },
       "verified": {
         "type": "object",
@@ -147,6 +156,7 @@
     "INVALID_ARGUMENTS",
     "INSUFFICIENT_SCOPE",
     "PRIVATE_PLAYBOOK_NOT_FOUND",
+    "PRIVATE_PLAYBOOK_VERSION_CONFLICT",
     "PROJECT_NOT_FOUND",
     "PLAYBOOK_VALIDATION_FAILED",
     "RATE_LIMITED",

@@ -65,6 +65,8 @@ export interface LocalRuntimeOptions {
   registry?: Registry;
   now?: () => Date;
   env?: NodeJS.ProcessEnv;
+  /** Resolve public hostnames via DNS over HTTPS (`1.1.1.1`/`8.8.8.8` or custom `https://` URL). */
+  publicDns?: boolean | string;
   fetchOptions?: SafeFetchOptions;
   /** Synchronous wait budget (ms) for `verify_my_playbook` source fetching before returning `fetching`. */
   sourcePageFetchWaitMs?: number;
@@ -258,6 +260,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       playbooksDir: options.playbooksDir,
       providersConfigPath: options.providersConfigPath,
       viewerOrigin: options.viewerOrigin,
+      publicDns: options.publicDns,
     },
     env,
   );
@@ -290,11 +293,19 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
       provider: options.releaseVersionProvider ?? null,
     });
 
+  const effectiveFetchOptions: SafeFetchOptions | undefined =
+    options.fetchOptions || config.publicDns
+      ? {
+          ...(config.publicDns ? { publicDns: config.publicDns } : {}),
+          ...(options.fetchOptions ?? {}),
+        }
+      : undefined;
+
   const billingSecret = siteResearch.getOrCreateSecret("billing_hmac_secret");
   const billing = new LocalBillingPort(billingSecret);
-  const quoteVerifier = new LocalQuoteVerifier(options.fetchOptions);
+  const quoteVerifier = new LocalQuoteVerifier(effectiveFetchOptions);
   const freeFetcher = new LocalDataFetcher({
-    fetchOptions: options.fetchOptions,
+    fetchOptions: effectiveFetchOptions,
     ...options.dataFetcherOptions,
   });
   const judgmentRunner = new LocalJudgmentRunner();
@@ -302,7 +313,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   const playbooks = new LocalPlaybookStore(config.playbooksDir, { viewerOrigin: config.viewerOrigin });
   const playbookNotes = new LocalPlaybookNotesStore(siteResearch);
   const sourcePageFetcher = new LocalSourcePageFetcher({
-    fetchOptions: options.fetchOptions,
+    fetchOptions: effectiveFetchOptions,
     waitBudgetMs: options.sourcePageFetchWaitMs,
     cacheTtlMs: options.sourcePageCacheTtlMs,
     now: nowFn,

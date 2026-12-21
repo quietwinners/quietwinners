@@ -7,6 +7,11 @@ import { BlockList, isIP } from "node:net";
 export const DEFAULT_USER_AGENT =
   "Mozilla/5.0 (compatible; QuietWinnersLocal/0.1; +https://quietwinners.com)";
 
+export type SafeFetchErrorReason =
+  | "literal_private_host"
+  | "resolved_private_ip"
+  | "dns_lookup_failed";
+
 export class SafeFetchError extends Error {
   readonly code:
     | "INVALID_URL"
@@ -15,11 +20,13 @@ export class SafeFetchError extends Error {
     | "TIMEOUT"
     | "BODY_TOO_LARGE"
     | "NETWORK_ERROR";
+  readonly reason?: SafeFetchErrorReason;
 
-  constructor(code: SafeFetchError["code"], message: string) {
+  constructor(code: SafeFetchError["code"], message: string, reason?: SafeFetchErrorReason) {
     super(message);
     this.name = "SafeFetchError";
     this.code = code;
+    this.reason = reason;
   }
 }
 
@@ -31,6 +38,14 @@ export interface SafeFetchOptions {
   method?: "GET" | "HEAD";
   /** Testing escape hatch only; defaults to false so private/loopback targets are blocked. */
   allowPrivateHosts?: boolean;
+  /**
+   * Resolve hostnames using public DNS over HTTPS (`1.1.1.1` / `8.8.8.8`, or a custom `https://`
+   * DoH JSON endpoint) instead of the OS resolver. Useful behind local fake-IP proxies while
+   * keeping full private/reserved IP SSRF blocking intact.
+   */
+  publicDns?: boolean | string;
+  /** Optional custom DNS resolver for unit tests. */
+  dnsLookup?: (hostname: string) => Promise<Array<{ address: string; family: number }>>;
   /** Optional custom fetch implementation for unit tests. */
   fetchImpl?: typeof fetch;
 }
@@ -155,9 +170,173 @@ interface ResolvedTarget {
   family: 4 | 6;
 }
 
+const DEFAULT_PUBLIC_DOH_ENDPOINTS = [
+  "https://1.1.1.1/dns-query",
+  "https://8.8.8.8/resolve",
+] as const;
+const DOH_CACHE_TTL_MS = 60_000;
+const dohCache = new Map<string, { addresses: Array<{ address: string; family: number }>; expiresAtMs: number }>();
+
+function resolvePublicDohEndpoints(publicDns: boolean | string | undefined): readonly string[] | null {
+  if (!publicDns) return null;
+  if (publicDns === true) return DEFAULT_PUBLIC_DOH_ENDPOINTS;
+  const trimmed = publicDns.trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  if (lower === "1" || lower === "true" || lower === "yes") return DEFAULT_PUBLIC_DOH_ENDPOINTS;
+  if (lower === "0" || lower === "false" || lower === "no") return null;
+  if (trimmed.startsWith("https://")) return [trimmed];
+  return DEFAULT_PUBLIC_DOH_ENDPOINTS;
+}
+
+function queryDohJson(
+  endpoint: string,
+  hostname: string,
+  rrType: "A" | "AAAA",
+  timeoutMs: number,
+): Promise<{ status: number; answers: Array<{ address: string; family: number }> }> {
+  return new Promise((resolve, reject) => {
+    let url: URL;
+    try {
+      url = new URL(endpoint);
+      url.searchParams.set("name", hostname);
+      url.searchParams.set("type", rrType);
+    } catch {
+      reject(new Error(`Invalid public DNS endpoint: ${endpoint}`));
+      return;
+    }
+
+    let settled = false;
+    const finishErr = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      req.destroy();
+      reject(err);
+    };
+
+    const req = httpsRequest(
+      {
+        protocol: url.protocol,
+        hostname: url.hostname.replace(/^\[|\]$/g, ""),
+        port: url.port ? Number(url.port) : 443,
+        path: `${url.pathname}${url.search}`,
+        method: "GET",
+        headers: {
+          accept: "application/dns-json",
+          "user-agent": DEFAULT_USER_AGENT,
+        },
+      },
+      (res) => {
+        const statusCode = res.statusCode ?? 0;
+        if (statusCode < 200 || statusCode >= 300) {
+          res.resume();
+          finishErr(new Error(`Public DNS returned HTTP ${statusCode}`));
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let total = 0;
+        res.on("data", (chunk: Buffer) => {
+          total += chunk.byteLength;
+          if (total > 64 * 1024) {
+            finishErr(new Error("Public DNS response too large"));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          try {
+            const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+              Status?: number;
+              Answer?: Array<{ type?: number; data?: string }>;
+            };
+            const expectedType = rrType === "A" ? 1 : 28;
+            const expectedFamily = rrType === "A" ? 4 : 6;
+            const answers: Array<{ address: string; family: number }> = [];
+            for (const ans of parsed.Answer ?? []) {
+              if (ans.type !== expectedType || typeof ans.data !== "string") continue;
+              const clean = ans.data.trim();
+              if (isIP(clean) === expectedFamily) {
+                answers.push({ address: clean, family: expectedFamily });
+              }
+            }
+            resolve({ status: typeof parsed.Status === "number" ? parsed.Status : 0, answers });
+          } catch (err) {
+            reject(err instanceof Error ? err : new Error(String(err)));
+          }
+        });
+        res.on("error", (err) => finishErr(err));
+      },
+    );
+
+    const timer = setTimeout(() => {
+      finishErr(new Error(`Public DNS request timed out for ${hostname}`));
+    }, Math.max(500, timeoutMs));
+
+    req.on("error", (err) => finishErr(err));
+    req.end();
+  });
+}
+
+async function resolveHostnameViaPublicDns(
+  hostname: string,
+  endpoints: readonly string[],
+  timeoutMs: number,
+): Promise<Array<{ address: string; family: number }>> {
+  const cacheKey = `${endpoints.join(",")}|${hostname}`;
+  const cached = dohCache.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAtMs) {
+    return cached.addresses;
+  }
+
+  let lastError: unknown = null;
+  for (const endpoint of endpoints) {
+    try {
+      const aRes = await queryDohJson(endpoint, hostname, "A", Math.min(4_000, timeoutMs));
+      if (aRes.status === 3) {
+        throw new SafeFetchError(
+          "NETWORK_ERROR",
+          `DNS lookup failed for ${hostname}: NXDOMAIN`,
+          "dns_lookup_failed",
+        );
+      }
+      if (aRes.answers.length > 0) {
+        dohCache.set(cacheKey, { addresses: aRes.answers, expiresAtMs: Date.now() + DOH_CACHE_TTL_MS });
+        if (dohCache.size > 512) {
+          const oldest = dohCache.keys().next().value;
+          if (oldest !== undefined) dohCache.delete(oldest);
+        }
+        return aRes.answers;
+      }
+      const aaaaRes = await queryDohJson(endpoint, hostname, "AAAA", Math.min(4_000, timeoutMs));
+      if (aaaaRes.answers.length > 0) {
+        dohCache.set(cacheKey, { addresses: aaaaRes.answers, expiresAtMs: Date.now() + DOH_CACHE_TTL_MS });
+        return aaaaRes.answers;
+      }
+    } catch (error) {
+      if (error instanceof SafeFetchError) throw error;
+      lastError = error;
+    }
+  }
+  throw new SafeFetchError(
+    "NETWORK_ERROR",
+    `DNS lookup failed for ${hostname}: ${lastError instanceof Error ? lastError.message : "No public DNS records returned"}`,
+    "dns_lookup_failed",
+  );
+}
+
 async function resolveAndValidateTarget(
   url: URL,
   allowPrivateHosts: boolean,
+  options: {
+    publicDns?: boolean | string;
+    dnsLookup?: (hostname: string) => Promise<Array<{ address: string; family: number }>>;
+    remainingMs: number;
+    isRedirectHop: boolean;
+  },
 ): Promise<ResolvedTarget | null> {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new SafeFetchError("INVALID_URL", `Unsupported URL protocol: ${url.protocol}`);
@@ -174,29 +353,48 @@ async function resolveAndValidateTarget(
       hostname.endsWith(".local") ||
       hostname.endsWith(".internal")
     ) {
-      throw new SafeFetchError("BLOCKED_HOST", `Blocked private hostname: ${hostname}`);
+      throw new SafeFetchError(
+        "BLOCKED_HOST",
+        `Blocked private hostname: ${hostname}`,
+        options.isRedirectHop ? "resolved_private_ip" : "literal_private_host",
+      );
     }
   }
 
   const literalFamily = isIP(hostname);
   if (literalFamily === 4 || literalFamily === 6) {
     if (!allowPrivateHosts && isPrivateOrReservedIp(hostname)) {
-      throw new SafeFetchError("BLOCKED_HOST", `Blocked private IP address: ${hostname}`);
+      throw new SafeFetchError(
+        "BLOCKED_HOST",
+        `Blocked private IP address: ${hostname}`,
+        options.isRedirectHop ? "resolved_private_ip" : "literal_private_host",
+      );
     }
     return { address: hostname, family: literalFamily };
   }
 
   let addresses: Array<{ address: string; family: number }>;
   try {
-    addresses = await lookup(hostname, { all: true });
+    if (options.dnsLookup) {
+      addresses = await options.dnsLookup(hostname);
+    } else {
+      const dohEndpoints = resolvePublicDohEndpoints(options.publicDns);
+      if (dohEndpoints) {
+        addresses = await resolveHostnameViaPublicDns(hostname, dohEndpoints, options.remainingMs);
+      } else {
+        addresses = await lookup(hostname, { all: true });
+      }
+    }
   } catch (error) {
+    if (error instanceof SafeFetchError) throw error;
     throw new SafeFetchError(
       "NETWORK_ERROR",
       `DNS lookup failed for ${hostname}: ${error instanceof Error ? error.message : String(error)}`,
+      "dns_lookup_failed",
     );
   }
   if (!addresses.length) {
-    throw new SafeFetchError("NETWORK_ERROR", `No DNS records found for ${hostname}`);
+    throw new SafeFetchError("NETWORK_ERROR", `No DNS records found for ${hostname}`, "dns_lookup_failed");
   }
   if (!allowPrivateHosts) {
     for (const addr of addresses) {
@@ -204,6 +402,7 @@ async function resolveAndValidateTarget(
         throw new SafeFetchError(
           "BLOCKED_HOST",
           `Hostname ${hostname} resolved to blocked address ${addr.address}`,
+          "resolved_private_ip",
         );
       }
     }
@@ -412,7 +611,12 @@ export async function safeFetch(
   };
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
-    const resolved = await resolveAndValidateTarget(currentUrl, allowPrivateHosts);
+    const resolved = await resolveAndValidateTarget(currentUrl, allowPrivateHosts, {
+      publicDns: options.publicDns,
+      dnsLookup: options.dnsLookup,
+      remainingMs: Math.max(500, deadline - Date.now()),
+      isRedirectHop: hop > 0,
+    });
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) {
       throw new SafeFetchError("TIMEOUT", `Request timed out for ${currentUrl.href}`);

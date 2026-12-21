@@ -43,7 +43,12 @@ Never invent steps to fill out a claim check. When the source also gives a real 
 Extract every independent tactic the source supports, with no cap on count; never pad.
 
 1. Strip brand specifics before listing candidates.
-2. Split A from B only if a team can adopt, test or drop A alone. Keep coupled sub-steps in one playbook, and merge candidates that would give the reader the same advice, such as one belief told from two sides.
+2. **One playbook = one move a builder can independently decide to adopt or skip, carry out alone, and observe its effect separately.** Test every pair A and B with two questions: *would a builder adopt just one of them?* and *can its effect be observed separately once shipped?*
+   - If both answers are yes, save them as separate playbooks.
+   - Keep changes that ship together and are measured together in one playbook (such as several changes bundled into a single test), and never split sequential sub-steps of one tactic. Merge candidates that would give the reader the same advice (such as one belief told from two sides).
+   - Put only the cases and numbers that prove that entry's own move in each playbook — never pile another tactic's evidence into it.
+   - Link entries split from the same source to each other in `related` so readers see the full picture through links rather than merging them into one broad entry.
+   - *Example*: if a checkout study separately tests guest checkout, removing optional form fields, and showing total cost before checkout, save them as three playbooks — each with its own test numbers — and link them in `related` rather than lumping them into one generic checkout entry.
 3. Save as `active` only when both the method and observed results are clear; put passing mentions or unmeasured ideas in `draft`, fold them into a parent tactic, or skip them.
 4. Check existing playbooks first and route matches to `update_my_playbook`.
 5. Ask the user once which candidates to save (SKILL.md step 4).

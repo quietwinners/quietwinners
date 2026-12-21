@@ -1276,9 +1276,23 @@
         "truncated": { "type": "boolean" },
         "content": { "type": ["string", "null"] },
         "query_matches": { "type": "integer", "minimum": 0 },
+        "possible_unreadable_page": { "type": "boolean" },
         "detail": { "type": ["string", "null"] }
       },
       "required": ["ref", "url", "fetch_status", "page", "total_pages", "total_chars", "truncated", "content"],
+      "additionalProperties": false
+    },
+    "playbook_review_unreadable_source": {
+      "type": "object",
+      "properties": {
+        "ref": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "reason": {
+          "type": "string",
+          "enum": ["blocked", "login_wall", "empty_shell", "not_text"]
+        },
+        "detail": { "type": "string", "minLength": 2, "maxLength": 300 }
+      },
+      "required": ["ref", "reason", "detail"],
       "additionalProperties": false
     },
     "playbook_review_quote_summary": {

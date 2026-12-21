@@ -6,12 +6,16 @@ import { fileURLToPath } from "node:url";
 
 import * as browserEntry from "../dist/browser.js";
 import {
+  applyReviewerUnreadableSources,
+  buildBoundedInspectPayload,
   collectFetchableSourceUrls,
   collectPlaybookQuotes,
+  DEFAULT_SOURCE_PAGE_CHARS,
   evolveRequiresPlaybookVerification,
   findQuote,
   hasEllipsis,
   isEligibleForSaveCatchupNudge,
+  MAX_VERIFY_RESPONSE_CHARS,
   needle,
   normText,
   normWithOffsets,
@@ -326,7 +330,10 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.equal(shouldWithholdPrivatePlaybookUrl(freshUnverified, "active", false), true);
     assert.equal(shouldWithholdPrivatePlaybookUrl(freshUnverified, "draft", false), false);
     assert.equal(shouldWithholdPrivatePlaybookUrl(freshUnverified, "active", true), false);
-    assert.equal(shouldWithholdPrivatePlaybookUrl(null, "active", false), false);
+    // Missing verification record for non-draft, non-archived entries counts as unverified.
+    assert.equal(shouldWithholdPrivatePlaybookUrl(null, "active", false), true);
+    assert.equal(shouldWithholdPrivatePlaybookUrl(null, "draft", false), false);
+    assert.equal(shouldWithholdPrivatePlaybookUrl(null, "active", true), false);
     assert.equal(
       shouldWithholdPrivatePlaybookUrl(
         { ...freshUnverified, nudgeCount: PLAYBOOK_VERIFICATION_MAX_NUDGES },
@@ -455,25 +462,26 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     ]);
   });
 
-  test("paginates long source pages with smart page 1 digest, sequential pages 2..N, and query filtering", () => {
+  test("paginates long source pages sequentially (~30k chars/page), bounds inspect strictly under 40,000 chars, and supports keyword-free digest and query filtering", () => {
+    assert.equal(DEFAULT_SOURCE_PAGE_CHARS, 30_000);
     const source = samplePlaybookContent().sources[0];
     const paragraphs = [
       "Opening introduction explaining subscription pricing policy.",
       "Second opening paragraph with scope details.",
     ];
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < 65; i += 1) {
       paragraphs.push(`Filler section ${i}: ${"general background wording ".repeat(22)}`);
     }
     paragraphs.push(
-      "Key rule exception: When you decrease a subscription price, existing subscribers renew at the lower price automatically without opt-in.",
+      "Key detail: When you decrease a subscription price, existing subscribers renew at the lower price automatically without opt-in.",
     );
     paragraphs.push("Numeric impact: 18% of annual plans renewed under the lower tier within 30 days.");
-    for (let i = 40; i < 65; i += 1) {
+    for (let i = 65; i < 110; i += 1) {
       paragraphs.push(`Later section ${i}: ${"additional background wording ".repeat(22)}`);
     }
     paragraphs.push("Closing section summarizing how to verify regional tiers.");
     const fullText = paragraphs.join("\n\n");
-    assert.ok(fullText.length > 35_000);
+    assert.ok(fullText.length > 65_000);
 
     const quoteOffset = fullText.indexOf("When you decrease a subscription price");
     const fetchedPage = {
@@ -487,30 +495,186 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
       fetchedAt: "2026-12-21T00:00:00.000Z",
     };
 
-    const page1 = paginateSourcePage(source, fetchedPage, {
+    // Sequential mode (default for read_source): page 1 starts at opening, last page has closing, each < 40,000 chars.
+    const seq1 = paginateSourcePage(source, fetchedPage, { page: 1 });
+    assert.equal(seq1.page, 1);
+    assert.ok(seq1.total_pages >= 3);
+    assert.equal(seq1.truncated, true);
+    assert.ok(seq1.content.includes("Opening introduction"));
+    assert.ok(JSON.stringify(seq1).length < 40_000);
+
+    const seqLast = paginateSourcePage(source, fetchedPage, { page: seq1.total_pages });
+    assert.equal(seqLast.page, seq1.total_pages);
+    assert.ok(seqLast.content.includes("Closing section summarizing"));
+    assert.ok(JSON.stringify(seqLast).length < 40_000);
+
+    // Explicit digest mode keeps opening, matched quote, numeric paragraph, and closing without any keyword list.
+    const digest = paginateSourcePage(source, fetchedPage, {
       page: 1,
       pageSize: 8000,
+      mode: "digest",
       matchedOffsets: [quoteOffset],
     });
-    assert.equal(page1.page, 1);
-    assert.ok(page1.total_pages >= 5);
-    assert.equal(page1.truncated, true);
-    assert.ok(page1.content.includes("Opening introduction"));
-    assert.ok(page1.content.includes("When you decrease a subscription price"));
-    assert.ok(page1.content.includes("Closing section summarizing"));
-    assert.ok(page1.content.includes('action="read_source"'));
-
-    const page2 = paginateSourcePage(source, fetchedPage, { page: 2, pageSize: 8000 });
-    assert.equal(page2.page, 2);
-    assert.ok(page2.content.includes("Opening introduction"));
+    assert.equal(digest.truncated, true);
+    assert.ok(digest.content.includes("Opening introduction"));
+    assert.ok(digest.content.includes("When you decrease a subscription price"));
+    assert.ok(digest.content.includes("18% of annual plans"));
+    assert.ok(digest.content.includes("Closing section summarizing"));
 
     const queried = paginateSourcePage(source, fetchedPage, {
       page: 1,
       query: "existing subscribers renew",
-      pageSize: 8000,
     });
     assert.equal(queried.query_matches, 1);
     assert.ok(queried.content.includes("existing subscribers renew at the lower price"));
+
+    // Multi-source huge inspect payload MUST stay strictly under 40,000 chars!
+    const manySources = Array.from({ length: 8 }, (_, idx) => ({
+      ...source,
+      ref: `R${idx + 1}`,
+      url: `https://docs.example.com/pricing-${idx + 1}`,
+    }));
+    const manyPages = new Map(
+      manySources.map((s) => {
+        const norm = normalizeSourceFetchUrl(s.url);
+        return [norm, { ...fetchedPage, url: s.url, normalizedUrl: norm, finalUrl: s.url }];
+      }),
+    );
+    const bigContent = samplePlaybookContent({
+      sources: manySources,
+      proof: manySources.map((s) => ({
+        subject: `Store ${s.ref}`,
+        outcome: "reference",
+        takeaway: "Decreases renew automatically at the lower price.",
+        quotes: [
+          {
+            ref: s.ref,
+            text: "When you decrease a subscription price, existing subscribers renew at the lower price automatically without opt-in.",
+          },
+        ],
+      })),
+    });
+    const bigReport = verifyPlaybookQuotesAgainstPages(bigContent, manyPages);
+    const inspectPayload = buildBoundedInspectPayload({
+      storage: "local",
+      privatePlaybookId: "local_pb_big",
+      reviewToken: "rev_v1_abcdef123456_0011223344556677",
+      playbook: {
+        private_playbook_id: "local_pb_big",
+        title: "Large multi-source playbook",
+        summary: "Summary.",
+        base_version: 1,
+        version_label: "1.0",
+        content: bigContent,
+      },
+      projects: [],
+      sources: manySources,
+      pagesByNormalizedUrl: manyPages,
+      quoteReport: bigReport,
+    });
+    const inspectSerialized = JSON.stringify(inspectPayload);
+    assert.ok(
+      inspectSerialized.length <= MAX_VERIFY_RESPONSE_CHARS && inspectSerialized.length < 40_000,
+      `expected inspect payload < 40,000 chars, got ${inspectSerialized.length}`,
+    );
+    assert.equal(inspectPayload.sources.length, 8);
+    assert.ok(inspectPayload.sources.every((s) => s.truncated === true && s.total_pages >= 3));
+  });
+
+  test("classifies dns_failed as source_unfetchable (not bad_source_url) and allows reviewer unreadable_sources ONLY for zero-match pages", () => {
+    const content = samplePlaybookContent({
+      sources: [
+        {
+          ref: "R1",
+          title: "Unresolved host",
+          author: "Docs",
+          publisher: "Docs",
+          url: "https://flaky.example.com/rules",
+          evidence_level: "L1",
+          origin: "official_doc",
+          published_at: "2026-10-01",
+          verified_at: "2026-12-20",
+        },
+        {
+          ref: "R2",
+          title: "Shell page",
+          author: "Docs",
+          publisher: "Docs",
+          url: "https://shell.example.com/rules",
+          evidence_level: "L1",
+          origin: "official_doc",
+          published_at: "2026-10-01",
+          verified_at: "2026-12-20",
+        },
+      ],
+      why_it_works: ["Test reason."],
+      why_it_works_quotes: [{ ref: "R1", text: "Flaky host quote." }],
+      proof: [
+        {
+          subject: "Shell Site",
+          outcome: "reference",
+          takeaway: "Shell quote.",
+          quotes: [{ ref: "R2", text: "Paused subscriptions cannot be paused again." }],
+        },
+      ],
+    });
+    const norm1 = normalizeSourceFetchUrl("https://flaky.example.com/rules");
+    const norm2 = normalizeSourceFetchUrl("https://shell.example.com/rules");
+    const pages = new Map([
+      [
+        norm1,
+        {
+          url: "https://flaky.example.com/rules",
+          normalizedUrl: norm1,
+          finalUrl: null,
+          status: "dns_failed",
+          title: null,
+          text: null,
+          detail: "Temporary DNS error",
+          fetchedAt: "2026-12-21T00:00:00.000Z",
+        },
+      ],
+      [
+        norm2,
+        {
+          url: "https://shell.example.com/rules",
+          normalizedUrl: norm2,
+          finalUrl: "https://shell.example.com/rules",
+          status: "ok",
+          title: "Support",
+          text: "Products Pricing Docs Support Sign in Privacy Terms Cookies.",
+          detail: null,
+          fetchedAt: "2026-12-21T00:00:00.000Z",
+        },
+      ],
+    ]);
+
+    const baseReport = verifyPlaybookQuotesAgainstPages(content, pages);
+    assert.equal(baseReport.quote_summary.bad_source_url, 0, "dns_failed must not be bad_source_url");
+    assert.equal(baseReport.quote_summary.source_unfetchable, 1);
+    assert.equal(baseReport.zeroMatchUrls.has(norm2), true);
+
+    // Reviewer marks R2 unreadable -> accepted because zero quotes matched on R2!
+    const marked = applyReviewerUnreadableSources(content, pages, baseReport, [
+      { ref: "R2", reason: "empty_shell", detail: "Fetched text contained only nav links and footer." },
+    ]);
+    assert.equal(marked.issues.length, 0);
+    assert.equal(marked.quoteReport.unmatched_quotes.length, 0);
+    assert.equal(marked.quoteReport.quote_summary.source_unfetchable, 2);
+    assert.equal(marked.quoteReport.sourceState, "no_fetchable_sources");
+
+    // If a page HAS at least one matched quote, marking it unreadable MUST be rejected!
+    const pagesWithMatch = new Map(pages);
+    pagesWithMatch.set(norm2, {
+      ...pages.get(norm2),
+      text: "Paused subscriptions cannot be paused again. Extra real content.",
+    });
+    const matchedReport = verifyPlaybookQuotesAgainstPages(content, pagesWithMatch);
+    assert.equal(matchedReport.matchedUrls.has(norm2), true);
+    const rejected = applyReviewerUnreadableSources(content, pagesWithMatch, matchedReport, [
+      { ref: "R2", reason: "empty_shell", detail: "Trying to bypass quote check." },
+    ]);
+    assert.ok(rejected.issues.some((i) => i.code === "SOURCE_HAS_MATCHED_QUOTES"));
   });
 
   test("validates all 9 checks, source_evidence verification, and quote collection", () => {
@@ -629,12 +793,26 @@ describe("playbook verification engine (@quietwinners/core/playbook/review)", ()
     assert.match(skillMd, /every chat reply to the user.*in the language the user is using in this chat/i);
     assert.match(batchMd, /in the user's chat language/i);
 
-    // 4. Official rules completeness in rubric & reviewer docs.
+    // 4. Official rules completeness & full-page read requirement in rubric & reviewer docs.
     assert.match(rubricMd, /official rules of platforms, card networks, or app stores/i);
     assert.match(reviewerBriefMd, /official rules of platforms, card networks, or app stores/i);
     assert.match(reviewerAgentMd, /official rules of platforms, card networks, or app stores/i);
+    assert.match(reviewerAgentMd, /read every page of that source via `read_source` before answering `q5`/i);
 
-    // 5. Reviewer subagent is strictly restricted to verify_my_playbook only.
+    // 5. Generic subagent support (Antigravity/Codex) vs installed playbook-reviewer (Claude Code/Cursor).
+    assert.match(reviewerBriefMd, /Clients with the installed `playbook-reviewer` subagent.*Claude Code, Cursor/i);
+    assert.match(reviewerBriefMd, /Clients with generic subagents.*Antigravity/i);
+    assert.match(reviewerBriefMd, /## Reviewer instructions/);
+    assert.match(skillMd, /Clients with generic subagents|generic subagents.*Antigravity/i);
+
+    // 6. Splitting rule (item #5) and same-source split linking rule in rubric & SKILL.md.
+    assert.match(rubricMd, /would a builder adopt just one of them/i);
+    assert.match(rubricMd, /can its effect be observed separately/i);
+    assert.match(rubricMd, /guest checkout.*removing optional form fields.*showing total cost/i);
+    assert.match(skillMd, /adopt just one of them.*effect can be observed separately/i);
+    assert.match(skillMd, /entries split from the same source/i);
+
+    // 7. Reviewer subagent is strictly restricted to verify_my_playbook only.
     const toolsLine = /^tools:\s*(.+)$/m.exec(reviewerAgentMd)?.[1] ?? "";
     assert.deepEqual(
       toolsLine.split(",").map((s) => s.trim()),

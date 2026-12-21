@@ -21,10 +21,10 @@ const VERSION = "0.1.0";
 const HELP_TEXT = `Quiet Winners local CLI (v${VERSION})
 
 Usage:
-  quietwinners [mcp] [--db <path>]
+  quietwinners [mcp] [--db <path>] [--public-dns[=<url>]]
       Start the local MCP server over stdio (default).
 
-  quietwinners serve [--port ${DEFAULT_VIEWER_PORT}] [--host ${DEFAULT_VIEWER_HOST}] [--mcp] [--db <path>]
+  quietwinners serve [--port ${DEFAULT_VIEWER_PORT}] [--host ${DEFAULT_VIEWER_HOST}] [--mcp] [--db <path>] [--public-dns[=<url>]]
       Start the local loopback web viewer (add --mcp for Streamable HTTP at /mcp).
 
   quietwinners export <teardown-id-or-host> [--out <file.html>] [--lang <locale>] [--db <path>]
@@ -55,6 +55,8 @@ function parseFlags(argv: readonly string[]): {
       flags.version = true;
     } else if (arg === "--mcp") {
       flags.mcp = true;
+    } else if (arg === "--public-dns") {
+      flags["public-dns"] = true;
     } else if (arg.startsWith("--") && arg.includes("=")) {
       const eq = arg.indexOf("=");
       flags[arg.slice(2, eq)] = arg.slice(eq + 1);
@@ -103,6 +105,11 @@ async function runCli(argv: readonly string[]): Promise<number> {
   }
 
   const dbPath = stringFlag(flags, "db");
+  const publicDnsFlag = flags["public-dns"];
+  const publicDns =
+    typeof publicDnsFlag === "string" || typeof publicDnsFlag === "boolean"
+      ? publicDnsFlag
+      : undefined;
   const writeUpdateNotice = (n: { message: string | null }) => {
     if (n.message) {
       process.stderr.write(`[quietwinners] ${n.message}\n`);
@@ -112,6 +119,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
   if (command === "mcp") {
     const runtime = createLocalRuntime({
       dbPath,
+      publicDns,
       onUpdateNotice: writeUpdateNotice,
       viewerCommand: viewerCommandFor({
         script: process.argv[1],
@@ -140,7 +148,7 @@ async function runCli(argv: readonly string[]): Promise<number> {
       flags.mcp === true ||
       process.env.QUIETWINNERS_ENABLE_MCP?.trim().toLowerCase() === "true" ||
       process.env.QUIETWINNERS_ENABLE_MCP?.trim() === "1";
-    const runtime = createLocalRuntime({ dbPath, onUpdateNotice: writeUpdateNotice });
+    const runtime = createLocalRuntime({ dbPath, publicDns, onUpdateNotice: writeUpdateNotice });
     const started = await startLocalHttpServer(runtime, { host, port, enableMcp });
     process.stdout.write(`Quiet Winners local viewer running at ${started.url} (${started.mode} mode)\n`);
     if (started.mcpUrl && started.mcpToken) {

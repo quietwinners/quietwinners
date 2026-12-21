@@ -23,6 +23,12 @@ export class LocalPlaybookVerificationPort implements PlaybookVerificationPort {
     return this.store.getPlaybookVerification(privatePlaybookId);
   }
 
+  async getVerificationStates(
+    privatePlaybookIds: readonly string[],
+  ): Promise<ReadonlyMap<string, PlaybookVerificationStateRecord>> {
+    return this.store.getPlaybookVerifications(privatePlaybookIds);
+  }
+
   async listUnverifiedStates(): Promise<PlaybookVerificationStateRecord[]> {
     return this.store.listUnverifiedPlaybookVerifications();
   }

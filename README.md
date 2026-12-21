@@ -132,7 +132,7 @@ Point any stdio-capable MCP client at your local checkout:
 }
 ```
 
-Per-client steps for connecting to the self-hosted server are in each guide under [install/](install/README.md). Local data is stored in `~/.quietwinners/quietwinners.db` (configurable via `QUIETWINNERS_DB` or `--db`).
+Per-client steps for connecting to the self-hosted server are in each guide under [install/](install/README.md). Local data is stored in `~/.quietwinners/quietwinners.db` (configurable via `QUIETWINNERS_DB` or `--db`). If a local proxy maps public domains to reserved IP addresses (such as `198.18.0.0/15`), set `QUIETWINNERS_PUBLIC_DNS=1` or pass `--public-dns` so source verification resolves public hostnames over HTTPS (`1.1.1.1` / `8.8.8.8`) while keeping private-IP SSRF blocking active.
 
 #### Data providers in self-hosted mode
 
