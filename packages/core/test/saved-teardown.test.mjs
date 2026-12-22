@@ -103,6 +103,60 @@ test("a list in refs becomes rows named by what each item is called, however a s
   assert.deepEqual(Object.keys(ref.value[0]), ["keyword", "country", "volume", "trend"]);
 });
 
+// The first drafts of three real teardowns put one-item lists in cells: the search volume of a term,
+// a store's rating, a review site's score. All of them came back with these cells refused.
+test("a cell reads a list of one item at the number its row would be drawn at, under the label the draft gives", async () => {
+  const one = [
+    ["d1", "demand_terms.volume", [{ trend: "growing", volume: 40_500, country: "US", keyword: "audio transcriber" }], 40_500],
+    ["d2", "demand_terms.volume", [{ language: "en", volume: 0, keyword: "krillion game", country: "US" }], 0],
+    ["d3", "store.metrics", [{ ratings: 1200, store: "app_store", rating: 4.6, downloads: null }], 4.6],
+    ["d4", "reviews_data.ratings", [{ site: "trustpilot", reviews: 87, rating: 2.1 }], 2.1],
+  ];
+  const { figures, shown, problems } = await resolveDraftFigures(
+    context(one.map(([id, question, value]) => finding(id, question, value))),
+    [
+      {
+        ...table("bars", []),
+        kind: "bars",
+        columns: undefined,
+        rows: one.map(([id]) => ({ label: `Label of ${id}`, cells: [{ ref: `f:${id}` }] })),
+      },
+      ...one.map(([id]) => ({ ...table(id, []), rows: undefined, columns: undefined, refs: [`f:${id}`] })),
+    ],
+    [],
+    noBlocks,
+  );
+  assert.deepEqual(problems, []);
+  const [bars, ...lists] = figures;
+  assert.deepEqual(
+    bars.resolved.cells.map(([cell]) => cell.value),
+    one.map(([, , , number]) => number),
+  );
+  assert.deepEqual(
+    shown[0].shows.map(({ label, value, source }) => [label, value, source]),
+    [
+      ["Label of d1", "40,500", "e1"],
+      ["Label of d2", "0", "e1"],
+      ["Label of d3", "4.6", "e1"],
+      ["Label of d4", "2.1", "e1"],
+    ],
+  );
+  // The same number the list is drawn at when it expands into rows: the first in its defined order
+  const drawnAt = ({ resolved }) =>
+    Object.values(resolved.refs[0].value[0]).find((value) => typeof value === "number");
+  assert.deepEqual(lists.map(drawnAt), one.map(([, , , number]) => number));
+
+  const more = [
+    finding("two", "demand_terms.volume", [{ keyword: "a", volume: 1 }, { keyword: "b", volume: 2 }]),
+    finding("none", "demand_terms.volume", []),
+    finding("words", "team.founders", [{ name: "Ada", role: "founder" }]),
+  ];
+  const cells = more.map((f) => ({ ref: `f:${f.findingId}` }));
+  const refused = await resolveDraftFigures(context(more), [table("t", cells)], [], noBlocks);
+  assert.equal(refused.problems.length, 3);
+  for (const { problem } of refused.problems) assert.match(problem, /put it in the figure's refs/);
+});
+
 test("a data block takes a snapshot of collected data and the evidence behind it", async () => {
   const block = (name) => ({ id: name, chapter: "growth", kind: "data_block", block: name, title: name });
   const { dataBlocks, problems, sound } = await resolveDraftFigures(

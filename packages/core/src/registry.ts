@@ -320,6 +320,41 @@ export function readableQuestions(reg: Registry, selected: ReadonlySet<string>):
   return out;
 }
 
+/** The scorecard lists its scores alone: each score comes with its own reasons. */
+const SCORES_ONLY_VIEW = "scorecard";
+
+/** Modes whose report has chapters, so that every view of the plan is read in turn. */
+const CHAPTER_MODES: ReadonlySet<string> = new Set(["find-a-direction", "full"]);
+
+/**
+ * Question ids whose findings are listed for some views and units of a plan; null lists everything.
+ * A view lists its own questions and the data behind them. In a report with chapters, the research
+ * its judgments build on is left to the chapter that writes it up, so reading view by view does not
+ * repeat it. Anywhere else that research comes with the view: a quick teardown reads the one-page
+ * view alone, and still has to say what the product is and costs.
+ */
+export function listedQuestions(
+  reg: Registry,
+  views: readonly string[],
+  units: readonly string[],
+  mode: string | null,
+): Set<string> | null {
+  if (!views.length && !units.length) return null;
+  const out = readableQuestions(
+    reg,
+    new Set(requirementOf(reg, units.map((id) => `${id}.*@deep`)).keys()),
+  );
+  const byChapter = mode !== null && CHAPTER_MODES.has(mode);
+  for (const view of views) {
+    const own = viewRequirement(reg, view);
+    for (const id of own.keys()) out.add(id);
+    if (view === SCORES_ONLY_VIEW) continue;
+    for (const id of readableQuestions(reg, new Set(closeRequirement(reg, own).keys())))
+      if (!byChapter || reg.questions.get(id)?.kind === "data") out.add(id);
+  }
+  return out;
+}
+
 export function isOfferedPreset(reg: Registry, id: string): boolean {
   const preset = reg.raw.presets[id];
   return !!preset && preset.status !== "planned";

@@ -65,6 +65,7 @@ import {
   isPostRef,
   isRedditUrl,
   lastPostQueryNo,
+  listedValue,
   numberPosts,
   postAnswer,
   postEvidenceLine,
@@ -168,7 +169,7 @@ import {
   LEVEL_NAME,
   type LevelName,
   mergeRequirements,
-  readableQuestions,
+  listedQuestions,
   refsOf,
   type Registry,
   type Requirement,
@@ -277,7 +278,7 @@ function presentFinding(f: StoredFinding, reg: Registry, now: Date): Record<stri
     level: f.level,
     status: f.status,
     claim_type: f.claimType,
-    value: f.value ?? null,
+    value: listedValue(f.question, f.value),
     statement: f.statement,
     evidence: f.evidenceNos,
     ...(f.subItems ? { sub_items: f.subItems } : {}),
@@ -297,6 +298,8 @@ function questionFilter(reg: Registry, views: unknown, units: unknown): Set<stri
   }
   return parts.length ? new Set(mergeRequirements(...parts).keys()) : null;
 }
+
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 
 function filteredReq(req: Requirement, only: Set<string> | null): Requirement {
   return only ? new Map([...req].filter(([id]) => only.has(id))) : req;
@@ -1148,9 +1151,9 @@ async function handleGetSiteResearch(
   };
 
   if (args.detail === "findings" || listsEvidence) {
-    const readable = only ? readableQuestions(reg, only) : null;
+    const listed = listedQuestions(reg, strings(args.views), strings(args.units), plan?.mode ?? null);
     const list = findings
-      .filter((f) => reg.questions.has(f.question) && (!readable || readable.has(f.question)))
+      .filter((f) => reg.questions.has(f.question) && (!listed || listed.has(f.question)))
       .sort(
         (a, b) =>
           reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order ||
@@ -1163,7 +1166,7 @@ async function handleGetSiteResearch(
         list.flatMap((f) => [...f.evidenceNos, ...(f.subItems ?? []).flatMap((s) => s.evidence ?? [])]),
       );
       const own = (await ports.siteResearch.getEvidence(site.host))
-        .filter((e) => e.layer === "private" && (!only || behind.has(e.no)))
+        .filter((e) => e.layer === "private" && (!listed || behind.has(e.no)))
         .sort((a, b) => Number(a.no.slice(1)) - Number(b.no.slice(1)));
       const page = pageOf(own, args, 100);
       value.evidence = page.items.map((e) =>

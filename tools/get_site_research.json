@@ -4,6 +4,7 @@
   "spends_credits": false,
   "slow": false,
   "always_load": false,
+  "max_result_chars": 150000,
   "annotations": { "readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false },
   "input": {
     "type": "object",
