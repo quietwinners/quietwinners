@@ -172,11 +172,11 @@ async function stopChild(child, timeoutMs = 5_000) {
 }
 
 describe("SQLite schema migrations and local comparison diffs", () => {
-  it("migrates a v1 database to the latest schema (v5) without data loss, creates no local watch tables, and adds remote_tasks.max_credits, playbook_notes, and playbook_verifications", async () => {
+  it("migrates a v1 database to the latest schema (v6) without data loss, creates no local watch tables, and adds remote_tasks.max_credits, playbook_notes, playbook_verifications, and teardowns.timeline_json", async () => {
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-v3-"));
     const dbPath = join(tmpDir, "quietwinners.db");
     try {
-      assert.equal(LATEST_SCHEMA_VERSION, 5);
+      assert.equal(LATEST_SCHEMA_VERSION, 6);
       assert.deepEqual(
         SQLITE_MIGRATIONS.map((m) => [m.version, m.name]),
         [
@@ -185,6 +185,7 @@ describe("SQLite schema migrations and local comparison diffs", () => {
           [3, "remote_tasks_max_credits"],
           [4, "playbook_notes"],
           [5, "playbook_verifications"],
+          [6, "teardown_timeline"],
         ],
       );
 

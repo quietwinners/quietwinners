@@ -33,6 +33,7 @@ import type {
   Section,
   Source,
   TeamSizeFact,
+  TimelineEvent,
   TractionFact,
   TrafficFact,
 } from "./types.js";
@@ -90,6 +91,15 @@ export interface TeardownFacts {
   top_dependency?: DependencyFact;
 }
 
+export interface TeardownTimelineEvent {
+  date?: string | null;
+  timing_note?: string | null;
+  kind: TimelineEvent["kind"];
+  event: string;
+  refs?: readonly string[];
+  sources?: readonly string[];
+}
+
 export interface TeardownInput {
   site: string;
   /** Language the teardown is written in. */
@@ -105,6 +115,8 @@ export interface TeardownInput {
   scorecard: Scorecard;
   chapters: readonly TeardownChapter[];
   figures: readonly TeardownFigure[];
+  /** Key moments shown at the top of the overview chapter (or first chapter if overview is absent). */
+  timeline?: readonly TeardownTimelineEvent[];
   /** Data behind the block figures by block id, plus `refs`: evidence ids by block id. */
   data_blocks: Readonly<Record<string, unknown>>;
   evidence: readonly TeardownEvidence[];
@@ -133,6 +145,11 @@ export function teardownReport(input: TeardownInput): TeardownReport {
   };
   const panels = panelsOf(input.data_blocks);
   const sources = input.evidence.map(sourceOf);
+  const builtChapters = chaptersOf(input, panels);
+  const timeline = timelineOf(input.timeline);
+  const historyPart = timeline.length
+    ? (builtChapters.parts.find((part) => part.id === "overview") ?? builtChapters.parts[0])
+    : undefined;
   const report: ReportDocument = {
     domain: input.site,
     language: input.language,
@@ -170,10 +187,10 @@ export function teardownReport(input: TeardownInput): TeardownReport {
     estimates: {},
     sources,
     risks: [],
-    timeline: [],
-    history_section: "",
+    timeline,
+    history_section: historyPart?.sections[0]?.id ?? "",
     ...panels,
-    ...chaptersOf(input, panels),
+    ...builtChapters,
     ...(input.saved ? { saved: input.saved } : {}),
     ...(input.gaps ? { gaps: input.gaps } : {}),
   };
@@ -189,6 +206,44 @@ export function teardownReport(input: TeardownInput): TeardownReport {
     ledger: { ...ledgerNumbering(report), titles },
     evidence: (evidenceRef) => lines.get(evidenceRef),
   };
+}
+
+// ---- Timeline ----
+
+const TIMELINE_KINDS: ReadonlySet<string> = new Set<TimelineEvent["kind"]>([
+  "identity",
+  "product",
+  "deal",
+  "growth",
+  "public",
+]);
+
+function timelineOf(items?: readonly TeardownTimelineEvent[]): TimelineEvent[] {
+  if (!items?.length) return [];
+  const out: TimelineEvent[] = [];
+  for (const item of items) {
+    if (!item || typeof item.event !== "string" || !item.event.trim()) continue;
+    if (!TIMELINE_KINDS.has(item.kind)) continue;
+    const date = typeof item.date === "string" ? item.date.trim() : "";
+    const timingNote = typeof item.timing_note === "string" ? item.timing_note.trim() : "";
+    if (!date && !timingNote) continue;
+    const refs = [
+      ...new Set(
+        [...(item.refs ?? []), ...(item.sources ?? [])].filter(
+          (id): id is string => typeof id === "string" && id.trim().length > 0,
+        ),
+      ),
+    ];
+    out.push({
+      date,
+      event: item.event.trim(),
+      kind: item.kind,
+      phase: "",
+      timing_note: timingNote,
+      sources: refs,
+    });
+  }
+  return out;
 }
 
 // ---- Chapters and figures ----

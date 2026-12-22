@@ -38,12 +38,16 @@ The report opens with key facts and, in `full`, the scorecard. Findings hold res
 - Score basis: one or two sentences with the facts behind the score, cited with `[e12]`. Leave out the score, rubric wording, and question names.
   - Bad: "Tier 4 on `usage.evidence`; persistence unverified [e20]." Good: "Bakeries pay for it and praise it on forums, but nothing public shows how many renew [e20, e28]."
 
+### Key moments (`timeline`)
+
+In `full` teardowns and whenever `overview` is written, pass 3-12 chronological milestones in `timeline` to draw the color-coded vertical **Key moments** timeline at the top of `overview` (or the first chapter): `date` (`YYYY`, `YYYY-MM`, or `YYYY-MM-DD`; omit only when unknown and set `timing_note` with no IDs/figures), `kind` (`identity` domain/ownership, `product` launch/pivot/pricing, `deal` funding/M&A, `growth` traffic/viral/channel, `public` press/legal/outage), one-sentence `event` in `language` (no `[fig:...]`), and `refs` (`["e4"]`). Skip repeating the same milestones in an `overview` table.
+
 ### What each mode submits
 
-- `quick`: `one_pager` and `cover_lines`; omit `chapters` and `figures`.
-- `find-a-direction`: `one_pager` and `cover_lines` plus deeply researched chapters (typically `demand`, `growth`, `entry`, `playbook`, `build`, plus any chapter expanded by `focus`), keeping only sections backed by real findings.
-- `full`: `one_pager`, `cover_lines`, all six chapters in order, and `include_scorecard: true` with `score_basis` (the server renders the five-dimension scorecard from `scores`; do not repeat those scores in prose).
-- `focus`-only plans (no `mode`) do not save a report; close them with `confirm_teardown_plan` (`action: "complete"`) and answer in chat.
+- `quick`: `one_pager` and `cover_lines` only.
+- `find-a-direction`: `one_pager`, `cover_lines`, and deeply researched chapters (`demand`, `growth`, `entry`, `playbook`, `build`, plus `focus` chapters; add `timeline` if `overview` is included).
+- `full`: `one_pager`, `cover_lines`, `timeline`, all six chapters, and `include_scorecard: true` with `score_basis` (never repeat scorecard numbers in prose).
+- `focus`-only plans (no `mode`) do not save a report; close with `confirm_teardown_plan` (`action: "complete"`).
 
 ### The six chapters
 
@@ -171,11 +175,9 @@ Each rule gives the point, why it matters, and a fresh Bad/Good example using re
 
 ### Hard limits and soft limits
 
-1. Schema ceilings (`INVALID_ARGUMENTS`): `title` and `heading` <= 80 chars, `subtitle` <= 120 chars, section `takeaway` <= 400 chars (checked before draft rules).
-2. Draft hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`): `one_pager` combined (excluding `[e...]` IDs), chapter subtitles, and section headings. Overages block save.
-3. Chapter soft limits (`SOFT_LIMIT_EXCEEDED`): overages warn in `dry_run` without blocking save; exceeding 5x a chapter's soft limit fails validation to block accidental note dumps.
-
-Soft limits avoid wasteful full rewrites; hard limits protect fixed layout slots.
+1. Schema ceilings (`INVALID_ARGUMENTS`): `title`/`heading` <= 80 chars, `subtitle` <= 120 chars, `takeaway` <= 400 chars.
+2. Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`): `one_pager` combined (excl. `[e...]`), `subtitle`, and `heading` block save.
+3. Soft limits (`SOFT_LIMIT_EXCEEDED`): chapter overages warn without blocking, and fail past 5x.
 
 ### Limits by language
 
@@ -199,14 +201,10 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 
 ### Workflow: check gaps, settle figures, then write prose
 
-1. Call `get_site_research` (`site`, `plan_id`, `views`, default `detail: "gaps"`) to check `coverage.missing`. Recorded `not_found` findings are not gaps.
-   - If fillable research or host-judgment questions appear in `coverage.missing`, stop before drafting and return them to the main agent to resolve and re-dispatch with the same `idempotency_key` (`dry_run` does not consume it; only `dry_run: false` does).
-   - If only unfillable gaps remain (failed `auto_data`, unrunnable judgments, or admission gaps), note any gap that changes a conclusion briefly per Rules 3 and 5 and save normally (they stay in `coverage.missing` and `dry_run` `warnings`).
-2. Fetch findings view by view via `get_site_research` (`views`, `detail: "findings"`), paginating until `next_cursor` is `null`.
-3. Plan every figure upfront and call `save_teardown_report` (`dry_run: true`, `figures` only; retrieve via `get_task_result` if `pending`). Read resolved values in `figures[].shows` and keep figures fixed while drafting.
-4. Draft `one_pager`, `cover_lines`, `chapters`, and `score_basis` around `shows`, run full `dry_run: true` to fix `errors` and review `warnings`, then save with `dry_run: false` and the same `idempotency_key`. Final save completes the plan, so all findings and judgments must be recorded first; unaccepted plans cannot save (`PLAN_CLOSED`), while other states including completed plans can.
-
-Locking `shows` upfront keeps prose focused on explanation instead of repeating chart numbers.
+1. Call `get_site_research` (`site`, `plan_id`, `views`, `detail: "gaps"`) to check `coverage.missing` (`not_found` is not a gap). Return fillable missing questions to the main agent before drafting and re-dispatch with the same `idempotency_key`; note unfillable gaps briefly per Rules 3 and 5.
+2. Fetch findings view by view (`detail: "findings"`), paginating until `next_cursor` is `null`.
+3. Plan figures upfront and call `save_teardown_report` (`dry_run: true`, `figures` only; poll `get_task_result` if `pending`). Lock figures from `figures[].shows`.
+4. Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), `chapters`, and `score_basis` around `shows`, pass full `dry_run: true`, then save with `dry_run: false` and the same `idempotency_key` (final save completes the plan; unaccepted plans return `PLAN_CLOSED`).
 
 ### Choosing the right figure
 
@@ -222,6 +220,7 @@ Locking `shows` upfront keeps prose focused on explanation instead of repeating 
 | Before/after or two-point shifts (price changes, snapshots) | `change` with 2 `columns` ("before" first, "after" second) | Putting "50% -> 90%" in a KPI card |
 | Small set of core metrics | `kpis` | Burying metrics in prose |
 | Multi-field details | `table` | Forcing multi-column rows into a chart |
+| Secondary chronological milestones (beyond `overview` `timeline`) | `table` with dates (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`, `Mon YYYY`, `Q1 2026`) in column 1 (`row.label`) — draws as a vertical timeline | Event names in `row.label` and dates in column 2 (falls back to a table) |
 | Evaluated tactics or channels | `table` with row `verdict` (`strong`, `partial`, `weak`, `none`, `stopped`, `not_tried`), sorted by effectiveness | Leaving verdicts only in prose |
 | Conflicting or two-sided evidence | `bull_bear` with `relation`, 2 `columns` (left = first side of `relation`), row `result` | Tangling both sides in one paragraph |
 | Verbatim quotes (reviews, founder posts, ad copy) | `quotes` with evidence IDs in `refs` | Scattering unattributed excerpts |
@@ -246,34 +245,19 @@ Locking `shows` upfront keeps prose focused on explanation instead of repeating 
 
 ### Pairing prose with figures
 
-- Place each figure once right after its first mention, as a standalone paragraph containing only `[fig:id]` inside its `figures[].chapter`. Inline `[fig:id]` elsewhere renders as a link only.
-- Precheck flags missing, duplicate, or wrong-chapter standalone `[fig:id]` paragraphs under `errors`.
-- Use prose for what the chart cannot show: *why* it happened, *what it means*, and *what* changes the conclusion. Cite numbers in prose, or link `[fig:id]` inline instead of repeating them.
+- Place each figure once right after its first mention as a standalone `[fig:id]` paragraph in its `figures[].chapter` (inline `[fig:id]` links only; missing, duplicate, or wrong-chapter placement errors).
+- Use prose for what figures cannot show (*why*, *what it means*, *what changes the conclusion*) instead of repeating chart numbers.
 
 ### Where images come from
 
-Use only server-captured assets (home/pricing screenshots, queued public screenshots, or ad/app-store media). Never attach local screenshots; log browser checks in `probe_log`.
+Use server-captured assets only (never local screenshots); log browser checks in `probe_log`.
 
 ## Citing evidence
 
-### Syntax and placement
-
-- Format: `[e12]` or `[e12, e15]`, never `[e12][e15]`.
-- Cite every factual sentence in the five `one_pager` fields and chapter prose (none in `headline`). Consecutive sentences from one source may share a trailing citation. Skip pure transitions and timeless common knowledge (Rule 2).
-
-### What the server checks
-
-`save_teardown_report` checks evidence IDs, figure references and placement (none in `one_pager`), `calc` shape, code blocks, and length limits (`lengths`). Its `warnings` list remaining `coverage.missing` gaps, key facts and scores that still lack your words, and a starter prompt left outside a code block.
-
-The server does not auto-check prose numbers against cited evidence, so verify every number in prose against site research yourself before saving.
-
-### No facts outside site research
-
-Never add facts missing from site research; follow Step 1 for gaps. Saved reports (`dry_run: false`) cannot be edited in place (a completed plan may save another copy with a fresh `idempotency_key`; new findings need a new plan).
-
-### Handling quotes
-
-Put verbatim original-language quotes inside `quotes` figures (via `refs`) or quote cells in `table`, `bull_bear`, or `probe_log`. In prose, paraphrase into `language` with an evidence ID instead of pasting foreign-language blocks.
+- Syntax: `[e12]` or `[e12, e15]`, never `[e12][e15]`. Cite every factual sentence in chapters and the five `one_pager` fields (none in `headline`; skip transitions and common knowledge per Rule 2).
+- Server checks: evidence IDs, figure refs/placement (none in `one_pager` or `timeline`), `timeline` dates, `calc` shape, code blocks, and `lengths`. Warnings flag `coverage.missing`, missing `cover_lines`/`score_basis`/`timeline`, and unfenced starter prompts. Verify prose numbers against site research yourself.
+- No facts outside site research; saved reports cannot be edited in place (save a copy with a fresh `idempotency_key`, or start a new plan for new findings).
+- Quotes: put verbatim original-language quotes in `quotes` figures or quote cells (`table`/`bull_bear`/`probe_log`); paraphrase into `language` with citations in prose.
 
 ## Language notes
 

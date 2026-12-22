@@ -64,6 +64,7 @@ export function toSavedTeardown(
     scorecard: teardown.scorecard,
     chapters: teardown.chapters,
     figures: teardown.figures,
+    timeline: teardown.timeline ?? [],
     data_blocks: teardown.dataBlocks,
     evidence: evidence
       .filter(({ no }) => shown.has(no))

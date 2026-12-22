@@ -228,6 +228,30 @@ Why `scores.playbook` came out as it did: what a newcomer could copy, and what t
 
 Why `scores.build` came out as it did: what one person with an AI coding assistant can put together quickly, and what slows them down.
 
+### timeline
+
+Chronological key moments shown at the top of the `overview` chapter (or the first chapter when `overview` is absent). Supply 3-12 dated milestones in `full` teardowns and whenever `overview` is written; leave out `[fig:...]` tags.
+
+### timeline[].date
+
+Event date as YYYY, YYYY-MM, or YYYY-MM-DD. Omit only when the exact date is unknown and set `timing_note` instead.
+
+### timeline[].timing_note
+
+Short timing label when `date` is unknown (such as "Early 2024"), or brief timing context shown beneath `date`. Carries no evidence ids or figures.
+
+### timeline[].kind
+
+Event category: `identity` (domain, founding, ownership, or rebrand), `product` (launch, major release, pivot, or pricing change), `deal` (funding, acquisition, or partnership), `growth` (traffic inflection, viral wave, or channel launch), or `public` (press, lawsuit, outage, or policy incident).
+
+### timeline[].event
+
+One concise sentence describing what happened, written directly in the report `language`. Cite evidence via `refs` (or inline `[e12]`).
+
+### timeline[].refs
+
+Evidence ids (such as e12) backing this event.
+
 ## Local parameters
 
 ### figures[].refs

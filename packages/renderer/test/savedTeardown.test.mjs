@@ -120,6 +120,21 @@ test("an exported teardown is one document whose links all lead somewhere in it"
   assert.match(html, /Geography &amp; devices/, "what was not covered is said");
 });
 
+test("an exported teardown renders the Key moments timeline when present", () => {
+  const html = exportTeardownHtml(
+    saved({
+      timeline: [
+        { date: "2024-02-15", kind: "product", event: "Launched public converter.", refs: ["e1"] },
+        { date: "2025-07", kind: "growth", event: "Search visits passed 40K.", refs: ["e2"] },
+      ],
+    }),
+    { language: "en" },
+  );
+  assert.match(html, /class="rq-timeline"/);
+  assert.match(html, /Launched public converter\./);
+  assert.match(html, /Search visits passed 40K\./);
+});
+
 test("an exported teardown asks nobody for anything and runs one script of its own", () => {
   const html = exportTeardownHtml(saved(), { language: "en" });
   assert.deepEqual(attributes(html, "src"), []);

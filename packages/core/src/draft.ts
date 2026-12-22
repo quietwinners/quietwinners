@@ -89,6 +89,17 @@ export interface ScoreBasis {
   build?: string;
 }
 
+export type TimelineEventKind = "identity" | "product" | "deal" | "growth" | "public";
+
+/** One key milestone on the report's vertical timeline. */
+export interface DraftTimelineEvent {
+  date?: string;
+  timing_note?: string;
+  kind: TimelineEventKind;
+  event: string;
+  refs?: string[];
+}
+
 export interface Draft {
   plan_id: string;
   idempotency_key: string;
@@ -100,6 +111,7 @@ export interface Draft {
   include_scorecard?: boolean;
   cover_lines?: CoverLines;
   score_basis?: ScoreBasis;
+  timeline?: DraftTimelineEvent[];
 }
 
 export interface DraftProblem {
@@ -280,6 +292,10 @@ export function citedNumbers(draft: Draft): string[] {
   }
   for (const basis of Object.values(draft.score_basis ?? {}) as string[]) {
     for (const no of citedEvidence(basis)) add(no);
+  }
+  for (const item of draft.timeline ?? []) {
+    for (const no of citedEvidence(item.event)) add(no);
+    for (const ref of item.refs ?? []) if (EVIDENCE_ID_RE.test(ref)) add(ref);
   }
   for (const figure of draft.figures ?? []) {
     for (const ref of figure.refs ?? []) if (EVIDENCE_ID_RE.test(ref)) add(ref);

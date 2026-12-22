@@ -1,5 +1,5 @@
 // Pluggable port interfaces separating pure teardown orchestration from storage, network, and billing.
-import type { DraftChapter, DraftProblem, OnePager } from "./draft.js";
+import type { DraftChapter, DraftProblem, DraftTimelineEvent, OnePager } from "./draft.js";
 import type { BlockData, EvidenceInfo, ResolvedFigure } from "./figureValues.js";
 import type { NormalizedSite } from "./host.js";
 import type { JudgmentUnit } from "./judgments.js";
@@ -182,6 +182,8 @@ export interface StoredTeardown {
   keyFacts: Record<string, SavedAnswer[]>;
   chapters: DraftChapter[];
   figures: StoredFigure[];
+  /** Key milestones shown on the overview chapter timeline. */
+  timeline?: DraftTimelineEvent[];
   /** Data of the blocks its figures draw, by block ID, plus `refs`: evidence IDs by block ID. */
   dataBlocks: Record<string, unknown>;
   scorecard: SavedScore[] | null;

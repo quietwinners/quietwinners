@@ -1,6 +1,6 @@
 {
-  "interface_version": "3.5.1",
-  "registry_version": "3.5.1",
+  "interface_version": "3.6.0",
+  "registry_version": "3.6.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -6684,6 +6684,58 @@
                 }
               },
               "additionalProperties": false
+            },
+            "timeline": {
+              "description": "Chronological key moments shown at the top of the `overview` chapter (or the first chapter when `overview` is absent). Supply 3-12 dated milestones in `full` teardowns and whenever `overview` is written; leave out `[fig:...]` tags.",
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "date": {
+                    "description": "Event date as YYYY, YYYY-MM, or YYYY-MM-DD. Omit only when the exact date is unknown and set `timing_note` instead.",
+                    "type": "string",
+                    "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"
+                  },
+                  "timing_note": {
+                    "description": "Short timing label when `date` is unknown (such as \"Early 2024\"), or brief timing context shown beneath `date`. Carries no evidence ids or figures.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "kind": {
+                    "description": "Event category: `identity` (domain, founding, ownership, or rebrand), `product` (launch, major release, pivot, or pricing change), `deal` (funding, acquisition, or partnership), `growth` (traffic inflection, viral wave, or channel launch), or `public` (press, lawsuit, outage, or policy incident).",
+                    "type": "string",
+                    "enum": [
+                      "identity",
+                      "product",
+                      "deal",
+                      "growth",
+                      "public"
+                    ]
+                  },
+                  "event": {
+                    "description": "One concise sentence describing what happened, written directly in the report `language`. Cite evidence via `refs` (or inline `[e12]`).",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "refs": {
+                    "description": "Evidence ids (such as e12) backing this event.",
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^e[1-9][0-9]*$"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "event"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [

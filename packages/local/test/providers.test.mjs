@@ -241,9 +241,10 @@ describe("SQLite PRAGMA user_version migrations and remote_tasks persistence", (
         [3, "remote_tasks_max_credits"],
         [4, "playbook_notes"],
         [5, "playbook_verifications"],
+        [6, "teardown_timeline"],
       ],
     );
-    assert.equal(LATEST_SCHEMA_VERSION, 5);
+    assert.equal(LATEST_SCHEMA_VERSION, 6);
 
     const tmpDir = mkdtempSync(join(tmpdir(), "qw-sqlite-mig-"));
     const dbPath = join(tmpDir, "quietwinners.db");

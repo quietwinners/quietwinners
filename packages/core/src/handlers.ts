@@ -1987,6 +1987,7 @@ async function handleSaveTeardownReport(
     keyFacts,
     chapters: draft.chapters ?? [],
     figures,
+    timeline: draft.timeline ?? [],
     dataBlocks: resolved.dataBlocks,
     scorecard,
     coverage: {
