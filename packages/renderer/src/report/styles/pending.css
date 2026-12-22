@@ -37,3 +37,8 @@
   border-radius: var(--card-radius);
   background: var(--rq-panel);
 }
+
+/* In the card at the top of a chapter, in place of the reasoning or the storyline */
+.rq-scorecard-r .rq-ghosts {
+  margin-top: 18px;
+}

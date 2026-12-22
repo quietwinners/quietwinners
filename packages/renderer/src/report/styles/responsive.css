@@ -286,8 +286,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .rq-pending .rq-ghost-line,
-  .rq-pending .rq-ghost-block {
+  .rq-ghost-line,
+  .rq-ghost-block {
     animation: rq-pending-pulse 1.4s ease-in-out infinite;
   }
 

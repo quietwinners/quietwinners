@@ -32,8 +32,11 @@ export type ReportAccess =
 
 /** Host content placed inside the report. */
 export interface ReportSlots {
-  /** Under the key facts of the overview. */
-  afterFacts?: ReactNode;
+  /**
+   * In place of every page while the report is locked, heads included. Without it a locked report
+   * shows its free part, and the slots below fill the gaps.
+   */
+  lockedPage?: ReactNode;
   /** After the overview text. */
   overviewEnd?: ReactNode;
   /** In place of the link to the first chapter while the report is locked. */

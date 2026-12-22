@@ -122,7 +122,7 @@ export function ReportPage({
       openHost={openHost}
     >
       <ReportShell>
-        <PageBody page={page} />
+        {(access.state === "locked" && slots?.lockedPage) || <PageBody page={page} />}
       </ReportShell>
     </ReportProvider>
   );

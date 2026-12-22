@@ -30,13 +30,22 @@ export function SectionTitle({ section }: { section: Pick<Section, "headline" | 
   );
 }
 
+/** In the card, in place of text that is still on its way. */
+const GHOST_TEXT = (
+  <div className="rq-ghosts" aria-hidden="true">
+    <div className="rq-ghost-line" />
+    <div className="rq-ghost-line" data-short />
+  </div>
+);
+
 /**
  * Top of a chapter: number, name, the question it answers, and a card with the score and what it
  * rests on. Without a score the card has the title of the chapter and, in the opening chapter, the
- * storyline.
+ * storyline. While access is pending, gray lines stand in for a reasoning or storyline that a host
+ * does not have yet, so that the card keeps about its height when they arrive.
  */
 export function ChapterHead({ chapter, no }: { chapter: ChapterKey; no: number }) {
-  const { report, locale } = useReport();
+  const { report, locale, access } = useReport();
   const t = reportText(locale);
   const part = report.parts.find((item) => item.id === chapter);
   const found = scoreForChapter(report, chapter);
@@ -45,6 +54,7 @@ export function ChapterHead({ chapter, no }: { chapter: ChapterKey; no: number }
   const { name, question } = pageCopy(report, chapter, locale);
   // The chapter without a score opens with the storyline of the whole report
   const story = chapter === "overview" ? report.opening_hook : "";
+  const ghost = access.state === "pending" ? GHOST_TEXT : null;
   return (
     <header>
       <SiteHead />
@@ -74,12 +84,14 @@ export function ChapterHead({ chapter, no }: { chapter: ChapterKey; no: number }
           </div>
           <div className="rq-scorecard-r">
             {part?.title && <h2 className="rq-scorecard-title">{part.title}</h2>}
-            {(found.score.basis || found.score.refs.length > 0) && (
+            {found.score.basis || found.score.refs.length > 0 ? (
               <div className="rq-scorecard-basis">
                 <RichText markdown={found.score.basis} inline />
                 {/* A basis that cites its own sources needs no list after it */}
                 {!citedIds(found.score.basis).length && <Cites refs={found.score.refs} />}
               </div>
+            ) : (
+              ghost
             )}
           </div>
         </section>
@@ -90,10 +102,12 @@ export function ChapterHead({ chapter, no }: { chapter: ChapterKey; no: number }
               <span className="rq-scorecard-dim">{t("The storyline")}</span>
             )}
             {part?.title && <h2 className="rq-scorecard-title">{part.title}</h2>}
-            {story && (
+            {story ? (
               <div className="rq-scorecard-basis">
                 <RichText markdown={story} />
               </div>
+            ) : (
+              chapter === "overview" && ghost
             )}
           </div>
         </section>
