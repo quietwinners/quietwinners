@@ -1652,9 +1652,7 @@ export class LocalDataFetcher implements DataFetcherPort {
     if (question === "social.mentions") {
       return Promise.all(
         items.map(async (params) => {
-          const query = String(
-            params.query ?? params.keyword ?? params.handle ?? "",
-          ).trim();
+          const query = (params.query ?? "").trim();
           const platform = typeof params.platform === "string" ? params.platform.toLowerCase() : "";
           if (params.url !== undefined) {
             return {

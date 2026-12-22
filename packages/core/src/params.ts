@@ -89,7 +89,8 @@ const PARAM_FIELDS = [
 
 const TEXT_FIELDS: ReadonlySet<string> = new Set(["keyword", "query", "name"]);
 
-export type CanonicalParams = Record<string, string>;
+/** Only these names: reading one a question does not have is a type error, not a silent `undefined`. */
+export type CanonicalParams = { [field in (typeof PARAM_FIELDS)[number]]?: string };
 
 export function canonicalParams(
   item: Readonly<Record<string, unknown>>,
@@ -138,7 +139,7 @@ function canonicalUrl(raw: string): string | null {
   return text.endsWith("/") ? text.slice(0, -1) : text;
 }
 
-export function stableParamsJson(params: Readonly<CanonicalParams>): string {
+export function stableParamsJson(params: Readonly<Record<string, string | undefined>>): string {
   const keys = Object.keys(params).sort();
   return `{${keys.map((k) => `${JSON.stringify(k)}:${JSON.stringify(params[k])}`).join(",")}}`;
 }
