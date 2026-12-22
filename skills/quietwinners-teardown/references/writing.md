@@ -213,7 +213,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 - Draw each dataset once in the chapter where it matters most; link `[fig:id]` inline elsewhere instead of redrawing.
 - Prefer chart over table, and table over prose list, for trends, shares, or comparisons; skip figures for one or two numbers.
 - Place a `data_block` only for a block listed in `available_blocks` (its `summary` says what it draws). When `product-panel` is listed, put it in `overview`.
-- Wherever the evidence has people's own words on what users think, what they would pay, or how the founder tells it, draw them as `quotes`, as many as are worth reading. Slogans and price text do not count.
+- Wherever the evidence has people's own words on what users think, what they would pay, or how the founder tells it, draw them as `quotes`, as many as are worth reading. Slogans, price text, and lines marked `host_quoted_unverified` do not count.
 
 | Data shape | Use `kind` | Avoid |
 |---|---|---|
@@ -238,11 +238,10 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 - Numbers come from a `ref` to a finding (`f:finding_id`) or a data question (`b:<question id>[.<field>]`), never typed into `text`. `e12` is for quotes and images. The tool's parameter descriptions give the cell rules of each kind.
 - The server adds verification badges automatically; keep "estimated" and "self-reported" out of figure titles, labels, and `text` cells. Use `calc` for derived numbers rather than requesting new findings mid-draft; if `calc` cannot express one, omit it and note the gap.
 
-### Figure text and size limits
+### Figure text
 
 - `title`: short takeaway phrased naturally in `language` (Rule 8; e.g., `"Search brings most of the visits"`, not `"Monthly visits chart"`), without raw numbers.
 - `takeaway`: optional (<= 200 chars); add only when `title` cannot carry the full point.
-- Split figures or drop minor rows instead of crowding the caps in the tool's schema.
 
 ### Pairing prose with figures
 

@@ -10,6 +10,8 @@ export interface EvidenceDetail {
   id: string;
   /** Only a `quote` goes on a quote card; an `observation` says what was seen. */
   kind: string;
+  /** Given only when the words were never found on their page, so they may not be word for word. */
+  check?: "host_quoted_unverified";
   quote?: string;
   quote_lang?: string;
   author?: string;
@@ -28,10 +30,14 @@ function clipped(text: string): string {
     : chars.join("");
 }
 
-/** One stored evidence line under its evidence ID. What the line does not say is left out. */
+/**
+ * One stored evidence line under its evidence ID, with how its check came out. What the line does
+ * not say is left out.
+ */
 export function evidenceDetail(
   id: string,
   line: Readonly<Record<string, unknown>>,
+  check: string | null,
 ): EvidenceDetail {
   const { kind, quote, author, source_name, title, url, published_at, media_sha256 } =
     evidenceInfo(line);
@@ -54,6 +60,7 @@ export function evidenceDetail(
   return {
     id,
     kind,
+    ...(check === "host_quoted_unverified" ? { check } : {}),
     ...Object.fromEntries(Object.entries(said).filter(([, value]) => value)),
   };
 }

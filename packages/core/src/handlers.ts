@@ -1172,7 +1172,7 @@ async function handleGetSiteResearch(
         .sort((a, b) => Number(a.no.slice(1)) - Number(b.no.slice(1)));
       const page = pageOf(own, args, 100);
       value.evidence = page.items.map((e) =>
-        evidenceDetail(e.no, { ...e.line, kind: e.kind, url: e.url }),
+        evidenceDetail(e.no, { ...e.line, kind: e.kind, url: e.url }, e.check),
       );
       value.next_cursor = page.next;
     } else {

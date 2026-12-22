@@ -28,7 +28,7 @@ Optional plan id from `confirm_teardown_plan`. Scopes `plan` and `coverage` gaps
 
 ### detail
 
-Detail level: `gaps` (default; plan status, `coverage` gaps, `auto_data`, and `available_blocks`), `findings` (adds paginated `findings`), or `evidence` (your evidence for this site by number: who said it, where and when, up to 300 characters of the words, and `has_media` when the server saved an image).
+Detail level: `gaps` (default; plan status, `coverage` gaps, `auto_data`, and `available_blocks`), `findings` (adds paginated `findings`), or `evidence` (your evidence for this site by number: who said it, where and when, up to 300 characters of the words, `has_media` when the server saved an image, and `check` `host_quoted_unverified` when the words were not found on their page).
 
 ### views
 
