@@ -465,9 +465,12 @@ const UNPACK_FACTOR = 4;
 
 /** The text of a page in the character set its headers or its first lines name; UTF-8 when they do not. */
 function decoded(body: Buffer, contentType: string | null): string {
-  const charset =
-    /charset\s*=\s*["']?([\w-]+)/i.exec(contentType ?? "")?.[1] ??
-    /<meta[^>]{0,200}charset\s*=\s*["']?([\w-]+)/i.exec(body.subarray(0, 2_048).toString("latin1"))?.[1];
+  const named = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType ?? "")?.[1];
+  const inPage = /<meta[^>]{0,200}charset\s*=\s*["']?([\w-]+)/i.exec(
+    body.subarray(0, 2_048).toString("latin1"),
+  )?.[1];
+  // A page whose first lines read as single bytes is not in UTF-16, whatever they say
+  const charset = named ?? (/^utf-?16/i.test(inPage ?? "") ? undefined : inPage);
   if (!charset || /^utf-?8$/i.test(charset)) return body.toString("utf8");
   try {
     return new TextDecoder(charset).decode(body);

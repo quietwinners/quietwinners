@@ -161,6 +161,8 @@ describe("reading one capture", () => {
   it("reads thousands and fractions as each country writes them, and never a number from the next sentence", () => {
     const cases = {
       "$0.002 per image, then $0.0005": ["$0.002", "$0.0005"],
+      "$0.0000025 per token": ["$0.0000025"],
+      "$99 199 \u20ac": ["$99", "199\u20ac"],
       "USD 0.004": ["USD0.004"],
       "\u20ac1.299": ["\u20ac1.299"],
       "R$ 1.299,00": ["R$1.299,00"],
@@ -207,6 +209,15 @@ describe("what changed between captures", () => {
     assert.deepEqual(changed("\u20ac1.299", "\u20ac1.999"), [["\u20ac1.299", "\u20ac1.999"]]);
     assert.deepEqual(changed("$1,428", "$1.428"), []);
     assert.deepEqual(changed("Now $29.</p><p>7-day trial", "Now $29.</p><p>14-day trial"), []);
+  });
+
+  it("keeps the numbers of neighbouring cells apart, and joins one amount split over elements", () => {
+    const prices = (body) => read("2026-01-01", { body }).prices;
+    for (const seats of [5, 10])
+      assert.deepEqual(prices(`<table><tr><td>${seats}</td><td>199 \u20ac</td></tr></table>`), ["199\u20ac"]);
+    assert.deepEqual(prices("<p>1&nbsp;299 \u20ac</p>"), ["1299\u20ac"]);
+    assert.deepEqual(prices("<b>$</b><b>29</b><sup>.99</sup> <i>/mo</i>"), ["$29.99"]);
+    assert.deepEqual(prices("<b>199</b> <span>EUR</span><p>7-day trial</p>"), ["199EUR"]);
   });
 
   it("does not say a menu lost a link that may only be past the limit", () => {

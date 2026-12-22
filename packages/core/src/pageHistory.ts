@@ -255,35 +255,41 @@ function sameWords(value: string): string {
   return words || value.trim();
 }
 
+/** Between the text of two elements: "5" and "199 \u20ac" in neighbouring cells are not 5,199. */
+const EDGE = "\u001f";
+/** What may stand between a number and its currency or decimals: a space, or the edge of an element. */
+const GAP = `[ ${EDGE}]?`;
 /**
  * A number as pages write it: groups of three digits (1,299 or 1.299 or 1\u2019299) with at most two
- * decimals, or plain digits with up to six, for prices by the call or the token. A decimal point has
+ * decimals, or plain digits with up to twelve, for prices by the call or the token. A decimal point has
  * its digits right behind it, so "$29. 7-day trial" is $29; "$29 .99" is one amount in two elements.
  */
 const numberPattern = (separators: string) =>
-  `(?:\\d{1,3}(?:[${separators}]\\d{3}){1,4}(?!\\d)(?:\\s?[.,]\\d{1,2}(?!\\d))?|\\d+(?:\\s?[.,]\\d{1,6}(?!\\d))?)`;
+  `(?:\\d{1,3}(?:[${separators}]\\d{3}){1,4}(?!\\d)(?:${GAP}[.,]\\d{1,2}(?!\\d))?|\\d+(?:${GAP}[.,]\\d{1,12}(?!\\d))?)`;
 const NUMBER = numberPattern(".,'\u2019");
 /** Before its currency a number may also group with spaces: "1 299 \u20ac". */
 const SPACED_NUMBER = numberPattern(".,'\u2019 ");
 /** Not a letter or digit next, so "$49 B2B" and "$20 K-12" are not billions and thousands. */
-const LARGE_SUFFIX = "(?:\\s?(?:[kmb]|bn|million|billion)(?![a-z\\d]|-\\d))?";
+const LARGE_SUFFIX = `(?:(?: ?(?:[kmb]|bn)|${GAP}(?:million|billion))(?![a-z\\d]|-\\d))?`;
+const CURRENCY_SIGNS = "\u20ac\u00a3\u00a5\u20b9\u20a9\u20bd\u20ba\u20ab\u0e3f";
 const SIGNED_AMOUNT = new RegExp(
-  `(?:(?:US|CA|AU|NZ|HK|SG|A|C|R)?\\$|[\u20ac\u00a3\u00a5\u20b9\u20a9\u20bd\u20ba\u20ab\u0e3f])\\s?${NUMBER}${LARGE_SUFFIX}`,
+  `(?:(?:US|CA|AU|NZ|HK|SG|A|C|R)?\\$|[${CURRENCY_SIGNS}])${GAP}${NUMBER}${LARGE_SUFFIX}`,
   "giu",
 );
 const CURRENCY_CODES = "(?:usd|eur|gbp|cad|aud|inr)";
 const NAMED_AMOUNT = new RegExp(
-  `(?<![\\d.,])${SPACED_NUMBER}\\s?(?:[\u20ac\u00a3](?!\\d)|z\u0142|kr(?![a-z])|${CURRENCY_CODES}(?![a-z]))` +
-    `|(?<![a-z])${CURRENCY_CODES}\\s?${NUMBER}`,
+  `(?<![\\d.,$${CURRENCY_SIGNS}])${SPACED_NUMBER}${GAP}(?:[\u20ac\u00a3](?!\\d)|z\u0142|kr(?![a-z])|${CURRENCY_CODES}(?![a-z]))` +
+    `|(?<![a-z])${CURRENCY_CODES}${GAP}${NUMBER}`,
   "giu",
 );
 
 /** An amount in thousands or millions is a claim, such as revenue, not a price. */
-const LARGE_AMOUNT = /\d\s*(?:[kmb]|bn|million|billion)$/iu;
+const LARGE_AMOUNT = /\d[\s\u001f]*(?:[kmb]|bn|million|billion)$/iu;
 
 /** Distinct prices in the text, as written, in order of appearance. */
 export function currencyAmounts(text: string): string[] {
-  const found = [...text.matchAll(SIGNED_AMOUNT), ...text.matchAll(NAMED_AMOUNT)]
+  const plain = text.replace(/\s+/g, " ").replace(/ ?(?:\u001f ?)+/g, EDGE);
+  const found = [...plain.matchAll(SIGNED_AMOUNT), ...plain.matchAll(NAMED_AMOUNT)]
     .map((match) => ({ at: match.index, end: match.index + match[0].length, raw: match[0] }))
     .sort((a, b) => a.at - b.at || b.end - a.end);
   const out: string[] = [];
@@ -293,7 +299,7 @@ export function currencyAmounts(text: string): string[] {
     end = stop;
     if (LARGE_AMOUNT.test(raw)) continue;
     const amount = raw
-      .replace(/\s+/g, "")
+      .replace(/[\s\u001f]+/g, "")
       .replace(/[.,]+$/, "")
       .replace(/\.00$/, "");
     if (!out.includes(amount)) out.push(amount);
@@ -392,7 +398,7 @@ export function readPageVersion(html: string, pageUrl: string, timestamp: string
     if (end < 0) break;
     pos = end + 1;
     // Words in neighbouring elements are separate words
-    if (visibleChars < VISIBLE_TEXT_MAX_CHARS) visible.push(" ");
+    if (visibleChars < VISIBLE_TEXT_MAX_CHARS) visible.push(EDGE);
 
     if (closing) {
       if ((name === "nav" || name === "header") && menus > 0) menus -= 1;
@@ -432,8 +438,8 @@ export function readPageVersion(html: string, pageUrl: string, timestamp: string
   }
 
   if (title && INTERSTITIAL_TITLES.has(title.toLowerCase())) return null;
-  const text = squeeze(visible.join(""));
-  const rendered = text.length >= RENDERED_MIN_CHARS;
+  const text = decodeEntities(visible.join(""));
+  const rendered = squeeze(text.replaceAll(EDGE, " ")).length >= RENDERED_MIN_CHARS;
   const prices = rendered ? currencyAmounts(text) : [];
   return {
     timestamp,
@@ -920,7 +926,7 @@ const PAGE_LABELS: Readonly<Record<Exclude<TrackedPageName, "other">, string>> =
 /** What to call a page: by its address when it is another page of the site, or a page of another site. */
 function pageLabel({ page, url }: { page: TrackedPageName; url: string }, site: string): string {
   const [host, own] = [bareHost(new URL(url).hostname), bareHost(site)];
-  return page !== "other" && (host === own || host.endsWith(`.${own}`)) ? PAGE_LABELS[page] : `Page ${url}`;
+  return page !== "other" && (host === own || host.endsWith(`.${own}`)) ? PAGE_LABELS[page] : `Page ${short(url, 120)}`;
 }
 
 const FIELD_LABELS: Readonly<Record<PageField | Compared, string>> = {
@@ -956,7 +962,7 @@ function changeText({ field, before, after }: PageChange): string {
   if (field === "navigation_added") return `${label} ${short(after!, 90)}`;
   if (field === "navigation_removed") return `${label} ${short(before!, 90)}`;
   if (field === "prices")
-    return `${label} ${before === null ? `${short(after!, 160)} (none before)` : pricesText(before, after!)}`;
+    return `${label} ${before === null ? `${short(after!, 160)} (none in the source before)` : pricesText(before, after!)}`;
   const quoted = (value: string) => `"${short(value, 70)}"`;
   return before === null
     ? `${label} ${quoted(after!)} (none before)`
@@ -990,7 +996,7 @@ function priceNotes({ page, history: { versions, rotating } }: TrackedPage): str
   const without = page === "pricing" ? versions.slice(versions.lastIndexOf(priced.at(-1)!) + 1) : [];
   const silent = without.length > 0 && without.every((version) => version.priceCount === null);
   return [
-    ...(many ? [`${many} of them list more than ${PRICES_MAX} different amounts, which were not compared`] : []),
+    ...(many ? [`${many} of them ${many === 1 ? "lists" : "list"} more than ${PRICES_MAX} different amounts, which were not compared`] : []),
     ...(currencies.length > 1
       ? [`amounts are in ${currencies.join(" and ")}, compared only within one currency`]
       : []),
@@ -1069,7 +1075,7 @@ export function pageHistoryAnswer(
     if (!page.history.changes.length && newest)
       evidence.push({
         url: captureUrl(page.url, newest.timestamp),
-        text: `${pageStatement(page, label)}.`,
+        text: short(`${pageStatement(page, label)}.`, max),
         observedAt: captureDay(newest.timestamp),
       });
     for (const version of page.history.versions) {

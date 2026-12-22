@@ -266,7 +266,16 @@ export class RoutedDataFetcher implements DataFetcherPort {
     if (typeof resolved === "string" || groups.size === 0) return { items };
 
     const byId = new Map(resolved.providers.map((p) => [p.id, p]));
-    const history = slow.length ? this.free.collectAuto(site, slow) : null;
+    const history = slow.length
+      ? this.free.collectAuto(site, slow).catch((error: unknown) => ({
+          items: slow.map((question): CollectedSourceItem => ({
+            question,
+            status: "failed",
+            error: error instanceof Error ? error.message : String(error),
+            asOf,
+          })),
+        }))
+      : null;
     const groupItems = await Promise.all(
       [...groups.values()].map(async (groupQuestions) => {
         const outcome = await routeProviderFetch(

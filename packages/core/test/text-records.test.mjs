@@ -99,7 +99,7 @@ describe("links to what people wrote", () => {
   it("reads every spelling of a video link, and nothing else on the site", () => {
     for (const url of [VIDEO, `${VIDEO}&pp=x&list=y`, "https://youtu.be/DXXhDS9tc00?si=1", "https://m.youtube.com/watch?app=desktop&v=DXXhDS9tc00", "https://youtube.com/shorts/DXXhDS9tc00", "https://www.youtube.com/live/DXXhDS9tc00"])
       assert.equal(youtubeVideoId(url), "DXXhDS9tc00", url);
-    for (const url of ["https://www.youtube.com/@acme", "https://www.youtube.com/watch", "https://www.youtube.com/watch?v=short", "https://notyoutube.com/watch?v=DXXhDS9tc00", "x"])
+    for (const url of ["https://www.youtube.com/@acme", "https://www.youtube.com/embed/videoseries?list=PL1", "https://www.youtube.com/watch", "https://www.youtube.com/watch?v=short", "https://notyoutube.com/watch?v=DXXhDS9tc00", "x"])
       assert.equal(youtubeVideoId(url), null, url);
     assert.deepEqual(postKeyOf(`${VIDEO}&lc=UgxA`), { site: "youtube", thread: "DXXhDS9tc00", item: "UgxA" });
     assert.deepEqual(postKeyOf(`${VIDEO}&t=200s`), { site: "youtube", thread: "DXXhDS9tc00", item: "t=200s" });

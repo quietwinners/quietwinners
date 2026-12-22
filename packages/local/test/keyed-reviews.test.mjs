@@ -79,6 +79,16 @@ describe("reviews from a provider with a key", () => {
     assert.deepEqual(order, ["admission.alive", HISTORY, "keyed"]);
     assert.deepEqual(items.map((item) => item.question).sort(), ["admission.alive", RATINGS, HISTORY].sort());
 
+    // The archived pages failing outright costs only their own answer
+    const broken = {
+      collectAuto: async (_site, questions) => {
+        if (questions.includes(HISTORY)) throw new Error("disk full");
+        return { items: [] };
+      },
+    };
+    const partly = await routed(broken, keyed).collectAuto(SITE, ["admission.alive", HISTORY, RATINGS]);
+    assert.deepEqual(partly.items.map((item) => [item.question, item.status]), [[RATINGS, "ok"], [HISTORY, "failed"]]);
+
     // An unreachable site stops before either
     order.length = 0;
     const down = { collectAuto: async (_site, questions) => (order.push(questions.join()), { items: [], admissionRejected: "down" }) };

@@ -358,7 +358,8 @@ export function youtubeVideoId(url: string): string | null {
           : ["shorts", "live", "embed"].includes(first)
             ? second
             : "";
-  return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+  // /embed/videoseries plays a whole list
+  return /^[A-Za-z0-9_-]{11}$/.test(id) && id !== "videoseries" ? id : null;
 }
 
 /** Reads a link to a post, comment, video or review, however it is spelled; null for any other page. */

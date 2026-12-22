@@ -77,6 +77,7 @@ describe("compressed bodies", () => {
       "/header": ["text/html; charset=ISO-8859-1", page("")],
       "/meta": ["text/html", page('<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">')],
       "/unknown": ["text/html; charset=x-nothing", Buffer.from("<p>From \u00a329</p>")],
+      "/wrong": ["text/html", Buffer.from('<meta charset="utf-16"><p>From \u00a329</p>')],
       "/utf8": ["text/html", Buffer.from("<p>From \u00a329</p>")],
     };
     await withServer(
