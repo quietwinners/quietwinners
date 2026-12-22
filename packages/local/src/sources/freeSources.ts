@@ -3,6 +3,7 @@
 import {
   APP_REVIEWS_QUESTION,
   appReviewsAnswer,
+  type ArchiveReader,
   archiveReader,
   bannerAppUrl,
   type CanonicalParams,
@@ -598,14 +599,18 @@ export interface LocalDataFetcherOptions {
   disableExternalApis?: boolean;
   /** Optional base URL override for target site fetches during local tests. */
   siteBaseUrl?: (host: string) => string;
+  /** The wait before a request is tried again; tests pass one that returns at once. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export class LocalDataFetcher implements DataFetcherPort {
   private readonly fetchOptions: SafeFetchOptions;
   private readonly disableExternalApis: boolean;
   private readonly siteBaseUrl: (host: string) => string;
+  private readonly sleep: ((ms: number) => Promise<void>) | undefined;
 
   constructor(options: LocalDataFetcherOptions = {}) {
+    this.sleep = options.sleep;
     this.fetchOptions = options.fetchOptions ?? {};
     this.disableExternalApis = options.disableExternalApis ?? false;
     this.siteBaseUrl = options.siteBaseUrl ?? ((host) => `https://${host}`);
@@ -1375,11 +1380,31 @@ export class LocalDataFetcher implements DataFetcherPort {
     ]);
   }
 
-  /** Compares archived copies of pages. A guessed address counts only when the archive has copies. */
+  /** One reader for all the pages of a call, so that together they keep to the archive's pace. */
+  private pageReader(): ArchiveReader {
+    const started = Date.now();
+    return archiveReader(
+      async (url) => {
+        const res = await safeFetch(url, {
+          timeoutMs: 20_000,
+          maxBytes: 2 * 1024 * 1024,
+          ...this.fetchOptions,
+        });
+        return { status: res.status, body: res.text };
+      },
+      {
+        keepGoing: () => Date.now() - started < PAGE_HISTORY_BUDGET_MS,
+        ...(this.sleep ? { sleep: this.sleep } : {}),
+      },
+    );
+  }
+
+  /** Compares archived copies of pages. A guessed address without copies is left out. */
   private async trackPages(
     site: NormalizedSite,
     asOf: string,
     wanted: ReadonlyArray<{ name: TrackedPageName; url: string; guessed?: boolean }>,
+    read: ArchiveReader = this.pageReader(),
   ): Promise<CollectedSourceItem> {
     const question = PAGE_HISTORY_QUESTION;
     if (this.disableExternalApis) {
@@ -1390,22 +1415,12 @@ export class LocalDataFetcher implements DataFetcherPort {
         asOf,
       };
     }
-    const started = Date.now();
-    const read = archiveReader(
-      async (url) => {
-        const res = await safeFetch(url, {
-          timeoutMs: 20_000,
-          maxBytes: 2 * 1024 * 1024,
-          ...this.fetchOptions,
-        });
-        return { status: res.status, body: res.text };
-      },
-      { keepGoing: () => Date.now() - started < PAGE_HISTORY_BUDGET_MS },
-    );
     const results = await Promise.all(wanted.map(({ name, url }) => trackPage(name, url, read)));
     const answer = pageHistoryAnswer(
       site.host,
-      results.filter((page, i) => !wanted[i]!.guessed || ("captures" in page && page.captures.length)),
+      results.filter(
+        (page, i) => !wanted[i]!.guessed || ("captures" in page ? page.captures.length > 0 : !page.final),
+      ),
       { observedOn: asOf },
     );
     if (answer.status === "unread") return { question, status: "failed", error: answer.statement, asOf };
@@ -1449,7 +1464,7 @@ export class LocalDataFetcher implements DataFetcherPort {
       apps.push({
         store: "app_store",
         url: `https://apps.apple.com/us/app/id${appleIds[0]}`,
-        reviews: await appleReviews(appleIds[0], this.fetchOptions),
+        reviews: await appleReviews(appleIds[0], this.fetchOptions, this.sleep),
       });
     }
     if (googlePlayIds[0]) {
@@ -1602,13 +1617,25 @@ export class LocalDataFetcher implements DataFetcherPort {
   ): Promise<OnDemandQueryResult[]> {
     if (question === PAGE_HISTORY_QUESTION || question === APP_REVIEWS_QUESTION) {
       const asOf = new Date().toISOString().slice(0, 10);
+      const read = this.pageReader();
       return Promise.all(
-        items.map(async (params) => {
+        items.map(async (params): Promise<OnDemandQueryResult> => {
           const url = String(params.url ?? "");
+          if (question === APP_REVIEWS_QUESTION) {
+            const { appleIds, googlePlayIds } = extractAppStoreLinks([url]);
+            if (!appleIds.length && !googlePlayIds.length)
+              return {
+                params,
+                status: "rejected",
+                errorCode: "INVALID_ARGUMENTS",
+                summary: "Only the App Store or Google Play page of one app can be read for reviews.",
+                records: [],
+              };
+          }
           const item =
             question === APP_REVIEWS_QUESTION
               ? await this.collectAppReviews([url], asOf)
-              : await this.trackPages(site, asOf, [{ name: trackedPageName(url), url }]);
+              : await this.trackPages(site, asOf, [{ name: trackedPageName(url), url }], read);
           return {
             params,
             status: item.status === "failed" ? "failed" : item.status,
@@ -1617,7 +1644,7 @@ export class LocalDataFetcher implements DataFetcherPort {
             records: item.records ?? (item.value as unknown[] | undefined) ?? [],
             value: item.value,
             evidence: item.evidence,
-          } satisfies OnDemandQueryResult;
+          };
         }),
       );
     }

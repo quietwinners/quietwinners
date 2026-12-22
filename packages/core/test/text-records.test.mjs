@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   appReviewsAnswer,
+  canonicalParams,
   findPostQuote,
   hackerNewsSearchUrl,
   hasTextRecords,
@@ -100,12 +101,21 @@ describe("links to what people wrote", () => {
     assert.deepEqual(postKeyOf(`${VIDEO}&t=200s`), { site: "youtube", thread: "DXXhDS9tc00", item: "t=200s" });
   });
 
+  it("counts every spelling of a video link as one query, and leaves other links as they are", () => {
+    const asked = (url) => canonicalParams({ url }, { normalizeHost: (host) => host }).params.url;
+    for (const url of [VIDEO, `${VIDEO}&t=30s`, "https://youtu.be/DXXhDS9tc00?si=1", "https://m.youtube.com/watch?app=desktop&v=DXXhDS9tc00#x"])
+      assert.equal(asked(url), VIDEO, url);
+    assert.equal(asked("https://www.youtube.com/@acme"), "https://www.youtube.com/@acme");
+    assert.equal(asked("https://acme.example/pricing/#plans"), "https://acme.example/pricing");
+  });
+
   it("reads links to TikTok videos, store pages and Trustpilot reviews", () => {
     const key = (url) => {
       const { site, thread, item } = postKeyOf(url) ?? {};
       return [site, thread, item].join(" ");
     };
     assert.equal(key("https://www.tiktok.com/@acme/video/7208694288929131818?lang=en"), "tiktok 7208694288929131818 7208694288929131818");
+    assert.equal(key("https://www.tiktok.com/@acme/photo/7208694288929131818"), "tiktok 7208694288929131818 7208694288929131818");
     assert.equal(key("https://apps.apple.com/gb/app/meals/id1477376905?see-all=reviews"), "app_store 1477376905 1477376905");
     assert.equal(key("https://play.google.com/store/apps/details?id=example.meals&reviewId=a-1"), "google_play example.meals a-1");
     assert.equal(key("https://www.trustpilot.com/reviews/69b15dac"), "trustpilot reviews 69b15dac");

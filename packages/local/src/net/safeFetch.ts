@@ -460,24 +460,41 @@ async function readBoundedWebResponse(
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/** How many times `maxBytes` a compressed body may unpack to; only its first `maxBytes` are kept. */
+const UNPACK_FACTOR = 4;
+
+/** The text of a page in the character set its headers or its first lines name; UTF-8 when they do not. */
+function decoded(body: Buffer, contentType: string | null): string {
+  const charset =
+    /charset\s*=\s*["']?([\w-]+)/i.exec(contentType ?? "")?.[1] ??
+    /<meta[^>]{0,200}charset\s*=\s*["']?([\w-]+)/i.exec(body.subarray(0, 2_048).toString("latin1"))?.[1];
+  if (!charset || /^utf-?8$/i.test(charset)) return body.toString("utf8");
+  try {
+    return new TextDecoder(charset).decode(body);
+  } catch {
+    // Not a character set anyone knows
+    return body.toString("utf8");
+  }
+}
+
 /**
- * The body as text. Some servers compress it without being asked, and archived copies keep the
- * compression they were saved with. A body cut at `maxBytes` still yields its beginning.
+ * The body as served, unpacked. Some servers compress it without being asked, and archived copies keep
+ * the compression they were saved with. A body cut at `maxBytes` still yields its beginning.
  */
-function bodyText(body: Buffer, encoding: string | null, maxBytes: number, urlHref: string): string {
+function unpacked(body: Buffer, encoding: string | null, maxBytes: number, urlHref: string): Buffer {
   const name = (encoding ?? "").trim().toLowerCase();
-  if (!body.byteLength || !name || name === "identity") return body.toString("utf8");
-  const limits = { maxOutputLength: maxBytes };
+  if (!body.byteLength || !name || name === "identity") return body;
+  const limits = { maxOutputLength: maxBytes * UNPACK_FACTOR };
   try {
     if (name === "gzip" || name === "x-gzip" || name === "deflate") {
       const inflate = name === "deflate" ? inflateSync : gunzipSync;
-      return inflate(body, { ...limits, finishFlush: constants.Z_SYNC_FLUSH }).toString("utf8");
+      return inflate(body, { ...limits, finishFlush: constants.Z_SYNC_FLUSH }).subarray(0, maxBytes);
     }
     if (name === "br") {
       return brotliDecompressSync(body, {
         ...limits,
         finishFlush: constants.BROTLI_OPERATION_FLUSH,
-      }).toString("utf8");
+      }).subarray(0, maxBytes);
     }
   } catch (error) {
     const tooLarge = (error as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE";
@@ -574,7 +591,8 @@ function pinnedNodeRequest(
           if (settled) return;
           try {
             const encoding = headers.get("content-encoding");
-            const text = bodyText(Buffer.concat(chunks), encoding, options.maxBytes, url.href);
+            const body = unpacked(Buffer.concat(chunks), encoding, options.maxBytes, url.href);
+            const text = decoded(body, headers.get("content-type"));
             settled = true;
             clearTimeout(timer);
             resolve({ status, headers, text });

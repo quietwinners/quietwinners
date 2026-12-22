@@ -97,8 +97,8 @@ describe("the answer to store.reviews", () => {
     ]);
     assert.equal(
       answer.statement,
-      "Read the latest 3 App Store reviews, from 2026-11-02 to 2026-12-20, averaging 3.5 of 5 stars. " +
-        "Read the latest 1 Google Play review, from 2026-12-20, averaging 4 of 5 stars.",
+      "Read the latest 3 reviews on the US App Store, from 2026-11-02 to 2026-12-20, averaging 3.5 of 5 stars. " +
+        "Read the latest 1 review on Google Play (US), from 2026-12-20, averaging 4 of 5 stars.",
     );
     assert.deepEqual(answer.evidence.map((e) => [e.url, e.source]), [[APP, "apps.apple.com"], [PLAY, "play.google.com"]]);
     assert.equal(answer.records.length, 4);
@@ -111,13 +111,13 @@ describe("the answer to store.reviews", () => {
     const at = { observedOn: "2026-12-23" };
     const half = appReviewsAnswer([{ store: "app_store", url: APP, reviews: [review()] }, { store: "google_play", url: PLAY, reviews: null }], at);
     assert.equal(half.status, "ok");
-    assert.match(half.statement, /Google Play reviews could not be read this time\.$/);
+    assert.match(half.statement, /Reviews on Google Play \(US\) could not be read this time\.$/);
 
     const none = appReviewsAnswer([{ store: "app_store", url: APP, reviews: [] }], at);
     assert.deepEqual([none.status, none.value, none.records], ["not_found", [], []]);
-    assert.equal(none.evidence[0].text, "Looked for written App Store reviews on 2026-12-23: none.");
+    assert.equal(none.evidence[0].text, "Looked for written reviews on the US App Store on 2026-12-23: none.");
 
     const unread = appReviewsAnswer([{ store: "google_play", url: PLAY, reviews: null, unread: "are not read by this server" }], at);
-    assert.deepEqual([unread.status, unread.statement, unread.evidence], ["unread", "Google Play reviews are not read by this server.", []]);
+    assert.deepEqual([unread.status, unread.statement, unread.evidence], ["unread", "Reviews on Google Play (US) are not read by this server.", []]);
   });
 });

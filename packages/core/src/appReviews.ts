@@ -51,8 +51,8 @@ export interface AppReviewsAnswer {
 }
 
 const STORES: Readonly<Record<AppStoreName, { name: string; site: string }>> = {
-  app_store: { name: "App Store", site: "apps.apple.com" },
-  google_play: { name: "Google Play", site: "play.google.com" },
+  app_store: { name: "the US App Store", site: "apps.apple.com" },
+  google_play: { name: "Google Play (US)", site: "play.google.com" },
 };
 
 /**
@@ -153,7 +153,7 @@ export function appReviewsAnswer(
   const day = options.observedOn;
   const gaps = apps
     .filter((app) => app.reviews === null)
-    .map((app) => `${STORES[app.store].name} reviews ${app.unread ?? "could not be read this time"}.`);
+    .map((app) => `Reviews on ${STORES[app.store].name} ${app.unread ?? "could not be read this time"}.`);
   const read = apps.filter((app) => app.reviews !== null);
   const written = read.filter((app) => app.reviews!.length > 0);
   if (!written.length)
@@ -169,7 +169,7 @@ export function appReviewsAnswer(
       evidence: read.map((app) => ({
         url: app.url,
         source: STORES[app.store].site,
-        text: `Looked for written ${STORES[app.store].name} reviews on ${day}: none.`,
+        text: `Looked for written reviews on ${STORES[app.store].name} on ${day}: none.`,
       })),
       records: [],
     };
@@ -182,7 +182,7 @@ export function appReviewsAnswer(
       : null;
     const [from, to] = [dates[0], dates.at(-1)];
     const said = [
-      `${reviews.length} ${STORES[app.store].name} review${reviews.length === 1 ? "" : "s"}`,
+      `${reviews.length} review${reviews.length === 1 ? "" : "s"} on ${STORES[app.store].name}`,
       ...(from && to ? [from === to ? `from ${from}` : `from ${from} to ${to}`] : []),
       ...(rating === null ? [] : [`averaging ${rating} of 5 stars`]),
     ].join(", ");

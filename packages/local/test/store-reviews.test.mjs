@@ -33,6 +33,7 @@ function world({ links = [APPLE], head = "", home = 200, feed = () => Response.j
   };
   const fetcher = new LocalDataFetcher({
     fetchOptions: { fetchImpl, dnsLookup: async () => [{ address: "93.184.216.34", family: 4 }] },
+    sleep: async () => undefined,
   });
   return {
     asked,
@@ -69,12 +70,23 @@ describe("app store reviews on a self-hosted server", () => {
     assert.equal((await broken.collect()).records.length, 50);
   });
 
+  it("asks once more when the feed answers without reviews or fails, before saying there are none", async () => {
+    for (const first of [() => Response.json({ feed: {} }), () => new Response("busy", { status: 503 })]) {
+      let calls = 0;
+      const { collect } = world({ feed: () => ((calls += 1) === 1 ? first() : Response.json(feedOf(1, 3))) });
+      assert.equal((await collect()).records.length, 3);
+      assert.equal(calls, 2);
+    }
+    const none = await world({ feed: () => Response.json({ feed: {} }) }).collect();
+    assert.equal(none.statement, "No written reviews were found on the US App Store.");
+  });
+
   it("says that it does not read Google Play, instead of finding nothing there", async () => {
     const both = await world({ links: [APPLE, GOOGLE] }).collect();
     assert.equal(both.status, "ok");
-    assert.match(both.statement, /Google Play reviews are not read by this server\.$/);
+    assert.match(both.statement, /Reviews on Google Play \(US\) are not read by this server\.$/);
     const only = await world({ links: [GOOGLE] }).collect();
-    assert.deepEqual([only.status, only.error], ["failed", "Google Play reviews are not read by this server."]);
+    assert.deepEqual([only.status, only.error], ["failed", "Reviews on Google Play (US) are not read by this server."]);
   });
 
   it("tells a site without an app, a homepage or feed it cannot read, and an app without reviews apart", async () => {
@@ -89,6 +101,7 @@ describe("app store reviews on a self-hosted server", () => {
     const { query } = world({ links: [] });
     const found = await query("https://apps.apple.com/gb/app/other/id999");
     assert.deepEqual([found.status, found.records.length, found.value[0].url], ["ok", 3, "https://apps.apple.com/us/app/id999"]);
-    assert.equal((await query("https://acme.example/app")).status, "not_applicable");
+    const wrong = await query("https://acme.example/app");
+    assert.deepEqual([wrong.status, wrong.errorCode], ["rejected", "INVALID_ARGUMENTS"]);
   });
 });

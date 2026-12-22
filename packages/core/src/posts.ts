@@ -379,8 +379,9 @@ export function postKeyOf(url: string): PostKey | null {
     return { site: "youtube", thread: video, item: parsed.searchParams.get("lc") ?? (at ? `t=${at}` : video) };
   }
   if (/(?:^|\.)tiktok\.com$/.test(host)) {
-    const id = parts[parts.indexOf("video") + 1];
-    return parts.includes("video") && id && /^\d+$/.test(id)
+    // /@name/video/<id>, or /photo/ for a set of pictures
+    const id = parts[parts.findIndex((part) => part === "video" || part === "photo") + 1];
+    return parts.some((part) => part === "video" || part === "photo") && id && /^\d+$/.test(id)
       ? { site: "tiktok", thread: id, item: id }
       : null;
   }

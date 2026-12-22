@@ -83,6 +83,7 @@ describe("reading one capture", () => {
       canonical: "https://acme.example/",
       navigation: ["/blog", "/pricing"],
       prices: ["$0", "$9.99", "US$1,299"],
+      priceCount: null,
     });
   });
 
@@ -156,6 +157,29 @@ describe("reading one capture", () => {
     );
     assert.deepEqual(currencyAmounts("Save 20% on 3 seats, call 555-0100"), []);
   });
+
+  it("reads thousands and fractions as each country writes them, and never a number from the next sentence", () => {
+    const cases = {
+      "$0.002 per image, then $0.0005": ["$0.002", "$0.0005"],
+      "USD 0.004": ["USD0.004"],
+      "\u20ac1.299": ["\u20ac1.299"],
+      "R$ 1.299,00": ["R$1.299,00"],
+      "\u20ab299.000": ["\u20ab299.000"],
+      "1 299,00 \u20ac": ["1299,00\u20ac"],
+      "$1,299.00": ["$1,299"],
+      "Now $29. 7-day trial": ["$29"],
+      "$29 .99 /mo": ["$29.99"],
+      "$5 100 credits": ["$5"],
+      "100 \u20ac5": ["\u20ac5"],
+      "29 \u20ac 99 \u20ac": ["29\u20ac", "99\u20ac"],
+      "$49 B2B plan, $20 K-12 plan, $3B valuation": ["$49", "$20"],
+    };
+    for (const [text, amounts] of Object.entries(cases)) assert.deepEqual(currencyAmounts(text), amounts, text);
+    // Long runs of digit groups do not slow it down
+    const started = Date.now();
+    currencyAmounts("111 ".repeat(50_000));
+    assert.ok(Date.now() - started < 1_000);
+  });
 });
 
 describe("what changed between captures", () => {
@@ -171,6 +195,27 @@ describe("what changed between captures", () => {
       { field: "navigation_removed", before: "/blog", after: null, from: stamp("2026-02-01"), to: stamp("2026-03-01") },
       { field: "prices", before: "$9", after: "$12", from: stamp("2026-02-01"), to: stamp("2026-03-01") },
     ]);
+  });
+
+  it("tells fractions of a cent and grouped thousands apart by their number", () => {
+    const changed = (before, after) =>
+      pageHistory([
+        read("2026-01-01", { body: `<p>${before}</p>` }),
+        read("2026-02-01", { body: `<p>${after}</p>` }),
+      ]).changes.map(({ before: had, after: has }) => [had, has]);
+    assert.deepEqual(changed("$0.004 per call", "$0.002 per call"), [["$0.004", "$0.002"]]);
+    assert.deepEqual(changed("\u20ac1.299", "\u20ac1.999"), [["\u20ac1.299", "\u20ac1.999"]]);
+    assert.deepEqual(changed("$1,428", "$1.428"), []);
+    assert.deepEqual(changed("Now $29.</p><p>7-day trial", "Now $29.</p><p>14-day trial"), []);
+  });
+
+  it("does not say a menu lost a link that may only be past the limit", () => {
+    const menu = Array.from({ length: 150 }, (_, i) => `/p${i}`);
+    const changes = (a, b) =>
+      pageHistory([read("2026-01-01", { nav: a }), read("2026-02-01", { nav: b })]).changes.map(({ field, before, after }) => [field, before ?? after]);
+    assert.deepEqual(changes(menu.slice(1), ["/new", ...menu]), [["navigation_added", "/new /p0"]]);
+    assert.deepEqual(changes(["/new", ...menu], menu.slice(1)), [["navigation_removed", "/new /p0"]]);
+    assert.deepEqual(changes(menu, ["/new", ...menu]), []);
   });
 
   it("skips copies that do not show a field instead of reporting a change and a change back", () => {
@@ -586,6 +631,40 @@ describe("asking the archive", () => {
     assert.ok(asked.slice(2).every((url) => url.includes("id_/https://acme.example/")));
   });
 
+  it("says what could not be compared instead of calling it unchanged", async () => {
+    const said = async (page, copies, url = `${PAGE}${page === "pricing" ? "pricing" : ""}`) => {
+      const list = listOf(copies.map(([day], i) => [stamp(day), String(i)]));
+      const byTime = new Map(copies.map(([day, reply]) => [stamp(day), reply]));
+      const tracked = await trackPage(page, url, async (asked) => {
+        if (asked.includes("/cdx/")) return list;
+        const reply = byTime.get(/\/web\/(\d+)id_/.exec(asked)[1]);
+        if (typeof reply === "number") return { status: reply, body: "" };
+        return typeof reply === "string" ? { status: 200, body: html({ body: `<p>${reply}</p>` }) } : reply;
+      });
+      return pageHistoryAnswer("acme.example", [tracked], { observedOn: "2026-12-23" }).statement;
+    };
+    const days = ["2026-01-01", "2026-02-01", "2026-03-01"];
+    const copies = (...replies) => replies.map((reply, i) => [days[i], reply]);
+    const amounts = (count, from) => Array.from({ length: count }, (_, i) => `$${from + i}`).join(" ");
+
+    // Prices that scripts fill in, all along or since a redesign; only a pricing page is expected to have any
+    assert.match(await said("pricing", copies("Loading", "Loading")), /no change found; no amounts in the source of any of them, so a price change would not show\.$/);
+    assert.match(await said("pricing", copies("$29", "Loading", "Loading")), /no amounts in the source of the ones since 2026-02-01, so a price change after that would not show/);
+    assert.doesNotMatch(await said("home", copies("Loading", "Loading")), /amounts/);
+    // A page that is an empty shell until its scripts run shows none either
+    const shell = { status: 200, body: '<!doctype html><html><head><title>Pricing</title></head><body><div id="root"></div></body></html>' };
+    assert.match(await said("pricing", copies(shell, shell)), /no change found; no amounts in the source of any of them/);
+    // Too many to compare, or in another currency
+    assert.match(await said("pricing", copies(amounts(21, 100), amounts(21, 500))), /2 of them list more than 20 different amounts, which were not compared/);
+    assert.match(await said("pricing", copies("$29 $99", "\u20ac29 \u20ac99")), /amounts are in \$ and \u20ac, compared only within one currency/);
+    // Copies the archive did not hand over
+    assert.match(await said("home", copies("a", 503, 503)), /3 archived versions .*, 1 read, so there is nothing to compare; 2 could not be opened, so changes may be missing\.$/);
+    assert.equal(await said("home", copies(503, undefined)), "The web archive lists copies of acme.example, but none could be opened this time.");
+    // A page of another site is named by its address
+    assert.match(await said("pricing", copies("$1", "$2"), "https://rival.example/pricing"), /^Page https:\/\/rival\.example\/pricing: 2 archived/);
+    assert.match(await said("pricing", copies("$1", "$2"), "https://app.acme.example/pricing"), /^Pricing page: 2 archived/);
+  });
+
   it("names a page from its address", () => {
     assert.deepEqual(
       ["", "en/pricing/", "Plans", "blog/pricing-tips", "customers"].map((path) => trackedPageName(PAGE + path)),
@@ -617,7 +696,7 @@ describe("asking the archive", () => {
     assert.equal(early.stopped, true);
     assert.match(
       pageHistoryAnswer("acme.example", [early], { observedOn: "2026-12-23" }).statement,
-      /1 read, no change found; the check stopped early/,
+      /1 read, so there is nothing to compare; the check stopped early, so changes may be missing/,
     );
     const partly = pageHistoryAnswer(
       "acme.example",

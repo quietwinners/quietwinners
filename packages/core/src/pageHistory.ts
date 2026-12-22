@@ -16,7 +16,7 @@ const RECENT_SAMPLES = 8;
 const RECENT_DAYS = 365;
 
 const TEXT_MAX_CHARS = 300;
-const NAVIGATION_MAX_PATHS = 60;
+const NAVIGATION_MAX_PATHS = 150;
 /** A page showing more distinct amounts than this is a catalog or a ticker, not a price list. */
 const PRICES_MAX = 20;
 /** Below this much visible text a capture is a shell that scripts fill in later. */
@@ -57,8 +57,10 @@ export interface PageVersion {
   canonical: string | null;
   /** Same-site paths linked from the page's navigation and header. */
   navigation: string[] | null;
-  /** Currency amounts in the visible text, in order of appearance. */
+  /** Currency amounts in the visible text, in order of appearance; null when too many to compare. */
   prices: string[] | null;
+  /** How many different amounts there are when they are too many to compare. */
+  priceCount: number | null;
 }
 
 export type PageField =
@@ -253,10 +255,28 @@ function sameWords(value: string): string {
   return words || value.trim();
 }
 
-const SIGNED_AMOUNT =
-  /(?:(?:US|CA|AU|NZ|HK|SG|A|C|R)?\$|[€£¥₹₩₽₺₫฿])\s?\d[\d,]*(?:\s?\.\s?\d{1,2}(?!\d))?(?:\s?(?:[kmb]|bn|million|billion)(?![a-z]))?/giu;
-const NAMED_AMOUNT =
-  /(?<![\d.,])\d[\d.,]*\s?(?:€|£|zł|kr(?![a-z])|(?:usd|eur|gbp|cad|aud|inr)(?![a-z]))|(?<![a-z])(?:usd|eur|gbp|cad|aud|inr)\s?\d[\d,]*(?:\.\d{1,2}(?!\d))?/giu;
+/**
+ * A number as pages write it: groups of three digits (1,299 or 1.299 or 1\u2019299) with at most two
+ * decimals, or plain digits with up to six, for prices by the call or the token. A decimal point has
+ * its digits right behind it, so "$29. 7-day trial" is $29; "$29 .99" is one amount in two elements.
+ */
+const numberPattern = (separators: string) =>
+  `(?:\\d{1,3}(?:[${separators}]\\d{3}){1,4}(?!\\d)(?:\\s?[.,]\\d{1,2}(?!\\d))?|\\d+(?:\\s?[.,]\\d{1,6}(?!\\d))?)`;
+const NUMBER = numberPattern(".,'\u2019");
+/** Before its currency a number may also group with spaces: "1 299 \u20ac". */
+const SPACED_NUMBER = numberPattern(".,'\u2019 ");
+/** Not a letter or digit next, so "$49 B2B" and "$20 K-12" are not billions and thousands. */
+const LARGE_SUFFIX = "(?:\\s?(?:[kmb]|bn|million|billion)(?![a-z\\d]|-\\d))?";
+const SIGNED_AMOUNT = new RegExp(
+  `(?:(?:US|CA|AU|NZ|HK|SG|A|C|R)?\\$|[\u20ac\u00a3\u00a5\u20b9\u20a9\u20bd\u20ba\u20ab\u0e3f])\\s?${NUMBER}${LARGE_SUFFIX}`,
+  "giu",
+);
+const CURRENCY_CODES = "(?:usd|eur|gbp|cad|aud|inr)";
+const NAMED_AMOUNT = new RegExp(
+  `(?<![\\d.,])${SPACED_NUMBER}\\s?(?:[\u20ac\u00a3](?!\\d)|z\u0142|kr(?![a-z])|${CURRENCY_CODES}(?![a-z]))` +
+    `|(?<![a-z])${CURRENCY_CODES}\\s?${NUMBER}`,
+  "giu",
+);
 
 /** An amount in thousands or millions is a claim, such as revenue, not a price. */
 const LARGE_AMOUNT = /\d\s*(?:[kmb]|bn|million|billion)$/iu;
@@ -281,14 +301,11 @@ export function currencyAmounts(text: string): string[] {
   return out;
 }
 
-/** The number in an amount: "$1,428" and "1.428\u20ac" are both 1428. */
+/** The number in an amount: "$1,428" and "1.428\u20ac" are both 1428, "$0.002" is a fraction. */
 function amountNumber(amount: string): number {
-  return Number(
-    amount
-      .replace(/[^\d.,]/g, "")
-      .replace(/[.,](?=\d{3}(?!\d))/g, "")
-      .replace(",", "."),
-  );
+  const digits = amount.replace(/[^\d.,]/g, "");
+  const whole = /^0+[.,]/.test(digits) ? digits : digits.replace(/[.,](?=\d{3}(?!\d))/g, "");
+  return Number(whole.replace(",", "."));
 }
 
 const CURRENCY_NAMES: Readonly<Record<string, string>> = {
@@ -307,7 +324,7 @@ const CURRENCY_NAMES: Readonly<Record<string, string>> = {
 function mainCurrency(amounts: readonly string[]): string {
   const times = new Map<string, number>();
   for (const amount of amounts) {
-    const sign = amount.replace(/[\d.,\s]/g, "").toLowerCase();
+    const sign = amount.replace(/[\d.,'\u2019\s]/g, "").toLowerCase();
     const currency = CURRENCY_NAMES[sign] ?? sign;
     times.set(currency, (times.get(currency) ?? 0) + 1);
   }
@@ -426,6 +443,7 @@ export function readPageVersion(html: string, pageUrl: string, timestamp: string
     canonical: canonical && clip(canonical),
     navigation: rendered && navigation.size ? [...navigation].sort() : null,
     prices: rendered && prices.length <= PRICES_MAX ? prices : null,
+    priceCount: prices.length > PRICES_MAX ? prices.length : null,
   };
 }
 
@@ -439,8 +457,9 @@ type FieldChange = Pick<PageChange, "field" | "before" | "after">;
 function fieldChanges(field: Compared, a: PageVersion, b: PageVersion): FieldChange[] {
   if (field === "navigation") {
     const [had, has] = [new Set(a.navigation), new Set(b.navigation)];
-    const added = b.navigation!.filter((path) => !had.has(path));
-    const removed = a.navigation!.filter((path) => !has.has(path));
+    // A menu cut off at the limit may still link to what seems to be missing from it
+    const added = had.size < NAVIGATION_MAX_PATHS ? b.navigation!.filter((path) => !had.has(path)) : [];
+    const removed = has.size < NAVIGATION_MAX_PATHS ? a.navigation!.filter((path) => !has.has(path)) : [];
     return [
       ...(added.length
         ? [{ field: "navigation_added" as const, before: null, after: clip(added.join(" ")) }]
@@ -698,19 +717,22 @@ export function nextCaptures(
 
 /**
  * Opens captures until every change is pinned between two neighbours or the limit is reached.
- * `open` resolves to null for a capture that cannot be read, and to undefined to stop there.
+ * `open` resolves to null for a capture that shows something else than the page, to "failed" for one
+ * the archive did not hand over, and to undefined to stop there.
  */
 export async function openCaptures(
   captures: readonly PageCapture[],
-  open: (capture: PageCapture) => Promise<PageVersion | null | undefined>,
+  open: (capture: PageCapture) => Promise<PageVersion | null | "failed" | undefined>,
   maxOpened = PAGE_HISTORY_MAX_OPENED,
 ): Promise<{
   versions: PageVersion[];
   rotating: Set<Compared>;
   unread: number;
+  failed: number;
   stopped: boolean;
 }> {
   const tried = new Map<number, PageVersion | null>();
+  let failed = 0;
   let stopped = false;
   let batch = firstCaptures(captures, maxOpened);
   while (batch.length && !stopped) {
@@ -718,7 +740,8 @@ export async function openCaptures(
     batch.forEach((index, i) => {
       const version = results[i];
       if (version === undefined) stopped = true;
-      else tried.set(index, version);
+      else tried.set(index, version === "failed" ? null : version);
+      if (version === "failed") failed += 1;
     });
     batch = nextCaptures(captures, tried, maxOpened);
   }
@@ -726,7 +749,8 @@ export async function openCaptures(
   return {
     versions,
     rotating: rotatingSoFar(captures, tried, maxOpened),
-    unread: tried.size - versions.length,
+    unread: tried.size - versions.length - failed,
+    failed,
     stopped,
   };
 }
@@ -839,7 +863,8 @@ export async function trackPage(
     async ({ timestamp }) => {
       const reply = await read(rawCaptureUrl(url, timestamp));
       if (reply === undefined) return undefined;
-      return reply?.status === 200 ? readPageVersion(reply.body, url, timestamp) : null;
+      if (!reply || reply.status >= 500) return "failed";
+      return reply.status === 200 ? readPageVersion(reply.body, url, timestamp) : null;
     },
     maxOpened,
   );
@@ -849,6 +874,7 @@ export async function trackPage(
     captures,
     history: pageHistory(opened.versions, opened.rotating),
     unread: opened.unread,
+    failed: opened.failed,
     stopped: opened.stopped,
   };
 }
@@ -864,6 +890,8 @@ export interface TrackedPage {
   history: PageHistory;
   /** Captures that were opened but show something else than the page, or nothing. */
   unread: number;
+  /** Captures the archive did not hand over this time; asking again may get them. */
+  failed: number;
   /** Opening stopped early, so changes may be missing or their dates wide apart. */
   stopped: boolean;
 }
@@ -884,11 +912,16 @@ export interface PageHistoryAnswer {
   records: Record<string, unknown>[];
 }
 
-const PAGE_LABELS: Readonly<Record<TrackedPageName, string>> = {
+const PAGE_LABELS: Readonly<Record<Exclude<TrackedPageName, "other">, string>> = {
   home: "Home page",
   pricing: "Pricing page",
-  other: "Page",
 };
+
+/** What to call a page: by its address when it is another page of the site, or a page of another site. */
+function pageLabel({ page, url }: { page: TrackedPageName; url: string }, site: string): string {
+  const [host, own] = [bareHost(new URL(url).hostname), bareHost(site)];
+  return page !== "other" && (host === own || host.endsWith(`.${own}`)) ? PAGE_LABELS[page] : `Page ${url}`;
+}
 
 const FIELD_LABELS: Readonly<Record<PageField | Compared, string>> = {
   title: "title",
@@ -931,9 +964,9 @@ function changeText({ field, before, after }: PageChange): string {
 }
 
 /** What changed between two captures as one line of evidence, cut to `max` characters at a whole change. */
-function captureText(page: TrackedPage, changes: readonly PageChange[], max: number): string {
+function captureText(label: string, changes: readonly PageChange[], max: number): string {
   const { from, to } = changes[0]!;
-  let text = `${PAGE_LABELS[page.page]} as archived on ${captureDay(to)}, compared with ${captureDay(from)}: `;
+  let text = `${label} as archived on ${captureDay(to)}, compared with ${captureDay(from)}: `;
   const parts = changes.map(changeText);
   let used = 0;
   for (const part of parts) {
@@ -945,9 +978,32 @@ function captureText(page: TrackedPage, changes: readonly PageChange[], max: num
   return used < parts.length ? `${text}; and ${parts.length - used} more.` : `${text}.`;
 }
 
-function pageStatement(page: TrackedPage): string {
+/** Which amounts were not compared, and why: no price change found says nothing about those. */
+function priceNotes({ page, history: { versions, rotating } }: TrackedPage): string[] {
+  if (versions.length < 2 || rotating.includes("prices")) return [];
+  const many = versions.filter((version) => version.priceCount !== null).length;
+  const priced = versions.filter((version) => version.prices?.length);
+  const currencies = [...new Set(priced.map((version) => mainCurrency(version.prices!)))].map((currency) =>
+    /^[a-z]{3}$/.test(currency) ? currency.toUpperCase() : currency,
+  );
+  // Only a pricing page is expected to name amounts
+  const without = page === "pricing" ? versions.slice(versions.lastIndexOf(priced.at(-1)!) + 1) : [];
+  const silent = without.length > 0 && without.every((version) => version.priceCount === null);
+  return [
+    ...(many ? [`${many} of them list more than ${PRICES_MAX} different amounts, which were not compared`] : []),
+    ...(currencies.length > 1
+      ? [`amounts are in ${currencies.join(" and ")}, compared only within one currency`]
+      : []),
+    ...(silent
+      ? [
+          `no amounts in the source of ${priced.length ? `the ones since ${captureDay(without[0]!.timestamp)}` : "any of them"}, so a price change ${priced.length ? "after that " : ""}would not show`,
+        ]
+      : []),
+  ];
+}
+
+function pageStatement(page: TrackedPage, label: string): string {
   const { captures, history } = page;
-  const label = PAGE_LABELS[page.page];
   const [first, last] = [captures[0]!, captures.at(-1)!];
   const days = [captureDay(first.timestamp), captureDay(last.timestamp)];
   const range = days[0] === days[1] ? `on ${days[0]}` : `from ${days[0]} to ${days[1]}`;
@@ -956,12 +1012,17 @@ function pageStatement(page: TrackedPage): string {
   const latest = history.changes.at(-1);
   const rotating = history.rotating.map((field) => FIELD_LABELS[field]).join(", ");
   const listed = history.unlisted ? `, ${history.changes.length} of them listed` : "";
+  const cut = [
+    ...(page.failed ? [`${page.failed} could not be opened`] : []),
+    ...(page.stopped ? ["the check stopped early"] : []),
+  ].join(" and ");
   return [
     latest
       ? `${read}, ${plural(total, "change")} found${listed}, the latest by ${captureDay(latest.to)}`
-      : `${read}, no change found`,
+      : `${read}, ${history.versions.length > 1 ? "no change found" : "so there is nothing to compare"}`,
     ...(rotating ? [`new from one visit to the next, so not listed: ${rotating}`] : []),
-    ...(page.stopped ? ["the check stopped early, so changes may be missing"] : []),
+    ...priceNotes(page),
+    ...(cut ? [`${cut}, so changes may be missing`] : []),
   ].join("; ");
 }
 
@@ -983,6 +1044,7 @@ export function pageHistoryAnswer(
   const evidence: PageHistoryEvidence[] = [];
   const records: Record<string, unknown>[] = [];
   for (const page of archived) {
+    const label = pageLabel(page, site);
     const byPair = new Map<string, PageChange[]>();
     for (const change of page.history.changes) {
       const pair = `${change.from}-${change.to}`;
@@ -1000,30 +1062,31 @@ export function pageHistoryAnswer(
     for (const changes of byPair.values())
       evidence.push({
         url: captureUrl(page.url, changes[0]!.to),
-        text: captureText(page, changes, max),
+        text: captureText(label, changes, max),
         observedAt: captureDay(changes[0]!.to),
       });
     const newest = page.history.versions.at(-1);
     if (!page.history.changes.length && newest)
       evidence.push({
         url: captureUrl(page.url, newest.timestamp),
-        text: `${pageStatement(page)}.`,
+        text: `${pageStatement(page, label)}.`,
         observedAt: captureDay(newest.timestamp),
       });
     for (const version of page.history.versions) {
-      const { timestamp, ...shown } = version;
+      const { timestamp, priceCount, ...shown } = version;
       records.push({
         page: page.page,
         date: captureDay(timestamp),
         url: captureUrl(page.url, timestamp),
         ...Object.fromEntries(Object.entries(shown).filter(([, field]) => field !== null)),
+        ...(priceCount === null ? {} : { price_count: priceCount }),
       });
     }
   }
   const missing = pages.filter((page) => !page.captures.length).map((page) => page.url);
   const gaps = [
     ...(missing.length ? [`The web archive has no copy of ${missing.join(" or ")}.`] : []),
-    ...untracked.map(({ page, error }) => `${PAGE_LABELS[page]} not checked: ${error}.`),
+    ...untracked.map((page) => `${pageLabel(page, site)} not checked: ${page.error}.`),
   ];
   if (!records.length) {
     const unread = archived.length > 0 || untracked.some((page) => !page.final);
@@ -1032,7 +1095,9 @@ export function pageHistoryAnswer(
       value: [],
       statement: [
         ...(archived.length
-          ? [`The web archive lists copies of ${site}, but none of the ones opened shows its page.`]
+          ? [
+              `The web archive lists copies of ${site}, but ${archived.some((page) => page.unread) ? "none of the ones opened shows its page" : "none could be opened this time"}.`,
+            ]
           : []),
         ...gaps,
       ].join(" "),
@@ -1049,7 +1114,10 @@ export function pageHistoryAnswer(
   return {
     status: "ok",
     value,
-    statement: [...archived.map((page) => `${pageStatement(page)}.`), ...gaps].join(" "),
+    statement: [
+      ...archived.map((page) => `${pageStatement(page, pageLabel(page, site))}.`),
+      ...gaps,
+    ].join(" "),
     evidence,
     records,
   };

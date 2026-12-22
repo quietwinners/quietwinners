@@ -57,6 +57,39 @@ describe("compressed bodies", () => {
     );
   });
 
+  it("keeps the beginning of a page that is longer than the limit, compressed or not", async () => {
+    const long = `<html><title>Acme</title>${"x".repeat(150_000)}</html>`;
+    await withServer(
+      (req, res) => {
+        res.writeHead(200, req.url === "/gzip" ? { "content-encoding": "gzip" } : {});
+        res.end(req.url === "/gzip" ? gzipSync(long) : long);
+      },
+      async (base) => {
+        for (const kind of ["plain", "gzip"])
+          assert.equal((await open(`${base}/${kind}`, { maxBytes: 100_000 })).text, long.slice(0, 100_000), kind);
+      },
+    );
+  });
+
+  it("reads a page in the character set it names, in its headers or in the page", async () => {
+    const page = (head) => Buffer.from(`<html><head>${head}</head><p>From \u00a329</p></html>`, "latin1");
+    const pages = {
+      "/header": ["text/html; charset=ISO-8859-1", page("")],
+      "/meta": ["text/html", page('<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">')],
+      "/unknown": ["text/html; charset=x-nothing", Buffer.from("<p>From \u00a329</p>")],
+      "/utf8": ["text/html", Buffer.from("<p>From \u00a329</p>")],
+    };
+    await withServer(
+      (req, res) => {
+        res.writeHead(200, { "content-type": pages[req.url][0] });
+        res.end(pages[req.url][1]);
+      },
+      async (base) => {
+        for (const path of Object.keys(pages)) assert.match((await open(`${base}${path}`)).text, /From \u00a329/, path);
+      },
+    );
+  });
+
   it("keeps the beginning of a compressed body that is cut at the limit", async () => {
     const long = gzipSync(Array.from({ length: 20_000 }, (_, i) => `line ${i * 7919}`).join("\n"));
     await withServer(
@@ -90,13 +123,20 @@ describe("page changes on a self-hosted server", () => {
   /** A stand-in for the site and the archive. `archive` maps a page to its copies. */
   function world({ home = page({ title: "Acme" }), archive = {}, status = {} }) {
     const asked = [];
+    const busy = { now: 0, most: 0 };
     const fetchImpl = async (input) => {
       const url = new URL(String(input));
+      if (url.hostname === "web.archive.org") {
+        busy.most = Math.max(busy.most, (busy.now += 1));
+        await new Promise((done) => setTimeout(done, 5));
+        busy.now -= 1;
+      }
       if (url.hostname !== "web.archive.org")
         return new Response(home, { status: 200, headers: { "content-type": "text/html" } });
       asked.push(url.href);
       if (url.pathname.startsWith("/cdx/")) {
-        if (status.list) return new Response("busy", { status: status.list });
+        const refusal = typeof status.list === "function" ? status.list(url.searchParams.get("url")) : status.list;
+        if (refusal) return new Response("busy", { status: refusal });
         const copies = archive[url.searchParams.get("url")] ?? {};
         const rows = Object.keys(copies).map((day, i) => [`${day.replaceAll("-", "")}120000`, `D${i}`]);
         return Response.json(rows.length ? [["timestamp", "digest"], ...rows] : []);
@@ -108,8 +148,15 @@ describe("page changes on a self-hosted server", () => {
     };
     const fetcher = new LocalDataFetcher({
       fetchOptions: { fetchImpl, dnsLookup: async () => [{ address: "93.184.216.34", family: 4 }] },
+      sleep: async () => undefined,
     });
-    return { asked, collect: () => fetcher.collectAuto({ host: "acme.example", domain: "acme.example" }, [PAGE_CHANGES]) };
+    const site = { host: "acme.example", domain: "acme.example" };
+    return {
+      asked,
+      busy,
+      collect: () => fetcher.collectAuto(site, [PAGE_CHANGES]),
+      query: (urls) => fetcher.queryOnDemand(site, PAGE_CHANGES, urls.map((url) => ({ url }))),
+    };
   }
 
   it("answers from archived copies of the home page and the linked pricing page", async () => {
@@ -142,6 +189,25 @@ describe("page changes on a self-hosted server", () => {
     assert.equal(items[0].status, "ok");
     assert.deepEqual(items[0].value, []);
     assert.doesNotMatch(items[0].statement, /pricing/i);
+  });
+
+  it("says so when the pricing page it guessed could not be looked up", async () => {
+    const { items } = await world({
+      archive: { "acme.example/": { "2026-01-01": page({ title: "Acme" }) } },
+      status: { list: (address) => (address.endsWith("/pricing") ? 504 : 0) },
+    }).collect();
+    assert.equal(items[0].status, "ok");
+    assert.match(items[0].statement, /Pricing page not checked: the web archive answered HTTP 504\.$/);
+  });
+
+  it("keeps to the archive's pace when several pages are asked for at once, and names each by its address", async () => {
+    const copies = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`2026-0${i + 1}-01`, page({ title: `Version ${i}` })]));
+    const paths = ["a", "b", "c", "d"];
+    const { query, busy } = world({ archive: Object.fromEntries(paths.map((path) => [`acme.example/${path}`, copies])) });
+    const found = await query(paths.map((path) => `https://acme.example/${path}`));
+    assert.deepEqual(found.map((item) => item.status), ["ok", "ok", "ok", "ok"]);
+    assert.match(found[2].summary, /^Page https:\/\/acme\.example\/c: 9 archived versions/);
+    assert.ok(busy.most <= 6, `${busy.most} requests at once`);
   });
 
   it("reports a check that could not be made as failed, not as nothing found", async () => {

@@ -5,6 +5,7 @@
 import {
   APP_REVIEWS_QUESTION,
   askedFor,
+  hasTextRecords,
   type KeyPlaces,
   missingKeyReason,
   PAGE_HISTORY_QUESTION,
@@ -251,9 +252,12 @@ export class RoutedDataFetcher implements DataFetcherPort {
       }
     }
 
-    // Free sources run first: an unreachable site stops the plan before any key is used.
-    if (freeQuestions.length > 0) {
-      const freeBatch = await this.free.collectAuto(site, freeQuestions);
+    // Free sources run first: an unreachable site stops the plan before any key is used. Reading old
+    // copies of pages can take over a minute, so the sources that use a key do not wait for it.
+    const slow: string[] = groups.size ? freeQuestions.filter((question) => question === PAGE_HISTORY_QUESTION) : [];
+    const first = freeQuestions.filter((question) => !slow.includes(question));
+    if (first.length > 0) {
+      const freeBatch = await this.free.collectAuto(site, first);
       items.push(...freeBatch.items);
       if (freeBatch.admissionRejected) {
         return { items, admissionRejected: freeBatch.admissionRejected };
@@ -262,6 +266,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
     if (typeof resolved === "string" || groups.size === 0) return { items };
 
     const byId = new Map(resolved.providers.map((p) => [p.id, p]));
+    const history = slow.length ? this.free.collectAuto(site, slow) : null;
     const groupItems = await Promise.all(
       [...groups.values()].map(async (groupQuestions) => {
         const outcome = await routeProviderFetch(
@@ -278,6 +283,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
       }),
     );
     for (const list of groupItems) items.push(...list);
+    if (history) items.push(...(await history).items);
     return { items };
   }
 
@@ -338,6 +344,8 @@ export class RoutedDataFetcher implements DataFetcherPort {
       statement: summary,
       asOf,
       evidence,
+      // What people wrote is read, quoted and cited from here later
+      ...(hasTextRecords(result.question) && result.records?.length ? { records: result.records } : {}),
     };
   }
 

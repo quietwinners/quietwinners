@@ -9,7 +9,7 @@ import {
   nextStep,
   notice,
   okOutcome,
-  POSTS_QUESTION,
+  hasTextRecords,
   type CorePorts,
   type DataSourceProvider,
   type KeyPlaces,
@@ -544,25 +544,22 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     );
   }
 
-  /** The result of a direct query with its posts under this server's own numbers, as site research keeps them. */
+  /** The result of a direct query with its texts under this server's own numbers, as site research keeps them. */
   async function withLocalPosts(
     host: string,
     params: Readonly<Record<string, string>> | null | undefined,
     result: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     if (!Array.isArray(result.results)) return result;
-    const { findingId } = deriveProviderFindingIdentity(POSTS_QUESTION, params);
-    const saved = (await siteResearch.getFindings(host)).find(
-      (f) => f.findingId === findingId && f.state === "valid",
-    );
-    const records = saved?.extra?.records;
-    if (!Array.isArray(records)) return result;
-    return {
-      ...result,
-      results: result.results.map((raw: unknown) =>
-        isRecord(raw) && raw.question === POSTS_QUESTION ? { ...raw, records } : raw,
-      ),
+    const findings = await siteResearch.getFindings(host);
+    const local = (raw: unknown): unknown => {
+      if (!isRecord(raw) || typeof raw.question !== "string" || !hasTextRecords(raw.question)) return raw;
+      const { findingId } = deriveProviderFindingIdentity(raw.question, params);
+      const saved = findings.find((f) => f.findingId === findingId && f.state === "valid");
+      const records = saved?.extra?.records;
+      return Array.isArray(records) ? { ...raw, records } : raw;
     };
+    return { ...result, results: result.results.map(local) };
   }
 
   /** Reads a slow Quiet Winners data request saved by this server, polling it with the data key. */
