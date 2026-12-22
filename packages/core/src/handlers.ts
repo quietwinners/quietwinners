@@ -249,11 +249,13 @@ function requirementFrom(record: Record<string, LevelName>): Requirement {
   return new Map(Object.entries(record).map(([id, l]) => [id, l === "deep" ? 2 : 1] as const));
 }
 
-function encodeCursor(offset: number): string {
+/** The cursor of the page that starts at `offset`. */
+export function encodeCursor(offset: number): string {
   return Buffer.from(JSON.stringify({ o: offset }), "utf8").toString("base64url");
 }
 
-function decodeCursor(cursor: string): number | null {
+/** Where a cursor points, or null when it is not one of ours. */
+export function decodeCursor(cursor: string): number | null {
   try {
     const parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as { o?: unknown };
     return typeof parsed.o === "number" && Number.isInteger(parsed.o) && parsed.o >= 0
