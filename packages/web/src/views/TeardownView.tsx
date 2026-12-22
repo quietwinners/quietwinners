@@ -97,7 +97,8 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function SavedReport({
+/** A teardown that has loaded, with the images the server keeps for it. */
+export function SavedReport({
   teardown,
   language,
   search,

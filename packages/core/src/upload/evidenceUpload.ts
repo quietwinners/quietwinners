@@ -203,6 +203,7 @@ type Refusal =
   | "UPLOAD_TYPE_MISMATCH"
   | "UPLOAD_NOT_ACCEPTED"
   | "UPLOAD_LIMIT_REACHED"
+  | "UPLOAD_RATE_LIMITED"
   | "PLAN_CLOSED"
   | "UPLOAD_FAILED";
 
@@ -212,17 +213,23 @@ const STATUS: Readonly<Record<Refusal, number>> = {
   UPLOAD_TYPE_MISMATCH: 415,
   UPLOAD_NOT_ACCEPTED: 422,
   UPLOAD_LIMIT_REACHED: 409,
+  UPLOAD_RATE_LIMITED: 429,
   PLAN_CLOSED: 409,
   UPLOAD_FAILED: 503,
 };
 
 const NEW_LINK = "call `prepare_evidence_upload` for a new link";
 
+const RETAKE = "Take the screenshot again and send it to the same link.";
+
 const IMAGE_PROBLEMS: Readonly<Record<ImageRefusal, string>> = {
-  unsupported: "The file is not a PNG, JPEG or WebP image",
-  damaged: "The image is cut off or damaged",
-  animated: "The WebP file is animated",
-  dimensions: "The image is over 16,384 pixels on one side",
+  unsupported: `The file is not a PNG, JPEG or WebP image. ${RETAKE}`,
+  damaged: `The image is cut off or damaged. ${RETAKE}`,
+  animated: `The WebP file is animated. ${RETAKE}`,
+  dimensions:
+    "The image is over 16,384 pixels on one side or 50 million in all. Crop it to the area that matters and send it to the same link.",
+  turned:
+    "The picture is stored on its side with a note to turn it, and that note is removed. Save it upright and send it to the same link.",
 };
 
 export interface EvidenceUploadReply {
@@ -239,6 +246,13 @@ export const evidenceUploadTooLarge = (): EvidenceUploadReply =>
   refuse(
     "UPLOAD_TOO_LARGE",
     `The image is over 2 MB. Crop it to the area that matters and send it to the same link, or save it as JPEG and ${NEW_LINK}.`,
+  );
+
+/** The answer to a file that was not looked at because too many came from one address. */
+export const evidenceUploadRateLimited = (): EvidenceUploadReply =>
+  refuse(
+    "UPLOAD_RATE_LIMITED",
+    "Too many uploads came from this address in the last minute. Wait a minute and run the same command again; the link still works.",
   );
 
 /** The answer to a file the server could not store, for errors outside `receiveEvidenceUpload`. */
@@ -301,10 +315,7 @@ export async function receiveEvidenceUpload<Grant extends EvidenceUploadGrant>(
   if (!file || file.byteLength > EVIDENCE_UPLOAD_MAX_BYTES) return evidenceUploadTooLarge();
   const cleaned = cleanImage(file);
   if (typeof cleaned === "string")
-    return refuse(
-      "UPLOAD_NOT_ACCEPTED",
-      `${IMAGE_PROBLEMS[cleaned]}. Take the screenshot again and send it to the same link.`,
-    );
+    return refuse("UPLOAD_NOT_ACCEPTED", IMAGE_PROBLEMS[cleaned]);
   if (cleaned.contentType !== grant.content_type)
     return mismatch(`the file is ${cleaned.contentType}`);
   const sha256 = createHash("sha256").update(cleaned.bytes).digest("hex");

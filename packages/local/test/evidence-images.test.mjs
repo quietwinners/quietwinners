@@ -2,17 +2,21 @@
 // an address other machines can reach, and in the report that shows them.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { execFile } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { crc32, deflateSync } from "node:zlib";
 
 import { createLocalRuntime, startLocalHttpServer } from "../dist/index.js";
 
 import { answerOpenQuestions } from "./helpers.mjs";
 
+const CLI = fileURLToPath(new URL("../dist/cli.js", import.meta.url));
 const PAGE = "<!doctype html><title>Example</title><h1>Labels for home bakers</h1><p>Pro is $19 a month.</p>";
 
 function pngChunk(name, data) {
@@ -205,8 +209,14 @@ describe("screenshots uploaded to a self-hosted server", () => {
         const elsewhere = `${server.url}/api/teardowns/another/${asset.path}`;
         assert.equal((await fetch(elsewhere)).status, 404);
 
+        const inlined = `src="data:image/png;base64,${readFileSync(file).toString("base64")}"`;
         const offline = await (await fetch(`${saved.value.url}/export`)).text();
-        assert.ok(offline.includes(`src="data:image/png;base64,${readFileSync(file).toString("base64")}"`));
+        assert.ok(offline.includes(inlined));
+        const copy = join(dir, "copy.html");
+        await promisify(execFile)(process.execPath, [CLI, "export", saved.value.teardown_id, "--out", copy], {
+          env: { ...process.env, HOME: dir, QUIETWINNERS_HOME: dir, QUIETWINNERS_NO_UPDATE_CHECK: "1" },
+        });
+        assert.ok(readFileSync(copy, "utf8").includes(inlined), "the command line export has the image too");
       } finally {
         await server.close();
       }

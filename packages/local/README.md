@@ -154,6 +154,7 @@ When exposing the container behind a reverse proxy (such as nginx, Caddy, or Tra
 1. Set `QUIETWINNERS_PUBLIC_URL` to your exact public origin (for example `https://qw.example.com`). Using `https://` automatically enables the `Secure` attribute on session cookies.
 2. Configure the reverse proxy to forward the exact `Host` header matching `QUIETWINNERS_PUBLIC_URL` (for example `proxy_set_header Host $http_host;` in nginx). Requests whose `Host` or `Origin` header does not match `QUIETWINNERS_PUBLIC_URL` are rejected with HTTP `403`.
 3. Optionally set `QUIETWINNERS_TRUSTED_PROXY_HEADER=x-forwarded-for` (or `x-real-ip` / `cf-connecting-ip`) and `QUIETWINNERS_TRUSTED_PROXY_IPS` so failed authentication attempts are rate-limited per client IP instead of sharing a single bucket for the proxy address.
+4. Let request bodies of at least 2 MB through, or larger screenshots from your agent stop at the proxy (for example `client_max_body_size 3m;` in nginx, whose default is 1 MB).
 
 ## Security
 

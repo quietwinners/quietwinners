@@ -8,13 +8,15 @@ export type UploadImageType = (typeof UPLOAD_IMAGE_TYPES)[number];
 
 /** Longest side of an uploaded image in pixels. WebP files cannot be larger, and no screen is. */
 export const UPLOAD_IMAGE_MAX_SIDE = 16_384;
+/** Pixels of an uploaded image in all: a small file can unpack to more than a reader's browser holds. */
+export const UPLOAD_IMAGE_MAX_PIXELS = 50_000_000;
 
 /**
  * Why a file is refused: not one of the three formats (`unsupported`), cut off or broken
- * (`damaged`), a moving picture whose frames cannot be told apart (`animated`), or a side over
- * `UPLOAD_IMAGE_MAX_SIDE` (`dimensions`).
+ * (`damaged`), a moving picture whose frames cannot be told apart (`animated`), more pixels than the
+ * limits above (`dimensions`), or stored on its side with a note to turn it (`turned`).
  */
-export type ImageRefusal = "unsupported" | "damaged" | "animated" | "dimensions";
+export type ImageRefusal = "unsupported" | "damaged" | "animated" | "dimensions" | "turned";
 
 export interface CleanImage {
   contentType: UploadImageType;
@@ -61,7 +63,8 @@ export function cleanImage(bytes: Uint8Array): CleanImage | ImageRefusal {
   if (typeof drawing === "string") return drawing;
   const { width, height, parts } = drawing;
   if (width < 1 || height < 1) return "damaged";
-  if (Math.max(width, height) > UPLOAD_IMAGE_MAX_SIDE) return "dimensions";
+  if (Math.max(width, height) > UPLOAD_IMAGE_MAX_SIDE || width * height > UPLOAD_IMAGE_MAX_PIXELS)
+    return "dimensions";
   return {
     contentType,
     extension: EXTENSIONS[contentType],
@@ -73,10 +76,43 @@ export function cleanImage(bytes: Uint8Array): CleanImage | ImageRefusal {
 
 const tag = (file: Buffer, at: number) => file.toString("latin1", at, at + 4);
 
+/**
+ * Whether EXIF data says to turn or mirror the picture before showing it. The note goes with the
+ * rest of that data, so the picture would come out lying on its side.
+ */
+function isTurned(exif: Buffer): boolean {
+  const data = tag(exif, 0) === "Exif" ? exif.subarray(6) : exif;
+  const little = data.toString("latin1", 0, 2) === "II";
+  const read = (at: number, bytes: 2 | 4) => {
+    if (at + bytes > data.length) return 0;
+    return little ? data.readUIntLE(at, bytes) : data.readUIntBE(at, bytes);
+  };
+  const entries = read(4, 4) + 2;
+  for (let left = read(entries - 2, 2), at = entries; left > 0 && at + 12 <= data.length; left -= 1, at += 12) {
+    // Orientation: 1 is upright, 2 to 8 are turned or mirrored
+    const turn = read(at, 2) === 0x0112 ? read(at + 8, 2) : 0;
+    if (turn > 0) return turn > 1 && turn <= 8;
+  }
+  return false;
+}
+
 // ---- PNG ----
 
-/** Chunks that decide what the pixels look like. An animated file keeps its first picture. */
-const PNG_CHUNKS = new Set(["IHDR", "PLTE", "tRNS", "cHRM", "gAMA", "sRGB", "cICP", "IDAT", "IEND"]);
+/**
+ * Chunks that decide what the pixels look like, with the shortest and the longest data the format
+ * gives them, so that nothing else travels in one. An animated file keeps its first picture.
+ */
+const PNG_CHUNKS: ReadonlyMap<string, readonly [number, number]> = new Map([
+  ["IHDR", [13, 13]],
+  ["PLTE", [3, 768]],
+  ["tRNS", [1, 256]],
+  ["cHRM", [32, 32]],
+  ["gAMA", [4, 4]],
+  ["sRGB", [1, 1]],
+  ["cICP", [4, 4]],
+  ["IDAT", [0, Number.POSITIVE_INFINITY]],
+  ["IEND", [0, 0]],
+]);
 
 function cleanPng(file: Buffer): Drawing | ImageRefusal {
   const parts: Uint8Array[] = [PNG_SIGNATURE];
@@ -90,14 +126,14 @@ function cleanPng(file: Buffer): Drawing | ImageRefusal {
     const name = tag(file, at + 4);
     const first = at === PNG_SIGNATURE.length;
     if (end > file.length || first !== (name === "IHDR")) return "damaged";
-    if (PNG_CHUNKS.has(name)) {
+    const lengths = PNG_CHUNKS.get(name);
+    if (lengths) {
+      if (length < lengths[0] || length > lengths[1]) return "damaged";
       if (crc32(file.subarray(at + 4, end - 4)) !== file.readUInt32BE(end - 4)) return "damaged";
       parts.push(file.subarray(at, end));
     }
-    if (first) {
-      if (length !== 13) return "damaged";
-      size = { width: file.readUInt32BE(at + 8), height: file.readUInt32BE(at + 12) };
-    }
+    if (name === "eXIf" && isTurned(file.subarray(at + 8, end - 4))) return "turned";
+    if (first) size = { width: file.readUInt32BE(at + 8), height: file.readUInt32BE(at + 12) };
     if (name === "IDAT" && length > 0) drawn = true;
     if (name === "IEND") return drawn ? { ...size, parts } : "damaged";
     at = end;
@@ -135,6 +171,7 @@ function cleanJpeg(file: Buffer): Drawing | ImageRefusal {
     const end = at + file.readUInt16BE(at);
     if (end < at + 2 || end > file.length) return "damaged";
     if (JPEG_OTHER_FRAMES.has(marker)) return "unsupported";
+    if (marker === 0xe1 && isTurned(file.subarray(at + 2, end))) return "turned";
     if (JPEG_FRAMES.has(marker)) {
       if (size || end < at + 8) return "damaged";
       size = { width: file.readUInt16BE(at + 5), height: file.readUInt16BE(at + 3) };
@@ -201,6 +238,7 @@ function cleanWebp(file: Buffer): Drawing | ImageRefusal {
     if (end > total) return "damaged";
     const data = file.subarray(at + 8, end);
     if (name === "ANIM" || name === "ANMF") return "animated";
+    if (name === "EXIF" && isTurned(data)) return "turned";
     if (name === "VP8X") {
       if (chunks.length || data.length < 10) return "damaged";
       const flags = data[0] ?? 0;

@@ -266,4 +266,4 @@ One line on the reason, or on what a parked lead waits for.
 
 ### evidence[].screenshot
 
-Ignored on a self-hosted server, which takes no screenshots: save the quote or observation as text, or send an image with `prepare_evidence_upload`.
+Ignored on a self-hosted server, which takes no screenshots: save the quote or observation as text. The main agent sends images with `prepare_evidence_upload`.

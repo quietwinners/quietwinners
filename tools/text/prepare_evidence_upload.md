@@ -48,7 +48,7 @@ Temporary id unique within this call (such as paywall); must not start with lowe
 
 ### items[].url
 
-Address of the page the image shows. The server keeps only the site and the path, since the rest can hold a session.
+Address of the page the image shows. The server keeps only the site and the path, since the rest can hold a session. When the path itself holds a code or an email address, give the page above it.
 
 ### items[].content_type
 

@@ -1,6 +1,6 @@
 {
   "name": "prepare_evidence_upload",
-  "caller": "any",
+  "caller": "main",
   "spends_credits": false,
   "slow": false,
   "always_load": false,
