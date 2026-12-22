@@ -1,0 +1,209 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+
+import { createToolDispatcher, handleMcpMessage, validateToolResult } from "@quietwinners/core";
+
+import { createLocalRuntime } from "../dist/index.js";
+
+const POST = "https://www.reddit.com/r/startups/comments/1abc2de/is_acme_worth_it/";
+const SCOPE = { source_types: ["community", "review_sites", "app_store"] };
+
+/** 30 posts for a search, a post with one comment for a link. */
+function records(params) {
+  if (params.url) {
+    return [
+      { platform: "reddit", kind: "post", url: POST, title: "Is Acme worth it?", text: "Is Acme worth it?", date: "2026-11-02" },
+      { platform: "reddit", kind: "comment", url: `${POST}p49gp3m/`, text: "I asked for a refund twice and never got one.", author: "other" },
+    ];
+  }
+  return Array.from({ length: 30 }, (_, i) => ({
+    platform: "hacker_news",
+    kind: "post",
+    url: `https://news.ycombinator.com/item?id=${100 + i}`,
+    title: `Post ${i + 1}`,
+    text: `Post ${i + 1}\n\n${"I moved off Acme because the export kept failing. ".repeat(i === 0 ? 40 : 1)}`.trim(),
+    author: `user${i + 1}`,
+    date: "2026-10-01",
+  }));
+}
+
+describe("posts cited by their own number", () => {
+  let dir;
+  let runtime;
+  let call;
+  let planId;
+  let assignmentOf;
+  const asked = [];
+  let sourceDown = false;
+
+  before(async () => {
+    dir = await mkdtemp(join(tmpdir(), "qw-posts-"));
+    runtime = createLocalRuntime({
+      dbPath: join(dir, "quietwinners.db"),
+      env: { QUIETWINNERS_HOME: dir },
+      dataFetcherOptions: { disableExternalApis: true },
+    });
+    const ports = {
+      ...runtime.ports,
+      dataFetcher: {
+        precheck: async () => ({ verdict: "pass" }),
+        collectAuto: async () => ({ items: [] }),
+        queryOnDemand: async (_site, _question, items) => {
+          asked.push(...items);
+          return items.map((params) =>
+            sourceDown
+              ? { params, status: "failed", errorCode: "SOURCE_UNAVAILABLE", summary: "down", records: [] }
+              : { params, status: "ok", errorCode: null, summary: "Found posts.", records: records(params) },
+          );
+        },
+      },
+      quoteVerifier: {
+        verifyQuotes: async (requests) =>
+          requests.map((r) => ({ ref: r.ref, status: "rejected", reasonCode: "QUOTE_NOT_FOUND" })),
+      },
+    };
+    const dispatch = createToolDispatcher(ports);
+    call = async (name, args) => {
+      const reply = await handleMcpMessage(
+        JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+        dispatch,
+      );
+      const { structuredContent, isError, content } = reply.body.result;
+      if (isError) return { failed: content[0].text };
+      assert.equal(validateToolResult(name, structuredContent), null, name);
+      return structuredContent;
+    };
+    const plan = await call("plan_teardown", { site: "acme.example", mode: "full", host: { browser: false, subagents: false } });
+    const confirmed = await call("confirm_teardown_plan", { plan_token: plan.plan_token });
+    planId = confirmed.plan_id;
+    assignmentOf = (question) =>
+      confirmed.assignments.find((a) => a.questions.some((ref) => ref.startsWith(`${question}@`))).assignment_id;
+  });
+
+  after(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const voices = (id, evidence, extra = {}) => ({
+    plan_id: planId,
+    assignment_id: assignmentOf("usage.voices"),
+    ...extra,
+    findings: [
+      {
+        finding_id: id,
+        question: "usage.voices",
+        level: "deep",
+        status: "supported",
+        claim_type: "verified",
+        value: [{ kind: "complaint", summary: "Exports fail" }],
+        statement: "Users complain that exports fail.",
+        evidence,
+        search_scope: SCOPE,
+        sub_items: [
+          { id: "praise", status: "not_found", answer: "No praise found." },
+          { id: "complaints", answer: "Exports fail.", evidence },
+          { id: "cancel_reasons", status: "not_found", answer: "No reasons found." },
+        ],
+      },
+    ],
+  });
+  const search = { query: "acme", platform: "hacker_news", since: "2026-01-01" };
+
+  it("asks for a search before a deep answer about what users say", async () => {
+    const observation = {
+      evidence: [{ ref: "o1", kind: "observation", url: "https://acme.example/", steps: ["Read the home page"] }],
+    };
+    const before = await call("record_findings", voices("v0", ["o1"], observation));
+    assert.equal(before.findings[0].result, "rejected");
+    assert.match(JSON.stringify(before.findings[0].problems), /social\.mentions/);
+
+    // A source that was asked and did not answer is enough: the question must not stay blocked
+    sourceDown = true;
+    const down = await call("query_data_source", { plan_id: planId, question: "social.mentions", items: [{ ...search, query: "down" }] });
+    assert.equal(down.results[0].status, "failed");
+    sourceDown = false;
+    const after = await call("record_findings", voices("v0", ["o1"], observation));
+    assert.equal(after.findings[0].result, "accepted");
+  });
+
+  it("numbers every post, pages through them and answers a repeated query from what it stored", async () => {
+    asked.length = 0;
+    const query = { plan_id: planId, question: "social.mentions", items: [search] };
+    const first = (await call("query_data_source", query)).results[0];
+    assert.equal(first.status, "ok");
+    assert.equal(first.evidence_id, null);
+    assert.equal(first.total_records, 30);
+    assert.deepEqual(first.records.map((r) => r.ref), Array.from({ length: 25 }, (_, i) => `s1-${i + 1}`));
+    assert.equal(first.records[0].text.length, 300);
+
+    const second = (await call("query_data_source", { ...query, cursor: first.next_cursor })).results[0];
+    assert.equal(second.status, "cached");
+    assert.deepEqual(second.records.map((r) => r.ref), ["s1-26", "s1-27", "s1-28", "s1-29", "s1-30"]);
+    assert.equal(second.next_cursor, null);
+
+    const small = (await call("query_data_source", { ...query, limit: 4 })).results[0];
+    assert.equal(small.records.length, 4);
+    assert.equal(asked.length, 1);
+
+    const thread = (await call("query_data_source", { ...query, items: [{ url: POST }] })).results[0];
+    assert.deepEqual(thread.records.map((r) => r.ref), ["s2-1", "s2-2"]);
+  });
+
+  it("stores a post as evidence only when a finding cites it, once", async () => {
+    const before = (await runtime.siteResearch.getEvidence("acme.example")).length;
+    const out = await call("record_findings", voices("v1", ["s1-3"]));
+    assert.equal(out.findings[0].result, "accepted");
+    assert.deepEqual(out.evidence.map((e) => [e.ref, e.check]), [["s1-3", "verified"]]);
+    const evidence = await runtime.siteResearch.getEvidence("acme.example");
+    assert.equal(evidence.length, before + 1);
+    const line = evidence.at(-1).line;
+    assert.equal(line.url, "https://news.ycombinator.com/item?id=102");
+    assert.equal(line.author, "user3");
+    assert.equal(line.source_name, "news.ycombinator.com");
+
+    const again = await call("record_findings", voices("v2", ["s1-3"]));
+    assert.equal(again.evidence[0].evidence_id, out.evidence[0].evidence_id);
+    assert.equal((await runtime.siteResearch.getEvidence("acme.example")).length, before + 1);
+
+    const unknown = await call("record_findings", voices("v3", ["s9-1"]));
+    assert.equal(unknown.evidence[0].check, "rejected");
+    assert.equal(unknown.findings[0].result, "rejected");
+  });
+
+  it("checks a quote against the posts it returned, and says how to read a thread it has not", async () => {
+    const quote = (ref, url, text) => ({ ref, kind: "quote", url, quote: text });
+    const out = await call("record_findings", {
+      plan_id: planId,
+      assignment_id: assignmentOf("usage.voices"),
+      evidence: [
+        quote("q1", "https://old.reddit.com/r/startups/comments/1abc2de", "asked for a refund twice"),
+        quote("q2", "https://news.ycombinator.com/item?id=100", "the export kept failing"),
+        quote("q3", "https://www.reddit.com/r/startups/comments/9zzz9zz/other/", "never seen"),
+        quote("q4", "https://acme.example/pricing", "from $9"),
+      ],
+    });
+    assert.deepEqual(out.evidence.map((e) => [e.ref, e.check]).sort(), [
+      ["q1", "verified"],
+      ["q2", "verified"],
+      ["q3", "rejected"],
+      ["q4", "rejected"],
+    ]);
+    const unread = out.evidence.find((e) => e.ref === "q3");
+    assert.match(unread.detail, /query_data_source/);
+    // The comment is cited, not the thread it is under
+    const { evidence_id: id } = out.evidence.find((e) => e.ref === "q1");
+    const stored = (await runtime.siteResearch.getEvidence("acme.example")).find((e) => e.no === id);
+    assert.equal(stored.line.url, `${POST}p49gp3m/`);
+  });
+
+  it("rejects a cursor it never gave, and paging over several items", async () => {
+    const query = { plan_id: planId, question: "social.mentions", items: [search] };
+    const bad = await call("query_data_source", { ...query, cursor: "nonsense" });
+    assert.match(bad.failed, /INVALID_ARGUMENTS.*cursor/s);
+    const many = await call("query_data_source", { ...query, items: [search, { url: POST }], limit: 5 });
+    assert.match(many.failed, /INVALID_ARGUMENTS.*single item/s);
+  });
+});

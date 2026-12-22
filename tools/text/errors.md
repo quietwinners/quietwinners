@@ -110,7 +110,7 @@ This data source is unavailable right now and nothing was charged; try again sho
 
 ## SOURCE_ITEM_LIMIT_REACHED
 
-This data source hit its per-plan item limit (`items_limit`); continue with the results already collected.
+This automatic source was already retried as often as one plan allows (`items_limit`); continue with the results already collected.
 
 ## JUDGMENT_INPUTS_MISSING
 

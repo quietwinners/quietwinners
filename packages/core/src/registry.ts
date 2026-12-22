@@ -51,9 +51,10 @@ export interface RawQuestion {
   ttl?: string;
   fetch_mode?: FetchMode;
   requires_params?: string[];
+  alternate_params?: string[];
   override_params?: string[];
   quote_items?: number;
-  max_items?: number;
+  quote_items_by_mode?: Record<string, number>;
   when?: string;
   param?: string;
   param_count?: { min: number; max?: number };
@@ -125,9 +126,12 @@ export interface QuestionInfo {
   ttl: string;
   fetchMode: FetchMode | null;
   requiresParams: readonly string[];
+  /** What an on-demand item may give instead of `requiresParams`: these parameters, and no others. */
+  alternateParams: readonly string[];
   overrideParams: readonly string[];
   quoteItems: number | null;
-  maxItems: number | null;
+  /** Items to quote for one teardown mode, where it differs from `quoteItems`. */
+  quoteItemsByMode: Readonly<Record<string, number>>;
   when: string | null;
   paramMin: number | null;
   param: string | null;
@@ -181,9 +185,10 @@ export function readRegistry(raw: RawRegistry): Registry {
       ttl: q.ttl ?? unit.ttl,
       fetchMode: q.fetch_mode ?? null,
       requiresParams: q.requires_params ?? [],
+      alternateParams: q.alternate_params ?? [],
       overrideParams: q.override_params ?? [],
       quoteItems: q.quote_items ?? null,
-      maxItems: q.max_items ?? null,
+      quoteItemsByMode: q.quote_items_by_mode ?? {},
       when: q.when ?? null,
       paramMin: q.param ? (q.param_count?.min ?? 1) : null,
       param: q.param ?? null,

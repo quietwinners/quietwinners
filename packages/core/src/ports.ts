@@ -124,6 +124,8 @@ export interface StoredPlanScope {
   background: Record<string, LevelName>;
   not_tested: Record<string, LevelName>;
   assignments: Assignment[];
+  /** Set once the plan has queried what people post about the site, whether or not it found any. */
+  posts_searched?: boolean;
 }
 
 export interface StoredPlan {

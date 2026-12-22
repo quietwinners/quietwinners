@@ -286,16 +286,18 @@ The background task it starts can end with: `SITE_NOT_ACCEPTED`, `SOURCE_UNAVAIL
 
 For research subagents: query Quiet Winners paid data sources inside a confirmed teardown plan (requires an active `plan_id`; contacts external sources and spends credits).
 
-Use for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source that failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch multiple `items` per call. Do not re-fetch automatic sources that already matched the right entity, and use `lookup_site_traffic` or `search_leaderboard` outside a plan.
+Use for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source that failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch `items` per call. Do not re-fetch automatic sources that already matched the right entity, and use `lookup_site_traffic` or `search_leaderboard` outside a plan.
 
-Bills per item — or per matching `country`/`language` batch for `demand_terms.volume` (batch same-country, same-language keywords in one call) — within `max_credits` (`PLAN_CAP_REACHED`) and per-source caps (`SOURCE_ITEM_LIMIT_REACHED`); identical retries return `cached` free. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items charge nothing, leave other items intact, and set `error_code`: `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, or `SITE_RESTRICTED`.
+Each post or comment from `social.mentions` has its own `ref` (such as s3-7): cite that `ref` in `record_findings`, which saves it as evidence. Search as often as the product needs; a Reddit post's `url` alone reads that thread with its comments.
+
+Bills per item — or per matching `country`/`language` batch for `demand_terms.volume` (batch same-country, same-language keywords in one call) — within `max_credits` (`PLAN_CAP_REACHED`); identical retries return `cached` free. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items charge nothing, leave other items intact, and set `error_code`: `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, or `SITE_RESTRICTED`.
 
 Examples:
 ```json
 {"plan_id":"plan_123","question":"traffic.rivals","items":[{"host":"rival-a.example"},{"host":"rival-b.example"}]}
 {"plan_id":"plan_123","question":"demand_terms.volume","items":[{"keyword":"nutrition label maker","country":"US","language":"en"}]}
 {"plan_id":"plan_123","question":"social.mentions","items":[{"query":"example.com","platform":"reddit","since":"2026-01-01"}]}
-{"plan_id":"plan_123","question":"social.mentions","items":[{"query":"example.com","platform":"x","since":"2026-01-01"}]}
+{"plan_id":"plan_123","question":"social.mentions","items":[{"url":"https://www.reddit.com/r/startups/comments/1abc2de/example_review/"}]}
 ```
 
 On a self-hosted server the description reads:
@@ -303,6 +305,8 @@ On a self-hosted server the description reads:
 For research subagents: query on-demand data sources inside a confirmed Quiet Winners teardown plan on this self-hosted server (requires an active `plan_id`). Uses free public sources and configured user keys; never spends Quiet Winners credits.
 
 Use for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying a failed or mismatched automatic source (pass the exact URL or advertiser name). Batch multiple `items` per call, and skip automatic sources that already matched the right entity.
+
+Each post from `social.mentions` has its own `ref` (such as s3-7): cite that `ref` in `record_findings`, which saves it as evidence. Search as often as the product needs.
 
 Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, and `evidence_id`; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items leave other items intact and set `error_code` (`SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, `SITE_RESTRICTED`). Uncovered items name the keys that would answer them in `summary`; items that would charge Quiet Winners credits fail with the quote so you can relay it to the main agent instead of spending.
 
@@ -317,22 +321,23 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, open
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
 | `plan_id` | string | yes | up to 64 characters | Plan id returned by `confirm_teardown_plan`. Pass it on every call for that plan. |
-| `question` | one of `traffic.rivals`, `ads.libraries`, `store.metrics`, `store.pricing`, `store.versions`, `social.company_accounts`, `social.founder_accounts`, `social.mentions`, `team_data.headcount`, `team_data.distribution`, `reviews_data.ratings`, `demand_terms.volume` | yes |  | Source to query. On-demand: `traffic.rivals`, `social.founder_accounts`, `social.mentions` (Reddit/X), `demand_terms.volume`. Retrying failed or mismatched automatic sources: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions` (store `url`), `social.company_accounts` (`url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`). |
-| `items` | array of object | yes | at least 1 item; at most 10 items | Batch of lookups for `question`. Pass only fields that source needs: `host` (`traffic.rivals`); `keyword`, `country`, `language` (`demand_terms.volume`); `name`, `url` (`social.founder_accounts`); `query`, `platform`, `since` (`social.mentions`); `url` (or `name` for `ads.libraries`) when fixing an automatic source. |
+| `question` | one of `traffic.rivals`, `ads.libraries`, `store.metrics`, `store.pricing`, `store.versions`, `social.company_accounts`, `social.founder_accounts`, `social.mentions`, `team_data.headcount`, `team_data.distribution`, `reviews_data.ratings`, `demand_terms.volume` | yes |  | Source to query. On-demand: `traffic.rivals`, `social.founder_accounts`, `social.mentions` (posts and comments), `demand_terms.volume`. Retrying failed or mismatched automatic sources: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions` (store `url`), `social.company_accounts` (`url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`). |
+| `items` | array of object | yes | at least 1 item; at most 10 items | Batch of lookups for `question`. Pass only fields that source needs: `host` (`traffic.rivals`); `keyword`, `country`, `language` (`demand_terms.volume`); `name`, `url` (`social.founder_accounts`); `query`, `platform`, `since`, or a post's `url` alone (`social.mentions`); `url` (or `name` for `ads.libraries`) when fixing an automatic source. |
 | `items[].host` | string | no | up to 253 characters | Competitor hostname (such as rival-a.example). Used with `traffic.rivals` only. |
 | `items[].keyword` | string | no | up to 100 characters | Search keyword or phrase. Used with `demand_terms.volume`. |
 | `items[].country` | string | no | pattern `^[A-Z]{2}$` | Two-letter uppercase ISO country code (such as US or GB). Used with `demand_terms.volume`. |
 | `items[].language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | BCP 47 language tag (such as en or ja). Used with `demand_terms.volume`. |
 | `items[].name` | string | no | up to 100 characters | Founder name (with `social.founder_accounts` alongside `url`), or advertiser name when fixing `ads.libraries`. |
-| `items[].url` | string | no | up to 2048 characters; pattern `^https?://\S+$` | Founder homepage or social URL (with `social.founder_accounts` alongside `name`), or exact page/account URL when fixing an automatic source. |
-| `items[].query` | string | no | up to 200 characters | Search string for community mentions. Used with `social.mentions`. |
-| `items[].platform` | one of `reddit`, `x` | no |  | Social platform to search: `reddit` or `x`. Used with `social.mentions`. |
-| `items[].since` | string | no |  | Earliest YYYY-MM-DD date for the mentions search. Required with `social.mentions`. |
+| `items[].url` | string | no | up to 2048 characters; pattern `^https?://\S+$` | Founder homepage or social URL (with `social.founder_accounts` alongside `name`), a Reddit post to read with its comments (alone, with `social.mentions`), or exact page/account URL when fixing an automatic source. |
+| `items[].query` | string | no | up to 200 characters | Search string for community mentions: the product name without its domain suffix, the name plus refund or cancel, a rival, or how people describe the need. Used with `social.mentions`. |
+| `items[].platform` | one of `reddit`, `x`, `hacker_news` | no |  | Platform to search with `social.mentions`: `reddit` or `x`. `hacker_news` works on a self-hosted server only. |
+| `items[].since` | string | no |  | Earliest YYYY-MM-DD date for the mentions search. Used with `social.mentions`. |
 | `cursor` | string | no | up to 512 characters | Opaque `next_cursor` token to paginate one item's `records`. Use only when `items` has one entry; paginating existing records costs zero extra credits. |
-| `limit` | integer | no | default 10; min 1; max 25 | Maximum `records` per page when `items` has one entry. Omit for the default. |
+| `limit` | integer | no | default 25; min 1; max 25 | Maximum `records` per page when `items` has one entry. Omit for the default. |
 
 On a self-hosted server these parameters read:
 
+- `items[].platform`: Platform to search with `social.mentions`: `hacker_news` is free; `reddit` and `x` need a provider key.
 - `cursor`: Opaque `next_cursor` token to paginate one item's `records`. Use only when `items` has one entry.
 
 Returns one of: `done`, `pending`.
@@ -396,12 +401,12 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `findings[].claim_type` | one of `verified`, `self_reported`, `estimated` | no |  | Source basis: `verified` (independent or verifiable record), `self_reported` (operator or founder claim without outside proof), or `estimated` (estimate or synthesis; requires `derivation`). Omit for `not_found` or `not_applicable`. |
 | `findings[].value` | any | no |  | Structured answer matching the question's registry format (date, enum, list, range, or text). Omit for `not_found` or `not_applicable`. |
 | `findings[].statement` | string | yes | up to 300 characters | One- or two-sentence factual conclusion summarizing the finding (required, up to 300 characters). Write in English by default; Chinese is allowed only when both the site and report language are Chinese. |
-| `findings[].evidence` | array of string | no | at most 20 items | Supporting permanent `evidence_id` values from earlier calls or same-call temporary `ref` ids. Required for supported, refuted, or evidence-backed claims. |
+| `findings[].evidence` | array of string | no | at most 20 items | Supporting permanent `evidence_id` values from earlier calls, same-call temporary `ref` ids, or the `ref` of a post from `query_data_source` (such as s3-7), which is saved as evidence here. Required for supported, refuted, or evidence-backed claims. |
 | `findings[].sub_items` | array of object | no | at most 12 items | Required when `level` is `deep` on questions with registry sub-items; include every required sub-item. Omit for `quick`. |
 | `findings[].sub_items[].id` | string | yes | pattern `^[a-z][a-z0-9_]*$` | Registry sub-item id (snake_case) defined for this question. |
 | `findings[].sub_items[].status` | one of `found`, `inferred`, `not_found` | no | default "found" | Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (reasoned from cited evidence; requires finding `derivation`), or `not_found` (absent after required checks; requires finding `search_scope` and may omit `evidence`). |
 | `findings[].sub_items[].answer` | string | yes | up to 500 characters | Short factual answer for this sub-item (up to 500 characters). |
-| `findings[].sub_items[].evidence` | array of string | no | at most 10 items | Permanent `evidence_id` or same-call `ref` ids backing this sub-item. |
+| `findings[].sub_items[].evidence` | array of string | no | at most 10 items | Permanent `evidence_id` values, same-call `ref` ids, or post `ref`s from `query_data_source` backing this sub-item. |
 | `findings[].derivation` | string | no | up to 600 characters | Reasoning or calculation behind an estimate, uncertain conclusion, or inferred sub-item. Required when `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item is `inferred`; optional otherwise. |
 | `findings[].search_scope` | object | no |  | Sources and queries checked. Required when `status` is `not_found`, when any sub-item is `not_found`, or after `QUESTION_REJECTION_LIMIT`; omit otherwise. |
 | `findings[].search_scope.source_types` | array of string | yes | at most 12 items | Registry source type ids from the question's sources (such as community, review_sites, our_data) that were checked. |
@@ -2111,7 +2116,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `QUESTION_REJECTION_LIMIT` | no | `question` | This question hit the rejection limit for this plan; record it as `uncertain` (with `derivation`) or `not_found` (with `search_scope`). |
 | `QUOTE_NOT_FOUND` | no | `url` | The server fetched `url` but could not find the exact `quote`; check the verbatim original-language text on the page and resubmit. |
 | `SOURCE_UNAVAILABLE` | yes | `question` | This data source is unavailable right now and nothing was charged; try again shortly or continue with the other sources. |
-| `SOURCE_ITEM_LIMIT_REACHED` | no | `question`, `items_limit` | This data source hit its per-plan item limit (`items_limit`); continue with the results already collected. |
+| `SOURCE_ITEM_LIMIT_REACHED` | no | `question`, `items_limit` | This automatic source was already retried as often as one plan allows (`items_limit`); continue with the results already collected. |
 | `JUDGMENT_INPUTS_MISSING` | no | `missing` | Required prerequisite findings are still missing, so nothing was charged; record the questions in `missing` and call `run_site_judgment` again. |
 | `JUDGMENT_RUN_LIMIT_REACHED` | no | `judgment`, `runs_limit` | This judgment hit its run limit (`runs_limit`) for this plan; use the latest judgment findings already in site research. |
 | `INTERNAL_ERROR` | yes |  | Quiet Winners hit an internal error and nothing was charged; wait a moment and retry once, and if it still fails, tell the user and stop. |

@@ -17,7 +17,12 @@ import {
   parseTagAttributes,
 } from "../html/scan.js";
 import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from "../net/safeFetch.js";
-import { decodeHtmlEntities, extractHtmlTitle, normalizeText } from "../verify/quoteVerifier.js";
+import {
+  decodeHtmlEntities,
+  extractHtmlTitle,
+  extractVisibleText,
+  normalizeText,
+} from "../verify/quoteVerifier.js";
 
 const ALT_USER_AGENT = "QuietWinnersLocalCheck/0.1 (+https://quietwinners.com)";
 
@@ -1361,8 +1366,6 @@ export class LocalDataFetcher implements DataFetcherPort {
     question: string,
     items: ReadonlyArray<CanonicalParams>,
   ): Promise<OnDemandQueryResult[]> {
-    const asOf = new Date().toISOString().slice(0, 10);
-
     if (question === "social.mentions") {
       return Promise.all(
         items.map(async (params) => {
@@ -1398,7 +1401,7 @@ export class LocalDataFetcher implements DataFetcherPort {
               records: [],
             };
           }
-          return this.queryPublicMentions(params, query, asOf);
+          return this.queryPublicMentions(params, query);
         }),
       );
     }
@@ -1415,10 +1418,8 @@ export class LocalDataFetcher implements DataFetcherPort {
   private async queryPublicMentions(
     params: CanonicalParams,
     keyword: string,
-    asOf: string,
   ): Promise<OnDemandQueryResult> {
     const records: Array<Record<string, unknown>> = [];
-    const evidence: NewEvidenceInput[] = [];
 
     try {
       const hnUrl = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(keyword)}&hitsPerPage=8`;
@@ -1433,29 +1434,30 @@ export class LocalDataFetcher implements DataFetcherPort {
             objectID?: string;
             title?: string;
             story_title?: string;
+            story_text?: string;
+            comment_text?: string;
+            author?: string;
+            num_comments?: number;
             created_at?: string;
             points?: number;
           }>;
         };
         for (const h of parsed.hits ?? []) {
           if (!h.objectID) continue;
+          const title = h.title ?? h.story_title ?? "";
+          const body = extractVisibleText(h.comment_text ?? h.story_text ?? "", "text/html");
           records.push({
             platform: "hacker_news",
-            title: h.title ?? h.story_title ?? "(comment)",
+            kind: h.comment_text ? "comment" : "post",
+            title,
+            // A comment is quoted by its own words; its title belongs to the story it is on
+            text: h.comment_text ? body : [title, body].filter(Boolean).join("\n\n"),
+            author: h.author ?? null,
             date: typeof h.created_at === "string" ? h.created_at.slice(0, 10) : null,
             points: h.points ?? null,
+            comments: h.num_comments ?? null,
             url: `https://news.ycombinator.com/item?id=${h.objectID}`,
           });
-        }
-        if (records.length) {
-          evidence.push(
-            makeObservation(
-              hnUrl,
-              "Hacker News public search",
-              [`Queried Hacker News Algolia for "${keyword}" and found ${records.length} items.`],
-              asOf,
-            ),
-          );
         }
       }
     } catch {
@@ -1478,8 +1480,6 @@ export class LocalDataFetcher implements DataFetcherPort {
       errorCode: null,
       summary: `Found ${records.length} public Hacker News mention(s) for "${keyword}".`,
       records,
-      value: records,
-      evidence,
     };
   }
 }

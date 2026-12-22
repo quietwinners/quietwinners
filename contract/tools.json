@@ -3675,7 +3675,7 @@
       "definition": {
         "name": "query_data_source",
         "title": "Query a paid data source",
-        "description": "For research subagents: query Quiet Winners paid data sources inside a confirmed teardown plan (requires an active `plan_id`; contacts external sources and spends credits).\n\nUse for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source that failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch multiple `items` per call. Do not re-fetch automatic sources that already matched the right entity, and use `lookup_site_traffic` or `search_leaderboard` outside a plan.\n\nBills per item — or per matching `country`/`language` batch for `demand_terms.volume` (batch same-country, same-language keywords in one call) — within `max_credits` (`PLAN_CAP_REACHED`) and per-source caps (`SOURCE_ITEM_LIMIT_REACHED`); identical retries return `cached` free. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items charge nothing, leave other items intact, and set `error_code`: `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, or `SITE_RESTRICTED`.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"question\":\"traffic.rivals\",\"items\":[{\"host\":\"rival-a.example\"},{\"host\":\"rival-b.example\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"demand_terms.volume\",\"items\":[{\"keyword\":\"nutrition label maker\",\"country\":\"US\",\"language\":\"en\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"reddit\",\"since\":\"2026-01-01\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"x\",\"since\":\"2026-01-01\"}]}\n```",
+        "description": "For research subagents: query Quiet Winners paid data sources inside a confirmed teardown plan (requires an active `plan_id`; contacts external sources and spends credits).\n\nUse for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source that failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch `items` per call. Do not re-fetch automatic sources that already matched the right entity, and use `lookup_site_traffic` or `search_leaderboard` outside a plan.\n\nEach post or comment from `social.mentions` has its own `ref` (such as s3-7): cite that `ref` in `record_findings`, which saves it as evidence. Search as often as the product needs; a Reddit post's `url` alone reads that thread with its comments.\n\nBills per item — or per matching `country`/`language` batch for `demand_terms.volume` (batch same-country, same-language keywords in one call) — within `max_credits` (`PLAN_CAP_REACHED`); identical retries return `cached` free. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items charge nothing, leave other items intact, and set `error_code`: `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, or `SITE_RESTRICTED`.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"question\":\"traffic.rivals\",\"items\":[{\"host\":\"rival-a.example\"},{\"host\":\"rival-b.example\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"demand_terms.volume\",\"items\":[{\"keyword\":\"nutrition label maker\",\"country\":\"US\",\"language\":\"en\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"reddit\",\"since\":\"2026-01-01\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"url\":\"https://www.reddit.com/r/startups/comments/1abc2de/example_review/\"}]}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -3686,7 +3686,7 @@
               "maxLength": 64
             },
             "question": {
-              "description": "Source to query. On-demand: `traffic.rivals`, `social.founder_accounts`, `social.mentions` (Reddit/X), `demand_terms.volume`. Retrying failed or mismatched automatic sources: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions` (store `url`), `social.company_accounts` (`url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`).",
+              "description": "Source to query. On-demand: `traffic.rivals`, `social.founder_accounts`, `social.mentions` (posts and comments), `demand_terms.volume`. Retrying failed or mismatched automatic sources: `ads.libraries` (`name` or `url`), `store.metrics`, `store.pricing`, `store.versions` (store `url`), `social.company_accounts` (`url`), `team_data.headcount`, `team_data.distribution` (company `url`), `reviews_data.ratings` (review `url`).",
               "type": "string",
               "enum": [
                 "traffic.rivals",
@@ -3704,7 +3704,7 @@
               ]
             },
             "items": {
-              "description": "Batch of lookups for `question`. Pass only fields that source needs: `host` (`traffic.rivals`); `keyword`, `country`, `language` (`demand_terms.volume`); `name`, `url` (`social.founder_accounts`); `query`, `platform`, `since` (`social.mentions`); `url` (or `name` for `ads.libraries`) when fixing an automatic source.",
+              "description": "Batch of lookups for `question`. Pass only fields that source needs: `host` (`traffic.rivals`); `keyword`, `country`, `language` (`demand_terms.volume`); `name`, `url` (`social.founder_accounts`); `query`, `platform`, `since`, or a post's `url` alone (`social.mentions`); `url` (or `name` for `ads.libraries`) when fixing an automatic source.",
               "type": "array",
               "minItems": 1,
               "maxItems": 10,
@@ -3740,27 +3740,28 @@
                     "maxLength": 100
                   },
                   "url": {
-                    "description": "Founder homepage or social URL (with `social.founder_accounts` alongside `name`), or exact page/account URL when fixing an automatic source.",
+                    "description": "Founder homepage or social URL (with `social.founder_accounts` alongside `name`), a Reddit post to read with its comments (alone, with `social.mentions`), or exact page/account URL when fixing an automatic source.",
                     "type": "string",
                     "pattern": "^https?://\\S+$",
                     "maxLength": 2048
                   },
                   "query": {
-                    "description": "Search string for community mentions. Used with `social.mentions`.",
+                    "description": "Search string for community mentions: the product name without its domain suffix, the name plus refund or cancel, a rival, or how people describe the need. Used with `social.mentions`.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
                   },
                   "platform": {
-                    "description": "Social platform to search: `reddit` or `x`. Used with `social.mentions`.",
+                    "description": "Platform to search with `social.mentions`: `reddit` or `x`. `hacker_news` works on a self-hosted server only.",
                     "type": "string",
                     "enum": [
                       "reddit",
-                      "x"
+                      "x",
+                      "hacker_news"
                     ]
                   },
                   "since": {
-                    "description": "Earliest YYYY-MM-DD date for the mentions search. Required with `social.mentions`.",
+                    "description": "Earliest YYYY-MM-DD date for the mentions search. Used with `social.mentions`.",
                     "type": "string",
                     "format": "date"
                   }
@@ -3780,7 +3781,7 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 25,
-              "default": 10
+              "default": 25
             }
           },
           "required": [
@@ -4090,17 +4091,12 @@
                     "items_used": {
                       "type": "integer",
                       "minimum": 0
-                    },
-                    "items_limit": {
-                      "type": "integer",
-                      "minimum": 0
                     }
                   },
                   "required": [
                     "spent_credits",
                     "max_credits",
-                    "items_used",
-                    "items_limit"
+                    "items_used"
                   ]
                 }
               },
@@ -4196,8 +4192,9 @@
           "SOURCE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "For research subagents: query on-demand data sources inside a confirmed Quiet Winners teardown plan on this self-hosted server (requires an active `plan_id`). Uses free public sources and configured user keys; never spends Quiet Winners credits.\n\nUse for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying a failed or mismatched automatic source (pass the exact URL or advertiser name). Batch multiple `items` per call, and skip automatic sources that already matched the right entity.\n\nReturns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, and `evidence_id`; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items leave other items intact and set `error_code` (`SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, `SITE_RESTRICTED`). Uncovered items name the keys that would answer them in `summary`; items that would charge Quiet Winners credits fail with the quote so you can relay it to the main agent instead of spending.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"question\":\"traffic.rivals\",\"items\":[{\"host\":\"rival-a.example\"},{\"host\":\"rival-b.example\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"hacker_news\",\"since\":\"2026-01-01\"}]}\n```",
+        "local_description": "For research subagents: query on-demand data sources inside a confirmed Quiet Winners teardown plan on this self-hosted server (requires an active `plan_id`). Uses free public sources and configured user keys; never spends Quiet Winners credits.\n\nUse for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying a failed or mismatched automatic source (pass the exact URL or advertiser name). Batch multiple `items` per call, and skip automatic sources that already matched the right entity.\n\nEach post from `social.mentions` has its own `ref` (such as s3-7): cite that `ref` in `record_findings`, which saves it as evidence. Search as often as the product needs.\n\nReturns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, and `evidence_id`; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items leave other items intact and set `error_code` (`SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, `SITE_RESTRICTED`). Uncovered items name the keys that would answer them in `summary`; items that would charge Quiet Winners credits fail with the quote so you can relay it to the main agent instead of spending.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"question\":\"traffic.rivals\",\"items\":[{\"host\":\"rival-a.example\"},{\"host\":\"rival-b.example\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"hacker_news\",\"since\":\"2026-01-01\"}]}\n```",
         "local_parameters": {
+          "items[].platform": "Platform to search with `social.mentions`: `hacker_news` is free; `reddit` and `x` need a provider key.",
           "cursor": "Opaque `next_cursor` token to paginate one item's `records`. Use only when `items` has one entry."
         },
         "notices": [
@@ -4354,7 +4351,7 @@
                     "maxLength": 300
                   },
                   "evidence": {
-                    "description": "Supporting permanent `evidence_id` values from earlier calls or same-call temporary `ref` ids. Required for supported, refuted, or evidence-backed claims.",
+                    "description": "Supporting permanent `evidence_id` values from earlier calls, same-call temporary `ref` ids, or the `ref` of a post from `query_data_source` (such as s3-7), which is saved as evidence here. Required for supported, refuted, or evidence-backed claims.",
                     "type": "array",
                     "maxItems": 20,
                     "items": {
@@ -4391,7 +4388,7 @@
                           "maxLength": 500
                         },
                         "evidence": {
-                          "description": "Permanent `evidence_id` or same-call `ref` ids backing this sub-item.",
+                          "description": "Permanent `evidence_id` values, same-call `ref` ids, or post `ref`s from `query_data_source` backing this sub-item.",
                           "type": "array",
                           "maxItems": 10,
                           "items": {
@@ -4721,6 +4718,9 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "detail": {
+                        "type": "string"
                       },
                       "screenshot": {
                         "type": "string",
@@ -28653,7 +28653,7 @@
     {
       "code": "SOURCE_ITEM_LIMIT_REACHED",
       "retryable": false,
-      "message": "This data source hit its per-plan item limit (`items_limit`); continue with the results already collected.",
+      "message": "This automatic source was already retried as often as one plan allows (`items_limit`); continue with the results already collected.",
       "data": {
         "type": "object",
         "properties": {
