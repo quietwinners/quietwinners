@@ -46,7 +46,7 @@ Work the finalized `assignments`: send each `runner` `subagent` item to a resear
 
 ## CHECK_TASK
 
-Wait `retry_after_seconds`, then call `get_task_result` with `task_id` to pick up the finished result.
+Carry on with work that does not need this result. Once nothing else is left, wait `retry_after_seconds` and call `get_task_result` with `task_id`.
 
 ## QUERY_SUGGESTED_SOURCE
 

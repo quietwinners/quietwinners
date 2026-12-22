@@ -58,7 +58,7 @@ Hosted teardowns run by Quiet Winners (`request_hosted_teardown`, cloud version)
 ## Split the work
 
 - **Researchers**: one `researcher` per `runner: subagent` assignment, filling [references/worker-brief.md](references/worker-brief.md).
-- **Writer** (`mode` plans only): one `writer` for the whole report, in the foreground, filling [references/writer-brief.md](references/writer-brief.md).
+- **Writer** (`mode` plans only): one `writer` for the whole report, filling [references/writer-brief.md](references/writer-brief.md). The report is delivered only once you give the user its link: wait for the writer where your client can, otherwise say it is being written and send the link when it finishes.
 - **You**: everything else (`runner: main`, hands-on, judgments, approvals). On `PLAN_CAP_REACHED` from a subagent (cloud version), relay its numbers and ask before `raise_cap`.
 - **Without subagents (or recording directly)**: follow [references/worker-brief.md](references/worker-brief.md) and [references/writer-brief.md](references/writer-brief.md) yourself, one assignment at a time, reading back from `get_site_research` instead of chat memory.
 

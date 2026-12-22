@@ -1,6 +1,6 @@
 # Writing brief (template)
 
-For the main agent: fill every `{placeholder}` once all research and judgments are recorded, then dispatch one `writer` subagent for the whole report in the foreground and wait for its link before ending your turn (some clients stop background subagents as soon as the main turn ends).
+For the main agent: fill every `{placeholder}` once all research and judgments are recorded, then dispatch one `writer` subagent for the whole report. Where your client can wait for a subagent, wait for its link. Where it runs in the background, tell the user the report is being written and give the link once you are told it finished; without a link nothing has been delivered.
 
 - Set `{writing_method_path}` to the absolute path of [writing.md](writing.md) in the installed skill directory.
 - Generate a fresh `{idempotency_key}` (8-64 chars) per draft.
