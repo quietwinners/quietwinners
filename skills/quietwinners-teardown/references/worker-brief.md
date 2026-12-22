@@ -35,11 +35,11 @@ Use `get_site_research`, `query_data_source`, `record_findings`, `get_task_resul
 ## How to record
 
 - **Depth**: `@quick` needs the main answer and at least one evidence id. `@deep` needs every sub-item of the question, each with `answer` and `status`; `found` and `inferred` ones need evidence of their own. One weak sub-item does not lower the whole finding.
-- **Evidence**: register it before or in the same call, with a temporary `ref` that does not start with `e` (such as `q1`); later calls cite the permanent `e<N>`. A `quote` is one short contiguous excerpt (up to 125 characters) in the page's own language: never translated, paraphrased or spliced with an ellipsis. Each id must back the very claim it stands on. Discard lookalikes and earlier owners of the domain.
+- **Evidence**: register it before or in the same call, with a temporary `ref` that does not start with `e` (such as `q1`); later calls cite the permanent `e<N>`. Quotes stay word for word; the `quote` parameter has the rule. Each id must back the very claim it stands on. Discard lookalikes and earlier owners of the domain.
 - **Say where it comes from** when it matters: `published_at`, `data_as_of`, `counts_what` for a number (what was counted, and where), and `operator_relation` when the author is tied to the site.
 - **`claim_type`**: `verified` = independent or official records, the site's own checkable pages, or a direct browser check; `self_reported` = what the operator, a founder or an affiliate says; `estimated` = tool and model estimates (traffic, channel shares, search volumes), forecasts and overall assessments. A mixed answer takes the weakest, noting in `statement` what is verified. `estimated` and `uncertain` need `derivation`.
 - **One answer per question** (per `param` where it takes one). On `ALREADY_ANSWERED`, read `current`: drop yours, or send its `base_version` to replace it.
-- **After a rejection**, fix what `problems` names, reread `method_ref`, and resend only what came back. After three on one question only `uncertain` or `not_found` is accepted.
+- **After a rejection**, fix what `problems` names and resend only what came back; reread the method only when the reply gives a `method_ref`. After three on one question only `uncertain` or `not_found` is accepted.
 - **Language**: write `statement` and `sub_items` in English unless both the site and the report are Chinese.
 - **Screenshots**: `screenshot` `true` only on a public page the report should show, such as a pricing table; each new one costs credits on the cloud version. A self-hosted server takes none.
 - Keep one slow call in flight at a time. On `RATE_LIMITED`, wait `retry_after_seconds` and send the same call again.

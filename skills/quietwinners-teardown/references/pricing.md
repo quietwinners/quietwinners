@@ -1,6 +1,6 @@
 # Pricing and Plans (`pricing`)
 
-**Every evidence `quote` must keep the exact original language of the source page; never translate quotes.** Write finding statements and sub-item answers in English by default.
+Quotes stay word for word. Write finding statements and sub-item answers in English by default.
 
 This unit covers five questions: `pricing.plans`, `pricing.free_boundary`, `pricing.visibility`, `pricing.terms` (`@deep` only), and `pricing.vs_rivals`. `quick` requires only `pricing.plans@quick`. Expect to read two to three pages: the pricing view (including any price modal opened by a button), app store listings if present, and billing or refund terms. Always pass `detail: "findings"` (and `units` when helpful) to `get_site_research`, since default `detail: "gaps"` returns coverage only. Stop at `@quick` once the main question is grounded from site research plus one or two pages; at `@deep`, fill every sub-item with original-page evidence on `found` and `inferred` sub-items.
 

@@ -6,11 +6,11 @@ Record evidence and findings
 
 ## Description
 
-For research subagents (or the main agent working directly): save evidence and findings in your private Quiet Winners site research. Fetches public URLs to verify quotes (zero credits up to the cap); charges only new screenshots (`usage_charges`), and past a cap skips the screenshot or saves `host_quoted_unverified`; slow calls return `pending` with `task_id` for `get_task_result`.
+For research subagents (or the main agent working directly): save evidence and findings in your private Quiet Winners site research. Fetches public URLs to verify quotes (zero credits up to the cap); charges only new screenshots (`usage_charges`), and past a cap skips the screenshot or saves `host_quoted_unverified`.
 
-**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
-Returns a `summary` (resend only what came back), evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, `method_ref`), plan-wide `progress` and spend, `suggested_queries`, and `charged_credits`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
+Returns a `summary`, evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress` and spend, `suggested_queries`, and `charged_credits`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
 
 Examples:
 ```json
@@ -22,9 +22,9 @@ Examples:
 
 For research subagents (or the main agent working directly): save evidence and findings in this self-hosted server's Quiet Winners site research. Fetches public URLs to verify quotes at zero cost; slow calls return `pending` with `task_id` for `get_task_result`.
 
-**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`. Never use for automatic data.
+Quotes stay word for word, as `quote` explains. Register evidence first or inline via `ref`, up to 40 evidence items and 25 findings per call. An item that does not fit comes back `rejected` with what to fix; the rest is saved: resend only that one. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`. Never use for automatic data.
 
-Returns a `summary` (resend only what came back), evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, `method_ref`), plan-wide `progress`, and `suggested_queries`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
+Returns a `summary`, evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, and a `method_ref` when the research itself falls short), plan-wide `progress`, and `suggested_queries`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
 
 Examples:
 ```json
@@ -56,7 +56,7 @@ Full URL of the page where the `quote` appears or the `observation` took place.
 
 ### evidence[].quote
 
-**Keep the verbatim text in the source page's original language; never translate it.** Required for `quote`; must match text on `url` verbatim (`QUOTE_NOT_FOUND` otherwise). Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.
+**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`; must match text on `url` exactly, so open the page instead of copying a search snippet. A `QUOTE_NOT_FOUND` reply gives the page's `closest` passage when one is similar: if it is the one you meant, send its text. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.
 
 ### evidence[].steps
 
@@ -128,7 +128,7 @@ Structured answer matching the question's registry format (date, enum, list, ran
 
 ### findings[].statement
 
-One- or two-sentence factual conclusion summarizing the finding (required, up to 300 characters). Write in English by default; Chinese is allowed only when both the site and report language are Chinese.
+One- or two-sentence factual conclusion summarizing the finding (required; aim for under 300 characters). Write in English by default; Chinese is allowed only when both the site and report language are Chinese.
 
 ### findings[].evidence
 
@@ -148,7 +148,7 @@ Sub-item outcome: `found` (default; directly backed by evidence), `inferred` (re
 
 ### findings[].sub_items[].answer
 
-Short factual answer for this sub-item (up to 500 characters).
+Short factual answer for this sub-item (aim for under 500 characters).
 
 ### findings[].sub_items[].evidence
 

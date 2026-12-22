@@ -13,6 +13,7 @@ import {
   type McpToolOutcome,
   withSelfHostedWording,
 } from "./outcome.js";
+import { checkToolCall } from "./recordInput.js";
 import { validateToolArguments } from "./schema.js";
 
 export const MODERN_PROTOCOL_VERSION = "2026-07-28";
@@ -410,13 +411,13 @@ export async function handleMcpMessage(
         body: rpcError(id, RPC_ERROR.INVALID_PARAMS, "Tool arguments must be an object"),
       };
     }
-    const fieldProblems = validateToolArguments(toolName, rawArgs);
+    const checked = checkToolCall(toolName, rawArgs, validateToolArguments);
     let outcome: McpToolOutcome;
-    if (fieldProblems) {
-      outcome = errorOutcome("INVALID_ARGUMENTS", { fields: fieldProblems });
+    if (!checked.ok) {
+      outcome = errorOutcome("INVALID_ARGUMENTS", { fields: checked.problems });
     } else {
       try {
-        outcome = await dispatch(toolName, rawArgs);
+        outcome = await dispatch(toolName, checked.args);
       } catch (error) {
         if (error instanceof McpToolError) {
           outcome = error.toOutcome();

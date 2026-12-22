@@ -11,6 +11,8 @@ export const LIMITS = {
   title: 60,
   paramWarn: 600,
   paramHard: 2000,
+  // The most a client may be asked to show of one result through _meta["anthropic/maxResultSizeChars"].
+  resultChars: 500000,
   messageWarn: 240,
   messageHard: 600,
   guide: 1200,
@@ -422,7 +424,11 @@ export function buildContract(c) {
       outputSchema,
       annotations: { title, ...src.annotations },
     };
-    if (src.always_load) definition._meta = { 'anthropic/alwaysLoad': true };
+    const meta = {
+      ...(src.always_load ? { 'anthropic/alwaysLoad': true } : {}),
+      ...(src.max_result_chars ? { 'anthropic/maxResultSizeChars': src.max_result_chars } : {}),
+    };
+    if (Object.keys(meta).length) definition._meta = meta;
     tools.push({
       definition,
       contract: {

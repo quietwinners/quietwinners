@@ -48,6 +48,7 @@ import type {
   StoredPrivatePlaybookDetail,
   StoredPrivatePlaybookSummary,
 } from "./privatePlaybooks.js";
+import type { ClosestPassage } from "./quote/passage.js";
 import type { LevelName, Registry } from "./registry.js";
 import type { ClaimType, FindingStatus, SubItemInput } from "./rules.js";
 import type { SavedAnswer, SavedScore } from "./savedAnswers.js";
@@ -297,6 +298,8 @@ export interface QuoteVerifyResult {
   status: "verified" | "host_quoted_unverified" | "rejected";
   reasonCode?: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS";
   detail?: string;
+  /** For a quote that is not on the page, the passage it most resembles, to send instead if it is the one. */
+  closest?: ClosestPassage;
   title?: string;
 }
 

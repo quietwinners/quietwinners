@@ -322,11 +322,9 @@ describe("judgments and their inputs", () => {
   });
 });
 
-test("a card gets the answers it builds on without their sub-items, and posts only by their summary", () => {
+test("a card gets the answers it builds on without their sub-items", () => {
   const input = { question: "pricing.plans", value: [1], statement: "s", sub_items: [{ id: "a" }] };
   assert.deepEqual(asCardInput(input), { question: "pricing.plans", value: [1], statement: "s" });
-  const posts = { question: "social.mentions", value: [{ text: "long" }], statement: "25 posts." };
-  assert.deepEqual(asCardInput(posts), { question: "social.mentions", statement: "25 posts." });
 });
 
 describe("the overview", () => {

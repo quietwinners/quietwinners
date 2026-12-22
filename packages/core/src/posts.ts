@@ -360,3 +360,12 @@ export function postAnswer(records: readonly PostRecord[], limit = 50): Record<s
     ...optional("text", postExcerpt(record)),
   }));
 }
+
+/**
+ * The value of a finding as site research lists it. A search of posts gives only how many it found:
+ * the posts are long, the ones a conclusion cites are evidence, and repeating the search reads the
+ * rest again at no cost.
+ */
+export function listedValue(question: string, value: unknown): unknown {
+  return question === POSTS_QUESTION && Array.isArray(value) ? { posts: value.length } : (value ?? null);
+}

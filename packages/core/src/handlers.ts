@@ -95,6 +95,7 @@ import {
   isPostRef,
   isRedditUrl,
   lastPostQueryNo,
+  listedValue,
   numberPosts,
   postAnswer,
   postEvidenceLine,
@@ -192,6 +193,7 @@ import {
   type StoredProject,
   type StoredProjectDisposition,
 } from "./projects.js";
+import type { ClosestPassage } from "./quote/passage.js";
 import { readerProblems, readerWarnings } from "./readerChecks.js";
 import { looseEndWarnings, selfReportedWarnings, unansweredProblems } from "./researchChecks.js";
 import { validateToolArguments } from "./schema.js";
@@ -202,21 +204,23 @@ import {
   LEVEL_NAME,
   LEVEL_RANK,
   type LevelName,
+  listedQuestions,
   mergeRequirements,
-  readableQuestions,
   refsOf,
   type Registry,
   type Requirement,
   requirementOf,
   viewRequirement,
 } from "./registry.js";
+import { type MalformedItems, malformedDetail, originalPositions } from "./recordInput.js";
 import {
   checkFinding,
   type EvidenceLookup,
+  FINDING_PROBLEMS_LISTED,
   type FindingInput,
-  methodRef,
   REJECTION_LIMIT,
 } from "./rules.js";
+import { listProblems } from "./schema.js";
 import { savedKeyFacts, savedScorecard, shownEvidence } from "./savedAnswers.js";
 
 const UNITS_PER_CREDIT = 10;
@@ -298,7 +302,7 @@ function presentFinding(f: StoredFinding, reg: Registry, now: Date): Record<stri
     level: f.level,
     status: f.status,
     claim_type: f.claimType,
-    value: f.value ?? null,
+    value: listedValue(f.question, f.value),
     statement: f.statement,
     evidence: f.evidenceNos,
     ...(f.subItems ? { sub_items: f.subItems } : {}),
@@ -342,6 +346,8 @@ function questionFilter(
   }
   return parts.length ? new Set(mergeRequirements(...parts).keys()) : null;
 }
+
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 
 function filteredReq(req: Requirement, only: Set<string> | null): Requirement {
   return only ? new Map([...req].filter(([id]) => only.has(id))) : req;
@@ -1164,9 +1170,15 @@ async function handleGetSiteResearch(
       });
     }
     const limit = typeof args.limit === "number" ? args.limit : 20;
-    const readable = only ? readableQuestions(reg, only) : null;
+    const listed = listedQuestions(
+      reg,
+      strings(args.views),
+      strings(args.units),
+      plan?.mode ?? null,
+      strings(args.questions),
+    );
     const list = findings
-      .filter((f) => reg.questions.has(f.question) && (!readable || readable.has(f.question)))
+      .filter((f) => reg.questions.has(f.question) && (!listed || listed.has(f.question)))
       .sort(
         (a, b) =>
           reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order ||
@@ -1421,8 +1433,12 @@ async function handleRecordFindings(
     Record<string, unknown>
   >;
   const findingInputs = (Array.isArray(args.findings) ? args.findings : []) as FindingInput[];
+  // Items that do not fit the schema of the call, set aside so that the rest is still recorded
+  const malformed = (args.malformed as MalformedItems | undefined) ?? { evidence: [], findings: [] };
+  const evidenceAt = originalPositions(evidenceInputs.length, malformed.evidence);
+  const findingAt = originalPositions(findingInputs.length, malformed.findings);
 
-  if (!evidenceInputs.length && !findingInputs.length && !wrapUp && !settle.length) {
+  if (!evidenceAt.length && !findingAt.length && !malformed.evidence.length && !malformed.findings.length && !wrapUp && !settle.length) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: [{ path: "findings", problem: "send evidence, findings, wrap_up or settle_leads" }],
     });
@@ -1444,8 +1460,11 @@ async function handleRecordFindings(
   // Reject duplicate refs in the same evidence batch so one ref cannot mask another.
   const seenRefs = new Set<string>();
   const dupRefProblems: Array<{ path: string; problem: string }> = [];
-  evidenceInputs.forEach((rawEv, idx) => {
-    const ref = String(rawEv.ref ?? "");
+  const refsByPlace = [
+    ...evidenceInputs.map((e, i) => ({ index: evidenceAt[i]!, ref: String(e.ref ?? "") })),
+    ...malformed.evidence,
+  ].sort((a, b) => a.index - b.index);
+  refsByPlace.forEach(({ index: idx, ref }) => {
     if (seenRefs.has(ref)) {
       dupRefProblems.push({ path: `evidence[${idx}].ref`, problem: `duplicate ref "${ref}" in batch` });
     }
@@ -1508,6 +1527,7 @@ async function handleRecordFindings(
     ref: string,
     reasonCode: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS",
     detail?: string,
+    closest?: ClosestPassage,
   ) => {
     refRejected.set(ref, { reasonCode, detail });
     evidenceOut.push({
@@ -1516,6 +1536,7 @@ async function handleRecordFindings(
       check: "rejected",
       reason_code: reasonCode,
       ...(detail ? { detail } : {}),
+      ...(closest ? { closest } : {}),
       screenshot: "none",
     });
   };
@@ -1558,6 +1579,7 @@ async function handleRecordFindings(
     if (record) storePost(ref, record);
     else reject(ref, "INVALID_ARGUMENTS", "no post with this ref in your queries for this site");
   }
+  for (const item of malformed.evidence) reject(item.ref, "INVALID_ARGUMENTS", malformedDetail(item));
   for (const rawEv of evidenceInputs) {
     const ref = String(rawEv.ref);
     const kind = rawEv.kind === "observation" ? "observation" : "quote";
@@ -1574,7 +1596,7 @@ async function handleRecordFindings(
       }
       const checked = verifyByRef.get(ref);
       if (checked?.status === "rejected") {
-        reject(ref, checked.reasonCode ?? "QUOTE_NOT_FOUND", checked.detail);
+        reject(ref, checked.reasonCode ?? "QUOTE_NOT_FOUND", checked.detail, checked.closest);
         continue;
       }
       const checkStatus =
@@ -1663,14 +1685,28 @@ async function handleRecordFindings(
   };
 
   const resolveNo = (ref: string): string => refToStored.get(ref)?.no ?? ref;
-  const findingsOut = new Array<Record<string, unknown>>(findingInputs.length);
+  // One result per finding of the call, in its order
+  const findingsOut: Array<Record<string, unknown>> = [];
+  for (const { index, finding_id, question, problems } of malformed.findings) {
+    findingsOut[index] = {
+      finding_id,
+      question,
+      param: null,
+      version: null,
+      result: "rejected",
+      reason_code: "INVALID_ARGUMENTS",
+      problems,
+      method_ref: null,
+    };
+  }
 
   // Judgments last, in registry order, so each one records the inputs it was made on.
   const order = [...findingInputs.entries()].sort(
     ([, a], [, b]) => recordingRank(reg, a.question) - recordingRank(reg, b.question),
   );
   await oneAtATime(ports, plan.host, async () => {
-    for (const [index, input] of order) {
+    for (const [i, input] of order) {
+      const index = findingAt[i]!;
       const q = reg.questions.get(input.question);
       if (!q || !planQuestions.has(input.question)) {
         findingsOut[index] = {
@@ -1686,7 +1722,7 @@ async function handleRecordFindings(
               problem: `"${input.question}" is not part of this teardown plan`,
             },
           ],
-          method_ref: q ? methodRef(q) : null,
+          method_ref: null,
         };
         continue;
       }
@@ -1748,31 +1784,38 @@ async function handleRecordFindings(
             version: null,
             result: "rejected",
             reason_code: verdict.reasonCode,
-            problems: [unchangedProblem(index, verdict.problems), ...verdict.problems],
+            problems: listProblems(
+              [unchangedProblem(index, verdict.problems), ...verdict.problems],
+              FINDING_PROBLEMS_LISTED,
+              `findings[${index}]`,
+            ),
             method_ref: verdict.methodRef,
           };
           continue;
         }
-        await ports.siteResearch.writeFinding(plan.host, {
-          layer: "private",
-          findingId: input.finding_id,
-          question: input.question,
-          param: input.param ?? null,
-          level: input.level,
-          status: input.status,
-          state: "rejected",
-          claimType: input.claim_type ?? null,
-          value: input.value ?? null,
-          statement: input.statement,
-          subItems: input.sub_items ?? null,
-          extra: { reason_code: verdict.reasonCode, content_sha: sha },
-          evidenceNos: [],
-          source: "host",
-          planId: plan.id,
-          assignmentId: card,
-          asOf: asOfToday,
-          registryVersion: reg.version,
-        });
+        // A rejected finding is kept only to count how often its question was turned down.
+        if (verdict.counted) {
+          await ports.siteResearch.writeFinding(plan.host, {
+            layer: "private",
+            findingId: input.finding_id,
+            question: input.question,
+            param: input.param ?? null,
+            level: input.level,
+            status: input.status,
+            state: "rejected",
+            claimType: input.claim_type ?? null,
+            value: input.value ?? null,
+            statement: input.statement,
+            subItems: input.sub_items ?? null,
+            extra: { reason_code: verdict.reasonCode, content_sha: sha },
+            evidenceNos: [],
+            source: "host",
+            planId: plan.id,
+            assignmentId: card,
+            asOf: asOfToday,
+            registryVersion: reg.version,
+          });
+        }
         findingsOut[index] = {
           finding_id: input.finding_id,
           question: input.question,
@@ -1780,7 +1823,7 @@ async function handleRecordFindings(
           version: null,
           result: "rejected",
           reason_code: verdict.reasonCode,
-          problems: verdict.problems,
+          problems: listProblems(verdict.problems, FINDING_PROBLEMS_LISTED, `findings[${index}]`),
           method_ref: verdict.methodRef,
         };
         continue;

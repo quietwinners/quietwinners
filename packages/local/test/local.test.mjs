@@ -601,6 +601,12 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             url: `${mockSite.baseUrl}/pricing`,
             quote: "This fabricated quote definitely does not exist on the page.",
           },
+          {
+            ref: "q_near",
+            kind: "quote",
+            url: `${mockSite.baseUrl}/pricing`,
+            quote: "Starter tier costs $29/month for up to 100k monthly pageviews.",
+          },
         ],
         findings: [
           {
@@ -631,6 +637,22 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(goodEv.check, "verified");
       assert.equal(fakeEv.check, "rejected");
       assert.equal(fakeEv.reason_code, "QUOTE_NOT_FOUND");
+      // A quote close to the page's text comes back with that text, and sending it is enough.
+      assert.equal("closest" in fakeEv, false);
+      const nearEv = recOut.evidence.find((e) => e.ref === "q_near");
+      assert.equal(nearEv.reason_code, "QUOTE_NOT_FOUND");
+      assert.deepEqual(nearEv.closest, {
+        text: "Starter tier costs $19/month for up to 100k monthly pageviews.",
+        differences: ['you wrote "costs $29/month", the page says "costs $19/month"'],
+      });
+      const resent = await callToolChecked("record_findings", {
+        plan_id: planId,
+        assignment_id: pricingAssign.assignment_id,
+        evidence: [
+          { ref: "q_near", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: nearEv.closest.text },
+        ],
+      });
+      assert.equal(resent.evidence[0].check, "verified");
       // The server takes no screenshots and says so, but only where one was asked for.
       assert.equal(goodEv.screenshot, "skipped");
       assert.match(goodEv.screenshot_note, /takes no screenshots/);

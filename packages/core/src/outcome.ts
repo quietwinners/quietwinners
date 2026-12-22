@@ -132,21 +132,21 @@ const ONE_LINE_CHARS = 200;
  * JSON laid out so a long reply can be searched and paged by line, also when a host saves it to a
  * file: each field on its own line, and each item of a list of objects or texts on one line of its own.
  */
-export function linedJson(value: unknown, key = ""): string {
+export function resultText(value: unknown, key = ""): string {
   if (Array.isArray(value)) {
     const flat = JSON.stringify(value);
     if (flat.length <= ONE_LINE_CHARS && !value.some((item) => item && typeof item === "object")) return flat;
     const open = OPEN_LISTS.has(key);
     return value.length
-      ? `[\n${value.map((item) => (open ? linedJson(item) : JSON.stringify(item ?? null))).join(",\n")}\n]`
+      ? `[\n${value.map((item) => (open ? resultText(item) : JSON.stringify(item ?? null))).join(",\n")}\n]`
       : "[]";
   }
   if (value && typeof value === "object") {
     const flat = JSON.stringify(value);
-    if (flat.length <= ONE_LINE_CHARS) return flat;
+    if (flat.length <= ONE_LINE_CHARS && !flat.includes("[{")) return flat;
     return `{\n${Object.entries(value)
       .filter(([, v]) => v !== undefined)
-      .map(([k, v]) => `${JSON.stringify(k)}: ${linedJson(v, k)}`)
+      .map(([k, v]) => `${JSON.stringify(k)}: ${resultText(v, k)}`)
       .join(",\n")}\n}`;
   }
   return JSON.stringify(value) ?? "null";
@@ -180,9 +180,9 @@ export function formatMcpToolOutcome(
     ...(outcome.next?.length ? { next: outcome.next } : {}),
     versions,
   };
-  if (options.textOnly) return { content: [{ type: "text", text: linedJson(structured) }] };
+  if (options.textOnly) return { content: [{ type: "text", text: resultText(structured) }] };
   return {
     structuredContent: structured,
-    content: [{ type: "text", text: JSON.stringify(structured) }],
+    content: [{ type: "text", text: resultText(structured) }],
   };
 }
