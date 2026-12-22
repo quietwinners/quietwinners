@@ -3,6 +3,7 @@ import { lookup } from "node:dns/promises";
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { BlockList, isIP } from "node:net";
+import { brotliDecompressSync, constants, gunzipSync, inflateSync } from "node:zlib";
 
 export const DEFAULT_USER_AGENT =
   "Mozilla/5.0 (compatible; QuietWinnersLocal/0.1; +https://quietwinners.com)";
@@ -459,6 +460,35 @@ async function readBoundedWebResponse(
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/**
+ * The body as text. Some servers compress it without being asked, and archived copies keep the
+ * compression they were saved with. A body cut at `maxBytes` still yields its beginning.
+ */
+function bodyText(body: Buffer, encoding: string | null, maxBytes: number, urlHref: string): string {
+  const name = (encoding ?? "").trim().toLowerCase();
+  if (!body.byteLength || !name || name === "identity") return body.toString("utf8");
+  const limits = { maxOutputLength: maxBytes };
+  try {
+    if (name === "gzip" || name === "x-gzip" || name === "deflate") {
+      const inflate = name === "deflate" ? inflateSync : gunzipSync;
+      return inflate(body, { ...limits, finishFlush: constants.Z_SYNC_FLUSH }).toString("utf8");
+    }
+    if (name === "br") {
+      return brotliDecompressSync(body, {
+        ...limits,
+        finishFlush: constants.BROTLI_OPERATION_FLUSH,
+      }).toString("utf8");
+    }
+  } catch (error) {
+    const tooLarge = (error as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE";
+    throw new SafeFetchError(
+      tooLarge ? "BODY_TOO_LARGE" : "NETWORK_ERROR",
+      `Could not decompress the ${name} body of ${urlHref}`,
+    );
+  }
+  throw new SafeFetchError("NETWORK_ERROR", `Unsupported ${name} body from ${urlHref}`);
+}
+
 function pinnedNodeRequest(
   url: URL,
   pinned: ResolvedTarget,
@@ -540,6 +570,18 @@ function pinnedNodeRequest(
         const chunks: Buffer[] = [];
         let total = 0;
         let truncated = false;
+        const finish = () => {
+          if (settled) return;
+          try {
+            const encoding = headers.get("content-encoding");
+            const text = bodyText(Buffer.concat(chunks), encoding, options.maxBytes, url.href);
+            settled = true;
+            clearTimeout(timer);
+            resolve({ status, headers, text });
+          } catch (error) {
+            fail(error as SafeFetchError);
+          }
+        };
 
         res.on("data", (chunk: Buffer) => {
           if (settled || truncated) return;
@@ -549,22 +591,13 @@ function pinnedNodeRequest(
             if (keep > 0) chunks.push(chunk.subarray(0, keep));
             truncated = true;
             res.destroy();
-            if (!settled) {
-              settled = true;
-              clearTimeout(timer);
-              resolve({ status, headers, text: Buffer.concat(chunks).toString("utf8") });
-            }
+            finish();
             return;
           }
           chunks.push(chunk);
         });
 
-        res.on("end", () => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          resolve({ status, headers, text: Buffer.concat(chunks).toString("utf8") });
-        });
+        res.on("end", finish);
 
         res.on("error", (err) => {
           if (truncated) return;

@@ -3694,6 +3694,7 @@
                 "store.metrics",
                 "store.pricing",
                 "store.versions",
+                "store.reviews",
                 "social.company_accounts",
                 "social.founder_accounts",
                 "social.mentions",

@@ -184,7 +184,7 @@ test('contract 1.3.0 defines data-month leaderboard issues, optional related_bri
   }
 });
 
-test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refresh_questions, and watch metadata on all 103 questions', () => {
+test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refresh_questions, and watch metadata on every question', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
@@ -257,9 +257,9 @@ test('contract 1.4.0 defines five watch/data tools, nine error codes, force_refr
     assert.ok(errorCodes.has(code), `missing error code ${code}`);
   }
 
-  // Registry watch metadata across all 103 questions
+  // Registry watch metadata across all questions
   const reg = json(join(ROOT, 'registry', 'registry.json'));
-  assert.equal(Object.keys(reg.questions).length, 103);
+  assert.equal(Object.keys(reg.questions).length, 105);
   for (const qid of ['pricing.plans', 'pricing.free_boundary', 'pricing.visibility', 'pricing.terms', 'pricing.vs_rivals']) {
     assert.equal(reg.questions[qid].watch_detect, 'host_ai_only', qid);
     assert.equal(reg.questions[qid].watch_pricing_basis, 'not_watchable', qid);

@@ -1,5 +1,14 @@
 // Free public zero-key data sources: homepage, sitemap, RDAP, web archive, Hacker News and app stores.
 // Paid data questions are answered by keyed providers through the routing layer instead.
+import {
+  archiveReader,
+  PAGE_HISTORY_QUESTION,
+  pageHistoryAnswer,
+  PRICING_SEGMENTS,
+  trackedPageName,
+  type TrackedPageName,
+  trackPage,
+} from "@quietwinners/core";
 import type {
   CanonicalParams,
   CollectedSourceItem,
@@ -445,6 +454,27 @@ function extractAppStoreLinks(links: readonly string[]): {
   return { appleIds: [...apple], googlePlayIds: [...google] };
 }
 
+/** The pricing page the homepage links to: a same-site link whose last path segment names it. */
+export function findPricingLink(links: readonly string[], homeUrl: string): string | null {
+  const bare = (host: string) => host.toLowerCase().replace(/^www\./, "");
+  const home = new URL(homeUrl);
+  for (const link of links) {
+    let url: URL;
+    try {
+      url = new URL(link);
+    } catch {
+      continue;
+    }
+    const last = url.pathname.toLowerCase().split("/").filter(Boolean).at(-1) ?? "";
+    if (bare(url.hostname) === bare(home.hostname) && PRICING_SEGMENTS.has(last))
+      return `${url.origin}${url.pathname}`;
+  }
+  return null;
+}
+
+/** How long the archived copies of one site may take before the check stops with what it has. */
+const PAGE_HISTORY_BUDGET_MS = 90_000;
+
 function toClusterTemplate(urlStr: string): string | null {
   let u: URL;
   try {
@@ -801,6 +831,10 @@ export class LocalDataFetcher implements DataFetcherPort {
 
     if (qSet.has("timeline_data.first_mentions")) {
       tasks.push(this.collectFirstMentions(site, asOf));
+    }
+
+    if (qSet.has(PAGE_HISTORY_QUESTION)) {
+      tasks.push(this.collectPageChanges(site, home, asOf));
     }
 
     if (
@@ -1230,6 +1264,66 @@ export class LocalDataFetcher implements DataFetcherPort {
     }
   }
 
+  private async collectPageChanges(
+    site: NormalizedSite,
+    home: HomepageSnapshot,
+    asOf: string,
+  ): Promise<CollectedSourceItem> {
+    const linked = home.ok ? findPricingLink(home.links, home.url) : null;
+    return this.trackPages(site, asOf, [
+      { name: "home", url: `https://${site.host}/` },
+      linked
+        ? { name: "pricing", url: linked }
+        : { name: "pricing", url: `https://${site.host}/pricing`, guessed: true },
+    ]);
+  }
+
+  /** Compares archived copies of pages. A guessed address counts only when the archive has copies. */
+  private async trackPages(
+    site: NormalizedSite,
+    asOf: string,
+    wanted: ReadonlyArray<{ name: TrackedPageName; url: string; guessed?: boolean }>,
+  ): Promise<CollectedSourceItem> {
+    const question = PAGE_HISTORY_QUESTION;
+    if (this.disableExternalApis) {
+      return {
+        question,
+        status: "not_found",
+        statement: "Archived page lookup skipped in offline test mode.",
+        asOf,
+      };
+    }
+    const started = Date.now();
+    const read = archiveReader(
+      async (url) => {
+        const res = await safeFetch(url, {
+          timeoutMs: 25_000,
+          maxBytes: 2 * 1024 * 1024,
+          ...this.fetchOptions,
+        });
+        return { status: res.status, body: res.text };
+      },
+      { keepGoing: () => Date.now() - started < PAGE_HISTORY_BUDGET_MS },
+    );
+    const results = await Promise.all(wanted.map(({ name, url }) => trackPage(name, url, read)));
+    const answer = pageHistoryAnswer(
+      site.host,
+      results.filter((page, i) => !wanted[i]!.guessed || ("captures" in page && page.captures.length)),
+      { observedOn: asOf },
+    );
+    if (answer.status === "unread") return { question, status: "failed", error: answer.statement, asOf };
+    return {
+      question,
+      status: answer.status,
+      value: answer.value,
+      statement: answer.statement,
+      asOf,
+      evidence: answer.evidence.map(({ url, text, observedAt }) =>
+        makeObservation(url, "Public web archive", [text], observedAt),
+      ),
+    };
+  }
+
   private async collectAppStores(
     home: HomepageSnapshot,
     qSet: Set<string>,
@@ -1357,11 +1451,29 @@ export class LocalDataFetcher implements DataFetcherPort {
   }
 
   async queryOnDemand(
-    _site: NormalizedSite,
+    site: NormalizedSite,
     question: string,
     items: ReadonlyArray<CanonicalParams>,
   ): Promise<OnDemandQueryResult[]> {
     const asOf = new Date().toISOString().slice(0, 10);
+
+    if (question === PAGE_HISTORY_QUESTION) {
+      return Promise.all(
+        items.map(async (params) => {
+          const url = String(params.url ?? "");
+          const item = await this.trackPages(site, asOf, [{ name: trackedPageName(url), url }]);
+          return {
+            params,
+            status: item.status === "failed" ? "failed" : item.status,
+            errorCode: item.status === "failed" ? "SOURCE_UNAVAILABLE" : null,
+            summary: item.statement ?? item.error ?? "",
+            records: (item.value as Record<string, unknown>[] | undefined) ?? [],
+            value: item.value,
+            evidence: item.evidence,
+          } satisfies OnDemandQueryResult;
+        }),
+      );
+    }
 
     if (question === "social.mentions") {
       return Promise.all(

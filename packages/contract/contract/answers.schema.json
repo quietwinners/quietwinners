@@ -75,6 +75,58 @@
       },
       "maxItems": 50
     },
+    "timeline_data.page_changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "string",
+            "enum": [
+              "home",
+              "pricing",
+              "other"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "enum": [
+              "title",
+              "heading",
+              "description",
+              "canonical",
+              "navigation_added",
+              "navigation_removed",
+              "prices"
+            ]
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "unchanged_until": {
+            "$ref": "#/$defs/date"
+          },
+          "date": {
+            "$ref": "#/$defs/date"
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https?://\\S+$",
+            "maxLength": 2048
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
     "traffic.visits": {
       "type": "object",
       "properties": {
@@ -390,6 +442,41 @@
           },
           "date": {
             "$ref": "#/$defs/date"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "maxItems": 50
+    },
+    "store.reviews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "type": "string",
+            "enum": [
+              "app_store",
+              "google_play"
+            ]
+          },
+          "reviews": {
+            "type": "integer"
+          },
+          "rating": {
+            "type": "number"
+          },
+          "from": {
+            "$ref": "#/$defs/date"
+          },
+          "to": {
+            "$ref": "#/$defs/date"
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^https?://\\S+$",
+            "maxLength": 2048
           }
         },
         "minProperties": 1,

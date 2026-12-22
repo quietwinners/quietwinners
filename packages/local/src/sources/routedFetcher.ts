@@ -5,6 +5,7 @@
 import {
   type KeyPlaces,
   missingKeyReason,
+  PAGE_HISTORY_QUESTION,
   routeProviderFetch,
   type CanonicalParams,
   type CollectedSourceItem,
@@ -346,6 +347,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
     const resolved = await this.providersOrError();
     const override = typeof resolved === "string" ? null : overrideFor(resolved.config, question);
     const freeAnswers = (params: CanonicalParams) => {
+      if (question === PAGE_HISTORY_QUESTION) return !override || override === "free_public";
       if (question !== "social.mentions") return false;
       const platform = typeof params.platform === "string" ? params.platform.toLowerCase() : "";
       return override === "free_public" || (!override && (!platform || platform === "hacker_news"));
