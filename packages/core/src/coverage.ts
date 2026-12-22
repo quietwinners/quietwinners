@@ -23,6 +23,41 @@ export function findingIsFresh(reg: Registry, finding: CoverageFinding, now: Dat
 
 const EVERY_PARAM = "*";
 
+/** Ids of the candidate entry directions research recorded; empty when it found none or none apply. */
+export function candidateDirections(findings: readonly { question: string; value?: unknown }[]): Set<string> {
+  return new Set(
+    findings.flatMap((f) =>
+      f.question === "directions.candidates" && Array.isArray(f.value)
+        ? (f.value as Array<{ id?: unknown } | null>).flatMap((c) => (typeof c?.id === "string" ? [c.id] : []))
+        : [],
+    ),
+  );
+}
+
+/**
+ * True when research answered which directions there are and found none: the questions asked once per
+ * direction then have nothing to ask about, and count as settled wherever gaps are counted.
+ */
+export function hasNoDirections(findings: readonly { question: string; value?: unknown }[]): boolean {
+  return findings.some((f) => f.question === "directions.candidates") && candidateDirections(findings).size === 0;
+}
+
+/**
+ * Answers given per direction that no longer stand once the candidate list is what it is now: those
+ * for a direction that left the list, and "does not apply" for the question as a whole when there are
+ * directions after all.
+ */
+export function outlivedDirections<F extends { question: string; param: string | null }>(
+  reg: Registry,
+  findings: readonly F[],
+  candidates: { question: string; value?: unknown },
+): F[] {
+  const ids = candidateDirections([candidates]);
+  return findings.filter(
+    (f) => reg.questions.get(f.question)?.param === "direction" && (f.param === null || !ids.has(f.param)),
+  );
+}
+
 export function coverageOf(
   reg: Registry,
   findings: readonly CoverageFinding[],
@@ -54,8 +89,10 @@ export function coverageOf(
     }
     return 0;
   };
+  const settled = hasNoDirections(findings.filter((f) => findingIsFresh(reg, f, now)));
   return {
-    level: (question) => reach(fresh, question),
+    level: (question) =>
+      settled && reg.questions.get(question)?.param === "direction" ? 2 : reach(fresh, question),
     staleLevel: (question) => reach(stale, question),
   };
 }

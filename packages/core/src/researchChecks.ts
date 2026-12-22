@@ -1,7 +1,6 @@
 // What a complete draft owes the research behind it: every question answered one way or another, no
 // headline that rests on the site's own word alone, and nothing decided before its inputs changed.
 import {
-  candidateDirections,
   isAgentQuestion,
   openLeads,
   outdatedJudgments,
@@ -9,6 +8,7 @@ import {
   planRefs,
   type ResearchFinding,
 } from "./cards.js";
+import { hasNoDirections } from "./coverage.js";
 import { citedEvidence, type Draft, type DraftProblem } from "./draft.js";
 import { LEVEL_RANK, type LevelName, type Registry } from "./registry.js";
 import type { ClaimType } from "./rules.js";
@@ -30,8 +30,7 @@ export function unansweredProblems(
   findings: readonly Pick<ResearchFinding, "question" | "value">[],
 ): DraftProblem[] {
   const answered = new Set(findings.map((f) => f.question));
-  // Questions asked once per candidate direction have nothing to ask about when there is none
-  const noDirections = answered.has("directions.candidates") && candidateDirections(findings).size === 0;
+  const noDirections = hasNoDirections(findings);
   const levels = new Map(
     Object.entries(required)
       .filter(([id]) => isAgentQuestion(reg, id) && !answered.has(id))

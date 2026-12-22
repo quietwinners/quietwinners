@@ -227,10 +227,28 @@ describe("one card from start to follow-up", () => {
         };
         const { value } = await call("record_findings", { plan_id: planId, card: "directions", evidence, findings: [finding] });
         assert.equal(value.findings[0].result, "accepted", JSON.stringify(value.findings[0]));
-        const read = await call("get_site_research", { site: "example.com", plan_id: planId });
-        const { missing } = read.value.coverage;
-        // Not applicable settles the questions asked per direction; "uncertain" leaves them open, but not in the way
-        assert.equal(missing.some((ref) => /^(directions\.check|direction_verdict)/.test(ref)), status === "uncertain");
+        const open = async () => {
+          const { value: research } = await call("get_site_research", { site: "example.com", plan_id: planId });
+          return research.coverage.missing.filter((ref) => /^(directions\.check|direction_verdict)/.test(ref));
+        };
+        assert.deepEqual(await open(), [], status);
+
+        // Directions turn up after all: the questions are open again, and nothing says they do not apply
+        const found = {
+          ...finding,
+          base_version: value.findings[0].version,
+          status: "supported",
+          claim_type: "estimated",
+          derivation: "Three gaps.",
+          reason: undefined,
+          statement: "Three openings.",
+          value: ["uk", "cost", "kids"].map((id) => ({ id, title: id, basis: "A gap" })),
+        };
+        const later = await call("record_findings", { plan_id: planId, card: "directions", evidence, findings: [JSON.parse(JSON.stringify(found))] });
+        assert.equal(later.value.findings[0].result, "accepted", JSON.stringify(later.value.findings[0]));
+        assert.equal((await open()).length, 2, status);
+        const listed = await call("get_site_research", { site: "example.com", plan_id: planId, detail: "findings", questions: ["directions.check"] });
+        assert.deepEqual(listed.value.findings, []);
       } finally {
         close();
       }

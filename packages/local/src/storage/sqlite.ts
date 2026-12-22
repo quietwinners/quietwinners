@@ -1070,6 +1070,17 @@ export class SqliteSiteResearchStore
     }
   }
 
+  async retireFindings(
+    host: string,
+    findings: ReadonlyArray<{ findingId: string; version: number }>,
+  ): Promise<void> {
+    const retire = this.db.prepare(
+      `UPDATE findings SET state = 'superseded'
+       WHERE host = ? AND layer = 'private' AND state = 'valid' AND finding_id = ? AND version = ?`,
+    );
+    for (const f of findings) retire.run(host, f.findingId, f.version);
+  }
+
   async writeFinding(host: string, finding: NewFindingInput): Promise<StoredFinding> {
     const now = new Date().toISOString();
     const id = randomUUID();

@@ -15,7 +15,6 @@ import {
 } from "./answers.js";
 import { buildBaseline, type SiteVisit } from "./baseline.js";
 import {
-  candidateDirections,
   cardOpenedEntry,
   asCardInput,
   cardInputs,
@@ -34,7 +33,13 @@ import {
   wrapUpEntry,
   type WrapUpInput,
 } from "./cards.js";
-import { coverageOf, findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
+import {
+  outlivedDirections,
+  candidateDirections,
+  coverageOf,
+  findingIsFresh,
+  type SiteResearchCoverage,
+} from "./coverage.js";
 import {
   CHECKED_DRAFT_TTL_MS,
   checkLengths,
@@ -1945,6 +1950,9 @@ async function handleRecordFindings(
         asOf: asOfToday,
         registryVersion: reg.version,
       });
+      if (q.id === "directions.candidates") {
+        await ports.siteResearch.retireFindings(plan.host, outlivedDirections(reg, validNow, saved));
+      }
       findingsOut[index] = {
         finding_id: saved.findingId,
         question: saved.question,
@@ -2166,7 +2174,8 @@ export function readPosts(
       fields: [{ path: "items", problem: "nothing was fetched for this question yet; send items to look up" }],
     });
   }
-  const { records, unknown } = refs ? postsByRef(posts, refs) : { records: posts, unknown: [] as string[] };
+  // Everything there is: a post that several searches found counts once, with all the comments read on it
+  const { records, unknown } = postsByRef(posts, refs ?? posts.map((post) => String(post.ref)));
   if (unknown.length) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: unknown.map((ref) => ({
@@ -2455,7 +2464,10 @@ async function handleRunSiteJudgment(
   }
 
   const now = ports.clock.now();
-  const findings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
+  const findings = planFindings(
+    plan,
+    (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid"),
+  );
   const coverage = coverageOf(reg, findings, now);
   const reqInputs = judgmentInputs(reg, judgment, level);
   const missing = missingInputs(reg, reqInputs, coverage);
@@ -2727,7 +2739,10 @@ async function handleSaveTeardownReport(
   });
 
   const required = requirementFrom(plan.scope.required);
-  const { missing, expired } = openQuestions(required, coverageOf(reg, validFindings, now));
+  const { missing, expired } = openQuestions(
+    required,
+    coverageOf(reg, planFindings(plan, validFindings), now),
+  );
 
   const warnings: DraftProblem[] = [
     ...lengthCheck.soft,
@@ -2805,7 +2820,10 @@ async function handleSaveTeardownReport(
   // The agent has nothing left to do about a judgment recorded as not judged, but a reader finds no
   // answer to it in the report
   const judged = validFindings.filter((f) => f.extra?.unjudged !== true);
-  const { answered, ...open } = openQuestions(required, coverageOf(reg, judged, now));
+  const { answered, ...open } = openQuestions(
+    required,
+    coverageOf(reg, planFindings(plan, judged), now),
+  );
   const createdAt = now.toISOString();
   const saved = await ports.siteResearch.saveTeardown({
     id: teardownId,

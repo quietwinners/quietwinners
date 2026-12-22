@@ -239,6 +239,8 @@ export interface SiteResearchPort {
   getPanels(host: string): Promise<Record<string, BlockData>>;
   storeEvidence(host: string, items: readonly NewEvidenceInput[]): Promise<StoredEvidence[]>;
   writeFinding(host: string, finding: NewFindingInput): Promise<StoredFinding>;
+  /** Marks findings as superseded without a successor, because what they answered no longer applies. */
+  retireFindings(host: string, findings: ReadonlyArray<{ findingId: string; version: number }>): Promise<void>;
   countQuestionRejections(planId: string, question: string): Promise<number>;
   findOpenPlan(host: string): Promise<StoredPlan | null>;
   findPlanById(planId: string): Promise<StoredPlan | null>;

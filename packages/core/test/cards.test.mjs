@@ -4,6 +4,7 @@ import { describe, test } from "node:test";
 
 import {
   asCardInput,
+  cardOpenedEntry,
   clip,
   findingIdFor,
   storable,
@@ -813,6 +814,14 @@ describe("answers from agents that do not know of each other", () => {
     assert.match(unansweredProblems(reg, required, [some])[0].problem, /direction_verdict\.verdict@deep, directions\.check@deep/);
     // Not looked at yet is not the same as none
     assert.match(unansweredProblems(reg, required, [])[0].problem, /directions\.candidates@deep/);
+  });
+
+  test("only a card with a name is taken as handed out", () => {
+    const levels = new Map([["pricing.plans", 2]]);
+    assert.equal(cardOpenedEntry(foldNotes([]), { card: null, levels }), null);
+    const opened = cardOpenedEntry(foldNotes([]), { card: "pricing", levels });
+    assert.deepEqual(opened, { type: "card_opened", card: "pricing", questions: ["pricing.plans"] });
+    assert.equal(cardOpenedEntry(foldNotes([opened]), { card: "pricing", levels }), null);
   });
 
   test("text is cut and cleaned so that a database takes it", () => {

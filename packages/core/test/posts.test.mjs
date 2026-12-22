@@ -126,8 +126,10 @@ describe("a page of posts", () => {
     }
     assert.deepEqual(seen, long.map((r) => r.ref));
     assert.ok(pages > 1);
-    // One post larger than a page still comes whole
+    // One post larger than a page still comes whole; in a small share of a page the index stands in for it
     assert.equal(postPage(long, { maxChars: 10 }).records.length, 1);
+    const alone = postPage(long.slice(0, 1), { maxChars: 10, index: true });
+    assert.deepEqual([alone.records.length, alone.index.length, alone.next], [0, 1, 0]);
   });
 
   it("reads posts by number with every comment any query read, once each", () => {
@@ -136,6 +138,8 @@ describe("a page of posts", () => {
     const { records, unknown } = postsByRef(all, ["s1-1", "s2-1", "s1-6", "s9-9"]);
     assert.deepEqual(records.map((r) => r.ref), ["s1-1", "s1-4", "s1-5", "s2-3", "s1-6"]);
     assert.deepEqual(unknown, ["s9-9"]);
+    // Asking for all of them: a thread two searches found counts once, with the comments of both
+    assert.deepEqual(postsByRef(all, all.map((r) => r.ref)).records.map((r) => r.ref), ["s1-1", "s1-4", "s1-5", "s2-3", "s1-2", "s1-3", "s1-6"]);
     // A comment asked for alone keeps its own address, because its post is not on the page
     assert.match(postPage(postsByRef(all, ["s1-6"]).records).records[0].url, /c3/);
   });

@@ -194,7 +194,7 @@ export function postPage(
   const end = from + shown.length;
   const rest = list.slice(end);
   return {
-    ...(options.index && from === 0 && list.length > 1
+    ...(options.index && from === 0 && (list.length > 1 || !shown.length)
       ? {
           index: list.flatMap(({ record, thread }) =>
             isComment(record) && thread.post ? [] : [indexLine(record, thread.read)],
@@ -220,8 +220,11 @@ export function postsByRef(
   const out: PostRecord[] = [];
   const seen = new Set<string>();
   const add = (record: PostRecord) => {
-    // The same thread read twice counts once; reviews that share one page address are different texts.
-    const key = postKeyOf(text(record.url)) && !isComment(record) ? threadOfRecord(record) : text(record.ref);
+    // The same post read twice counts once; reviews that share one page address are different texts.
+    const page = postKeyOf(text(record.url));
+    // A comment without an address of its own carries the address of its thread
+    const own = page && !(isComment(record) && page.item === page.thread);
+    const key = own ? `${page.site}:${page.thread}:${page.item}` : text(record.ref);
     if (seen.has(key)) return;
     seen.add(key);
     out.push(record);

@@ -256,11 +256,15 @@ function openNeeds(
   return [...(before.get(question) ?? [])].filter(([dep, level]) => coverage.level(dep) < level);
 }
 
-/** The note to store when an agent fetches a card, or null when the plan already has it. */
+/**
+ * The note to store when an agent fetches a card, or null when the plan already has it. Reading some
+ * questions without naming a card is only a look: nobody could hand such a card in.
+ */
 export function cardOpenedEntry(
   notes: PlanNotes,
   picked: { card: string | null; levels: ReadonlyMap<string, Level> },
 ): PlanNoteEntry | null {
+  if (picked.card === null) return null;
   const questions = [...picked.levels.keys()].sort();
   const known = notes.openedCards.some(
     (o) => o.card === picked.card && o.questions.length === questions.length && o.questions.every((q, i) => q === questions[i]),
@@ -318,17 +322,6 @@ export function cardProgress(
     else ready.push(card.card);
   }
   return { ready, waiting, out: [...new Set(withAgents.flatMap((o) => o.card ?? []))] };
-}
-
-/** Ids of the candidate entry directions research recorded; empty when it found none or none apply. */
-export function candidateDirections(findings: readonly Pick<ResearchFinding, "question" | "value">[]): Set<string> {
-  return new Set(
-    findings.flatMap((f) =>
-      f.question === "directions.candidates" && Array.isArray(f.value)
-        ? (f.value as Array<{ id?: unknown } | null>).flatMap((c) => (typeof c?.id === "string" ? [c.id] : []))
-        : [],
-    ),
-  );
 }
 
 // ---- Judgments ----
