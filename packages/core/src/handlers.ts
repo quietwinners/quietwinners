@@ -159,6 +159,7 @@ import {
   type StoredProject,
   type StoredProjectDisposition,
 } from "./projects.js";
+import type { ClosestPassage } from "./quote/passage.js";
 import { readerProblems, readerWarnings } from "./readerChecks.js";
 import {
   AGENT_KINDS,
@@ -1336,6 +1337,7 @@ async function handleRecordFindings(
     ref: string,
     reasonCode: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS",
     detail?: string,
+    closest?: ClosestPassage,
   ) => {
     refRejected.set(ref, { reasonCode, detail });
     evidenceOut.push({
@@ -1344,6 +1346,7 @@ async function handleRecordFindings(
       check: "rejected",
       reason_code: reasonCode,
       ...(detail ? { detail } : {}),
+      ...(closest ? { closest } : {}),
       screenshot: "none",
     });
   };
@@ -1403,7 +1406,7 @@ async function handleRecordFindings(
       }
       const checked = verifyByRef.get(ref);
       if (checked?.status === "rejected") {
-        reject(ref, checked.reasonCode ?? "QUOTE_NOT_FOUND", checked.detail);
+        reject(ref, checked.reasonCode ?? "QUOTE_NOT_FOUND", checked.detail, checked.closest);
         continue;
       }
       const checkStatus =
