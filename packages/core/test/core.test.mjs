@@ -27,7 +27,6 @@ import {
   createToolDispatcher,
   defaultRegistry,
   doesMuteRuleMatch,
-  draftSha256,
   encodeWatchCursor,
   estimateWatchMonthlyUnits,
   figureShapeProblems,
@@ -124,7 +123,7 @@ describe("registry & closure snapshots", () => {
     assert.equal(MCP_CONTRACT.interfaceVersion, "3.8.0");
     assert.equal(MCP_CONTRACT.tools.length, 30);
     assert.equal(MCP_TOOL_NAMES.length, 30);
-    assert.equal(MCP_ERROR_CODES.length, 62);
+    assert.equal(MCP_ERROR_CODES.length, 61);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
     assert.equal(reg.questions.get("pricing.plans")?.watchPricingBasis, "not_watchable");
@@ -2022,7 +2021,6 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
     );
     let currentFindings = allFindings;
     let judgmentRunCounts = { succeeded: 1, failed: 0 };
-    let existingTeardown = null;
     const releasedCalls = [];
     const dummy = async () => {
       throw new Error("unused port");
@@ -2043,8 +2041,7 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
           return storedPlan;
         },
         getPlanSources: async () => [],
-        findTeardownByIdempotency: async (_planId, key) =>
-          existingTeardown && existingTeardown.idempotencyKey === key ? existingTeardown : null,
+        findTeardownByIdempotency: async () => null,
         countJudgmentRuns: async () => judgmentRunCounts,
       },
       quoteVerifier: { verifyQuotes: dummy },
@@ -2133,48 +2130,21 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
       false,
     );
 
-    // 4. save_teardown_report rejects both dry_run: true and dry_run: false on mode: null,
-    //    while preserving idempotent replay if a legacy teardown already exists.
-    await assert.rejects(
-      () =>
-        dispatch("save_teardown_report", {
-          plan_id: storedPlan.id,
-          idempotency_key: "focus-only-cannot-save",
-          dry_run: true,
-          figures: [],
-        }),
-      (err) => err.code === "INVALID_ARGUMENTS",
-    );
-    const fullDraft = {
-      plan_id: storedPlan.id,
-      idempotency_key: "focus-only-cannot-save-final",
-      dry_run: false,
-      one_pager: {
-        headline: "Focus only headline.",
-        why_it_grew: "Organic [e1].",
-        channels: "Search [e1].",
-        revenue: "Estimated [e1].",
-        time_to_build: "Weeks [e1].",
-        main_risk: "Platform [e1].",
-      },
-    };
-    await assert.rejects(
-      () => dispatch("save_teardown_report", fullDraft),
-      (err) => err.code === "INVALID_ARGUMENTS",
-    );
-    existingTeardown = {
-      id: "td-legacy-focus",
-      host: storedPlan.host,
-      planId: storedPlan.id,
-      idempotencyKey: fullDraft.idempotency_key,
-      draftSha256: draftSha256(fullDraft),
-      createdAt: nowIso,
-    };
-    const replayedSave = await dispatch("save_teardown_report", fullDraft);
-    assert.equal(replayedSave.type, "ok");
-    assert.equal(replayedSave.value.replayed, true);
-    assert.equal(replayedSave.value.spent_credits, 2);
-    existingTeardown = null;
+    // 4. save_teardown_report neither checks nor saves a draft on mode: null, and says how to close the plan.
+    for (const call of [{ figures: [] }, { draft_id: "task_any" }]) {
+      await assert.rejects(
+        () =>
+          dispatch("save_teardown_report", {
+            plan_id: storedPlan.id,
+            idempotency_key: "focus-only-cannot-save",
+            ...call,
+          }),
+        (err) =>
+          err.code === "INVALID_ARGUMENTS" &&
+          err.data.fields[0].path === "plan_id" &&
+          err.data.fields[0].problem.includes("confirm_teardown_plan"),
+      );
+    }
 
     // 5. confirm_teardown_plan strict action/field validation (including prototype keys and null).
     for (const badArgs of [
@@ -2744,6 +2714,7 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
     };
     let savedRecord = null;
     let releasedUnits = 0;
+    const tasks = new Map();
     const dispatch = createToolDispatcher({
       siteResearch: {
         findPlanById: async (id) => (id === plan.id ? plan : null),
@@ -2756,6 +2727,8 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
           savedRecord = rec;
           return rec;
         },
+        getTask: async (id) => tasks.get(id) ?? null,
+        saveTask: async (task) => void tasks.set(task.id, task),
         updatePlan: async (_id, patch) => {
           Object.assign(plan, patch);
         },
@@ -2774,7 +2747,6 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
     const draft = {
       plan_id: plan.id,
       idempotency_key: "spent-credits-save-key",
-      dry_run: false,
       one_pager: {
         headline: "Example runs self-serve SaaS.",
         why_it_grew: "Organic search brings most visitors [e1].",
@@ -2785,14 +2757,18 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
       },
     };
 
-    const first = await dispatch("save_teardown_report", draft);
+    const checked = await dispatch("save_teardown_report", draft);
+    assert.equal(checked.value.status, "checked");
+    assert.equal(savedRecord, null);
+    const save = { plan_id: plan.id, idempotency_key: draft.idempotency_key, draft_id: checked.value.draft_id };
+    const first = await dispatch("save_teardown_report", save);
     assert.equal(first.type, "ok");
     assert.equal(first.value.status, "saved");
     assert.equal(first.value.replayed, false);
     assert.equal(first.value.spent_credits, 12.5);
     assert.equal(releasedUnits, 25);
 
-    const second = await dispatch("save_teardown_report", draft);
+    const second = await dispatch("save_teardown_report", save);
     assert.equal(second.type, "ok");
     assert.equal(second.value.status, "saved");
     assert.equal(second.value.replayed, true);

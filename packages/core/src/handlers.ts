@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { defaultRegistry, MCP_TOOL_NAMES, type McpErrorCode, type McpToolName } from "./contract.js";
 import { coverageOf, findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
 import {
+  CHECKED_DRAFT_TTL_MS,
   checkLengths,
   citedNumbers,
   DEFAULT_LANGUAGE,
@@ -11,7 +12,10 @@ import {
   type DraftProblem,
   draftSha256,
   figureShapeProblems,
+  isCompleteDraft,
+  saveCallProblems,
   textProblems,
+  UNKNOWN_DRAFT_ID,
 } from "./draft.js";
 import {
   evidenceInfo,
@@ -1173,7 +1177,7 @@ async function handleGetSiteResearch(
         if (plan.mode === null) {
           next.push(nextStep("COMPLETE_PLAN", { action: "complete", plan_id: plan.id }));
         } else {
-          next.push(nextStep("WRITE_FIGURES_FIRST", { plan_id: plan.id, dry_run: true }));
+          next.push(nextStep("WRITE_FIGURES_FIRST", { plan_id: plan.id }));
         }
       }
     } else if (missing.size || expired.size) {
@@ -1987,24 +1991,66 @@ function openQuestions(required: Requirement, coverage: SiteResearchCoverage) {
   return { answered, missing, expired };
 }
 
+/** The draft a check returned `draftId` for, while it can still be saved to this plan. */
+async function checkedDraft(ports: CorePorts, plan: StoredPlan, draftId: string): Promise<Draft> {
+  const task = await ports.siteResearch.getTask(draftId);
+  const draft = task?.tool === "save_teardown_report" ? (task.result?.draft as Draft | undefined) : undefined;
+  const age = task ? ports.clock.now().getTime() - Date.parse(task.createdAt) : Number.NaN;
+  if (!draft || draft.plan_id !== plan.id || !(age < CHECKED_DRAFT_TTL_MS)) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "draft_id", problem: UNKNOWN_DRAFT_ID }],
+    });
+  }
+  return draft;
+}
+
+/**
+ * A call with a draft only checks it; a complete one without errors is kept under the `draft_id` in
+ * the reply. A call with that id saves the draft, after checking it again against today's research.
+ */
 async function handleSaveTeardownReport(
   ports: CorePorts,
   reg: Registry,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
-  const draft = args as unknown as Draft;
-  const dryRun = draft.dry_run === true;
+  const callProblems = saveCallProblems(args);
+  if (callProblems.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: callProblems });
+  const planId = String(args.plan_id);
+  const idempotencyKey = String(args.idempotency_key);
+
+  const plan = await ports.siteResearch.findPlanById(planId);
+  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+  if (plan.mode === null) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [
+        {
+          path: "plan_id",
+          problem:
+            "focused plans (without a mode) cannot be saved as a teardown report; complete the plan with confirm_teardown_plan (action `complete`) or plan a `quick`, `find-a-direction`, or `full` teardown to save a report (existing findings are reused)",
+        },
+      ],
+    });
+  }
+
+  const saving = args.draft_id !== undefined;
+  const draft = saving
+    ? await checkedDraft(ports, plan, String(args.draft_id))
+    : (args as unknown as Draft);
   const language = draft.language ?? DEFAULT_LANGUAGE;
-
-  const plan = await ports.siteResearch.findPlanById(draft.plan_id);
-  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: draft.plan_id });
-
   const sha = draftSha256(draft);
-  const existing = await ports.siteResearch.findTeardownByIdempotency(plan.id, draft.idempotency_key);
+  // Before the plan's status is looked at: a retry after a lost reply finds the plan already closed.
+  const existing = saving
+    ? await ports.siteResearch.findTeardownByIdempotency(plan.id, idempotencyKey)
+    : null;
   if (existing) {
     if (existing.draftSha256 !== sha) {
       throw new McpToolError("INVALID_ARGUMENTS", {
-        fields: [{ path: "idempotency_key", problem: "already used for a different draft" }],
+        fields: [
+          {
+            path: "idempotency_key",
+            problem: "this key was already used to save a different draft; use a new key to save another copy",
+          },
+        ],
       });
     }
     return okOutcome(
@@ -2023,26 +2069,10 @@ async function handleSaveTeardownReport(
     );
   }
 
-  if (plan.mode === null) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [
-        {
-          path: "plan_id",
-          problem:
-            "focused plans (without a mode) cannot be saved as a teardown report; complete the plan with confirm_teardown_plan (action `complete`) or plan a `quick`, `find-a-direction`, or `full` teardown to save a report (existing findings are reused)",
-        },
-      ],
-    });
-  }
-  if (!dryRun && !draft.one_pager) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "one_pager", problem: "required when dry_run is false" }],
-    });
-  }
-  if (!dryRun && plan.status === "not_accepted") {
+  if (plan.status === "not_accepted") {
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
-  if (!dryRun && (plan.status === "collecting" || (plan.status === "awaiting_budget" && !plan.collectionFinishedAt))) {
+  if (saving && (plan.status === "collecting" || (plan.status === "awaiting_budget" && !plan.collectionFinishedAt))) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: [{ path: "plan_id", problem: "cannot save while automatic data collection is still running" }],
     });
@@ -2104,28 +2134,40 @@ async function handleSaveTeardownReport(
   const notices: McpNotice[] = [];
   if (lengthCheck.soft.length) notices.push(notice("SOFT_LIMIT_EXCEEDED"));
 
-  if (!dryRun && lengthCheck.hard.length) {
-    throw new McpToolError("DRAFT_HARD_LIMIT_EXCEEDED", { violations: lengthCheck.hard });
-  }
-
-  if (dryRun || errors.length > 0) {
-    const figuresOnly = !draft.one_pager && !(draft.chapters?.length);
-    const next: McpNextStep[] = [];
-    if (errors.length === 0 && !figuresOnly) {
-      next.push(nextStep("SAVE_AFTER_CHECK", { plan_id: plan.id, dry_run: false }));
+  if (!saving || errors.length > 0) {
+    const ok = errors.length === 0;
+    const draftId = ok && isCompleteDraft(draft, plan.mode) ? newTaskId() : null;
+    const checked = {
+      status: "checked",
+      plan_id: plan.id,
+      ok,
+      ...(draftId ? { draft_id: draftId } : {}),
+      errors,
+      warnings,
+      figures: resolved.shown,
+      ...(draft.one_pager || draft.chapters?.length ? { lengths: lengthCheck.lengths } : {}),
+    };
+    if (draftId) {
+      await ports.siteResearch.saveTask({
+        id: draftId,
+        tool: "save_teardown_report",
+        status: "done",
+        result: { ...checked, draft },
+        createdAt: now.toISOString(),
+      });
     }
-    return okOutcome(
-      {
-        status: "checked",
-        plan_id: plan.id,
-        ok: errors.length === 0,
-        errors,
-        warnings,
-        figures: resolved.shown,
-        ...(figuresOnly ? {} : { lengths: lengthCheck.lengths }),
-      },
-      { notices, next },
-    );
+    const next: McpNextStep[] = [];
+    if (!ok) next.push(nextStep("FIX_AND_RECHECK", { plan_id: plan.id }));
+    if (draftId) {
+      next.push(
+        nextStep("SAVE_AFTER_CHECK", {
+          plan_id: plan.id,
+          idempotency_key: idempotencyKey,
+          draft_id: draftId,
+        }),
+      );
+    }
+    return okOutcome(checked, { notices, ...(next.length ? { next } : {}) });
   }
 
   const teardownId = randomUUID();
@@ -2146,7 +2188,7 @@ async function handleSaveTeardownReport(
     id: teardownId,
     host: plan.host,
     planId: plan.id,
-    idempotencyKey: draft.idempotency_key,
+    idempotencyKey,
     draftSha256: sha,
     language,
     mode: plan.mode,
@@ -2233,11 +2275,13 @@ async function handleGetTaskResult(
       },
     });
   }
+  // A checked draft is kept with its check; the reply gives the check alone
+  const { draft: _draft, ...checked } = task.result ?? {};
   return okOutcome({
     status: "done",
     task_id: task.id,
     tool: task.tool,
-    result: task.result ?? {},
+    result: task.tool === "save_teardown_report" ? checked : (task.result ?? {}),
   });
 }
 

@@ -504,16 +504,17 @@ Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 **Validate or save a teardown report**
 
-For the main agent or writing subagent: validate or save a draft to the user's private My reports on Quiet Winners. Works on plans with a `mode` (`quick`, `find-a-direction`, or `full`); `focus`-only plans cannot save a report (`INVALID_ARGUMENTS`) and close via `confirm_teardown_plan` with `action` `complete`. Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`. Final save (`dry_run` false) completes the plan, so record findings and judgments first; unaccepted plans return `PLAN_CLOSED`.
+For the main agent or writing subagent: check a draft, then save it to the user's private My reports on Quiet Winners. A call that carries a draft only checks it; nothing is saved. When the draft is complete (`one_pager`, plus `chapters` unless the plan is `quick`) and has no `errors`, the reply gives a `draft_id`, good for 24 hours. To save, call again with only `plan_id`, `idempotency_key`, and `draft_id`: the server checks the draft against current site research once more, saves it, and completes the plan, so record findings and judgments first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
 
-Four passes: (1) `dry_run` true, `figures` only to check refs and read `shows`; (2) `one_pager` only for length; (3) full `dry_run` true to clear `errors` and review `warnings`; (4) `dry_run` false to save and get `url` and `spent_credits`. Note unfillable gaps briefly in reader terms; they stay in `coverage.missing` and `warnings`.
+Check in three passes: (1) `figures` only, for refs and `shows`; (2) `one_pager` only, for length; (3) the complete draft, to clear `errors` and review `warnings`. Note unfillable gaps briefly in reader terms.
 
-Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. Hard caps (`DRAFT_HARD_LIMIT_EXCEEDED`) block `one_pager`, subtitles, and headings; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x. Reuse `idempotency_key` on retries.
+Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x.
 
 Examples:
 ```json
-{"plan_id":"plan_123","idempotency_key":"labels-v1","dry_run":true,"figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search brings most visits"}]}
-{"plan_id":"plan_123","idempotency_key":"labels-v1","dry_run":false,"language":"en","one_pager":{"headline":"Label maker earns $16K/month on 22K visits.","why_it_grew":"Allergen pages rank for bakery queries [e4].","channels":"Search leads; ads are minor [e5].","revenue":"Estimated from visits and pricing [e9].","time_to_build":"Weeks for a paid MVP [e10].","main_risk":"Search ranking dependency [e5]."}}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search brings most visits"}]}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","one_pager":{"headline":"Label maker earns $16K/month.","why_it_grew":"Allergen pages rank for bakery queries [e4].","channels":"Search leads; ads are minor [e5].","revenue":"Estimated from visits and pricing [e9].","time_to_build":"Weeks for a paid MVP [e10].","main_risk":"Search ranking dependency [e5]."}}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_7q2m"}
 ```
 
 Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, openWorldHint false.
@@ -521,25 +522,25 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | parameter | type | required | limits | description |
 |---|---|---|---|---|
 | `plan_id` | string | yes | up to 64 characters | Plan id returned by `confirm_teardown_plan`. Pass it on every call for that plan. |
-| `idempotency_key` | string | yes | up to 64 characters | Stable key (8-64 characters) for this save. Reuse the exact same key when retrying after a timeout so the report is saved only once. |
-| `dry_run` | boolean | no | default false | Set to true to validate without saving (returns `checked` with resolved `figures`, `errors`, `warnings` including remaining gaps, and `lengths` with soft and hard limits). Pass only `figures` first, then only `one_pager`, then the full draft; set to false for the final save, which completes the plan. |
+| `idempotency_key` | string | yes | up to 64 characters | Stable key (8-64 characters) for this report. Checks do not use it up. Reuse the exact same key when retrying a save after a timeout so the report is saved only once. |
+| `draft_id` | string | no | up to 64 characters | Id of a complete draft that passed its check, copied from `draft_id` in that reply. Send it with only `plan_id` and `idempotency_key` to save that draft; leave it out to check one. |
 | `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | Report language as a BCP 47 tag (such as en or zh-Hans). Write directly in the user's language; omit to use the default. |
-| `one_pager` | object | no |  | One-page summary, required on final save (`dry_run` false). Keep `headline` under 20 words and each of the five fields to one sentence of ~30 words (30/65 chars in Chinese, 50/80 in Japanese, 15/22 words in Korean). Combined cap, excluding bracketed evidence ids: 200 words (230 words in Spanish, 230 words in Portuguese, 150 words in Korean, 570 characters in Japanese, 440 characters in Chinese). Cite at least one evidence id (`[e12]`) per factual sentence in the five fields; leave ids out of `headline`, and never put `[fig:...]` tags in `one_pager`. |
+| `one_pager` | object | no |  | One-page summary; a draft without it can be checked but not saved. Keep `headline` under 20 words and each of the five fields to one sentence of ~30 words (30/65 chars in Chinese, 50/80 in Japanese, 15/22 words in Korean). Combined cap, excluding bracketed evidence ids: 200 words (230 words in Spanish, 230 words in Portuguese, 150 words in Korean, 570 characters in Japanese, 440 characters in Chinese). Cite at least one evidence id (`[e12]`) per factual sentence in the five fields; leave ids out of `headline`, and never put `[fig:...]` tags in `one_pager`. |
 | `one_pager.headline` | string | yes | up to 200 characters | One sentence saying what the site does and the main takeaway (hard length limit enforced). Leave evidence ids out here and back the facts in the five fields below. |
 | `one_pager.why_it_grew` | string | yes | up to 600 characters | One sentence on why the site gained traction. |
 | `one_pager.channels` | string | yes | up to 600 characters | One sentence on the main acquisition channels. |
 | `one_pager.revenue` | string | yes | up to 600 characters | One sentence on revenue and whether it is verified, self-reported, or estimated. |
 | `one_pager.time_to_build` | string | yes | up to 600 characters | One sentence on the effort to ship a paid first version. |
 | `one_pager.main_risk` | string | yes | up to 600 characters | One sentence on the biggest dependency or risk. |
-| `chapters` | array of object | no | at most 12 items | Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only) and for figures-only `dry_run` checks. |
+| `chapters` | array of object | no | at most 12 items | Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only) and when checking `figures` or `one_pager` alone. |
 | `chapters[].key` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Lowercase chapter slug (standard keys: `overview`, `demand`, `growth`, `entry`, `playbook`, `build`, or another short slug). Referenced by `figures[].chapter`. |
 | `chapters[].title` | string | yes | up to 80 characters | Concise chapter title (hard length limit enforced). |
-| `chapters[].subtitle` | string | no | up to 120 characters | Optional short subtitle giving the chapter's main point, phrased naturally in the report language (hard length limit enforced; see `lengths` in `dry_run`). |
+| `chapters[].subtitle` | string | no | up to 120 characters | Optional short subtitle giving the chapter's main point, phrased naturally in the report language (hard length limit enforced; see `lengths` in the reply). |
 | `chapters[].sections` | array of object | yes | at least 1 item; at most 12 items | Ordered list of sections in the chapter; at least one section is required per chapter. |
 | `chapters[].sections[].heading` | string | yes | up to 80 characters | Short section heading, phrased naturally in the report language (hard length limit enforced). |
 | `chapters[].sections[].body` | string | yes | up to 20000 characters | Section prose using paragraphs, bullet lists, and bold emphasis only. Put text readers copy whole, such as the `build` starter prompt, in a fenced code block with no evidence ids or figures inside. Cite evidence as `[e12]` or `[e12, e15]`. Place each figure once after the paragraph that first discusses it, on a standalone paragraph holding only `[fig:figure-id]` inside its `figures[].chapter` (inline `[fig:figure-id]` renders as a link). Explain what figures cannot show, skip buzzwords and stiff contrasts, and claim causes only when evidence supports them. |
 | `chapters[].sections[].takeaway` | string | no | up to 400 characters | Optional one-sentence takeaway adding a point the body does not already sum up. |
-| `figures` | array of object | no | at most 40 items | Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone with `dry_run` true first so the server resolves numbers before you write prose. |
+| `figures` | array of object | no | at most 40 items | Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. |
 | `figures[].id` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Lowercase slug unique within the report; placed once on a standalone `[fig:figure-id]` paragraph in its chapter and linkable inline as `[fig:figure-id]`. |
 | `figures[].chapter` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Chapter `key` where this figure belongs; must match one of `chapters[].key` when chapters are supplied. |
 | `figures[].kind` | one of `table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `quotes`, `bull_bear`, `probe_log`, `build_plan`, `screenshot`, `media`, `data_block` | yes |  | Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, optional row `result`), `probe_log` (hands-on log with row `result`), `build_plan` (roadmap with row `step`), `screenshot` or `media` (server assets via `refs`), or `data_block` (server block via `block`). |
@@ -585,12 +586,12 @@ On a self-hosted server these parameters read:
 - `figures[].refs`: Evidence ids (such as e12) for `quotes` or `media` figures: verbatim quotes, or media collected with automatic data (a self-hosted server takes no screenshots). List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
 
 Returns one of: `checked`, `saved`, `pending`.
-- `checked`: `plan_id`, `ok`, `errors`, `warnings`, `figures`, `lengths`
+- `checked`: `plan_id`, `ok`, `draft_id`, `errors`, `warnings`, `figures`, `lengths`
 - `saved`: `plan_id`, `teardown_id`, `url`, `created_at`, `replayed`, `spent_credits`
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 Every result also carries `versions`, and may carry `notices` and `next`.
 
-Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `DRAFT_HARD_LIMIT_EXCEEDED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
+Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `PLAN_NOT_FOUND`, `PLAN_CLOSED`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 ## request_hosted_teardown
 
@@ -2121,7 +2122,6 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `JUDGMENT_RUN_LIMIT_REACHED` | no | `judgment`, `runs_limit` | This judgment hit its run limit (`runs_limit`) for this plan; use the latest judgment findings already in site research. |
 | `INTERNAL_ERROR` | yes |  | Quiet Winners hit an internal error and nothing was charged; wait a moment and retry once, and if it still fails, tell the user and stop. |
 | `SERVICE_UNAVAILABLE` | yes |  | The verification or judgment service is unavailable right now and nothing was charged; wait a moment and try again. |
-| `DRAFT_HARD_LIMIT_EXCEEDED` | no | `violations` | The draft breaks one or more hard length limits in `violations`; trim those fields and call `save_teardown_report` again. |
 | `HOSTED_UNAVAILABLE` | no |  | Hosted teardowns are not open right now; run one with your own AI using `plan_teardown` or check back later. |
 | `HOSTED_QUEUE_FULL` | no | `max_pending` | You hit the limit (`max_pending`) of pending hosted teardown orders; wait for an open order to finish before placing another. |
 | `TASK_NOT_FOUND` | no |  | No background task with this `task_id` was found or its result expired; check `get_site_research` for current state or rerun the tool. |
@@ -2196,9 +2196,9 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `RAISE_CAP_AFTER_USER_AGREES` | `confirm_teardown_plan` | Tell the user the plan hit its credit cap and quote the proposed new cap; call `confirm_teardown_plan` with `action` `raise_cap` and `confirm_code` only after they agree. |  |
 | `COMPLETE_PLAN` | `confirm_teardown_plan` | Call `confirm_teardown_plan` with `action` `complete` and `plan_id` to close this focused plan, then share the findings directly in chat (recorded findings stay saved in site research). |  |
 | `CHECK_SITE_RESEARCH` | `get_site_research` | Call `get_site_research` to check remaining gaps and plan status before moving on. |  |
-| `WRITE_FIGURES_FIRST` | `save_teardown_report` | Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` (`dry_run` true) before drafting prose; for `quick`, check `one_pager` with `dry_run` true. |  |
-| `FIX_AND_RECHECK` | `save_teardown_report` | Fix every item in `errors`, review `warnings`, and call `save_teardown_report` with `dry_run` true again. |  |
-| `SAVE_AFTER_CHECK` | `save_teardown_report` | Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the checked draft to My reports. |  |
+| `WRITE_FIGURES_FIRST` | `save_teardown_report` | Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` before drafting prose; for `quick`, check `one_pager`. A call that carries a draft only checks it. |  |
+| `FIX_AND_RECHECK` | `save_teardown_report` | Fix every item in `errors`, review `warnings`, and send the draft to `save_teardown_report` to check it again. |  |
+| `SAVE_AFTER_CHECK` | `save_teardown_report` | The draft is checked but not saved yet. Call `save_teardown_report` with only `plan_id`, `idempotency_key`, and `draft_id` to save it to My reports. |  |
 | `SHARE_LINK` |  | Give the user the returned `url` as a link in your reply. A report is saved in their My reports. A playbook is saved in their My playbooks: put the link on its title and do not repeat its content. | Share the returned `url` with the user. It opens while the local viewer runs on this machine: it already does when this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder. |
 | `OPEN_CONFIRM_PAGE` |  | Share `confirm_url` so the user can review options and confirm the hosted teardown on the web page. |  |
 | `REPLAN` | `plan_teardown` | Call `plan_teardown` to start a new plan for the remaining work (fresh findings already in site research are reused at no extra charge). | Call `plan_teardown` to start a new plan for the remaining work; fresh findings already in site research are reused. |

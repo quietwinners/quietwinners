@@ -103,7 +103,6 @@ export interface DraftTimelineEvent {
 export interface Draft {
   plan_id: string;
   idempotency_key: string;
-  dry_run?: boolean;
   language?: string;
   one_pager?: OnePager;
   chapters?: DraftChapter[];
@@ -114,10 +113,48 @@ export interface Draft {
   timeline?: DraftTimelineEvent[];
 }
 
+/** What a draft holds besides its plan and key. */
+export const DRAFT_CONTENT_FIELDS = [
+  "language",
+  "one_pager",
+  "chapters",
+  "figures",
+  "include_scorecard",
+  "cover_lines",
+  "score_basis",
+  "timeline",
+] as const satisfies readonly (keyof Draft)[];
+
+/** How long a checked draft can still be saved. */
+export const CHECKED_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Why a `draft_id` cannot be saved, with what to do about it. */
+export const UNKNOWN_DRAFT_ID =
+  "no checked draft on this plan has this id: it is over 24 hours old, belongs to another plan, or was not returned as `draft_id`; send the complete draft again and save with the `draft_id` in the reply";
+
 export interface DraftProblem {
   code?: string;
   path: string;
   problem: string;
+}
+
+/** A call either sends a draft to check or names a checked one to save: what is wrong when it does both or neither. */
+export function saveCallProblems(args: Record<string, unknown>): DraftProblem[] {
+  const content = DRAFT_CONTENT_FIELDS.filter((field) => args[field] !== undefined);
+  if (args.draft_id !== undefined)
+    return content.map((path) => ({
+      path,
+      problem: "leave it out when saving; `draft_id` already names the checked draft",
+    }));
+  if (content.length) return [];
+  return [
+    { path: "draft_id", problem: "send a draft to check it, or the `draft_id` of a checked draft to save it" },
+  ];
+}
+
+/** Whether a draft holds all a saved report needs: the one-page summary and, except on a quick plan, chapters. */
+export function isCompleteDraft(draft: Draft, mode: string | null): boolean {
+  return !!draft.one_pager && (mode === "quick" || !!draft.chapters?.length);
 }
 
 export interface LengthEntry {
@@ -171,7 +208,7 @@ function stableJson(value: unknown): string {
 }
 
 export function draftSha256(draft: Draft): string {
-  const { idempotency_key: _key, dry_run: _dry, ...rest } = draft;
+  const { idempotency_key: _key, ...rest } = draft;
   return createHash("sha256")
     .update(stableJson({ ...rest, language: draft.language ?? DEFAULT_LANGUAGE }))
     .digest("hex");

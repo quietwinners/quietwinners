@@ -128,10 +128,6 @@ Quiet Winners hit an internal error and nothing was charged; wait a moment and r
 
 The verification or judgment service is unavailable right now and nothing was charged; wait a moment and try again.
 
-## DRAFT_HARD_LIMIT_EXCEEDED
-
-The draft breaks one or more hard length limits in `violations`; trim those fields and call `save_teardown_report` again.
-
 ## HOSTED_UNAVAILABLE
 
 Hosted teardowns are not open right now; run one with your own AI using `plan_teardown` or check back later.
