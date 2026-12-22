@@ -4,6 +4,7 @@ import {
   createContext,
   Fragment,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -15,11 +16,12 @@ import { flushSync } from "react-dom";
 import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import { fitRows } from "../citationLayout.js";
+import { fitRows, groupHeight } from "../citationLayout.js";
 import {
   coverBelow,
   type CurrentRow,
   pileArea,
+  type RestingRows,
   sectionMain,
   useMarginPiles,
   useRowFit,
@@ -70,7 +72,39 @@ import {
 // them all.
 const ROW_EXCERPTS = 2;
 
-export { useMarginPiles };
+/** Rows that margin groups show at rest, by block. Groups that show all of theirs are not in it. */
+const RestingRowsContext = createContext<ReadonlyMap<string, number>>(new Map());
+
+/**
+ * Text column of a section with its margin sources. Where the sources run on below the text, groups
+ * fold until both end together, so that no gap opens under the text.
+ */
+export function SectionMain({ children }: { children: ReactNode }) {
+  const main = useRef<HTMLDivElement>(null);
+  const [rows, setRows] = useState<ReadonlyMap<string, number>>(new Map());
+  const settle = useCallback((resting: RestingRows) => {
+    const next = new Map(
+      [...resting].flatMap(([group, shown]): [string, number][] => {
+        // A group sits right inside its block
+        const block = group.parentElement?.dataset.block;
+        return block ? [[block, shown]] : [];
+      }),
+    );
+    setRows((old) =>
+      old.size === next.size && [...next].every(([block, shown]) => old.get(block) === shown)
+        ? old
+        : next,
+    );
+  }, []);
+  useMarginPiles(main, settle);
+  return (
+    <RestingRowsContext value={rows}>
+      <div className="rq-sec-main" ref={main}>
+        {children}
+      </div>
+    </RestingRowsContext>
+  );
+}
 
 /**
  * Text of one source: a quote in quotation marks, anything else as it is. `inline` writes it with
@@ -541,7 +575,7 @@ const foldsNarrow = (count: number) => count > NARROW_ROWS + 1;
  * scrolling is halted first, as it would pull the page back.
  */
 function collapseInPlace(button: HTMLElement, collapse: () => void): void {
-  const list = button.closest("ol");
+  const list = button.closest("ol, .rq-margin");
   const before = button.getBoundingClientRect().top;
   holdPage();
   flushSync(collapse);
@@ -601,6 +635,7 @@ function FoldRow({
  * 1280px it is hidden, and the list at the end of the section takes over. Spans only, as it can sit
  * inside a paragraph.
  *
+ * At rest a group shows all of its sources, or as many as its section has room for (SectionMain).
  * Expanding a source moves nothing outside its group. It may cover the groups stacked right below
  * (pileArea, coverBelow); if that is not enough, others of its group are folded away, and then its
  * excerpts are cut short (useRowFit). Once unfolded, a group takes the height it needs.
@@ -616,6 +651,8 @@ function MarginNotes({ ids, block }: { ids: readonly string[]; block: string }) 
     numbers,
   );
   const current = useCurrentRow(pages, block, wide);
+  const resting = useContext(RestingRowsContext).get(block) ?? pages.length;
+  const limit = unfolded ? pages.length : Math.min(resting, pages.length);
   const fit = useRowFit(
     group,
     (element, metrics) => {
@@ -624,12 +661,12 @@ function MarginNotes({ ids, block }: { ids: readonly string[]; block: string }) 
       if (!wide || unfolded || !current) return null;
       // Keeps the height the group has at rest, so that neither folding nor expanding its sources
       // moves the groups below or the end of the section
-      const count = pages.length;
-      const content = count * metrics.row + Math.max(0, count - 1) * metrics.gap;
+      const { row, gap, fold } = metrics;
+      const content = groupHeight(limit, pages.length, { row, gap, fold: fold + gap });
       const reserve = Number.parseFloat(getComputedStyle(element).minHeight) || 0;
       element.style.minHeight = "0px";
       element.style.height = `${Math.max(content, reserve)}px`;
-      return { area: pileArea(element) };
+      return { area: pileArea(element), limit };
     },
     current,
     sectionMain,
@@ -639,6 +676,7 @@ function MarginNotes({ ids, block }: { ids: readonly string[]; block: string }) 
   });
   if (!pages.length) return null;
   const visible = fit ? new Set(fit.visible) : null;
+  const folded = fit ? fit.hidden : pages.length - limit;
   return (
     <span
       ref={group}
@@ -646,6 +684,7 @@ function MarginNotes({ ids, block }: { ids: readonly string[]; block: string }) 
       role="list"
       aria-label={t("Sources")}
       data-rows={pages.length > 1 ? "many" : undefined}
+      data-shown={limit < pages.length ? limit : undefined}
       data-unfolded={unfolded ? "" : undefined}
     >
       {pages.map(({ no, ids: page }, index) => (
@@ -655,13 +694,22 @@ function MarginNotes({ ids, block }: { ids: readonly string[]; block: string }) 
           page={page}
           variant="margin"
           block={block}
-          hidden={visible !== null && !visible.has(index) && no !== current?.no}
+          hidden={!(visible ? visible.has(index) : index < limit) && no !== current?.no}
         />
       ))}
-      {fit && fit.hidden > 0 && (
-        <FoldRow variant="margin" count={fit.hidden} onToggle={() => setUnfolded(true)} />
+      {/* One button for both ways, so that it keeps the focus */}
+      {(folded > 0 || unfolded) && (
+        <FoldRow
+          variant="margin"
+          count={folded}
+          open={unfolded}
+          onToggle={(button) =>
+            unfolded
+              ? collapseInPlace(button, () => setUnfolded(false))
+              : setUnfolded(true)
+          }
+        />
       )}
-      {unfolded && <FoldRow variant="margin" open onToggle={() => setUnfolded(false)} />}
     </span>
   );
 }

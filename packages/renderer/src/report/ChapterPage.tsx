@@ -1,8 +1,6 @@
 import { ArrowRight, Lightbulb } from "lucide-react";
-import { useRef } from "react";
-
 import { ChapterHead, SectionTitle } from "./ChapterHead.js";
-import { Cites, MarginBlock, RichText, SourceList, useMarginPiles } from "./Citations.js";
+import { Cites, MarginBlock, RichText, SectionMain, SourceList } from "./Citations.js";
 import { CiteScope } from "./CiteScope.js";
 import { FigureById } from "./Figures.js";
 import { KeyMoments } from "./KeyMoments.js";
@@ -43,13 +41,11 @@ function SectionView({
 }) {
   const { report, locale, numbers } = useReport();
   const t = reportText(locale);
-  const main = useRef<HTMLDivElement>(null);
-  useMarginPiles(main);
   const blocks = useSectionBlocks(chapter, section);
   const titled = outlineSections({ sections: [section] }).length > 0;
   return (
     <CiteScope className="rq-sec" aria-labelledby={titled ? `sec-${section.id}` : undefined}>
-      <div className="rq-sec-main" ref={main}>
+      <SectionMain>
         {titled && (
           <h2 className="rq-section-h" id={`sec-${section.id}`}>
             <span className="rq-section-no">{number}</span>
@@ -83,7 +79,7 @@ function SectionView({
             </aside>
           </MarginBlock>
         )}
-      </div>
+      </SectionMain>
       <SideNotes ids={sectionCitations(report, chapter, section, numbers)} />
     </CiteScope>
   );
@@ -96,15 +92,13 @@ function SectionView({
 function Moments() {
   const { report, locale, numbers } = useReport();
   const t = reportText(locale);
-  const main = useRef<HTMLDivElement>(null);
-  useMarginPiles(main);
   return (
     <CiteScope className="rq-sec rq-moments" id="key-moments" aria-label={t("Key moments")}>
-      <div className="rq-sec-main" ref={main}>
+      <SectionMain>
         <MarginBlock ids={blockCitations(report, { timeline: report.timeline })}>
           <KeyMoments />
         </MarginBlock>
-      </div>
+      </SectionMain>
       <SideNotes ids={timelineCitations(report, numbers)} />
     </CiteScope>
   );
@@ -114,13 +108,11 @@ function Moments() {
 function Risks({ chapter }: { chapter: ChapterKey }) {
   const { report, locale, numbers } = useReport();
   const t = reportText(locale);
-  const main = useRef<HTMLDivElement>(null);
-  useMarginPiles(main);
   const risks = report.risks.filter((risk) => risk.part === chapter);
   if (!risks.length) return null;
   return (
     <CiteScope className="rq-sec rq-risks" id="watch-out" aria-labelledby="watch-out-h">
-      <div className="rq-sec-main" ref={main}>
+      <SectionMain>
         <h2 className="rq-label" id="watch-out-h">
           {t("Watch out")}
         </h2>
@@ -139,7 +131,7 @@ function Risks({ chapter }: { chapter: ChapterKey }) {
             </div>
           </MarginBlock>
         ))}
-      </div>
+      </SectionMain>
       <SideNotes ids={riskCitations(report, chapter, numbers)} />
     </CiteScope>
   );
