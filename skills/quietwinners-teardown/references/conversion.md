@@ -1,6 +1,6 @@
 # Conversion and Persuasion (`conversion`)
 
-**Every evidence `quote` must keep the exact original language of the source page; never translate quotes.** Write finding statements and sub-item answers in English by default.
+Quotes stay word for word. Write finding statements and sub-item answers in English by default.
 
 This unit covers four questions explaining how the site turns visitors into paying buyers: `conversion.path`, `conversion.above_fold`, `conversion.trust`, and `conversion.intent_match`. All four are deepened in `full` and in `how-it-converts`. **Lead with what actually gets visitors to pay on this site**; use these four questions to explain the conversion mechanics, not as a rigid landing-page checklist. **When common page blocks (customer logo bars, refund badges, long testimonials) are missing yet the site clearly collects payments, record that as a fact**: they are not required here, so never call them bugs or mistakes. Mobile layout and page speed sit outside current tool coverage; do not guess on them. Read existing findings via `get_site_research` (`detail: "findings"`, filtered by `units`) first. Stop at `@quick` once each main question is grounded from site research plus one or two pages; at `@deep`, check two to four pages across the homepage, top organic/ad landing pages, and pricing/checkout flows and fill every sub-item with original-page evidence.
 

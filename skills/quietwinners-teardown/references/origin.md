@@ -1,6 +1,6 @@
 # Launch and Early Days (`origin`)
 
-**Every evidence `quote` must keep the exact original language of the source page; never translate quotes.** Write finding statements and sub-item answers in English by default.
+Quotes stay word for word. Write finding statements and sub-item answers in English by default.
 
 This unit covers four questions tracing how the site started, won early users, changed course, and whether it inherited older domain traffic: `origin.launch`, `origin.cold_start`, `origin.pivots`, and `origin.migration`. All four are deepened in `full`; `origin.launch@quick` and `origin.cold_start@deep` also feed targeted focuses. On plan confirmation, our servers auto-collect `timeline_data.registered`, `timeline_data.first_seen`, and `timeline_data.first_mentions`, and compute `traction.time`; **always read `get_site_research` (`detail: "findings"`, filtered by `units`) first**. **Dig into domain history, TLS certificates, or company filings only when needed to test whether traffic came from an old-domain move or to rule out a lookalike name**; keep raw lookup details as verification aids, not padding. Stop at `@quick` once the main question is grounded from site research plus one or two pages; at `@deep`, read two to four pages across launch posts, archive snapshots, and founder interviews and fill every sub-item with original-page evidence.
 

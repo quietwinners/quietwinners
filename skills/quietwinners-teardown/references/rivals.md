@@ -1,6 +1,6 @@
 # Rivals and Alternatives (`rivals`)
 
-**Every evidence `quote` must keep the exact original language of the source page; never translate quotes.** Write finding statements and sub-item answers in English by default.
+Quotes stay word for word. Write finding statements and sub-item answers in English by default.
 
 This unit covers three questions: `rivals.list`, `rivals.why_switch`, and `rivals.tradeoffs`. `find-a-direction` and `full` deepen all three. **Stick to the 3-5 options buyers genuinely compare where they exist; never pad the list with unrelated vendors to fill slots.** Look past direct SaaS competitors to non-rival options: cheaper or free tools, open-source projects, built-in platform features, DIY workarounds (spreadsheets, scripts, manual work), and other ways people solve the same task. **"No serious alternative exists" is a valid conclusion** when backed by a thorough search. Read auto-collected `peers.similar` via `get_site_research` (`detail: "findings"`, filtered by `units`) as a seed list. Stop at `@quick` once `rivals.list` is grounded from site research plus one or two pages; at `@deep`, inspect three to five rival sites and community comparison threads and fill every sub-item with original-page evidence. After recording `rivals.list`, follow `suggested_queries` to call `query_data_source` for `traffic.rivals` **only for alternatives with their own standalone websites** before answering `rivals.tradeoffs`.
 
