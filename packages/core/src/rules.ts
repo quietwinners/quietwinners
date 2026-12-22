@@ -1,4 +1,5 @@
 // Mechanical acceptance checks for findings submitted through record_findings.
+import type { UnreadSource } from "./answers.js";
 import { isPostRef } from "./posts.js";
 import type { QuestionInfo } from "./registry.js";
 import { LEVEL_RANK } from "./registry.js";
@@ -27,7 +28,14 @@ export interface FindingInput {
   evidence?: string[];
   sub_items?: SubItemInput[];
   derivation?: string;
-  search_scope?: { source_types: string[]; queries?: string[] };
+  search_scope?: {
+    source_types: string[];
+    /** Source types that were tried and could not be read. */
+    failed_source_types?: string[];
+    queries?: string[];
+    /** Every sensible source was checked and the basis is still thin. */
+    exhausted?: boolean;
+  };
   reason?: string;
   event_date?: string;
 }
@@ -35,6 +43,7 @@ export interface FindingInput {
 export type FindingReasonCode =
   | "INVALID_ARGUMENTS"
   | "QUESTION_NOT_IN_PLAN"
+  | "ALREADY_ANSWERED"
   | "QUESTION_REJECTION_LIMIT"
   | "QUOTE_NOT_FOUND"
   | "SITE_UNREACHABLE";
@@ -53,6 +62,8 @@ export interface RuleContext {
   rejectionLimitReached: boolean;
   evidence(ref: string): EvidenceLookup;
   candidateIds: ReadonlySet<string> | null;
+  /** Source types whose data never came back in this plan. */
+  unreadSources?: ReadonlyMap<string, UnreadSource>;
   /** Whether posts about the site were looked for in this site's research; true when they cannot be. */
   postsSearched: boolean;
 }
@@ -67,8 +78,6 @@ export type FindingVerdict =
       methodRef: string | null;
       /** Whether it counts towards the rejection limit. A finding that only fell with its evidence does not. */
       counted: boolean;
-      /** Whether posts have to be searched first: the same finding may be fine once they were. */
-      needsSearch: boolean;
     };
 
 export const REJECTION_LIMIT = 3;
@@ -103,7 +112,6 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   const rejectedEvidence = new Set<string>();
   // Set where the research is what falls short, not the way it was written down
   let method = false;
-  let needsSearch = false;
 
   if (RESERVED_PREFIXES.some((prefix) => f.finding_id.startsWith(prefix))) {
     add(
@@ -134,7 +142,6 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
       ],
       methodRef: null,
       counted: true,
-      needsSearch: false,
     };
   }
 
@@ -208,12 +215,32 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   }
   if (scopeRequired && f.search_scope) {
     const checked = new Set(f.search_scope.source_types);
-    const skipped = q.sources.filter((source) => !checked.has(source));
+    const failed = new Set(f.search_scope.failed_source_types ?? []);
+    const skipped = q.sources.filter((source) => !checked.has(source) && !failed.has(source));
     if (skipped.length) {
       method = true;
       add(
         ".search_scope.source_types",
-        `list every source type this question requires checking; missing ${skipped.join(", ")}`,
+        `list every source type this question requires checking; missing ${skipped.join(", ")} (a type that could not be read goes in failed_source_types)`,
+      );
+    }
+    // Not finding something takes a source that answered; an error, a block or a login wall is not one.
+    const unread = q.sources.filter((source) => {
+      const missed = ctx.unreadSources?.get(source);
+      if (missed && !failed.has(source)) {
+        add(
+          ".search_scope.failed_source_types",
+          missed.serverOnly
+            ? `${missed.data} never came back in this plan, so ${source} was not read: list it here, not in source_types`
+            : `${missed.data} never came back in this plan: list ${source} here, and keep it in source_types only for what you read elsewhere`,
+        );
+      }
+      return missed?.serverOnly || !checked.has(source);
+    });
+    if (f.status === "not_found" && unread.length && !skipped.length) {
+      add(
+        ".status",
+        `${unread.join(", ")} could not be read, so this is not known to be absent: record uncertain, with derivation saying what is still unclear, and keep search_scope`,
       );
     }
   }
@@ -227,7 +254,6 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     !ctx.rejectionLimitReached
   ) {
     method = true;
-    needsSearch = true;
     add(
       ".evidence",
       "search what users post first: call query_data_source with social.mentions (reddit and x, several wordings), then answer from those posts",
@@ -304,6 +330,5 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     problems,
     methodRef: method ? methodRef(q) : null,
     counted: problems.length > rejectedEvidence.size,
-    needsSearch,
   };
 }

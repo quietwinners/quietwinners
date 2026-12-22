@@ -35,6 +35,8 @@ import {
   startStdioMcpServer,
 } from "../dist/index.js";
 
+import { answerOpenQuestions } from "./helpers.mjs";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI_PATH = join(HERE, "..", "dist", "cli.js");
 
@@ -482,13 +484,14 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(reply.status, 200);
       const res = reply.body.result;
       assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-      const problems = validateToolResult(name, res.structuredContent);
+      const structured = res.structuredContent ?? JSON.parse(res.content[0].text);
+  const problems = validateToolResult(name, structured);
       assert.equal(
         problems,
         null,
         `${name} outputSchema mismatch: ${JSON.stringify(problems)}`,
       );
-      return res.structuredContent;
+      return structured;
     }
 
     try {
@@ -516,8 +519,8 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(typeof confirmOut.to_research, "number");
       const planId = String(confirmOut.plan_id);
       const taskId = String(confirmOut.task_id);
-      const assignments = confirmOut.assignments;
-      assert.ok(assignments.length > 0);
+      const { cards } = confirmOut;
+      assert.ok(cards.length > 0);
 
       const taskOut = await callToolChecked("get_task_result", { task_id: taskId });
       assert.equal(taskOut.status, "done");
@@ -554,8 +557,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
 
       // 2. Reject duplicate ref in record_findings
       const pricingAssign =
-        assignments.find((a) => a.questions.some((q) => q.startsWith("pricing."))) ??
-        assignments[0];
+        cards.find((c) => c.card === "pricing");
       const dupReply = await handleMcpMessage(
         JSON.stringify({
           jsonrpc: "2.0",
@@ -565,7 +567,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             name: "record_findings",
             arguments: {
               plan_id: planId,
-              assignment_id: pricingAssign.assignment_id,
+              card: pricingAssign.card,
               evidence: [
                 { ref: "dup1", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: "Simple pricing" },
                 { ref: "dup1", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: "Fake quote" },
@@ -584,7 +586,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
 
       const recOut = await callToolChecked("record_findings", {
         plan_id: planId,
-        assignment_id: pricingAssign.assignment_id,
+        card: pricingAssign.card,
         evidence: [
           {
             ref: "q_good",
@@ -645,7 +647,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       });
       const resent = await callToolChecked("record_findings", {
         plan_id: planId,
-        assignment_id: pricingAssign.assignment_id,
+        card: pricingAssign.card,
         evidence: [
           { ref: "q_near", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: nearEv.closest.text },
         ],
@@ -690,7 +692,12 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         figures: [],
       };
 
-      const checkOut = await callToolChecked("save_teardown_report", draftBase);
+      // A question nobody answered is named, and keeps the report from being saved.
+      const skipped = await callToolChecked("save_teardown_report", draftBase);
+      assert.equal(skipped.ok, false);
+      assert.deepEqual(skipped.errors.map((e) => e.code), ["QUESTIONS_UNANSWERED"]);
+      await answerOpenQuestions(runtime, planId);
+      const checkOut = await callToolChecked("save_teardown_report", { plan_id: planId, idempotency_key: draftBase.idempotency_key, draft_id: skipped.draft_id, language: "en" });
       assert.equal(checkOut.status, "checked");
       assert.equal(checkOut.ok, true);
 
@@ -913,6 +920,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           assertNoAccountSignIn(mentions.summary, `social.mentions summary for ${platform}`);
         }
 
+        await answerOpenQuestions(runtime, fullPlanId);
         const fullCheck = await callToolChecked("save_teardown_report", {
           plan_id: fullPlanId,
           idempotency_key: "local-e2e-full-1",
@@ -1121,7 +1129,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           "record_findings",
           {
             plan_id: cancelConfirm.plan_id,
-            assignment_id: cancelConfirm.assignments[0].assignment_id,
+            card: cancelConfirm.cards[0].card,
             evidence: [
               {
                 ref: "q1",
@@ -1282,9 +1290,10 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
       assert.equal(reply.status, 200);
       const res = reply.body.result;
       assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-      const problems = validateToolResult(name, res.structuredContent);
+      const structured = res.structuredContent ?? JSON.parse(res.content[0].text);
+  const problems = validateToolResult(name, structured);
       assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
-      return res.structuredContent;
+      return structured;
     }
 
     async function callExpectError(name, args, expectedCode) {
@@ -1567,9 +1576,10 @@ describe("Local projects SQLite boundary and local playbooks guidance", () => {
     async function callChecked(name, args) {
       const res = await call(name, args);
       assert.equal(res.isError, undefined, `Unexpected error from ${name}: ${JSON.stringify(res)}`);
-      const problems = validateToolResult(name, res.structuredContent);
+      const structured = res.structuredContent ?? JSON.parse(res.content[0].text);
+  const problems = validateToolResult(name, structured);
       assert.equal(problems, null, `${name} outputSchema mismatch: ${JSON.stringify(problems)}`);
-      return res.structuredContent;
+      return structured;
     }
 
     async function callExpectError(name, args, expectedCode) {

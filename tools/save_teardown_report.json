@@ -12,6 +12,26 @@
       "plan_id": { "$ref": "#/$defs/plan_id" },
       "idempotency_key": { "type": "string", "minLength": 8, "maxLength": 64},
       "draft_id": { "$ref": "#/$defs/draft_id" },
+      "edits": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 60,
+        "items": {
+          "type": "object",
+          "properties": {
+            "find": { "type": "string", "minLength": 1, "maxLength": 2000 },
+            "replace": { "type": "string", "maxLength": 4000 }
+          },
+          "required": ["find", "replace"],
+          "additionalProperties": false
+        }
+      },
+      "remove_figures": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 40,
+        "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" }
+      },
       "language": { "$ref": "#/$defs/language" },
       "one_pager": { "$ref": "#/$defs/one_pager" },
       "chapters": {
@@ -212,6 +232,7 @@
         "properties": {
           "plan_id": { "$ref": "#/$defs/plan_id" },
           "ok": { "type": "boolean" },
+          "complete": { "type": "boolean" },
           "draft_id": { "$ref": "#/$defs/draft_id" },
           "errors": { "type": "array", "items": { "$ref": "#/$defs/problem" } },
           "warnings": { "type": "array", "items": { "$ref": "#/$defs/problem" } },
@@ -249,7 +270,7 @@
             }
           }
         },
-        "required": ["plan_id", "ok", "errors", "warnings"]
+        "required": ["plan_id", "ok", "complete", "draft_id", "errors", "warnings"]
       },
       "saved": {
         "type": "object",

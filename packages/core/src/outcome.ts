@@ -124,28 +124,37 @@ export function contractVersions(minSkillVersion: string | null = null): Record<
   };
 }
 
+/** Lists whose items hold lists of their own; every other list keeps one item per line. */
+const OPEN_LISTS: ReadonlySet<string> = new Set(["results"]);
+const ONE_LINE_CHARS = 200;
+
 /**
- * A result as text: one JSON document in which every item of a list has a line of its own, so that a
- * client that keeps a long result in a file can read it page by page.
+ * JSON laid out so a long reply can be searched and paged by line, also when a host saves it to a
+ * file: each field on its own line, and each item of a list of objects or texts on one line of its own.
  */
-export function resultText(value: Readonly<Record<string, unknown>>): string {
-  const isRecord = (item: unknown): item is Record<string, unknown> =>
-    item !== null && typeof item === "object" && !Array.isArray(item);
-  const fields = Object.entries(value).flatMap(([key, item]) => {
-    if (item === undefined) return [];
-    const text = isRecord(item)
-      ? resultText(item)
-      : Array.isArray(item) && item.length > 1 && item.every(isRecord)
-        ? `[\n${item.map((entry) => JSON.stringify(entry)).join(",\n")}\n]`
-        : JSON.stringify(item);
-    return [`${JSON.stringify(key)}:${text}`];
-  });
-  return `{${fields.join(",")}}`;
+export function resultText(value: unknown, key = ""): string {
+  if (Array.isArray(value)) {
+    const flat = JSON.stringify(value);
+    if (flat.length <= ONE_LINE_CHARS && !value.some((item) => item && typeof item === "object")) return flat;
+    const open = OPEN_LISTS.has(key);
+    return value.length
+      ? `[\n${value.map((item) => (open ? resultText(item) : JSON.stringify(item ?? null))).join(",\n")}\n]`
+      : "[]";
+  }
+  if (value && typeof value === "object") {
+    const flat = JSON.stringify(value);
+    if (flat.length <= ONE_LINE_CHARS && !flat.includes("[{")) return flat;
+    return `{\n${Object.entries(value)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => `${JSON.stringify(k)}: ${resultText(v, k)}`)
+      .join(",\n")}\n}`;
+  }
+  return JSON.stringify(value) ?? "null";
 }
 
 export function formatMcpToolOutcome(
   outcome: McpToolOutcome,
-  options: { minSkillVersion?: string | null } = {},
+  options: { minSkillVersion?: string | null; textOnly?: boolean } = {},
 ): Record<string, unknown> {
   const versions = contractVersions(options.minSkillVersion ?? null);
   if (outcome.type === "error") {
@@ -171,6 +180,7 @@ export function formatMcpToolOutcome(
     ...(outcome.next?.length ? { next: outcome.next } : {}),
     versions,
   };
+  if (options.textOnly) return { content: [{ type: "text", text: resultText(structured) }] };
   return {
     structuredContent: structured,
     content: [{ type: "text", text: resultText(structured) }],

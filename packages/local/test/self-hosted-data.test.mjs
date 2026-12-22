@@ -16,6 +16,7 @@ import "@quietwinners/renderer/report/lib/allLocales";
 import { createLocalRuntime } from "../dist/runtime.js";
 import { viewerCommandFor } from "../dist/viewerCommand.js";
 import { toSavedTeardown } from "../dist/viewer/adapt.js";
+import { answerOpenQuestions } from "./helpers.mjs";
 
 const SW_KEY = "sw-test-key-0001";
 const DATA_KEY_VALUE = "fake-data-key-0001";
@@ -564,6 +565,7 @@ describe("a self-hosted teardown without keys has no dead ends", () => {
 
 /** Checks a complete draft and saves it by the `draft_id` of that check, returning the save outcome. */
 async function checkAndSave(runtime, draft) {
+  await answerOpenQuestions(runtime, draft.plan_id);
   const checked = await runtime.dispatch("save_teardown_report", draft);
   assert.equal(checked.type, "ok", JSON.stringify(checked));
   assert.ok(checked.value.draft_id, JSON.stringify(checked.value));

@@ -14,7 +14,7 @@ import {
 
 const reg = defaultRegistry();
 const check = (args) => checkToolCall("record_findings", args, validateToolArguments);
-const call = (over) => ({ plan_id: "plan_1", assignment_id: "a1", ...over });
+const call = (over) => ({ plan_id: "plan_1", card: "usage", ...over });
 const finding = (n, over = {}) => ({
   finding_id: `f${n}`,
   question: "pricing.plans",

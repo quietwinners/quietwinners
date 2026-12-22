@@ -45,8 +45,9 @@ describe("what a report is written from", () => {
       );
       const { structuredContent, isError, content } = reply.body.result;
       assert.ok(!isError, content[0].text);
-      assert.equal(validateToolResult(name, structuredContent), null, name);
-      return structuredContent;
+      const value = structuredContent ?? JSON.parse(content[0].text);
+      assert.equal(validateToolResult(name, value), null, name);
+      return value;
     };
     const offer = await call("plan_teardown", {
       site: SITE,
@@ -64,7 +65,7 @@ describe("what a report is written from", () => {
   it("lists recorded evidence with the words and where they were read", async () => {
     await call("record_findings", {
       plan_id: plan.plan_id,
-      assignment_id: plan.assignments.find((a) => a.questions.some((q) => q.startsWith("pricing.plans"))).assignment_id,
+      card: "pricing",
       evidence: [
         { ref: "q1", kind: "quote", url: "https://acme.example/pricing", quote: "Starter is $19 a month." },
         { ref: "q2", kind: "quote", url: "https://forum.example/t/42", quote: "I would pay twice that." },

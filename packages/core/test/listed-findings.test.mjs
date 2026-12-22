@@ -2,7 +2,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { defaultRegistry, listedQuestions, resultText } from "../dist/index.js";
+import {
+  defaultRegistry,
+  handleMcpMessage,
+  listedQuestions,
+  mcpToolDefinition,
+  okOutcome,
+  resultText,
+  toolsListResult,
+} from "../dist/index.js";
 
 const reg = defaultRegistry();
 
@@ -115,4 +123,25 @@ test("the text of a result is one JSON document with a line for each item of a l
   const lines = text.split("\n");
   assert.equal(lines.filter((line) => line.startsWith('{"id":')).length, 3);
   assert.equal(lines.filter((line) => line.startsWith('{"url":')).length, 2);
+});
+
+test("a tool with long replies answers in text alone, and its listing promises no structure", async () => {
+  const listed = new Map(toolsListResult("legacy").tools.map((tool) => [tool.name, tool]));
+  for (const name of ["get_site_research", "query_data_source", "get_task_result"]) {
+    assert.equal("outputSchema" in listed.get(name), false, name);
+    // The contract still says what the text holds, and servers check replies against it
+    assert.ok(mcpToolDefinition(name).outputSchema, name);
+  }
+  assert.ok(listed.get("plan_teardown").outputSchema);
+
+  const value = { status: "failed", task_id: "task_1", tool: "query_data_source", error: { code: "INTERNAL_ERROR" } };
+  const call = async (name, args) => {
+    const message = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } };
+    return (await handleMcpMessage(JSON.stringify(message), async () => okOutcome(value))).body.result;
+  };
+  const long = await call("get_task_result", { task_id: "task_1" });
+  assert.equal(long.structuredContent, undefined);
+  assert.deepEqual(JSON.parse(long.content[0].text).error, value.error);
+  const short = await call("get_my_projects", {});
+  assert.deepEqual(JSON.parse(short.content[0].text), short.structuredContent);
 });

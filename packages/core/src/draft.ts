@@ -131,12 +131,12 @@ export const DRAFT_CONTENT_FIELDS = [
   "timeline",
 ] as const satisfies readonly (keyof Draft)[];
 
-/** How long a checked draft can still be saved. */
+/** How long a checked draft can still be changed or saved. */
 export const CHECKED_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 
-/** Why a `draft_id` cannot be saved, with what to do about it. */
+/** Why a `draft_id` cannot be used, with what to do about it. */
 export const UNKNOWN_DRAFT_ID =
-  "no checked draft on this plan has this id: it is over 24 hours old, belongs to another plan, or was not returned as `draft_id`; send the complete draft again and save with the `draft_id` in the reply";
+  "no draft of this plan has this id: it is over 24 hours old, belongs to another plan, or was not returned as `draft_id`; send the complete draft again and go on with the `draft_id` in the reply";
 
 export interface DraftProblem {
   code?: string;
@@ -144,19 +144,9 @@ export interface DraftProblem {
   problem: string;
 }
 
-/** A call either sends a draft to check or names a checked one to save: what is wrong when it does both or neither. */
-export function saveCallProblems(args: Record<string, unknown>): DraftProblem[] {
-  const content = DRAFT_CONTENT_FIELDS.filter((field) => args[field] !== undefined);
-  if (args.draft_id !== undefined)
-    return content.map((path) => ({
-      path,
-      problem: "leave it out when saving; `draft_id` already names the checked draft",
-    }));
-  if (content.length) return [];
-  return [
-    { path: "draft_id", problem: "send a draft to check it, or the `draft_id` of a checked draft to save it" },
-  ];
-}
+/** Why a stored draft cannot be saved yet. */
+export const INCOMPLETE_DRAFT =
+  "a report needs one_pager and, except on a quick plan, chapters; send what is missing with this draft_id";
 
 /** Whether a draft holds all a saved report needs: the one-page summary and, except on a quick plan, chapters. */
 export function isCompleteDraft(draft: Draft, mode: string | null): boolean {

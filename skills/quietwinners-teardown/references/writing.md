@@ -206,7 +206,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 1. Call `get_site_research` (`site`, `plan_id`, `views`, `detail: "gaps"`) to check `coverage.missing` (`not_found` is not a gap). Return fillable missing questions to the main agent before drafting and re-dispatch with the same `idempotency_key`; note unfillable gaps briefly per Rules 3 and 5.
 2. Fetch findings view by view (`detail: "findings"`), then, except on `quick`, the evidence once (`detail: "evidence"`, `limit: 100`), paginating until `next_cursor` is `null`.
 3. Plan figures upfront and check them with `save_teardown_report` (`figures` only; poll `get_task_result` if `pending`). Lock figures from `figures[].shows`.
-4. Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), `chapters`, and `score_basis` around `shows`, check the complete draft until the reply has a `draft_id`, then save with only `plan_id`, `idempotency_key`, and that `draft_id` (saving completes the plan; unaccepted plans return `PLAN_CLOSED`).
+4. Add `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), `chapters`, and `score_basis` around `shows` to the same draft (`draft_id`), sending only what is new or changed, until `ok` and `complete` are `true`. Then save with only `plan_id`, `idempotency_key`, and the last `draft_id` (saving completes the plan; unaccepted plans return `PLAN_CLOSED`).
 
 ### Choosing the right figure
 

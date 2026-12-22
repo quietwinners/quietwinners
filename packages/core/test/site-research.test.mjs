@@ -162,6 +162,7 @@ test("asked for some units, evidence is what their answers and sub-items rest on
   assert.deepEqual(await ids({ units: ["pricing"] }), ["e1", "e3", "e4"]);
   assert.deepEqual(await ids({ units: ["traffic"] }), ["e2"]);
   assert.deepEqual(await ids({ units: ["rivals"] }), []);
+  assert.deepEqual(await ids({ questions: ["pricing.terms"] }), ["e1", "e4"]);
   assert.deepEqual(await ids({}), ["e1", "e2", "e3", "e4", "e5"], "also what no answer cites yet");
 });
 
