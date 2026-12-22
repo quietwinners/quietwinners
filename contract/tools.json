@@ -1,6 +1,6 @@
 {
-  "interface_version": "3.8.0",
-  "registry_version": "3.8.0",
+  "interface_version": "3.9.0",
+  "registry_version": "3.9.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -4256,7 +4256,7 @@
                     "maxLength": 2048
                   },
                   "quote": {
-                    "description": "**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`; must match text on `url` exactly (`QUOTE_NOT_FOUND` otherwise), so open the page instead of copying a search snippet. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.",
+                    "description": "**Copy the text word for word in the source page's original language; never translate or paraphrase it.** Required for `quote`; must match text on `url` exactly, so open the page instead of copying a search snippet. A `QUOTE_NOT_FOUND` reply gives the page's `closest` passage when one is similar: if it is the one you meant, send its text. Keep to one short contiguous excerpt (up to 125 chars, or your fetch tool's verbatim limit if lower) without joining separate passages with ellipses. Omit for `observation`.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 500
@@ -4721,6 +4721,24 @@
                       },
                       "detail": {
                         "type": "string"
+                      },
+                      "closest": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "differences": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "differences"
+                        ]
                       },
                       "screenshot": {
                         "type": "string",
@@ -28756,7 +28774,7 @@
     {
       "code": "QUOTE_NOT_FOUND",
       "retryable": false,
-      "message": "The server fetched `url` but could not find the exact `quote`; check the verbatim original-language text on the page and resubmit.",
+      "message": "The server fetched `url` but could not find the exact `quote`. If the reply's `closest` passage is the one you meant, send its text; otherwise copy the original-language text from the page again.",
       "data": {
         "type": "object",
         "properties": {

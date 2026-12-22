@@ -102,7 +102,7 @@ This question hit the rejection limit for this plan; record it as `uncertain` (w
 
 ## QUOTE_NOT_FOUND
 
-The server fetched `url` but could not find the exact `quote`; check the verbatim original-language text on the page and resubmit.
+The server fetched `url` but could not find the exact `quote`. If the reply's `closest` passage is the one you meant, send its text; otherwise copy the original-language text from the page again.
 
 ## SOURCE_UNAVAILABLE
 

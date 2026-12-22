@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { closestPassage, locateQuote, quotablePage } from "../dist/index.js";
+import { closestPassage, findQuote, locateQuote, offeredPassage, quotablePage } from "../dist/index.js";
 
 const PAGE = quotablePage(`# How we priced the add-on
 
@@ -92,5 +92,37 @@ describe("closestPassage", () => {
     const near = closestPassage(long, "refunds stayed under 5.2% for a whole autumn season");
     assert.equal(near.text, "refunds stayed under 5.2% for the whole autumn season.");
     assert.ok(performance.now() - started < 5_000);
+  });
+});
+
+describe("offeredPassage", () => {
+  const FEES = quotablePage(`## Payments
+
+Access a complete payments platform with simple, pay-as-you-go pricing.
+
+2.9% + 30\u00a2
+
+per successful transaction for domestic cards
+
++1.5% for international cards`);
+
+  test("offers the page's own text, which passes the check when it is sent back", () => {
+    const wrong = "2.9% + $0.30 per successful transaction for domestic cards";
+    assert.equal(findQuote(FEES.text, wrong), null);
+    const offered = offeredPassage(FEES, wrong);
+    assert.equal(offered.text, "2.9% + 30\u00a2 per successful transaction for domestic cards");
+    assert.deepEqual(offered.differences, ['you wrote "+ $0.30 per", the page says "+ 30\u00a2 per"']);
+    assert.ok(findQuote(FEES.text, offered.text));
+  });
+
+  test("offers nothing when nothing on the page is similar, or the passage is too long to send", () => {
+    assert.equal(offeredPassage(FEES, "Our team has grown to forty people since the spring launch"), null);
+    assert.equal(offeredPassage(FEES, "\u201d ... \u201d"), null);
+    assert.equal(offeredPassage(quotablePage(""), "2.9% + $0.30 per transaction"), null);
+    const words = Array.from({ length: 90 }, (_, i) => `sentence${i}`);
+    const long = quotablePage(words.join(" "));
+    const changed = words.with(45, "another").join(" ");
+    assert.ok(closestPassage(long, changed));
+    assert.equal(offeredPassage(long, changed), null);
   });
 });
