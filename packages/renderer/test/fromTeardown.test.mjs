@@ -4,7 +4,7 @@ import test from "node:test";
 import { teardownReport } from "../dist/report/fromTeardown.js";
 import "../dist/report/lib/allLocales.js";
 import { coverFacts } from "../dist/report/factModel.js";
-import { savedBlockDrawable } from "../dist/report/lib/panels.js";
+import { savedBlockDrawable, savedBlockSummary } from "../dist/report/lib/panels.js";
 import { figureNumbering } from "../dist/report/lib/refs.js";
 import { compositeScore } from "../dist/report/lib/scores.js";
 import { shownAds } from "../dist/report/model.js";
@@ -204,6 +204,42 @@ test("ads are a figure once a library has some, and zeros alone are not", () => 
   assert.deepEqual(drawn({ meta: library("ok", { total: 12 }), google: none }), ["meta", "google"]);
   assert.deepEqual(drawn({ meta: library("ok", { active_total: 3 }) }), ["meta"]);
   assert.deepEqual(drawn({ google: library("ok", { creatives: [{ text: "Try it" }] }) }), ["google"]);
+});
+
+test("a block says in a few words what it would draw, and nothing when it is left out", () => {
+  const month = (visits) => ({ month: "2026-11", visits });
+  const seo = { top_keywords: [{ keyword: "convert wav" }], serp: [], backlinks: null };
+  const ads = { status: "ok", total: 12, active_total: 3, creatives: [] };
+  for (const [block, data, summary] of [
+    [
+      "traffic-block",
+      { trend: [month(1), month(2)], channels: [{ channel: "search", share: 1 }], countries: [] },
+      "2 months of visits, 1 channel",
+    ],
+    [
+      "seo-panel",
+      { ...seo, organic_keywords: 358, organic_etv: 2_737_264 },
+      "358 ranking keywords, estimated visits from search, 1 top keyword",
+    ],
+    ["seo-panel", { terms: [{ keyword: "convert wav", share: 40 }] }, "1 search term"],
+    ["seo-panel", { terms: [] }, null],
+    ["seo-panel", { organic_keywords: 0 }, "0 ranking keywords"],
+    ["cluster-panel", [{ template: "/convert/*" }, { template: "/blog/*" }], "2 groups of pages"],
+    ["cluster-panel", [], null],
+    ["ads-panel", { google: { status: "empty", total: 0 }, meta: ads }, "Meta 12 ads, Google 0 ads"],
+    ["ads-panel", { google: { status: "empty", total: 0 } }, null],
+    [
+      "product-panel",
+      { site_screenshots: [{ page: "home" }], apps: [{ store: "play", status: "ok" }, { store: "appstore", status: "not_found" }] },
+      "1 screenshot, Google Play listing",
+    ],
+    ["product-panel", { notes: [{ kind: "no_store_links" }] }, null],
+    ["traffic-block", null, null],
+    ["weather-panel", { trend: [month(1)] }, null],
+  ]) {
+    assert.equal(savedBlockSummary(block, data), summary, block);
+    assert.equal(savedBlockDrawable(block, data), summary !== null, block);
+  }
 });
 
 test("a partial search reading is filled in before it is judged", () => {

@@ -3,6 +3,7 @@ export * from "./contextPack.js";
 export * from "./contract.js";
 export * from "./coverage.js";
 export * from "./draft.js";
+export * from "./evidenceDetail.js";
 export * from "./figureValues.js";
 export * from "./freshness.js";
 export * from "./handlers.js";
