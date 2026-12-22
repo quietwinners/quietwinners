@@ -34,7 +34,7 @@ function summaryOf({ one_pager: page, title, tagline }: ReportDocument) {
 }
 
 /** The one-page summary. Nothing for reports without one. */
-export function OnePageSummary() {
+function OnePageSummary() {
   const { report, locale } = useReport();
   const t = reportText(locale);
   const summary = summaryOf(report);

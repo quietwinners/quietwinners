@@ -38,7 +38,20 @@
   background: var(--rq-panel);
 }
 
-/* In the card at the top of a chapter, in place of the reasoning or the storyline */
+/* In the card at the top of a chapter: as high as a title of one line, with a gray bar in it */
+.rq-ghost-title {
+  position: relative;
+}
+
+.rq-ghost-title::before {
+  content: "";
+  position: absolute;
+  inset: 0.3em 42% 0.3em 0;
+  border-radius: 2px;
+  background: var(--rq-panel);
+}
+
+/* In the same card, in place of the reasoning or the storyline */
 .rq-scorecard-r .rq-ghosts {
   margin-top: 18px;
 }
