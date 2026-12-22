@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  citedNumbers,
   defaultRegistry,
   evidenceInfo,
   latestFindings,
@@ -239,5 +240,70 @@ test("a draft is told what readers would miss, and only about answers there are"
       ({ code }) => code,
     ),
     ["NO_SCORES"],
+  );
+});
+
+test("timeline events check dates, marks, citations, and warn when overview omits them", () => {
+  const problems = readerProblems(
+    {
+      timeline: [
+        { date: "2024-03-01", kind: "identity", event: "Domain registered.", refs: ["e1"] },
+        { timing_note: "Early 2025", kind: "product", event: "Launched public beta [e1]." },
+        { kind: "growth", event: "Missing date and note." },
+        { date: "2025-02-30", kind: "deal", event: "Impossible calendar date." },
+        {
+          date: "2025-06",
+          timing_note: "Mid-year [e1]",
+          kind: "public",
+          event: "See [fig:a] and [e9].",
+          refs: ["e8"],
+        },
+      ],
+    },
+    new Set(["e1"]),
+  );
+  assert.deepEqual(
+    problems.map(({ code, path }) => [code, path]),
+    [
+      ["TIMELINE_DATE_REQUIRED", "timeline[2]"],
+      ["INVALID_TIMELINE_DATE", "timeline[3].date"],
+      ["TIMELINE_NOTE_MARKS", "timeline[4].timing_note"],
+      ["FIGURE_IN_TIMELINE", "timeline[4].event"],
+      ["UNKNOWN_EVIDENCE", "timeline[4].event"],
+      ["UNKNOWN_EVIDENCE", "timeline[4].refs"],
+    ],
+  );
+  assert.deepEqual(
+    citedNumbers({
+      plan_id: "p1",
+      idempotency_key: "key-12345678",
+      timeline: [
+        { date: "2024-03", kind: "product", event: "Launched [e2].", refs: ["e1", "e2"] },
+      ],
+    }),
+    ["e2", "e1"],
+  );
+
+  const launchFindings = [finding("launch", "origin.launch", "2024-03-01")];
+  const overviewChapter = {
+    key: "overview",
+    title: "Overview",
+    sections: [{ heading: "Origin", body: "Built in 2024 [e1]." }],
+  };
+  assert.deepEqual(
+    readerWarnings({ chapters: [overviewChapter] }, { reg, findings: launchFindings, now }).map(
+      ({ code, path }) => [code, path],
+    ),
+    [["TIMELINE_MISSING", "timeline"]],
+  );
+  assert.deepEqual(
+    readerWarnings(
+      {
+        chapters: [overviewChapter],
+        timeline: [{ date: "2024-03-01", kind: "product", event: "Launched.", refs: ["e1"] }],
+      },
+      { reg, findings: launchFindings, now },
+    ),
+    [],
   );
 });

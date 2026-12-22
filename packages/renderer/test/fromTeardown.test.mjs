@@ -525,3 +525,47 @@ test("gaps are named once, and a teardown without any has none", () => {
     { missing: [], expired: [], untested: true },
   );
 });
+
+test("timeline attaches to the overview chapter and joins source numbering in reading order", () => {
+  const { report, ledger } = teardown({
+    chapters: [
+      chapter("overview", ["Origin story [e2]."]),
+      chapter("growth", ["Search grew [e3]."]),
+    ],
+    timeline: [
+      { date: "2023-05-01", kind: "identity", event: "Domain registered.", refs: ["e1"] },
+      { timing_note: "Late 2024", kind: "growth", event: "Traffic crossed 1M visits [e2]." },
+    ],
+    evidence: [line("e1"), line("e2"), line("e3")],
+  });
+  assert.equal(report.history_section, "overview-s1");
+  assert.equal(report.timeline.length, 2);
+  assert.deepEqual(report.timeline[0], {
+    date: "2023-05-01",
+    event: "Domain registered.",
+    kind: "identity",
+    phase: "",
+    timing_note: "",
+    sources: ["e1"],
+  });
+  assert.deepEqual(report.timeline[1], {
+    date: "",
+    event: "Traffic crossed 1M visits [e2].",
+    kind: "growth",
+    phase: "",
+    timing_note: "Late 2024",
+    sources: [],
+  });
+  // Timeline comes before overview prose in reading order, so e1 is numbered before e2 and e3.
+  assert.equal(ledger.numbers.get("e1"), 1);
+  assert.equal(ledger.numbers.get("e2"), 2);
+  assert.equal(ledger.numbers.get("e3"), 3);
+
+  // Without an overview chapter, timeline falls back to the first chapter.
+  const noOverview = teardown({
+    chapters: [chapter("growth", ["Search grew [e2]."])],
+    timeline: [{ date: "2024-06", kind: "growth", event: "Search spike.", refs: ["e1"] }],
+    evidence: [line("e1"), line("e2")],
+  });
+  assert.equal(noOverview.report.history_section, "growth-s1");
+});

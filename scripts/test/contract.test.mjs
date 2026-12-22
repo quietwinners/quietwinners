@@ -1108,6 +1108,21 @@ test('contract 3.4.0 adds official report comparison metadata, wall-clock durati
   assert.doesNotMatch(noticesText, /check its price with `get_teardown_report`/);
 });
 
+test('contract 3.6.0 adds optional timeline on save_teardown_report', () => {
+  const contract = json(join(ROOT, 'contract', 'tools.json'));
+  assert.equal(contract.interface_version, '3.7.0');
+  assert.equal(contract.registry_version, '3.7.0');
+
+  const tools = builtTools();
+  const saveIn = tools.save_teardown_report.inputSchema;
+  assert.ok('timeline' in saveIn.properties, 'save_teardown_report must expose optional timeline');
+  assert.ok(!saveIn.required.includes('timeline'), 'timeline must stay optional');
+  const item = saveIn.properties.timeline.items;
+  assert.deepEqual(item.properties.kind.enum, ['identity', 'product', 'deal', 'growth', 'public']);
+  assert.deepEqual(item.required, ['kind', 'event']);
+  assert.equal(item.additionalProperties, false);
+});
+
 test('the copy scripts ignore git variables a hook exports', () => {
   const repo = copyRepo();
   const git = (cwd, ...args) =>

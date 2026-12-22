@@ -568,6 +568,12 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `score_basis.entry` | string | no | up to 400 characters | Why `scores.entry` came out as it did: what current options leave open for a newcomer, or what blocks the way. |
 | `score_basis.playbook` | string | no | up to 400 characters | Why `scores.playbook` came out as it did: what a newcomer could copy, and what they could not get. |
 | `score_basis.build` | string | no | up to 400 characters | Why `scores.build` came out as it did: what one person with an AI coding assistant can put together quickly, and what slows them down. |
+| `timeline` | array of object | no | at most 20 items | Chronological key moments shown at the top of the `overview` chapter (or the first chapter when `overview` is absent). Supply 3-12 dated milestones in `full` teardowns and whenever `overview` is written; leave out `[fig:...]` tags. |
+| `timeline[].date` | string | no | pattern `^[0-9]{4}(-(0[1-9]\|1[0-2])(-(0[1-9]\|[12][0-9]\|3[01]))?)?$` | Event date as YYYY, YYYY-MM, or YYYY-MM-DD. Omit only when the exact date is unknown and set `timing_note` instead. |
+| `timeline[].timing_note` | string | no | up to 60 characters | Short timing label when `date` is unknown (such as "Early 2024"), or brief timing context shown beneath `date`. Carries no evidence ids or figures. |
+| `timeline[].kind` | one of `identity`, `product`, `deal`, `growth`, `public` | yes |  | Event category: `identity` (domain, founding, ownership, or rebrand), `product` (launch, major release, pivot, or pricing change), `deal` (funding, acquisition, or partnership), `growth` (traffic inflection, viral wave, or channel launch), or `public` (press, lawsuit, outage, or policy incident). |
+| `timeline[].event` | string | yes | up to 240 characters | One concise sentence describing what happened, written directly in the report `language`. Cite evidence via `refs` (or inline `[e12]`). |
+| `timeline[].refs` | array of string | no | at most 10 items | Evidence ids (such as e12) backing this event. |
 
 On a self-hosted server these parameters read:
 

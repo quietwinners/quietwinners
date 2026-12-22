@@ -6,6 +6,7 @@ import {
   type TeardownEvidence,
   type TeardownFigure,
   type TeardownReport,
+  type TeardownTimelineEvent,
   teardownReport,
 } from "./fromTeardown.js";
 import type { Lang } from "./lib/langs.js";
@@ -32,6 +33,7 @@ export interface SavedTeardown {
   scorecard: unknown;
   chapters: readonly TeardownChapter[];
   figures: readonly TeardownFigure[];
+  timeline?: readonly TeardownTimelineEvent[];
   data_blocks: Readonly<Record<string, unknown>>;
   evidence: readonly TeardownEvidence[];
 }
@@ -56,6 +58,7 @@ export function savedTeardownReport(
     scorecard: teardownScorecard(teardown.scorecard),
     chapters: teardown.chapters,
     figures: teardown.figures,
+    timeline: teardown.timeline,
     data_blocks: teardown.data_blocks,
     evidence: teardown.evidence,
     ...teardownCoverage(teardown.coverage, savedAt, language),

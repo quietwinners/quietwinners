@@ -28,7 +28,15 @@ import {
   useState,
 } from "react";
 
-import { excerptClip, fitRows, marginPiles, type RowFit } from "../citationLayout.js";
+import {
+  excerptClip,
+  fitRows,
+  groupHeight,
+  marginPiles,
+  restingRows,
+  type RowFit,
+  type RowSizes,
+} from "../citationLayout.js";
 import { sanitizeRendererHref, useRendererContext } from "../i18n.js";
 import { useMedia } from "../useMedia.js";
 import { BlockContext, sameBlock, useBlock, useCiteScope } from "./CiteScope.js";
@@ -136,7 +144,10 @@ export const sameFit = (a: RowFit | null, b: RowFit | null): boolean =>
 /** Fits source rows inside a measured vertical budget without changing page height on hover. */
 export function useRowFit(
   list: RefObject<HTMLElement | null>,
-  measure: (list: HTMLElement, metrics: RowMetrics) => { area: number; tolerance?: number } | null,
+  measure: (
+    list: HTMLElement,
+    metrics: RowMetrics,
+  ) => { area: number; tolerance?: number; limit?: number } | null,
   current: CurrentRow | null,
   watch: (list: HTMLElement) => Element | null,
 ): RowFit | null {
@@ -162,6 +173,7 @@ export function useRowFit(
         area: box.area,
         current: row && current ? { index, height: fullHeight(row, current, metrics) } : null,
         tolerance: box.tolerance ?? 0,
+        limit: box.limit ?? rows.length,
       });
     clipRows(rows, row, current?.expanded && !current.loading ? (next?.budget ?? null) : null);
     setFit((old) => (sameFit(old, next) ? old : next));
@@ -225,7 +237,8 @@ export function ownReserve(group: HTMLElement): number {
   return reserve;
 }
 
-export function quietContent(group: HTMLElement, row: number): number {
+/** Height of a group at rest. `data-shown` holds how many rows it shows when that is not all. */
+export function quietContent(group: HTMLElement, sizes: RowSizes): number {
   if (group.hasAttribute("data-unfolded")) {
     const items = [...group.children].filter((item) => item.getClientRects().length > 0);
     const first = items[0];
@@ -234,16 +247,44 @@ export function quietContent(group: HTMLElement, row: number): number {
       ? last.getBoundingClientRect().bottom - first.getBoundingClientRect().top
       : 0;
   }
-  const gap = Number.parseFloat(getComputedStyle(group).rowGap) || 0;
-  const count = group.querySelectorAll(CARD_CHILD_SELECTOR).length;
-  return count * row + Math.max(0, count - 1) * gap;
+  const count = rowCount(group);
+  return groupHeight(Number(group.dataset.shown) || count, count, sizes);
 }
 
-export function settlePiles(main: HTMLElement | null): void {
+const rowCount = (group: HTMLElement): number => group.querySelectorAll(CARD_CHILD_SELECTOR).length;
+
+/** Where the text of a section ends. Margin groups float, so they are not part of its blocks. */
+function textBottom(main: HTMLElement): number {
+  return Math.max(
+    ...[...main.children]
+      .filter((block) => block.getClientRects().length > 0)
+      .map((block) => block.getBoundingClientRect().bottom),
+  );
+}
+
+/** Groups of a section that show only some of their rows at rest, with the number of those rows. */
+export type RestingRows = ReadonlyMap<HTMLElement, number>;
+
+/**
+ * Marks which margin groups of a section follow each other without a gap. `onRows` also asks how
+ * many rows each of them should show at rest.
+ */
+export function settlePiles(
+  main: HTMLElement | null,
+  onRows?: (rows: RestingRows) => void,
+): void {
   const groups = marginGroups(main);
-  if (!main || !groups.length) return;
+  if (!main || !groups.length) {
+    onRows?.(new Map());
+    return;
+  }
   const sample = main.querySelector<HTMLElement>(QUIET_CARD_SELECTOR);
-  const row = sample?.getBoundingClientRect().height || 35;
+  const metrics = rowMetrics(groups[0] as HTMLElement, { current: 35 });
+  const sizes: RowSizes = {
+    row: sample?.getBoundingClientRect().height || metrics.row,
+    gap: metrics.gap,
+    fold: metrics.fold + metrics.gap,
+  };
   const margins = groups.map((group) => {
     const style = getComputedStyle(group);
     return {
@@ -251,16 +292,32 @@ export function settlePiles(main: HTMLElement | null): void {
       bottom: Number.parseFloat(style.marginBottom) || 0,
     };
   });
-  const { joined } = marginPiles({
+  const spots = {
     anchors: groups.map(
       (group, k) =>
         (group.parentElement ?? group).getBoundingClientRect().top + (margins[k]?.top ?? 0),
     ),
-    contents: groups.map((group) => quietContent(group, row)),
     reserves: groups.map(ownReserve),
     gaps: groups.map((_, k) =>
       k > 0 ? (margins[k - 1]?.bottom ?? 0) + (margins[k]?.top ?? 0) : 0,
     ),
+  };
+  if (onRows) {
+    const counts = groups.map(rowCount);
+    const bottom = textBottom(main) - (margins[margins.length - 1]?.bottom ?? 0);
+    const rows = restingRows({ ...spots, counts, sizes, bottom });
+    onRows(
+      new Map(
+        groups.flatMap((group, k): [HTMLElement, number][] => {
+          const shown = rows[k] ?? 0;
+          return shown < (counts[k] ?? 0) ? [[group, shown]] : [];
+        }),
+      ),
+    );
+  }
+  const { joined } = marginPiles({
+    ...spots,
+    contents: groups.map((group) => quietContent(group, sizes)),
   });
   groups.forEach((group, k) => {
     const join = joined[k] === true;
@@ -270,10 +327,16 @@ export function settlePiles(main: HTMLElement | null): void {
   });
 }
 
-/** Coordinates margin group pile stacking across a `.rq-sec-main` / `.qw-sec-main` prose column. */
-export function useMarginPiles(main: RefObject<HTMLElement | null>): void {
+/**
+ * Coordinates margin group pile stacking across a `.rq-sec-main` / `.qw-sec-main` prose column.
+ * `onRows` must be stable; it is called on every pass, see `settlePiles`.
+ */
+export function useMarginPiles(
+  main: RefObject<HTMLElement | null>,
+  onRows?: (rows: RestingRows) => void,
+): void {
   useIsomorphicLayoutEffect(() => {
-    settlePiles(main.current);
+    settlePiles(main.current, onRows);
   });
   useEffect(() => {
     const element = main.current;
@@ -281,7 +344,7 @@ export function useMarginPiles(main: RefObject<HTMLElement | null>): void {
     let frame = 0;
     const schedule = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => settlePiles(element));
+      frame = requestAnimationFrame(() => settlePiles(element, onRows));
     };
     const resizeObserver =
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
@@ -320,7 +383,7 @@ export function useMarginPiles(main: RefObject<HTMLElement | null>): void {
       mutationObserver?.disconnect();
       resizeObserver?.disconnect();
     };
-  }, [main]);
+  }, [main, onRows]);
 }
 
 export function coverBelow(group: HTMLElement | null, active: boolean): void {

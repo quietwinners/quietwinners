@@ -521,6 +521,11 @@ CREATE INDEX IF NOT EXISTS idx_playbook_verifications_status_nudge
   ON playbook_verifications(status, nudge_count, updated_at);
 `;
 
+const TEARDOWN_TIMELINE_V6_SQL = `
+-- Key moments timeline stored with each saved teardown.
+ALTER TABLE teardowns ADD COLUMN timeline_json TEXT NOT NULL DEFAULT '[]';
+`;
+
 export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
   {
     version: 1,
@@ -546,6 +551,11 @@ export const SQLITE_MIGRATIONS: readonly SqliteMigration[] = [
     version: 5,
     name: "playbook_verifications",
     sql: PLAYBOOK_VERIFICATIONS_V5_SQL,
+  },
+  {
+    version: 6,
+    name: "teardown_timeline",
+    sql: TEARDOWN_TIMELINE_V6_SQL,
   },
 ];
 
@@ -833,6 +843,7 @@ function rowToTeardown(row: Record<string, unknown>): StoredTeardown {
     keyFacts: parseJson<StoredTeardown["keyFacts"]>(row.key_facts_json, {}),
     chapters: parseJson<StoredTeardown["chapters"]>(row.chapters_json, []),
     figures: parseJson<StoredTeardown["figures"]>(row.figures_json, []),
+    timeline: parseJson<NonNullable<StoredTeardown["timeline"]>>(row.timeline_json, []),
     dataBlocks: parseJson<Record<string, unknown>>(row.data_blocks_json, {}),
     scorecard: parseJson<StoredTeardown["scorecard"]>(row.scorecard_json, null),
     coverage: parseJson<StoredTeardown["coverage"]>(row.coverage_json, {
@@ -1319,9 +1330,9 @@ export class SqliteSiteResearchStore
         `INSERT INTO teardowns (
           id, host, plan_id, idempotency_key, draft_sha256, language, mode,
           focus_json, units_json, one_pager_json, key_facts_json, chapters_json,
-          figures_json, data_blocks_json, scorecard_json, coverage_json,
+          figures_json, timeline_json, data_blocks_json, scorecard_json, coverage_json,
           evidence_nos_json, versions_json, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         teardown.id,
@@ -1337,6 +1348,7 @@ export class SqliteSiteResearchStore
         JSON.stringify(teardown.keyFacts),
         JSON.stringify(teardown.chapters),
         JSON.stringify(teardown.figures),
+        JSON.stringify(teardown.timeline ?? []),
         JSON.stringify(teardown.dataBlocks),
         teardown.scorecard ? JSON.stringify(teardown.scorecard) : null,
         JSON.stringify(teardown.coverage),

@@ -6,6 +6,21 @@ import { citedEvidence, type Draft, type DraftProblem, figurePointers } from "./
 import { codeBlocks } from "./markdown.js";
 import { type AnswerContext, type AnswerFinding, COVER_LINE_OF } from "./savedAnswers.js";
 
+const TIMELINE_QUESTIONS = [
+  "origin.launch",
+  "origin.pivots",
+  "timeline_data.registered",
+  "timeline_data.first_seen",
+] as const;
+
+const FULL_DATE_RE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/;
+
+function isValidCalendarDate(date: string): boolean {
+  if (!FULL_DATE_RE.test(date)) return true;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+}
+
 /** Mistakes that would show on the page. `known` are the evidence IDs of the site. */
 export function readerProblems(draft: Draft, known: ReadonlySet<string>): DraftProblem[] {
   const problems: DraftProblem[] = [];
@@ -26,6 +41,34 @@ export function readerProblems(draft: Draft, known: ReadonlySet<string>): DraftP
     if (figurePointers(basis).length)
       at("FIGURE_IN_SCORE_BASIS", path, "figures cannot be placed in the basis of a score");
   }
+  draft.timeline?.forEach((item, i) => {
+    const path = `timeline[${i}]`;
+    const date = item.date?.trim() ?? "";
+    const note = item.timing_note?.trim() ?? "";
+    if (!date && !note) {
+      at(
+        "TIMELINE_DATE_REQUIRED",
+        path,
+        "a timeline event needs date (YYYY, YYYY-MM, or YYYY-MM-DD) or timing_note",
+      );
+    } else if (date && !isValidCalendarDate(date)) {
+      at("INVALID_TIMELINE_DATE", `${path}.date`, `${date} is not a valid calendar date`);
+    }
+    if (note && (citedEvidence(note).length || figurePointers(note).length)) {
+      at("TIMELINE_NOTE_MARKS", `${path}.timing_note`, "timing_note carries no evidence IDs or figures");
+    }
+    if (figurePointers(item.event).length) {
+      at("FIGURE_IN_TIMELINE", `${path}.event`, "figures cannot be placed in a timeline event");
+    }
+    for (const no of citedEvidence(item.event)) {
+      if (!known.has(no))
+        at("UNKNOWN_EVIDENCE", `${path}.event`, `${no} is not one of your evidence IDs for this site`);
+    }
+    for (const ref of item.refs ?? []) {
+      if (!known.has(ref))
+        at("UNKNOWN_EVIDENCE", `${path}.refs`, `${ref} is not one of your evidence IDs for this site`);
+    }
+  });
   draft.chapters?.forEach(({ sections }, i) =>
     sections.forEach(({ body }, j) => {
       const path = `chapters[${i}].sections[${j}].body`;
@@ -80,6 +123,18 @@ export function readerWarnings<F extends AnswerFinding>(
           path: `score_basis.${key}`,
           problem: `scores.${key} has a score but no reason, so readers see it without knowing why`,
         });
+  if (
+    draft.chapters?.some(({ key }) => key === "overview") &&
+    !(draft.timeline?.length) &&
+    TIMELINE_QUESTIONS.some((q) => answered.has(q))
+  ) {
+    warnings.push({
+      code: "TIMELINE_MISSING",
+      path: "timeline",
+      problem:
+        "origin or timeline findings are recorded, so add key milestones in timeline to show the Key moments timeline at the top of the overview chapter",
+    });
+  }
   draft.chapters?.forEach(({ key, sections }, i) => {
     if (key === "build" && !sections.some(({ body }) => codeBlocks(body).length))
       warnings.push({

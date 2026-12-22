@@ -1099,18 +1099,20 @@ describe("3.2.0 post-save playbook verification (E2E local self-hosted)", () => 
       rmSync(tmpDir, { recursive: true, force: true });
     }
 
-    // SQLite v4 -> v5 migration check.
+    // SQLite v4 -> v6 migration check.
     const db = new DatabaseSync(":memory:");
     try {
       const v4 = runSqliteMigrations(db, SQLITE_MIGRATIONS.slice(0, 4));
       assert.equal(v4, 4);
-      const v5 = runSqliteMigrations(db);
-      assert.equal(v5, LATEST_SCHEMA_VERSION);
-      assert.equal(LATEST_SCHEMA_VERSION, 5);
+      const latest = runSqliteMigrations(db);
+      assert.equal(latest, LATEST_SCHEMA_VERSION);
+      assert.equal(LATEST_SCHEMA_VERSION, 6);
       const cols = db.prepare("PRAGMA table_info(playbook_verifications)").all().map((c) => c.name);
       assert.ok(cols.includes("inspect_token"));
       assert.ok(cols.includes("inspect_fingerprint"));
       assert.ok(cols.includes("verified_fingerprint"));
+      const teardownCols = db.prepare("PRAGMA table_info(teardowns)").all().map((c) => c.name);
+      assert.ok(teardownCols.includes("timeline_json"));
     } finally {
       db.close();
     }
