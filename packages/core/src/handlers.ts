@@ -1299,13 +1299,17 @@ async function handleRecordFindings(
   // answers a server with a sign-in check instead of the page. A number keeps its post after the
   // query it came from has been asked again
   const posts = storedPosts(storedFindings);
-  const quoted = new Map(
-    evidenceInputs.flatMap((e) => {
-      const found =
-        e.kind === "quote" ? findPostQuote(posts, String(e.url), String(e.quote)) : null;
-      return found ? [[String(e.ref), found] as const] : [];
-    }),
-  );
+  const quotedIn = (records: readonly PostRecord[]) =>
+    new Map(
+      evidenceInputs.flatMap((e) => {
+        const found =
+          e.kind === "quote" ? findPostQuote(records, String(e.url), String(e.quote)) : null;
+        return found ? [[String(e.ref), found] as const] : [];
+      }),
+    );
+  const quoted = quotedIn(posts.filter((record) => !isSearchExcerpt(record)));
+  // A search excerpt has the words but does not settle the quote: the page is opened first
+  const excerpted = quotedIn(posts.filter(isSearchExcerpt));
   // Posts cited by their number are stored as evidence here; numbers given to evidence above win
   const citedPosts = [
     ...new Set(
@@ -1370,10 +1374,11 @@ async function handleRecordFindings(
     other.line.quote === item.line.quote &&
     JSON.stringify(other.line.steps) === JSON.stringify(item.line.steps);
   const store = (ref: string, item: NewEvidenceInput) => {
-    // One that could not be checked before and now was is worth a number of its own
-    const same = existingEvidence.find(
-      (e) => sameAs(item, e) && !(e.check === "host_quoted_unverified" && item.check === "verified"),
-    );
+    // The one that was checked wins; a quote checked only now is worth a number of its own
+    const alike = existingEvidence.filter((e) => sameAs(item, e));
+    const same =
+      alike.find((e) => e.check !== "host_quoted_unverified") ??
+      (item.check === "verified" ? undefined : alike[0]);
     if (same) {
       refToStored.set(ref, same);
       evidenceOut.push({
@@ -1412,6 +1417,11 @@ async function handleRecordFindings(
         continue;
       }
       const checked = verifyByRef.get(ref);
+      const excerpt = excerpted.get(ref);
+      if (excerpt && checked?.status !== "verified") {
+        storePost(ref, excerpt.record, excerpt.quote);
+        continue;
+      }
       if (checked?.status === "rejected") {
         const reasonCode = checked.reasonCode ?? "QUOTE_NOT_FOUND";
         const unseen = reasonCode === "QUOTE_NOT_FOUND" && !!url && isRedditPost(url);

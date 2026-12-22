@@ -3,6 +3,7 @@
 // data key is only ever asked with max_credits 0 here: it returns data that costs nothing (already
 // paid, or free) or a quote, and teardown collection never spends Quiet Winners credits.
 import {
+  askedFor,
   type KeyPlaces,
   missingKeyReason,
   providerAnswers,
@@ -395,7 +396,7 @@ export class RoutedDataFetcher implements DataFetcherPort {
         (p) => p.id !== "free_public" && providerAnswers(p, question, params),
       );
       if (keyed.some((p) => p.isConfigured())) return null;
-      const what = params.url && question === "social.mentions" ? `${question} by link` : question;
+      const what = askedFor(question, params);
       return keyed.length > 0
         ? missingKeyReason([what], keyed, this.keyPlaces())
         : `No data provider on this server answers ${what}.`;

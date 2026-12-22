@@ -100,6 +100,11 @@ export function providerAnswers(
   return provider.supportsQuestion(question) && (provider.takesParams?.(question, params) ?? true);
 }
 
+/** What a message about a missing key says was asked for: a question, or the form of it that takes another key. */
+export function askedFor(question: string, params: Readonly<Record<string, string>> = {}): string {
+  return question === "social.mentions" && params.url !== undefined ? `${question} by link` : question;
+}
+
 // ---- Provider config storage schema (validated via schema.ts, zero external validator deps) ----
 
 export interface ProviderEntryConfig {
@@ -452,7 +457,11 @@ export async function routeProviderFetch(
       status: "unconfigured",
       providerId: first.id,
       tier: first.tier,
-      reason: missingKeyReason(request.questions, candidates, places),
+      reason: missingKeyReason(
+        request.questions.map((q) => askedFor(q, request.params)),
+        candidates,
+        places,
+      ),
     };
   }
   return (

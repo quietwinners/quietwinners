@@ -33,6 +33,7 @@ import { LocalJudgmentRunner } from "./judgments.js";
 import type { SafeFetchOptions } from "./net/safeFetch.js";
 import {
   buildProviderChain,
+  deriveProviderFindingIdentity,
   FileProviderConfigStore,
   normalizeRemoteQuestionResult,
   persistProviderResultsToSiteResearch,
@@ -543,6 +544,27 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     );
   }
 
+  /** The result of a direct query with its posts under this server's own numbers, as site research keeps them. */
+  async function withLocalPosts(
+    host: string,
+    params: Readonly<Record<string, string>> | null | undefined,
+    result: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    if (!Array.isArray(result.results)) return result;
+    const { findingId } = deriveProviderFindingIdentity(POSTS_QUESTION, params);
+    const saved = (await siteResearch.getFindings(host)).find(
+      (f) => f.findingId === findingId && f.state === "valid",
+    );
+    const records = saved?.extra?.records;
+    if (!Array.isArray(records)) return result;
+    return {
+      ...result,
+      results: result.results.map((raw: unknown) =>
+        isRecord(raw) && raw.question === POSTS_QUESTION ? { ...raw, records } : raw,
+      ),
+    };
+  }
+
   /** Reads a slow Quiet Winners data request saved by this server, polling it with the data key. */
   async function remoteTaskResult(taskId: string): Promise<McpToolOutcome | null> {
     const remoteTask = siteResearch.getRemoteTask(taskId);
@@ -555,7 +577,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
         status: "done",
         task_id: remoteTask.taskId,
         tool: remoteTask.toolName,
-        result: remoteTask.result,
+        result: await withLocalPosts(remoteTask.host, remoteTask.params, remoteTask.result),
       });
     }
     if (remoteTask.status === "failed") {
@@ -609,6 +631,11 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     if (polled.value.status === "done") {
       const nested = isRecord(polled.value.result);
       let resultObj = isRecord(polled.value.result) ? polled.value.result : polled.value;
+      siteResearch.updateRemoteTask(remoteTask.taskId, {
+        status: "done",
+        result: resultObj,
+        updatedAt,
+      });
       if (remoteTask.toolName === "query_site_data" && Array.isArray(resultObj.results)) {
         const normalizedItems: ProviderQuestionResult[] = [];
         for (const rawItem of resultObj.results) {
@@ -619,7 +646,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
           remoteTask.host.trim() ||
           (typeof resultObj.host === "string" && resultObj.host.trim() ? resultObj.host.trim() : "");
         if (targetHost && normalizedItems.length > 0) {
-          const saved = await persistProviderResultsToSiteResearch({
+          await persistProviderResultsToSiteResearch({
             siteResearch,
             registry,
             host: targetHost,
@@ -630,22 +657,9 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
             params: remoteTask.params,
             now: nowFn(),
           });
-          const posts = saved.find((r) => r.question === POSTS_QUESTION)?.records;
-          if (posts) {
-            resultObj = {
-              ...resultObj,
-              results: resultObj.results.map((raw: unknown) =>
-                isRecord(raw) && raw.question === POSTS_QUESTION ? { ...raw, records: posts } : raw,
-              ),
-            };
-          }
+          resultObj = await withLocalPosts(targetHost, remoteTask.params, resultObj);
         }
       }
-      siteResearch.updateRemoteTask(remoteTask.taskId, {
-        status: "done",
-        result: resultObj,
-        updatedAt,
-      });
       return { ...polled, value: nested ? { ...polled.value, result: resultObj } : resultObj };
     }
     if (polled.value.status === "failed") {

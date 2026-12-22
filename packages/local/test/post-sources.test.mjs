@@ -16,8 +16,11 @@ after(() => Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true
 
 const json = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
-/** A server with these keys and a confirmed plan. `data` answers the calls to Quiet Winners data. */
-async function server(keys, data) {
+/**
+ * A server with these keys and a confirmed plan. `data` answers the calls to Quiet Winners data, `page`
+ * says how a page answers a quote, and `waits` has a slow request polled to its end.
+ */
+async function server(keys, data, { page = () => ({ status: "rejected", reasonCode: "QUOTE_NOT_FOUND" }), waits = false } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "qw-post-sources-"));
   dirs.push(dir);
   await writeFile(
@@ -29,7 +32,7 @@ async function server(keys, data) {
     dbPath: join(dir, "quietwinners.db"),
     env: { QUIETWINNERS_HOME: dir },
     dataFetcherOptions: { disableExternalApis: true },
-    providerWaitForCompletion: false,
+    providerWaitForCompletion: waits,
     byokFetchImpl: async (input, init) => {
       const url = new URL(typeof input === "string" ? input : input.url);
       const body = JSON.parse(String(init.body));
@@ -59,7 +62,7 @@ async function server(keys, data) {
       queryOnDemand: (...args) => real.queryOnDemand(...args),
       availableQuestions: (...args) => real.availableQuestions(...args),
     },
-    quoteVerifier: { verifyQuotes: async (requests) => requests.map((r) => ({ ref: r.ref, status: "rejected", reasonCode: "QUOTE_NOT_FOUND" })) },
+    quoteVerifier: { verifyQuotes: async (requests) => requests.map((r) => ({ ref: r.ref, ...page(r) })) },
   };
   const teardownTools = createToolDispatcher(local);
   const direct = new Set(["query_site_data", "get_task_result"]);
@@ -112,7 +115,10 @@ describe("posts from keyed providers", () => {
       const s = await server(keys);
       const read = await s.mentions({ url: POST });
       assert.equal(read.status, "failed");
-      assert.match(read.summary, /No key is configured for social\.mentions by link\. Add a key for Quiet Winners data /);
+      const missing = /No key is configured for social\.mentions by link\. Add a key for Quiet Winners data /;
+      assert.match(read.summary, missing);
+      const direct = await s.call("query_site_data", { host: "acme.example", questions: ["social.mentions"], params: { url: POST } });
+      assert.match(direct.failed, missing);
       assert.deepEqual(s.requests, []);
     }
   });
@@ -132,6 +138,24 @@ describe("posts from keyed providers", () => {
     assert.match(line.quote, /^I moved off Acme/);
     assert.equal(line.verbatim, false);
     assert.match((await s.findings())[0].value[0].text, /^I moved off Acme/);
+  });
+
+  it("opens the page for a quote it knows only from an excerpt, and keeps the best answer it got", async () => {
+    let opens = true;
+    const s = await server(["tavily"], undefined, { page: () => ({ status: opens ? "verified" : "host_quoted_unverified" }) });
+    await s.mentions(search);
+    const send = async (quote) => (await s.record([{ ref: "q1", kind: "quote", url: POST, quote }], ["q1"])).evidence[0];
+    opens = false;
+    const first = await send("the export kept failing");
+    assert.equal(first.check, "host_quoted_unverified");
+    opens = true;
+    const second = await send("the export kept failing");
+    assert.equal(second.check, "verified");
+    assert.notEqual(second.evidence_id, first.evidence_id);
+    // The page is down again: what was checked before stays checked
+    opens = false;
+    const third = await send("the export kept failing");
+    assert.deepEqual([third.check, third.evidence_id], ["verified", second.evidence_id]);
   });
 
   it("quotes the price of reading a thread, then numbers what was paid for so it can be cited", async () => {
@@ -166,13 +190,44 @@ describe("posts from keyed providers", () => {
     // Asked again, the finished task gives the same numbers
     const again = await s.call("get_task_result", { task_id: pending.task_id });
     assert.deepEqual(again.result.results[0].records.map((r) => r.ref), ["s1-1", "s1-2"]);
+    // The thread read in full has the words, whatever an excerpt of it was saved as before
+    await s.mentions(search);
+    const inFull = await s.record([{ ref: "q1", kind: "quote", url: POST, quote: "The export kept failing." }], ["q1"]);
+    assert.equal(inFull.evidence[0].check, "verified");
 
     const out = await s.record([], ["s1-1", "s1-2"]);
     assert.equal(out.findings[0].result, "accepted");
+    assert.deepEqual(out.evidence.map((e) => e.check), ["verified", "verified"]);
     const quotes = await Promise.all(out.evidence.map(async (e) => (await s.evidence(e.evidence_id)).line.quote));
     assert.equal(quotes[1], "I asked for a refund twice.");
     // A preview ends in an ellipsis the post does not have
     assert.ok(quotes[0].endsWith("The export kept failing."), quotes[0]);
-    assert.ok(s.requests.every((r) => r.host !== "api.tavily.com"));
+    // The search was the only thing asked of the web search key
+    assert.equal(s.requests.filter((r) => r.host === "api.tavily.com").length, 1);
+  });
+
+  it("gives a finished task the same numbers when the query itself was sent again meanwhile", async () => {
+    let finished = false;
+    const result = {
+      host: "acme.example",
+      results: [{ question: "social.mentions", status: "ok", charged_credits: 0.5, records: [{ ref: "s7-1", platform: "reddit", kind: "post", url: POST, text: "Acme is fine." }] }],
+      charged_credits: 0.5,
+    };
+    // Longer than the server waits, so the first call hands out the task instead
+    const pending = { status: "pending", task_id: "task_2", retry_after_seconds: 3_000 };
+    const s = await server(
+      ["quietwinners"],
+      () => {
+        const structuredContent = finished ? { status: "done", task_id: "task_2", tool: "query_site_data", result } : pending;
+        return { structuredContent, content: [{ type: "text", text: JSON.stringify(structuredContent) }] };
+      },
+      { waits: true },
+    );
+    const ask = { host: "acme.example", questions: ["social.mentions"], params: { url: POST }, max_credits: 0.5 };
+    assert.equal((await s.call("query_site_data", ask)).task_id, "task_2");
+    finished = true;
+    assert.equal((await s.call("query_site_data", ask)).results[0].records[0].ref, "s1-1");
+    const task = await s.call("get_task_result", { task_id: "task_2" });
+    assert.equal(task.result.results[0].records[0].ref, "s1-1");
   });
 });
