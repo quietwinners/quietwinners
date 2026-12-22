@@ -1264,7 +1264,7 @@ Optional 64-character SHA-256 hex digest of the current local Markdown body to r
 
 ### allow_duplicate
 
-Set true during `fork` only after `PLAYBOOK_DUPLICATE_DETECTED` confirmed the near-identical title is distinct. Defaults to false.
+Set true during `fork` only after `PLAYBOOK_DUPLICATE_DETECTED`, once you read the playbook with the same title and it is distinct. Defaults to false.
 
 ### validate_only
 

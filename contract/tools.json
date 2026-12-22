@@ -1,6 +1,6 @@
 {
-  "interface_version": "3.5.0",
-  "registry_version": "3.5.0",
+  "interface_version": "3.5.1",
+  "registry_version": "3.5.1",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -12849,7 +12849,7 @@
       "definition": {
         "name": "save_my_playbook",
         "title": "Save a private playbook or personal notes",
-        "description": "Create a private Quiet Winners playbook or attach `my_notes` to a private or official playbook. Spends no credits; never hard-deletes. To edit, fork, roll back, or archive, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids; save on approval. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url`: run `verify_my_playbook` (reviewer subagent if available), then reply in the user's language linking each `url` on its title, not the process or body; if the user asks, say plainly that every saved playbook is checked against its original source. Drafts and `note` saves return `url` directly. Never call from scheduled runs.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put user product details, project examples, `first_test`, and `runs` inside `my_notes`.\n\nWrite directly in the user's language like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` freshly from the body (never translate titles).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.\n- Active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. Active `L4` or `L5` `claim_check` needs >= 2 sources.\n\nSaves check fields, secrets, quotes, tags, and near-identical titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.",
+        "description": "Create a private Quiet Winners playbook or attach `my_notes` to a private or official playbook. Spends no credits; never hard-deletes. To edit, fork, roll back, or archive, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids; save on approval. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url`: run `verify_my_playbook` (reviewer subagent if available), then reply in the user's language linking each `url` on its title, not the process or body; if the user asks, say plainly that every saved playbook is checked against its original source. Drafts and `note` saves return `url` directly. Never call from scheduled runs.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put user product details, project examples, `first_test`, and `runs` inside `my_notes`.\n\nWrite directly in the user's language like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` freshly from the body (never translate titles).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.\n- Active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. Active `L4` or `L5` `claim_check` needs >= 2 sources.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -14040,7 +14040,7 @@
               "additionalProperties": false
             },
             "allow_duplicate": {
-              "description": "Set true during `create` only after `PLAYBOOK_DUPLICATE_DETECTED` confirmed the near-identical title is a distinct tactic. Defaults to false.",
+              "description": "Set true during `create` only after `PLAYBOOK_DUPLICATE_DETECTED`, once you read the playbook with the same title and it is a distinct tactic. Defaults to false.",
               "type": "boolean",
               "default": false
             },
@@ -15790,7 +15790,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Create a private Quiet Winners playbook locally (`local_pb_<slug>`) or attach `my_notes` stored alongside it. Spends no credits; never hard-deletes. To edit, fork, roll back, or archive, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids; save on approval. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url`: run `verify_my_playbook` (reviewer subagent if available), then reply in the user's language linking each `url` on its title, not the process or body; if the user asks, say plainly that every saved playbook is checked against its original source. Drafts and `note` saves return `url` directly. Never call from scheduled runs.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put user product details, project examples, `first_test`, and `runs` inside `my_notes`.\n\nWrite directly in the user's language like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` freshly from the body (never translate titles).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.\n- Active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. Active `L4` or `L5` `claim_check` needs >= 2 sources.\n\nSaves check fields, secrets, quotes, tags, and near-identical titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.",
+        "local_description": "Create a private Quiet Winners playbook locally (`local_pb_<slug>`) or attach `my_notes` stored alongside it. Spends no credits; never hard-deletes. To edit, fork, roll back, or archive, call `update_my_playbook`. Ask the user once before saving: list what you would save in plain words, one line each, in the user's language, without field names, types, tags, evidence levels, or ids; save on approval. Non-draft creates return `pending_verification` with `private_playbook_id` and no `url`: run `verify_my_playbook` (reviewer subagent if available), then reply in the user's language linking each `url` on its title, not the process or body; if the user asks, say plainly that every saved playbook is checked against its original source. Drafts and `note` saves return `url` directly. Never call from scheduled runs.\n\nPick `entry_kind` first: `tactic` when the reader carries something out, `claim_check` when they stop believing or measuring something. Keep the body general and shareable; put user product details, project examples, `first_test`, and `runs` inside `my_notes`.\n\nWrite directly in the user's language like a builder sharing notes with a peer:\n- Draft every field natively, and write `title` freshly from the body (never translate titles).\n- Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.\n- Active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. Active `L4` or `L5` `claim_check` needs >= 2 sources.\n\nSaves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.",
         "local_parameters": {
           "content.official_relations": "Not used on a self-hosted server: official playbooks live in the Quiet Winners cloud version.",
           "content.upstream": "Not used on a self-hosted server: official bases live in the Quiet Winners cloud version.",
@@ -18361,7 +18361,7 @@
               "pattern": "^[0-9a-fA-F]{64}$"
             },
             "allow_duplicate": {
-              "description": "Set true during `fork` only after `PLAYBOOK_DUPLICATE_DETECTED` confirmed the near-identical title is distinct. Defaults to false.",
+              "description": "Set true during `fork` only after `PLAYBOOK_DUPLICATE_DETECTED`, once you read the playbook with the same title and it is distinct. Defaults to false.",
               "type": "boolean",
               "default": false
             },
@@ -28748,7 +28748,7 @@
     {
       "code": "PLAYBOOK_DUPLICATE_DETECTED",
       "retryable": false,
-      "message": "A playbook with a near-identical title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `update_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic.",
+      "message": "A playbook with the same title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `update_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic.",
       "data": {
         "type": "object",
         "properties": {

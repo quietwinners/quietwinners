@@ -3030,7 +3030,7 @@ export class LocalPlaybookStore implements LocalPlaybookStorePort, PrivatePlaybo
       }));
     const candidateDedupeUrls = playbookDedupeSourceUrls(normalizedContent);
 
-    // Near-identical title check blocks unless allowDuplicate is true; same source URL with distinct title never blocks.
+    // The same title blocks unless allowDuplicate is true; the same source URL with a different title never blocks.
     if (!input.allowDuplicate) {
       const dup = detectDuplicatePlaybook(
         {

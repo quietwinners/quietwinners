@@ -323,14 +323,14 @@ describe("Local structured YAML/Markdown private playbooks CRUD, validation, ded
       const rawFile = readFileSync(join(playbooksDir, createdDetail.playbook.location), "utf8");
       assert.match(rawFile, /^private_playbook_id: local_pb_programmatic-seo-free-calculators-2026\n/);
 
-      // 1b. Near-identical title triggers PLAYBOOK_DUPLICATE_DETECTED unless allow_duplicate: true,
+      // 1b. The same title triggers PLAYBOOK_DUPLICATE_DETECTED unless allow_duplicate: true,
       // while same source URL with a distinct title saves and returns same_source_playbooks.
       const dupErr = await callExpectError(
         rt.dispatch,
         "save_my_playbook",
         {
           action: "create",
-          title: 'Programmatic SEO: Free Calculators 2026',
+          title: 'programmatic SEO:  "free" calculators [2026]',
           content: makeActiveContent(),
         },
         "PLAYBOOK_DUPLICATE_DETECTED",

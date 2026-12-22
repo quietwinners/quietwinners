@@ -379,15 +379,31 @@ describe("@quietwinners/core/playbook engine", () => {
     assert.equal(sameSource[0].private_playbook_id, "local_pb_free-calculators");
     assert.equal(sameSource[0].matched_url, "https://example.com/posts/free-calculators");
 
+    // Only the same title counts, ignoring letter case and extra spaces.
     const titleDup = detectDuplicatePlaybook(
       {
-        title: "Free Calculators for Organic Acquisition SEO",
+        title: "  free calculators for  organic SEO acquisition ",
         source_urls: ["https://other.com/post"],
       },
       existing,
     );
-    assert.ok(titleDup);
+    assert.equal(titleDup?.existing_playbook_id, "local_pb_free-calculators");
     assert.equal(titleDup.matched_url, null);
+    assert.equal(
+      detectDuplicatePlaybook({ title: existing[0].title, source_urls: ["https://example.com/posts/free-calculators#top"] }, existing)?.matched_url,
+      "https://example.com/posts/free-calculators",
+    );
+    assert.equal(detectDuplicatePlaybook({ title: existing[0].title, source_urls: [] }, [{ ...existing[0], archived: true }]), null);
+    assert.equal(detectDuplicatePlaybook({ title: "   ", source_urls: [] }, [{ ...existing[0], title: " " }]), null);
+
+    // Close wording never blocks: the words may match while the advice is the opposite, or the other way round.
+    for (const [title, other] of [
+      ["Free Calculators for Organic Acquisition SEO", existing[0].title],
+      ["Email trial users two days before their first charge", "Email trial users two days after their first charge"],
+      ["Remove the free trial from monthly plans", "Drop free trials on the monthly plan"],
+    ]) {
+      assert.equal(detectDuplicatePlaybook({ title, source_urls: [] }, [{ id: "p", title: other, source_urls: [] }]), null, title);
+    }
   });
 
   test("applies REINFORCE, CONFLICT, SUPERSEDE evolution patches and builds official-to-private forks", () => {
@@ -629,14 +645,13 @@ describe("@quietwinners/core/playbook engine", () => {
       ),
       null,
     );
-    const cjkDup = detectDuplicatePlaybook(
-      {
-        title: "\u514d\u8d39\u8ba1\u7b97\u5668\u83b7\u5ba2\u6253\u6cd5\u6307\u5357",
-        source_urls: ["https://b.example.com/2"],
-      },
-      cjkExisting,
+    // The same Chinese title blocks; one with two more characters does not.
+    const cjkDup = detectDuplicatePlaybook({ title: cjkExisting[1].title, source_urls: ["https://b.example.com/2"] }, cjkExisting);
+    assert.equal(cjkDup?.existing_playbook_id, "local_pb_cjk-2");
+    assert.equal(
+      detectDuplicatePlaybook({ title: `${cjkExisting[1].title}\u6307\u5357`, source_urls: ["https://b.example.com/2"] }, cjkExisting),
+      null,
     );
-    assert.ok(cjkDup && cjkDup.existing_playbook_id === "local_pb_cjk-2");
 
     // 3. YAML edge cases: @handle quoting, [R1]...[R1] strings, block scalar # headings and blank lines.
     const edgeContent = validActiveContent({

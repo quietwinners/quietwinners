@@ -438,13 +438,13 @@ describe("3.0.0 playbook intake overhaul (E2E local MCP)", () => {
         savedIds.push(res.private_playbook_id);
       }
 
-      // Near-identical title still blocks with PLAYBOOK_DUPLICATE_DETECTED.
+      // The same title still blocks with PLAYBOOK_DUPLICATE_DETECTED.
       await callExpectError(
         rt.dispatch,
         "save_my_playbook",
         {
           action: "create",
-          title: "Default Pricing Toggle to Annual Billing Plans",
+          title: "Default pricing toggle to annual billing",
           summary: "Duplicate title test.",
           content: makeQuotedTactic(),
         },

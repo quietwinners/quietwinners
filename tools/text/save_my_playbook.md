@@ -15,7 +15,7 @@ Write directly in the user's language like a builder sharing notes with a peer:
 - Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.
 - Active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. Active `L4` or `L5` `claim_check` needs >= 2 sources.
 
-Saves check fields, secrets, quotes, tags, and near-identical titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.
+Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.
 
 ## Local description
 
@@ -28,7 +28,7 @@ Write directly in the user's language like a builder sharing notes with a peer:
 - Ground `proof`, `comparison_table`, `why_it_works`, and `conflicts` with verbatim `quotes` whose `ref` points to the exact source page containing each quote.
 - Active `tactic` needs quoted `proof` or `my_notes.runs`; `why_it_works`, `skip_if`, and `examples` are optional. Active `L4` or `L5` `claim_check` needs >= 2 sources.
 
-Saves check fields, secrets, quotes, tags, and near-identical titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.
+Saves check fields, secrets, quotes, tags, and repeated titles (`PLAYBOOK_VALIDATION_FAILED`, `PLAYBOOK_DUPLICATE_DETECTED`). Multiple tactics from one URL return `same_source_playbooks`. Use `create` with `title`, `summary`, `content`, and optional `my_notes`; or `note` with `playbook_id` / `private_playbook_id` and `my_notes`.
 
 ## Parameters
 
@@ -610,7 +610,7 @@ Optional note pointing to internal analytics, ticket, or context for this run.
 
 ### allow_duplicate
 
-Set true during `create` only after `PLAYBOOK_DUPLICATE_DETECTED` confirmed the near-identical title is a distinct tactic. Defaults to false.
+Set true during `create` only after `PLAYBOOK_DUPLICATE_DETECTED`, once you read the playbook with the same title and it is a distinct tactic. Defaults to false.
 
 ### validate_only
 

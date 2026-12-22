@@ -32,7 +32,7 @@ Wait for the user to approve, strike, or reorder. Triage at most about 50 items 
 - Save approved rows without a second preview. Draft and save 1-2 active entries per turn rather than batch-dumping many full cards in one call, so each entry reads naturally on its own. Once all entries from one article are saved, dispatch post-save verification per [reviewer-brief.md](reviewer-brief.md) (you may verify a finished article while drafting the next, then collect all verified links before replying).
 - If the originals or checks change a row (it fails rubric §1, the author later reported something else, or it matches a different playbook), do not save that row. Report what changed.
 - When a later row covers the same tactic as an entry saved earlier in the same batch, update that entry via `update_my_playbook` (`action` `evolve`) instead of creating a second `NEW`.
-- Multiple distinct tactics from the same URL save without blocking; pass `allow_duplicate` only after a near-identical-title `PLAYBOOK_DUPLICATE_DETECTED` refusal when you read the existing entry and confirmed it is a different tactic.
+- Multiple distinct tactics from the same URL save without blocking; pass `allow_duplicate` only after a same-title `PLAYBOOK_DUPLICATE_DETECTED` refusal when you read the existing entry and confirmed it is a different tactic.
 - Stop and report on `PLAYBOOK_READ_LIMIT_REACHED`, `RATE_LIMITED`, `PRIVATE_PLAYBOOK_LIMIT_REACHED`, or a validation error you cannot fix.
 
 ## 4. Report once

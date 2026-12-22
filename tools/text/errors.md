@@ -226,7 +226,7 @@ Playbook content, notes, review checks, or local file failed the checks in `issu
 
 ## PLAYBOOK_DUPLICATE_DETECTED
 
-A playbook with a near-identical title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `update_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic.
+A playbook with the same title already exists (`existing_playbook_id`). Read it via `get_my_playbooks` and call `update_my_playbook` with `action` `evolve`, or pass `allow_duplicate` true for a distinct tactic.
 
 ## OPERATOR_NOT_FOUND
 

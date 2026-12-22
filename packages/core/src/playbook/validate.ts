@@ -51,7 +51,6 @@ import {
   resolvePlaybookTagIds,
   resolvePlaybookTeamSizeCondition,
   resolvePlaybookTimeToResultsCondition,
-  titleTokenSimilarity,
   type TagCatalogResolutionNode,
 } from "./vocab.js";
 
@@ -3050,9 +3049,15 @@ export function findSameSourcePlaybooks(
   return matches;
 }
 
+/** Titles are the same when they match exactly, ignoring letter case and extra spaces. */
+function sameTitleKey(title: string): string {
+  return title.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 /**
- * Checks incoming playbook against existing summaries by high title similarity (>= 80%).
- * Sharing a source URL with a distinct title no longer blocks creation; use `findSameSourcePlaybooks`
+ * Finds a non-archived existing playbook with the same title, so a repeated save does not store one entry twice.
+ * Whether differently worded titles describe the same tactic is the AI's call after reading the library.
+ * Sharing a source URL with a different title does not block creation; use `findSameSourcePlaybooks`
  * to return an informational note instead.
  */
 export function detectDuplicatePlaybook(
@@ -3067,32 +3072,25 @@ export function detectDuplicatePlaybook(
     archived?: boolean;
   }>,
 ): PlaybookDuplicateMatch | null {
+  const key = sameTitleKey(candidate.title);
+  if (!key) return null;
+  const match = existing.find((item) => !item.archived && sameTitleKey(item.title) === key);
+  if (!match) return null;
+
   const candidateUrls = new Set(
     candidate.source_urls
       .map(normalizePlaybookSourceUrl)
       .filter((u): u is string => u !== null),
   );
-
-  for (const item of existing) {
-    if (item.archived) continue;
-    const sim = titleTokenSimilarity(candidate.title, item.title);
-    if (sim >= 0.8) {
-      let matchedUrl: string | null = null;
-      for (const rawUrl of item.source_urls) {
-        const norm = normalizePlaybookSourceUrl(rawUrl);
-        if (norm && candidateUrls.has(norm)) {
-          matchedUrl = norm;
-          break;
-        }
-      }
-      return {
-        existing_playbook_id: item.id,
-        reason: `Title closely matches existing playbook "${item.title}" (similarity ${Math.round(sim * 100)}%). Use update_my_playbook with action "evolve" instead of creating a duplicate, or pass allow_duplicate: true.`,
-        matched_url: matchedUrl,
-      };
-    }
-  }
-  return null;
+  const matchedUrl =
+    match.source_urls
+      .map(normalizePlaybookSourceUrl)
+      .find((u): u is string => u !== null && candidateUrls.has(u)) ?? null;
+  return {
+    existing_playbook_id: match.id,
+    reason: `A playbook titled "${match.title}" already exists. Use update_my_playbook with action "evolve" instead of creating a duplicate, or pass allow_duplicate: true for a distinct tactic.`,
+    matched_url: matchedUrl,
+  };
 }
 
 function makeEmptyFallbackContent(): PlaybookContent {
