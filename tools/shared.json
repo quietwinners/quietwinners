@@ -38,7 +38,7 @@
       "minLength": 1,
       "maxLength": 64
     },
-    "assignment_id": {
+    "card_name": {
       "type": "string",
       "minLength": 1,
       "maxLength": 64
@@ -2150,6 +2150,10 @@
       "type": "string",
       "format": "date-time"
     },
+    "source_date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"
+    },
     "month": {
       "type": "string",
       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
@@ -2383,11 +2387,11 @@
         "locked"
       ]
     },
-    "assignment": {
+    "card": {
       "type": "object",
       "properties": {
-        "assignment_id": {
-          "$ref": "#/$defs/assignment_id"
+        "card": {
+          "$ref": "#/$defs/card_name"
         },
         "title": {
           "type": "string"
@@ -2412,15 +2416,105 @@
         },
         "runner": {
           "$ref": "#/$defs/runner"
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "waits_for": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/card_name"
+          }
         }
       },
       "required": [
-        "assignment_id",
+        "card",
         "units",
         "questions",
         "method_files",
-        "runner"
+        "runner",
+        "step",
+        "waits_for"
       ]
+    },
+    "lead": {
+      "type": "object",
+      "properties": {
+        "lead_id": {
+          "type": "string"
+        },
+        "seen": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        },
+        "card": {
+          "type": ["string", "null"]
+        },
+        "decision": {
+          "type": ["string", "null"]
+        },
+        "note": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["lead_id", "seen", "source", "why"]
+    },
+    "dead_end": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["blocked", "empty", "wrong_entity"]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "result": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": ["kind", "target", "source", "result"],
+      "additionalProperties": false
+    },
+    "unfinished": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "$ref": "#/$defs/question_id"
+        },
+        "missing": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "next_step": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        }
+      },
+      "required": ["missing", "next_step"],
+      "additionalProperties": false
     },
     "agent_source": {
       "type": "object",
@@ -2525,6 +2619,41 @@
               "answer"
             ]
           }
+        },
+        "derivation": {
+          "type": "string"
+        },
+        "search_scope": {
+          "type": "object",
+          "properties": {
+            "source_types": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "failed_source_types": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "queries": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "exhausted": {
+              "type": "boolean"
+            }
+          }
+        },
+        "reason": {
+          "type": "string"
+        },
+        "event_date": {
+          "type": "string"
         },
         "fresh": {
           "type": "boolean"

@@ -26,7 +26,14 @@ export interface FindingInput {
   evidence?: string[];
   sub_items?: SubItemInput[];
   derivation?: string;
-  search_scope?: { source_types: string[]; queries?: string[] };
+  search_scope?: {
+    source_types: string[];
+    /** Source types that were tried and could not be read. */
+    failed_source_types?: string[];
+    queries?: string[];
+    /** Every sensible source was checked and the basis is still thin. */
+    exhausted?: boolean;
+  };
   reason?: string;
   event_date?: string;
 }
@@ -34,6 +41,7 @@ export interface FindingInput {
 export type FindingReasonCode =
   | "INVALID_ARGUMENTS"
   | "QUESTION_NOT_IN_PLAN"
+  | "ALREADY_ANSWERED"
   | "QUESTION_REJECTION_LIMIT"
   | "QUOTE_NOT_FOUND"
   | "SITE_UNREACHABLE";
@@ -52,6 +60,8 @@ export interface RuleContext {
   rejectionLimitReached: boolean;
   evidence(ref: string): EvidenceLookup;
   candidateIds: ReadonlySet<string> | null;
+  /** Source types whose data never came back in this plan, with the data question that failed. */
+  unreadSources?: ReadonlyMap<string, string>;
 }
 
 export type FindingVerdict =
@@ -188,11 +198,27 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   }
   if (scopeRequired && f.search_scope) {
     const checked = new Set(f.search_scope.source_types);
-    const skipped = q.sources.filter((source) => !checked.has(source));
+    const failed = new Set(f.search_scope.failed_source_types ?? []);
+    const skipped = q.sources.filter((source) => !checked.has(source) && !failed.has(source));
     if (skipped.length) {
       add(
         ".search_scope.source_types",
-        `list every source type this question requires checking; missing ${skipped.join(", ")}`,
+        `list every source type this question requires checking; missing ${skipped.join(", ")} (a type that could not be read goes in failed_source_types)`,
+      );
+    }
+    // Not finding something takes a source that answered; an error, a block or a login wall is not one.
+    const claimed = q.sources.filter((source) => checked.has(source) && ctx.unreadSources?.has(source));
+    for (const source of claimed) {
+      add(
+        ".search_scope.source_types",
+        `${source} was not read: ${ctx.unreadSources!.get(source)} never came back in this plan; move ${source} to failed_source_types`,
+      );
+    }
+    const unread = q.sources.filter((source) => !checked.has(source) && failed.has(source));
+    if (f.status === "not_found" && (unread.length || claimed.length)) {
+      add(
+        ".status",
+        `${[...unread, ...claimed].join(", ")} could not be read, so this is not known to be absent: record uncertain, with derivation saying what is still unclear, and keep search_scope`,
       );
     }
   }

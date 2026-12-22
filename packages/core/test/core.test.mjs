@@ -65,7 +65,7 @@ import {
   okOutcome,
   PLAN_EVENT_TYPES,
   PLAN_STATUSES,
-  planAssignments,
+  planCards,
   planDelta,
   presetContextPolicy,
   presetRequirement,
@@ -222,19 +222,10 @@ describe("planner invariants & properties", () => {
     assert.deepEqual(capRangeUnits(quote), { min: 0, max: 0 });
     assert.equal(proposedCapUnits(0, 100), 400);
 
-    const assignments = planAssignments(reg, delta, { browser: false, subagents: true });
-    assert.ok(assignments.length >= 1);
-    const effort = hostEffortTokens(10, 1);
+    const cards = planCards(reg, delta, { browser: false, subagents: true });
+    assert.ok(cards.length >= 1);
+    const effort = hostEffortTokens({ cards, mode: "quick" });
     assert.ok(effort.low > 0 && effort.high >= effort.low);
-
-    const quickMin = hostEffortMinutes({ agentQuestions: 12, researchGroups: 0, mode: "quick", handsOnIncluded: false });
-    const dirMin = hostEffortMinutes({ agentQuestions: 36, researchGroups: 2, mode: "find-a-direction", handsOnIncluded: false });
-    const fullParallel = hostEffortMinutes({ agentQuestions: 70, researchGroups: 4, mode: "full", handsOnIncluded: true });
-    const fullSeq = hostEffortMinutes({ agentQuestions: 68, researchGroups: 0, mode: "full", handsOnIncluded: false });
-    assert.ok(quickMin.low >= 5 && quickMin.high >= quickMin.low);
-    assert.ok(dirMin.low >= 15 && dirMin.high >= 30);
-    assert.ok(fullParallel.low >= 25 && fullParallel.high >= 45);
-    assert.ok(fullSeq.low > fullParallel.low && fullSeq.high > fullParallel.high);
   });
 
   test("split vs combined focus produces identical closed requirement set", () => {
@@ -1984,7 +1975,8 @@ describe("contract 1.7.0 structured private playbooks and update_watchlist notic
         },
         background: {},
         not_tested: {},
-        assignments: [],
+        cards: [],
+        notes: [],
       },
       taskId: null,
       confirmResponse: null,
@@ -2736,7 +2728,8 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
       focus: [],
       status: "active",
       scope: { required: { "product.core": "quick" }, context: {}, not_tested: {} },
-      assignments: [],
+      cards: [],
+      notes: [],
       spentUnits: 125,
       reservedUnits: 150,
       maxUnits: 200,

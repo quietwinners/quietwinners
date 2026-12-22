@@ -15,6 +15,7 @@ import type {
   NewEvidenceInput,
   NewFindingInput,
   OfficialReportMeta,
+  PlanNoteEntry,
   PlaybookStatus,
   ProjectLogType,
   ProjectSource,
@@ -770,7 +771,8 @@ function rowToPlan(row: Record<string, unknown>): StoredPlan {
       required: {},
       background: {},
       not_tested: {},
-      assignments: [],
+      cards: [],
+      notes: [],
     }),
     taskId: row.task_id === null ? null : String(row.task_id),
     confirmResponse: parseJson<Record<string, unknown> | null>(row.confirm_response_json, null),
@@ -1082,10 +1084,19 @@ export class SqliteSiteResearchStore
       if (finding.state === "valid") {
         this.db
           .prepare(
+            // A question the agent answers holds one answer per parameter, whatever id it came with.
             `UPDATE findings SET state = 'superseded'
-             WHERE host = ? AND layer = ? AND finding_id = ? AND state = 'valid'`,
+             WHERE host = ? AND layer = ? AND state = 'valid'
+               AND (finding_id = ? OR (? = 'host' AND source = 'host' AND question = ? AND param IS ?))`,
           )
-          .run(host, finding.layer, finding.findingId);
+          .run(
+            host,
+            finding.layer,
+            finding.findingId,
+            finding.source,
+            finding.question,
+            finding.param,
+          );
       }
 
       this.db
@@ -1220,7 +1231,7 @@ export class SqliteSiteResearchStore
           reserved_units = ?,
           max_units = ?,
           spent_units = ?,
-          scope_json = ?,
+          scope_json = COALESCE(?, scope_json),
           task_id = ?,
           confirm_response_json = ?,
           collection_finished_at = ?,
@@ -1238,7 +1249,8 @@ export class SqliteSiteResearchStore
         next.reservedUnits,
         next.maxUnits,
         next.spentUnits,
-        JSON.stringify(next.scope),
+        // The scope also holds the plan's notes, which another card may be adding to right now.
+        patch.scope ? JSON.stringify(patch.scope) : null,
         next.taskId,
         next.confirmResponse ? JSON.stringify(next.confirmResponse) : null,
         next.collectionFinishedAt,
@@ -1246,6 +1258,29 @@ export class SqliteSiteResearchStore
         planId,
       );
     return next;
+  }
+
+  async appendPlanNotes(
+    planId: string,
+    build: (stored: readonly PlanNoteEntry[]) => readonly PlanNoteEntry[],
+  ): Promise<PlanNoteEntry[]> {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const row = this.db.prepare("SELECT * FROM plans WHERE id = ?").get(planId) as
+        | Record<string, unknown>
+        | undefined;
+      if (!row) throw new Error(`Plan not found: ${planId}`);
+      const { scope } = rowToPlan(row);
+      const notes = [...scope.notes, ...build(scope.notes)];
+      this.db
+        .prepare("UPDATE plans SET scope_json = ? WHERE id = ?")
+        .run(JSON.stringify({ ...scope, notes }), planId);
+      this.db.exec("COMMIT");
+      return notes;
+    } catch (error) {
+      safeRollback(this.db);
+      throw error;
+    }
   }
 
   async upsertPlanSources(planId: string, sources: readonly StoredPlanSource[]): Promise<void> {

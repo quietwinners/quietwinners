@@ -1,10 +1,12 @@
 // Pluggable port interfaces separating pure teardown orchestration from storage, network, and billing.
+import type { SiteVisit } from "./baseline.js";
+import type { PlanNoteEntry } from "./cards.js";
 import type { DraftChapter, DraftProblem, DraftTimelineEvent, OnePager } from "./draft.js";
 import type { BlockData, EvidenceInfo, ResolvedFigure } from "./figureValues.js";
 import type { NormalizedSite } from "./host.js";
 import type { JudgmentUnit } from "./judgments.js";
 import type { CanonicalParams } from "./params.js";
-import type { Assignment, HostCaps, PlanScope, PriceList } from "./planner.js";
+import type { Card, HostCaps, PlanScope, PriceList } from "./planner.js";
 import type { PlanStatus } from "./planStatus.js";
 import type {
   PlaybookStatus,
@@ -73,6 +75,7 @@ export interface StoredFinding {
   evidenceNos: string[];
   source: FindingSource;
   planId: string | null;
+  /** The name of the card that recorded it. */
   assignmentId: string | null;
   asOf: string;
   registryVersion: string;
@@ -114,6 +117,7 @@ export interface NewFindingInput {
   evidenceNos: string[];
   source: FindingSource;
   planId: string | null;
+  /** The name of the card that recorded it. */
   assignmentId: string | null;
   asOf: string;
   registryVersion: string;
@@ -123,7 +127,9 @@ export interface StoredPlanScope {
   required: Record<string, LevelName>;
   background: Record<string, LevelName>;
   not_tested: Record<string, LevelName>;
-  assignments: Assignment[];
+  cards: Card[];
+  /** What the plan's cards left behind and what became of their leads, oldest first. */
+  notes: PlanNoteEntry[];
 }
 
 export interface StoredPlan {
@@ -236,6 +242,14 @@ export interface SiteResearchPort {
   findPlanByJti(jti: string): Promise<StoredPlan | null>;
   createPlan(plan: StoredPlan): Promise<StoredPlan>;
   updatePlan(planId: string, patch: Partial<StoredPlan>): Promise<StoredPlan>;
+  /**
+   * Adds entries to a plan's notes and returns all of them. `build` sees the notes stored so far and
+   * runs inside the same transaction, so two cards wrapping up at once never get the same lead ids.
+   */
+  appendPlanNotes(
+    planId: string,
+    build: (stored: readonly PlanNoteEntry[]) => readonly PlanNoteEntry[],
+  ): Promise<PlanNoteEntry[]>;
   upsertPlanSources(planId: string, sources: readonly StoredPlanSource[]): Promise<void>;
   getPlanSources(planId: string): Promise<StoredPlanSource[]>;
   updatePlanSource(
@@ -300,6 +314,8 @@ export interface CollectedSourceItem {
   asOf?: string;
   evidence?: NewEvidenceInput[];
   panel?: { block: string; data: unknown };
+  /** What the source read on the site itself; comes with `admission.identity`. */
+  visit?: SiteVisit;
   error?: string;
 }
 

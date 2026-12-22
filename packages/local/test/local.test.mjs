@@ -516,8 +516,8 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(typeof confirmOut.to_research, "number");
       const planId = String(confirmOut.plan_id);
       const taskId = String(confirmOut.task_id);
-      const assignments = confirmOut.assignments;
-      assert.ok(assignments.length > 0);
+      const { cards } = confirmOut;
+      assert.ok(cards.length > 0);
 
       const taskOut = await callToolChecked("get_task_result", { task_id: taskId });
       assert.equal(taskOut.status, "done");
@@ -554,8 +554,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
 
       // 2. Reject duplicate ref in record_findings
       const pricingAssign =
-        assignments.find((a) => a.questions.some((q) => q.startsWith("pricing."))) ??
-        assignments[0];
+        cards.find((c) => c.card === "pricing");
       const dupReply = await handleMcpMessage(
         JSON.stringify({
           jsonrpc: "2.0",
@@ -565,7 +564,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             name: "record_findings",
             arguments: {
               plan_id: planId,
-              assignment_id: pricingAssign.assignment_id,
+              card: pricingAssign.card,
               evidence: [
                 { ref: "dup1", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: "Simple pricing" },
                 { ref: "dup1", kind: "quote", url: `${mockSite.baseUrl}/pricing`, quote: "Fake quote" },
@@ -584,7 +583,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
 
       const recOut = await callToolChecked("record_findings", {
         plan_id: planId,
-        assignment_id: pricingAssign.assignment_id,
+        card: pricingAssign.card,
         evidence: [
           {
             ref: "q_good",
@@ -1084,7 +1083,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           "record_findings",
           {
             plan_id: cancelConfirm.plan_id,
-            assignment_id: cancelConfirm.assignments[0].assignment_id,
+            card: cancelConfirm.cards[0].card,
             evidence: [
               {
                 ref: "q1",

@@ -6,37 +6,37 @@ Record evidence and findings
 
 ## Description
 
-For research subagents (or main agent working directly or recording host judgments): batch-save evidence and findings in your private Quiet Winners site research. Fetches public URLs to verify quotes; charges only new screenshots (`usage_charges`) within the cap (quote verification fetches cost zero credits up to the cap), and past a cap skips the screenshot or saves `host_quoted_unverified`; slow calls return `pending` with `task_id` for `get_task_result`.
+For research subagents (or the main agent working directly): save evidence and findings in your private Quiet Winners site research. Fetches public URLs to verify quotes (zero credits up to the cap); charges only new screenshots (`usage_charges`), and past a cap skips the screenshot or saves `host_quoted_unverified`; slow calls return `pending` with `task_id` for `get_task_result`.
 
-**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call, `statement` <= 300 chars, sub-item answers <= 500 chars. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports (`save_teardown_report`), unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
+**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`.
 
-Returns evidence statuses (`verified`, `host_quoted_unverified`, `observation`, `rejected`), finding statuses (`accepted`, `rejected` with `reason_code`, `problems`, `method_ref`), `progress`, `suggested_queries`, and `charged_credits`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
+Returns a `summary` (resend only what came back), evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, `method_ref`), plan-wide `progress` and spend, `suggested_queries`, and `charged_credits`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
 
 Examples:
 ```json
-{"plan_id":"plan_123","assignment_id":"asgn_1","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro plan: $19/month"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Pro plans start at $19/month.","evidence":["q1"]}]}
-{"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
+{"plan_id":"plan_123","card":"pricing","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro plan: $19/month"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Pro plans start at $19/month.","evidence":["q1"]}]}
+{"plan_id":"plan_123","card":"usage","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
 ```
 
 ## Local description
 
-For research subagents (or main agent working directly or recording host judgments): batch-save evidence and findings in this self-hosted server's Quiet Winners site research. Fetches public URLs to verify quotes at zero cost; slow calls return `pending` with `task_id` for `get_task_result`.
+For research subagents (or the main agent working directly): save evidence and findings in this self-hosted server's Quiet Winners site research. Fetches public URLs to verify quotes at zero cost; slow calls return `pending` with `task_id` for `get_task_result`.
 
-**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call, `statement` <= 300 chars, sub-item answers <= 500 chars. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Never use for reports (`save_teardown_report`), automatic data, unbacked claims, or questions outside `assignment_id` (`ASSIGNMENT_MISMATCH`).
+**Keep every `quote` verbatim in the source page's original language; never translate it.** Register evidence first or inline via `ref`. Limits: 40 evidence items and 25 findings per call. Save host judgments (`top_dependency`, `build_time`, `direction_verdict`, `scores`) here. Each question holds one answer: a second one comes back `ALREADY_ANSWERED` unless it names the version it replaces in `base_version`. A card ends with `wrap_up`; the main agent settles leads with `settle_leads`. Never use for automatic data.
 
-Returns evidence statuses (`verified`, `host_quoted_unverified`, `observation`, `rejected`), finding statuses (`accepted`, `rejected` with `reason_code`, `problems`, `method_ref`), `progress`, and `suggested_queries`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
+Returns a `summary` (resend only what came back), evidence checks (`verified`, `host_quoted_unverified`, `observation`, `rejected`), findings (`accepted`, or `rejected` with `reason_code`, `problems`, `method_ref`), plan-wide `progress`, and `suggested_queries`. After `QUESTION_REJECTION_LIMIT`, only `uncertain` or `not_found` with `search_scope` is accepted.
 
 Examples:
 ```json
-{"plan_id":"plan_123","assignment_id":"asgn_1","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro plan: $19/month"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Pro plans start at $19/month.","evidence":["q1"]}]}
-{"plan_id":"plan_123","assignment_id":"asgn_1","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
+{"plan_id":"plan_123","card":"pricing","evidence":[{"ref":"q1","kind":"quote","url":"https://example.com/pricing","quote":"Pro plan: $19/month"}],"findings":[{"finding_id":"f1","question":"pricing.plans","level":"quick","status":"supported","claim_type":"verified","value":[{"plan":"Pro","price":19,"currency":"USD","period":"month"}],"statement":"Pro plans start at $19/month.","evidence":["q1"]}]}
+{"plan_id":"plan_123","card":"usage","findings":[{"finding_id":"f2","question":"usage.retention_outcome","level":"deep","status":"not_found","statement":"No public retention data found.","search_scope":{"source_types":["community","review_sites","our_data"],"queries":["example.com churn"]}}]}
 ```
 
 ## Parameters
 
-### assignment_id
+### card
 
-Assignment id from the finalized `assignments` list returned by `confirm_teardown_plan`. Submit only questions owned by this `assignment_id` (`ASSIGNMENT_MISMATCH`).
+Name of the card you are working on, from `cards` of `confirm_teardown_plan` or as the main agent named it. Optional; it records who found what and lets a follow-up card pick up where this one stopped.
 
 ### evidence
 
@@ -66,9 +66,33 @@ Ordered steps taken and screen outcomes seen during a browser test. Required for
 
 Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Most quotes need none. Never upload local images.
 
+### evidence[].source_name
+
+Name readers know the source by (such as Trustpilot or The Guardian). Omit when the page's domain says enough.
+
+### evidence[].published_at
+
+Date the source gives for itself: YYYY, YYYY-MM or YYYY-MM-DD.
+
+### evidence[].data_as_of
+
+Date the number or claim refers to, when it differs from the publication date: YYYY, YYYY-MM or YYYY-MM-DD.
+
+### evidence[].counts_what
+
+What a quoted number counts, when the quote alone does not say: who, where, over which period (such as "paying teams, worldwide").
+
+### evidence[].operator_relation
+
+Whether the person quoted is tied to the site: `affiliated`, or `none_found` after you checked. Omit when unchecked.
+
+### evidence[].relation_note
+
+How that person is tied to the site, or what you checked.
+
 ### findings
 
-Batch of question answers to save for this assignment (up to 25 per call). Omit when registering `evidence` alone first.
+Batch of question answers to save (up to 25 per call); save as you go, every three to five answers. Omit when registering `evidence` alone first.
 
 ### findings[].finding_id
 
@@ -76,11 +100,11 @@ Caller-chosen stable id for this finding. Reuse the exact same `finding_id` on t
 
 ### findings[].base_version
 
-Current `version` of an accepted finding when revising it. Omit for new findings.
+Version of the answer this one replaces, from `current` or `get_site_research`. The answer keeps its original `finding_id`. Omit for a question without an answer.
 
 ### findings[].question
 
-Registry question id in unit.name format (such as `usage.voices` or `pricing.plans`). Must belong to this `assignment_id` and active plan.
+Registry question id in unit.name format (such as `usage.voices` or `pricing.plans`). Must be part of the active plan.
 
 ### findings[].param
 
@@ -92,7 +116,7 @@ Depth answered: `quick` (main question answered) or `deep` (all required `sub_it
 
 ### findings[].status
 
-Question outcome: `supported` (backed by evidence), `uncertain` (inconclusive; requires `derivation`), `refuted` (disproved by evidence), `not_found` (absent after required checks; requires `search_scope`), or `not_applicable` (does not apply; requires `reason`).
+Question outcome: `supported` (backed by evidence), `uncertain` (inconclusive; requires `derivation`), `refuted` (disproved by evidence), `not_found` (every required source was read and it is not there; requires `search_scope`), or `not_applicable` (does not apply; requires `reason`).
 
 ### findings[].claim_type
 
@@ -136,15 +160,23 @@ Reasoning or calculation behind an estimate, uncertain conclusion, or inferred s
 
 ### findings[].search_scope
 
-Sources and queries checked. Required when `status` is `not_found`, when any sub-item is `not_found`, or after `QUESTION_REJECTION_LIMIT`; omit otherwise.
+Where you looked. Required when `status` or any sub-item is `not_found`; also send it with an `uncertain` answer when a source could not be read or everything has been checked.
 
 ### findings[].search_scope.source_types
 
-Registry source type ids from the question's sources (such as community, review_sites, our_data) that were checked.
+Registry source type ids from the question's sources (such as community, review_sites, our_data) that answered at least once, even with nothing in them.
+
+### findings[].search_scope.failed_source_types
+
+Source types you tried but could not read: an error, a timeout, a block, a login wall. While a required one is listed here, the answer is `uncertain`, not `not_found`.
 
 ### findings[].search_scope.queries
 
 Exact search queries or page URLs checked while searching.
+
+### findings[].search_scope.exhausted
+
+Set true when every sensible source has been checked and the basis is still thin, so nobody sends another card after it.
 
 ### findings[].reason
 
@@ -153,6 +185,82 @@ Brief explanation of why this question does not apply. Required when `status` is
 ### findings[].event_date
 
 Optional YYYY-MM-DD date when the event, claim, or metric occurred. Omit if unknown or not applicable.
+
+### wrap_up
+
+What a card leaves behind, sent once when it is done (with its last findings or alone); send {} when there is nothing. A later card on the same questions receives it.
+
+### wrap_up.unfinished
+
+Questions that still miss something.
+
+### wrap_up.unfinished[].question
+
+Question id the gap belongs to.
+
+### wrap_up.unfinished[].missing
+
+What is missing.
+
+### wrap_up.unfinished[].next_step
+
+How to get it: the page, the query, the person to look for.
+
+### wrap_up.leads
+
+Things you came across outside your questions that could change the picture.
+
+### wrap_up.leads[].seen
+
+What you saw.
+
+### wrap_up.leads[].source
+
+Where: the URL, or the query and site.
+
+### wrap_up.leads[].why
+
+Why it is worth following.
+
+### wrap_up.dead_ends
+
+Ways that led nowhere, so nobody takes them again.
+
+### wrap_up.dead_ends[].kind
+
+`blocked` (could not be read), `empty` (read, nothing there) or `wrong_entity` (about another company or person of the same name).
+
+### wrap_up.dead_ends[].target
+
+What you were looking for, or whom you ran into.
+
+### wrap_up.dead_ends[].source
+
+The page, site or query you tried.
+
+### wrap_up.dead_ends[].scope
+
+How far you looked: pages, dates, search terms.
+
+### wrap_up.dead_ends[].result
+
+What came back.
+
+### settle_leads
+
+For the main agent: what becomes of leads listed in `open_leads`. Leads left open when the report is saved count as not used.
+
+### settle_leads[].lead_id
+
+Lead id from `open_leads` (such as l3).
+
+### settle_leads[].decision
+
+`new_card` (sent a card after it), `existing_card` (added to a card still running), `concluded` (settled from evidence at hand), `parked` (waiting for something; say what in `note`) or `not_used`.
+
+### settle_leads[].note
+
+One line on the reason, or on what a parked lead waits for.
 
 ## Local parameters
 

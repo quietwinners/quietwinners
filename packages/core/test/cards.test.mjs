@@ -1,0 +1,696 @@
+// Cards, the overview, the site baseline, and the checks that go with recording one card at a time.
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+
+import {
+  answerConflict,
+  answerMarks,
+  buildBaseline,
+  buildOverview,
+  cardInputs,
+  cardProgress,
+  checkFinding,
+  coverageOf,
+  currentAnswer,
+  defaultRegistry,
+  fitExcerpts,
+  foldNotes,
+  hostEffortMinutes,
+  hostEffortTokens,
+  isLongWithoutSubagents,
+  judgmentInputSignatures,
+  mergeRequirements,
+  normalizeScope,
+  notesFor,
+  openLeads,
+  outdatedJudgments,
+  pickCard,
+  planCards,
+  planDelta,
+  readyJudgments,
+  recordSummary,
+  scopeRequirement,
+  settleProblems,
+  sharedFactsFor,
+  sortSitePages,
+  submissionSha,
+  unchangedProblem,
+  unreadSourceTypes,
+  wrapUpEntry,
+} from "../dist/index.js";
+
+const reg = defaultRegistry();
+const NOW = new Date("2026-12-23T00:00:00Z");
+const TODAY = "2026-12-23";
+const FULL_HOST = { browser: true, subagents: true };
+
+function planned(input, host = FULL_HOST) {
+  const scope = normalizeScope(reg, input);
+  assert.equal(scope.ok, true);
+  const req = scopeRequirement(reg, scope.scope, host);
+  const delta = planDelta(reg, req, () => 0);
+  return { req, delta, cards: planCards(reg, delta, host), levels: mergeRequirements(req.required, req.background) };
+}
+
+const asRecord = (req) => Object.fromEntries([...req].map(([id, l]) => [id, l === 2 ? "deep" : "quick"]));
+
+let nextId = 0;
+function finding(question, patch = {}) {
+  nextId += 1;
+  const q = reg.questions.get(question);
+  return {
+    findingId: `f${nextId}`,
+    version: 1,
+    layer: "private",
+    question,
+    param: null,
+    level: q.max === 2 ? "deep" : "quick",
+    status: "supported",
+    claimType: "verified",
+    value: "x",
+    statement: `${question} answered.`,
+    subItems: null,
+    extra: null,
+    asOf: TODAY,
+    planId: "p1",
+    assignmentId: q.unit,
+    evidence: ["e1"],
+    ...patch,
+  };
+}
+
+/** One answer per question, with enough parameters for questions asked once per rival or direction. */
+function answersTo(questions) {
+  return questions.flatMap((id) => {
+    const min = reg.questions.get(id).paramMin;
+    return min === null ? [finding(id)] : Array.from({ length: min }, (_, i) => finding(id, { param: `p${i}` }));
+  });
+}
+
+describe("cards by unit", () => {
+  test("a full teardown gets one card per unit, in the order the registry's rules imply", () => {
+    const { cards } = planned({ mode: "full" });
+    const steps = new Map();
+    for (const c of cards) steps.set(c.step, [...(steps.get(c.step) ?? []), c.card]);
+    assert.deepEqual(steps.get(1), ["origin", "team", "audience", "usage", "acquisition", "rivals", "category"]);
+    assert.deepEqual(steps.get(2), ["pricing", "product", "deps", "directions"]);
+    assert.deepEqual(steps.get(3), ["revenue_claims", "conversion", "build", "hands_on"]);
+    assert.deepEqual(steps.get(4), ["judgments"]);
+    const by = new Map(cards.map((c) => [c.card, c]));
+    assert.deepEqual(by.get("pricing").waitsFor, ["rivals"]);
+    assert.deepEqual(by.get("directions").waitsFor, ["audience", "usage", "rivals"]);
+    assert.deepEqual(by.get("deps").waitsFor, ["team"]);
+    assert.equal(by.get("hands_on").runner, "main");
+    assert.equal(by.get("judgments").runner, "main");
+    assert.ok(cards.filter((c) => c.runner === "subagent").length === 14);
+  });
+
+  test("every open question is on exactly one card, after the questions of that card it builds on", () => {
+    for (const input of [
+      ...["quick", "find-a-direction", "full"].map((mode) => ({ mode })),
+      ...Object.keys(reg.raw.capabilities).map((id) => ({ focus: [id] })),
+    ]) {
+      const { cards, delta } = planned(input);
+      const listed = cards.flatMap((c) => c.questions.map((ref) => ref.split("@")[0]));
+      const open = [...mergeRequirements(delta.required, delta.background).keys()].filter((id) =>
+        ["research", "hands-on", "host-judgment"].includes(reg.questions.get(id).kind),
+      );
+      assert.deepEqual([...listed].sort(), [...open].sort(), JSON.stringify(input));
+      const byName = new Map(cards.map((c) => [c.card, c]));
+      for (const c of cards) {
+        for (const other of c.waitsFor) assert.ok(byName.get(other).step < c.step, `${c.card} before ${other}`);
+        const ids = c.questions.map((ref) => ref.split("@")[0]);
+        for (const rule of reg.rules) {
+          const at = ids.indexOf(rule.question);
+          if (at < 0) continue;
+          for (const [target] of rule.targets) {
+            const dep = ids.indexOf(target);
+            if (dep >= 0) assert.ok(dep < at, `${target} must come before ${rule.question} on ${c.card}`);
+          }
+        }
+      }
+    }
+  });
+
+  test("an agent without subagents works every card itself, and is told when that is too long", () => {
+    const bare = { browser: false, subagents: false };
+    const { cards } = planned({ mode: "full" }, bare);
+    assert.ok(cards.every((c) => c.runner === "main"));
+    assert.equal(cards.some((c) => c.card === "hands_on"), false);
+    assert.equal(isLongWithoutSubagents(cards, bare), true);
+    assert.equal(isLongWithoutSubagents(planned({ mode: "quick" }, bare).cards, bare), false);
+    assert.equal(isLongWithoutSubagents(planned({ mode: "full" }).cards, FULL_HOST), false);
+  });
+
+  test("a couple of questions are not worth a subagent", () => {
+    const { cards } = planned({ focus: ["how-much-it-makes"] });
+    assert.deepEqual(cards.map((c) => [c.card, c.runner]), [["pricing", "main"], ["revenue_claims", "main"]]);
+  });
+
+  test("a shared fact is collected by a card that finishes before the ones that cite it start", () => {
+    const steps = new Map(planned({ mode: "full" }).cards.map((c) => [c.card, c.step]));
+    assert.ok(reg.sharedFacts.length > 3);
+    for (const fact of reg.sharedFacts) {
+      const owner = reg.questions.get(fact.collectedBy).unit;
+      for (const user of fact.usedBy) {
+        const unit = reg.questions.get(user).unit;
+        assert.ok(steps.get(owner) < steps.get(unit), `${fact.title}: ${owner} must come before ${unit}`);
+      }
+    }
+  });
+});
+
+describe("what a teardown costs the user's AI", () => {
+  test("the full range holds the measured run, and shrinks with the scope", () => {
+    const full = hostEffortTokens({ cards: planned({ mode: "full" }).cards, mode: "full" });
+    assert.ok(full.low < 30_000_000 && full.high > 41_000_000, JSON.stringify(full));
+    const direction = hostEffortTokens({ cards: planned({ mode: "find-a-direction" }).cards, mode: "find-a-direction" });
+    const quick = hostEffortTokens({ cards: planned({ mode: "quick" }).cards, mode: "quick" });
+    assert.ok(quick.high < direction.high && direction.high < full.high);
+    assert.deepEqual(hostEffortTokens({ cards: [], mode: "full" }), { low: 0, high: 0 });
+  });
+
+  test("one long context costs more than the same work on cards", () => {
+    const cards = planned({ mode: "full" }).cards;
+    const alone = planned({ mode: "full" }, { browser: true, subagents: false }).cards;
+    assert.ok(hostEffortTokens({ cards: alone, mode: "full" }).high > hostEffortTokens({ cards, mode: "full" }).high);
+    const split = hostEffortMinutes({ cards, mode: "full" });
+    const inTurn = hostEffortMinutes({ cards: alone, mode: "full" });
+    assert.ok(split.low >= 20 && split.high <= 60, JSON.stringify(split));
+    assert.ok(inTurn.high > split.high && inTurn.low > split.low);
+  });
+});
+
+describe("which cards can go out", () => {
+  const { cards, levels } = planned({ mode: "full" });
+  const progress = (findings, started = new Set()) =>
+    cardProgress(reg, { cards, levels, coverage: coverageOf(reg, findings, NOW), started });
+
+  test("at the start every card that waits for nothing is ready", () => {
+    const { ready, waiting } = progress([]);
+    assert.deepEqual(ready, ["origin", "team", "audience", "usage", "acquisition", "rivals", "category"]);
+    assert.deepEqual(waiting.find((w) => w.card === "pricing").waitingOn, ["rivals.list@quick"]);
+  });
+
+  test("a card is ready once its own needs are met, whatever else its step waits for", () => {
+    const { ready, waiting } = progress(answersTo(["rivals.list"]), new Set(["rivals"]));
+    assert.ok(ready.includes("pricing"));
+    assert.ok(ready.includes("product"));
+    assert.equal(ready.includes("rivals"), false);
+    assert.deepEqual(waiting.find((w) => w.card === "directions").waitingOn, ["audience.job@quick", "usage.evidence@quick"]);
+  });
+
+  test("a card that has started or has nothing open is not offered again", () => {
+    const own = cards.find((c) => c.card === "category").questions.map((ref) => ref.split("@")[0]);
+    const { ready } = progress(answersTo(own), new Set(["origin"]));
+    assert.equal(ready.includes("category"), false);
+    assert.equal(ready.includes("origin"), false);
+  });
+
+  test("a quick answer from earlier does not count for a deep question", () => {
+    const shallow = [finding("pricing.visibility", { level: "quick" })];
+    const { waiting } = progress(shallow);
+    // conversion.path needs pricing.visibility at quick level only, so it no longer waits.
+    assert.equal(waiting.some((w) => w.card === "conversion"), false);
+    const { waiting: build } = progress([finding("product.core", { asOf: "2026-01-01" })]);
+    assert.deepEqual(build.find((w) => w.card === "build").waitingOn, ["product.core@quick"]);
+  });
+});
+
+describe("what a card leaves behind", () => {
+  const entry = (card, questions, wrapUp, stored = []) =>
+    wrapUpEntry(foldNotes(stored), { card, questions, wrapUp });
+
+  test("leads get ids that keep counting, and a lead sent twice is stored once", () => {
+    const lead = { seen: "Second site by the same maker", source: "https://a.example", why: "May share traffic" };
+    const first = entry("origin", ["origin.launch"], { leads: [lead] });
+    assert.deepEqual(first.leadIds, ["l1"]);
+    const again = entry("origin", ["origin.launch"], { leads: [lead, { ...lead, seen: "Another" }] }, [first.entry]);
+    assert.deepEqual(again.leadIds, ["l1", "l2"]);
+    assert.equal(again.entry.leads.length, 1);
+    const notes = foldNotes([first.entry, again.entry]);
+    assert.deepEqual(notes.leads.map((l) => l.lead_id), ["l1", "l2"]);
+    assert.ok(notes.closedCards.has("origin"));
+  });
+
+  test("a settled lead leaves the open list; an unknown one is refused by name", () => {
+    const { entry: wrapped } = entry("team", ["team.founders"], {
+      leads: [
+        { seen: "A", source: "s", why: "w" },
+        { seen: "B", source: "s", why: "w" },
+      ],
+    });
+    const notes = foldNotes([wrapped, { type: "settle_leads", settled: [{ lead_id: "l1", decision: "parked", note: "waits for pricing" }] }]);
+    assert.deepEqual(openLeads(notes).map((l) => l.lead_id), ["l2"]);
+    assert.equal(notes.leads[0].note, "waits for pricing");
+    assert.deepEqual(settleProblems(notes, [{ lead_id: "l2", decision: "concluded" }]), []);
+    assert.match(settleProblems(notes, [{ lead_id: "l9", decision: "concluded" }])[0].problem, /no lead l9 in this plan; it has l1, l2/);
+    assert.match(settleProblems(foldNotes([]), [{ lead_id: "l1", decision: "concluded" }])[0].problem, /no card of this plan reported a lead/);
+  });
+
+  test("a follow-up card gets the notes of the card before it, and nobody else's", () => {
+    const pricing = entry("pricing", ["pricing.plans", "pricing.terms"], {
+      unfinished: [{ question: "pricing.terms", missing: "Refund practice", next_step: "Ask support" }],
+      leads: [{ seen: "Enterprise price in a PDF", source: "https://x.example/p.pdf", why: "Other revenue line" }],
+      dead_ends: [{ kind: "blocked", target: "Refund policy", source: "https://x.example/terms", result: "HTTP 404" }],
+    }).entry;
+    const team = entry("team", ["team.founders"], {
+      dead_ends: [{ kind: "wrong_entity", target: "Example Ltd", source: "company register", result: "a bakery in Leeds" }],
+    }, [pricing]).entry;
+    const notes = foldNotes([pricing, team]);
+    const near = notesFor(notes, ["pricing.terms"]);
+    assert.equal(near.unfinished.length, 1);
+    assert.equal(near.leads.length, 1);
+    assert.deepEqual(near.deadEnds.map((d) => d.target), ["Refund policy"]);
+    assert.equal("questions" in near.deadEnds[0], false);
+    assert.deepEqual(notesFor(notes, ["category.history"]), { unfinished: [], leads: [], deadEnds: [] });
+    // A gap named for one question does not follow a card on another question of the unit.
+    assert.equal(notesFor(notes, ["pricing.plans"]).unfinished.length, 0);
+  });
+
+  test("the same dead end reported later replaces the earlier report", () => {
+    const end = { kind: "blocked", target: "Reviews", source: "https://r.example", result: "timeout" };
+    const a = entry("usage", ["usage.voices"], { dead_ends: [end] }).entry;
+    const b = entry("usage", ["usage.voices"], { dead_ends: [{ ...end, result: "login wall" }] }).entry;
+    assert.deepEqual(foldNotes([a, b]).deadEnds.map((d) => d.result), ["login wall"]);
+  });
+});
+
+describe("judgments and their inputs", () => {
+  test("a judgment is outdated once an answer it read has a new version, and says which", () => {
+    const inputs = [finding("audience.job"), finding("usage.evidence"), finding("usage.voices")];
+    const score = finding("scores.demand", { value: 4 });
+    score.extra = { input_versions: judgmentInputSignatures(reg, score, inputs) };
+    assert.deepEqual(outdatedJudgments(reg, [...inputs, score]), []);
+    const changed = inputs.map((f) => (f.question === "usage.voices" ? { ...f, version: 2 } : f));
+    assert.deepEqual(outdatedJudgments(reg, [...changed, score]), [
+      { question: "scores.demand", param: null, changed: ["usage.voices"] },
+    ]);
+    // A new answer it never read counts too; an answer to an unrelated question does not.
+    assert.deepEqual(outdatedJudgments(reg, [...inputs, finding("audience.motive"), score])[0].changed, ["audience.motive"]);
+    assert.deepEqual(outdatedJudgments(reg, [...inputs, finding("deps.upstream"), score]), []);
+  });
+
+  test("a verdict on one direction follows the check of that direction only", () => {
+    const checks = ["a", "b"].map((param) => finding("directions.check", { param }));
+    const verdict = finding("direction_verdict.verdict", { param: "a" });
+    verdict.extra = { input_versions: judgmentInputSignatures(reg, verdict, checks) };
+    const other = [checks[0], { ...checks[1], version: 2 }];
+    assert.deepEqual(outdatedJudgments(reg, [...other, verdict]), []);
+    const own = [{ ...checks[0], version: 2 }, checks[1]];
+    assert.deepEqual(outdatedJudgments(reg, [...own, verdict])[0], {
+      question: "direction_verdict.verdict",
+      param: "a",
+      changed: ["directions.check"],
+    });
+  });
+
+  test("a judgment is ready when its inputs are in; data that will not come does not hold it back", () => {
+    const { req } = planned({ mode: "full" });
+    const required = asRecord(req.required);
+    const inputs = answersTo(["product.core", "build.scope", "build.off_the_shelf", "build.backend", "build.blockers"]);
+    const coverage = coverageOf(reg, inputs, NOW);
+    assert.equal(readyJudgments(reg, { required, coverage, settledData: new Set() }).includes("build_time.estimate@deep"), false);
+    assert.ok(readyJudgments(reg, { required, coverage, settledData: new Set(["stack.fingerprint"]) }).includes("build_time.estimate@deep"));
+    assert.deepEqual(readyJudgments(reg, { required, coverage: coverageOf(reg, [], NOW), settledData: new Set() }), []);
+  });
+});
+
+describe("the overview", () => {
+  const { req, cards } = planned({ mode: "full" });
+  const overview = (findings, patch = {}) =>
+    buildOverview(reg, {
+      cards,
+      required: asRecord(req.required),
+      background: asRecord(req.background),
+      findings,
+      evidenceOf: (f) => f.evidence,
+      coverage: coverageOf(reg, findings, NOW),
+      sources: [],
+      notes: foldNotes([]),
+      planId: "p1",
+      collecting: false,
+      only: null,
+      now: NOW,
+      ...patch,
+    });
+
+  test("lists every required question, answered or not", () => {
+    const { answers } = overview([finding("pricing.plans")]);
+    const ids = answers.map((a) => a.question.split("@")[0]);
+    for (const id of req.required.keys()) assert.ok(ids.includes(id), id);
+    assert.equal(answers.find((a) => a.question === "pricing.terms@deep").status, "missing");
+    assert.deepEqual(answers.find((a) => a.question === "pricing.plans@deep"), {
+      question: "pricing.plans@deep",
+      status: "supported",
+      claim_type: "verified",
+      statement: "pricing.plans answered.",
+      evidence: ["e1"],
+      card: "pricing",
+      version: 1,
+    });
+  });
+
+  test("marks what is weak: unread sources, one-sided backing, a search taken to its end", () => {
+    const { answers } = overview([
+      finding("pricing.terms", {
+        status: "uncertain",
+        claimType: "self_reported",
+        extra: { search_scope: { source_types: ["pricing_page"], failed_source_types: ["community"], exhausted: true } },
+        subItems: [
+          { id: "refund", status: "found", answer: "a", evidence: ["e2"] },
+          { id: "practice", status: "not_found", answer: "b" },
+        ],
+      }),
+      finding("category.history", { asOf: "2020-01-01" }),
+    ]);
+    const row = answers.find((a) => a.question === "pricing.terms@deep");
+    assert.deepEqual(row.marks, ["source_failed", "self_reported_only", "exhausted"]);
+    assert.deepEqual(row.failed_source_types, ["community"]);
+    assert.deepEqual(row.sub_items, { practice: "not_found" });
+    assert.deepEqual(row.evidence, ["e1", "e2"]);
+    assert.deepEqual(answers.find((a) => a.question === "category.history@deep").marks, ["expired"]);
+    // Scores and traffic are estimates by nature; saying so on every row would only be noise.
+    assert.deepEqual(answerMarks(reg, finding("scores.demand", { claimType: "estimated" }), true), []);
+    assert.deepEqual(answerMarks(reg, finding("traffic.visits", { claimType: "estimated" }), true), []);
+  });
+
+  test("folds many answers to one data question, and keeps one row per direction", () => {
+    const rivals = ["a.example", "b.example", "c.example", "d.example"].map((param, i) =>
+      finding("traffic.rivals", { param, statement: `About ${i} visits to ${param}.`, assignmentId: null, evidence: [`e${i + 5}`] }),
+    );
+    const checks = ["x", "y"].map((param) => finding("directions.check", { param }));
+    const { answers } = overview([...rivals, ...checks]);
+    const folded = answers.filter((a) => a.question.startsWith("traffic.rivals"));
+    assert.equal(folded.length, 1);
+    assert.match(folded[0].statement, /^4 answers: .*c\.example\. And 1 more\.$/);
+    assert.deepEqual(folded[0].evidence, ["e5", "e6", "e7", "e8"]);
+    assert.deepEqual(answers.filter((a) => a.question.startsWith("directions.check")).map((a) => a.param), ["x", "y"]);
+  });
+
+  test("shows failed automatic data with its reason, and offers no card while data is still coming", () => {
+    const sources = [
+      { question: "stack.fingerprint", status: "failed", note: "rate limited" },
+      { question: "ads.libraries", status: "pending" },
+    ];
+    const { answers, ready_cards: ready } = overview([], { sources, collecting: true });
+    assert.deepEqual(answers.find((a) => a.question === "stack.fingerprint@quick"), {
+      question: "stack.fingerprint@quick",
+      status: "failed",
+      statement: "rate limited",
+    });
+    assert.equal(answers.find((a) => a.question === "ads.libraries@quick").status, "pending");
+    assert.deepEqual(ready, []);
+  });
+
+  test("a unit filter narrows the rows but not the plan's own lists", () => {
+    const only = new Set(["pricing.plans", "pricing.terms"]);
+    const { answers, ready_cards: ready } = overview([], { only });
+    assert.deepEqual(answers.map((a) => a.question), ["pricing.plans@deep", "pricing.terms@deep"]);
+    assert.ok(ready.includes("origin"));
+  });
+
+  test("a card that answered something in this plan is running; the same name in an old plan is not", () => {
+    const now = overview([finding("origin.launch")]);
+    assert.equal(now.ready_cards.includes("origin"), false);
+    const old = overview([finding("origin.launch", { planId: "p0" })]);
+    assert.ok(old.ready_cards.includes("origin"));
+  });
+});
+
+describe("the site baseline", () => {
+  const same = (host) => host === "example.com" || host.endsWith(".example.com");
+
+  test("sorts links by what their address says, and never guesses", () => {
+    const pages = sortSitePages(
+      [
+        "https://example.com/",
+        "https://example.com/pricing",
+        "https://example.com/pricing/?ref=nav#plans",
+        "https://www.example.com/blog/pricing-mistakes",
+        "https://example.com/blog/2026/about/pricing",
+        "https://example.com/about-us.html",
+        "https://shop.example.com/policies/refund-policy",
+        "https://example.com/archive",
+        "https://example.com/logo.png",
+        "https://other.example/pricing",
+        "mailto:hi@example.com",
+        "not a url",
+      ],
+      same,
+    );
+    assert.deepEqual(pages.pricing, ["https://example.com/pricing"]);
+    assert.deepEqual(pages.about, ["https://example.com/about-us.html"]);
+    assert.deepEqual(pages.terms, ["https://shop.example.com/policies/refund-policy"]);
+    assert.deepEqual(pages.other, [
+      "https://example.com/archive",
+      "https://www.example.com/blog/pricing-mistakes",
+      "https://example.com/blog/2026/about/pricing",
+    ]);
+    assert.equal(pages.careers, undefined);
+  });
+
+  test("fits page texts into the budget and gives a short page's room to a long one", () => {
+    const text = (n) => "word ".repeat(n / 5);
+    const fitted = fitExcerpts([
+      { page: "home", url: "h", text: text(20_000) },
+      { page: "pricing", url: "p", text: text(500) },
+      { page: "about", url: "a", text: "" },
+    ]);
+    assert.deepEqual(fitted.map((p) => p.page), ["home", "pricing"]);
+    assert.equal(fitted[1].text.length, 500);
+    const total = fitted.reduce((sum, p) => sum + p.text.length, 0);
+    assert.ok(total <= 12_010 && total > 11_000, String(total));
+    assert.ok(fitted[0].text.endsWith("…"));
+    assert.deepEqual(fitExcerpts([]), []);
+  });
+
+  test("brings together names, pages, what is missing and what could not be read", () => {
+    const notes = foldNotes([
+      {
+        type: "wrap_up",
+        card: "team",
+        questions: ["team.founders"],
+        unfinished: [],
+        leads: [],
+        dead_ends: [
+          { kind: "wrong_entity", target: "Example Ltd", source: "register", result: "a bakery in Leeds" },
+          { kind: "blocked", target: "Reviews", source: "https://r.example", result: "login wall" },
+          { kind: "empty", target: "Jobs", source: "https://j.example", result: "no roles" },
+        ],
+      },
+    ]);
+    const baseline = buildBaseline(reg, {
+      host: "example.com",
+      visit: {
+        as_of: TODAY,
+        brand: "Example",
+        common_word: true,
+        search_as: ["example", "Example Labels"],
+        check_only: ["Example Holdings"],
+        pages: { pricing: ["https://example.com/pricing"] },
+        excerpts: [{ page: "home", url: "https://example.com", text: "Labels for bakeries." }],
+      },
+      storeIds: ["app_store: 123"],
+      findings: [
+        finding("store.metrics", { status: "not_applicable", statement: "No app store links were found." }),
+        finding("ads.libraries", { status: "not_found", statement: "No ads were found." }),
+        finding("traffic.visits"),
+      ],
+      failedSources: [{ source: "stack.fingerprint", reason: "timed out" }],
+      notes,
+    });
+    assert.deepEqual(baseline.names, {
+      site: "example.com",
+      brand: "Example",
+      common_word: true,
+      search_as: ["Example", "example.com", "Example Labels"],
+      check_only: ["Example Holdings"],
+      store_ids: ["app_store: 123"],
+      not_this_site: ["Example Ltd: a bakery in Leeds"],
+    });
+    assert.deepEqual(baseline.pages, { pricing: ["https://example.com/pricing"] });
+    assert.deepEqual(baseline.not_there, [
+      { question: "store.metrics", note: "No app store links were found. This does not prove there is none." },
+      { question: "ads.libraries", note: "No ads were found." },
+    ]);
+    assert.deepEqual(baseline.unreachable, [
+      { source: "stack.fingerprint", reason: "timed out" },
+      { source: "https://r.example", reason: "login wall" },
+    ]);
+  });
+
+  test("still says who the site is when its pages could not be read", () => {
+    const baseline = buildBaseline(reg, {
+      host: "example.com",
+      visit: null,
+      storeIds: [],
+      findings: [],
+      failedSources: [],
+      notes: foldNotes([]),
+    });
+    assert.deepEqual(baseline.names.search_as, ["example.com"]);
+    assert.deepEqual([baseline.pages, baseline.excerpts], [{}, []]);
+  });
+});
+
+describe("the questions and inputs of one card", () => {
+  const { req, cards } = planned({ mode: "full" });
+  const scope = { required: asRecord(req.required), background: asRecord(req.background), cards };
+
+  test("a plan card brings its own questions; a made-up one names them", () => {
+    assert.deepEqual([...pickCard(reg, scope, "category", null).levels.keys()].sort(), [
+      "category.history",
+      "category.numbers",
+      "category.why_now",
+    ]);
+    const recheck = pickCard(reg, scope, "pricing-recheck", new Set(["pricing.terms", "traffic.visits"]));
+    assert.deepEqual([...recheck.levels], [["pricing.terms", 2]]);
+    assert.equal(recheck.card, "pricing-recheck");
+    assert.throws(() => pickCard(reg, scope, "a7", null), (e) => /not a card of this plan \(origin, team/.test(e.data.fields[0].problem));
+    assert.throws(() => pickCard(reg, scope, undefined, null), (e) => /name a card of this plan/.test(e.data.fields[0].problem));
+    assert.throws(() => pickCard(reg, scope, "x", new Set(["traffic.visits"])), (e) => e.data.fields[0].path === "questions");
+  });
+
+  test("a card reads what it builds on, what it can use, and the facts another card collects for it", () => {
+    const pricing = cardInputs(reg, pickCard(reg, scope, "pricing", null).levels);
+    for (const id of ["rivals.list", "store.pricing", "usage.voices", "rivals.tradeoffs"]) assert.ok(pricing.has(id), id);
+    assert.equal(pricing.has("category.history"), false);
+  });
+
+  test("a shared fact is cited only when somebody in the plan collects it", () => {
+    const questions = new Set(["pricing.terms"]);
+    const cited = sharedFactsFor(reg, questions, () => true);
+    assert.deepEqual(cited, [
+      { fact: "Complaints about refunds, renewals and cancelling", collected_by: "usage.voices", yours: false },
+    ]);
+    assert.deepEqual(sharedFactsFor(reg, questions, () => false), []);
+    assert.equal(sharedFactsFor(reg, new Set(["usage.voices"]), () => false)[0].yours, true);
+  });
+});
+
+describe("one answer per question", () => {
+  const submit = (patch = {}) => ({ index: 0, level: "deep", baseVersion: undefined, planId: "p1", now: NOW, ...patch });
+
+  test("a second answer in the same plan needs the version it replaces", () => {
+    const current = finding("pricing.plans", { version: 3 });
+    assert.match(answerConflict(reg, current, submit()).problem, /already answered .* base_version 3/);
+    assert.equal(answerConflict(reg, current, submit({ baseVersion: 3 })), null);
+    assert.match(answerConflict(reg, current, submit({ baseVersion: 2 })).problem, /now at version 3/);
+    assert.equal(answerConflict(reg, null, submit()), null);
+    assert.match(answerConflict(reg, null, submit({ baseVersion: 1 })).problem, /omit base_version/);
+  });
+
+  test("an old plan's answer gives way when it is stale or shallower, and stands when it is not", () => {
+    const old = (patch) => finding("pricing.plans", { planId: "p0", ...patch });
+    assert.equal(answerConflict(reg, old({ asOf: "2025-01-01" }), submit()), null);
+    assert.equal(answerConflict(reg, old({ level: "quick" }), submit()), null);
+    assert.ok(answerConflict(reg, old({}), submit()));
+  });
+
+  test("answers are told apart by question and parameter, not by the id they came with", () => {
+    const list = [finding("directions.check", { param: "a" }), finding("directions.check", { param: "b" })];
+    assert.equal(currentAnswer(list, "directions.check", "b"), list[1]);
+    assert.equal(currentAnswer(list, "directions.check", "c"), null);
+    assert.equal(currentAnswer([finding("pricing.plans", { layer: "official" })], "pricing.plans", null), null);
+  });
+});
+
+describe("not found is not the same as not read", () => {
+  const voices = reg.questions.get("usage.voices");
+  const base = {
+    finding_id: "f",
+    question: "usage.voices",
+    level: "quick",
+    status: "not_found",
+    statement: "No reviews found.",
+  };
+  const check = (input, unreadSources = new Map()) =>
+    checkFinding(voices, input, {
+      index: 0,
+      rejectionLimitReached: false,
+      evidence: () => ({ found: false }),
+      candidateIds: null,
+      unreadSources,
+    });
+
+  test("a required source that could not be read rules out not_found", () => {
+    const all = { source_types: ["community", "review_sites", "app_store"] };
+    assert.equal(check({ ...base, search_scope: all }).accepted, true);
+    const failed = check({
+      ...base,
+      search_scope: { source_types: ["community", "app_store"], failed_source_types: ["review_sites"] },
+    });
+    assert.equal(failed.accepted, false);
+    assert.match(failed.problems[0].problem, /review_sites could not be read.*record uncertain/);
+    const uncertain = check({
+      ...base,
+      status: "uncertain",
+      claim_type: "self_reported",
+      derivation: "The review site was blocked.",
+      search_scope: { source_types: ["community"], failed_source_types: ["review_sites"], exhausted: true },
+    });
+    assert.equal(uncertain.accepted, true);
+  });
+
+  test("a source read once and failed once counts as read", () => {
+    const both = check({
+      ...base,
+      search_scope: { source_types: ["community", "review_sites", "app_store"], failed_source_types: ["community"] },
+    });
+    assert.equal(both.accepted, true);
+  });
+
+  test("a source of ours that never came back cannot be listed as checked", () => {
+    const scope = { source_types: ["community", "review_sites", "app_store"] };
+    const verdict = check({ ...base, search_scope: scope }, new Map([["community", "social.mentions"]]));
+    assert.equal(verdict.accepted, false);
+    assert.ok(verdict.problems.some((p) => /social\.mentions never came back.*move community to failed_source_types/.test(p.problem)));
+  });
+
+  test("only data the question builds on decides, each data question for itself", () => {
+    const outcomes = (entries) => new Map(entries);
+    const unread = (level, entries) => [...unreadSourceTypes(reg, voices, level, outcomes(entries))];
+    assert.deepEqual(unread(2, [["social.mentions", "failed"]]), [["community", "social.mentions"]]);
+    assert.deepEqual(unread(1, [["social.mentions", "failed"]]), []);
+    assert.deepEqual(unread(2, [["social.mentions", "answered"], ["ads.libraries", "failed"]]), []);
+    const paid = reg.questions.get("acquisition.paid_read");
+    assert.deepEqual([...unreadSourceTypes(reg, paid, 1, outcomes([["ads.libraries", "failed"]]))], [["our_data", "ads.libraries"]]);
+    const search = reg.questions.get("acquisition.search_read");
+    // Traffic shares say nothing about search terms: each data question is a source of its own.
+    const mixed = outcomes([["traffic.channels", "answered"], ["search.overview", "failed"]]);
+    assert.deepEqual([...unreadSourceTypes(reg, search, 1, mixed)], [["our_data", "search.overview"]]);
+  });
+});
+
+describe("the summary of a call", () => {
+  test("says what was saved and what to resend", () => {
+    const sum = (e, f, rest = {}) =>
+      recordSummary({ evidence: { saved: e[0], rejected: e[1] }, findings: { saved: f[0], rejected: f[1] }, ...rest });
+    assert.equal(sum([3, 0], [2, 0]), "Saved 3 evidence items and 2 findings.");
+    assert.equal(
+      sum([1, 0], [8, 2]),
+      "Saved 1 evidence item and 8 findings. 2 findings came back: fix and resend only those; what is saved must not be sent again.",
+    );
+    assert.equal(sum([0, 0], [0, 1]), "Nothing was saved. 1 finding came back: fix and resend only that one.");
+    assert.equal(sum([0, 0], [0, 0], { wrapUp: true, leads: 2 }), "Wrap-up stored with 2 leads.");
+    assert.equal(sum([0, 0], [0, 0], { settled: 1 }), "1 lead settled.");
+  });
+
+  test("a finding sent again unchanged is recognised by content, and told where to start", () => {
+    const f = {
+      finding_id: "a",
+      question: "pricing.plans",
+      level: "quick",
+      status: "supported",
+      statement: "s",
+      evidence: ["q1"],
+      sub_items: [{ id: "plans", answer: "x", evidence: ["q1"] }],
+    };
+    const to = (map) => (ref) => map[ref] ?? ref;
+    const first = submissionSha(f, to({ q1: "e7" }));
+    assert.equal(submissionSha({ ...f, finding_id: "b", evidence: ["r9"], sub_items: [{ id: "plans", answer: "x", evidence: ["r9"] }] }, to({ r9: "e7" })), first);
+    assert.notEqual(submissionSha({ ...f, statement: "t" }, to({ q1: "e7" })), first);
+    assert.match(unchangedProblem(2, [{ path: "findings[2].value", problem: "x" }]).problem, /identical .* change `findings\[2\]\.value` first/);
+  });
+});

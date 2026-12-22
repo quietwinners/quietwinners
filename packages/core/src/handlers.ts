@@ -2,6 +2,34 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { defaultRegistry, MCP_TOOL_NAMES, type McpErrorCode, type McpToolName } from "./contract.js";
+import {
+  answerConflict,
+  currentAnswer,
+  type DataOutcome,
+  recordSummary,
+  submissionSha,
+  unchangedProblem,
+  unreadSourceTypes,
+} from "./answers.js";
+import { buildBaseline, type SiteVisit } from "./baseline.js";
+import {
+  cardInputs,
+  foldNotes,
+  isAgentQuestion,
+  judgmentInputSignatures,
+  notesFor,
+  pickCard,
+  type PlanNoteEntry,
+  planRefs,
+  presentLead,
+  type SettleLeadInput,
+  settleProblems,
+  sharedFactsFor,
+  storeIdsOf,
+  withoutSubItems,
+  wrapUpEntry,
+  type WrapUpInput,
+} from "./cards.js";
 import { coverageOf, findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
 import {
   checkLengths,
@@ -40,15 +68,18 @@ import {
   notice,
   okOutcome,
 } from "./outcome.js";
+import { buildOverview } from "./overview.js";
 import { canonicalParams, checkQueryItems, stableParamsJson } from "./params.js";
 import {
   agentQuestionCount,
   capRangeUnits,
   hostEffortMinutes,
   hostEffortTokens,
+  isLongWithoutSubagents,
   normalizeScope,
-  planAssignments,
+  planCards,
   planDelta,
+  presentCard,
   proposedCapUnits,
   quotePlan,
   scopeRequirement,
@@ -148,6 +179,7 @@ import {
   closeRequirement,
   type Level,
   LEVEL_NAME,
+  LEVEL_RANK,
   type LevelName,
   mergeRequirements,
   readableQuestions,
@@ -233,14 +265,38 @@ function presentFinding(f: StoredFinding, reg: Registry, now: Date): Record<stri
     statement: f.statement,
     evidence: f.evidenceNos,
     ...(f.subItems ? { sub_items: f.subItems } : {}),
+    ...findingBackground(f.extra),
     fresh: findingIsFresh(reg, f, now),
     as_of: f.asOf,
     by: f.layer === "official" ? "official" : "you",
   };
 }
 
-function questionFilter(reg: Registry, views: unknown, units: unknown): Set<string> | null {
+/** How an answer came about, for readers who weigh it: the reasoning, where it was looked for, and why not. */
+export function findingBackground(extra: Record<string, unknown> | null): Record<string, unknown> {
+  return Object.fromEntries(
+    ["derivation", "search_scope", "reason", "event_date"].flatMap((key) =>
+      extra?.[key] === undefined || extra[key] === null ? [] : [[key, extra[key]]],
+    ),
+  );
+}
+
+function questionFilter(
+  reg: Registry,
+  views: unknown,
+  units: unknown,
+  questions?: unknown,
+): Set<string> | null {
   const parts: Requirement[] = [];
+  if (Array.isArray(questions)) {
+    const unknown = questions.flatMap((id, i) =>
+      reg.questions.has(String(id))
+        ? []
+        : [{ path: `questions[${i}]`, problem: `"${String(id)}" is not a known question` }],
+    );
+    if (unknown.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: unknown });
+    parts.push(new Map(questions.map((id) => [String(id), reg.questions.get(String(id))!.max])));
+  }
   if (Array.isArray(views)) {
     for (const id of views) parts.push(closeRequirement(reg, viewRequirement(reg, String(id))));
   }
@@ -312,7 +368,7 @@ async function handlePlanTeardown(
     forceRefreshQuestions: scoped.scope.forceRefreshQuestions,
   });
   const quote = quotePlan(reg, scopeReq, delta, prices);
-  const assignments = planAssignments(reg, delta, hostCaps);
+  const cards = planCards(reg, delta, hostCaps);
 
   const range = capRangeUnits(quote);
   let maxUnits = range.max;
@@ -346,14 +402,8 @@ async function handlePlanTeardown(
     reg,
     mergeRequirements(delta.required, delta.background),
   );
-  const subagentGroups = assignments.filter((a) => a.runner === "subagent").length;
-  const effort = hostEffortTokens(agentQuestions, subagentGroups);
-  const effortTime = hostEffortMinutes({
-    agentQuestions,
-    researchGroups: subagentGroups,
-    mode: scoped.scope.mode,
-    handsOnIncluded: scopeReq.handsOn === "included",
-  });
+  const effort = hostEffortTokens({ cards, mode: scoped.scope.mode });
+  const effortTime = hostEffortMinutes({ cards, mode: scoped.scope.mode });
 
   const notices: McpNotice[] = [];
   const next: McpNextStep[] = [];
@@ -374,6 +424,9 @@ async function handlePlanTeardown(
   if (delta.background.size) {
     notices.push(notice("BACKGROUND_QUESTIONS_ADDED", "scope.background"));
   }
+  if (isLongWithoutSubagents(cards, hostCaps)) {
+    notices.push(notice("LONG_RUN_WITHOUT_SUBAGENTS", "host_effort"));
+  }
   next.push(nextStep(quote.totalUnits === 0 ? "CONFIRM_FREE_PLAN" : "CONFIRM_AFTER_USER_AGREES"));
 
   return okOutcome(
@@ -389,13 +442,12 @@ async function handlePlanTeardown(
         background: delta.background.size,
         hands_on: scopeReq.handsOn,
       },
-      assignments_preview: assignments.map((a) => ({
-        key: a.key,
-        title: a.title,
-        units: a.units,
-        question_count: a.questions.length,
-        method_files: a.methodFiles,
-        runner: a.runner,
+      cards_preview: cards.map((c) => ({
+        card: c.card,
+        title: c.title,
+        question_count: c.questions.length,
+        runner: c.runner,
+        step: c.step,
       })),
       auto_fetched_on_confirm: quote.auto.map((a) => ({
         question: a.question,
@@ -667,7 +719,7 @@ async function executeConfirmPlan(
     forceRefreshQuestions: scoped.scope.forceRefreshQuestions,
   });
   const quote = quotePlan(reg, scopeReq, delta, prices);
-  const assignments = planAssignments(reg, delta, payload.hostCaps);
+  const cards = planCards(reg, delta, payload.hostCaps);
 
   if (quote.totalUnits > payload.quoteUnits) {
     const freshRange = capRangeUnits(quote);
@@ -726,14 +778,7 @@ async function executeConfirmPlan(
     retry_after_seconds: 1,
     eta_seconds: 5,
     to_research: delta.required.size,
-    assignments: assignments.map((a) => ({
-      assignment_id: a.key,
-      title: a.title,
-      units: a.units,
-      questions: a.questions,
-      method_files: a.methodFiles,
-      runner: a.runner,
-    })),
+    cards: cards.map(presentCard),
     agent_triggered_sources: quote.onDemand.map((o) => ({
       question: o.question,
       needs: o.needs,
@@ -765,7 +810,8 @@ async function executeConfirmPlan(
       required: levelsRecord(scopeReq.required),
       background: levelsRecord(scopeReq.background),
       not_tested: levelsRecord(scopeReq.notTested),
-      assignments,
+      cards,
+      notes: [],
     },
     taskId,
     confirmResponse: responseValue,
@@ -849,6 +895,9 @@ async function executeConfirmPlan(
             data: item.panel.data,
             refs: evRows.map((e) => e.no),
           });
+        }
+        if (item.visit) {
+          await ports.siteResearch.savePanel(payload.host, SITE_VISIT_PANEL, { data: item.visit, refs: [] });
         }
         const statusMap = {
           ok: "supported",
@@ -943,8 +992,8 @@ async function executeConfirmPlan(
   }
 
   const next: McpNextStep[] = [nextStep("CHECK_TASK", { task_id: taskId })];
-  if (assignments.length) {
-    next.push(nextStep("DISPATCH_ASSIGNMENTS", { plan_id: planId }));
+  if (cards.length) {
+    next.push(nextStep("DISPATCH_CARDS", { plan_id: planId }));
   }
   return okOutcome(responseValue, { next });
 }
@@ -997,7 +1046,7 @@ async function handleGetSiteResearch(
   }
   const findings = (await ports.siteResearch.getFindings(site.host)).filter((f) => f.state === "valid");
   const coverage = coverageOf(reg, findings, now);
-  const only = questionFilter(reg, args.views, args.units);
+  const only = questionFilter(reg, args.views, args.units, args.questions);
   const planTarget = plan ? requirementFrom(plan.scope.required) : null;
   const target = filteredReq(
     planTarget ?? closeRequirement(reg, viewRequirement(reg, "complete")),
@@ -1022,6 +1071,8 @@ async function handleGetSiteResearch(
 
   const sources = plan ? await ports.siteResearch.getPlanSources(plan.id) : [];
   const shownSources = sources.filter((s) => !only || only.has(s.question));
+  // The overview and a card carry the automatic data themselves, next to the answers it belongs with.
+  const listsSources = args.detail !== "overview" && args.detail !== "card";
 
   const value: Record<string, unknown> = {
     site: site.host,
@@ -1049,18 +1100,22 @@ async function handleGetSiteResearch(
       expired: refsOf(reg, expired),
       not_tested: refsOf(reg, notTested),
     },
-    auto_data: [...shownSources]
-      .sort((a, b) => reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order)
-      .map((s) => {
-        const status = AUTO_DATA_STATUS[s.status] ?? "failed";
-        return {
-          question: s.question,
-          status,
-          as_of: s.asOf,
-          // The reason a source has no data, such as which provider key would supply it.
-          ...(status === "failed" && s.error ? { note: s.error } : {}),
-        };
-      }),
+    ...(listsSources
+      ? {
+          auto_data: [...shownSources]
+            .sort((a, b) => reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order)
+            .map((s) => {
+              const status = AUTO_DATA_STATUS[s.status] ?? "failed";
+              return {
+                question: s.question,
+                status,
+                as_of: s.asOf,
+                // The reason a source has no data, such as which provider key would supply it.
+                ...(status === "failed" && s.error ? { note: s.error } : {}),
+              };
+            }),
+        }
+      : {}),
     next_cursor: null,
   };
 
@@ -1085,8 +1140,34 @@ async function handleGetSiteResearch(
     value.findings = pageItems.map((f) => presentFinding(f, reg, now));
     value.next_cursor = offset + limit < list.length ? encodeCursor(offset + limit) : null;
   }
+  if (args.detail === "overview" || args.detail === "card") {
+    if (!plan) {
+      throw new McpToolError("INVALID_ARGUMENTS", {
+        fields: [{ path: "plan_id", problem: `needed for detail ${args.detail}: no teardown of this site is open` }],
+      });
+    }
+    const board = {
+      plan,
+      findings,
+      coverage,
+      sources,
+      notes: foldNotes(plan.scope.notes),
+      now,
+    };
+    if (args.detail === "overview") {
+      value.overview = planOverview(ports, reg, board, only);
+    } else {
+      value.card = await cardPack(ports, reg, board, args, only);
+      // A card's own next step is its research; the plan's next steps belong to the main agent.
+      return okOutcome(value);
+    }
+  }
 
   const next: McpNextStep[] = [];
+  const readyCards = (value.overview as { ready_cards?: string[] } | undefined)?.ready_cards ?? [];
+  if (plan && isOpenPlanStatus(plan.status) && readyCards.length) {
+    next.push(nextStep("DISPATCH_CARDS", { plan_id: plan.id, cards: readyCards }));
+  }
   if (plan) {
     if (plan.status === "collecting" && plan.taskId) {
       next.push(nextStep("CHECK_TASK", { task_id: plan.taskId }));
@@ -1163,6 +1244,97 @@ async function handleGetSiteResearch(
   return okOutcome(value, next.length ? { next } : {});
 }
 
+/** Everything the overview and a card read about a plan. */
+interface PlanBoard {
+  plan: StoredPlan;
+  findings: readonly StoredFinding[];
+  coverage: SiteResearchCoverage;
+  sources: readonly StoredPlanSource[];
+  notes: ReturnType<typeof foldNotes>;
+  now: Date;
+}
+
+function planOverview(
+  ports: CorePorts,
+  reg: Registry,
+  board: PlanBoard,
+  only: ReadonlySet<string> | null,
+): Record<string, unknown> {
+  const { plan } = board;
+  return buildOverview(reg, {
+    cards: plan.scope.cards,
+    required: plan.scope.required,
+    background: plan.scope.background,
+    findings: board.findings,
+    evidenceOf: (f) => f.evidenceNos,
+    coverage: board.coverage,
+    sources: board.sources.map((s) => ({
+      question: s.question,
+      status: AUTO_DATA_STATUS[s.status] ?? "failed",
+      note: s.error,
+    })),
+    notes: board.notes,
+    planId: plan.id,
+    collecting: plan.status === "collecting",
+    only,
+    serverReadsInputs: !ports.judgmentRunner.unjudgedOnly,
+    now: board.now,
+  });
+}
+
+/** The block the server's own visit to the site is kept under. It is never drawn in a report. */
+const SITE_VISIT_PANEL = "site-visit";
+
+/** What a card starts from: the site baseline, the answers it builds on and what earlier cards left. */
+async function cardPack(
+  ports: CorePorts,
+  reg: Registry,
+  board: PlanBoard,
+  args: Record<string, unknown>,
+  only: ReadonlySet<string> | null,
+): Promise<Record<string, unknown>> {
+  const { plan, findings, notes, now } = board;
+  const picked = pickCard(reg, plan.scope, args.card, only);
+  const panels = await ports.siteResearch.getPanels(plan.host);
+  const visit = (panels[SITE_VISIT_PANEL]?.data as SiteVisit | undefined) ?? null;
+  const planFindings = findings.filter((f) => f.planId === plan.id || f.layer === "official");
+  const inputs = cardInputs(reg, picked.levels);
+  const own = new Set(picked.levels.keys());
+  const near = notesFor(notes, [...own]);
+  return {
+    card: picked.card,
+    questions: planRefs(reg, picked.levels, picked.levels.keys()),
+    baseline: buildBaseline(reg, {
+      host: plan.host,
+      visit,
+      storeIds: storeIdsOf(findings),
+      findings: planFindings,
+      failedSources: [
+        ...board.sources
+          .filter((s) => AUTO_DATA_STATUS[s.status] === "failed")
+          .map((s) => ({ source: s.question, reason: s.error ?? "source unavailable" })),
+        ...[...notes.failedQueries]
+          .filter(([source]) => !findings.some((f) => f.question === source && f.source === "local"))
+          .map(([source, reason]) => ({ source, reason })),
+      ],
+      notes,
+    }),
+    shared_facts: sharedFactsFor(
+      reg,
+      own,
+      (id) =>
+        id in plan.scope.required || id in plan.scope.background || findings.some((f) => f.question === id),
+    ),
+    inputs: findings
+      .filter((f) => inputs.has(f.question) && !own.has(f.question))
+      .map((f) => withoutSubItems(presentFinding(f, reg, now))),
+    answered: findings.filter((f) => own.has(f.question)).map((f) => presentFinding(f, reg, now)),
+    unfinished: near.unfinished,
+    leads: near.leads.map(presentLead),
+    dead_ends: near.deadEnds,
+  };
+}
+
 /** Whether each data question among `ids` could be answered now; questions that are not data count as answerable. */
 async function answerableData(
   ports: CorePorts,
@@ -1175,21 +1347,42 @@ async function answerableData(
   return (id) => reg.questions.get(id)?.kind !== "data" || available.has(id);
 }
 
+/** The last writer per site: findings of one site are checked and written one call at a time. */
+const RECORDING = new WeakMap<CorePorts, Map<string, Promise<unknown>>>();
+
+/**
+ * Runs `write` after every earlier call for the same site has finished. Checking whether a question
+ * is already answered and writing the answer must not interleave with another card doing the same.
+ */
+async function oneAtATime<T>(ports: CorePorts, host: string, write: () => Promise<T>): Promise<T> {
+  const lines = RECORDING.get(ports) ?? new Map<string, Promise<unknown>>();
+  RECORDING.set(ports, lines);
+  const turn = (lines.get(host) ?? Promise.resolve()).then(write, write);
+  lines.set(host, turn);
+  try {
+    return await turn;
+  } finally {
+    if (lines.get(host) === turn) lines.delete(host);
+  }
+}
+
 async function handleRecordFindings(
   ports: CorePorts,
   reg: Registry,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
   const planId = String(args.plan_id ?? "");
-  const assignmentId = String(args.assignment_id ?? "");
+  const card = typeof args.card === "string" ? args.card : null;
+  const wrapUp = args.wrap_up as WrapUpInput | undefined;
+  const settle = (Array.isArray(args.settle_leads) ? args.settle_leads : []) as SettleLeadInput[];
   const evidenceInputs = (Array.isArray(args.evidence) ? args.evidence : []) as Array<
     Record<string, unknown>
   >;
   const findingInputs = (Array.isArray(args.findings) ? args.findings : []) as FindingInput[];
 
-  if (!evidenceInputs.length && !findingInputs.length) {
+  if (!evidenceInputs.length && !findingInputs.length && !wrapUp && !settle.length) {
     throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "findings", problem: "provide at least one evidence item or finding" }],
+      fields: [{ path: "findings", problem: "send evidence, findings, wrap_up or settle_leads" }],
     });
   }
 
@@ -1199,26 +1392,12 @@ async function handleRecordFindings(
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
 
-  const assignment = plan.scope.assignments.find((a) => a.key === assignmentId);
-  if (!assignment) {
-    throw new McpToolError("ASSIGNMENT_MISMATCH", {
-      assignment_id: assignmentId,
-      allowed_assignments: plan.scope.assignments.map((a) => a.key),
-    });
-  }
-  const assignmentQuestions = new Set(assignment.questions.map((ref) => ref.split("@")[0]!));
+  const unknownLeads = settleProblems(foldNotes(plan.scope.notes), settle);
+  if (unknownLeads.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: unknownLeads });
   const planQuestions = new Set([
     ...Object.keys(plan.scope.required),
     ...Object.keys(plan.scope.background),
   ]);
-  for (const f of findingInputs) {
-    if (planQuestions.has(f.question) && !assignmentQuestions.has(f.question)) {
-      throw new McpToolError("ASSIGNMENT_MISMATCH", {
-        assignment_id: assignmentId,
-        question: f.question,
-      });
-    }
-  }
 
   // Reject duplicate refs in the same evidence batch so one ref cannot mask another.
   const seenRefs = new Set<string>();
@@ -1295,9 +1474,8 @@ async function handleRecordFindings(
             url,
             quote: rawEv.quote,
             quote_lang: rawEv.quote_lang ?? null,
-            source_name: rawEv.source_name ?? null,
-            title: checked?.title ?? rawEv.title ?? null,
-            published_at: rawEv.published_at ?? null,
+            title: checked?.title ?? null,
+            ...evidenceContext(rawEv),
             observed_at: asOfToday,
             visibility: "public",
           },
@@ -1315,7 +1493,7 @@ async function handleRecordFindings(
             kind: "observation",
             url,
             steps: rawEv.steps ?? [],
-            source_name: rawEv.source_name ?? null,
+            ...evidenceContext(rawEv),
             observed_at: asOfToday,
             visibility: "public",
           },
@@ -1365,145 +1543,300 @@ async function handleRecordFindings(
   };
 
   const resolveNo = (ref: string): string => refToStored.get(ref)?.no ?? ref;
-  const findingsOut: Array<Record<string, unknown>> = [];
+  const findingsOut = new Array<Record<string, unknown>>(findingInputs.length);
+  const outcomes = await dataOutcomes(ports, plan);
 
-  for (const [index, input] of findingInputs.entries()) {
-    const q = reg.questions.get(input.question);
-    if (!q || !planQuestions.has(input.question)) {
-      findingsOut.push({
-        finding_id: input.finding_id,
-        question: input.question,
-        param: input.param ?? null,
-        version: null,
-        result: "rejected",
-        reason_code: "QUESTION_NOT_IN_PLAN",
-        problems: [
-          {
-            path: `findings[${index}].question`,
-            problem: `"${input.question}" is not part of this teardown plan`,
-          },
-        ],
-        method_ref: q ? methodRef(q) : null,
+  // Judgments last, in registry order, so each one records the inputs it was made on.
+  const order = [...findingInputs.entries()].sort(
+    ([, a], [, b]) => recordingRank(reg, a.question) - recordingRank(reg, b.question),
+  );
+  await oneAtATime(ports, plan.host, async () => {
+    for (const [index, input] of order) {
+      const q = reg.questions.get(input.question);
+      if (!q || !planQuestions.has(input.question)) {
+        findingsOut[index] = {
+          finding_id: input.finding_id,
+          question: input.question,
+          param: input.param ?? null,
+          version: null,
+          result: "rejected",
+          reason_code: "QUESTION_NOT_IN_PLAN",
+          problems: [
+            {
+              path: `findings[${index}].question`,
+              problem: `"${input.question}" is not part of this teardown plan`,
+            },
+          ],
+          method_ref: q ? methodRef(q) : null,
+        };
+        continue;
+      }
+
+      const rejections = await ports.siteResearch.countQuestionRejections(plan.id, input.question);
+      // Read again for every finding: another card may have answered the question meanwhile.
+      const stored = await ports.siteResearch.getFindings(plan.host);
+      const validNow = stored.filter((f) => f.state === "valid");
+      const current = currentAnswer(validNow, input.question, input.param ?? null);
+      const conflict = answerConflict(reg, current, {
+        index,
+        level: input.level,
+        baseVersion: input.base_version,
+        planId: plan.id,
+        now,
       });
-      continue;
-    }
+      if (conflict) {
+        findingsOut[index] = {
+          finding_id: input.finding_id,
+          question: input.question,
+          param: input.param ?? null,
+          version: null,
+          result: "rejected",
+          reason_code: "ALREADY_ANSWERED",
+          problems: [conflict],
+          ...(current
+            ? {
+                current: {
+                  finding_id: current.findingId,
+                  version: current.version,
+                  statement: current.statement,
+                },
+              }
+            : {}),
+          method_ref: null,
+        };
+        continue;
+      }
+      const verdict = checkFinding(q, input, {
+        index,
+        rejectionLimitReached: rejections >= REJECTION_LIMIT,
+        evidence: lookupEvidence,
+        candidateIds,
+        unreadSources: unreadSourceTypes(reg, q, LEVEL_RANK[input.level], outcomes),
+      });
 
-    const rejections = await ports.siteResearch.countQuestionRejections(plan.id, input.question);
-    const verdict = checkFinding(q, input, {
-      index,
-      rejectionLimitReached: rejections >= REJECTION_LIMIT,
-      evidence: lookupEvidence,
-      candidateIds,
-    });
+      if (!verdict.accepted) {
+        const sha = submissionSha(input, resolveNo);
+        const same = stored.some(
+          (f) => f.state === "rejected" && f.planId === plan.id && f.question === q.id && f.extra?.content_sha === sha,
+        );
+        if (same) {
+          // The same words again: say so, and do not count it as another try.
+          findingsOut[index] = {
+            finding_id: input.finding_id,
+            question: input.question,
+            param: input.param ?? null,
+            version: null,
+            result: "rejected",
+            reason_code: verdict.reasonCode,
+            problems: [unchangedProblem(index, verdict.problems), ...verdict.problems],
+            method_ref: verdict.methodRef,
+          };
+          continue;
+        }
+        await ports.siteResearch.writeFinding(plan.host, {
+          layer: "private",
+          findingId: input.finding_id,
+          question: input.question,
+          param: input.param ?? null,
+          level: input.level,
+          status: input.status,
+          state: "rejected",
+          claimType: input.claim_type ?? null,
+          value: input.value ?? null,
+          statement: input.statement,
+          subItems: input.sub_items ?? null,
+          extra: { reason_code: verdict.reasonCode, content_sha: sha },
+          evidenceNos: [],
+          source: "host",
+          planId: plan.id,
+          assignmentId: card,
+          asOf: asOfToday,
+          registryVersion: reg.version,
+        });
+        findingsOut[index] = {
+          finding_id: input.finding_id,
+          question: input.question,
+          param: input.param ?? null,
+          version: null,
+          result: "rejected",
+          reason_code: verdict.reasonCode,
+          problems: verdict.problems,
+          method_ref: verdict.methodRef,
+        };
+        continue;
+      }
 
-    if (!verdict.accepted) {
-      await ports.siteResearch.writeFinding(plan.host, {
+      const resolvedEvNos = [...new Set((input.evidence ?? []).map(resolveNo))];
+      const resolvedSubs = input.sub_items
+        ? input.sub_items.map((sub) => ({
+            ...sub,
+            ...(sub.evidence ? { evidence: [...new Set(sub.evidence.map(resolveNo))] } : {}),
+          }))
+        : null;
+      const saved = await ports.siteResearch.writeFinding(plan.host, {
         layer: "private",
-        findingId: input.finding_id,
+        // An update keeps the id the answer already has, so figures that cite it stay right.
+        findingId: current && input.base_version !== undefined ? current.findingId : input.finding_id,
         question: input.question,
         param: input.param ?? null,
         level: input.level,
         status: input.status,
-        state: "rejected",
+        state: "valid",
         claimType: input.claim_type ?? null,
         value: input.value ?? null,
         statement: input.statement,
-        subItems: input.sub_items ?? null,
-        extra: { reason_code: verdict.reasonCode },
-        evidenceNos: [],
+        subItems: resolvedSubs,
+        extra: {
+          ...(input.derivation ? { derivation: input.derivation } : {}),
+          ...(input.search_scope ? { search_scope: input.search_scope } : {}),
+          ...(input.reason ? { reason: input.reason } : {}),
+          ...(input.event_date ? { event_date: input.event_date } : {}),
+          ...(q.kind === "host-judgment"
+            ? {
+                input_versions: judgmentInputSignatures(
+                  reg,
+                  { question: q.id, level: input.level, param: input.param ?? null },
+                  validNow,
+                ),
+              }
+            : {}),
+        },
+        evidenceNos: resolvedEvNos,
         source: "host",
         planId: plan.id,
-        assignmentId,
+        assignmentId: card,
         asOf: asOfToday,
         registryVersion: reg.version,
       });
-      findingsOut.push({
-        finding_id: input.finding_id,
-        question: input.question,
-        param: input.param ?? null,
-        version: null,
-        result: "rejected",
-        reason_code: verdict.reasonCode,
-        problems: verdict.problems,
-        method_ref: verdict.methodRef,
-      });
-      continue;
+      findingsOut[index] = {
+        finding_id: saved.findingId,
+        question: saved.question,
+        param: saved.param,
+        version: saved.version,
+        result: "accepted",
+        reason_code: null,
+      };
     }
+  });
 
-    const resolvedEvNos = [...new Set((input.evidence ?? []).map(resolveNo))];
-    const resolvedSubs = input.sub_items
-      ? input.sub_items.map((sub) => ({
-          ...sub,
-          ...(sub.evidence ? { evidence: [...new Set(sub.evidence.map(resolveNo))] } : {}),
-        }))
-      : null;
-    const saved = await ports.siteResearch.writeFinding(plan.host, {
-      layer: "private",
-      findingId: input.finding_id,
-      question: input.question,
-      param: input.param ?? null,
-      level: input.level,
-      status: input.status,
-      state: "valid",
-      claimType: input.claim_type ?? null,
-      value: input.value ?? null,
-      statement: input.statement,
-      subItems: resolvedSubs,
-      extra: {
-        ...(input.derivation ? { derivation: input.derivation } : {}),
-        ...(input.search_scope ? { search_scope: input.search_scope } : {}),
-        ...(input.reason ? { reason: input.reason } : {}),
-        ...(input.event_date ? { event_date: input.event_date } : {}),
-      },
-      evidenceNos: resolvedEvNos,
-      source: "host",
-      planId: plan.id,
-      assignmentId,
-      asOf: asOfToday,
-      registryVersion: reg.version,
-    });
-    findingsOut.push({
-      finding_id: saved.findingId,
-      question: saved.question,
-      param: saved.param,
-      version: saved.version,
-      result: "accepted",
-      reason_code: null,
-    });
-  }
+  const leadIds = await storeNotes(ports, plan, {
+    card,
+    wrapUp,
+    settle,
+    recorded: findingInputs.map((f) => f.question),
+  });
 
   const updatedFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
   const cov = coverageOf(reg, updatedFindings, now);
-  const assignReq = requirementOf(reg, assignment.questions);
-  let answered = 0;
-  const remaining: string[] = [];
-  for (const [id, level] of assignReq) {
-    if (cov.level(id) >= level) answered += 1;
-    else remaining.push(`${id}@${LEVEL_NAME[level]}`);
-  }
+  const required = requirementFrom(plan.scope.required);
+  const { answered, missing } = openQuestions(required, cov);
 
   const next: McpNextStep[] = [];
-  if (remaining.length) {
+  if (missing.length) {
     next.push(nextStep("RECORD_MISSING_QUESTIONS", { plan_id: plan.id }));
   } else {
     next.push(nextStep("CHECK_SITE_RESEARCH", { site: plan.host, plan_id: plan.id }));
   }
+  const rejectedEvidence = evidenceOut.filter((e) => e.check === "rejected").length;
+  const rejectedFindings = findingsOut.filter((f) => f.result === "rejected").length;
+  if (rejectedEvidence || rejectedFindings) notices.push(notice("PARTIAL_FAILURE"));
 
   return okOutcome(
     {
       status: "done",
       plan_id: plan.id,
-      assignment_id: assignmentId,
+      card,
+      summary: recordSummary({
+        evidence: { saved: evidenceOut.length - rejectedEvidence, rejected: rejectedEvidence },
+        findings: { saved: findingsOut.length - rejectedFindings, rejected: rejectedFindings },
+        leads: leadIds.length,
+        settled: settle.length,
+        wrapUp: wrapUp !== undefined,
+      }),
       evidence: evidenceOut,
       findings: findingsOut,
       progress: {
         done: answered,
-        total: assignReq.size,
-        missing: remaining,
+        total: required.size,
+        missing,
+        spent_credits: credits(plan.spentUnits),
+        max_credits: credits(plan.maxUnits),
       },
+      ...(leadIds.length
+        ? { leads: (wrapUp?.leads ?? []).map((lead, i) => ({ lead_id: leadIds[i], ...lead })) }
+        : {}),
     },
     { notices, next },
   );
+}
+
+/** Research first, then the agent's judgments in registry order: verdicts and build time before scores. */
+function recordingRank(reg: Registry, question: string): number {
+  const q = reg.questions.get(question);
+  return q?.kind === "host-judgment" ? 1 + q.order : 0;
+}
+
+/** What the caller knows about where a quote or an observation comes from, as the evidence line keeps it. */
+function evidenceContext(raw: Record<string, unknown>): Record<string, unknown> {
+  return {
+    source_name: raw.source_name ?? null,
+    published_at: raw.published_at ?? null,
+    as_of: raw.data_as_of ?? null,
+    operator_relation: raw.operator_relation ?? null,
+    ...(raw.relation_note ? { relation_note: raw.relation_note } : {}),
+    ...(raw.counts_what ? { counts_what: raw.counts_what } : {}),
+  };
+}
+
+/** How each data question of a plan fared: answered at least once, or tried and never answered. */
+async function dataOutcomes(ports: CorePorts, plan: StoredPlan): Promise<Map<string, DataOutcome>> {
+  const out = new Map<string, DataOutcome>();
+  for (const id of foldNotes(plan.scope.notes).failedQueries.keys()) out.set(id, "failed");
+  for (const s of await ports.siteResearch.getPlanSources(plan.id)) {
+    const status = AUTO_DATA_STATUS[s.status];
+    if (status === "ok" || status === "not_applicable") out.set(s.question, "answered");
+    else if (status === "failed") out.set(s.question, "failed");
+  }
+  for (const f of await ports.siteResearch.getFindings(plan.host)) {
+    if (f.state === "valid" && f.source === "local") out.set(f.question, "answered");
+  }
+  return out;
+}
+
+/** Stores a wrap-up and lead decisions with the plan; returns the ids of the leads just handed in. */
+async function storeNotes(
+  ports: CorePorts,
+  plan: StoredPlan,
+  input: {
+    card: string | null;
+    wrapUp: WrapUpInput | undefined;
+    settle: readonly SettleLeadInput[];
+    /** Questions this call answered. */
+    recorded: readonly string[];
+  },
+): Promise<string[]> {
+  if (!input.wrapUp && !input.settle.length) return [];
+  const planned = plan.scope.cards.find((c) => c.card === input.card)?.questions ?? [];
+  let leadIds: string[] = [];
+  await ports.siteResearch.appendPlanNotes(plan.id, (stored) => {
+    const entries: PlanNoteEntry[] = [];
+    if (input.wrapUp) {
+      const wrapped = wrapUpEntry(foldNotes(stored), {
+        card: input.card,
+        questions: [
+          ...planned.map((ref) => ref.split("@")[0]!),
+          ...input.recorded,
+          ...(input.wrapUp.unfinished ?? []).flatMap((u) => u.question ?? []),
+        ],
+        wrapUp: input.wrapUp,
+      });
+      leadIds = wrapped.leadIds;
+      entries.push(wrapped.entry);
+    }
+    if (input.settle.length) entries.push({ type: "settle_leads", settled: [...input.settle] });
+    return entries;
+  });
+  return leadIds;
 }
 
 async function handleQueryDataSource(
@@ -1640,6 +1973,12 @@ async function handleQueryDataSource(
     });
   }
 
+  const failure = formattedResults.find((r) => r.status === "failed");
+  if (failure && !formattedResults.some((r) => r.status === "ok" || r.status === "cached")) {
+    await ports.siteResearch.appendPlanNotes(plan.id, () => [
+      { type: "source_failed", question, reason: failure.summary },
+    ]);
+  }
   const newSpent = plan.spentUnits + totalCharged;
   if (totalCharged > 0) await ports.siteResearch.updatePlan(plan.id, { spentUnits: newSpent });
   const planFindings = (await ports.siteResearch.getFindings(plan.host)).filter(
@@ -1808,7 +2147,7 @@ async function handleRunSiteJudgment(
 }
 
 /** Required questions the findings answer, and the ones they leave open, as `<question>@<level>`. */
-function openQuestions(required: Requirement, coverage: SiteResearchCoverage) {
+function openQuestions(required: Requirement, coverage: Pick<SiteResearchCoverage, "level" | "staleLevel">) {
   const missing: string[] = [];
   const expired: string[] = [];
   let answered = 0;
@@ -2037,22 +2376,35 @@ async function handleSaveTeardownReport(
   );
 }
 
+/** How long get_task_result holds the call open for a running task, and how often it looks. */
+const TASK_WAIT_MS = 20_000;
+const TASK_POLL_MS = 250;
+
 async function handleGetTaskResult(
   ports: CorePorts,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
   const taskId = String(args.task_id ?? "");
-  const task = await ports.siteResearch.getTask(taskId);
+  const deadline = Date.now() + TASK_WAIT_MS;
+  let task = await ports.siteResearch.getTask(taskId);
+  // Waiting here costs nothing; an agent that has to ask again rereads its whole context each time.
+  while (task?.status === "pending" && Date.now() + TASK_POLL_MS < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, TASK_POLL_MS));
+    task = await ports.siteResearch.getTask(taskId);
+  }
   if (!task) {
     throw new McpToolError("TASK_NOT_FOUND", { task_id: taskId });
   }
   if (task.status === "pending") {
-    return okOutcome({
-      status: "pending",
-      task_id: task.id,
-      retry_after_seconds: 5,
-      ...(task.progress ? { progress: task.progress } : {}),
-    });
+    return okOutcome(
+      {
+        status: "pending",
+        task_id: task.id,
+        retry_after_seconds: 1,
+        ...(task.progress ? { progress: task.progress } : {}),
+      },
+      { next: [nextStep("CHECK_TASK", { task_id: task.id })] },
+    );
   }
   if (task.status === "failed") {
     return okOutcome({

@@ -79,12 +79,11 @@ describe("Local CLI export and HTTP viewer localization", () => {
       });
       const planId = String(confirmed.plan_id);
       const pricingAssign =
-        confirmed.assignments.find((a) => a.questions.some((q) => q.startsWith("pricing."))) ??
-        confirmed.assignments[0];
+        confirmed.cards.find((c) => c.card === "pricing");
 
       const rec = await callOk("record_findings", {
         plan_id: planId,
-        assignment_id: pricingAssign.assignment_id,
+        card: pricingAssign.card,
         evidence: [
           {
             ref: "q1",

@@ -320,6 +320,24 @@ function merge(...reqs) {
   return out;
 }
 
+// Facts several units need. One question collects each; the others cite its answer, so it has to be a
+// question of another unit, and one the agent answers.
+for (const [id, fact] of Object.entries(reg.shared_facts ?? {})) {
+  const where = `shared_facts.${id}`;
+  if (!SNAKE.test(id)) fail(`${where}: id must be snake_case`);
+  if (!fact?.title) fail(`${where}: missing title`);
+  const owner = Q.get(fact?.collected_by);
+  if (!owner) fail(`${where}: unknown question "${fact?.collected_by}" in collected_by`);
+  else if (!AGENT_KINDS.has(owner.kind)) fail(`${where}: ${owner.id} is not a question the agent answers`);
+  if (!Array.isArray(fact?.used_by) || !fact.used_by.length) fail(`${where}: "used_by" must be a non-empty list of questions`);
+  for (const user of fact?.used_by ?? []) {
+    const q = Q.get(user);
+    if (!q) fail(`${where}: unknown question "${user}" in used_by`);
+    else if (!AGENT_KINDS.has(q.kind)) fail(`${where}: ${user} is not a question the agent answers`);
+    else if (q.unit === owner?.unit) fail(`${where}: ${user} is in the same unit as ${owner.id}; its card reads it anyway`);
+  }
+}
+
 const rootReq = requirement(reg.root, 'root');
 
 function readRules(list, key, field) {
@@ -631,6 +649,16 @@ for (const q of [...Q.values()].filter((x) => x.fetch)) {
   out(
     `| \`${q.id}\` | ${src.fetch_mode} | ${(src.requires_params ?? []).join(', ')} | ${src.quote_items ?? ''} | ${src.max_items ?? ''} | ${(src.override_params ?? []).join(', ')} |`,
   );
+}
+out();
+out('## Facts several units need');
+out();
+out('One question collects each fact. The cards of the other units read that answer and add only what they still miss.');
+out();
+out('| fact | collected by | cited by |');
+out('|---|---|---|');
+for (const fact of Object.values(reg.shared_facts ?? {})) {
+  out(`| ${fact.title} | \`${fact.collected_by}\` | ${fact.used_by.map((id) => `\`${id}\``).join(', ')} |`);
 }
 out();
 out('## Containment');

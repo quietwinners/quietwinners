@@ -99,6 +99,13 @@ export interface RawCapability {
   optional?: string[];
 }
 
+/** A fact several units need. One question collects it; the others cite that answer. */
+export interface RawSharedFact {
+  title: string;
+  collected_by: string;
+  used_by: string[];
+}
+
 export interface RawRegistry {
   version: string;
   units: Record<string, RawUnit>;
@@ -111,6 +118,7 @@ export interface RawRegistry {
   capabilities: Record<string, RawCapability>;
   conditions?: Record<string, string>;
   blocks?: Record<string, RawBlock>;
+  shared_facts?: Record<string, RawSharedFact>;
 }
 
 export interface QuestionInfo {
@@ -149,12 +157,19 @@ export interface Rule {
 
 export type Requirement = Map<string, Level>;
 
+export interface SharedFact {
+  title: string;
+  collectedBy: string;
+  usedBy: readonly string[];
+}
+
 export interface Registry {
   version: string;
   raw: RawRegistry;
   questions: ReadonlyMap<string, QuestionInfo>;
   rules: readonly Rule[];
   contextRules: readonly Rule[];
+  sharedFacts: readonly SharedFact[];
   root: Requirement;
 }
 
@@ -200,7 +215,14 @@ export function readRegistry(raw: RawRegistry): Registry {
   const partial = { version: raw.version, raw, questions };
   const rules = readRules(partial, raw.rules, "needs");
   const contextRules = readRules(partial, raw.context, "uses");
-  return { ...partial, rules, contextRules, root: requirementOf(partial, raw.root) };
+  const sharedFacts = Object.values(raw.shared_facts ?? {}).map(
+    (fact): SharedFact => ({
+      title: fact.title,
+      collectedBy: fact.collected_by,
+      usedBy: fact.used_by,
+    }),
+  );
+  return { ...partial, rules, contextRules, sharedFacts, root: requirementOf(partial, raw.root) };
 }
 
 type RegistryCore = Pick<Registry, "raw" | "questions">;

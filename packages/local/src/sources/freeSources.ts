@@ -1,12 +1,16 @@
 // Free public zero-key data sources: homepage, sitemap, RDAP, web archive, Hacker News and app stores.
 // Paid data questions are answered by keyed providers through the routing layer instead.
-import type {
-  CanonicalParams,
-  CollectedSourceItem,
-  DataFetcherPort,
-  NewEvidenceInput,
-  NormalizedSite,
-  OnDemandQueryResult,
+import {
+  type CanonicalParams,
+  type CollectedSourceItem,
+  type DataFetcherPort,
+  EXCERPT_TOTAL_MAX_CHARS,
+  type NewEvidenceInput,
+  type NormalizedSite,
+  type OnDemandQueryResult,
+  type PageExcerpt,
+  type SiteVisit,
+  sortSitePages,
 } from "@quietwinners/core";
 import type { ClusterCard } from "@quietwinners/renderer/report/types";
 
@@ -17,7 +21,12 @@ import {
   parseTagAttributes,
 } from "../html/scan.js";
 import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from "../net/safeFetch.js";
-import { decodeHtmlEntities, extractHtmlTitle, normalizeText } from "../verify/quoteVerifier.js";
+import {
+  decodeHtmlEntities,
+  extractHtmlTitle,
+  extractStructuredPageText,
+  normalizeText,
+} from "../verify/quoteVerifier.js";
 
 const ALT_USER_AGENT = "QuietWinnersLocalCheck/0.1 (+https://quietwinners.com)";
 
@@ -609,6 +618,51 @@ export class LocalDataFetcher implements DataFetcherPort {
     }
   }
 
+  /**
+   * What every research card starts from: the text of the home, pricing and about pages, the site's own
+   * links by purpose, and the names it goes by. Pages that do not answer are left out.
+   */
+  private async visitSite(site: NormalizedSite, home: HomepageSnapshot, asOf: string): Promise<SiteVisit> {
+    // A site that redirects links to pages on the host it lands on.
+    const hosts = [site.host, new URL(home.url).hostname].map((host) => host.toLowerCase().replace(/^www\./, ""));
+    const pages = sortSitePages(home.links, (host) => hosts.some((own) => host === own || host.endsWith(`.${own}`)));
+    const read = async (page: "pricing" | "about"): Promise<PageExcerpt | null> => {
+      const url = pages[page]?.[0];
+      if (!url) return null;
+      try {
+        const res = await safeFetch(url, {
+          timeoutMs: 8_000,
+          maxBytes: 2 * 1024 * 1024,
+          headers: { accept: "text/html,application/xhtml+xml" },
+          ...this.fetchOptions,
+        });
+        if (res.status >= 400) return null;
+        const { text } = extractStructuredPageText(res.text, res.headers.get("content-type"));
+        return text ? { page, url: res.url, text: text.slice(0, EXCERPT_TOTAL_MAX_CHARS) } : null;
+      } catch {
+        return null;
+      }
+    };
+    const [pricing, about] = await Promise.all([read("pricing"), read("about")]);
+    const organizations = home.jsonLd.filter((item) => /Organization|Corporation/.test(String(item["@type"])));
+    const named = (key: string) =>
+      organizations.flatMap((item) => (typeof item[key] === "string" ? [String(item[key])] : []));
+    const homeText = extractStructuredPageText(home.html, home.headers.get("content-type")).text;
+    return {
+      as_of: asOf,
+      brand: home.ogSiteName ?? named("name")[0] ?? null,
+      common_word: null,
+      search_as: named("name"),
+      check_only: named("legalName"),
+      pages,
+      excerpts: [
+        ...(homeText ? [{ page: "home", url: home.url, text: homeText.slice(0, EXCERPT_TOTAL_MAX_CHARS) }] : []),
+        ...(pricing ? [pricing] : []),
+        ...(about ? [about] : []),
+      ],
+    };
+  }
+
   async precheck(site: NormalizedSite): Promise<{ verdict: "pass" | "unreachable" | "restricted" }> {
     const first = await this.fetchHomepage(site.host);
     if (first.ok) return { verdict: "pass" };
@@ -710,6 +764,7 @@ export class LocalDataFetcher implements DataFetcherPort {
         statement: summary,
         asOf,
         evidence,
+        ...(home.ok ? { visit: await this.visitSite(site, home, asOf) } : {}),
       });
     }
 

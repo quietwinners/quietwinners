@@ -133,6 +133,20 @@ Counts are after adding every prerequisite. "Agent" questions are answered by th
 | `demand_terms.volume` | on_demand | keyword, country, language | 10 | 15 |  |
 | `traction.time` | derived |  |  |  |  |
 
+## Facts several units need
+
+One question collects each fact. The cards of the other units read that answer and add only what they still miss.
+
+| fact | collected by | cited by |
+|---|---|---|
+| Complaints about refunds, renewals and cancelling | `usage.voices` | `pricing.terms` |
+| Ads in the public ad libraries and the pages they lead to | `acquisition.paid_read` | `conversion.intent_match` |
+| Open roles and what the job posts reveal | `team.hiring` | `build.backend` |
+| The founders' public accounts | `team.channels` | `product.cadence`, `revenue_claims.points` |
+| What each rival offers and gives up | `rivals.tradeoffs` | `product.diff`, `pricing.vs_rivals` |
+| Plans, prices and limits | `pricing.plans` | `conversion.path` |
+| Services, models and providers the site runs on | `deps.upstream` | `build.off_the_shelf`, `build.backend`, `build.blockers` |
+
 ## Containment
 
 "A is inside B" means everything A needs, B also needs at the same level or deeper. Implied steps are left out.

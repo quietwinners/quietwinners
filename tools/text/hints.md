@@ -38,15 +38,15 @@ Call `confirm_teardown_plan` with `plan_token` right away: a self-hosted server 
 
 ## READ_SITE_WHILE_COLLECTING
 
-Read the target site's homepage and pricing page while automatic data collects, then call `get_task_result` with `task_id` after `retry_after_seconds`.
+Read the target site's homepage and pricing page while automatic data collects, then call `get_task_result` with `task_id`.
 
-## DISPATCH_ASSIGNMENTS
+## DISPATCH_CARDS
 
-Work the finalized `assignments`: send each `runner` `subagent` item to a research subagent, handle `runner` `main` items yourself, and save each batch with `record_findings`.
+Hand out every card nothing holds back at the same time: one research subagent per card with `runner` `subagent`, the rest yourself. Each card starts from `get_site_research` with `detail` `card` and its card name.
 
 ## CHECK_TASK
 
-Wait `retry_after_seconds`, then call `get_task_result` with `task_id` to pick up the finished result.
+Work on something that does not need this result first; with nothing else to do, call `get_task_result` with `task_id`, which waits until the result is there.
 
 ## QUERY_SUGGESTED_SOURCE
 
@@ -62,7 +62,7 @@ Call `record_findings` to save the new evidence and conclusions to site research
 
 ## RECORD_MISSING_QUESTIONS
 
-Call `record_findings` to answer and save the remaining missing questions for this assignment or plan.
+Call `record_findings` to answer and save the plan's remaining questions, or yours when you work one card.
 
 ## READ_METHOD_SECTION
 
