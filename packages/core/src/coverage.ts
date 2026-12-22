@@ -19,7 +19,7 @@ export interface SiteResearchCoverage {
 
 export function findingIsFresh(
   reg: Registry,
-  finding: Pick<CoverageFinding, "question" | "status" | "asOf">,
+  finding: Omit<CoverageFinding, "value">,
   now: Date,
 ): boolean {
   if (!reg.questions.has(finding.question)) return false;
