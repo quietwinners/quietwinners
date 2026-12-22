@@ -4,6 +4,8 @@
 
 This file defines the four host-run judgments evaluated after research finishes: `top_dependency.fact` and `build_time.estimate` (from `quick` onward), `direction_verdict.verdict` (from `find-a-direction` onward), and the five-dimension scorecard (`scores.demand`, `scores.growth`, `scores.entry`, `scores.playbook`, `scores.build` in `full`). Save every judgment via `record_findings` under the `assignment_id` from `confirm_teardown_plan` that owns these questions (whether run by the main agent or a subagent). Stop at `@quick` once the main question is answered from recorded quick findings; at `@deep`, fill every listed sub-item with permanent site research evidence IDs.
 
+**Contents**: shared rules · `top_dependency.fact` · `build_time.estimate` · `direction_verdict.verdict` · scorecard rules · `scores.demand`, `growth`, `entry`, `playbook`, `build`.
+
 ## Shared judgment rules
 
 - **Read only from site research**: run after research units finish by calling `get_site_research` with `detail: "findings"` (filtered with `units` when helpful). Base every judgment strictly on findings and server data already in site research, weighing every required input instead of cherry-picking one finding; never add unrecorded web claims.

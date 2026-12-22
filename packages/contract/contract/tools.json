@@ -4405,7 +4405,7 @@
                     }
                   },
                   "derivation": {
-                    "description": "Reasoning or calculation behind an estimate, uncertain conclusion, or inferred sub-item. Required when `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item is `inferred`; optional otherwise.",
+                    "description": "How an estimate, uncertain conclusion, or inferred sub-item was worked out, or what it rests on. Required when `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item is `inferred`; optional otherwise.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 600

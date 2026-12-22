@@ -132,7 +132,7 @@ Permanent `evidence_id` values, same-call `ref` ids, or post `ref`s from `query_
 
 ### findings[].derivation
 
-Reasoning or calculation behind an estimate, uncertain conclusion, or inferred sub-item. Required when `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item is `inferred`; optional otherwise.
+How an estimate, uncertain conclusion, or inferred sub-item was worked out, or what it rests on. Required when `status` is `uncertain`, `claim_type` is `estimated`, or any sub-item is `inferred`; optional otherwise.
 
 ### findings[].search_scope
 
