@@ -5473,7 +5473,7 @@
       "definition": {
         "name": "get_site_research",
         "title": "Inspect a site's research",
-        "description": "Read your private Quiet Winners site research for a site you are tearing down (or tore down earlier), including plan status, coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.\n\nEach site keeps private research visible only to your account and reused across follow-up teardowns (leaderboard sites also include baseline traffic and registration data). Use this to resume an active plan after switching chats or compaction, inspect automatic data after `confirm_teardown_plan`, verify gaps before judging or saving, or load findings one chapter at a time while drafting. Use `get_teardown_report` for official published reports. Filter with `views` or `units` while drafting instead of pulling everything at once.\n\nDefault `detail` `gaps` returns `plan` status/spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses (failed sources say why in `note`). Pass `detail` `findings` for paginated `findings` (`cursor`, `limit`). Hosted calls may also return read-only unverified leads in `related_brief`, including `related_brief.operator_clue` (`operator_slug`, `display_name`, `identity_tier`, `visible_site_count`, `link_tier`; ignore deprecated `related_brief.operators`); operator profile lookups (`get_operator_profile`) are coming soon, so do not offer them unprompted and verify original URLs before citing.",
+        "description": "Read your private Quiet Winners site research for a site you are tearing down (or tore down earlier), including plan status, coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.\n\nEach site keeps private research visible only to your account and reused across follow-up teardowns (leaderboard sites also include baseline traffic and registration data). Use this to resume an active plan after switching chats or compaction, inspect automatic data after `confirm_teardown_plan`, verify gaps before judging or saving, or load findings one chapter at a time while drafting. Use `get_teardown_report` for official published reports. Filter with `views` or `units` while drafting instead of pulling everything at once.\n\nDefault `detail` `gaps` returns `plan` status/spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses (failed sources say why in `note`). Pass `detail` `findings` for paginated `findings` (`cursor`, `limit`); a `social.mentions` finding gives only how many posts it found. Hosted calls may also return read-only unverified leads in `related_brief`, including `related_brief.operator_clue` (`operator_slug`, `display_name`, `identity_tier`, `visible_site_count`, `link_tier`; ignore deprecated `related_brief.operators`); operator profile lookups (`get_operator_profile`) are coming soon, so do not offer them unprompted and verify original URLs before citing.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -5499,7 +5499,7 @@
               "default": "gaps"
             },
             "views": {
-              "description": "Optional report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) limiting `coverage` and `findings` to those views (plus recorded data those questions can use, such as separately fetched backlinks). Useful for drafting one chapter at a time.",
+              "description": "Optional report view ids (such as `one-pager`, `chapter-growth`, `scorecard`) limiting `coverage` and `findings` to those views. Useful for drafting one chapter at a time: `findings` lists a view's own questions and the recorded data behind them, and on plans with chapters leaves other research to the chapter that covers it; `scorecard` lists scores only.",
               "type": "array",
               "items": {
                 "type": "string",
@@ -6215,6 +6215,9 @@
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
+        },
+        "_meta": {
+          "anthropic/maxResultSizeChars": 150000
         }
       },
       "contract": {
@@ -6227,7 +6230,7 @@
           "RATE_LIMITED",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Read the Quiet Winners site research this self-hosted server stores for a site, including plan status, coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.\n\nUse this to resume an active plan after switching chats or compaction, inspect automatic data after `confirm_teardown_plan`, check gaps before judging or saving, or load findings one chapter at a time while drafting. Filter with `views` or `units` instead of pulling everything at once.\n\nDefault `detail` `gaps` returns `plan` status, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses; failed sources include a `note` naming which keys supply them. Automatic data cannot be recorded by hand: failed sources stay gaps until a key is added and the site is planned again. Pass `detail` `findings` for paginated `findings` (`cursor`, `limit`).",
+        "local_description": "Read the Quiet Winners site research this self-hosted server stores for a site, including plan status, coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.\n\nUse this to resume an active plan after switching chats or compaction, inspect automatic data after `confirm_teardown_plan`, check gaps before judging or saving, or load findings one chapter at a time while drafting. Filter with `views` or `units` instead of pulling everything at once.\n\nDefault `detail` `gaps` returns `plan` status, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses; failed sources include a `note` naming which keys supply them. Automatic data cannot be recorded by hand: failed sources stay gaps until a key is added and the site is planned again. Pass `detail` `findings` for paginated `findings` (`cursor`, `limit`); a `social.mentions` finding gives only how many posts it found.",
         "notices": [],
         "hints": [
           "RECORD_MISSING_QUESTIONS",
@@ -7189,6 +7192,9 @@
           "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
+        },
+        "_meta": {
+          "anthropic/maxResultSizeChars": 150000
         }
       },
       "contract": {
