@@ -56,7 +56,7 @@ Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), and 
 
 ## Hands-on results
 
-Report browser hands-on findings in words via a `probe_log` figure; never attach local screenshots. Use `screenshot` and `media` (`refs`) only for server-captured assets.
+Report browser hands-on findings in words via a `probe_log` figure. Evidence with `has_media` has an image, captured by the server or uploaded from the test: place the ones that show a result, a paywall, or the workspace after sign-in as `screenshot` figures (`refs`) next to the text they back.
 
 ## Tools
 

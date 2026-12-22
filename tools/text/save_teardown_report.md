@@ -123,7 +123,7 @@ Chapter `key` where this figure belongs; must match one of `chapters[].key` when
 
 ### figures[].kind
 
-Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, optional row `result`), `probe_log` (hands-on log with row `result`), `build_plan` (roadmap of 3-8 rows with `step` and `time`, plus `not_in_first`), `screenshot` or `media` (server assets via `refs`), or `data_block` (server block via `block`).
+Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, optional row `result`), `probe_log` (hands-on log with row `result`), `build_plan` (roadmap of 3-8 rows with `step` and `time`, plus `not_in_first`), `screenshot` or `media` (saved images and files via `refs`), or `data_block` (server block via `block`).
 
 ### figures[].block
 
@@ -215,7 +215,7 @@ Display unit for the computed number: `number` for plain counts, `people` or `vi
 
 ### figures[].refs
 
-Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings` or sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
 
 ### figures[].not_in_first
 
@@ -297,4 +297,4 @@ Evidence ids (such as e12) backing this event.
 
 ### figures[].refs
 
-Evidence ids (such as e12) for `quotes` or `media` figures: verbatim quotes, or media collected with automatic data (a self-hosted server takes no screenshots). List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
+Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, images sent with `prepare_evidence_upload`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.

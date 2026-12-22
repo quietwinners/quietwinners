@@ -230,7 +230,7 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 | Computed metrics (visits * conversion * price, annualization) | `calc` (2-4 single-number `rows`, 1-3 `ops` left to right, named `result`) | Computing silently in prose |
 | Hands-on product flow (input, output, paywall) | `probe_log`, one step per row with `result` (`match`, `mismatch`, `untested`); omit sign-up/login | Screenshot walls |
 | Build roadmap | `build_plan`, one step per row with `step` (`work`, `wait`, `gate`) and its `time` (the person's own, never a coding assistant's hours); `not_in_first` for what the first version leaves out | Hours in `text` cells |
-| Server-captured public screenshots or media | `screenshot` or `media` with server asset evidence IDs in `refs` | Local host screenshots or uploads |
+| Screenshots or media saved as evidence (`has_media`) | `screenshot` or `media` with their evidence IDs in `refs` | Files that were never uploaded |
 | Search, page clusters, ads, or product panels | `data_block` (`seo-panel`, `cluster-panel`, `ads-panel`, `product-panel`) | Retyping panel data into a `table` |
 
 ### Numbers by reference only
