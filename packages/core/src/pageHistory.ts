@@ -23,13 +23,23 @@ const VISIBLE_TEXT_MAX_CHARS = 200_000;
 /** An HTML page names one of its first elements within this many characters. */
 const HTML_SNIFF_CHARS = 20_000;
 /**
- * A field that differs between this many neighbouring captures, and this share of them, is rotating
- * content, such as a puzzle of the day: its changes are counted, not listed or followed up.
+ * A field that differs between this many neighbouring captures, and this share of them, changed often
+ * or rotates, such as a puzzle of the day. Captures taken a few days apart tell which: a price list
+ * is the same in most of those pairs, rotating content is not.
  */
-const ROTATING_MIN_CHANGES = 6;
-const ROTATING_MIN_SHARE = 0.4;
-/** Changes listed for one page, the latest ones. */
+const OFTEN_MIN_CHANGES = 6;
+const OFTEN_MIN_SHARE = 0.4;
+/** Long enough for content that is new every day to have changed. */
+const CLOSE_PAIR_MIN_MS = 20 * 3_600_000;
+const CLOSE_PAIR_MAX_MS = 7 * 86_400_000;
+/** Close pairs opened for a page that is sampled. */
+const CLOSE_PAIRS = 4;
+/** Without two close pairs to go by, only text that is new in nearly every capture rotates. */
+const ALWAYS_MIN_CHANGES = 10;
+const ALWAYS_MIN_SHARE = 0.9;
+/** Changes listed for one page, the latest ones. Up to PRICE_CHANGES_FIRST price changes go first. */
 const CHANGES_LISTED_MAX = 25;
+const PRICE_CHANGES_FIRST = 15;
 
 /** One capture in the archive's list: the 14-digit time it was taken. */
 export interface PageCapture {
@@ -267,12 +277,21 @@ function sameAddress(value: string): string {
     .replace(/\/+$/, "");
 }
 
+/** Two spellings of one text: letter case, spacing and punctuation do not count. */
+function sameWords(value: string): string {
+  const words = value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return words || value.trim();
+}
+
 const SIGNED_AMOUNT =
   /(?:(?:US|CA|AU|NZ|HK|SG|A|C|R)?\$|[€£¥₹₩₽₺₫฿])\s?\d[\d,]*(?:\s?\.\s?\d{1,2}(?!\d))?(?:\s?(?:[kmb]|bn|million|billion)(?![a-z]))?/giu;
 const NAMED_AMOUNT =
   /(?<![\d.,])\d[\d.,]*\s?(?:€|£|zł|kr(?![a-z])|(?:usd|eur|gbp|cad|aud|inr)(?![a-z]))|(?<![a-z])(?:usd|eur|gbp|cad|aud|inr)\s?\d[\d,]*(?:\.\d{1,2}(?!\d))?/giu;
 
-/** Distinct currency amounts in the text, as written, in order of appearance. */
+/** An amount in thousands or millions is a claim, such as revenue, not a price. */
+const LARGE_AMOUNT = /\d\s*(?:[kmb]|bn|million|billion)$/iu;
+
+/** Distinct prices in the text, as written, in order of appearance. */
 export function currencyAmounts(text: string): string[] {
   const found = [...text.matchAll(SIGNED_AMOUNT), ...text.matchAll(NAMED_AMOUNT)]
     .map((match) => ({ at: match.index, end: match.index + match[0].length, raw: match[0] }))
@@ -282,6 +301,7 @@ export function currencyAmounts(text: string): string[] {
   for (const { at, end: stop, raw } of found) {
     if (at < end) continue;
     end = stop;
+    if (LARGE_AMOUNT.test(raw)) continue;
     const amount = raw
       .replace(/\s+/g, "")
       .replace(/[.,]+$/, "")
@@ -289,6 +309,39 @@ export function currencyAmounts(text: string): string[] {
     if (!out.includes(amount)) out.push(amount);
   }
   return out;
+}
+
+/** The number in an amount: "$1,428" and "1.428\u20ac" are both 1428. */
+function amountNumber(amount: string): number {
+  return Number(
+    amount
+      .replace(/[^\d.,]/g, "")
+      .replace(/[.,](?=\d{3}(?!\d))/g, "")
+      .replace(",", "."),
+  );
+}
+
+const CURRENCY_NAMES: Readonly<Record<string, string>> = {
+  us$: "$",
+  usd: "$",
+  eur: "\u20ac",
+  gbp: "\u00a3",
+  inr: "\u20b9",
+  ca$: "cad",
+  c$: "cad",
+  au$: "aud",
+  a$: "aud",
+};
+
+/** The currency most of the amounts are in. */
+function mainCurrency(amounts: readonly string[]): string {
+  const times = new Map<string, number>();
+  for (const amount of amounts) {
+    const sign = amount.replace(/[\d.,\s]/g, "").toLowerCase();
+    const currency = CURRENCY_NAMES[sign] ?? sign;
+    times.set(currency, (times.get(currency) ?? 0) + 1);
+  }
+  return [...times].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
 }
 
 /** Text of neighbouring elements as separate words, unless each letter has an element of its own. */
@@ -431,20 +484,20 @@ function fieldChanges(field: Compared, a: PageVersion, b: PageVersion): FieldCha
     const [before, after] = [a.prices!, b.prices!];
     // Amounts that disappear may only have moved into a script, so an empty list is no news
     if (!after.length) return [];
-    if (before.length === after.length && after.every((price) => before.includes(price))) return [];
+    // The archive visits from several countries: another currency is another view, not a new price
+    if (before.length && mainCurrency(before) !== mainCurrency(after)) return [];
+    const [had, has] = [new Set(before.map(amountNumber)), new Set(after.map(amountNumber))];
+    if (had.size === has.size && [...has].every((amount) => had.has(amount))) return [];
     return [
       { field, before: before.length ? clip(before.join(" ")) : null, after: clip(after.join(" ")) },
     ];
   }
   const [before, after] = [a[field]!, b[field]!];
-  const same =
-    field === "canonical"
-      ? sameAddress(before) === sameAddress(after)
-      : before.toLowerCase() === after.toLowerCase();
-  return same ? [] : [{ field, before, after }];
+  const spelled = field === "canonical" ? sameAddress : sameWords;
+  return spelled(before) === spelled(after) ? [] : [{ field, before, after }];
 }
 
-function differs(a: PageVersion, b: PageVersion, ignored: ReadonlyMap<Compared, number>): boolean {
+function differs(a: PageVersion, b: PageVersion, ignored: ReadonlySet<Compared>): boolean {
   return COMPARED.some(
     (field) =>
       !ignored.has(field) &&
@@ -454,22 +507,50 @@ function differs(a: PageVersion, b: PageVersion, ignored: ReadonlyMap<Compared, 
   );
 }
 
-/** Fields that are different on most visits, with how many times they were. `versions` is in order. */
-function rotatingFields(versions: readonly PageVersion[]): Map<Compared, number> {
-  const out = new Map<Compared, number>();
-  for (const field of COMPARED) {
-    const shown = versions.filter((version) => version[field] !== null);
-    let times = 0;
-    for (let i = 1; i < shown.length; i += 1) {
-      const [before, after] = [shown[i - 1]!, shown[i]!];
-      // Here amounts that come and go count as well
-      const gone = field === "prices" && before.prices!.length > 0 && !after.prices!.length;
-      if (gone || fieldChanges(field, before, after).length) times += 1;
-    }
-    if (times >= ROTATING_MIN_CHANGES && times >= ROTATING_MIN_SHARE * (shown.length - 1))
-      out.set(field, times);
+/** How often one field differs between neighbours that both show it. */
+function differences(field: Compared, pairs: ReadonlyArray<readonly [PageVersion, PageVersion]>) {
+  let compared = 0;
+  let different = 0;
+  for (const [a, b] of pairs) {
+    if (a[field] === null || b[field] === null) continue;
+    compared += 1;
+    // Here amounts that come and go count as well
+    const gone = field === "prices" && a.prices!.length > 0 && !b.prices!.length;
+    if (gone || fieldChanges(field, a, b).length) different += 1;
   }
-  return out;
+  return { compared, different, share: compared ? different / compared : 0 };
+}
+
+const neighbours = <T,>(list: readonly T[]): Array<[T, T]> =>
+  list.slice(1).map((item, index) => [list[index]!, item]);
+
+/** `versions` is in order. */
+const shareOf = (field: Compared, versions: readonly PageVersion[]) =>
+  differences(field, neighbours(versions.filter((version) => version[field] !== null)));
+
+/** Fields that differ too often to say, from the captures alone, whether they changed or rotate. */
+function oftenDifferent(versions: readonly PageVersion[]): Compared[] {
+  return COMPARED.filter((field) => {
+    const { different, share } = shareOf(field, versions);
+    return different >= OFTEN_MIN_CHANGES && share >= OFTEN_MIN_SHARE;
+  });
+}
+
+/** Of the fields that differ often, those that are new from one visit to the next by themselves. */
+function rotatingFields(
+  versions: readonly PageVersion[],
+  close: ReadonlyArray<readonly [PageVersion, PageVersion]>,
+): Set<Compared> {
+  return new Set(
+    oftenDifferent(versions).filter((field) => {
+      const { compared, share } = differences(field, close);
+      if (compared >= 2) return share >= 0.5;
+      const all = shareOf(field, versions);
+      return (
+        field !== "prices" && all.different >= ALWAYS_MIN_CHANGES && all.share >= ALWAYS_MIN_SHARE
+      );
+    }),
+  );
 }
 
 export interface PageHistory {
@@ -479,35 +560,53 @@ export interface PageHistory {
   changes: PageChange[];
   /** Changes left out because there were too many to list. */
   unlisted: number;
-  /** Fields that are different on most visits: how many times each one was. */
-  rotating: Array<{ field: Compared; times: number }>;
+  /** Fields whose content is new from visit to visit, so their changes are not listed. */
+  rotating: Compared[];
 }
+
+const lastItems = <T,>(list: readonly T[], count: number): T[] => (count > 0 ? list.slice(-count) : []);
 
 /**
  * What changed from one opened capture to the next. A capture that does not show a field is skipped
- * for that field, so a page saved half-loaded does not look like a change and a change back.
+ * for that field, so a page saved half-loaded does not look like a change and a change back. Amounts
+ * are compared with the last capture in the same currency.
  */
-export function pageHistory(opened: Iterable<PageVersion>): PageHistory {
+export function pageHistory(
+  opened: Iterable<PageVersion>,
+  rotating: ReadonlySet<Compared> = new Set(),
+): PageHistory {
   const versions = [...opened].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
-  const rotating = rotatingFields(versions);
+  /** The last capture that showed each field. */
   const known = new Map<Compared, PageVersion>();
+  /** The last capture with amounts in each currency; "" for one without any, until some appear. */
+  const priced = new Map<string, PageVersion>();
   const found: PageChange[] = [];
   for (const version of versions) {
     for (const field of COMPARED) {
       if (rotating.has(field) || version[field] === null) continue;
-      const previous = known.get(field);
+      let previous = known.get(field);
+      if (field === "prices") {
+        const currency = mainCurrency(version.prices!);
+        if (!currency && [...priced.keys()].some(Boolean)) continue;
+        previous = priced.get(currency) ?? priced.get("");
+        if (currency) priced.delete("");
+        priced.set(currency, version);
+      } else {
+        known.set(field, version);
+      }
       if (previous)
         for (const change of fieldChanges(field, previous, version))
           found.push({ ...change, from: previous.timestamp, to: version.timestamp });
-      if (field === "prices" && !version.prices!.length && previous?.prices?.length) continue;
-      known.set(field, version);
     }
   }
+  const prices = lastItems(found.filter((change) => change.field === "prices"), PRICE_CHANGES_FIRST);
+  const others = found.filter((change) => !prices.includes(change));
+  const listed = new Set([...prices, ...lastItems(others, CHANGES_LISTED_MAX - prices.length)]);
   return {
     versions,
-    changes: found.slice(-CHANGES_LISTED_MAX),
-    unlisted: Math.max(0, found.length - CHANGES_LISTED_MAX),
-    rotating: [...rotating].map(([field, times]) => ({ field, times })),
+    changes: found.filter((change) => listed.has(change)),
+    unlisted: found.length - listed.size,
+    rotating: [...rotating],
   };
 }
 
@@ -543,29 +642,77 @@ export function firstCaptures(captures: readonly PageCapture[], maxOpened = PAGE
 }
 
 /**
+ * Pairs of captures a few days apart, chosen without looking at what they show. When every capture
+ * is opened anyway, all such pairs; otherwise a few that start at one of the first samples.
+ */
+function closePairs(captures: readonly PageCapture[], maxOpened: number): Array<[number, number]> {
+  const all = captures.length <= maxOpened;
+  const starts = all ? captures.map((_, index) => index) : firstCaptures(captures, maxOpened);
+  const timeAt = (index: number) => captureTime(captures[index]!.timestamp);
+  const pairs = starts.flatMap((start): Array<[number, number]> => {
+    let other = start + 1;
+    while (other < captures.length && timeAt(other) - timeAt(start) < CLOSE_PAIR_MIN_MS) other += 1;
+    return other < captures.length && timeAt(other) - timeAt(start) <= CLOSE_PAIR_MAX_MS
+      ? [[start, other]]
+      : [];
+  });
+  if (all || pairs.length <= CLOSE_PAIRS) return pairs;
+  return Array.from(
+    { length: CLOSE_PAIRS },
+    (_, step) => pairs[Math.round((step * (pairs.length - 1)) / (CLOSE_PAIRS - 1))]!,
+  );
+}
+
+type Tried = ReadonlyMap<number, PageVersion | null>;
+
+const readVersions = (tried: Tried): Array<{ index: number; version: PageVersion }> =>
+  [...tried]
+    .flatMap(([index, version]) => (version ? [{ index, version }] : []))
+    .sort((a, b) => a.index - b.index);
+
+/** Fields that rotate, going by what has been opened so far. */
+function rotatingSoFar(
+  captures: readonly PageCapture[],
+  tried: Tried,
+  maxOpened: number,
+): Set<Compared> {
+  const close = closePairs(captures, maxOpened).flatMap(([from, to]) => {
+    const [a, b] = [tried.get(from), tried.get(to)];
+    return a && b ? [[a, b] as const] : [];
+  });
+  return rotatingFields(
+    readVersions(tried).map(({ version }) => version),
+    close,
+  );
+}
+
+/**
  * The next captures to open. When all of them fit the limit, the rest; otherwise the middle of
- * every gap whose two ends differ, longest gap first. `tried` maps an index to what it showed,
- * null when it could not be read.
+ * every gap whose two ends differ, longest gap first. A field that differs often is first checked
+ * on a few close pairs, and only followed up when it turns out not to rotate. `tried` maps an index
+ * to what it showed, null when it could not be read.
  */
 export function nextCaptures(
   captures: readonly PageCapture[],
-  tried: ReadonlyMap<number, PageVersion | null>,
+  tried: Tried,
   maxOpened = PAGE_HISTORY_MAX_OPENED,
 ): number[] {
   if (captures.length <= maxOpened)
     return captures.flatMap((_, index) => (tried.has(index) ? [] : [index]));
-  const read = [...tried]
-    .flatMap(([index, version]) => (version ? [{ index, version }] : []))
-    .sort((a, b) => a.index - b.index);
-  const rotating = rotatingFields(read.map(({ version }) => version));
+  const read = readVersions(tried);
+  const often = oftenDifferent(read.map(({ version }) => version));
+  const unsure = often.length
+    ? [...new Set(closePairs(captures, maxOpened).flat())].filter((index) => !tried.has(index))
+    : [];
+  const ignored = unsure.length ? new Set(often) : rotatingSoFar(captures, tried, maxOpened);
   const gaps: Array<{ index: number; length: number }> = [];
   for (let i = 1; i < read.length; i += 1) {
     const [left, right] = [read[i - 1]!, read[i]!];
-    if (!differs(left.version, right.version, rotating)) continue;
+    if (!differs(left.version, right.version, ignored)) continue;
     const middle = (left.index + right.index) / 2;
     let best = -1;
     for (let index = left.index + 1; index < right.index; index += 1) {
-      if (tried.has(index)) continue;
+      if (tried.has(index) || unsure.includes(index)) continue;
       if (best < 0 || Math.abs(index - middle) < Math.abs(best - middle)) best = index;
     }
     if (best < 0) continue;
@@ -575,10 +722,8 @@ export function nextCaptures(
         captureTime(captures[right.index]!.timestamp) - captureTime(captures[left.index]!.timestamp),
     });
   }
-  return gaps
-    .sort((a, b) => b.length - a.length)
-    .slice(0, Math.max(0, maxOpened - tried.size))
-    .map((gap) => gap.index);
+  const middles = gaps.sort((a, b) => b.length - a.length).map((gap) => gap.index);
+  return [...unsure, ...middles].slice(0, Math.max(0, maxOpened - tried.size));
 }
 
 /**
@@ -589,7 +734,12 @@ export async function openCaptures(
   captures: readonly PageCapture[],
   open: (capture: PageCapture) => Promise<PageVersion | null | undefined>,
   maxOpened = PAGE_HISTORY_MAX_OPENED,
-): Promise<{ versions: PageVersion[]; unread: number; stopped: boolean }> {
+): Promise<{
+  versions: PageVersion[];
+  rotating: Set<Compared>;
+  unread: number;
+  stopped: boolean;
+}> {
   const tried = new Map<number, PageVersion | null>();
   let stopped = false;
   let batch = firstCaptures(captures, maxOpened);
@@ -603,7 +753,12 @@ export async function openCaptures(
     batch = nextCaptures(captures, tried, maxOpened);
   }
   const versions = [...tried.values()].flatMap((version) => version ?? []);
-  return { versions, unread: tried.size - versions.length, stopped };
+  return {
+    versions,
+    rotating: rotatingSoFar(captures, tried, maxOpened),
+    unread: tried.size - versions.length,
+    stopped,
+  };
 }
 
 // ---- asking the archive ----
@@ -722,7 +877,7 @@ export async function trackPage(
     page,
     url,
     captures,
-    history: pageHistory(opened.versions),
+    history: pageHistory(opened.versions, opened.rotating),
     unread: opened.unread,
     stopped: opened.stopped,
   };
@@ -780,11 +935,26 @@ const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" 
 const short = (value: string, max: number): string =>
   value.length <= max ? value : `${value.slice(0, max - 1)}\u2026`;
 
+/** Amounts before and after, or only the ones that came and went when there are many. */
+function pricesText(before: string, after: string): string {
+  if (before.length + after.length <= 60) return `from ${before} to ${after}`;
+  const [had, has] = [before.split(" "), after.split(" ")];
+  const numbers = (amounts: string[]) => new Set(amounts.map(amountNumber));
+  const missingFrom = (list: string[], other: Set<number>) =>
+    list.filter((amount) => !other.has(amountNumber(amount))).join(" ");
+  const [came, went] = [missingFrom(has, numbers(had)), missingFrom(had, numbers(has))];
+  return [came && `gained ${short(came, 90)}`, went && `lost ${short(went, 90)}`]
+    .filter(Boolean)
+    .join(", ");
+}
+
 function changeText({ field, before, after }: PageChange): string {
   const label = FIELD_LABELS[field];
   if (field === "navigation_added") return `${label} ${short(after!, 90)}`;
   if (field === "navigation_removed") return `${label} ${short(before!, 90)}`;
-  const quoted = (value: string) => (field === "prices" ? short(value, 70) : `"${short(value, 70)}"`);
+  if (field === "prices")
+    return `${label} ${before === null ? `${short(after!, 160)} (none before)` : pricesText(before, after!)}`;
+  const quoted = (value: string) => `"${short(value, 70)}"`;
   return before === null
     ? `${label} ${quoted(after!)} (none before)`
     : `${label} from ${quoted(before)} to ${quoted(after!)}`;
@@ -814,12 +984,13 @@ function pageStatement(page: TrackedPage): string {
   const read = `${label}: ${plural(captures.length, "archived version")} ${range}, ${history.versions.length} read`;
   const total = history.changes.length + history.unlisted;
   const latest = history.changes.at(-1);
-  const rotating = history.rotating.map((entry) => FIELD_LABELS[entry.field]).join(", ");
+  const rotating = history.rotating.map((field) => FIELD_LABELS[field]).join(", ");
+  const listed = history.unlisted ? `, ${history.changes.length} of them listed` : "";
   return [
     latest
-      ? `${read}, ${plural(total, "change")} found, the latest by ${captureDay(latest.to)}`
+      ? `${read}, ${plural(total, "change")} found${listed}, the latest by ${captureDay(latest.to)}`
       : `${read}, no change found`,
-    ...(rotating ? [`different in most versions, so not listed: ${rotating}`] : []),
+    ...(rotating ? [`new from one visit to the next, so not listed: ${rotating}`] : []),
     ...(page.stopped ? ["the check stopped early, so changes may be missing"] : []),
   ].join("; ");
 }

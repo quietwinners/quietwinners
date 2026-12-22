@@ -23,6 +23,7 @@ export const FREE_PUBLIC_QUESTIONS: ReadonlySet<string> = new Set([
   "store.metrics",
   "store.pricing",
   "store.versions",
+  "store.reviews",
 ]);
 
 export class FreePublicProvider implements DataSourceProvider {

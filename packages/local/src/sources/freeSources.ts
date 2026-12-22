@@ -1,10 +1,13 @@
 // Free public zero-key data sources: homepage, sitemap, RDAP, web archive, Hacker News and app stores.
 // Paid data questions are answered by keyed providers through the routing layer instead.
 import {
+  APP_REVIEWS_QUESTION,
+  appReviewsAnswer,
   archiveReader,
   PAGE_HISTORY_QUESTION,
   pageHistoryAnswer,
   PRICING_SEGMENTS,
+  type ReviewedApp,
   trackedPageName,
   type TrackedPageName,
   trackPage,
@@ -27,6 +30,7 @@ import {
 } from "../html/scan.js";
 import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from "../net/safeFetch.js";
 import { decodeHtmlEntities, extractHtmlTitle, normalizeText } from "../verify/quoteVerifier.js";
+import { appleReviews } from "./storeReviews.js";
 
 const ALT_USER_AGENT = "QuietWinnersLocalCheck/0.1 (+https://quietwinners.com)";
 
@@ -845,6 +849,18 @@ export class LocalDataFetcher implements DataFetcherPort {
       tasks.push(this.collectAppStores(home, qSet, asOf));
     }
 
+    if (qSet.has(APP_REVIEWS_QUESTION)) {
+      tasks.push(
+        home.ok && home.status < 400
+          ? this.collectAppReviews(home.links, asOf)
+          : Promise.resolve({
+              question: APP_REVIEWS_QUESTION,
+              status: "failed" as const,
+              error: "The site's homepage could not be read to find its app store links.",
+            }),
+      );
+    }
+
     if (qSet.has("peers.similar")) {
       items.push({
         question: "peers.similar",
@@ -1324,6 +1340,58 @@ export class LocalDataFetcher implements DataFetcherPort {
     };
   }
 
+  /** The latest reviews of the app in each store linked from `links`. Only the App Store publishes them. */
+  private async collectAppReviews(
+    links: readonly string[],
+    asOf: string,
+  ): Promise<CollectedSourceItem & { records?: Record<string, unknown>[] }> {
+    const question = APP_REVIEWS_QUESTION;
+    const { appleIds, googlePlayIds } = extractAppStoreLinks(links);
+    if (!appleIds.length && !googlePlayIds.length) {
+      return {
+        question,
+        status: "not_applicable",
+        statement: "No App Store or Google Play links were found on the site homepage.",
+        asOf,
+      };
+    }
+    if (this.disableExternalApis) {
+      return {
+        question,
+        status: "not_found",
+        statement: "App store review lookup skipped in offline test mode.",
+        asOf,
+      };
+    }
+    const apps: ReviewedApp[] = [];
+    if (appleIds[0]) {
+      apps.push({
+        store: "app_store",
+        url: `https://apps.apple.com/us/app/id${appleIds[0]}`,
+        reviews: await appleReviews(appleIds[0], this.fetchOptions),
+      });
+    }
+    if (googlePlayIds[0]) {
+      apps.push({
+        store: "google_play",
+        url: `https://play.google.com/store/apps/details?id=${googlePlayIds[0]}`,
+        reviews: null,
+        unread: "are not read by this server",
+      });
+    }
+    const answer = appReviewsAnswer(apps, { observedOn: asOf });
+    if (answer.status === "unread") return { question, status: "failed", error: answer.statement, asOf };
+    return {
+      question,
+      status: answer.status,
+      value: answer.value,
+      statement: answer.statement,
+      asOf,
+      evidence: answer.evidence.map(({ url, source, text }) => makeObservation(url, source, [text], asOf)),
+      records: answer.records,
+    };
+  }
+
   private async collectAppStores(
     home: HomepageSnapshot,
     qSet: Set<string>,
@@ -1457,17 +1525,20 @@ export class LocalDataFetcher implements DataFetcherPort {
   ): Promise<OnDemandQueryResult[]> {
     const asOf = new Date().toISOString().slice(0, 10);
 
-    if (question === PAGE_HISTORY_QUESTION) {
+    if (question === PAGE_HISTORY_QUESTION || question === APP_REVIEWS_QUESTION) {
       return Promise.all(
         items.map(async (params) => {
           const url = String(params.url ?? "");
-          const item = await this.trackPages(site, asOf, [{ name: trackedPageName(url), url }]);
+          const item: CollectedSourceItem & { records?: Record<string, unknown>[] } =
+            question === APP_REVIEWS_QUESTION
+              ? await this.collectAppReviews([url], asOf)
+              : await this.trackPages(site, asOf, [{ name: trackedPageName(url), url }]);
           return {
             params,
             status: item.status === "failed" ? "failed" : item.status,
             errorCode: item.status === "failed" ? "SOURCE_UNAVAILABLE" : null,
             summary: item.statement ?? item.error ?? "",
-            records: (item.value as Record<string, unknown>[] | undefined) ?? [],
+            records: item.records ?? (item.value as Record<string, unknown>[] | undefined) ?? [],
             value: item.value,
             evidence: item.evidence,
           } satisfies OnDemandQueryResult;

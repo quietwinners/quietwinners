@@ -3,6 +3,7 @@
 // data key is only ever asked with max_credits 0 here: it returns data that costs nothing (already
 // paid, or free) or a quote, and teardown collection never spends Quiet Winners credits.
 import {
+  APP_REVIEWS_QUESTION,
   type KeyPlaces,
   missingKeyReason,
   PAGE_HISTORY_QUESTION,
@@ -347,7 +348,8 @@ export class RoutedDataFetcher implements DataFetcherPort {
     const resolved = await this.providersOrError();
     const override = typeof resolved === "string" ? null : overrideFor(resolved.config, question);
     const freeAnswers = (params: CanonicalParams) => {
-      if (question === PAGE_HISTORY_QUESTION) return !override || override === "free_public";
+      if (question === PAGE_HISTORY_QUESTION || question === APP_REVIEWS_QUESTION)
+        return !override || override === "free_public";
       if (question !== "social.mentions") return false;
       const platform = typeof params.platform === "string" ? params.platform.toLowerCase() : "";
       return override === "free_public" || (!override && (!platform || platform === "hacker_news"));

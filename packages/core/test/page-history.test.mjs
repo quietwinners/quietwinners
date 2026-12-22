@@ -149,15 +149,11 @@ describe("reading one capture", () => {
     assert.ok(Date.now() - started < 8_000);
   });
 
-  it("reads amounts as written, before or after the number", () => {
-    assert.deepEqual(currencyAmounts("From $9/mo, €12.50 or 15 EUR, then £1,000+ and $10M ARR, 29€, zero 5 stars"), [
-      "$9",
-      "€12.50",
-      "15EUR",
-      "£1,000",
-      "$10M",
-      "29€",
-    ]);
+  it("reads prices as written, before or after the number, and leaves out amounts in thousands or millions", () => {
+    assert.deepEqual(
+      currencyAmounts("From $9/mo, €12.50 or 15 EUR, then £1,000+ and $10M ARR, 29€, $1.5 million raised, $20k MRR, zero 5 stars"),
+      ["$9", "€12.50", "15EUR", "£1,000", "29€"],
+    );
     assert.deepEqual(currencyAmounts("Save 20% on 3 seats, call 555-0100"), []);
   });
 });
@@ -188,6 +184,37 @@ describe("what changed between captures", () => {
     );
   });
 
+  it("compares amounts with the last copy in the same currency, by number", () => {
+    const seen = (day, body) => read(day, { body });
+    const { changes } = pageHistory([
+      seen("2026-01-01", "$99 $1,188 $199"),
+      seen("2026-02-01", "USD 99.00 or 1188 USD, 199USD"),
+      // The archive visited from another country, once with other numbers
+      seen("2026-03-01", "99€ 1.188€ 199€"),
+      seen("2026-04-01", "€89 €199"),
+      seen("2026-05-01", "$109 $1,188 $199"),
+    ]);
+    assert.deepEqual(
+      changes.map((c) => [c.before, c.after, c.from, c.to]),
+      [
+        ["99€ 1.188€ 199€", "€89 €199", stamp("2026-03-01"), stamp("2026-04-01")],
+        ["USD99 1188USD 199USD", "$109 $1,188 $199", stamp("2026-02-01"), stamp("2026-05-01")],
+      ],
+    );
+  });
+
+  it("does not count another separator, dash or letter case as a new title", () => {
+    const titled = (day, title) => read(day, { title });
+    const { changes } = pageHistory([
+      titled("2026-01-01", "Acme | Pricing"),
+      titled("2026-02-01", "ACME \u2014 Pricing"),
+      titled("2026-03-01", "\u2728"),
+      titled("2026-04-01", "\u2615"),
+      titled("2026-05-01", "Acme Pricing 2"),
+    ]);
+    assert.deepEqual(changes.map((c) => c.after), ["\u2728", "\u2615", "Acme Pricing 2"]);
+  });
+
   it("treats two spellings of one address, or amounts in another order, as the same", () => {
     const link = (href) => ({ head: `<link rel=canonical href="${href}">` });
     assert.deepEqual(
@@ -209,18 +236,15 @@ describe("what changed between captures", () => {
     assert.deepEqual(first.changes.map((c) => [c.field, c.before, c.after]), [["prices", null, "$9"]]);
   });
 
-  it("counts content that is new in most copies instead of listing it", () => {
-    const days = Array.from({ length: 12 }, (_, i) => `2026-01-${String(i + 1).padStart(2, "0")}`);
+  it("lists the latest changes when there are too many, price changes first", () => {
+    const months = Array.from({ length: 40 }, (_, i) => stamp(`${2023 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`));
     const history = pageHistory(
-      days.map((day, i) =>
-        read(day, { title: `Puzzle #${i}`, h1: i < 6 ? "Old" : "New", body: i % 2 ? `Prize $${i}` : "" }),
-      ),
+      months.map((at, i) => readPageVersion(html({ title: `Slogan ${i}`, body: `$${Math.floor(i / 2) + 1}` }), PAGE, at)),
     );
-    assert.deepEqual(history.rotating, [
-      { field: "title", times: 11 },
-      { field: "prices", times: 11 },
-    ]);
-    assert.deepEqual(history.changes.map((c) => c.field), ["heading"]);
+    const fields = history.changes.map((c) => c.field);
+    assert.deepEqual([fields.length, fields.filter((f) => f === "prices").length], [25, 15]);
+    assert.equal(history.unlisted, 39 + 19 - 25);
+    assert.equal(history.changes.at(-1).to, months.at(-1));
   });
 });
 
@@ -265,6 +289,55 @@ describe("choosing captures to open", () => {
     assert.deepEqual(pageHistory(versions).changes.map((c) => c.after), ["$19", "$29"]);
   });
 
+  /** Opens what the sampling asks for, then compares it. */
+  async function track(list, versionAt) {
+    let opened = 0;
+    const result = await openCaptures(list, async ({ timestamp }) => {
+      opened += 1;
+      return readPageVersion(html(versionAt(list.findIndex((c) => c.timestamp === timestamp))), PAGE, timestamp);
+    });
+    return { ...pageHistory(result.versions, result.rotating), opened };
+  }
+  const DAY = 86_400_000;
+  const daily = (n) => captures(n, Date.UTC(2020, 0, 1), Date.UTC(2020, 0, 1) + (n - 1) * DAY);
+
+  it("tells content that is new on every visit from content that changed often", async () => {
+    // Four new price lists a year for five years, next to a title that is new every day
+    const list = daily(1_800);
+    const { changes, rotating, opened } = await track(list, (i) => ({
+      title: `Puzzle #${i}`,
+      body: `$${10 + Math.floor(i / 90)} $99`,
+    }));
+    assert.deepEqual(rotating, ["title"]);
+    assert.ok(changes.length >= 12 && changes.every((c) => c.field === "prices"), `${changes.length} listed`);
+    assert.ok(opened <= 40, `${opened} opened`);
+  });
+
+  it("tells them apart as well when every copy is opened", async () => {
+    const puzzles = await track(daily(12), (i) => ({
+      title: `Puzzle #${i}`,
+      h1: i < 6 ? "Old" : "New",
+      body: i % 2 ? `Prize $${i}` : "",
+    }));
+    assert.deepEqual(puzzles.rotating, ["title", "prices"]);
+    assert.deepEqual(puzzles.changes.map((c) => c.field), ["heading"]);
+
+    // Ten copies in ten years, each with other prices: far too rare to be rotating content
+    const slow = await track(captures(10), (i) => ({ body: `$${10 + i}` }));
+    assert.deepEqual([slow.rotating, slow.changes.length], [[], 9]);
+  });
+
+  it("without copies close in time, only text that is new nearly every time counts as rotating", async () => {
+    const monthly = captures(60, Date.UTC(2021, 0, 1), Date.UTC(2026, 0, 1));
+    const { rotating, changes } = await track(monthly, (i) => ({
+      title: `Issue ${i}`,
+      h1: i % 3 ? "A" : "B",
+      body: `$${10 + i}`,
+    }));
+    assert.deepEqual(rotating, ["title"]);
+    assert.ok(changes.some((c) => c.field === "prices"));
+  });
+
   it("stays within the limit when every copy is different, and works around unreadable ones", async () => {
     const list = captures(500);
     let opened = 0;
@@ -281,7 +354,7 @@ describe("choosing captures to open", () => {
       puzzles += 1;
       return readPageVersion(html({ title: `Puzzle ${timestamp}` }), PAGE, timestamp);
     });
-    assert.ok(puzzles <= 16, "content that rotates is not followed up");
+    assert.ok(puzzles <= 16 + 4, "content that rotates is not followed up");
 
     const switched = list[260].timestamp;
     const broken = await openCaptures(list, async ({ timestamp }) =>
@@ -351,6 +424,34 @@ describe("the answer", () => {
     ]);
     assert.equal(answer.records.length, 4);
     assert.deepEqual(answer.records[2].prices, ["$9"]);
+  });
+
+  it("says which amounts came and went when a price list is long, and how many changes are listed", () => {
+    const list = (skip) => Array.from({ length: 18 }, (_, i) => `$${1_000 + i * 11}`).filter((_, i) => i !== skip).join(" ");
+    const answer = pageHistoryAnswer(
+      "acme.example",
+      [
+        page(
+          "pricing",
+          "https://acme.example/pricing",
+          ["2026-01-05", "2026-03-05"],
+          [read("2026-01-05", { body: list(3) }), read("2026-03-05", { body: list(5) })],
+          {},
+        ),
+      ],
+      { observedOn: "2026-12-23" },
+    );
+    assert.equal(
+      answer.evidence[0].text,
+      "Pricing page as archived on 2026-03-05, compared with 2026-01-05: amounts shown gained $1033, lost $1055.",
+    );
+    const crowded = page("home", PAGE, ["2026-01-05", "2026-03-05"], [read("2026-01-05"), read("2026-03-05", { title: "New" })]);
+    crowded.history.unlisted = 4;
+    crowded.history.rotating = ["navigation"];
+    assert.match(
+      pageHistoryAnswer("acme.example", [crowded], { observedOn: "2026-12-23" }).statement,
+      /5 changes found, 1 of them listed, the latest by 2026-03-05; new from one visit to the next, so not listed: navigation\.$/,
+    );
   });
 
   it("names the right earlier copy for each field, and cuts long evidence at a whole change", () => {
