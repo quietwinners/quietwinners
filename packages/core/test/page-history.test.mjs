@@ -163,6 +163,7 @@ describe("reading one capture", () => {
       "$0.002 per image, then $0.0005": ["$0.002", "$0.0005"],
       "$0.0000025 per token": ["$0.0000025"],
       "$99 199 \u20ac": ["$99", "199\u20ac"],
+      "29\u20ac99 par mois": ["29,99\u20ac"],
       "USD 0.004": ["USD0.004"],
       "\u20ac1.299": ["\u20ac1.299"],
       "R$ 1.299,00": ["R$1.299,00"],
@@ -218,6 +219,10 @@ describe("what changed between captures", () => {
     assert.deepEqual(prices("<p>1&nbsp;299 \u20ac</p>"), ["1299\u20ac"]);
     assert.deepEqual(prices("<b>$</b><b>29</b><sup>.99</sup> <i>/mo</i>"), ["$29.99"]);
     assert.deepEqual(prices("<b>199</b> <span>EUR</span><p>7-day trial</p>"), ["199EUR"]);
+    // A claim in millions stays one when its number is animated in an element of its own
+    for (const claim of ["$<span>10</span>M+ raised", "<span>$20</span><span>k</span> MRR", "<span>$2.5</span>B", "<b>$3</b> <i>million</i>"])
+      assert.deepEqual(prices(`<p>${claim}</p>`), [], claim);
+    assert.deepEqual(prices("<td>5</td><td>\u20ac99</td>"), ["\u20ac99"]);
   });
 
   it("does not say a menu lost a link that may only be past the limit", () => {

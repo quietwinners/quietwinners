@@ -269,8 +269,11 @@ const numberPattern = (separators: string) =>
 const NUMBER = numberPattern(".,'\u2019");
 /** Before its currency a number may also group with spaces: "1 299 \u20ac". */
 const SPACED_NUMBER = numberPattern(".,'\u2019 ");
-/** Not a letter or digit next, so "$49 B2B" and "$20 K-12" are not billions and thousands. */
-const LARGE_SUFFIX = `(?:(?: ?(?:[kmb]|bn)|${GAP}(?:million|billion))(?![a-z\\d]|-\\d))?`;
+/**
+ * Often in an element of its own, next to a number that counts up. Not a letter or digit next, so
+ * "$49 B2B" and "$20 K-12" are not billions and thousands.
+ */
+const LARGE_SUFFIX = `(?:${GAP}(?:[kmb]|bn|million|billion)(?![a-z\\d]|-\\d))?`;
 const CURRENCY_SIGNS = "\u20ac\u00a3\u00a5\u20b9\u20a9\u20bd\u20ba\u20ab\u0e3f";
 const SIGNED_AMOUNT = new RegExp(
   `(?:(?:US|CA|AU|NZ|HK|SG|A|C|R)?\\$|[${CURRENCY_SIGNS}])${GAP}${NUMBER}${LARGE_SUFFIX}`,
@@ -278,7 +281,8 @@ const SIGNED_AMOUNT = new RegExp(
 );
 const CURRENCY_CODES = "(?:usd|eur|gbp|cad|aud|inr)";
 const NAMED_AMOUNT = new RegExp(
-  `(?<![\\d.,$${CURRENCY_SIGNS}])${SPACED_NUMBER}${GAP}(?:[\u20ac\u00a3](?!\\d)|z\u0142|kr(?![a-z])|${CURRENCY_CODES}(?![a-z]))` +
+  // "29€99" is 29.99, the way French shops write it
+  `(?<![\\d.,$${CURRENCY_SIGNS}])\\d{1,4}\u20ac\\d{2}(?!\\d)|(?<![\\d.,$${CURRENCY_SIGNS}])${SPACED_NUMBER}${GAP}(?:[\u20ac\u00a3](?!\\d)|z\u0142|kr(?![a-z])|${CURRENCY_CODES}(?![a-z]))` +
     `|(?<![a-z])${CURRENCY_CODES}${GAP}${NUMBER}`,
   "giu",
 );
@@ -300,6 +304,7 @@ export function currencyAmounts(text: string): string[] {
     if (LARGE_AMOUNT.test(raw)) continue;
     const amount = raw
       .replace(/[\s\u001f]+/g, "")
+      .replace(/^(\d+)\u20ac(\d{2})$/, "$1,$2\u20ac")
       .replace(/[.,]+$/, "")
       .replace(/\.00$/, "");
     if (!out.includes(amount)) out.push(amount);
