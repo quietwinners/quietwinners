@@ -254,9 +254,11 @@ function filteredReq(req: Requirement, only: Set<string> | null): Requirement {
   return only ? new Map([...req].filter(([id]) => only.has(id))) : req;
 }
 
-const AUTO_DATA_STATUS: Record<string, "ok" | "failed" | "pending" | "not_applicable"> = {
+/** What readers of site research see of an automatic source; `empty` was looked up and has nothing. */
+type AutoDataStatus = "ok" | "empty" | "failed" | "pending" | "not_applicable";
+const AUTO_DATA_STATUS: Record<string, AutoDataStatus> = {
   ok: "ok",
-  not_found: "ok",
+  not_found: "empty",
   reused: "ok",
   not_applicable: "not_applicable",
   failed: "failed",
@@ -1022,6 +1024,12 @@ async function handleGetSiteResearch(
 
   const sources = plan ? await ports.siteResearch.getPlanSources(plan.id) : [];
   const shownSources = sources.filter((s) => !only || only.has(s.question));
+  const autoDataStatus = ({ question, status }: StoredPlanSource): AutoDataStatus => {
+    const shown = AUTO_DATA_STATUS[status] ?? "failed";
+    // An answer kept from an earlier plan may be that there is nothing
+    const kept = status === "reused" ? findings.filter((f) => f.question === question) : [];
+    return kept.length && kept.every((f) => f.status === "not_found") ? "empty" : shown;
+  };
 
   const value: Record<string, unknown> = {
     site: site.host,
@@ -1034,11 +1042,11 @@ async function handleGetSiteResearch(
           reserved_credits: credits(plan.reservedUnits),
           max_credits: credits(plan.maxUnits),
           collection: {
-            done: sources.filter(
-              (s) => AUTO_DATA_STATUS[s.status] === "ok" || s.status === "not_applicable",
+            done: sources.filter((s) =>
+              ["ok", "empty", "not_applicable"].includes(autoDataStatus(s)),
             ).length,
-            failed: sources.filter((s) => AUTO_DATA_STATUS[s.status] === "failed").length,
-            pending: sources.filter((s) => AUTO_DATA_STATUS[s.status] === "pending").length,
+            failed: sources.filter((s) => autoDataStatus(s) === "failed").length,
+            pending: sources.filter((s) => autoDataStatus(s) === "pending").length,
           },
         }
       : null,
@@ -1052,7 +1060,7 @@ async function handleGetSiteResearch(
     auto_data: [...shownSources]
       .sort((a, b) => reg.questions.get(a.question)!.order - reg.questions.get(b.question)!.order)
       .map((s) => {
-        const status = AUTO_DATA_STATUS[s.status] ?? "failed";
+        const status = autoDataStatus(s);
         return {
           question: s.question,
           status,

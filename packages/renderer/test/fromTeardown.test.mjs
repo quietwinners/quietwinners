@@ -3,8 +3,10 @@ import test from "node:test";
 
 import { teardownReport } from "../dist/report/fromTeardown.js";
 import "../dist/report/lib/allLocales.js";
+import { savedBlockDrawable } from "../dist/report/lib/panels.js";
 import { figureNumbering } from "../dist/report/lib/refs.js";
 import { compositeScore } from "../dist/report/lib/scores.js";
+import { shownAds } from "../dist/report/model.js";
 import {
   teardownCoverage,
   teardownFacts,
@@ -164,6 +166,43 @@ test("figures with nothing to draw are left out", () => {
   assert.deepEqual(placed(report), { "growth-s1": ["shot"] });
   assert.deepEqual(report.data_blocks, {});
   assert.deepEqual([...figureNumbering(report).keys()], ["shot"]);
+});
+
+test("ads are a figure once a library has some, and zeros alone are not", () => {
+  const library = (status, extra) => ({
+    status,
+    advertiser: "",
+    total: 0,
+    listed: 0,
+    capped: false,
+    active_total: null,
+    inactive_total: null,
+    sample_active: 0,
+    first_seen: "",
+    last_seen: "",
+    sample_complete: true,
+    creatives: [],
+    ...extra,
+  });
+  const drawn = (ads) => {
+    const { report } = teardown({
+      chapters: [chapter("growth", ["Ads. [fig:ads]"])],
+      figures: [{ id: "ads", chapter: "growth", title: "Ads", block: "ads-panel" }],
+      data_blocks: { "ads-panel": ads },
+    });
+    const placed = Object.keys(report.data_blocks).length > 0;
+    assert.equal(savedBlockDrawable("ads-panel", ads), placed);
+    return placed ? shownAds(report.channel_panel.ads).map(({ network }) => network) : [];
+  };
+  const none = library("empty");
+  assert.deepEqual(drawn({ google: none, meta: library("unresolved"), tiktok: library("skipped") }), []);
+  assert.deepEqual(drawn({ google: none, meta: none }), []);
+  assert.deepEqual(drawn({ google: library("ok") }), [], "an advertiser without ads");
+  assert.deepEqual(drawn({}), []);
+  // The library without any stands beside the one that has some
+  assert.deepEqual(drawn({ meta: library("ok", { total: 12 }), google: none }), ["meta", "google"]);
+  assert.deepEqual(drawn({ meta: library("ok", { active_total: 3 }) }), ["meta"]);
+  assert.deepEqual(drawn({ google: library("ok", { creatives: [{ text: "Try it" }] }) }), ["google"]);
 });
 
 test("a partial search reading is filled in before it is judged", () => {
