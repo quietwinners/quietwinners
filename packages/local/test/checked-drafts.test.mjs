@@ -10,6 +10,8 @@ import { createToolDispatcher, handleMcpMessage, validateToolResult } from "@qui
 
 import { createLocalRuntime } from "../dist/index.js";
 
+import { answerOpenQuestions } from "./helpers.mjs";
+
 const HOUR_MS = 60 * 60 * 1000;
 
 describe("only a checked draft can be saved", () => {
@@ -93,6 +95,7 @@ describe("only a checked draft can be saved", () => {
     direction = await openPlan("acme.example", "find-a-direction");
     const recorded = await recordPlans(direction.plan_id, true);
     evidenceId = recorded.evidence[0].evidence_id;
+    await answerOpenQuestions(runtime, direction.plan_id);
   });
 
   after(async () => {
@@ -144,13 +147,14 @@ describe("only a checked draft can be saved", () => {
     return reply.failed.data.fields[0].problem;
   };
 
-  it("saves nothing from a call that carries a draft, and gives a draft_id only to a complete one", async () => {
+  it("saves nothing from a call that carries a draft, and keeps every draft for the next change", async () => {
     const { one_pager, chapters, figures, ...head } = complete();
     for (const part of [{ figures }, { one_pager }, { one_pager, chapters: [] }]) {
       const checked = await call("save_teardown_report", { ...head, ...part });
       assert.equal(checked.status, "checked");
       assert.equal(checked.ok, true, JSON.stringify(checked.errors));
-      assert.equal("draft_id" in checked, false, Object.keys(part).join());
+      assert.equal(checked.complete, false, Object.keys(part).join());
+      assert.equal(typeof checked.draft_id, "string");
       assert.equal(checked.next, undefined);
     }
 
@@ -159,23 +163,55 @@ describe("only a checked draft can be saved", () => {
       one_pager: { ...one_pager, revenue: "Starter is $19 a month [e99]." },
     });
     assert.equal(wrong.ok, false);
-    assert.equal("draft_id" in wrong, false);
-    assert.deepEqual(wrong.next.map((n) => n.hint), ["FIX_AND_RECHECK"]);
+    assert.deepEqual(wrong.next.map((n) => [n.hint, n.args.draft_id]), [["FIX_AND_RECHECK", wrong.draft_id]]);
 
     const ready = await call("save_teardown_report", complete());
     assert.equal(ready.ok, true, JSON.stringify(ready.errors));
+    assert.equal(ready.complete, true);
     assert.deepEqual(ready.next.map((n) => [n.hint, n.args]), [
       ["SAVE_AFTER_CHECK", { plan_id: direction.plan_id, idempotency_key: "acme-save-1", draft_id: ready.draft_id }],
     ]);
     assert.equal(saved().length, 0);
   });
 
-  it("refuses a call that sends both a draft and a draft_id, or neither", async () => {
-    const { draft_id: id } = await call("save_teardown_report", complete());
-    assert.match(refused(await save(id, { one_pager: onePager(evidenceId) }), "one_pager"), /leave it out when saving/);
-    assert.match(refused(await save(id, { language: "en" }), "language"), /leave it out when saving/);
+  it("builds a report up from its figures and corrects it sentence by sentence, without saving", async () => {
+    const { one_pager, chapters, figures, ...head } = complete();
+    const first = await call("save_teardown_report", { ...head, figures });
+    const second = await call("save_teardown_report", { ...head, language: undefined, draft_id: first.draft_id, one_pager });
+    assert.equal(second.complete, false);
+    const third = await call("save_teardown_report", { ...head, draft_id: second.draft_id, chapters });
+    assert.equal(third.ok, true, JSON.stringify(third.errors));
+    assert.equal(third.complete, true);
+    assert.deepEqual(third.figures.map((f) => f.id), ["price"]);
+
+    const edited = await save(third.draft_id, { edits: [{ find: "It is easy to find", replace: "People find it by name" }] });
+    assert.equal(edited.status, "checked");
+    assert.notEqual(edited.draft_id, third.draft_id);
+    const kept = await runtime.siteResearch.getTask(edited.draft_id);
+    assert.equal(kept.result.draft.one_pager.why_it_grew, `People find it by name [${evidenceId}].`);
+    assert.equal(kept.result.draft.chapters.length, 1);
+    const before = await runtime.siteResearch.getTask(third.draft_id);
+    assert.equal(before.result.draft.one_pager.why_it_grew, `It is easy to find [${evidenceId}].`);
+
+    assert.match(refused(await save(third.draft_id, { edits: [{ find: "no such words", replace: "" }] }), "edits[0].find"), /not in the draft/);
+    // The result still has to be a draft the tool would accept.
+    const long = await save(third.draft_id, { edits: [{ find: "Price", replace: "P".repeat(90) }] });
+    assert.equal(long.failed?.code, "INVALID_ARGUMENTS");
+    assert.match(long.failed.data.fields[0].path, /chapters\[0\]\.sections\[0\]\.heading/);
+    assert.equal(saved().length, 0);
+  });
+
+  it("refuses to save a draft that lacks parts, and a call with nothing to work on", async () => {
+    const { figures, ...head } = complete();
+    const { draft_id: id } = await call("save_teardown_report", { plan_id: head.plan_id, idempotency_key: head.idempotency_key, figures });
+    const early = await save(id);
+    assert.equal(early.status, "checked");
+    assert.ok(early.errors.some((e) => e.code === "DRAFT_INCOMPLETE"));
+    assert.equal(early.draft_id, id);
     const bare = await call("save_teardown_report", { plan_id: direction.plan_id, idempotency_key: "acme-save-1" });
     assert.match(refused(bare, "draft_id"), /send a draft to check it/);
+    const loose = await call("save_teardown_report", { plan_id: direction.plan_id, idempotency_key: "acme-save-1", remove_figures: ["price"] });
+    assert.match(refused(loose, "remove_figures"), /needs the `draft_id`/);
     assert.equal(saved().length, 0);
   });
 
@@ -213,7 +249,8 @@ describe("only a checked draft can be saved", () => {
     const stale = await save(id);
     assert.equal(stale.status, "checked");
     assert.equal(stale.ok, false);
-    assert.equal("draft_id" in stale, false);
+    assert.equal(stale.draft_id, id);
+    assert.deepEqual(stale.next.map((n) => n.hint), ["FIX_AND_RECHECK"]);
     assert.ok(stale.errors.some((e) => e.path.startsWith("figures[0]")), JSON.stringify(stale.errors));
     assert.equal(saved().length, 0);
 

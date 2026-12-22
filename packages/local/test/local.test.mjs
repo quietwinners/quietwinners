@@ -35,6 +35,8 @@ import {
   startStdioMcpServer,
 } from "../dist/index.js";
 
+import { answerOpenQuestions } from "./helpers.mjs";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI_PATH = join(HERE, "..", "dist", "cli.js");
 
@@ -661,7 +663,12 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         figures: [],
       };
 
-      const checkOut = await callToolChecked("save_teardown_report", draftBase);
+      // A question nobody answered is named, and keeps the report from being saved.
+      const skipped = await callToolChecked("save_teardown_report", draftBase);
+      assert.equal(skipped.ok, false);
+      assert.deepEqual(skipped.errors.map((e) => e.code), ["QUESTIONS_UNANSWERED"]);
+      await answerOpenQuestions(runtime, planId);
+      const checkOut = await callToolChecked("save_teardown_report", { plan_id: planId, idempotency_key: draftBase.idempotency_key, draft_id: skipped.draft_id, language: "en" });
       assert.equal(checkOut.status, "checked");
       assert.equal(checkOut.ok, true);
 
@@ -884,6 +891,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           assertNoAccountSignIn(mentions.summary, `social.mentions summary for ${platform}`);
         }
 
+        await answerOpenQuestions(runtime, fullPlanId);
         const fullCheck = await callToolChecked("save_teardown_report", {
           plan_id: fullPlanId,
           idempotency_key: "local-e2e-full-1",

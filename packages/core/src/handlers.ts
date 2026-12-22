@@ -40,11 +40,12 @@ import {
   type DraftProblem,
   draftSha256,
   figureShapeProblems,
+  INCOMPLETE_DRAFT,
   isCompleteDraft,
-  saveCallProblems,
   textProblems,
   UNKNOWN_DRAFT_ID,
 } from "./draft.js";
+import { applyDraftChanges, type DraftChanges, saveCallOf, saveCallProblems } from "./draftChanges.js";
 import {
   evidenceInfo,
   latestFindings,
@@ -190,6 +191,8 @@ import {
   type StoredProjectDisposition,
 } from "./projects.js";
 import { readerProblems, readerWarnings } from "./readerChecks.js";
+import { looseEndWarnings, selfReportedWarnings, unansweredProblems } from "./researchChecks.js";
+import { validateToolArguments } from "./schema.js";
 import {
   AGENT_KINDS,
   closeRequirement,
@@ -2336,9 +2339,20 @@ async function checkedDraft(ports: CorePorts, plan: StoredPlan, draftId: string)
   return draft;
 }
 
+/** The stored draft with the changes a call sends, checked for shape as if it had been sent whole. */
+function changedDraft(base: Draft, args: Record<string, unknown>): Draft {
+  const changed = applyDraftChanges(base, args as DraftChanges);
+  if (!changed.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: changed.problems });
+  const draft = { ...changed.draft, idempotency_key: String(args.idempotency_key) };
+  const problems = validateToolArguments("save_teardown_report", { ...draft });
+  if (problems) throw new McpToolError("INVALID_ARGUMENTS", { fields: problems });
+  return draft;
+}
+
 /**
- * A call with a draft only checks it; a complete one without errors is kept under the `draft_id` in
- * the reply. A call with that id saves the draft, after checking it again against today's research.
+ * A call with a draft, or with changes to one, only checks it and keeps it under the `draft_id` in the
+ * reply. A call with nothing but that id saves the draft, after checking it again against today's
+ * research.
  */
 async function handleSaveTeardownReport(
   ports: CorePorts,
@@ -2364,10 +2378,10 @@ async function handleSaveTeardownReport(
     });
   }
 
-  const saving = args.draft_id !== undefined;
-  const draft = saving
-    ? await checkedDraft(ports, plan, String(args.draft_id))
-    : (args as unknown as Draft);
+  const callKind = saveCallOf(args);
+  const saving = callKind === "save";
+  const base = callKind === "check" ? null : await checkedDraft(ports, plan, String(args.draft_id));
+  const draft = callKind === "change" ? changedDraft(base!, args) : (base ?? (args as unknown as Draft));
   const language = draft.language ?? DEFAULT_LANGUAGE;
   const sha = draftSha256(draft);
   // Before the plan's status is looked at: a retry after a lost reply finds the plan already closed.
@@ -2455,6 +2469,17 @@ async function handleSaveTeardownReport(
     ...lengthCheck.soft,
     ...readerWarnings(draft, { reg, findings: validFindings, now }),
   ];
+  const complete = isCompleteDraft(draft, plan.mode);
+  if (complete || saving) {
+    errors.push(...unansweredProblems(reg, plan.scope.required, validFindings));
+    warnings.push(
+      ...selfReportedWarnings(draft, validFindings, refs.numbersOf),
+      ...looseEndWarnings(reg, { findings: validFindings, notes: foldNotes(plan.scope.notes), now }),
+    );
+  }
+  if (saving && !complete) {
+    errors.push({ code: "DRAFT_INCOMPLETE", path: "draft_id", problem: INCOMPLETE_DRAFT });
+  }
   if (missing.length || expired.length) {
     warnings.push({
       code: "COVERAGE_GAPS",
@@ -2468,18 +2493,20 @@ async function handleSaveTeardownReport(
 
   if (!saving || errors.length > 0) {
     const ok = errors.length === 0;
-    const draftId = ok && isCompleteDraft(draft, plan.mode) ? newTaskId() : null;
+    // A save that did not go through leaves the stored draft as it was, ready to be changed.
+    const draftId = saving ? String(args.draft_id) : newTaskId();
     const checked = {
       status: "checked",
       plan_id: plan.id,
       ok,
-      ...(draftId ? { draft_id: draftId } : {}),
+      complete,
+      draft_id: draftId,
       errors,
       warnings,
       figures: resolved.shown,
       ...(draft.one_pager || draft.chapters?.length ? { lengths: lengthCheck.lengths } : {}),
     };
-    if (draftId) {
+    if (!saving) {
       await ports.siteResearch.saveTask({
         id: draftId,
         tool: "save_teardown_report",
@@ -2489,8 +2516,8 @@ async function handleSaveTeardownReport(
       });
     }
     const next: McpNextStep[] = [];
-    if (!ok) next.push(nextStep("FIX_AND_RECHECK", { plan_id: plan.id }));
-    if (draftId) {
+    if (!ok) next.push(nextStep("FIX_AND_RECHECK", { plan_id: plan.id, draft_id: draftId }));
+    if (ok && complete && !saving) {
       next.push(
         nextStep("SAVE_AFTER_CHECK", {
           plan_id: plan.id,

@@ -19,11 +19,6 @@ const listed = (refs: readonly string[]) =>
     ? `${refs.slice(0, SHOWN_REFS).join(", ")} and ${refs.length - SHOWN_REFS} more`
     : refs.join(", ");
 
-/** Whether a draft is the whole report of its mode, not just its figures or its one-page conclusion. */
-export function isWholeDraft(draft: Pick<Draft, "one_pager" | "chapters">, mode: string | null): boolean {
-  return !!draft.one_pager && (mode === "quick" || !!draft.chapters?.length);
-}
-
 /**
  * Questions an agent can answer that nobody recorded anything for. An answer that says uncertain or
  * not found counts: what must not happen is a report that skips a question without saying so.

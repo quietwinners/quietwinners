@@ -554,16 +554,17 @@ Errors: `INVALID_ARGUMENTS`, `PLAN_NOT_FOUND`, `RATE_LIMITED`, `INTERNAL_ERROR`.
 
 **Validate or save a teardown report**
 
-For the main agent or writing subagent: check a draft, then save it to the user's private My reports on Quiet Winners. A call that carries a draft only checks it; nothing is saved. When the draft is complete (`one_pager`, plus `chapters` unless the plan is `quick`) and has no `errors`, the reply gives a `draft_id`, good for 24 hours. To save, call again with only `plan_id`, `idempotency_key`, and `draft_id`: the server checks the draft against current site research once more, saves it, and completes the plan, so record findings and judgments first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
+For the main agent or writing subagent: check a draft, then save it to the user's private My reports on Quiet Winners. A call that carries a draft only checks it and keeps it under the `draft_id` in the reply, good for 24 hours; nothing is saved. To add or correct, send that `draft_id` with only what changed (chapters, figures, `edits` of single sentences): it is merged, checked again, and gets a new `draft_id`. To save, once `ok` and `complete` are both true, call again with only `plan_id`, `idempotency_key`, and `draft_id`: the server checks the draft against current site research once more, saves it, and completes the plan, so record every question and judgment first. `focus`-only plans have no report; close them via `confirm_teardown_plan` (`complete`). Spends no credits and never publishes; slow calls return `pending` with `task_id` for `get_task_result`.
 
-Check in three passes: (1) `figures` only, for refs and `shows`; (2) `one_pager` only, for length; (3) the complete draft, to clear `errors` and review `warnings`. Note unfillable gaps briefly in reader terms.
+Build it up in passes on one draft: (1) `figures` only, for refs and `shows`; (2) add `one_pager`, for length; (3) add the chapters; then clear `errors` with small changes and review `warnings`. Note unfillable gaps briefly in reader terms.
 
 Numeric figures (`kpis`, `bars`, `line`, `share`, `change`, `calc`) accept `f:` or `b:` `ref` only (plus positive `value` on `calc`; lists go in `refs`). Use e12 in cells only for quotes in `table`, `bull_bear`, or `probe_log`, and `text` for labels. Verify prose numbers yourself. `one_pager`, subtitles, and headings have hard length caps; chapters warn (`SOFT_LIMIT_EXCEEDED`) and fail past 5x.
 
 Examples:
 ```json
 {"plan_id":"plan_123","idempotency_key":"labels-v1","figures":[{"id":"traffic","chapter":"growth","kind":"data_block","block":"traffic-block","title":"Search brings most visits"}]}
-{"plan_id":"plan_123","idempotency_key":"labels-v1","one_pager":{"headline":"Label maker earns $16K/month.","why_it_grew":"Allergen pages rank for bakery queries [e4].","channels":"Search leads; ads are minor [e5].","revenue":"Estimated from visits and pricing [e9].","time_to_build":"Weeks for a paid MVP [e10].","main_risk":"Search ranking dependency [e5]."}}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_1a2b","one_pager":{"headline":"Label maker earns $16K/month.","why_it_grew":"Allergen pages rank for bakery queries [e4].","channels":"Search leads; ads are minor [e5].","revenue":"Estimated from visits and pricing [e9].","time_to_build":"Weeks for a paid MVP [e10].","main_risk":"Search ranking dependency [e5]."}}
+{"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_5c6d","edits":[{"find":"about 40% of visits","replace":"about 34% of visits"}]}
 {"plan_id":"plan_123","idempotency_key":"labels-v1","draft_id":"task_7q2m"}
 ```
 
@@ -573,7 +574,11 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 |---|---|---|---|---|
 | `plan_id` | string | yes | up to 64 characters | Plan id returned by `confirm_teardown_plan`. Pass it on every call for that plan. |
 | `idempotency_key` | string | yes | up to 64 characters | Stable key (8-64 characters) for this report. Checks do not use it up. Reuse the exact same key when retrying a save after a timeout so the report is saved only once. |
-| `draft_id` | string | no | up to 64 characters | Id of a complete draft that passed its check, copied from `draft_id` in that reply. Send it with only `plan_id` and `idempotency_key` to save that draft; leave it out to check one. |
+| `draft_id` | string | no | up to 64 characters | Id of a draft from an earlier reply. With changes it is corrected and checked again; with only `plan_id` and `idempotency_key` it is saved. Leave it out for a first draft. |
+| `edits` | array of object | no | at least 1 item; at most 60 items | Corrections to single passages of the draft named by `draft_id`, made in order after everything else in the call. Any text readers see can be edited; ids, references and dates cannot. |
+| `edits[].find` | string | yes | up to 2000 characters | Words of the draft, copied exactly. They must occur once in the whole draft; add words around them if they do not. |
+| `edits[].replace` | string | yes | up to 4000 characters | What to put there instead; empty to delete. |
+| `remove_figures` | array of string | no | at least 1 item; at most 40 items | Ids of figures to take out of the draft named by `draft_id`. Also edit out their `[fig:...]` lines. |
 | `language` | string | no | pattern `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$` | Report language as a BCP 47 tag (such as en or zh-Hans). Write directly in the user's language; omit to use the default. |
 | `one_pager` | object | no |  | One-page summary; a draft without it can be checked but not saved. Keep `headline` under 20 words and each of the five fields to one sentence of ~30 words (30/65 chars in Chinese, 50/80 in Japanese, 15/22 words in Korean). Combined cap, excluding bracketed evidence ids: 200 words (230 words in Spanish, 230 words in Portuguese, 150 words in Korean, 570 characters in Japanese, 440 characters in Chinese). Cite at least one evidence id (`[e12]`) per factual sentence in the five fields; leave ids out of `headline`, and never put `[fig:...]` tags in `one_pager`. |
 | `one_pager.headline` | string | yes | up to 200 characters | One sentence saying what the site does and the main takeaway (hard length limit enforced). Leave evidence ids out here and back the facts in the five fields below. |
@@ -582,7 +587,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `one_pager.revenue` | string | yes | up to 600 characters | One sentence on revenue and whether it is verified, self-reported, or estimated. |
 | `one_pager.time_to_build` | string | yes | up to 600 characters | One sentence on the effort to ship a paid first version. |
 | `one_pager.main_risk` | string | yes | up to 600 characters | One sentence on the biggest dependency or risk. |
-| `chapters` | array of object | no | at most 12 items | Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only) and when checking `figures` or `one_pager` alone. |
+| `chapters` | array of object | no | at most 12 items | Ordered list of report chapters. Optional for `quick` teardowns (which may save `one_pager` only). With `draft_id`, send only the chapters to add or replace. |
 | `chapters[].key` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Lowercase chapter slug (standard keys: `overview`, `demand`, `growth`, `entry`, `playbook`, `build`, or another short slug). Referenced by `figures[].chapter`. |
 | `chapters[].title` | string | yes | up to 80 characters | Concise chapter title (hard length limit enforced). |
 | `chapters[].subtitle` | string | no | up to 120 characters | Optional short subtitle giving the chapter's main point, phrased naturally in the report language (hard length limit enforced; see `lengths` in the reply). |
@@ -590,7 +595,7 @@ Annotations: readOnlyHint false, destructiveHint false, idempotentHint true, ope
 | `chapters[].sections[].heading` | string | yes | up to 80 characters | Short section heading, phrased naturally in the report language (hard length limit enforced). |
 | `chapters[].sections[].body` | string | yes | up to 20000 characters | Section prose using paragraphs, bullet lists, and bold emphasis only. Put text readers copy whole, such as the `build` starter prompt, in a fenced code block with no evidence ids or figures inside. Cite evidence as `[e12]` or `[e12, e15]`. Place each figure once after the paragraph that first discusses it, on a standalone paragraph holding only `[fig:figure-id]` inside its `figures[].chapter` (inline `[fig:figure-id]` renders as a link). Explain what figures cannot show, skip buzzwords and stiff contrasts, and claim causes only when evidence supports them. |
 | `chapters[].sections[].takeaway` | string | no | up to 400 characters | Optional one-sentence takeaway adding a point the body does not already sum up. |
-| `figures` | array of object | no | at most 40 items | Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. |
+| `figures` | array of object | no | at most 40 items | Structured charts, tables, quote cards, media, and data blocks placed in chapters. Check `figures` alone first so the server resolves numbers before you write prose. With `draft_id`, send only the figures to add or replace. |
 | `figures[].id` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Lowercase slug unique within the report; placed once on a standalone `[fig:figure-id]` paragraph in its chapter and linkable inline as `[fig:figure-id]`. |
 | `figures[].chapter` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | Chapter `key` where this figure belongs; must match one of `chapters[].key` when chapters are supplied. |
 | `figures[].kind` | one of `table`, `kpis`, `bars`, `line`, `share`, `change`, `calc`, `quotes`, `bull_bear`, `probe_log`, `build_plan`, `screenshot`, `media`, `data_block` | yes |  | Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, optional row `result`), `probe_log` (hands-on log with row `result`), `build_plan` (roadmap with row `step`), `screenshot` or `media` (server assets via `refs`), or `data_block` (server block via `block`). |
@@ -636,7 +641,7 @@ On a self-hosted server these parameters read:
 - `figures[].refs`: Evidence ids (such as e12) for `quotes` or `media` figures: verbatim quotes, or media collected with automatic data (a self-hosted server takes no screenshots). List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
 
 Returns one of: `checked`, `saved`, `pending`.
-- `checked`: `plan_id`, `ok`, `draft_id`, `errors`, `warnings`, `figures`, `lengths`
+- `checked`: `plan_id`, `ok`, `complete`, `draft_id`, `errors`, `warnings`, `figures`, `lengths`
 - `saved`: `plan_id`, `teardown_id`, `url`, `created_at`, `replayed`, `spent_credits`
 - `pending`: `task_id`, `retry_after_seconds`, `eta_seconds`, `progress`
 Every result also carries `versions`, and may carry `notices` and `next`.
@@ -2247,8 +2252,8 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `RAISE_CAP_AFTER_USER_AGREES` | `confirm_teardown_plan` | Tell the user the plan hit its credit cap and quote the proposed new cap; call `confirm_teardown_plan` with `action` `raise_cap` and `confirm_code` only after they agree. |  |
 | `COMPLETE_PLAN` | `confirm_teardown_plan` | Call `confirm_teardown_plan` with `action` `complete` and `plan_id` to close this focused plan, then share the findings directly in chat (recorded findings stay saved in site research). |  |
 | `CHECK_SITE_RESEARCH` | `get_site_research` | Call `get_site_research` to check remaining gaps and plan status before moving on. |  |
-| `WRITE_FIGURES_FIRST` | `save_teardown_report` | Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` before drafting prose; for `quick`, check `one_pager`. A call that carries a draft only checks it. |  |
-| `FIX_AND_RECHECK` | `save_teardown_report` | Fix every item in `errors`, review `warnings`, and send the draft to `save_teardown_report` to check it again. |  |
+| `WRITE_FIGURES_FIRST` | `save_teardown_report` | Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` before drafting prose, then add the rest to that `draft_id`; for `quick`, check `one_pager`. A call that carries a draft only checks it. |  |
+| `FIX_AND_RECHECK` | `save_teardown_report` | Fix every item in `errors` and review `warnings`: call `save_teardown_report` with this `draft_id` and only what changes (the chapter, the figure, or `edits` of single passages). |  |
 | `SAVE_AFTER_CHECK` | `save_teardown_report` | The draft is checked but not saved yet. Call `save_teardown_report` with only `plan_id`, `idempotency_key`, and `draft_id` to save it to My reports. |  |
 | `SHARE_LINK` |  | Give the user the returned `url` as a link in your reply. A report is saved in their My reports. A playbook is saved in their My playbooks: put the link on its title and do not repeat its content. | Share the returned `url` with the user. It opens while the local viewer runs on this machine: it already does when this server was started with `quietwinners serve --mcp`; otherwise run `quietwinners serve` with the same data folder. |
 | `OPEN_CONFIRM_PAGE` |  | Share `confirm_url` so the user can review options and confirm the hosted teardown on the web page. |  |

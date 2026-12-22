@@ -90,11 +90,11 @@ Call `get_site_research` to check remaining gaps and plan status before moving o
 
 ## WRITE_FIGURES_FIRST
 
-Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` before drafting prose; for `quick`, check `one_pager`. A call that carries a draft only checks it.
+Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` before drafting prose, then add the rest to that `draft_id`; for `quick`, check `one_pager`. A call that carries a draft only checks it.
 
 ## FIX_AND_RECHECK
 
-Fix every item in `errors`, review `warnings`, and send the draft to `save_teardown_report` to check it again.
+Fix every item in `errors` and review `warnings`: call `save_teardown_report` with this `draft_id` and only what changes (the chapter, the figure, or `edits` of single passages).
 
 ## SAVE_AFTER_CHECK
 

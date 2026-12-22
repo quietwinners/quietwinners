@@ -502,7 +502,18 @@ export function planCards(
 }
 
 /** A card as `confirm_teardown_plan` returns it. */
-export function presentCard(card: Card): Record<string, unknown> {
+export interface PresentedCard {
+  card: string;
+  title: string;
+  units: string[];
+  questions: string[];
+  method_files: string[];
+  runner: Runner;
+  step: number;
+  waits_for: string[];
+}
+
+export function presentCard(card: Card): PresentedCard {
   return {
     card: card.card,
     title: card.title,

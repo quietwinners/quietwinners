@@ -18,7 +18,6 @@ import {
   hostEffortMinutes,
   hostEffortTokens,
   isLongWithoutSubagents,
-  isWholeDraft,
   judgmentInputSignatures,
   looseEndWarnings,
   mergeRequirements,
@@ -741,14 +740,6 @@ describe("what a complete draft owes the research", () => {
     assert.equal(problem.problem.includes("traffic.visits"), false);
     const blank = [finding("pricing.plans"), finding("usage.voices", { status: "not_found" }), finding("scores.demand", { status: "uncertain" })];
     assert.deepEqual(unansweredProblems(reg, required, blank), []);
-  });
-
-  test("only the whole report counts as complete", () => {
-    assert.equal(isWholeDraft({ one_pager: page() }, "quick"), true);
-    assert.equal(isWholeDraft({ one_pager: page() }, "full"), false);
-    assert.equal(isWholeDraft({ one_pager: page(), chapters: [] }, "full"), false);
-    assert.equal(isWholeDraft({ one_pager: page(), chapters: [{ key: "overview" }] }, "full"), true);
-    assert.equal(isWholeDraft({ chapters: [{ key: "overview" }] }, "full"), false);
   });
 
   test("warns where a page rests on the site's own word, revenue aside", () => {
