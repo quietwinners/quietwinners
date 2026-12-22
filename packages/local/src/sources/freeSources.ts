@@ -9,12 +9,15 @@ import {
   type CollectedSourceItem,
   type DataFetcherPort,
   EXCERPT_TOTAL_MAX_CHARS,
+  hackerNewsSearchUrl,
   type NewEvidenceInput,
   type NormalizedSite,
   type OnDemandQueryResult,
   PAGE_HISTORY_QUESTION,
   type PageExcerpt,
   pageHistoryAnswer,
+  parseHackerNews,
+  type PostRecord,
   PRICING_SEGMENTS,
   type ReviewedApp,
   type SiteVisit,
@@ -1602,7 +1605,7 @@ export class LocalDataFetcher implements DataFetcherPort {
       return Promise.all(
         items.map(async (params) => {
           const url = String(params.url ?? "");
-          const item: CollectedSourceItem =
+          const item =
             question === APP_REVIEWS_QUESTION
               ? await this.collectAppReviews([url], asOf)
               : await this.trackPages(site, asOf, [{ name: trackedPageName(url), url }]);
@@ -1611,7 +1614,7 @@ export class LocalDataFetcher implements DataFetcherPort {
             status: item.status === "failed" ? "failed" : item.status,
             errorCode: item.status === "failed" ? "SOURCE_UNAVAILABLE" : null,
             summary: item.statement ?? item.error ?? "",
-            records: item.records ?? (item.value as Record<string, unknown>[] | undefined) ?? [],
+            records: item.records ?? (item.value as unknown[] | undefined) ?? [],
             value: item.value,
             evidence: item.evidence,
           } satisfies OnDemandQueryResult;
@@ -1681,48 +1684,17 @@ export class LocalDataFetcher implements DataFetcherPort {
     params: CanonicalParams,
     keyword: string,
   ): Promise<OnDemandQueryResult> {
-    const records: Array<Record<string, unknown>> = [];
+    let records: PostRecord[];
 
     try {
-      const from = params.since ? Math.floor(Date.parse(`${params.since}T00:00:00Z`) / 1000) : 0;
-      const hnUrl =
-        `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(keyword)}&hitsPerPage=8` +
-        (from > 0 ? `&numericFilters=${encodeURIComponent(`created_at_i>=${from}`)}` : "");
-      const res: SafeFetchResponse = await safeFetch(hnUrl, {
+      const res = await safeFetch(hackerNewsSearchUrl(keyword, { since: params.since }), {
         timeoutMs: 8_000,
         maxBytes: 512 * 1024,
         ...this.fetchOptions,
       });
-      const parsed = JSON.parse(requireSuccess(res).text) as {
-        hits?: Array<{
-          objectID?: string;
-          title?: string;
-          story_title?: string;
-          story_text?: string;
-          comment_text?: string;
-          author?: string;
-          num_comments?: number;
-          created_at?: string;
-          points?: number;
-        }>;
-      };
-      for (const h of parsed.hits ?? []) {
-        if (!h.objectID) continue;
-        const title = h.title ?? h.story_title ?? "";
-        const body = extractVisibleText(h.comment_text ?? h.story_text ?? "", "text/html");
-        records.push({
-          platform: "hacker_news",
-          kind: h.comment_text ? "comment" : "post",
-          title,
-          // A comment is quoted by its own words; its title belongs to the story it is on
-          text: h.comment_text ? body : [title, body].filter(Boolean).join("\n\n"),
-          author: h.author ?? null,
-          date: typeof h.created_at === "string" ? h.created_at.slice(0, 10) : null,
-          points: h.points ?? null,
-          comments: h.num_comments ?? null,
-          url: `https://news.ycombinator.com/item?id=${h.objectID}`,
-        });
-      }
+      const found = parseHackerNews(JSON.parse(requireSuccess(res).text));
+      if (!found) throw new Error("not a search reply");
+      records = found;
     } catch (error) {
       return {
         params,
@@ -1748,7 +1720,7 @@ export class LocalDataFetcher implements DataFetcherPort {
       status: "ok",
       errorCode: null,
       summary: `Found ${records.length} public Hacker News mention(s) for "${keyword}".`,
-      records,
+      records: [...records],
     };
   }
 }

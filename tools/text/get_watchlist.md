@@ -84,7 +84,7 @@ Search query text for the watched question.
 
 ### preview_cost.items[].params_json.platform
 
-Social platform (`reddit` or `x`) for the watched question.
+Platform searched for the watched question.
 
 ### preview_cost.items[].params_json.since
 

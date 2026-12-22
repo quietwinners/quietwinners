@@ -1,6 +1,8 @@
-// Posts and comments that `social.mentions` returns: the short number each one carries, where a
-// quote from one is found, and the evidence a cited one becomes. Records stay with the query that
-// returned them; only the ones a finding cites are stored as evidence.
+// What people wrote or said, as data sources return it: posts and comments, video transcripts and
+// reviews. The short number each one carries, how a reply shows it, where a quote from one is found,
+// and the evidence a cited one becomes. Records stay with the query that returned them; only the ones
+// a finding cites are stored as evidence.
+import { APP_REVIEWS_QUESTION } from "./appReviews.js";
 import { findQuote } from "./quote/match.js";
 import { clip, storable } from "./text.js";
 
@@ -13,7 +15,11 @@ export const POSTS_QUESTION = "social.mentions";
  * `url`, `date`, `text`, `author`, the platform's own counts and, when it belongs under another record
  * (a comment, a transcript), `on` with the address of that one.
  */
-const TEXT_QUESTIONS: ReadonlySet<string> = new Set([POSTS_QUESTION]);
+const TEXT_QUESTIONS: ReadonlySet<string> = new Set([
+  POSTS_QUESTION,
+  APP_REVIEWS_QUESTION,
+  "reviews_data.ratings",
+]);
 
 export const textQuestions = (): string[] => [...TEXT_QUESTIONS];
 export const hasTextRecords = (question: string): boolean => TEXT_QUESTIONS.has(question);
@@ -70,8 +76,11 @@ export function lastPostQueryNo(records: Iterable<PostRecord>): number {
 
 // ---- How a reply shows them ----
 
-/** Whether a record is shown under another one: a comment under its post. */
+/** Whether a record is shown under another one: a comment under its post, a transcript under its video. */
 const isComment = (record: PostRecord) => !!record.on;
+const isTranscript = (record: PostRecord) => record.kind === "transcript";
+/** Reviews are short and many: read in order, without an index or the address they share. */
+const isReview = (record: PostRecord) => record.kind === "review";
 const threadOf = (url: string) => {
   const key = postKeyOf(url);
   return key ? `${key.site}:${key.thread}` : url;
@@ -87,13 +96,26 @@ interface Thread {
 
 /** One post or comment, short number first so a saved reply can be searched by it. */
 function shownPost(record: PostRecord, thread: Thread): PostRecord {
-  const { ref, kind, on: _on, title, text: body, platform, url, comments, ...rest } = record;
+  const { ref, kind, on, title, text: body, platform, url, comments, ...rest } = record;
   const facts = {
     ...(kind && kind !== "post" && kind !== "comment" ? { kind } : {}),
     ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== null && v !== "")),
   };
+  if (isTranscript(record)) {
+    // Who speaks, and when it was posted, is on the video
+    return { ref, ...(thread.post ? { transcript_of: thread.post.ref } : { url }), at: record.at, text: body };
+  }
   if (isComment(record)) {
-    return { ref, ...(thread.post ? { reply_to: thread.post.ref } : { url }), ...facts, text: body };
+    const under = text((on as { title?: unknown }).title);
+    const where = thread.post ? { reply_to: thread.post.ref } : { platform, url, ...(under ? { on: under } : {}) };
+    return { ref, ...where, ...facts, text: body };
+  }
+  if (isReview(record)) {
+    const { kind: _kind, helpful, ...known } = facts as Record<string, unknown>;
+    const app = postKeyOf(text(url));
+    // Which app, for reviews of several apps read together
+    const of = app && app.site !== "trustpilot" ? { app: app.thread } : {};
+    return { ref, platform, ...of, ...known, ...(helpful ? { helpful } : {}), text: body };
   }
   const unread = typeof comments === "number" ? Math.max(0, comments - thread.read) : 0;
   return {
@@ -154,19 +176,19 @@ function threaded(records: readonly PostRecord[]): Array<{ record: PostRecord; t
     if (isComment(record)) return post ? [] : [{ record, thread: { post: null, read: 0 } }];
     if (record !== post) return [{ record, thread: { post: record, read: 0 } }];
     const replies = comments.get(key) ?? [];
-    const thread = { post, read: replies.length };
+    const thread = { post, read: replies.filter((reply) => !isTranscript(reply)).length };
     return [record, ...replies].map((r) => ({ record: r, thread }));
   });
 }
 
 export interface PostPage {
-  /** One line per post of the whole query; on the first page only. */
+  /** One line per post of the whole query; on the first page only, and never for reviews. */
   index?: string[];
   records: PostRecord[];
   total: number;
   /** Where the next page starts, or null on the last one. */
   next: number | null;
-  /** Posts whose text is not on this page or an earlier one. */
+  /** Posts whose text is not on this page or an earlier one. Reviews are read in order instead. */
   notShown: string[];
 }
 
@@ -193,18 +215,15 @@ export function postPage(
   }
   const end = from + shown.length;
   const rest = list.slice(end);
+  const named = (entries: typeof list) =>
+    entries.filter(({ record, thread }) => !isReview(record) && !(isComment(record) && thread.post));
+  const index = options.index && from === 0 && (list.length > 1 || !shown.length) ? named(list) : [];
   return {
-    ...(options.index && from === 0 && (list.length > 1 || !shown.length)
-      ? {
-          index: list.flatMap(({ record, thread }) =>
-            isComment(record) && thread.post ? [] : [indexLine(record, thread.read)],
-          ),
-        }
-      : {}),
+    ...(index.length ? { index: index.map(({ record, thread }) => indexLine(record, thread.read)) } : {}),
     records: shown,
     total: list.length,
     next: rest.length ? end : null,
-    notShown: rest.flatMap(({ record, thread }) => (isComment(record) && thread.post ? [] : [text(record.ref)])),
+    notShown: named(rest).map(({ record }) => text(record.ref)),
   };
 }
 
@@ -215,8 +234,9 @@ export function postPage(
 function sameText(record: PostRecord): string {
   const page = postKeyOf(text(record.url));
   const on = isComment(record) ? postKeyOf(text((record.on as { url?: unknown }).url)) : null;
-  // A comment without an address of its own carries the address of its thread
-  if (page && page.item !== on?.item) return `${page.site}:${page.thread}:${page.item}`;
+  // A comment without an address of its own carries the address of its thread, and reviews of one app
+  // or company can all carry the address of its page
+  if (page && page.item !== on?.item && !isReview(record)) return `${page.site}:${page.thread}:${page.item}`;
   const words = text(record.text);
   return words ? [text(record.url), text(record.author), words].join("\n") : text(record.ref);
 }
@@ -261,35 +281,68 @@ export function postsByRef(
       continue;
     }
     add(record);
-    if (isComment(record)) continue;
+    if (isComment(record) || isReview(record)) continue;
     const thread = threadOfRecord(record);
     for (const reply of records) if (isComment(reply) && threadOfRecord(reply) === thread) add(reply);
   }
   return { records: out, unknown };
 }
 
-const PLATFORM_NAMES: Readonly<Record<string, string>> = { reddit: "Reddit", x: "X", hacker_news: "Hacker News" };
+const PLATFORM_NAMES: Readonly<Record<string, string>> = {
+  reddit: "Reddit",
+  x: "X",
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  hacker_news: "Hacker News",
+};
+
+const orList = (names: readonly string[]): string =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 
 /** What one search of `social.mentions` did not look at, so an empty or thin result is not read as proof. */
 export function mentionsNotCovered(item: Readonly<Record<string, unknown>>, total: number): string | null {
   if (typeof item.query !== "string") return null;
   const platform = text(item.platform);
-  const others = Object.keys(PLATFORM_NAMES).filter((p) => p !== platform);
+  const others = Object.keys(PLATFORM_NAMES).flatMap((p) => (p === platform ? [] : [PLATFORM_NAMES[p]!]));
   return [
-    platform ? `Only ${PLATFORM_NAMES[platform] ?? platform} was searched, not ${others.map((p) => PLATFORM_NAMES[p]).join(" or ")}` : "Not every platform was searched",
+    platform ? `Only ${PLATFORM_NAMES[platform] ?? platform} was searched, not ${orList(others)}` : "Not every platform was searched",
     item.since ? `from ${text(item.since)} on` : "for about the past year",
     total ? "and posts further down the results were not read" : "with these exact words",
   ].join(", ").concat(".");
 }
 
-/** Where a post link leads: the thread, and the post or comment in it. */
+/** Where a link to something people wrote leads: the thread, and the post, comment or review in it. */
 export interface PostKey {
-  site: "reddit" | "x" | "hacker_news";
+  site: "reddit" | "x" | "hacker_news" | "youtube" | "tiktok" | "app_store" | "google_play" | "trustpilot";
+  /** The post or video; for reviews, the app or the review site. */
   thread: string;
   item: string;
 }
 
-/** Reads a link to a post or comment, however the address is spelled; null for any other page. */
+/** The video a YouTube link opens, however it is spelled; null when it opens something else. */
+export function youtubeVideoId(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  const host = parsed.hostname.toLowerCase();
+  const [first = "", second = ""] = parsed.pathname.split("/").filter(Boolean);
+  const id =
+    host === "youtu.be"
+      ? first
+      : !/(?:^|\.)youtube\.com$/.test(host)
+        ? ""
+        : first === "watch"
+          ? (parsed.searchParams.get("v") ?? "")
+          : ["shorts", "live", "embed"].includes(first)
+            ? second
+            : "";
+  return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+/** Reads a link to a post, comment, video or review, however it is spelled; null for any other page. */
 export function postKeyOf(url: string): PostKey | null {
   let parsed: URL;
   try {
@@ -318,6 +371,32 @@ export function postKeyOf(url: string): PostKey | null {
   if (host === "news.ycombinator.com") {
     const id = parsed.searchParams.get("id");
     return id && /^\d+$/.test(id) ? { site: "hacker_news", thread: id, item: id } : null;
+  }
+  const video = youtubeVideoId(url);
+  if (video) {
+    // lc names a comment, t a moment in the video
+    const at = parsed.searchParams.get("t");
+    return { site: "youtube", thread: video, item: parsed.searchParams.get("lc") ?? (at ? `t=${at}` : video) };
+  }
+  if (/(?:^|\.)tiktok\.com$/.test(host)) {
+    const id = parts[parts.indexOf("video") + 1];
+    return parts.includes("video") && id && /^\d+$/.test(id)
+      ? { site: "tiktok", thread: id, item: id }
+      : null;
+  }
+  if (host === "apps.apple.com" || host === "itunes.apple.com") {
+    const id = /\/id(\d+)/.exec(parsed.pathname)?.[1];
+    return id ? { site: "app_store", thread: id, item: id } : null;
+  }
+  if (host === "play.google.com") {
+    const id = parsed.pathname === "/store/apps/details" ? parsed.searchParams.get("id") : null;
+    return id ? { site: "google_play", thread: id, item: parsed.searchParams.get("reviewId") ?? id } : null;
+  }
+  if (/(?:^|\.)trustpilot\.com$/.test(host)) {
+    // /review/<site> lists what /reviews/<id> shows one at a time
+    return /^reviews?$/.test(parts[0] ?? "") && parts[1]
+      ? { site: "trustpilot", thread: "reviews", item: parts[1] }
+      : null;
   }
   return null;
 }
@@ -362,6 +441,11 @@ const SITE_NAMES: Readonly<Record<string, string>> = {
   reddit: "reddit.com",
   x: "x.com",
   hacker_news: "news.ycombinator.com",
+  youtube: "youtube.com",
+  tiktok: "tiktok.com",
+  app_store: "apps.apple.com",
+  google_play: "play.google.com",
+  trustpilot: "trustpilot.com",
 };
 
 /** What a whole post is quoted as: its text, or as many whole words of it as the preview holds. */

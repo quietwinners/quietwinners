@@ -762,6 +762,8 @@
             "enum": [
               "reddit",
               "x",
+              "youtube",
+              "tiktok",
               "hacker_news"
             ]
           },

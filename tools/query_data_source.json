@@ -25,7 +25,7 @@
             "name": { "type": "string", "minLength": 1, "maxLength": 100},
             "url": { "$ref": "#/$defs/url" },
             "query": { "type": "string", "minLength": 1, "maxLength": 200},
-            "platform": { "type": "string", "enum": ["reddit", "x", "hacker_news"] },
+            "platform": { "type": "string", "enum": ["reddit", "x", "youtube", "tiktok", "hacker_news"] },
             "since": { "$ref": "#/$defs/date" }
           },
           "minProperties": 1,

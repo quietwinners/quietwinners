@@ -1659,7 +1659,10 @@
           "type": "string",
           "enum": [
             "reddit",
-            "x"
+            "x",
+            "youtube",
+            "tiktok",
+            "hacker_news"
           ]
         },
         "since": {

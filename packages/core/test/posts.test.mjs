@@ -167,7 +167,7 @@ describe("a page of posts", () => {
   it("says what a search did not look at, and nothing about a thread read by its address", () => {
     assert.equal(
       mentionsNotCovered({ query: "acme", platform: "reddit", since: "2026-01-01" }, 25),
-      "Only Reddit was searched, not X or Hacker News, from 2026-01-01 on, and posts further down the results were not read.",
+      "Only Reddit was searched, not X, YouTube, TikTok or Hacker News, from 2026-01-01 on, and posts further down the results were not read.",
     );
     assert.match(mentionsNotCovered({ query: "acme", platform: "x" }, 0), /with these exact words\.$/);
     assert.equal(mentionsNotCovered({ url: thread(1).url }, 9), null);

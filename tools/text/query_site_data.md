@@ -80,7 +80,7 @@ Search query string for the requested question.
 
 ### params.platform
 
-Social platform (`reddit` or `x`) for the requested question.
+Platform to search for the requested question: `reddit`, `x`, `youtube`, `tiktok` or `hacker_news`.
 
 ### params.since
 

@@ -170,7 +170,7 @@ describe("posts cited by their own number", () => {
     assert.ok(first.records[0].text.length > 1_900);
     assert.equal(first.index.length, 30);
     assert.deepEqual(first.not_shown, ["s1-26", "s1-27", "s1-28", "s1-29", "s1-30"]);
-    assert.match(first.not_covered, /not Reddit or X/);
+    assert.match(first.not_covered, /not Reddit, X, YouTube or TikTok/);
 
     const second = (await call("query_data_source", { ...query, limit: 25, cursor: first.next_cursor })).results[0];
     assert.equal(second.status, "cached");

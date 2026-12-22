@@ -115,6 +115,7 @@ import {
   postPage,
   postsByRef,
   textQuestions,
+  youtubeVideoId,
 } from "./posts.js";
 import {
   alignPlaybookStepIds,
@@ -1449,6 +1450,13 @@ export const UNREAD_REDDIT_QUOTE = `Reddit pages cannot be opened to check a quo
 /** A self-hosted server does open the page, but what Reddit gives it is often a sign-in check. */
 const REDDIT_QUOTE_NOT_SEEN = `Reddit often gives servers a sign-in check instead of the page, so this does not say the quote is wrong. ${READ_THE_THREAD} If no key on this server can read it, leave the quote out.`;
 
+/** What to do about a quote that is not on the page of a video, where only its title and description are. */
+export function unreadVideoHint(url: string): string | undefined {
+  return youtubeVideoId(url)
+    ? "Only a video's title and description are on its page. Read the video with query_data_source (question social.mentions, items [{\"url\": \"<its link>\"}]), then cite the ref of the part of the transcript, or of the comment."
+    : undefined;
+}
+
 /** The last writer per site: findings of one site are checked and written one call at a time. */
 const RECORDING = new WeakMap<CorePorts, Map<string, Promise<unknown>>>();
 
@@ -1659,7 +1667,8 @@ async function handleRecordFindings(
       if (checked?.status === "rejected") {
         const reasonCode = checked.reasonCode ?? "QUOTE_NOT_FOUND";
         const unseen = reasonCode === "QUOTE_NOT_FOUND" && !!url && isRedditPost(url);
-        reject(ref, reasonCode, unseen ? REDDIT_QUOTE_NOT_SEEN : checked.detail, checked.closest);
+        const hint = reasonCode === "QUOTE_NOT_FOUND" && url ? unreadVideoHint(url) : undefined;
+        reject(ref, reasonCode, unseen ? REDDIT_QUOTE_NOT_SEEN : (checked.detail ?? hint), checked.closest);
         continue;
       }
       const checkStatus =

@@ -38,6 +38,15 @@ function formatDateFromPublished(raw: unknown, fallback: string): string {
   return fallback;
 }
 
+/** The sites each platform is searched on. */
+const PLATFORM_SITES: Readonly<Record<string, readonly string[]>> = {
+  reddit: ["reddit.com"],
+  x: ["x.com", "twitter.com"],
+  youtube: ["youtube.com"],
+  tiktok: ["tiktok.com"],
+  hacker_news: ["news.ycombinator.com"],
+};
+
 function buildQueryForQuestion(
   host: string,
   question: string,
@@ -47,9 +56,8 @@ function buildQueryForQuestion(
   const platform = params?.platform?.trim().toLowerCase();
   if (question === "social.mentions") {
     const base = customQuery || `"${host}"`;
-    if (platform === "reddit") return `site:reddit.com ${base}`;
-    if (platform === "x") return `(site:x.com OR site:twitter.com) ${base}`;
-    return base;
+    const sites = PLATFORM_SITES[platform ?? ""]?.map((site) => `site:${site}`) ?? [];
+    return [sites.length > 1 ? `(${sites.join(" OR ")})` : sites.join(""), base].filter(Boolean).join(" ");
   }
   if (question === "timeline_data.first_mentions") {
     return customQuery || `"${host}" launch OR "Show HN" OR "Product Hunt"`;
@@ -66,18 +74,16 @@ function buildQueryForQuestion(
   return customQuery || host;
 }
 
-function detectPlatform(url: string, fallbackPlatform?: string): "reddit" | "x" | "web" {
+function detectPlatform(url: string, fallbackPlatform?: string): string {
   try {
     const hostname = new URL(url).hostname.toLowerCase();
-    if (hostname === "reddit.com" || hostname.endsWith(".reddit.com")) return "reddit";
-    if (hostname === "x.com" || hostname.endsWith(".x.com") || hostname === "twitter.com" || hostname.endsWith(".twitter.com")) {
-      return "x";
+    for (const [platform, sites] of Object.entries(PLATFORM_SITES)) {
+      if (sites.some((site) => hostname === site || hostname.endsWith(`.${site}`))) return platform;
     }
   } catch {
     // Ignore malformed URLs.
   }
-  if (fallbackPlatform === "reddit" || fallbackPlatform === "x") return fallbackPlatform;
-  return "web";
+  return fallbackPlatform && fallbackPlatform in PLATFORM_SITES ? fallbackPlatform : "web";
 }
 
 export class TavilyProvider implements DataSourceProvider {
