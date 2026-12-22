@@ -38,6 +38,8 @@ Thanks for your interest in contributing to Quiet Winners.
 - `scripts/sync-contract.mjs` and `scripts/sync_contract.py`: copy the contract into another project and check that copy against this repository or a tagged release (the second needs only Python's standard library).
 - `scripts/check-registry.mjs`: validates the registry, works out everything each capability needs once its prerequisites are added, and checks which capabilities contain or overlap each other.
 - `scripts/check-tools.mjs`: validates the tool structure and wording, and reports wording that is still missing.
+- `scripts/check-tool-examples.mjs`: runs every example call in `tools/text/` through the schema of its tool and the rules the tool applies on top, so an agent copying one is not turned down.
+- `scripts/build-agents.mjs`: builds the body of `agents/playbook-reviewer.md` from the reviewer brief, which is the one to edit.
 - `scripts/check-skills.mjs`: checks the skills, subagents, commands and manifests against the contract: tool names, links, the size of each `SKILL.md`, the tools each subagent may use, and a method section for every question.
 - `scripts/check-examples.mjs`: validates sample teardowns in `examples/` against the contract and the checks the server runs on a draft (skipped while `examples/` is empty).
 - `scripts/check-english.mjs`: fails if any file outside the UI locale directories (`packages/renderer/src/locales/<locale>.ts` and `<locale>-report.ts`, `packages/web/src/locales/<locale>.ts`) and translated `README.<locale>.md` files contains non-English text.

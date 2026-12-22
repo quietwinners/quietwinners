@@ -48,6 +48,7 @@ import { type CanonicalParams, canonicalParams, checkQueryItems, stableParamsJso
 import {
   agentQuestionCount,
   capRangeUnits,
+  confirmPlanProblems,
   hostEffortMinutes,
   hostEffortTokens,
   normalizeScope,
@@ -503,30 +504,10 @@ async function handleConfirmTeardownPlan(
   reg: Registry,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
-  const rawAction = args.action === undefined ? "confirm" : args.action;
-  const action = typeof rawAction === "string" ? rawAction : "";
+  const action = args.action === undefined ? "confirm" : args.action;
   const now = ports.clock.now();
 
-  const fieldRules = new Map<string, { required: string[]; forbidden: string[] }>([
-    ["confirm", { required: ["plan_token"], forbidden: ["plan_id", "confirm_code"] }],
-    ["complete", { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] }],
-    ["cancel", { required: ["plan_id"], forbidden: ["plan_token", "confirm_code"] }],
-    ["raise_cap", { required: ["plan_id", "confirm_code"], forbidden: ["plan_token"] }],
-  ]);
-  const rule = fieldRules.get(action);
-  if (!rule) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "action", problem: `unknown action \`${String(rawAction)}\`` }],
-    });
-  }
-  const argProblems = [
-    ...rule.required
-      .filter((f) => typeof args[f] !== "string" || !String(args[f]).trim())
-      .map((f) => ({ path: f, problem: `required when action is \`${action}\`` })),
-    ...rule.forbidden
-      .filter((f) => args[f] !== undefined)
-      .map((f) => ({ path: f, problem: `not used when action is \`${action}\`` })),
-  ];
+  const argProblems = confirmPlanProblems(args);
   if (argProblems.length) {
     throw new McpToolError("INVALID_ARGUMENTS", { fields: argProblems });
   }
@@ -1390,8 +1371,11 @@ async function handleRecordFindings(
       return;
     }
     const pending = toStore.find((entry) => sameAs(item, entry.item));
-    if (pending) pending.refs.push(ref);
-    else toStore.push({ refs: [ref], item });
+    if (!pending) toStore.push({ refs: [ref], item });
+    else {
+      pending.refs.push(ref);
+      if (item.check === "verified") pending.item = item;
+    }
   };
   const storePost = (ref: string, record: PostRecord, quote?: string) => {
     const line = postEvidenceLine(record, { observedOn: asOfToday, ...(quote ? { quote } : {}) });

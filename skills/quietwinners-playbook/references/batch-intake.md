@@ -24,7 +24,7 @@ Format the list in the user's chat language following SKILL.md step 4, with thre
 - Put rows that update an existing entry under their own heading.
 - After the rows, list skipped items (whole items and single ideas) with a few words of reason so the user can rescue one.
 
-Wait for the user to approve, strike, or reorder. Triage at most about 50 items per list; leave the rest for the next round and say where it starts.
+Wait for the user to approve, strike, or reorder. When their message already asked you to save whatever is useful, send the list as a short message and go on without waiting (SKILL.md step 4). Triage at most about 50 items per list; leave the rest for the next round and say where it starts.
 
 ## 3. Work through the approved rows
 
