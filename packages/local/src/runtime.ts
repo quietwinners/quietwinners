@@ -552,15 +552,21 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   ): Promise<Record<string, unknown>> {
     if (!Array.isArray(result.results)) return result;
     const { findingId } = deriveProviderFindingIdentity(POSTS_QUESTION, params);
-    const saved = (await siteResearch.getFindings(host)).find(
-      (f) => f.findingId === findingId && f.state === "valid",
-    );
-    const records = saved?.extra?.records;
-    if (!Array.isArray(records)) return result;
+    // The latest version that has posts: the same query may have been asked again since and found none
+    const [saved] = (await siteResearch.getFindings(host))
+      .filter((f) => f.findingId === findingId && Array.isArray(f.extra?.records) && f.extra.records.length > 0)
+      .sort((a, b) => b.version - a.version);
+    // Never the numbers of the server they came from: here those lead to other posts, or to none
+    const unnumbered = (records: unknown) =>
+      Array.isArray(records)
+        ? records.map((r: unknown) => (isRecord(r) ? Object.fromEntries(Object.entries(r).filter(([k]) => k !== "ref")) : r))
+        : records;
     return {
       ...result,
       results: result.results.map((raw: unknown) =>
-        isRecord(raw) && raw.question === POSTS_QUESTION ? { ...raw, records } : raw,
+        isRecord(raw) && raw.question === POSTS_QUESTION
+          ? { ...raw, records: saved ? saved.extra!.records : unnumbered(raw.records) }
+          : raw,
       ),
     };
   }

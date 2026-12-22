@@ -6,14 +6,17 @@ Fetch structured data questions for one site
 
 ## Description
 
-Fetch specific structured data questions for one website from Quiet Winners hosted paid data sources without starting a full teardown plan. Spends credits: share the expected cost and ask the user first.
+Fetch specific structured data questions for one website from Quiet Winners hosted paid data sources without starting a full teardown plan. Spends credits, and every call needs `max_credits`: get the price first and ask the user.
 
-Use this when you only need targeted data questions (such as `traffic.visits`, `search.overview`, `ads.libraries`, or `reviews_data.ratings`) for one `host`, when the user asks for data teardown plans skip (`search.backlinks` and exact keyword rankings, `search.rankings`), or when filling a comparison matrix outside a teardown. Requires a membership or past credit purchase (`MEMBERSHIP_REQUIRED` otherwise). Pass `max_credits` as a hard spending cap; if the real cost exceeds it, nothing is charged and the server returns the updated quote.
+To get the price, call with `max_credits` 0. Nothing is charged: `QUOTE_CHANGED` gives the price as `new_credits`, while data that costs nothing comes back at once. Share the price, and once the user agrees repeat the call with `max_credits` set to it. If the price rises past `max_credits`, nothing is charged and you get the new one.
+
+Use this when you only need targeted data questions (such as `traffic.visits`, `search.overview`, `ads.libraries`, or `reviews_data.ratings`) for one `host`, when the user asks for data teardown plans skip (`search.backlinks` and exact keyword rankings, `search.rankings`), or when filling a comparison matrix outside a teardown. Requires a membership or past credit purchase (`MEMBERSHIP_REQUIRED` otherwise).
 
 Slow sources may return `pending` with `task_id` and `retry_after_seconds`; wait and call `get_task_result` instead of retrying. For full research and reports, use `plan_teardown`.
 
 Examples:
 ```json
+{"host":"example.com","questions":["traffic.visits","traffic.channels","search.overview"],"max_credits":0}
 {"host":"example.com","questions":["traffic.visits","traffic.channels","search.overview"],"max_credits":10}
 {"host":"example.com","questions":["traffic.rivals"],"params":{"host":"rival.example"},"max_credits":5}
 {"host":"example.com","questions":["search.rankings"],"params":{"keyword":"nutrition label maker","country":"US","language":"en"},"max_credits":2}
@@ -88,7 +91,7 @@ Earliest YYYY-MM-DD date to include.
 
 ### max_credits
 
-Maximum credits this call may spend. Required for paid cloud requests; if the actual quote exceeds `max_credits`, nothing is charged.
+Maximum credits this call may spend: `0` to get the price without spending, then the amount the user agreed to. The cloud version requires it on every call; if the price is higher, nothing is charged.
 
 ## Local parameters
 

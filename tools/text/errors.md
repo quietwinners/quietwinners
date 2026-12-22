@@ -70,7 +70,7 @@ The estimated cost went up before confirmation, so nothing was charged; share th
 
 ## MAX_CREDITS_OUT_OF_RANGE
 
-`max_credits` is outside the allowed range (`min_credits` to `max_credits`); call `plan_teardown` again with a cap inside that range.
+`max_credits` is outside the allowed range (`min_credits` to `max_credits`); repeat the same call with a cap inside that range.
 
 ## PLAN_ALREADY_ACTIVE
 

@@ -622,7 +622,7 @@ Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `HOSTED_UNAVAILABLE`, `HOSTED
 
 Check the status or final result of a slow Quiet Winners tool call using its `task_id`. Read-only and spends no credits.
 
-Use this when a slow tool (`lookup_site_traffic`, `query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, `save_teardown_report`, or `run_operator_xray`) returns `status` `pending`, or `confirm_teardown_plan` returns `status` `collecting`, and your client does not handle MCP tasks natively. Do not mix up `task_id` with `plan_id` or `assignment_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).
+Use this to pick up a result that was not ready yet: a slow tool (`lookup_site_traffic`, `query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, `save_teardown_report`, or `run_operator_xray`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Do not mix up `task_id` with `plan_id` or `assignment_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).
 
 Returns `status` `pending` (`retry_after_seconds`, optional `eta_seconds`, `progress`), `done` (`tool`, `result`), or `failed` (`tool`, `error`). Wait at least `retry_after_seconds` before checking again; never tight-loop. On `TASK_NOT_STARTED`, stop polling and tell the user. While waiting on `confirm_teardown_plan` collection, inspect the homepage and pricing page first.
 
@@ -630,7 +630,7 @@ On a self-hosted server the description reads:
 
 Check the status or final result of a slow Quiet Winners tool call on this self-hosted server using its `task_id`. Read-only and spends no credits.
 
-Use this when a slow tool (`query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returns `status` `pending`, or `confirm_teardown_plan` returns `status` `collecting`, and your client does not handle MCP tasks natively. Do not mix up `task_id` with `plan_id` or `assignment_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).
+Use this to pick up a result that was not ready yet: a slow tool (`query_data_source`, `query_site_data`, `record_findings`, `run_site_judgment`, or `save_teardown_report`) returned `status` `pending`, or `confirm_teardown_plan` returned `status` `collecting`. Do not mix up `task_id` with `plan_id` or `assignment_id`; finished tasks expire eventually (`TASK_NOT_FOUND`).
 
 Returns `status` `pending` (`retry_after_seconds`, optional `eta_seconds`, `progress`), `done` (`tool`, `result`), or `failed` (`tool`, `error`). Wait at least `retry_after_seconds` before checking again. On `TASK_NOT_STARTED`, stop polling and tell the user. While waiting on `confirm_teardown_plan` collection, check the homepage and pricing page first; its finished `result` lists each source in `collected`, with failure reasons in `note`.
 
@@ -1940,14 +1940,17 @@ Errors: `INVALID_ARGUMENTS`, `INSUFFICIENT_SCOPE`, `WATCHES_NOT_AVAILABLE`, `PRO
 
 **Fetch structured data questions for one site**
 
-Fetch specific structured data questions for one website from Quiet Winners hosted paid data sources without starting a full teardown plan. Spends credits: share the expected cost and ask the user first.
+Fetch specific structured data questions for one website from Quiet Winners hosted paid data sources without starting a full teardown plan. Spends credits, and every call needs `max_credits`: get the price first and ask the user.
 
-Use this when you only need targeted data questions (such as `traffic.visits`, `search.overview`, `ads.libraries`, or `reviews_data.ratings`) for one `host`, when the user asks for data teardown plans skip (`search.backlinks` and exact keyword rankings, `search.rankings`), or when filling a comparison matrix outside a teardown. Requires a membership or past credit purchase (`MEMBERSHIP_REQUIRED` otherwise). Pass `max_credits` as a hard spending cap; if the real cost exceeds it, nothing is charged and the server returns the updated quote.
+To get the price, call with `max_credits` 0. Nothing is charged: `QUOTE_CHANGED` gives the price as `new_credits`, while data that costs nothing comes back at once. Share the price, and once the user agrees repeat the call with `max_credits` set to it. If the price rises past `max_credits`, nothing is charged and you get the new one.
+
+Use this when you only need targeted data questions (such as `traffic.visits`, `search.overview`, `ads.libraries`, or `reviews_data.ratings`) for one `host`, when the user asks for data teardown plans skip (`search.backlinks` and exact keyword rankings, `search.rankings`), or when filling a comparison matrix outside a teardown. Requires a membership or past credit purchase (`MEMBERSHIP_REQUIRED` otherwise).
 
 Slow sources may return `pending` with `task_id` and `retry_after_seconds`; wait and call `get_task_result` instead of retrying. For full research and reports, use `plan_teardown`.
 
 Examples:
 ```json
+{"host":"example.com","questions":["traffic.visits","traffic.channels","search.overview"],"max_credits":0}
 {"host":"example.com","questions":["traffic.visits","traffic.channels","search.overview"],"max_credits":10}
 {"host":"example.com","questions":["traffic.rivals"],"params":{"host":"rival.example"},"max_credits":5}
 {"host":"example.com","questions":["search.rankings"],"params":{"keyword":"nutrition label maker","country":"US","language":"en"},"max_credits":2}
@@ -1986,7 +1989,7 @@ Annotations: readOnlyHint false, destructiveHint true, idempotentHint true, open
 | `params.query` | string | no | up to 200 characters | Search query string for the requested question. |
 | `params.platform` | one of `reddit`, `x` | no |  | Social platform (`reddit` or `x`) for the requested question. |
 | `params.since` | string | no |  | Earliest YYYY-MM-DD date to include. |
-| `max_credits` | number | no | min 0 | Maximum credits this call may spend. Required for paid cloud requests; if the actual quote exceeds `max_credits`, nothing is charged. |
+| `max_credits` | number | no | min 0 | Maximum credits this call may spend: `0` to get the price without spending, then the amount the user agreed to. The cloud version requires it on every call; if the price is higher, nothing is charged. |
 
 On a self-hosted server these parameters read:
 
@@ -2108,7 +2111,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `PLAN_TOKEN_INVALID` | no |  | This `plan_token` is invalid or belongs to another account; call `plan_teardown` for a fresh quote and token. |
 | `PLAN_TOKEN_EXPIRED` | no |  | This confirmation token expired; call `plan_teardown` or `get_watchlist` (with `preview_cost`) for a new quote and confirm it with the user. |
 | `QUOTE_CHANGED` | no | `plan_token`, `plan_token_expires_at`, `confirm_token`, `confirm_token_expires_at`, `quoted_credits`, `new_credits` | The estimated cost went up before confirmation, so nothing was charged; share the new quote with the user and confirm with the updated `plan_token` or `confirm_token`, or re-quote via `quote_operator_xray`. |
-| `MAX_CREDITS_OUT_OF_RANGE` | no | `min_credits`, `max_credits` | `max_credits` is outside the allowed range (`min_credits` to `max_credits`); call `plan_teardown` again with a cap inside that range. |
+| `MAX_CREDITS_OUT_OF_RANGE` | no | `min_credits`, `max_credits` | `max_credits` is outside the allowed range (`min_credits` to `max_credits`); repeat the same call with a cap inside that range. |
 | `PLAN_ALREADY_ACTIVE` | no | `plan_id` | You already have an active teardown plan for this site; resume it via `get_site_research` with the returned `plan_id`, or cancel it first. |
 | `PLAN_NOT_FOUND` | no | `plan_id` | No teardown plan with this `plan_id` exists on your account; call `get_account_credits` to list active plans or start one with `plan_teardown`. |
 | `PLAN_CLOSED` | no | `plan_id`, `plan_status` | This teardown plan is closed (`plan_status`) and cannot accept this call. When `plan_status` is `not_accepted`, no report can be saved; otherwise call `plan_teardown` to start a new plan reusing fresh findings. |
@@ -2188,7 +2191,7 @@ Errors come back as a tool result with `isError: true` and one text block holdin
 | `CONFIRM_FREE_PLAN` | `confirm_teardown_plan` | Call `confirm_teardown_plan` with `plan_token` right away (0-credit quote, cap 0). Later paid calls return `PLAN_CAP_REACHED`; when that happens, ask the user before raising the cap with `confirm_code`. | Call `confirm_teardown_plan` with `plan_token` right away: a self-hosted server spends no credits, so nothing needs approval. |
 | `READ_SITE_WHILE_COLLECTING` | `get_task_result` | Read the target site's homepage and pricing page while automatic data collects, then call `get_task_result` with `task_id` after `retry_after_seconds`. |  |
 | `DISPATCH_ASSIGNMENTS` | `record_findings` | Work the finalized `assignments`: send each `runner` `subagent` item to a research subagent, handle `runner` `main` items yourself, and save each batch with `record_findings`. |  |
-| `CHECK_TASK` | `get_task_result` | Wait `retry_after_seconds`, then call `get_task_result` with `task_id` to pick up the finished result. |  |
+| `CHECK_TASK` | `get_task_result` | Carry on with work that does not need this result. Once nothing else is left, wait `retry_after_seconds` and call `get_task_result` with `task_id`. |  |
 | `QUERY_SUGGESTED_SOURCE` | `query_data_source` | Call `query_data_source` with the suggested parameters to fetch the next on-demand paid source. | Call `query_data_source` with the suggested parameters to fetch the next on-demand source. |
 | `RECORD_FINDINGS` | `record_findings` | Call `record_findings` to save the new evidence and conclusions to site research. |  |
 | `RECORD_MISSING_QUESTIONS` | `record_findings` | Call `record_findings` to answer and save the remaining missing questions for this assignment or plan. |  |

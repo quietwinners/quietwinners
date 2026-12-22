@@ -158,6 +158,14 @@ describe("posts from keyed providers", () => {
     assert.deepEqual([third.check, third.evidence_id], ["verified", second.evidence_id]);
   });
 
+  it("counts an excerpt as checked when the same call has its words checked on the page", async () => {
+    const s = await server(["tavily"], undefined, { page: () => ({ status: "verified" }) });
+    const [post] = (await s.mentions(search)).records;
+    const out = await s.record([{ ref: "q1", kind: "quote", url: POST, quote: post.text }], [post.ref, "q1"]);
+    assert.deepEqual(out.evidence.map((e) => e.check), ["verified", "verified"]);
+    assert.equal(new Set(out.evidence.map((e) => e.evidence_id)).size, 1);
+  });
+
   it("quotes the price of reading a thread, then numbers what was paid for so it can be cited", async () => {
     const records = [
       { ref: "s7-1", platform: "reddit", kind: "post", url: POST, title: "Is Acme worth it?", text: `Is Acme worth it?\n\n${"The export kept failing. ".repeat(11)}…` },
@@ -208,6 +216,7 @@ describe("posts from keyed providers", () => {
 
   it("gives a finished task the same numbers when the query itself was sent again meanwhile", async () => {
     let finished = false;
+    let gone = false;
     const result = {
       host: "acme.example",
       results: [{ question: "social.mentions", status: "ok", charged_credits: 0.5, records: [{ ref: "s7-1", platform: "reddit", kind: "post", url: POST, text: "Acme is fine." }] }],
@@ -218,7 +227,8 @@ describe("posts from keyed providers", () => {
     const s = await server(
       ["quietwinners"],
       () => {
-        const structuredContent = finished ? { status: "done", task_id: "task_2", tool: "query_site_data", result } : pending;
+        const none = { host: "acme.example", results: [{ question: "social.mentions", status: "not_found", charged_credits: 0, records: [] }], charged_credits: 0 };
+        const structuredContent = gone ? none : finished ? { status: "done", task_id: "task_2", tool: "query_site_data", result } : pending;
         return { structuredContent, content: [{ type: "text", text: JSON.stringify(structuredContent) }] };
       },
       { waits: true },
@@ -227,7 +237,11 @@ describe("posts from keyed providers", () => {
     assert.equal((await s.call("query_site_data", ask)).task_id, "task_2");
     finished = true;
     assert.equal((await s.call("query_site_data", ask)).results[0].records[0].ref, "s1-1");
-    const task = await s.call("get_task_result", { task_id: "task_2" });
-    assert.equal(task.result.results[0].records[0].ref, "s1-1");
+    const refs = async () => (await s.call("get_task_result", { task_id: "task_2" })).result.results[0].records.map((r) => r.ref);
+    assert.deepEqual(await refs(), ["s1-1"]);
+    // Asked once more the thread is gone; the finished task still names the posts it returned
+    gone = true;
+    assert.equal((await s.call("query_site_data", { ...ask, max_credits: 1 })).results[0].status, "not_found");
+    assert.deepEqual(await refs(), ["s1-1"]);
   });
 });
