@@ -1491,7 +1491,10 @@ export class LocalDataFetcher implements DataFetcherPort {
     const records: Array<Record<string, unknown>> = [];
 
     try {
-      const hnUrl = `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(keyword)}&hitsPerPage=8`;
+      const from = params.since ? Math.floor(Date.parse(`${params.since}T00:00:00Z`) / 1000) : 0;
+      const hnUrl =
+        `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(keyword)}&hitsPerPage=8` +
+        (from > 0 ? `&numericFilters=${encodeURIComponent(`created_at_i>=${from}`)}` : "");
       const res: SafeFetchResponse = await safeFetch(hnUrl, {
         timeoutMs: 8_000,
         maxBytes: 512 * 1024,
