@@ -24,8 +24,11 @@
       "review_token": { "type": "string", "minLength": 1, "maxLength": 256 },
       "unreadable_sources": {
         "type": "array",
-        "maxItems": 40,
         "items": { "$ref": "#/$defs/playbook_review_unreadable_source" }
+      },
+      "accept_closest": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
       },
       "checks": {
         "type": "array",
@@ -33,8 +36,8 @@
         "maxItems": 9,
         "items": { "$ref": "#/$defs/playbook_review_check" }
       },
-      "title": { "type": "string", "minLength": 1, "maxLength": 160 },
-      "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+      "title": { "type": "string", "minLength": 1 },
+      "summary": { "type": "string", "minLength": 1 },
       "applies_to": { "$ref": "#/$defs/playbook_applies_to" },
       "patch": { "$ref": "#/$defs/playbook_evolution_patch" },
       "my_notes": { "$ref": "#/$defs/playbook_my_notes_input" }

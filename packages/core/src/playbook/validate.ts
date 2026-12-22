@@ -58,8 +58,6 @@ const DAY_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const PARTIAL_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?$/;
 const REF_ID_RE = /^R[1-9]\d*$/;
 export const STEP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
-export const MAX_PLAYBOOK_QUOTE_CHARS = 500;
-export const MAX_PLAYBOOK_QUOTES_PER_BLOCK = 10;
 export const MAX_PUBLIC_SOURCE_QUOTES_CHARS = 400;
 // `[R1]`, `[R1, R2]`, `[R1 02:08]` (legacy bracket refs) and prose links to a source: `[their policy](R2)`.
 const STRICT_BRACKET_REF_RE = /\[(R[1-9]\d*(?:\s*,\s*R[1-9]\d*)*)\]/g;
@@ -401,7 +399,6 @@ export function reconcileMyNotesStepIds(
 }
 
 /** Most judgments about official playbooks one private playbook can carry. */
-export const MAX_PLAYBOOK_OFFICIAL_RELATIONS = 20;
 
 /** Parses judgments about official playbooks, recording each problem under `path`. */
 export function parsePlaybookOfficialRelations(
@@ -418,17 +415,9 @@ export function parsePlaybookOfficialRelations(
     });
     return [];
   }
-  if (raw.length > MAX_PLAYBOOK_OFFICIAL_RELATIONS) {
-    issues.push({
-      severity: "error",
-      code: "TOO_MANY_ITEMS",
-      path,
-      message: `${path} holds at most ${MAX_PLAYBOOK_OFFICIAL_RELATIONS} official playbooks.`,
-    });
-  }
   const out: PlaybookOfficialRelation[] = [];
   const seen = new Set<string>();
-  raw.slice(0, MAX_PLAYBOOK_OFFICIAL_RELATIONS).forEach((item, index) => {
+  raw.forEach((item, index) => {
     const p = `${path}[${index}]`;
     if (!isPlainObject(item)) {
       issues.push({ severity: "error", code: "INVALID_TYPE", path: p, message: "Each official relation must be an object." });
@@ -466,12 +455,12 @@ export function parsePlaybookOfficialRelations(
       });
       ok = false;
     }
-    if (reason.length < 3 || reason.length > 1000) {
+    if (reason.length < 3) {
       issues.push({
         severity: "error",
         code: "REQUIRED_FIELD",
         path: `${p}.reason`,
-        message: "reason must explain the judgment and its evidence (3 to 1,000 characters).",
+        message: "reason must explain the judgment and its evidence.",
       });
       ok = false;
     }
@@ -582,16 +571,8 @@ function parseQuotes(
     });
     return [];
   }
-  if (raw.length > MAX_PLAYBOOK_QUOTES_PER_BLOCK) {
-    issues.push({
-      severity: "error",
-      code: "TOO_MANY_ITEMS",
-      path,
-      message: `${path} may contain at most ${MAX_PLAYBOOK_QUOTES_PER_BLOCK} quotes.`,
-    });
-  }
   const out: PlaybookQuote[] = [];
-  raw.slice(0, MAX_PLAYBOOK_QUOTES_PER_BLOCK).forEach((entry, idx) => {
+  raw.forEach((entry, idx) => {
     const p = `${path}[${idx}]`;
     if (!isPlainObject(entry)) {
       issues.push({
@@ -620,14 +601,6 @@ function parseQuotes(
         code: "REQUIRED_FIELD",
         path: `${p}.text`,
         message: "Quote text is required.",
-      });
-      ok = false;
-    } else if (Array.from(text).length > MAX_PLAYBOOK_QUOTE_CHARS) {
-      issues.push({
-        severity: "error",
-        code: "TOO_LONG",
-        path: `${p}.text`,
-        message: `Quote text must be at most ${MAX_PLAYBOOK_QUOTE_CHARS} characters; split longer passages into separate quotes.`,
       });
       ok = false;
     }
@@ -1712,7 +1685,7 @@ export function validatePlaybookContent(
         severity: "error",
         code: "INVALID_TYPE",
         path: "content.flow",
-        message: "content.flow must be an array of 2 to 6 { label, sub? } steps.",
+        message: "content.flow must be an array of { label, sub? } steps.",
       });
     } else if (rawContent.flow.length > 0) {
       if (rawContent.flow.length < 2) {
@@ -1721,13 +1694,6 @@ export function validatePlaybookContent(
           code: "TOO_FEW_ITEMS",
           path: "content.flow",
           message: "content.flow must have at least 2 steps (or omit flow when not needed).",
-        });
-      } else if (rawContent.flow.length > 6) {
-        issues.push({
-          severity: "error",
-          code: "TOO_MANY_ITEMS",
-          path: "content.flow",
-          message: "content.flow may contain at most 6 steps (3-5 recommended).",
         });
       }
       const parsedFlow: PlaybookFlowStep[] = [];
@@ -1742,12 +1708,6 @@ export function validatePlaybookContent(
         if (!label) {
           issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.label`, message: "flow.label is required." });
           return;
-        }
-        if (Array.from(label).length > 80) {
-          issues.push({ severity: "error", code: "TOO_LONG", path: `${p}.label`, message: "flow.label must be at most 80 characters." });
-        }
-        if (sub && Array.from(sub).length > 120) {
-          issues.push({ severity: "error", code: "TOO_LONG", path: `${p}.sub`, message: "flow.sub must be at most 120 characters." });
         }
         parsedFlow.push({ label, ...(sub ? { sub } : {}) });
       });
@@ -1794,12 +1754,6 @@ export function validatePlaybookContent(
       }
       if (!takeaway) {
         issues.push({ severity: "error", code: "REQUIRED_FIELD", path: `${p}.takeaway`, message: "proof.takeaway is required." });
-      }
-      if (when && Array.from(when).length > 80) {
-        issues.push({ severity: "error", code: "TOO_LONG", path: `${p}.when`, message: "proof.when must be at most 80 characters." });
-      }
-      if (caveat && Array.from(caveat).length > 400) {
-        issues.push({ severity: "error", code: "TOO_LONG", path: `${p}.caveat`, message: "proof.caveat must be at most 400 characters." });
       }
       if (verified_at && !DAY_DATE_RE.test(verified_at)) {
         issues.push({
@@ -1892,12 +1846,12 @@ export function validatePlaybookContent(
           }
           columns.push(trimmed);
         });
-        if (rawContent.comparison_table.columns.length < 2 || rawContent.comparison_table.columns.length > 4) {
+        if (rawContent.comparison_table.columns.length < 2) {
           issues.push({
             severity: "error",
-            code: rawContent.comparison_table.columns.length < 2 ? "TOO_FEW_ITEMS" : "TOO_MANY_ITEMS",
+            code: "TOO_FEW_ITEMS",
             path: "content.comparison_table.columns",
-            message: "comparison_table.columns must have 2 to 4 column headings.",
+            message: "comparison_table.columns needs at least 2 column headings.",
           });
         }
       }
@@ -1910,15 +1864,15 @@ export function validatePlaybookContent(
           severity: "error",
           code: "INVALID_TYPE",
           path: "content.comparison_table.rows",
-          message: "comparison_table.rows must be an array of 2 to 6 row objects.",
+          message: "comparison_table.rows must be an array of { cells } row objects.",
         });
       } else {
-        if (rawContent.comparison_table.rows.length < 2 || rawContent.comparison_table.rows.length > 6) {
+        if (rawContent.comparison_table.rows.length < 2) {
           issues.push({
             severity: "error",
-            code: rawContent.comparison_table.rows.length < 2 ? "TOO_FEW_ITEMS" : "TOO_MANY_ITEMS",
+            code: "TOO_FEW_ITEMS",
             path: "content.comparison_table.rows",
-            message: "comparison_table.rows must have 2 to 6 rows.",
+            message: "comparison_table.rows needs at least 2 rows.",
           });
         }
         rawContent.comparison_table.rows.forEach((rawRow, rIdx) => {

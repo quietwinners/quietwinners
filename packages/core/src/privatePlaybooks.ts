@@ -18,6 +18,7 @@ import { stripCitationTags } from "./playbook/validate.js";
 const UTF8_ENCODER = new TextEncoder();
 
 export const LOCAL_PRIVATE_PLAYBOOK_PREFIX = "local_pb_";
+/** The one size limit on a playbook. It only stops runaway text: typical entries are 4 to 20 KB. */
 export const MAX_PRIVATE_PLAYBOOK_BODY_BYTES = 32 * 1024;
 export const PRIVATE_PLAYBOOK_SAFETY_CAP = 1000;
 export const MAX_PRIVATE_PLAYBOOK_REVISIONS = 5;
@@ -128,6 +129,14 @@ export function isSafePrivatePlaybookId(id: string): boolean {
 }
 
 /** Returns exact UTF-8 byte length of a string (browser-safe). */
+/** Says how far over the size limit a playbook is, or `null` when it fits. */
+export function playbookSizeProblem(playbook: Record<string, unknown>): string | null {
+  const bytes = utf8ByteLength(JSON.stringify(playbook));
+  if (bytes <= MAX_PRIVATE_PLAYBOOK_BODY_BYTES) return null;
+  const kb = (n: number): number => Math.ceil(n / 1024);
+  return `is ${kb(bytes)} KB in total, and a playbook holds at most ${kb(MAX_PRIVATE_PLAYBOOK_BODY_BYTES)} KB; shorten the quotes or split it into two playbooks`;
+}
+
 export function utf8ByteLength(text: string): number {
   return UTF8_ENCODER.encode(text).byteLength;
 }
@@ -189,7 +198,7 @@ export function derivePrivatePlaybookSummary(
   explicitSummary?: string | null,
 ): string {
   const cleanExplicit = typeof explicitSummary === "string" ? explicitSummary.replace(/[\r\n]+/g, " ").trim() : "";
-  if (cleanExplicit) return sliceByCodePoints(cleanExplicit, 400);
+  if (cleanExplicit) return cleanExplicit;
   const firstParagraph =
     bodyMarkdown
       .replace(/\r\n/g, "\n")

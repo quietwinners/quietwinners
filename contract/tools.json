@@ -1,6 +1,6 @@
 {
-  "interface_version": "3.7.0",
-  "registry_version": "3.7.0",
+  "interface_version": "3.8.0",
+  "registry_version": "3.8.0",
   "mcp_spec": "2026-07-28",
   "server": {
     "name": "quietwinners",
@@ -12936,8 +12936,7 @@
             "title": {
               "description": "Display title naming one reusable mechanism (or targeted truth on `claim_check`), drafted freshly from the body. Write it in the language the user is using in this chat. Required for `create`.",
               "type": "string",
-              "minLength": 1,
-              "maxLength": 160
+              "minLength": 1
             },
             "custom_tags": {
               "description": "Optional list of up to 20 personal custom tags for organizing your own private playbooks.",
@@ -12953,8 +12952,7 @@
             "summary": {
               "description": "Overall approach and observed result in plain prose. Credit only effects the source credits; on a `claim_check`, state what is true or what to do instead. Write it in the language the user is using in this chat. Required for `create`.",
               "type": "string",
-              "minLength": 1,
-              "maxLength": 400
+              "minLength": 1
             },
             "applies_to": {
               "description": "Optional geographic or language scope (`markets` and `languages`).",
@@ -13117,7 +13115,6 @@
                 "why_it_works_quotes": {
                   "description": "Required on active entries whenever `why_it_works` is present.",
                   "type": "array",
-                  "maxItems": 10,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -13128,10 +13125,9 @@
                         "maxLength": 16
                       },
                       "text": {
-                        "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                        "description": "One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No \"...\" joins; one list item per quote.",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 500
+                        "minLength": 1
                       },
                       "from_image": {
                         "description": "Set true when the quote was transcribed from an image or chart rather than page text.",
@@ -13149,23 +13145,20 @@
                   "description": "Only when the source lays out a real multi-stage funnel or loop.",
                   "type": "array",
                   "minItems": 2,
-                  "maxItems": 6,
                   "items": {
                     "type": "object",
                     "properties": {
                       "label": {
-                        "description": "Short step name (up to 80 characters).",
+                        "description": "Short step name, a few words.",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 80
+                        "minLength": 1
                       },
                       "sub": {
-                        "description": "Optional brief subtitle (up to 120 characters).",
+                        "description": "Optional brief subtitle.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 120
+                        ]
                       }
                     },
                     "required": [
@@ -13217,21 +13210,18 @@
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 80
+                        ]
                       },
                       "caveat": {
                         "description": "Optional. One or two short sentences with the fact that most changes how far readers can trust this result, never an inventory of what the source left out.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 400
+                        ]
                       },
                       "quotes": {
                         "description": "Verbatim original-language quotes from `sources` supporting this proof row.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -13242,10 +13232,9 @@
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No \"...\" joins; one list item per quote.",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "Set true when transcribed from an image or chart rather than page text.",
@@ -13292,7 +13281,7 @@
                   }
                 },
                 "comparison_table": {
-                  "description": "Optional 2 to 6 row by 2 to 4 column table for benchmarks, tiers, or trade-offs from sources. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline.",
+                  "description": "Optional table for benchmarks, tiers, or trade-offs from sources. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers (before and after, version A and B, a site and its industry average; prices and terms count) or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair. Skip it for one or two pairs, or for lifts with no baseline.",
                   "type": "object",
                   "properties": {
                     "caption": {
@@ -13303,19 +13292,17 @@
                       ]
                     },
                     "columns": {
-                      "description": "2 to 4 column header labels.",
+                      "description": "Column header labels, at least 2.",
                       "type": "array",
                       "minItems": 2,
-                      "maxItems": 4,
                       "items": {
                         "type": "string"
                       }
                     },
                     "rows": {
-                      "description": "2 to 6 rows matching `columns`.",
+                      "description": "At least 2 rows, each with one cell per column.",
                       "type": "array",
                       "minItems": 2,
-                      "maxItems": 6,
                       "items": {
                         "type": "object",
                         "properties": {
@@ -13323,7 +13310,6 @@
                             "description": "Ordered cell values matching `columns`.",
                             "type": "array",
                             "minItems": 2,
-                            "maxItems": 4,
                             "items": {
                               "type": "string"
                             }
@@ -13338,7 +13324,6 @@
                     "quotes": {
                       "description": "Verbatim original-language quotes from `sources` backing figures in the table.",
                       "type": "array",
-                      "maxItems": 10,
                       "items": {
                         "type": "object",
                         "properties": {
@@ -13349,10 +13334,9 @@
                             "maxLength": 16
                           },
                           "text": {
-                            "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                            "description": "One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No \"...\" joins; one list item per quote.",
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 500
+                            "minLength": 1
                           },
                           "from_image": {
                             "description": "Set true when transcribed from an image or chart.",
@@ -13642,7 +13626,6 @@
                       "side_a_quotes": {
                         "description": "Verbatim source quotes supporting `side_a`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -13653,10 +13636,9 @@
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No \"...\" joins; one list item per quote.",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "Set true when transcribed from an image or chart.",
@@ -13673,7 +13655,6 @@
                       "side_b_quotes": {
                         "description": "Verbatim source quotes supporting `side_b`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -13684,10 +13665,9 @@
                               "maxLength": 16
                             },
                             "text": {
-                              "description": "One continuous passage copied exactly from the source, in its original language (up to 500 characters). No \"...\" joins; one list item per quote.",
+                              "description": "One continuous passage copied exactly from the source, in its original language, no longer than it takes to prove the point. No \"...\" joins; one list item per quote.",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "Set true when transcribed from an image or chart.",
@@ -13768,7 +13748,6 @@
                 "official_relations": {
                   "description": "Private playbooks only: explicit judgments (`replaces`, `disproves`, or `duplicates`) against official playbooks.",
                   "type": "array",
-                  "maxItems": 20,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -13793,10 +13772,9 @@
                         ]
                       },
                       "reason": {
-                        "description": "Evidence-backed explanation (3 to 1,000 characters).",
+                        "description": "Evidence-backed explanation.",
                         "type": "string",
-                        "minLength": 3,
-                        "maxLength": 1000
+                        "minLength": 3
                       }
                     },
                     "required": [
@@ -13894,7 +13872,6 @@
                 "step_notes": {
                   "description": "Optional personal notes or project-specific examples merged per `step_id`. One note per step and one playbook-level note (`step_id` null); writing `note` or `examples` replaces that field on the same step, so include existing text you want to keep. Unmentioned steps and omitted fields inside a step stay intact; pass `null` on a field to clear only that field, `null` on both to remove the step entry, or `[]` to clear all step notes. On create, steps without an id are numbered s1, s2, ... in order, so use those.",
                   "type": "array",
-                  "maxItems": 30,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -14011,7 +13988,6 @@
                 "runs": {
                   "description": "Full replacement list of your own execution run logs on this playbook (cannot combine with `append_runs`).",
                   "type": "array",
-                  "maxItems": 100,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -14051,7 +14027,6 @@
                 "append_runs": {
                   "description": "Additional first-party run logs to append to existing `runs` (cannot combine with `runs`).",
                   "type": "array",
-                  "maxItems": 50,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -15908,8 +15883,7 @@
             "title": {
               "description": "Optional updated display title, drafted freshly from the body. Write it in the language the user is using in this chat.",
               "type": "string",
-              "minLength": 1,
-              "maxLength": 160
+              "minLength": 1
             },
             "custom_tags": {
               "description": "Optional replacement list of up to 20 personal custom tags.",
@@ -15925,8 +15899,7 @@
             "summary": {
               "description": "Optional updated plain-prose summary without raw source URLs. Write it in the language the user is using in this chat.",
               "type": "string",
-              "minLength": 1,
-              "maxLength": 400
+              "minLength": 1
             },
             "applies_to": {
               "description": "Optional updated geographic or language applicability (`markets` and `languages`).",
@@ -16089,7 +16062,6 @@
                 "why_it_works_quotes": {
                   "description": "Required on active entries whenever `why_it_works` is present.",
                   "type": "array",
-                  "maxItems": 10,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -16102,8 +16074,7 @@
                       "text": {
                         "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 500
+                        "minLength": 1
                       },
                       "from_image": {
                         "description": "True if from an image.",
@@ -16121,23 +16092,20 @@
                   "description": "Only when the source lays out a real multi-stage funnel or loop.",
                   "type": "array",
                   "minItems": 2,
-                  "maxItems": 6,
                   "items": {
                     "type": "object",
                     "properties": {
                       "label": {
-                        "description": "Short step name (up to 80 characters).",
+                        "description": "Short step name, a few words.",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 80
+                        "minLength": 1
                       },
                       "sub": {
-                        "description": "Optional brief subtitle (up to 120 characters).",
+                        "description": "Optional brief subtitle.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 120
+                        ]
                       }
                     },
                     "required": [
@@ -16189,21 +16157,18 @@
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 80
+                        ]
                       },
                       "caveat": {
                         "description": "Optional. One or two short sentences with the fact that most changes how far readers can trust this result, never an inventory of what the source left out.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 400
+                        ]
                       },
                       "quotes": {
                         "description": "Source quotes.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -16216,8 +16181,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -16264,7 +16228,7 @@
                   }
                 },
                 "comparison_table": {
-                  "description": "Optional 2 to 6 row by 2 to 4 column comparison table. Use it whenever one case, main or supporting, holds three or more pairs of numbers or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair.",
+                  "description": "Optional comparison table. A phone fits about 4 columns; leave out rows that do not help the reader decide. Use it whenever one case, main or supporting, holds three or more pairs of numbers or compares three or more options on two or more metrics; `summary` and `proof` then name only the headline pair.",
                   "type": "object",
                   "properties": {
                     "caption": {
@@ -16275,19 +16239,17 @@
                       ]
                     },
                     "columns": {
-                      "description": "2 to 4 column header labels.",
+                      "description": "Column header labels, at least 2.",
                       "type": "array",
                       "minItems": 2,
-                      "maxItems": 4,
                       "items": {
                         "type": "string"
                       }
                     },
                     "rows": {
-                      "description": "2 to 6 rows matching `columns`.",
+                      "description": "At least 2 rows, each with one cell per column.",
                       "type": "array",
                       "minItems": 2,
-                      "maxItems": 6,
                       "items": {
                         "type": "object",
                         "properties": {
@@ -16295,7 +16257,6 @@
                             "description": "Ordered cell values matching `columns`.",
                             "type": "array",
                             "minItems": 2,
-                            "maxItems": 4,
                             "items": {
                               "type": "string"
                             }
@@ -16310,7 +16271,6 @@
                     "quotes": {
                       "description": "Verbatim original-language quotes backing table figures.",
                       "type": "array",
-                      "maxItems": 10,
                       "items": {
                         "type": "object",
                         "properties": {
@@ -16323,8 +16283,7 @@
                           "text": {
                             "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 500
+                            "minLength": 1
                           },
                           "from_image": {
                             "description": "True if from an image.",
@@ -16614,7 +16573,6 @@
                       "side_a_quotes": {
                         "description": "Quotes for `side_a`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -16627,8 +16585,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -16645,7 +16602,6 @@
                       "side_b_quotes": {
                         "description": "Quotes for `side_b`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -16658,8 +16614,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -16740,7 +16695,6 @@
                 "official_relations": {
                   "description": "Explicit judgments (`replaces`, `disproves`, or `duplicates`) about official playbooks.",
                   "type": "array",
-                  "maxItems": 20,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -16765,10 +16719,9 @@
                         ]
                       },
                       "reason": {
-                        "description": "Evidence-backed explanation (3 to 1,000 characters).",
+                        "description": "Evidence-backed explanation.",
                         "type": "string",
-                        "minLength": 3,
-                        "maxLength": 1000
+                        "minLength": 3
                       }
                     },
                     "required": [
@@ -16873,10 +16826,9 @@
               ]
             },
             "change_reason": {
-              "description": "Concise explanation (3 to 500 characters) in the user's language of why the playbook changed, appended to `content.history` and naming playbooks by title rather than id. Required for `evolve`, `archive`, and `fork` into an existing entry.",
+              "description": "Concise explanation in the user's language of why the playbook changed, appended to `content.history` and naming playbooks by title rather than id. Required for `evolve`, `archive`, and `fork` into an existing entry.",
               "type": "string",
-              "minLength": 3,
-              "maxLength": 500
+              "minLength": 3
             },
             "patch": {
               "description": "Partial structured patch applied deterministically when `action` is `evolve` or `fork` (never combine a replacement key and an append key for the same field).",
@@ -17017,7 +16969,6 @@
                 "append_why_it_works_quotes": {
                   "description": "New verbatim quotes to append to `why_it_works_quotes` (required when appending to `why_it_works` on active entries; cannot combine with `set_why_it_works_quotes`).",
                   "type": "array",
-                  "maxItems": 10,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -17030,8 +16981,7 @@
                       "text": {
                         "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 500
+                        "minLength": 1
                       },
                       "from_image": {
                         "description": "True if from an image.",
@@ -17051,7 +17001,6 @@
                     "array",
                     "null"
                   ],
-                  "maxItems": 10,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -17064,8 +17013,7 @@
                       "text": {
                         "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 500
+                        "minLength": 1
                       },
                       "from_image": {
                         "description": "True if from an image.",
@@ -17085,23 +17033,20 @@
                     "array",
                     "null"
                   ],
-                  "maxItems": 6,
                   "items": {
                     "type": "object",
                     "properties": {
                       "label": {
                         "description": "Short step name.",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 80
+                        "minLength": 1
                       },
                       "sub": {
                         "description": "Optional brief subtitle.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 120
+                        ]
                       }
                     },
                     "required": [
@@ -17153,21 +17098,18 @@
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 80
+                        ]
                       },
                       "caveat": {
                         "description": "Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 400
+                        ]
                       },
                       "quotes": {
                         "description": "Source quotes.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -17180,8 +17122,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -17270,21 +17211,18 @@
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 80
+                        ]
                       },
                       "caveat": {
                         "description": "Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 400
+                        ]
                       },
                       "quotes": {
                         "description": "Source quotes.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -17297,8 +17235,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -17392,21 +17329,18 @@
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 80
+                        ]
                       },
                       "caveat": {
                         "description": "Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it. Null clears it.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 400
+                        ]
                       },
                       "quotes": {
                         "description": "Replaces the quotes of this case only.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -17419,8 +17353,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -17442,7 +17375,7 @@
                   }
                 },
                 "set_comparison_table": {
-                  "description": "Optional replacement 2 to 6 row comparison table, or null to remove.",
+                  "description": "Optional replacement comparison table, or null to remove.",
                   "type": [
                     "object",
                     "null"
@@ -17456,19 +17389,17 @@
                       ]
                     },
                     "columns": {
-                      "description": "2 to 4 column header labels.",
+                      "description": "Column header labels, at least 2.",
                       "type": "array",
                       "minItems": 2,
-                      "maxItems": 4,
                       "items": {
                         "type": "string"
                       }
                     },
                     "rows": {
-                      "description": "2 to 6 rows matching `columns`.",
+                      "description": "At least 2 rows, each with one cell per column.",
                       "type": "array",
                       "minItems": 2,
-                      "maxItems": 6,
                       "items": {
                         "type": "object",
                         "properties": {
@@ -17476,7 +17407,6 @@
                             "description": "Ordered cell values matching `columns`.",
                             "type": "array",
                             "minItems": 2,
-                            "maxItems": 4,
                             "items": {
                               "type": "string"
                             }
@@ -17491,7 +17421,6 @@
                     "quotes": {
                       "description": "Verbatim original-language quotes backing table figures.",
                       "type": "array",
-                      "maxItems": 10,
                       "items": {
                         "type": "object",
                         "properties": {
@@ -17504,8 +17433,7 @@
                           "text": {
                             "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 500
+                            "minLength": 1
                           },
                           "from_image": {
                             "description": "True if from an image.",
@@ -18072,7 +18000,6 @@
                       "side_a_quotes": {
                         "description": "Quotes for `side_a`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -18085,8 +18012,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -18103,7 +18029,6 @@
                       "side_b_quotes": {
                         "description": "Quotes for `side_b`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -18116,8 +18041,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -18161,7 +18085,6 @@
                       "side_a_quotes": {
                         "description": "Quotes for `side_a`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -18174,8 +18097,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -18192,7 +18114,6 @@
                       "side_b_quotes": {
                         "description": "Quotes for `side_b`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -18205,8 +18126,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars; no \"...\" joins; one list item per quote).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -18337,7 +18257,6 @@
                     "array",
                     "null"
                   ],
-                  "maxItems": 20,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -18362,10 +18281,9 @@
                         ]
                       },
                       "reason": {
-                        "description": "Evidence-backed explanation (3 to 1,000 characters).",
+                        "description": "Evidence-backed explanation.",
                         "type": "string",
-                        "minLength": 3,
-                        "maxLength": 1000
+                        "minLength": 3
                       }
                     },
                     "required": [
@@ -18406,7 +18324,6 @@
                 "step_notes": {
                   "description": "Merged per `step_id` (one note per step and one at `step_id` null). Writing `note` or `examples` replaces that field on the step; omitted steps/fields stay intact; pass `null` on a field to clear it, or `[]` to clear all.",
                   "type": "array",
-                  "maxItems": 30,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -18523,7 +18440,6 @@
                 "runs": {
                   "description": "Full replacement list of your own run logs (cannot combine with `append_runs`).",
                   "type": "array",
-                  "maxItems": 100,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -18563,7 +18479,6 @@
                 "append_runs": {
                   "description": "Run logs to append to existing `runs` (cannot combine with `runs`).",
                   "type": "array",
-                  "maxItems": 50,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -20116,7 +20031,7 @@
           "content.upstream": "Not used on a self-hosted server.",
           "content.related": "Optional links to your other local playbooks (`id` and `why`).",
           "patch.set_upstream": "Not used on a self-hosted server.",
-          "change_reason": "Concise explanation (3 to 500 characters) of why the playbook is changing. Required for `evolve` and `archive`. An `evolve` appends it to `content.history`. Archiving and restoring keep it in the file header instead (`archive_note: <reason>` while archived and `restore_note: <reason>` after restore)."
+          "change_reason": "Concise explanation of why the playbook is changing. Required for `evolve` and `archive`. An `evolve` appends it to `content.history`. Archiving and restoring keep it in the file header instead (`archive_note: <reason>` while archived and `restore_note: <reason>` after restore)."
         },
         "notices": [],
         "hints": [
@@ -20131,7 +20046,7 @@
       "definition": {
         "name": "verify_my_playbook",
         "title": "Verify a private playbook against its original sources",
-        "description": "Verify a saved or updated Quiet Winners private playbook against its original source pages before releasing its shareable `url`. Spends no credits. Call `inspect` first so the server fetches every public source URL, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.",
+        "description": "Verify a saved or updated Quiet Winners private playbook against its original source pages before releasing its shareable `url`. Spends no credits. Call `inspect` first so the server fetches every public source URL, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes with the closest passage on the page, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `accept_closest` (unmatched quotes to replace with that passage), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -20177,7 +20092,6 @@
             "unreadable_sources": {
               "description": "Optional list for `action` `submit` declaring source pages that returned HTTP 200 but contained only a bot check, login wall, or empty JS shell instead of article text. Allowed only for sources where zero cited quotes matched verbatim on the fetched page.",
               "type": "array",
-              "maxItems": 40,
               "items": {
                 "type": "object",
                 "properties": {
@@ -20198,10 +20112,9 @@
                     ]
                   },
                   "detail": {
-                    "description": "Short explanation of what the fetched text actually contained (2 to 300 characters).",
+                    "description": "Short explanation of what the fetched text actually contained.",
                     "type": "string",
-                    "minLength": 2,
-                    "maxLength": 300
+                    "minLength": 2
                   }
                 },
                 "required": [
@@ -20210,6 +20123,14 @@
                   "detail"
                 ],
                 "additionalProperties": false
+              }
+            },
+            "accept_closest": {
+              "description": "Optional list for `action` `submit`: the `path` of each unmatched quote or evidence whose `closest` passage is the one you meant and still supports the claim. The server copies the exact page text for you, so never type a mismatched quote again.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
               }
             },
             "checks": {
@@ -20244,15 +20165,13 @@
                     ]
                   },
                   "note": {
-                    "description": "One short sentence on what you checked, or what you changed when `fixed`, plus any other finding that does not belong in reader-facing text in a few words (2 to 2000 characters).",
+                    "description": "One short sentence on what you checked, or what you changed when `fixed`, plus any other finding that does not belong in reader-facing text in a few words.",
                     "type": "string",
-                    "minLength": 2,
-                    "maxLength": 2000
+                    "minLength": 2
                   },
                   "source_evidence": {
                     "description": "Verbatim source quotes backing a `fixed` verdict (required for `q1` through `q5` when `verdict` is `fixed` and at least one source page was fetched). The server checks every non-image quote verbatim against its cited source page.",
                     "type": "array",
-                    "maxItems": 5,
                     "items": {
                       "type": "object",
                       "properties": {
@@ -20263,10 +20182,9 @@
                           "maxLength": 16
                         },
                         "text": {
-                          "description": "Exact continuous passage copied from the cited source page in its original language (up to 500 characters).",
+                          "description": "Exact continuous passage copied from the cited source page in its original language. The sentence that shows the fix is right is enough.",
                           "type": "string",
-                          "minLength": 1,
-                          "maxLength": 500
+                          "minLength": 1
                         },
                         "from_image": {
                           "description": "Set true when transcribed from text inside an image or chart rather than page text.",
@@ -20292,14 +20210,12 @@
             "title": {
               "description": "Optional corrected display title applied in place during `submit` (no version bump). Write it in the playbook's language.",
               "type": "string",
-              "minLength": 1,
-              "maxLength": 160
+              "minLength": 1
             },
             "summary": {
               "description": "Optional corrected plain-prose summary applied in place during `submit` (no version bump).",
               "type": "string",
-              "minLength": 1,
-              "maxLength": 400
+              "minLength": 1
             },
             "applies_to": {
               "description": "Optional corrected geographic or language applicability (`markets` and `languages`) applied in place during `submit`.",
@@ -20467,7 +20383,6 @@
                 "append_why_it_works_quotes": {
                   "description": "New verbatim quotes to append to `why_it_works_quotes`.",
                   "type": "array",
-                  "maxItems": 10,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -20480,8 +20395,7 @@
                       "text": {
                         "description": "Exact continuous quote in source language (max 500 chars).",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 500
+                        "minLength": 1
                       },
                       "from_image": {
                         "description": "True if from an image.",
@@ -20501,7 +20415,6 @@
                     "array",
                     "null"
                   ],
-                  "maxItems": 10,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -20514,8 +20427,7 @@
                       "text": {
                         "description": "Exact continuous quote in source language (max 500 chars).",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 500
+                        "minLength": 1
                       },
                       "from_image": {
                         "description": "True if from an image.",
@@ -20535,23 +20447,20 @@
                     "array",
                     "null"
                   ],
-                  "maxItems": 6,
                   "items": {
                     "type": "object",
                     "properties": {
                       "label": {
                         "description": "Short step name.",
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 80
+                        "minLength": 1
                       },
                       "sub": {
                         "description": "Optional brief subtitle.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 120
+                        ]
                       }
                     },
                     "required": [
@@ -20603,21 +20512,18 @@
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 80
+                        ]
                       },
                       "caveat": {
                         "description": "Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 400
+                        ]
                       },
                       "quotes": {
                         "description": "Source quotes.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -20630,8 +20536,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -20720,21 +20625,18 @@
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 80
+                        ]
                       },
                       "caveat": {
                         "description": "Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 400
+                        ]
                       },
                       "quotes": {
                         "description": "Source quotes.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -20747,8 +20649,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -20842,21 +20743,18 @@
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 80
+                        ]
                       },
                       "caveat": {
                         "description": "Reader caveat: one or two short sentences. Swap a weaker point for a more important one instead of adding to it. Null clears it.",
                         "type": [
                           "string",
                           "null"
-                        ],
-                        "maxLength": 400
+                        ]
                       },
                       "quotes": {
                         "description": "Replaces the quotes of this case only.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -20869,8 +20767,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -20892,7 +20789,7 @@
                   }
                 },
                 "set_comparison_table": {
-                  "description": "Optional replacement 2 to 6 row comparison table, or null to remove.",
+                  "description": "Optional replacement comparison table, or null to remove.",
                   "type": [
                     "object",
                     "null"
@@ -20906,19 +20803,17 @@
                       ]
                     },
                     "columns": {
-                      "description": "2 to 4 column header labels.",
+                      "description": "Column header labels, at least 2.",
                       "type": "array",
                       "minItems": 2,
-                      "maxItems": 4,
                       "items": {
                         "type": "string"
                       }
                     },
                     "rows": {
-                      "description": "2 to 6 rows matching `columns`.",
+                      "description": "At least 2 rows, each with one cell per column.",
                       "type": "array",
                       "minItems": 2,
-                      "maxItems": 6,
                       "items": {
                         "type": "object",
                         "properties": {
@@ -20926,7 +20821,6 @@
                             "description": "Ordered cell values matching `columns`.",
                             "type": "array",
                             "minItems": 2,
-                            "maxItems": 4,
                             "items": {
                               "type": "string"
                             }
@@ -20941,7 +20835,6 @@
                     "quotes": {
                       "description": "Verbatim original-language quotes backing table figures.",
                       "type": "array",
-                      "maxItems": 10,
                       "items": {
                         "type": "object",
                         "properties": {
@@ -20954,8 +20847,7 @@
                           "text": {
                             "description": "Exact continuous quote in source language (max 500 chars).",
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 500
+                            "minLength": 1
                           },
                           "from_image": {
                             "description": "True if from an image.",
@@ -21522,7 +21414,6 @@
                       "side_a_quotes": {
                         "description": "Quotes for `side_a`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -21535,8 +21426,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -21553,7 +21443,6 @@
                       "side_b_quotes": {
                         "description": "Quotes for `side_b`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -21566,8 +21455,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -21611,7 +21499,6 @@
                       "side_a_quotes": {
                         "description": "Quotes for `side_a`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -21624,8 +21511,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -21642,7 +21528,6 @@
                       "side_b_quotes": {
                         "description": "Quotes for `side_b`.",
                         "type": "array",
-                        "maxItems": 10,
                         "items": {
                           "type": "object",
                           "properties": {
@@ -21655,8 +21540,7 @@
                             "text": {
                               "description": "Exact continuous quote in source language (max 500 chars).",
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 500
+                              "minLength": 1
                             },
                             "from_image": {
                               "description": "True if from an image.",
@@ -21787,7 +21671,6 @@
                     "array",
                     "null"
                   ],
-                  "maxItems": 20,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -21814,8 +21697,7 @@
                       "reason": {
                         "description": "Evidence-backed explanation.",
                         "type": "string",
-                        "minLength": 3,
-                        "maxLength": 1000
+                        "minLength": 3
                       }
                     },
                     "required": [
@@ -21856,7 +21738,6 @@
                 "step_notes": {
                   "description": "Step-level or playbook-level product adaptations moved out of the general body (`step_id` or null).",
                   "type": "array",
-                  "maxItems": 30,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -21973,7 +21854,6 @@
                 "runs": {
                   "description": "Full replacement list of own run logs (cannot combine with `append_runs`).",
                   "type": "array",
-                  "maxItems": 100,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -22013,7 +21893,6 @@
                 "append_runs": {
                   "description": "Run logs to append to existing `runs` (cannot combine with `runs`).",
                   "type": "array",
-                  "maxItems": 50,
                   "items": {
                     "type": "object",
                     "properties": {
@@ -22718,6 +22597,25 @@
                       },
                       "detail": {
                         "type": "string"
+                      },
+                      "closest": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "differences": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "differences"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -23046,6 +22944,25 @@
                       },
                       "detail": {
                         "type": "string"
+                      },
+                      "closest": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "differences": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "differences"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
@@ -23064,6 +22981,9 @@
                   "items": {
                     "type": "object",
                     "properties": {
+                      "path": {
+                        "type": "string"
+                      },
                       "question": {
                         "type": "string",
                         "enum": [
@@ -23100,9 +23020,29 @@
                       },
                       "detail": {
                         "type": "string"
+                      },
+                      "closest": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "differences": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "differences"
+                        ],
+                        "additionalProperties": false
                       }
                     },
                     "required": [
+                      "path",
                       "question",
                       "ref",
                       "url",
@@ -23246,7 +23186,7 @@
           "SERVICE_UNAVAILABLE",
           "INTERNAL_ERROR"
         ],
-        "local_description": "Verify a saved or updated Quiet Winners private playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages before releasing its local viewer `url`. Spends no credits. Call `inspect` first so the server fetches public source URLs, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), local project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.",
+        "local_description": "Verify a saved or updated Quiet Winners private playbook (`local_pb_<slug>`) on this self-hosted server against its original source pages before releasing its local viewer `url`. Spends no credits. Call `inspect` first so the server fetches public source URLs, checks every quote verbatim against its cited source page, and returns a version-bound `review_token`, a sanitized draft (without private source notes, revision history, or project logs), local project briefs (`project_id`, `name`, `my_domain`, `pitch`), source overviews and bounded matched-quote excerpts (under 40,000 characters), unmatched quotes with the closest passage on the page, the 9-question review checklist, and a `submit_template` to fill in and send back. If fetching is still in progress (`fetching`), call `inspect` again right away. Use `read_source` with `source_ref` and `page` (about 30,000 characters per page) or `query` to read full source pages — always read full pages for official platform/store/card rules before `q5`, and inspect any source flagged `possible_unreadable_page`. Then call `submit` with the `review_token` from `inspect`, answers to all 9 questions (`checks`), optional `accept_closest` (unmatched quotes to replace with that passage), optional `unreadable_sources` (only for zero-match pages confirmed unreadable), and any in-place fixes (`title`, `summary`, `applies_to`, `patch`, or `my_notes`); fixes do not bump `base_version`, `version_label`, or `content.history`. If the playbook changed after `inspect`, `submit` fails with `PRIVATE_PLAYBOOK_VERSION_CONFLICT` so you re-run `inspect`. Once every quote on readable pages matches verbatim, the server marks the playbook verified and returns its `url`. Checking against the source is part of saving: in your reply, give the result (the linked title), not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not.",
         "local_parameters": {
           "private_playbook_id": "Local playbook id (`local_pb_<slug>`) returned by `save_my_playbook`, `update_my_playbook`, or `get_my_playbooks`.",
           "patch.set_tags": "Optional replacement list of 1 to 3 lowercase underscore tag slugs (0 to 3 on drafts).",
@@ -29596,7 +29536,7 @@
     {
       "code": "VERIFY_PLAYBOOK",
       "tool": "verify_my_playbook",
-      "message": "Run `verify_my_playbook` via reviewer subagent (`private_playbook_id` only) or directly. Reply with the linked title, not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not."
+      "message": "Run `verify_my_playbook` (reviewer subagent or directly). Give the linked title, not the process; if the user asks, say plainly that finished playbooks are checked against their original source, while early ideas saved as drafts are not."
     },
     {
       "code": "MERGE_OFFICIAL_UPDATE",

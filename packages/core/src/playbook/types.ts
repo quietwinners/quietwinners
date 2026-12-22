@@ -95,7 +95,7 @@ export type PlaybookClaimVerdict =
 export interface PlaybookQuote {
   /** Citation ref matching an entry in `content.sources` (for example "R1"). */
   ref: string;
-  /** Verbatim original-language sentence from the source (at most 500 characters). */
+  /** Verbatim original-language passage from the source. */
   text: string;
   /** True when transcribed from text inside an image, chart, or screenshot. */
   from_image?: boolean;

@@ -76,6 +76,7 @@ import {
   normalizePlaybookTimeToResultsCondition,
   normalizeSourceFetchUrl,
   paginateSourcePage,
+  parseAcceptClosest,
   type PlaybookAppliesTo,
   type PlaybookAuditReport,
   type PlaybookBudgetCondition,
@@ -95,6 +96,7 @@ import {
   sanitizePlaybookForReview,
   sanitizeProjectsForReview,
   saveRequiresPlaybookVerification,
+  settlePlaybookQuotes,
   shouldIncrementReadNudge,
   shouldWithholdPrivatePlaybookUrl,
   validateMyNotesStepIds,
@@ -121,13 +123,12 @@ import {
   isLocalPrivatePlaybookId,
   isSafePrivatePlaybookId,
   LOCAL_PRIVATE_PLAYBOOK_PREFIX,
-  MAX_PRIVATE_PLAYBOOK_BODY_BYTES,
   normalizePrivateCustomTags,
+  playbookSizeProblem,
   type PrivatePlaybookSearchHit,
   type StoredPrivatePlaybookDetail,
   type StoredPrivatePlaybookSummary,
   toPrivatePlaybookSearchHit,
-  utf8ByteLength,
 } from "./privatePlaybooks.js";
 import {
   buildProjectContextPacket,
@@ -3629,11 +3630,10 @@ async function handleSaveMyPlaybook(
   if (args.content !== undefined) {
     if (!args.content || typeof args.content !== "object" || Array.isArray(args.content)) {
       problems.push({ path: "content", problem: "must be a structured playbook content object" });
-    } else if (utf8ByteLength(JSON.stringify(args.content)) > MAX_PRIVATE_PLAYBOOK_BODY_BYTES) {
-      problems.push({
-        path: "content",
-        problem: `exceeds maximum serialized size of ${MAX_PRIVATE_PLAYBOOK_BODY_BYTES} bytes`,
-      });
+    } else {
+      const { title, summary, content } = args;
+      const tooBig = playbookSizeProblem({ title, summary, content });
+      if (tooBig) problems.push({ path: "content", problem: tooBig });
     }
   }
   if (args.validate_only !== undefined && typeof args.validate_only !== "boolean") {
@@ -4052,11 +4052,10 @@ async function handleUpdateMyPlaybook(
   if (args.content !== undefined) {
     if (!args.content || typeof args.content !== "object" || Array.isArray(args.content)) {
       problems.push({ path: "content", problem: "must be a structured playbook content object" });
-    } else if (utf8ByteLength(JSON.stringify(args.content)) > MAX_PRIVATE_PLAYBOOK_BODY_BYTES) {
-      problems.push({
-        path: "content",
-        problem: `exceeds maximum serialized size of ${MAX_PRIVATE_PLAYBOOK_BODY_BYTES} bytes`,
-      });
+    } else {
+      const { title, summary, content } = args;
+      const tooBig = playbookSizeProblem({ title, summary, content });
+      if (tooBig) problems.push({ path: "content", problem: tooBig });
     }
   }
 
@@ -5168,7 +5167,6 @@ async function handleVerifyMyPlaybook(
   const hasAppliesToEdit = args.applies_to !== undefined;
   const hasBodyEdit = hasTitleEdit || hasSummaryEdit || hasAppliesToEdit || hasPatchEdit;
   const hasMyNotesEdit = Boolean(parsedMyNotes?.hasAnyField);
-  const hasAnyMutation = hasBodyEdit || hasMyNotesEdit;
 
   const candidateTitle = typeof args.title === "string" ? args.title.trim() : detail.title;
   const candidateSummary = typeof args.summary === "string" ? args.summary.trim() : detail.summary;
@@ -5226,15 +5224,13 @@ async function handleVerifyMyPlaybook(
     }
     finalContent = validated.content;
     finalAppliesTo = validated.applies_to ?? candidateAppliesTo;
-    if (utf8ByteLength(JSON.stringify(finalContent)) > MAX_PRIVATE_PLAYBOOK_BODY_BYTES) {
-      throw new McpToolError("INVALID_ARGUMENTS", {
-        fields: [
-          {
-            path: "patch",
-            problem: `resulting content exceeds maximum serialized size of ${MAX_PRIVATE_PLAYBOOK_BODY_BYTES} bytes`,
-          },
-        ],
-      });
+    const tooBig = playbookSizeProblem({
+      title: candidateTitle,
+      summary: candidateSummary,
+      content: finalContent,
+    });
+    if (tooBig) {
+      throw new McpToolError("INVALID_ARGUMENTS", { fields: [{ path: "patch", problem: tooBig }] });
     }
   }
 
@@ -5274,12 +5270,23 @@ async function handleVerifyMyPlaybook(
       detailSummary || undefined,
     );
   }
-  const quoteReport = unreadableApplied.quoteReport;
+  const acceptClosest = parseAcceptClosest(args.accept_closest);
+  const settled = settlePlaybookQuotes(
+    finalContent,
+    unreadableApplied.effectivePages,
+    unreadableApplied.quoteReport,
+    acceptClosest,
+  );
+  const quoteReport = settled.quoteReport;
+  finalContent = settled.content;
+  const hasAnyMutation = hasBodyEdit || hasMyNotesEdit || settled.accepted.length > 0;
   const checksResult = validatePlaybookReviewChecks(args.checks, {
     hasAnyMutation,
     hasFetchedSourcePage: quoteReport.hasFetchedSourcePage,
     content: finalContent,
     pagesByNormalizedUrl: unreadableApplied.effectivePages,
+    acceptClosest,
+    quoteFixesOnly: settled.accepted.length > 0 && !hasBodyEdit && !hasMyNotesEdit,
   });
   if (checksResult.issues.length > 0) {
     const detailSummary = checksResult.issues
@@ -5308,7 +5315,7 @@ async function handleVerifyMyPlaybook(
   }
 
   let finalDetail = detail;
-  if (hasBodyEdit) {
+  if (hasBodyEdit || settled.changed) {
     if (!ports.privatePlaybooks.applyVerificationFixesInPlace) {
       throw new McpToolError(
         "SERVICE_UNAVAILABLE",

@@ -1863,12 +1863,12 @@ function parseLocalRecord(
         });
       } else {
         const foldedTitle = meta.title.replace(/[\r\n]+/g, " ").trim();
-        if (!foldedTitle || codePointLength(foldedTitle) > 160) {
+        if (!foldedTitle) {
           coercionIssues.push({
             severity: "error",
             code: "INVALID_VALUE",
             path: "title",
-            message: "title must be a non-empty string of at most 160 characters.",
+            message: "title must not be empty.",
           });
         }
       }
@@ -1881,17 +1881,6 @@ function parseLocalRecord(
           path: "summary",
           message: "summary must be a string.",
         });
-      } else {
-        const foldedSummary = meta.summary.replace(/[\r\n]+/g, " ").trim();
-        if (codePointLength(foldedSummary) > 400) {
-          coercionIssues.push({
-            severity: "error",
-            code: "INVALID_VALUE",
-            path: "summary",
-            message:
-              "summary exceeds 400 characters; shorten it manually before evolving so content is not silently truncated.",
-          });
-        }
       }
     }
     if (meta.custom_tags !== undefined && meta.custom_tags !== null) {
