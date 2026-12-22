@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { teardownReport } from "../dist/report/fromTeardown.js";
 import "../dist/report/lib/allLocales.js";
+import { coverFacts } from "../dist/report/factModel.js";
 import { savedBlockDrawable } from "../dist/report/lib/panels.js";
 import { figureNumbering } from "../dist/report/lib/refs.js";
 import { compositeScore } from "../dist/report/lib/scores.js";
@@ -483,6 +484,32 @@ test("research notes stay off the overview until there is a line for readers", (
   assert.equal(written.top_dependency.target, "Google Search");
   assert.deepEqual(written.top_dependency.refs, ["e4"]);
   assert.equal(written.funding.text, "$2M seed round");
+});
+
+test("a line about the team stands in for the headcount of its company page", () => {
+  const headcount = finding({ low: 30, high: null, unit: "people" }, { evidence: ["e7"] });
+  const shape = (extra) =>
+    finding("Solo founder; hires a designer now and then", {
+      claim_type: "self_reported",
+      evidence: ["e3"],
+      ...extra,
+    });
+  const shown = (findings, language = "en") => {
+    const { report } = teardown({ language, facts: factsOf(findings), evidence: [line("e3"), line("e7")] });
+    const fact = coverFacts(report, language)?.row.find(({ key }) => key === "team_size");
+    return fact && [fact.value, fact.status, fact.refs];
+  };
+  const both = { "team_data.headcount": [headcount], "team.shape": [shape({ line: " one founder " })] };
+  assert.deepEqual(shown(both), ["One founder", "self_reported", ["e3"]]);
+  assert.deepEqual(shown({ "team.shape": both["team.shape"] }), ["One founder", "self_reported", ["e3"]]);
+  // Without a line, or without an answer behind it, the headcount stays
+  const count = ["30\u00a0people", "estimated", ["e7"]];
+  assert.deepEqual(shown({ ...both, "team.shape": [shape()] }), count);
+  assert.deepEqual(
+    shown({ ...both, "team.shape": [shape({ value: null, status: "not_found", line: "One founder" })] }),
+    count,
+  );
+  assert.equal(shown({ "team.shape": [shape()] }), undefined);
 });
 
 test("values that cannot be read leave the fact out", () => {

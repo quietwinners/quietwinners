@@ -210,7 +210,7 @@ Set to true to render the five-dimension scorecard from the `scores` findings st
 
 ### cover_lines
 
-Short lines that word three key facts for readers at the top of the report, in the report language. Findings are written in research shorthand, so without its line a fact is left out or shown only in general terms. Write a few plain words each, not a sentence, with no evidence ids or figures: the report lists the sources of the finding next to the line.
+Short lines that word four key facts for readers at the top of the report, in the report language. Findings are written in research shorthand, so without its line a fact is left out or shown only in general terms. Write a few plain words each, not a sentence, with no evidence ids or figures: the report lists the sources of the finding next to the line.
 
 ### cover_lines.growth_engine
 
@@ -219,6 +219,10 @@ What brings most of the growth, from `engine.primary` (such as "Free converter p
 ### cover_lines.top_dependency
 
 What the site depends on most, from `top_dependency.fact` (such as "Google search").
+
+### cover_lines.team_size
+
+How big the team is, from `team.shape` (such as "One founder" or "About 12 people"). Without it the report falls back on the headcount of the company page. Omit it when no finding says so.
 
 ### cover_lines.funding
 

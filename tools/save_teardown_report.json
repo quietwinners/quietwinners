@@ -158,6 +158,7 @@
         "properties": {
           "growth_engine": { "type": "string", "minLength": 1, "maxLength": 80 },
           "top_dependency": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "team_size": { "type": "string", "minLength": 1, "maxLength": 80 },
           "funding": { "type": "string", "minLength": 1, "maxLength": 80 }
         },
         "additionalProperties": false

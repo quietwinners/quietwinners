@@ -247,7 +247,7 @@ export function coverFacts(report: ReportDocument, locale: ReportLocale): CoverF
             visitsFact.status === "estimated",
             locale,
           ),
-    team_size: team.people ? teamValue(team.people, locale) : "",
+    team_size: team.text || (team.people ? teamValue(team.people, locale) : ""),
     funding: fundingValue(numbers.funding, locale),
   };
   for (const key of ["monthly_visits", "team_size", "funding"] as const) {

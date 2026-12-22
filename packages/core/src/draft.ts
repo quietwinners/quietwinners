@@ -82,6 +82,7 @@ export type OnePager = { headline: string } & Record<(typeof ONE_PAGER_FIELDS)[n
 export interface CoverLines {
   growth_engine?: string;
   top_dependency?: string;
+  team_size?: string;
   funding?: string;
 }
 

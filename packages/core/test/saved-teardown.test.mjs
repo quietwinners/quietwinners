@@ -154,6 +154,31 @@ test("the cover keeps fresh answers of both layers, with the line written for it
   assert.equal(facts["engine.primary"][1].by, "official");
 });
 
+test("the size of the team is worded from what the research says about it", () => {
+  const team = [
+    finding("count", "team_data.headcount", { low: 30, unit: "people" }),
+    finding("shape", "team.shape", "Solo founder, no employees"),
+  ];
+  const facts = savedKeyFacts(answers(team), { team_size: "One founder" });
+  assert.deepEqual(
+    Object.values(facts).map(([{ finding_id: id, line }]) => [id, line]),
+    [
+      ["count", undefined],
+      ["shape", "One founder"],
+    ],
+  );
+  const missed = (draft, findings) =>
+    readerWarnings(draft, { reg, findings, now }).map(({ code, path }) => `${code} ${path}`);
+  assert.deepEqual(missed({ one_pager: {} }, team), ["COVER_LINE_MISSING cover_lines.team_size"]);
+  assert.deepEqual(missed({ one_pager: {} }, team.slice(0, 1)), []);
+  assert.deepEqual(
+    readerProblems({ cover_lines: { team_size: "One founder [e1]" } }, new Set(["e1"]), answers(team)).map(
+      ({ code, path }) => `${code} ${path}`,
+    ),
+    ["COVER_LINE_MARKS cover_lines.team_size"],
+  );
+});
+
 test("a score says why in words for readers, and what those words cite is shown with it", () => {
   const scores = savedScorecard(answers([finding("s", "scores.build", 4), finding("t", "traffic.visits", visits)]), {
     build: "Off-the-shelf parts cover it [e2].",
