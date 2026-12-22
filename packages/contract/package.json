@@ -1,6 +1,6 @@
 {
   "name": "@quietwinners/contract",
-  "version": "3.8.0",
+  "version": "3.10.0",
   "private": true,
   "description": "Question registry, MCP tool definitions and answer schemas for building against the Quiet Winners MCP contract.",
   "keywords": [
