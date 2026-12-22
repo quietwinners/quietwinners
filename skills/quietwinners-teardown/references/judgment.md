@@ -4,6 +4,8 @@ Quotes stay word for word. Write finding statements and sub-item answers in Engl
 
 This file defines the four host-run judgments evaluated after research finishes: `top_dependency.fact` and `build_time.estimate` (from `quick` onward), `direction_verdict.verdict` (from `find-a-direction` onward), and the five-dimension scorecard (`scores.demand`, `scores.growth`, `scores.entry`, `scores.playbook`, `scores.build` in `full`). Save every judgment via `record_findings` (`card` `judgments`). Stop at `@quick` once the main question is answered from recorded quick findings; at `@deep`, fill every listed sub-item with permanent site research evidence IDs.
 
+**Contents**: shared rules · `top_dependency.fact` · `build_time.estimate` · `direction_verdict.verdict` · scorecard rules · `scores.demand`, `growth`, `entry`, `playbook`, `build`.
+
 ## Shared judgment rules
 
 - **Read only from site research**: once research has settled, read `get_site_research` with `detail` `overview`: every answer, its basis and its weak spots side by side. Open a finding in full (`detail` `findings` with `questions`) only where the line does not settle the point. Weigh every required input instead of picking one, and add no web claims of your own.

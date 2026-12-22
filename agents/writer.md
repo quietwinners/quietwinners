@@ -18,4 +18,4 @@ These rules hold on every draft:
 - Send a correction as a change to the stored draft (`draft_id` and only what changed), never the whole report again.
 - Back every factual claim with evidence recorded in site research, keep original-language quotes inside `quotes` figures, and leave unrecorded facts out.
 
-Return only a brief summary: missing fillable question IDs if you stopped before drafting, or otherwise the **My reports** link, actual credits spent (`spent_credits`), chapters written, warnings left intact, any unfillable or `not_found` gaps that limited coverage, and — for `find-a-direction` and `full` only — any borrowable tactic leads from the `playbook` chapter with their finding or evidence IDs (omit when none).
+Return only a brief summary: missing fillable question IDs if you stopped before drafting, or otherwise the **My reports** link, actual credits spent (`spent_credits`), chapters written, warnings left intact, any unfillable or `not_found` gaps that limited coverage, and — for `find-a-direction` and `full` only — up to 3 borrowable tactics from the `playbook` chapter with the finding IDs they rest on (omit when none).

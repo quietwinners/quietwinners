@@ -47,7 +47,7 @@ export function answerMarks(
 export interface OverviewSource {
   question: string;
   /** What became of the automatic source. */
-  status: "ok" | "failed" | "pending" | "not_applicable";
+  status: "ok" | "empty" | "failed" | "pending" | "not_applicable";
   note?: string | null;
 }
 
@@ -145,7 +145,8 @@ export function buildOverview<F extends ResearchFinding>(
     // Background questions are extras; leaving one out is not a gap.
     if (!Object.hasOwn(input.required, id)) return [];
     const source = sources.get(id);
-    const status = source && source.status !== "ok" ? source.status : "missing";
+    // Looked up, with or without data, but no answer was kept: the question is open again
+    const status = source && !["ok", "empty"].includes(source.status) ? source.status : "missing";
     return [
       {
         question: `${id}@${LEVEL_NAME[levels.get(id)!]}`,

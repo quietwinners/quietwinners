@@ -17,6 +17,7 @@ export const KEY_FACT_QUESTIONS: readonly string[] = [
   "traction.time",
   "origin.launch",
   "team_data.headcount",
+  "team.shape",
   "team.funding",
   "top_dependency.fact",
   "build_time.estimate",
@@ -26,6 +27,7 @@ export const KEY_FACT_QUESTIONS: readonly string[] = [
 export const COVER_LINE_OF: Readonly<Partial<Record<string, keyof CoverLines>>> = {
   "engine.primary": "growth_engine",
   "top_dependency.fact": "top_dependency",
+  "team.shape": "team_size",
   "team.funding": "funding",
 };
 

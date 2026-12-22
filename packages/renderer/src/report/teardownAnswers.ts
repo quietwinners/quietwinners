@@ -193,8 +193,13 @@ export function teardownFacts(
       trend: null,
     };
 
+  // A line about the team comes before the headcount of its company page, which is not the number of
+  // people who work on the site
+  const shape = best("team.shape", textOf)?.finding;
+  const size = textOf(shape?.line);
   const team = best("team_data.headcount", rangeOf);
-  if (team) {
+  if (shape && size) facts.team_size = { ...claim(shape), people: null, text: size };
+  else if (team) {
     const { low, high, qualifier } = team.value;
     const open = qualifier === "at_least" || qualifier === "over";
     facts.team_size = {

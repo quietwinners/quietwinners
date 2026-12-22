@@ -244,6 +244,8 @@ export interface TimeSpan {
 export interface TeamSizeFact {
   status: FactStatus;
   people: PeopleRange | null;
+  /** The report's own words for the size of the team, shown instead of a count. */
+  text?: string;
   as_of: string | null;
   basis: string;
   refs: string[];
