@@ -1697,6 +1697,7 @@ async function handleRecordFindings(
                   reg,
                   { question: q.id, level: input.level, param: input.param ?? null },
                   validNow,
+                  now,
                 ),
               }
             : {}),

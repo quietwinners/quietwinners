@@ -27,6 +27,7 @@ export * from "./quote/index.js";
 export * from "./registry.js";
 export * from "./rules.js";
 export * from "./readerChecks.js";
+export * from "./researchChecks.js";
 export * from "./savedAnswers.js";
 export * from "./schema.js";
 export * from "./watch.js";

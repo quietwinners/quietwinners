@@ -2,7 +2,7 @@
 // are ready and which were made before their inputs changed. Pure functions over recorded findings.
 import { createHash } from "node:crypto";
 
-import type { SiteResearchCoverage } from "./coverage.js";
+import { type CoverageFinding, findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
 import { JUDGMENT_UNITS, judgmentInputs, judgmentsReadyToRun, type JudgmentUnit } from "./judgments.js";
 import { McpToolError } from "./outcome.js";
 import { agentPrerequisites, type Card, JUDGMENTS_CARD } from "./planner.js";
@@ -303,14 +303,15 @@ function inputsOf(reg: Registry, question: string, level: Level): string[] {
 }
 
 /**
- * One short signature per question a judgment read, from the versions of its answers. Stored with the
- * judgment; comparing it with the current answers later shows which inputs changed since, without
- * relying on clocks.
+ * One short signature per question a judgment read, from the versions of its fresh answers. Stored
+ * with the judgment; comparing it with the current answers later shows which inputs changed since,
+ * without comparing clocks.
  */
 export function judgmentInputSignatures(
   reg: Registry,
   judgment: Pick<ResearchFinding, "question" | "level" | "param">,
-  findings: readonly Pick<ResearchFinding, "question" | "param" | "layer" | "findingId" | "version">[],
+  findings: readonly (CoverageFinding & Pick<ResearchFinding, "layer" | "findingId" | "version">)[],
+  now: Date,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   const judged = reg.questions.get(judgment.question);
@@ -319,7 +320,10 @@ export function judgmentInputSignatures(
     const sameParam =
       judgment.param !== null && !!judged?.param && judged.param === reg.questions.get(id)?.param;
     const versions = findings
-      .filter((f) => f.question === id && (!sameParam || f.param === judgment.param))
+      .filter(
+        (f) =>
+          f.question === id && (!sameParam || f.param === judgment.param) && findingIsFresh(reg, f, now),
+      )
       .map((f) => `${f.layer}:${f.findingId}:${f.version}`)
       .sort();
     if (!versions.length) continue;
@@ -332,6 +336,7 @@ export function judgmentInputSignatures(
 export function outdatedJudgments(
   reg: Registry,
   findings: readonly ResearchFinding[],
+  now: Date,
 ): Array<{ question: string; param: string | null; changed: string[] }> {
   const out: Array<{ question: string; param: string | null; changed: string[] }> = [];
   for (const f of findings) {
@@ -339,12 +344,12 @@ export function outdatedJudgments(
     if (kind !== "host-judgment" && kind !== "judgment") continue;
     const read = f.extra?.input_versions;
     if (!read || typeof read !== "object") continue;
-    const then = read as Record<string, string>;
-    const now = judgmentInputSignatures(reg, f, findings);
+    const before = read as Record<string, string>;
+    const current = judgmentInputSignatures(reg, f, findings, now);
     const changed = sortedIds(
       reg,
-      [...new Set([...Object.keys(then), ...Object.keys(now)])].filter(
-        (id) => reg.questions.has(id) && then[id] !== now[id],
+      [...new Set([...Object.keys(before), ...Object.keys(current)])].filter(
+        (id) => reg.questions.has(id) && before[id] !== current[id],
       ),
     );
     if (changed.length) out.push({ question: f.question, param: f.param, changed });

@@ -52,7 +52,7 @@ export interface OverviewSource {
 }
 
 export interface OverviewInput<F extends ResearchFinding> {
-  cards: readonly Card[];
+  cards: readonly Pick<Card, "card" | "questions">[];
   required: Readonly<Record<string, LevelName>>;
   background: Readonly<Record<string, LevelName>>;
   /** Valid findings a reader of this plan sees. */
@@ -169,7 +169,7 @@ export function buildOverview<F extends ResearchFinding>(
       settledData: new Set(input.sources.filter((s) => s.status === "failed").map((s) => s.question)),
       serverReadsInputs: input.serverReadsInputs,
     }),
-    outdated_judgments: outdatedJudgments(reg, input.findings).map((j) => ({
+    outdated_judgments: outdatedJudgments(reg, input.findings, input.now).map((j) => ({
       question: j.question,
       ...(j.param !== null ? { param: j.param } : {}),
       changed: j.changed,

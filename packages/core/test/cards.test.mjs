@@ -18,7 +18,9 @@ import {
   hostEffortMinutes,
   hostEffortTokens,
   isLongWithoutSubagents,
+  isWholeDraft,
   judgmentInputSignatures,
+  looseEndWarnings,
   mergeRequirements,
   normalizeScope,
   notesFor,
@@ -30,10 +32,12 @@ import {
   readyJudgments,
   recordSummary,
   scopeRequirement,
+  selfReportedWarnings,
   settleProblems,
   sharedFactsFor,
   sortSitePages,
   submissionSha,
+  unansweredProblems,
   unchangedProblem,
   unreadSourceTypes,
   wrapUpEntry,
@@ -280,25 +284,27 @@ describe("judgments and their inputs", () => {
   test("a judgment is outdated once an answer it read has a new version, and says which", () => {
     const inputs = [finding("audience.job"), finding("usage.evidence"), finding("usage.voices")];
     const score = finding("scores.demand", { value: 4 });
-    score.extra = { input_versions: judgmentInputSignatures(reg, score, inputs) };
-    assert.deepEqual(outdatedJudgments(reg, [...inputs, score]), []);
+    score.extra = { input_versions: judgmentInputSignatures(reg, score, inputs, NOW) };
+    assert.deepEqual(outdatedJudgments(reg, [...inputs, score], NOW), []);
     const changed = inputs.map((f) => (f.question === "usage.voices" ? { ...f, version: 2 } : f));
-    assert.deepEqual(outdatedJudgments(reg, [...changed, score]), [
+    assert.deepEqual(outdatedJudgments(reg, [...changed, score], NOW), [
       { question: "scores.demand", param: null, changed: ["usage.voices"] },
     ]);
     // A new answer it never read counts too; an answer to an unrelated question does not.
-    assert.deepEqual(outdatedJudgments(reg, [...inputs, finding("audience.motive"), score])[0].changed, ["audience.motive"]);
-    assert.deepEqual(outdatedJudgments(reg, [...inputs, finding("deps.upstream"), score]), []);
+    assert.deepEqual(outdatedJudgments(reg, [...inputs, finding("audience.motive"), score], NOW)[0].changed, ["audience.motive"]);
+    assert.deepEqual(outdatedJudgments(reg, [...inputs, finding("deps.upstream"), score], NOW), []);
+    // An old answer that has expired was never an input, so it does not make the judgment look outdated.
+    assert.deepEqual(outdatedJudgments(reg, [...inputs, finding("audience.motive", { asOf: "2024-01-01" }), score], NOW), []);
   });
 
   test("a verdict on one direction follows the check of that direction only", () => {
     const checks = ["a", "b"].map((param) => finding("directions.check", { param }));
     const verdict = finding("direction_verdict.verdict", { param: "a" });
-    verdict.extra = { input_versions: judgmentInputSignatures(reg, verdict, checks) };
+    verdict.extra = { input_versions: judgmentInputSignatures(reg, verdict, checks, NOW) };
     const other = [checks[0], { ...checks[1], version: 2 }];
-    assert.deepEqual(outdatedJudgments(reg, [...other, verdict]), []);
+    assert.deepEqual(outdatedJudgments(reg, [...other, verdict], NOW), []);
     const own = [{ ...checks[0], version: 2 }, checks[1]];
-    assert.deepEqual(outdatedJudgments(reg, [...own, verdict])[0], {
+    assert.deepEqual(outdatedJudgments(reg, [...own, verdict], NOW)[0], {
       question: "direction_verdict.verdict",
       param: "a",
       changed: ["directions.check"],
@@ -692,5 +698,74 @@ describe("the summary of a call", () => {
     assert.equal(submissionSha({ ...f, finding_id: "b", evidence: ["r9"], sub_items: [{ id: "plans", answer: "x", evidence: ["r9"] }] }, to({ r9: "e7" })), first);
     assert.notEqual(submissionSha({ ...f, statement: "t" }, to({ q1: "e7" })), first);
     assert.match(unchangedProblem(2, [{ path: "findings[2].value", problem: "x" }]).problem, /identical .* change `findings\[2\]\.value` first/);
+  });
+});
+
+describe("what a complete draft owes the research", () => {
+  const page = (patch = {}) => ({
+    headline: "It grew on search.",
+    why_it_grew: "Search pages [e1].",
+    channels: "Search leads [e2].",
+    revenue: "The founder says $10K a month [e3].",
+    time_to_build: "About three weeks [e1].",
+    main_risk: "One channel [e2].",
+    ...patch,
+  });
+
+  test("a question nobody recorded anything for blocks the report; an honest blank does not", () => {
+    const required = { "pricing.plans": "deep", "usage.voices": "deep", "traffic.visits": "quick", "scores.demand": "deep" };
+    const [problem] = unansweredProblems(reg, required, [finding("pricing.plans")]);
+    assert.equal(problem.code, "QUESTIONS_UNANSWERED");
+    assert.match(problem.problem, /scores\.demand@deep, usage\.voices@deep/);
+    assert.equal(problem.problem.includes("traffic.visits"), false);
+    const blank = [finding("pricing.plans"), finding("usage.voices", { status: "not_found" }), finding("scores.demand", { status: "uncertain" })];
+    assert.deepEqual(unansweredProblems(reg, required, blank), []);
+  });
+
+  test("only the whole report counts as complete", () => {
+    assert.equal(isWholeDraft({ one_pager: page() }, "quick"), true);
+    assert.equal(isWholeDraft({ one_pager: page() }, "full"), false);
+    assert.equal(isWholeDraft({ one_pager: page(), chapters: [] }, "full"), false);
+    assert.equal(isWholeDraft({ one_pager: page(), chapters: [{ key: "overview" }] }, "full"), true);
+    assert.equal(isWholeDraft({ chapters: [{ key: "overview" }] }, "full"), false);
+  });
+
+  test("warns where a page rests on the site's own word, revenue aside", () => {
+    const own = (no) => finding("acquisition.content", { claimType: "self_reported", evidence: [no] });
+    const numbersOf = (f) => f.evidence;
+    const all = selfReportedWarnings({ one_pager: page() }, [own("e1"), own("e2"), own("e3")], numbersOf);
+    assert.deepEqual(all.map((w) => w.path), [
+      "one_pager.headline",
+      "one_pager.why_it_grew",
+      "one_pager.channels",
+      "one_pager.time_to_build",
+      "one_pager.main_risk",
+    ]);
+    const mixed = selfReportedWarnings({ one_pager: page() }, [own("e1"), own("e3"), finding("traffic.channels", { evidence: ["e2"] })], numbersOf);
+    assert.deepEqual(mixed.map((w) => w.path), ["one_pager.why_it_grew", "one_pager.time_to_build"]);
+    // The same quote backing an independent finding is not only the site's word.
+    assert.deepEqual(
+      selfReportedWarnings({ one_pager: page() }, [own("e1"), own("e2"), finding("usage.evidence", { evidence: ["e1", "e2"] })], numbersOf),
+      [],
+    );
+    // Evidence no finding uses says nothing about who claims it.
+    assert.deepEqual(selfReportedWarnings({ one_pager: page() }, [], numbersOf), []);
+    assert.deepEqual(selfReportedWarnings({}, [own("e1")], numbersOf), []);
+  });
+
+  test("names judgments to repeat and leads nobody decided on", () => {
+    const input = finding("audience.job");
+    const score = finding("scores.demand");
+    score.extra = { input_versions: judgmentInputSignatures(reg, score, [input], NOW) };
+    const { entry } = wrapUpEntry(foldNotes([]), {
+      card: "usage",
+      questions: ["usage.voices"],
+      wrapUp: { leads: [{ seen: "A sister site", source: "s", why: "w" }] },
+    });
+    const warnings = looseEndWarnings(reg, { findings: [{ ...input, version: 2 }, score], notes: foldNotes([entry]), now: NOW });
+    assert.deepEqual(warnings.map((w) => w.code), ["JUDGMENT_OUTDATED", "LEADS_NOT_USED"]);
+    assert.match(warnings[0].problem, /scores\.demand after audience\.job/);
+    assert.match(warnings[1].problem, /l1 \(A sister site\)/);
+    assert.deepEqual(looseEndWarnings(reg, { findings: [input, score], notes: foldNotes([]), now: NOW }), []);
   });
 });
