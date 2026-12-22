@@ -308,7 +308,7 @@ test('contract 2.4.0 returns spent_credits on save_teardown_report, removes plan
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.equal(contract.interface_version, '3.8.0');
   assert.equal(contract.registry_version, '3.8.0');
-  assert.equal(contract.tools.length, 30);
+  assert.equal(contract.tools.length, 31);
 
   const tools = builtTools();
   const savedSchema = tools.save_teardown_report.outputSchema.oneOf.find((v) => v.properties?.status?.const === 'saved');
@@ -349,11 +349,11 @@ test('contract 2.6.0 slims get_my_projects and save_my_project to basic project 
   }
 });
 
-test('contract 3.2.0 defines 30 tools, splits update_my_playbook from save_my_playbook, adds verify_my_playbook and pending_verification, quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
+test('contract 3.2.0 splits update_my_playbook from save_my_playbook, adds verify_my_playbook and pending_verification, quotes/my_notes/dedup mode, drops removed fields and inference ratio checks, and keeps save_my_playbook compact', () => {
   const contract = json(join(ROOT, 'contract', 'tools.json'));
   assert.equal(contract.interface_version, '3.8.0');
   assert.equal(contract.registry_version, '3.8.0');
-  assert.equal(contract.tools.length, 30);
+  assert.equal(contract.tools.length, 31);
 
   const tools = builtTools();
   const byName = Object.fromEntries(contract.tools.map((t) => [t.definition.name, t]));
@@ -370,7 +370,7 @@ test('contract 3.2.0 defines 30 tools, splits update_my_playbook from save_my_pl
   // the AI to a cloud-only tool, and failed automatic sources say why in the finished task
   const cloudOnlyNames = ['search_leaderboard', 'get_teardown_report', 'buy_teardown_report', 'get_account_credits', 'lookup_site_traffic', 'request_hosted_teardown', 'get_watch_updates', 'get_watchlist', 'update_watchlist', 'record_watch_feedback', 'get_operator_profile', 'quote_operator_xray', 'run_operator_xray'];
   const withLocal = contract.tools.filter((t) => t.contract.local_description).map((t) => t.definition.name).sort();
-  assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
+  assert.deepEqual(withLocal, ['confirm_teardown_plan', 'get_my_playbooks', 'get_my_projects', 'get_playbook', 'get_site_research', 'get_task_result', 'plan_teardown', 'prepare_evidence_upload', 'query_data_source', 'query_site_data', 'record_findings', 'run_site_judgment', 'save_my_playbook', 'save_my_project', 'search_playbooks', 'update_my_playbook', 'verify_my_playbook']);
   for (const name of withLocal) assert.ok(!cloudOnlyNames.includes(name), `${name} is not offered on a self-hosted server`);
   const localHints = contract.hints.filter((h) => h.local_message);
   assert.deepEqual(localHints.map((h) => h.code).sort(), ['CONFIRM_FREE_PLAN', 'QUERY_SUGGESTED_SOURCE', 'READ_PLAYBOOK', 'REPLAN', 'RUN_JUDGMENT', 'SHARE_LINK']);

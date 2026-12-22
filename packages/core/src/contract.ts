@@ -83,6 +83,7 @@ export const MCP_TOOL_NAMES = [
   "confirm_teardown_plan",
   "query_data_source",
   "record_findings",
+  "prepare_evidence_upload",
   "run_site_judgment",
   "get_site_research",
   "save_teardown_report",

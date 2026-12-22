@@ -118,12 +118,12 @@ describe("registry & closure snapshots", () => {
     }
   });
 
-  test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 30 tools", () => {
+  test("defaultRegistry loads all 103 questions, blocks, watch metadata, and 31 tools", () => {
     assert.equal(reg.questions.size, 103);
     assert.ok(reg.raw.blocks && Object.keys(reg.raw.blocks).length > 0);
     assert.equal(MCP_CONTRACT.interfaceVersion, "3.8.0");
-    assert.equal(MCP_CONTRACT.tools.length, 30);
-    assert.equal(MCP_TOOL_NAMES.length, 30);
+    assert.equal(MCP_CONTRACT.tools.length, 31);
+    assert.equal(MCP_TOOL_NAMES.length, 31);
     assert.equal(MCP_ERROR_CODES.length, 62);
     assert.equal(reg.questions.get("traffic.visits")?.watchMaxFrequency, "monthly");
     assert.equal(reg.questions.get("pricing.plans")?.watchDetect, "host_ai_only");
@@ -2750,7 +2750,9 @@ describe("contract 2.2.0 operator graph, xray tools, and operator watchlist exte
         findTeardownByIdempotency: async (pid, key) =>
           savedRecord && savedRecord.planId === pid && savedRecord.idempotencyKey === key ? savedRecord : null,
         getFindings: async () => [],
-        getEvidence: async () => [{ no: "e1", url: "https://example.com", kind: "quote", quote: "Acme", state: "verified" }],
+        getEvidence: async () => [
+          { no: "e1", url: "https://example.com", kind: "quote", line: { quote: "Acme" }, check: "verified" },
+        ],
         getPanels: async () => ({}),
         saveTeardown: async (rec) => {
           savedRecord = rec;

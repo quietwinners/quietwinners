@@ -52,6 +52,7 @@ const WATCH_TOOL_NAMES = [
 const LOCAL_CONFIG_KEYS = [
   "dataDir",
   "dbPath",
+  "mediaDir",
   "playbooksDir",
   "providersConfigPath",
   "publicDns",
@@ -419,7 +420,7 @@ describe("Self-hosted MCP boundary: watch tools are part of the cloud version", 
       assert.equal(init.result.instructions, MCP_CONTRACT.localInstructions);
 
       const listed = (await rpc(2, "tools/list")).result.tools.map((t) => t.name);
-      assert.equal(listed.length, 17);
+      assert.equal(listed.length, 18);
       assert.deepEqual([...listed].sort(), [...SELF_HOSTED_TOOL_NAMES].sort());
       for (const name of CLOUD_ONLY_TOOL_NAMES) {
         assert.equal(listed.includes(name), false, `serve --mcp must not list cloud-only tool ${name}`);

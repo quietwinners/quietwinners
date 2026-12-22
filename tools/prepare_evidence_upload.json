@@ -1,0 +1,54 @@
+{
+  "name": "prepare_evidence_upload",
+  "caller": "any",
+  "spends_credits": false,
+  "slow": false,
+  "always_load": false,
+  "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false },
+  "input": {
+    "type": "object",
+    "properties": {
+      "plan_id": { "$ref": "#/$defs/plan_id" },
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 4,
+        "items": {
+          "type": "object",
+          "properties": {
+            "ref": { "$ref": "#/$defs/evidence_ref" },
+            "url": { "$ref": "#/$defs/url" },
+            "content_type": { "type": "string", "enum": ["image/png", "image/jpeg", "image/webp"] },
+            "caption": { "type": "string", "minLength": 1, "maxLength": 160 },
+            "logged_in": { "type": "boolean", "default": false }
+          },
+          "required": ["ref", "url", "content_type", "caption"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": ["plan_id", "items"],
+    "additionalProperties": false
+  },
+  "output": {
+    "type": "object",
+    "properties": {
+      "uploads": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "ref": { "type": "string" },
+            "upload_url": { "$ref": "#/$defs/url" },
+            "expires_at": { "$ref": "#/$defs/datetime" }
+          },
+          "required": ["ref", "upload_url", "expires_at"]
+        }
+      }
+    },
+    "required": ["uploads"]
+  },
+  "errors": ["INVALID_ARGUMENTS", "INSUFFICIENT_SCOPE", "PLAN_NOT_FOUND", "PLAN_CLOSED", "SERVICE_UNAVAILABLE", "RATE_LIMITED", "INTERNAL_ERROR"],
+  "notices": [],
+  "hints": ["UPLOAD_IMAGES"]
+}

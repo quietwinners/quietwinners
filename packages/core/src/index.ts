@@ -25,4 +25,5 @@ export * from "./rules.js";
 export * from "./readerChecks.js";
 export * from "./savedAnswers.js";
 export * from "./schema.js";
+export * from "./upload/index.js";
 export * from "./watch.js";

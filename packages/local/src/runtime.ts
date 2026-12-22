@@ -13,6 +13,7 @@ import {
   type DataSourceProvider,
   type KeyPlaces,
   type McpErrorCode,
+  McpToolError,
   type McpToolName,
   type McpToolOutcome,
   type ProviderConfigStore,
@@ -41,8 +42,10 @@ import {
   type ProviderGroupFailure,
 } from "./providers/index.js";
 import { DEFAULT_RESUME_WINDOW_HOURS } from "./providers/quietwinners.js";
+import { startUploadListener, type UploadListener } from "./server/uploads.js";
 import { LocalDataFetcher, type LocalDataFetcherOptions } from "./sources/freeSources.js";
 import { RoutedDataFetcher } from "./sources/routedFetcher.js";
+import { LocalEvidenceImages } from "./storage/localEvidenceImages.js";
 import { LocalPlaybookNotesStore } from "./storage/localPlaybookNotes.js";
 import { LocalPlaybookStore } from "./storage/localPlaybooks.js";
 import { LocalPlaybookVerificationPort } from "./storage/localPlaybookVerification.js";
@@ -61,6 +64,8 @@ import {
 export interface LocalRuntimeOptions {
   dbPath?: string;
   playbooksDir?: string;
+  /** Where uploaded screenshots are stored. Defaults to `media` in the data directory. */
+  mediaDir?: string;
   providersConfigPath?: string;
   providersConfigStore?: ProviderConfigStore;
   viewerOrigin?: string | null;
@@ -106,6 +111,8 @@ export interface LocalRuntime {
   siteResearch: SqliteSiteResearchStore;
   providersConfigStore: ProviderConfigStore;
   versionNotifier: ContractVersionNotifier;
+  /** Screenshots uploaded by the user's own agent. */
+  evidenceImages: LocalEvidenceImages;
   registerProvider(provider: DataSourceProvider): void;
   listProviders(): Promise<DataSourceProvider[]>;
   ports: CorePorts;
@@ -260,6 +267,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     {
       dbPath: options.dbPath,
       playbooksDir: options.playbooksDir,
+      mediaDir: options.mediaDir,
       providersConfigPath: options.providersConfigPath,
       viewerOrigin: options.viewerOrigin,
       publicDns: options.publicDns,
@@ -278,11 +286,12 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   // Messages about keys name the file this server actually reads.
   const keysFile = displayPath(config.providersConfigPath, env.HOME?.trim() || homedir());
   const viewerCommand = options.viewerCommand ?? "quietwinners serve";
-  let viewerServedHere = false;
+  /** Origin of the web server this runtime is behind, when there is one. It serves the viewer. */
+  let servedOrigin: string | null = null;
   // Where a user adds a key: the file this server reads, or the Settings page of a viewer on the same data.
   const keyPlaces = (): KeyPlaces => ({
     keysFile,
-    settingsPage: viewerServedHere
+    settingsPage: servedOrigin
       ? "the Settings page of the local viewer this server runs"
       : `the Settings page of the local viewer (start it with \`${viewerCommand}\`)`,
   });
@@ -312,6 +321,27 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   });
   const judgmentRunner = new LocalJudgmentRunner();
   const clock = { now: nowFn };
+  let uploadListener: Promise<UploadListener> | null = null;
+  const evidenceImages = new LocalEvidenceImages({
+    mediaDir: config.mediaDir,
+    siteResearch,
+    now: nowFn,
+    async uploadOrigin() {
+      if (servedOrigin) return servedOrigin;
+      uploadListener ??= startUploadListener(evidenceImages);
+      try {
+        return (await uploadListener).origin;
+      } catch {
+        uploadListener = null;
+        throw new McpToolError(
+          "SERVICE_UNAVAILABLE",
+          undefined,
+          undefined,
+          "This server could not open a local address for uploads. Continue with the written steps.",
+        );
+      }
+    },
+  });
   const playbooks = new LocalPlaybookStore(config.playbooksDir, { viewerOrigin: config.viewerOrigin });
   const playbookNotes = new LocalPlaybookNotesStore(siteResearch);
   const sourcePageFetcher = new LocalSourcePageFetcher({
@@ -381,6 +411,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     privatePlaybooks: playbooks,
     playbookNotes,
     playbookVerification,
+    evidenceUploads: evidenceImages,
   };
 
   const baseDispatch = createToolDispatcher(ports);
@@ -689,7 +720,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
   /** A saved report's link says how it opens on this server: in the viewer it runs, or with the command that starts one. */
   function withViewerHelp(outcome: McpToolOutcome): McpToolOutcome {
     if (outcome.type !== "ok" || !outcome.next?.some((step) => step.hint === "SHARE_LINK")) return outcome;
-    const message = viewerServedHere
+    const message = servedOrigin
       ? "Share the returned `url` with the user; it opens in the local viewer this server already runs."
       : `Share the returned \`url\` with the user. It opens while the local viewer runs on this machine; if it is not running, tell the user to start it with \`${viewerCommand}\`, which reads the same data as this server.`;
     return {
@@ -704,6 +735,7 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     siteResearch,
     providersConfigStore,
     versionNotifier,
+    evidenceImages,
     registerProvider,
     async listProviders() {
       const { providers } = await resolveProviders();
@@ -714,9 +746,13 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     serveViewer(origin: string) {
       siteResearch.setViewerOrigin(origin);
       playbooks.setViewerOrigin(origin);
-      viewerServedHere = true;
+      servedOrigin = origin;
     },
     close() {
+      void uploadListener?.then(
+        (listener) => listener.close(),
+        () => undefined,
+      );
       siteResearch.close();
     },
   };

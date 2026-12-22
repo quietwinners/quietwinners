@@ -2,7 +2,7 @@
 
 Self-hosted Quiet Winners MCP server, SQLite site research store, data provider router, web report viewer, and standalone HTML exporter. It runs entirely on your machine and needs no Quiet Winners account: free public sources work without keys, and paid data comes from the API keys you add, including an optional Quiet Winners data key.
 
-The server offers the teardown, direct data, playbook, and project tools (17 of the 30 contract tools). Leaderboards, official reports, monitoring, operator lookups, and hosted teardowns are only in the Quiet Winners cloud version.
+The server offers the teardown, direct data, playbook, and project tools (18 of the 31 contract tools). Leaderboards, official reports, monitoring, operator lookups, and hosted teardowns are only in the Quiet Winners cloud version.
 
 ## Requirements
 
@@ -92,6 +92,7 @@ Keys set as environment variables take precedence over the file and are never se
 
 - Local SQLite database file: `~/.quietwinners/quietwinners.db` (override with `QUIETWINNERS_DB` or `--db`). Stores site research, projects, and per-project personal playbook notes (`my_notes`, scoped by playbooks folder). Schema upgrades run automatically via `PRAGMA user_version` migrations.
 - Local playbooks directory: `~/.quietwinners/playbooks` (override with `QUIETWINNERS_PLAYBOOKS_DIR`).
+- Uploaded screenshots: `~/.quietwinners/media`, one file per image named by its SHA-256. EXIF data, locations, color profiles, and other metadata are removed before an image is stored.
 - Stored provider configuration: `~/.quietwinners/providers.json` (permissions `0600`).
 - Environment variables:
   - `QUIETWINNERS_DB`: custom SQLite file path.
@@ -159,4 +160,5 @@ When exposing the container behind a reverse proxy (such as nginx, Caddy, or Tra
 - By default, `quietwinners serve` binds to loopback (`127.0.0.1` or `::1`), rejects non-loopback `Host` headers to prevent DNS rebinding, and enforces exact loopback `Origin` headers on state-changing requests.
 - When bound to a non-loopback address (for example `--host 0.0.0.0` or Docker), the server refuses to start unless both a high-entropy `QUIETWINNERS_AUTH_TOKEN` (at least 32 characters) and an exact `QUIETWINNERS_PUBLIC_URL` are set. Failed attempts to unlock the dashboard, `/api/*`, and `/mcp` share a unified per-client rate limiter.
 - Live quote verification and public data fetchers resolve DNS on every redirect hop and block loopback, private RFC1918, link-local, CGNAT, and cloud metadata IP ranges.
+- `prepare_evidence_upload` hands out one-time links that take a screenshot from your agent for 10 minutes. A server started with `serve --mcp` answers them itself; over stdio, the first link opens an extra loopback address that only takes uploads and closes with the server. A stored image is served only as part of a report that shows it, behind the same access token as the report.
 - Data directories are hardened to `0700` and the key file (`providers.json`) plus the local SQLite database are hardened to `0600` POSIX permissions; `quietwinners status` and API responses redact all secret values.

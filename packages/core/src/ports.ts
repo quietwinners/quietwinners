@@ -49,6 +49,7 @@ import type {
 import type { LevelName, Registry } from "./registry.js";
 import type { ClaimType, FindingStatus, SubItemInput } from "./rules.js";
 import type { SavedAnswer, SavedScore } from "./savedAnswers.js";
+import type { AcceptedUploadItem, EvidenceUploadLink, StoredImage } from "./upload/evidenceUpload.js";
 
 export type SiteResearchLayer = "official" | "private";
 export type FindingSource = "data_service" | "site" | "judgment" | "host" | "local";
@@ -421,6 +422,21 @@ export interface ClockPort {
   now(): Date;
 }
 
+/**
+ * Takes screenshots from the user's own agent. The links it hands out are answered by
+ * `receiveEvidenceUpload`.
+ */
+export interface EvidenceUploadPort {
+  /** How many uploaded images the plan already has. */
+  countUploads(plan: Pick<StoredPlan, "id" | "host">): Promise<number>;
+  /** A one-time link that stores one image as evidence on the plan's site. */
+  createLink(
+    plan: Pick<StoredPlan, "id" | "host">,
+    item: AcceptedUploadItem,
+    now: Date,
+  ): Promise<EvidenceUploadLink>;
+}
+
 /** Port 7: Turns the figures of a draft into what the report page draws. */
 export interface FigurePort {
   /**
@@ -430,7 +446,12 @@ export interface FigurePort {
   finish(
     figure: ResolvedFigure,
     index: number,
-    context: { language: string; evidence: ReadonlyMap<string, EvidenceInfo> },
+    context: {
+      language: string;
+      evidence: ReadonlyMap<string, EvidenceInfo>;
+      /** Images by SHA-256, for figures that show one. */
+      media: ReadonlyMap<string, StoredImage>;
+    },
   ): { figure: FinishedFigure | null; problems: DraftProblem[] };
   /** Whether the data of a block has anything to draw. */
   blockDrawable(block: string, data: unknown): boolean;
@@ -834,4 +855,5 @@ export interface CorePorts {
   privatePlaybooks?: PrivatePlaybookStorePort;
   playbookNotes?: PlaybookNotesStorePort;
   playbookVerification?: PlaybookVerificationPort;
+  evidenceUploads?: EvidenceUploadPort;
 }

@@ -33,7 +33,7 @@ export const OPTIONAL_TOOL_SECTIONS = ['Local description', 'Local parameters'];
 export const OPTIONAL_HINT_SUBSECTIONS = ['Local'];
 
 // Verbs a tool name may start with. Each verb has one meaning across the tool set.
-export const TOOL_VERBS = ['search', 'get', 'buy', 'lookup', 'plan', 'confirm', 'query', 'quote', 'record', 'run', 'save', 'request', 'update', 'verify'];
+export const TOOL_VERBS = ['search', 'get', 'buy', 'lookup', 'plan', 'confirm', 'prepare', 'query', 'quote', 'record', 'run', 'save', 'request', 'update', 'verify'];
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 

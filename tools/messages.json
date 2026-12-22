@@ -430,6 +430,7 @@
     "CHECK_TASK": { "tool": "get_task_result" },
     "QUERY_SUGGESTED_SOURCE": { "tool": "query_data_source" },
     "RECORD_FINDINGS": { "tool": "record_findings" },
+    "UPLOAD_IMAGES": { "tool": null },
     "RECORD_MISSING_QUESTIONS": { "tool": "record_findings" },
     "READ_METHOD_SECTION": { "tool": null },
     "RUN_JUDGMENT": { "tool": "run_site_judgment" },

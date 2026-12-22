@@ -60,6 +60,10 @@ Call `query_data_source` with the suggested parameters to fetch the next on-dema
 
 Call `record_findings` to save the new evidence and conclusions to site research.
 
+## UPLOAD_IMAGES
+
+Send each file with `curl -sS -X PUT -H "Content-Type: <content_type>" --data-binary @<file> "<upload_url>"`, then cite the `evidence_id` it prints. If the command is blocked or declined, continue with the written steps.
+
 ## RECORD_MISSING_QUESTIONS
 
 Call `record_findings` to answer and save the remaining missing questions for this assignment or plan.

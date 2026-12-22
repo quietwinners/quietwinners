@@ -158,6 +158,8 @@ export interface TeardownHtmlOptions {
   theme?: ViewerRenderOptions["theme"];
   /** Link back to where the report was opened from, for reports shown by a server. */
   back?: { href: string; label: string };
+  /** Images as data URLs by their path in the report. Figures without theirs show no picture. */
+  images?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -166,7 +168,7 @@ export interface TeardownHtmlOptions {
  */
 export function exportTeardownHtml(
   teardown: SavedTeardown,
-  { language, messages, theme, back }: TeardownHtmlOptions,
+  { language, messages, theme, back, images }: TeardownHtmlOptions,
 ): string {
   const label = (key: string) => messages?.[key] ?? DEFAULT_MESSAGES[key] ?? key;
   const { report, ledger, evidence } = savedTeardownReport(teardown, language);
@@ -186,7 +188,7 @@ export function exportTeardownHtml(
       report,
       ledger,
       evidence,
-      mediaUrl: () => "",
+      mediaUrl: (path) => images?.get(path) ?? "",
       actions,
     }),
   });

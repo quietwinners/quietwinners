@@ -358,6 +358,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -402,6 +403,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -1019,6 +1021,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -1063,6 +1066,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -1296,6 +1300,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -1340,6 +1345,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -1753,6 +1759,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -1797,6 +1804,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -1991,6 +1999,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -2035,6 +2044,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -2899,6 +2909,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -2943,6 +2954,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -3188,6 +3200,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -3232,6 +3245,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -3888,6 +3902,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -3932,6 +3947,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -4570,6 +4586,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -4614,6 +4631,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -4984,6 +5002,313 @@
     },
     {
       "definition": {
+        "name": "prepare_evidence_upload",
+        "title": "Get upload links for screenshots",
+        "description": "Get one-time links to add screenshots from your hands-on test to the user's private Quiet Winners report. Use it only for screens the server cannot capture itself: input turning into output, a result page, a paywall that popped up, or the workspace after sign-in. Set `screenshot` true in `record_findings` for a public page instead. Costs no credits.\n\n**Capture only the core feature area. Never upload email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**\n\nEach link takes one PNG, JPEG, or WebP file up to 2 MB, works once, and expires after 10 minutes. A call takes up to 4 images and a plan up to 6. Send each file with one command:\n`curl -sS -X PUT -H \"Content-Type: image/png\" --data-binary @shot.png \"<upload_url>\"`\n\nThe command prints the `evidence_id` of the stored image. Cite it in `record_findings`, and in the `refs` of a `screenshot` figure in `save_teardown_report`. If a sandbox blocks the command or the user declines it, continue with the written steps: the teardown works without images.\n\nExample:\n```json\n{\"plan_id\":\"plan_123\",\"items\":[{\"ref\":\"paywall\",\"url\":\"https://example.com/app/export\",\"content_type\":\"image/png\",\"caption\":\"Paywall shown when exporting the third file\",\"logged_in\":true}]}\n```",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "plan_id": {
+              "description": "Plan id returned by `confirm_teardown_plan`. Pass it on every call for that plan.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "items": {
+              "description": "The images to upload, up to 4 per call and 6 per plan. Pick the ones a reader learns most from.",
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "description": "Temporary id unique within this call (such as paywall); must not start with lowercase \"e\". The link and the upload's answer repeat it.",
+                    "type": "string",
+                    "pattern": "^[A-Za-df-z0-9_-][A-Za-z0-9_-]{0,31}$"
+                  },
+                  "url": {
+                    "description": "Address of the page the image shows. The server keeps only the site and the path, since the rest can hold a session.",
+                    "type": "string",
+                    "pattern": "^https?://\\S+$",
+                    "maxLength": 2048
+                  },
+                  "content_type": {
+                    "description": "The file's real format. It must match both the file and the Content-Type header of the upload.",
+                    "type": "string",
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp"
+                    ]
+                  },
+                  "caption": {
+                    "description": "One line telling the reader what the image shows, in the report's language (up to 160 characters). It is printed under the image.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "logged_in": {
+                    "description": "True when the screen is only visible after signing in.",
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "ref",
+                  "url",
+                  "content_type",
+                  "caption"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "plan_id",
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "uploads": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "type": "string"
+                  },
+                  "upload_url": {
+                    "type": "string",
+                    "pattern": "^https?://\\S+$",
+                    "maxLength": 2048
+                  },
+                  "expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "ref",
+                  "upload_url",
+                  "expires_at"
+                ]
+              }
+            },
+            "versions": {
+              "type": "object",
+              "properties": {
+                "registry": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+                },
+                "interface": {
+                  "type": "string",
+                  "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+                },
+                "min_skill_version": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "registry",
+                "interface"
+              ]
+            },
+            "notices": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "enum": [
+                      "SKILL_NOT_INSTALLED",
+                      "SKILL_OUTDATED",
+                      "LOCKED_ROWS_HIDDEN",
+                      "OFFICIAL_REPORT_AVAILABLE",
+                      "OFFICIAL_REPORT_PURCHASED",
+                      "ACTIVE_PLAN_EXISTS",
+                      "HANDS_ON_SKIPPED",
+                      "BACKGROUND_QUESTIONS_ADDED",
+                      "CACHED_RESULT",
+                      "PARTIAL_FAILURE",
+                      "QUOTE_UNVERIFIED",
+                      "SOFT_LIMIT_EXCEEDED",
+                      "NUMBER_MISMATCH",
+                      "PARTIAL_ITEMS_STOPPED",
+                      "DOMAIN_REDIRECTS",
+                      "TASK_NOT_STARTED"
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "message"
+                ]
+              }
+            },
+            "next": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "hint": {
+                    "type": "string",
+                    "enum": [
+                      "TEARDOWN_THIS_SITE",
+                      "BUY_AFTER_USER_AGREES",
+                      "READ_CHAPTER",
+                      "READ_OFFICIAL_REPORT",
+                      "INSTALL_SKILL",
+                      "RESUME_ACTIVE_PLAN",
+                      "CONFIRM_AFTER_USER_AGREES",
+                      "CONFIRM_FREE_PLAN",
+                      "READ_SITE_WHILE_COLLECTING",
+                      "DISPATCH_ASSIGNMENTS",
+                      "CHECK_TASK",
+                      "QUERY_SUGGESTED_SOURCE",
+                      "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
+                      "RECORD_MISSING_QUESTIONS",
+                      "READ_METHOD_SECTION",
+                      "RUN_JUDGMENT",
+                      "RAISE_CAP_AFTER_USER_AGREES",
+                      "COMPLETE_PLAN",
+                      "CHECK_SITE_RESEARCH",
+                      "WRITE_FIGURES_FIRST",
+                      "FIX_AND_RECHECK",
+                      "SAVE_AFTER_CHECK",
+                      "SHARE_LINK",
+                      "OPEN_CONFIRM_PAGE",
+                      "REPLAN",
+                      "ADD_CREDITS",
+                      "READ_PLAYBOOK",
+                      "INSPECT_PRIVATE_PLAYBOOKS",
+                      "VERIFY_PLAYBOOK",
+                      "MERGE_OFFICIAL_UPDATE",
+                      "ALIGN_WITH_OFFICIAL",
+                      "OFFICIAL_WITHDRAWN",
+                      "RECHECK_OFFICIAL_RELATION",
+                      "INSPECT_PROJECTS",
+                      "CONNECT_ACCOUNT",
+                      "INSPECT_WATCHLIST",
+                      "CONFIRM_WATCHLIST_AFTER_USER_AGREES",
+                      "LOOKUP_REDIRECT_TARGET",
+                      "INSPECT_OPERATOR_PROFILE",
+                      "QUOTE_OPERATOR_XRAY",
+                      "CONFIRM_OPERATOR_XRAY_AFTER_USER_AGREES"
+                    ]
+                  },
+                  "tool": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "search_leaderboard",
+                          "get_teardown_report",
+                          "buy_teardown_report",
+                          "get_account_credits",
+                          "lookup_site_traffic",
+                          "plan_teardown",
+                          "confirm_teardown_plan",
+                          "query_data_source",
+                          "record_findings",
+                          "prepare_evidence_upload",
+                          "run_site_judgment",
+                          "get_site_research",
+                          "save_teardown_report",
+                          "request_hosted_teardown",
+                          "get_task_result",
+                          "search_playbooks",
+                          "get_playbook",
+                          "get_my_playbooks",
+                          "save_my_playbook",
+                          "update_my_playbook",
+                          "verify_my_playbook",
+                          "get_my_projects",
+                          "save_my_project",
+                          "get_watch_updates",
+                          "get_watchlist",
+                          "update_watchlist",
+                          "record_watch_feedback",
+                          "query_site_data",
+                          "get_operator_profile",
+                          "quote_operator_xray",
+                          "run_operator_xray"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "args": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "hint",
+                  "message"
+                ]
+              }
+            }
+          },
+          "required": [
+            "uploads",
+            "versions"
+          ]
+        },
+        "annotations": {
+          "title": "Get upload links for screenshots",
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": false,
+          "openWorldHint": false
+        }
+      },
+      "contract": {
+        "caller": "any",
+        "spends_credits": false,
+        "slow": false,
+        "errors": [
+          "INVALID_ARGUMENTS",
+          "INSUFFICIENT_SCOPE",
+          "PLAN_NOT_FOUND",
+          "PLAN_CLOSED",
+          "SERVICE_UNAVAILABLE",
+          "RATE_LIMITED",
+          "INTERNAL_ERROR"
+        ],
+        "local_description": "Get one-time links to add screenshots from your hands-on test to a report on this self-hosted Quiet Winners server. The server takes no screenshots itself, so this is how the homepage, input turning into output, a paywall that popped up, or the workspace after sign-in get into the report. Images are stored on this machine only.\n\n**Capture only the core feature area. Never upload email addresses, billing details, card numbers, API keys, personal settings, or other people's data.**\n\nEach link takes one PNG, JPEG, or WebP file up to 2 MB, works once, and expires after 10 minutes. A call takes up to 4 images and a plan up to 6. Send each file with one command:\n`curl -sS -X PUT -H \"Content-Type: image/png\" --data-binary @shot.png \"<upload_url>\"`\n\nThe command prints the `evidence_id` of the stored image. Cite it in `record_findings`, and in the `refs` of a `screenshot` figure in `save_teardown_report`. If a sandbox blocks the command or the user declines it, continue with the written steps: the teardown works without images.\n\nExample:\n```json\n{\"plan_id\":\"plan_123\",\"items\":[{\"ref\":\"result\",\"url\":\"https://example.com/app/result\",\"content_type\":\"image/png\",\"caption\":\"Result page after pasting a six-ingredient recipe\"}]}\n```",
+        "notices": [],
+        "hints": [
+          "UPLOAD_IMAGES"
+        ]
+      }
+    },
+    {
+      "definition": {
         "name": "run_site_judgment",
         "title": "Run revenue or engine judgment",
         "description": "For the main agent: run a Quiet Winners server-side `revenue` estimate or `engine` (growth engine) judgment inside a confirmed teardown plan at `quick` (initial) or `deep` (final) depth. Spends credits and requires an active `plan_id`.\n\nRuns ONLY `revenue` and `engine`. Judge `top_dependency`, `build_time`, `direction_verdict`, and `scores` yourself following the judgment methods and save them with `record_findings`.\n\nCall once the plan's `judgments` list includes the judgment and every prerequisite finding is saved (`JUDGMENT_INPUTS_MISSING` lists missing questions at zero charge).\n\nPrices appear in `plan_teardown`'s `judgments` quote; a fresh leaderboard `engine` `quick` judgment reuses free (`reused` true), while `revenue` is never reused from the leaderboard. Identical retries return cached results at zero charge. If every question in the judgment is `not_applicable` (such as a confirmed free site), it charges nothing and skips the per-plan run cap (`JUDGMENT_RUN_LIMIT_REACHED`). Slow calls return `pending` with `task_id` for `get_task_result`.",
@@ -5118,6 +5443,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -5162,6 +5488,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -6110,6 +6437,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -6154,6 +6482,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -6843,6 +7172,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -6887,6 +7217,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -7425,6 +7756,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -7469,6 +7801,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -7670,6 +8003,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -7714,6 +8048,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -7833,6 +8168,7 @@
                     "confirm_teardown_plan",
                     "query_data_source",
                     "record_findings",
+                    "prepare_evidence_upload",
                     "run_site_judgment",
                     "get_site_research",
                     "save_teardown_report",
@@ -7890,6 +8226,7 @@
                     "confirm_teardown_plan",
                     "query_data_source",
                     "record_findings",
+                    "prepare_evidence_upload",
                     "run_site_judgment",
                     "get_site_research",
                     "save_teardown_report",
@@ -8013,6 +8350,7 @@
                               "CHECK_TASK",
                               "QUERY_SUGGESTED_SOURCE",
                               "RECORD_FINDINGS",
+                              "UPLOAD_IMAGES",
                               "RECORD_MISSING_QUESTIONS",
                               "READ_METHOD_SECTION",
                               "RUN_JUDGMENT",
@@ -8057,6 +8395,7 @@
                                   "confirm_teardown_plan",
                                   "query_data_source",
                                   "record_findings",
+                                  "prepare_evidence_upload",
                                   "run_site_judgment",
                                   "get_site_research",
                                   "save_teardown_report",
@@ -9128,6 +9467,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -9172,6 +9512,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -10779,6 +11120,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -10823,6 +11165,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -12763,6 +13106,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -12807,6 +13151,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -14185,6 +14530,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -14229,6 +14575,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -18656,6 +19003,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -18700,6 +19048,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -22039,6 +22388,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -22083,6 +22433,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -23695,6 +24046,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -23739,6 +24091,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -24096,6 +24449,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -24140,6 +24494,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -24532,6 +24887,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -24576,6 +24932,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -25387,6 +25744,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -25431,6 +25789,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -25940,6 +26299,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -25984,6 +26344,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -26336,6 +26697,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -26380,6 +26742,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -26655,6 +27018,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -26699,6 +27063,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -27357,6 +27722,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -27401,6 +27767,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -27652,6 +28019,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -27696,6 +28064,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -27907,6 +28276,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -27951,6 +28321,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",
@@ -29455,6 +29826,11 @@
       "message": "Call `record_findings` to save the new evidence and conclusions to site research."
     },
     {
+      "code": "UPLOAD_IMAGES",
+      "tool": null,
+      "message": "Send each file with `curl -sS -X PUT -H \"Content-Type: <content_type>\" --data-binary @<file> \"<upload_url>\"`, then cite the `evidence_id` it prints. If the command is blocked or declined, continue with the written steps."
+    },
+    {
       "code": "RECORD_MISSING_QUESTIONS",
       "tool": "record_findings",
       "message": "Call `record_findings` to answer and save the remaining missing questions for this assignment or plan."
@@ -29703,6 +30079,7 @@
                       "CHECK_TASK",
                       "QUERY_SUGGESTED_SOURCE",
                       "RECORD_FINDINGS",
+                      "UPLOAD_IMAGES",
                       "RECORD_MISSING_QUESTIONS",
                       "READ_METHOD_SECTION",
                       "RUN_JUDGMENT",
@@ -29747,6 +30124,7 @@
                           "confirm_teardown_plan",
                           "query_data_source",
                           "record_findings",
+                          "prepare_evidence_upload",
                           "run_site_judgment",
                           "get_site_research",
                           "save_teardown_report",

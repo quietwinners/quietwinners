@@ -165,6 +165,11 @@ import {
   REJECTION_LIMIT,
 } from "./rules.js";
 import { savedKeyFacts, savedScorecard, shownEvidence } from "./savedAnswers.js";
+import {
+  checkEvidenceUploads,
+  type EvidenceUploadItem,
+  storedImagesOf,
+} from "./upload/evidenceUpload.js";
 
 const UNITS_PER_CREDIT = 10;
 const credits = (units: number) => Math.round(units) / UNITS_PER_CREDIT;
@@ -1820,6 +1825,35 @@ function openQuestions(required: Requirement, coverage: SiteResearchCoverage) {
   return { answered, missing, expired };
 }
 
+async function handlePrepareEvidenceUpload(
+  ports: CorePorts,
+  args: Record<string, unknown>,
+): Promise<McpToolOutcome> {
+  const planId = String(args.plan_id ?? "");
+  const plan = await ports.siteResearch.findPlanById(planId);
+  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+  if (!isOpenPlanStatus(plan.status)) {
+    throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
+  }
+  const uploads = ports.evidenceUploads;
+  if (!uploads) {
+    throw new McpToolError(
+      "SERVICE_UNAVAILABLE",
+      undefined,
+      undefined,
+      "This server cannot store images. Continue with the written steps.",
+    );
+  }
+  const checked = checkEvidenceUploads(
+    args.items as EvidenceUploadItem[],
+    await uploads.countUploads(plan),
+  );
+  if (!checked.ok) throw new McpToolError("INVALID_ARGUMENTS", { fields: checked.problems });
+  const now = ports.clock.now();
+  const links = await Promise.all(checked.items.map((item) => uploads.createLink(plan, item, now)));
+  return okOutcome({ uploads: links }, { next: [nextStep("UPLOAD_IMAGES")] });
+}
+
 async function handleSaveTeardownReport(
   ports: CorePorts,
   reg: Registry,
@@ -1891,6 +1925,9 @@ async function handleSaveTeardownReport(
   const evidence = new Map(
     evidenceRows.map((e) => [e.no, evidenceInfo({ ...e.line, kind: e.kind, url: e.url })]),
   );
+  const media = new Map(
+    evidenceRows.flatMap(({ line }) => storedImagesOf(line).map((image) => [image.sha256, image])),
+  );
   const refs: RefContext<StoredFinding> = {
     reg,
     findings: new Map(validFindings.map((f) => [f.findingId, f])),
@@ -1914,7 +1951,7 @@ async function handleSaveTeardownReport(
   ];
   const figures = resolved.figures.map((figure, k): StoredFigure => {
     if (figure.kind === "data_block" || !resolved.sound[k]) return figure;
-    const finished = ports.figures.finish(figure, k, { language, evidence });
+    const finished = ports.figures.finish(figure, k, { language, evidence, media });
     errors.push(...finished.problems);
     return finished.figure ? { ...figure, figure: finished.figure } : figure;
   });
@@ -5865,6 +5902,8 @@ export function createToolDispatcher(ports: CorePorts) {
         return handleGetSiteResearch(ports, reg, args);
       case "record_findings":
         return handleRecordFindings(ports, reg, args);
+      case "prepare_evidence_upload":
+        return handlePrepareEvidenceUpload(ports, args);
       case "query_data_source":
         return handleQueryDataSource(ports, reg, args);
       case "run_site_judgment":

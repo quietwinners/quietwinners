@@ -17,6 +17,7 @@ import type {
 import type { TeardownEvidence } from "@quietwinners/renderer/report/fromTeardown";
 import type { SavedTeardown } from "@quietwinners/renderer/report/savedTeardown";
 
+import type { LocalEvidenceImages } from "../storage/localEvidenceImages.js";
 import type { SiteSummaryRow, TeardownSummaryRow } from "../storage/sqlite.js";
 
 const numberOf = (evidenceNo: string) => Number(evidenceNo.slice(1));
@@ -71,6 +72,29 @@ export function toSavedTeardown(
       .sort((a, b) => numberOf(a.no) - numberOf(b.no))
       .map(toTeardownEvidence),
   };
+}
+
+/** Paths of the images the figures of a teardown show. */
+export function imagePathsOf({ figures }: Pick<StoredTeardown, "figures">): string[] {
+  const paths = figures.flatMap(({ figure }) => {
+    const { asset } = (figure ?? {}) as { asset?: { path?: unknown } };
+    return typeof asset?.path === "string" ? [asset.path] : [];
+  });
+  return [...new Set(paths)];
+}
+
+/** The same images as data URLs by path, for a report that has to stand on its own. */
+export async function embeddedImages(
+  teardown: Pick<StoredTeardown, "figures">,
+  images: Pick<LocalEvidenceImages, "read">,
+): Promise<Map<string, string>> {
+  const embedded = new Map<string, string>();
+  for (const path of imagePathsOf(teardown)) {
+    const image = await images.read(path);
+    if (image)
+      embedded.set(path, `data:${image.contentType};base64,${image.bytes.toString("base64")}`);
+  }
+  return embedded;
 }
 
 export function toDashboardData(params: {

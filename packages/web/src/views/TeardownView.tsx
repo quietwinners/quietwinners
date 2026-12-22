@@ -27,7 +27,6 @@ import { toggleTheme } from "../theme.js";
 configureReportUi({ Link: AppLink });
 
 const FULL = { state: "full" } as const;
-const NO_MEDIA = () => "";
 
 type Loaded =
   | { state: "loading" | "missing" | "failed" }
@@ -111,6 +110,10 @@ function SavedReport({
     () => savedTeardownReport(teardown, language),
     [teardown, language],
   );
+  const mediaUrl = useCallback(
+    (path: string) => `/api/teardowns/${encodeURIComponent(teardown.id)}/${path}`,
+    [teardown.id],
+  );
   const query = new URLSearchParams(search);
   const page = reportPageOf(query, report);
   const hrefFor = (target: ReportPageKey, hash?: string) =>
@@ -144,7 +147,7 @@ function SavedReport({
         access={FULL}
         ledger={ledger}
         evidence={evidence}
-        mediaUrl={NO_MEDIA}
+        mediaUrl={mediaUrl}
         hrefFor={hrefFor}
       />
     </ReportShellSlotContext>
