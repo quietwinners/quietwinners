@@ -19,12 +19,12 @@ const entry = (id, stars = 5) => ({
 const feedOf = (from, count) => ({ feed: { entry: Array.from({ length: count }, (_, i) => entry(from + i)) } });
 
 /** A stand-in for the site and Apple's feed. `feed` answers one page. */
-function world({ links = [APPLE], home = 200, feed = () => Response.json(feedOf(1, 3)) }) {
+function world({ links = [APPLE], head = "", home = 200, feed = () => Response.json(feedOf(1, 3)) }) {
   const asked = [];
   const fetchImpl = async (input) => {
     const url = new URL(String(input));
     if (url.hostname !== "itunes.apple.com")
-      return new Response(`<html><title>Acme</title>${links.map((href) => `<a href="${href}">app</a>`).join("")}</html>`, {
+      return new Response(`<html><title>Acme</title>${head}${links.map((href) => `<a href="${href}">app</a>`).join("")}</html>`, {
         status: home,
         headers: { "content-type": "text/html" },
       });
@@ -51,6 +51,14 @@ describe("app store reviews on a self-hosted server", () => {
     assert.equal(item.records[0].text, "Works\n\nReview number 1000");
     assert.equal(item.evidence[0].url, "https://apps.apple.com/us/app/id1477376905");
     assert.equal(asked.length, 2);
+  });
+
+  it("takes the app the site announces in its banner tag before the ones it links to", async () => {
+    const head = '<meta name="apple-itunes-app" content="app-id=570060128">';
+    for (const links of [[], [APPLE]]) {
+      const item = await world({ head, links }).collect();
+      assert.equal(item.value[0].url, "https://apps.apple.com/us/app/id570060128");
+    }
   });
 
   it("stops at a short page, and keeps the first page when the second fails", async () => {

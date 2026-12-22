@@ -55,6 +55,19 @@ const STORES: Readonly<Record<AppStoreName, { name: string; site: string }>> = {
   google_play: { name: "Google Play", site: "play.google.com" },
 };
 
+/**
+ * The App Store page of the app a site announces with Apple's own tag, which shows a banner for it in
+ * Safari: <meta name="apple-itunes-app" content="app-id=...">. Null when the page has none.
+ */
+export function bannerAppUrl(html: string): string | null {
+  for (const [tag] of html.matchAll(/<meta\b[^>]{0,500}>/gi)) {
+    if (!/\bname\s*=\s*["']?apple-itunes-app\b/i.test(tag)) continue;
+    const id = /\bapp-id\s*=\s*(\d{5,12})(?!\d)/i.exec(tag)?.[1];
+    if (id) return `https://apps.apple.com/us/app/id${id}`;
+  }
+  return null;
+}
+
 // ---- Apple's public review feed ----
 
 /** One page of the feed, newest reviews first. Apple serves pages 1 to 10. */

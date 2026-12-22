@@ -4,6 +4,7 @@ import {
   APP_REVIEWS_QUESTION,
   appReviewsAnswer,
   archiveReader,
+  bannerAppUrl,
   PAGE_HISTORY_QUESTION,
   pageHistoryAnswer,
   PRICING_SEGMENTS,
@@ -626,7 +627,8 @@ export class LocalDataFetcher implements DataFetcherPort {
         const ogSiteName = extractMeta(res.text, "og:site_name");
         const canonicalUrl = extractCanonical(res.text);
         const jsonLd = extractJsonLd(res.text);
-        const links = extractHrefLinks(res.text, res.url);
+        // The app a site announces in its banner tag is its own, so it goes before the ones it links to
+        const links = [bannerAppUrl(res.text) ?? [], extractHrefLinks(res.text, res.url)].flat();
         return {
           ok: res.status > 0 && res.status < 500,
           url: res.url,

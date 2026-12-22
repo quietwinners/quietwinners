@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { appleReviewsUrl, appReviewsAnswer, keepReviews, parseAppleReviews } from "../dist/index.js";
+import { appleReviewsUrl, appReviewsAnswer, bannerAppUrl, keepReviews, parseAppleReviews } from "../dist/index.js";
 
 const APP = "https://apps.apple.com/us/app/meals/id1477376905";
 const PLAY = "https://play.google.com/store/apps/details?id=example.meals";
@@ -17,6 +17,26 @@ const entry = (id, more = {}) => ({
   ...more,
 });
 const review = (more = {}) => ({ ...parseAppleReviews({ feed: { entry: entry(1) } })[0], ...more });
+
+describe("the app a site announces", () => {
+  it("is read from Apple's banner tag, however it is written", () => {
+    for (const tag of [
+      '<meta name="apple-itunes-app" content="app-id=570060128">',
+      "<meta content='app-id=570060128, app-argument=https://acme.example/' name='apple-itunes-app' />",
+      "<META NAME=apple-itunes-app CONTENT=app-id=570060128>",
+    ])
+      assert.equal(bannerAppUrl(`<head><meta charset="utf-8">${tag}</head>`), "https://apps.apple.com/us/app/id570060128", tag);
+  });
+
+  it("is nothing without the tag, or without a usable number in it", () => {
+    for (const html of ["", "<p>apple-itunes-app app-id=570060128</p>", '<meta name="apple-itunes-app" content="app-id=">', '<meta name="description" content="app-id=570060128">', '<meta name="apple-itunes-app" content="app-id=1234567890123456">'])
+      assert.equal(bannerAppUrl(html), null, html);
+    // Stays fast on a page full of open tags
+    const started = Date.now();
+    assert.equal(bannerAppUrl("<meta ".repeat(200_000)), null);
+    assert.ok(Date.now() - started < 1_000);
+  });
+});
 
 describe("Apple's review feed", () => {
   it("asks for the newest reviews of one app, page by page", () => {
