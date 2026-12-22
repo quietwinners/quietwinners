@@ -2,7 +2,7 @@
 // data questions (b:<question ID>, with .<field> for one field of the answer). Whoever saves a
 // teardown resolves its figures here, so a reference shows the same value wherever it is saved.
 
-import { planTimeOf } from "./buildPlan.js";
+import { type DraftTime, planTimeOf, statesTime } from "./buildPlan.js";
 import { ANSWERS_SCHEMA } from "./contract.js";
 import { type CoverageFinding, findingIsFresh } from "./coverage.js";
 import type { DraftFigure, DraftProblem } from "./draft.js";
@@ -283,6 +283,8 @@ export function resolveRef<F extends CitedFinding>(
   return fromFinding(finding, field ?? null);
 }
 
+const timeText = (time: DraftTime) => displayValue(planTimeOf(time)) ?? "";
+
 /** Resolves every reference of `figures[k]`; the ones that cannot be resolved go to `problems`. */
 function resolveFigure<F extends CitedFinding>(
   ctx: RefContext<F>,
@@ -314,11 +316,16 @@ function resolveFigure<F extends CitedFinding>(
         });
         return null;
       }
-      const { display, source } = result.resolved;
-      shows.push({ label, value: display, source });
+      const { display, source, value } = result.resolved;
+      if (figure.kind !== "build_plan") shows.push({ label, value: display, source });
+      else if (statesTime(value)) shows.push({ label, value: timeText(value), source });
+      // Any other value a step cites is only its source: the page prints none of it
       return result.resolved;
     });
-    if (row.time) shows.push({ label: row.label, value: displayValue(planTimeOf(row.time)) ?? "" });
+    if (row.time) {
+      const source = values.find((value) => value?.source)?.source;
+      shows.push({ label: row.label, value: timeText(row.time), ...(source ? { source } : {}) });
+    }
     return values;
   });
   const refs = (figure.refs ?? []).flatMap((ref, i) => {
@@ -386,7 +393,7 @@ export async function resolveDraftFigures<F extends CitedFinding>(
         out.problems.push({
           code: "NO_BLOCK_DATA",
           path: `${path}.block`,
-          problem: `there is no ${draft.block} data for this site yet; leave this block out`,
+          problem: `${draft.block} has nothing to draw for this site; leave this block out`,
         });
       }
     }

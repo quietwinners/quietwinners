@@ -86,8 +86,8 @@ test("other figures take neither, whether or not they have rows", () => {
 
 test("a check shows the times and the features left for later as readers will see them", async () => {
   const reg = defaultRegistry();
-  const finding = {
-    findingId: "plan",
+  const finding = (findingId, value) => ({
+    findingId,
     question: "build_time.estimate",
     param: null,
     layer: "private",
@@ -95,15 +95,19 @@ test("a check shows the times and the features left for later as readers will se
     version: 1,
     status: "supported",
     claimType: "estimated",
-    value: "About three weeks",
+    value,
     statement: "About three weeks.",
     asOf: "2026-11-20",
-  };
+  });
+  const found = [
+    finding("plan", "Six steps, about three weeks, a few hundred dollars"),
+    finding("review", { low: 1, high: 2, unit: "weeks" }),
+  ];
   const { shown, problems: unresolved } = await resolveDraftFigures(
     {
       reg,
-      findings: new Map([["plan", finding]]),
-      latestByQuestion: latestFindings(reg, [finding], new Date("2026-12-01T00:00:00Z")),
+      findings: new Map(found.map((f) => [f.findingId, f])),
+      latestByQuestion: latestFindings(reg, found, new Date("2026-12-01T00:00:00Z")),
       evidence: new Map(),
       numbersOf: () => ["e4"],
     },
@@ -111,7 +115,8 @@ test("a check shows the times and the features left for later as readers will se
       plan(
         [
           row("Editor", [{ text: "Upload and trim" }, basis], { step: "work", time: days(3, 5) }),
-          row("App review", [basis], { step: "wait", time: { low: 1, high: 2, unit: "weeks" } }),
+          row("App review", [{ ref: "f:review" }], { step: "wait" }),
+          row("Launch", [basis], { step: "work" }),
         ],
         { not_in_first: ["Team accounts", "Public API"] },
       ),
@@ -122,10 +127,9 @@ test("a check shows the times and the features left for later as readers will se
   assert.deepEqual(unresolved, []);
   assert.deepEqual(shown[0].shows, [
     { label: "Editor", value: "Upload and trim" },
-    { label: "Editor", value: "About three weeks", source: "e4" },
-    { label: "Editor", value: "3\u20135 days" },
-    { label: "App review", value: "About three weeks", source: "e4" },
-    { label: "App review", value: "7\u201314 days" },
+    // What the time rests on is its source; the page prints none of its words
+    { label: "Editor", value: "3\u20135 days", source: "e4" },
+    { label: "App review", value: "7\u201314 days", source: "e4" },
     { label: "not_in_first", value: "Team accounts; Public API" },
   ]);
   assert.deepEqual(planTimeOf({ low: 2, unit: "months" }), { low: 2, high: 2, unit: "months" });

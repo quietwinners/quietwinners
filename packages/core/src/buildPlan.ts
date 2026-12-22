@@ -7,7 +7,7 @@ import type { DraftFigure, DraftProblem } from "./draft.js";
 export interface DraftTime {
   low: number;
   /** Upper end, when the time is a range. */
-  high?: number;
+  high?: number | null;
   unit: "hours" | "days" | "weeks" | "months";
 }
 
@@ -19,9 +19,17 @@ export interface PlanTime {
 }
 
 const DAYS_PER_WEEK = 7;
+const UNITS: ReadonlySet<unknown> = new Set<DraftTime["unit"]>(["hours", "days", "weeks", "months"]);
+
+/** Whether a value a row cites is itself how long the step takes, rather than only its source. */
+export function statesTime(value: unknown): value is DraftTime {
+  const { low, unit } = (value ?? {}) as Partial<DraftTime>;
+  return typeof low === "number" && UNITS.has(unit);
+}
 
 /** One number stands for both ends. Weeks become days, because a build plan has no bar for weeks. */
-export function planTimeOf({ low, high = low, unit }: DraftTime): PlanTime {
+export function planTimeOf({ low, high: end, unit }: DraftTime): PlanTime {
+  const high = end ?? low;
   return unit === "weeks"
     ? { low: low * DAYS_PER_WEEK, high: high * DAYS_PER_WEEK, unit: "days" }
     : { low, high, unit };
@@ -66,7 +74,8 @@ export function buildPlanProblems(figures: readonly DraftFigure[]): DraftProblem
           `rows[${r}].time`,
           "a gate row waits for a condition and has no time; put the time on a work or wait row",
         );
-      const { low, high = low } = time;
+      const { low } = time;
+      const high = time.high ?? low;
       if (low <= 0) at("FIGURE_VALUE", `rows[${r}].time.low`, "a step's time is more than zero");
       else if (high < low)
         at(

@@ -1,7 +1,7 @@
 // Figures that show words: quote cards, tables, test logs, contrasts, and build plans.
 
 import type { DraftProblem } from "@quietwinners/core";
-import { planTimeOf } from "@quietwinners/core/browser";
+import { planTimeOf, statesTime } from "@quietwinners/core/browser";
 
 import { fieldsOf } from "../lib/fields.js";
 import type {
@@ -254,14 +254,8 @@ export function contrast(job: FinishJob): FigureOf<"bull_bear"> | null {
   };
 }
 
-const PLAN_UNITS: ReadonlySet<string> = new Set<PlanSpan["unit"] | "weeks">([
-  "hours",
-  "days",
-  "weeks",
-  "months",
-]);
-/** Times in other units are refused rather than passed over. */
-const OTHER_TIME_UNITS: ReadonlySet<string> = new Set([
+/** Times a build plan has no bar for. They are refused rather than passed over. */
+const OTHER_TIME_UNITS: ReadonlySet<unknown> = new Set([
   "milliseconds",
   "seconds",
   "minutes",
@@ -270,16 +264,17 @@ const OTHER_TIME_UNITS: ReadonlySet<string> = new Set([
 
 /** The time a value states, why a plan cannot show it, or null for a value that is no time. */
 function planTime(value: unknown): PlanSpan | { problem: string } | null {
-  const { low, high: end, unit } = fieldsOf(value) ?? {};
-  if (typeof low !== "number" || !Number.isFinite(low) || typeof unit !== "string") return null;
+  const unit = fieldsOf(value)?.unit;
   if (OTHER_TIME_UNITS.has(unit))
-    return { problem: `a build step's time is in hours, days, weeks or months; this one is in ${unit}` };
-  if (!PLAN_UNITS.has(unit)) return null;
-  const high = typeof end === "number" && Number.isFinite(end) ? end : low;
-  if (high < low)
-    return { problem: `this range ends at ${high}, below where it starts (${low})` };
-  if (low <= 0) return { problem: "a build step's time is more than zero" };
-  return planTimeOf({ low, high, unit: unit as PlanSpan["unit"] | "weeks" });
+    return {
+      problem: `a build step's time is in hours, days, weeks or months; this one is in ${String(unit)}`,
+    };
+  if (!statesTime(value)) return null;
+  const time = planTimeOf(value);
+  if (time.high < time.low)
+    return { problem: `this range ends at ${value.high}, below where it starts (${value.low})` };
+  if (time.low <= 0) return { problem: "a build step's time is more than zero" };
+  return time;
 }
 
 /**
