@@ -102,7 +102,8 @@
             "check": { "type": "string", "enum": ["verified", "host_quoted_unverified", "observation", "rejected"] },
             "reason_code": { "anyOf": [{ "type": "string", "x-contract": "item_errors" }, { "type": "null" }] },
             "detail": { "type": "string" },
-            "screenshot": { "type": "string", "enum": ["queued", "none"] }
+            "screenshot": { "type": "string", "enum": ["captured", "failed", "skipped", "none"] },
+            "screenshot_note": { "type": "string" }
           },
           "required": ["ref", "evidence_id", "check"]
         }

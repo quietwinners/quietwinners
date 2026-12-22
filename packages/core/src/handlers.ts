@@ -1205,6 +1205,9 @@ async function answerableData(
   return (id) => reg.questions.get(id)?.kind !== "data" || available.has(id);
 }
 
+/** Why a requested screenshot was not taken on a self-hosted server. */
+const NO_LOCAL_SCREENSHOTS = "A self-hosted server takes no screenshots; the evidence is saved as text.";
+
 /** Reddit cannot be opened to check a quote, so the post has to come through a query first. */
 export const UNREAD_REDDIT_QUOTE =
   "Reddit pages cannot be opened to check a quote. Read the thread with query_data_source (question social.mentions, items [{\"url\": \"<the post's link>\"}]), then cite the ref of the post or comment.";
@@ -1332,6 +1335,13 @@ async function handleRecordFindings(
       screenshot: "none",
     });
   };
+  const screenshotAsked = new Set(
+    evidenceInputs.filter((e) => e.screenshot === true).map((e) => String(e.ref)),
+  );
+  const screenshotOf = (ref: string) =>
+    screenshotAsked.has(ref)
+      ? { screenshot: "skipped", screenshot_note: NO_LOCAL_SCREENSHOTS }
+      : { screenshot: "none" };
   // The same quote or observation is stored once, whichever call or ref it comes under
   const sameAs = (item: NewEvidenceInput, other: Pick<NewEvidenceInput, "kind" | "url" | "line">) =>
     other.kind === item.kind &&
@@ -1346,7 +1356,7 @@ async function handleRecordFindings(
         ref,
         evidence_id: same.no,
         check: same.check ?? "verified",
-        screenshot: "none",
+        ...screenshotOf(ref),
       });
       return;
     }
@@ -1435,7 +1445,7 @@ async function handleRecordFindings(
           ref,
           evidence_id: ev.no,
           check: ev.check ?? "verified",
-          screenshot: "none",
+          ...screenshotOf(ref),
         });
       }
     });

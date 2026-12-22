@@ -3675,7 +3675,7 @@
       "definition": {
         "name": "query_data_source",
         "title": "Query a paid data source",
-        "description": "For research subagents: query Quiet Winners paid data sources inside a confirmed teardown plan (requires an active `plan_id`; contacts external sources and spends credits).\n\nUse for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source that failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch `items` per call. Do not re-fetch automatic sources that already matched the right entity, and use `lookup_site_traffic` or `search_leaderboard` outside a plan.\n\nEach post or comment from `social.mentions` has its own `ref` (such as s3-7): cite that `ref` in `record_findings`, which saves it as evidence. Search as often as the product needs; a Reddit post's `url` alone reads that thread with its comments.\n\nBills per item — or per matching `country`/`language` batch for `demand_terms.volume` (batch same-country, same-language keywords in one call) — within `max_credits` (`PLAN_CAP_REACHED`); identical retries return `cached` free. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items charge nothing, leave other items intact, and set `error_code`: `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, or `SITE_RESTRICTED`.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"question\":\"traffic.rivals\",\"items\":[{\"host\":\"rival-a.example\"},{\"host\":\"rival-b.example\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"demand_terms.volume\",\"items\":[{\"keyword\":\"nutrition label maker\",\"country\":\"US\",\"language\":\"en\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"reddit\",\"since\":\"2026-01-01\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"url\":\"https://www.reddit.com/r/startups/comments/1abc2de/example_review/\"}]}\n```",
+        "description": "For research subagents: query Quiet Winners paid data sources inside a confirmed teardown plan (requires an active `plan_id`; contacts external sources and spends credits).\n\nUse for `agent_triggered_sources` once inputs are ready (e.g., `rivals.list` before `traffic.rivals`), prefilled `suggested_queries` from `record_findings`, or retrying an automatic source that failed or matched the wrong page or account (pass the exact URL or advertiser name). Batch `items` per call. Do not re-fetch automatic sources that already matched the right entity, and use `lookup_site_traffic` or `search_leaderboard` outside a plan.\n\nEach post or comment from `social.mentions` has its own `ref` (such as s3-7): cite that `ref` in `record_findings`, which saves it as evidence. Search as often as the product needs; a Reddit post's `url` alone reads that thread with its comments.\n\nBills per item — or per matching `country`/`language` batch for `demand_terms.volume` (batch same-country, same-language keywords in one call) — within `max_credits` (`PLAN_CAP_REACHED`); identical retries return `cached` free. Returns per-item `status` (`ok`, `cached`, `failed`, `rejected`), `summary`, `records`, `evidence_id`, and `plan` spend; slow calls return `pending` with `task_id` for `get_task_result`. Failed or rejected items charge nothing, say why in `summary`, and set `error_code`: `SOURCE_UNAVAILABLE`, `INTERNAL_ERROR`, `INVALID_ARGUMENTS`, or `SITE_RESTRICTED`.\n\nExamples:\n```json\n{\"plan_id\":\"plan_123\",\"question\":\"traffic.rivals\",\"items\":[{\"host\":\"rival-a.example\"},{\"host\":\"rival-b.example\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"demand_terms.volume\",\"items\":[{\"keyword\":\"nutrition label maker\",\"country\":\"US\",\"language\":\"en\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"query\":\"example.com\",\"platform\":\"reddit\",\"since\":\"2026-01-01\"}]}\n{\"plan_id\":\"plan_123\",\"question\":\"social.mentions\",\"items\":[{\"url\":\"https://www.reddit.com/r/startups/comments/1abc2de/example_review/\"}]}\n```",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -4272,7 +4272,7 @@
                     }
                   },
                   "screenshot": {
-                    "description": "Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Most quotes need none. Never upload local images.",
+                    "description": "Set true only when the report should display this public page as an image; each new capture costs credits (repeated requests for the same page reuse it free). Most quotes need none. Never upload local images. When the reply says `failed` or `skipped`, the evidence is still saved and `screenshot_note` gives the reason.",
                     "type": "boolean",
                     "default": false
                   }
@@ -4725,9 +4725,14 @@
                       "screenshot": {
                         "type": "string",
                         "enum": [
-                          "queued",
+                          "captured",
+                          "failed",
+                          "skipped",
                           "none"
                         ]
+                      },
+                      "screenshot_note": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -5468,7 +5473,7 @@
       "definition": {
         "name": "get_site_research",
         "title": "Inspect a site's research",
-        "description": "Read your private Quiet Winners site research for a site you are tearing down (or tore down earlier), including plan status, coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.\n\nEach site keeps private research visible only to your account and reused across follow-up teardowns (leaderboard sites also include baseline traffic and registration data). Use this to resume an active plan after switching chats or compaction, inspect automatic data after `confirm_teardown_plan`, verify gaps before judging or saving, or load findings one chapter at a time while drafting. Use `get_teardown_report` for official published reports. Filter with `views` or `units` while drafting instead of pulling everything at once.\n\nDefault `detail` `gaps` returns `plan` status/spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses (failed sources may include a `note`). Pass `detail` `findings` for paginated `findings` (`cursor`, `limit`). Hosted calls may also return read-only unverified leads in `related_brief`, including `related_brief.operator_clue` (`operator_slug`, `display_name`, `identity_tier`, `visible_site_count`, `link_tier`; ignore deprecated `related_brief.operators`); operator profile lookups (`get_operator_profile`) are coming soon, so do not offer them unprompted and verify original URLs before citing.",
+        "description": "Read your private Quiet Winners site research for a site you are tearing down (or tore down earlier), including plan status, coverage, missing or expired items, automatic data status, and optionally recorded findings. Read-only and spends no credits.\n\nEach site keeps private research visible only to your account and reused across follow-up teardowns (leaderboard sites also include baseline traffic and registration data). Use this to resume an active plan after switching chats or compaction, inspect automatic data after `confirm_teardown_plan`, verify gaps before judging or saving, or load findings one chapter at a time while drafting. Use `get_teardown_report` for official published reports. Filter with `views` or `units` while drafting instead of pulling everything at once.\n\nDefault `detail` `gaps` returns `plan` status/spend, `coverage` (`required`, `answered`, `missing`, `expired`, `not_tested`), and `auto_data` statuses (failed sources say why in `note`). Pass `detail` `findings` for paginated `findings` (`cursor`, `limit`). Hosted calls may also return read-only unverified leads in `related_brief`, including `related_brief.operator_clue` (`operator_slug`, `display_name`, `identity_tier`, `visible_site_count`, `link_tier`; ignore deprecated `related_brief.operators`); operator profile lookups (`get_operator_profile`) are coming soon, so do not offer them unprompted and verify original URLs before citing.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -6601,7 +6606,7 @@
                     "additionalProperties": false
                   },
                   "refs": {
-                    "description": "Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots queued via `record_findings`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.",
+                    "description": "Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots captured via `record_findings`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.",
                     "type": "array",
                     "maxItems": 20,
                     "items": {
