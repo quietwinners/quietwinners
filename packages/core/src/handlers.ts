@@ -1907,6 +1907,8 @@ async function handleSaveTeardownReport(
     numbersOf: (f) => f.evidenceNos,
   };
 
+  const known = new Set(evidence.keys());
+  const answers = { reg, findings: validFindings, now, numbersOf: refs.numbersOf };
   const lengthCheck = checkLengths(draft, language);
   const shapeErrs = figureShapeProblems(draft.figures ?? []);
   const resolved = await resolveDraftFigures(refs, draft.figures ?? [], shapeErrs, async (block) => {
@@ -1915,8 +1917,8 @@ async function handleSaveTeardownReport(
   });
   const errors = [
     ...lengthCheck.hard,
-    ...textProblems(draft, new Set(evidence.keys())),
-    ...readerProblems(draft, new Set(evidence.keys())),
+    ...textProblems(draft, known),
+    ...readerProblems(draft, known, answers),
     ...shapeErrs,
     ...resolved.problems,
   ];
@@ -1932,7 +1934,7 @@ async function handleSaveTeardownReport(
 
   const warnings: DraftProblem[] = [
     ...lengthCheck.soft,
-    ...readerWarnings(draft, { reg, findings: validFindings, now }),
+    ...readerWarnings(draft, answers),
   ];
   if (missing.length || expired.length) {
     warnings.push({
@@ -1970,7 +1972,6 @@ async function handleSaveTeardownReport(
   }
 
   const teardownId = randomUUID();
-  const answers = { reg, findings: validFindings, now, numbersOf: refs.numbersOf };
   const keyFacts = savedKeyFacts(answers, draft.cover_lines);
   const scorecard = draft.include_scorecard ? savedScorecard(answers, draft.score_basis) : null;
   const cited = new Set([

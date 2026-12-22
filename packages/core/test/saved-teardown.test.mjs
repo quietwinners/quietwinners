@@ -186,6 +186,7 @@ test("words for readers carry no stray marks, and a code block is closed", () =>
       ],
     },
     new Set(["e1"]),
+    answers([]),
   );
   assert.deepEqual(
     problems.map(({ code, path }) => [code, path]),
@@ -198,7 +199,52 @@ test("words for readers carry no stray marks, and a code block is closed", () =>
       ["CODE_BLOCK_MARKS", "chapters[0].sections[2].body"],
     ],
   );
-  assert.deepEqual(readerProblems({}, new Set()), []);
+  assert.deepEqual(readerProblems({}, new Set(), answers([])), []);
+});
+
+const chapter = (key, ...bodies) => ({
+  key,
+  title: key,
+  sections: bodies.map((body, i) => ({ heading: `${key} ${i + 1}`, body })),
+});
+
+test("a score needs its reason, and the starter prompt a block to copy", () => {
+  const findings = [
+    finding("demand", "scores.demand", 4),
+    finding("build", "scores.build", "undetermined", { status: "uncertain" }),
+    finding("growth", "scores.growth", null, { status: "not_found" }),
+    finding("old", "scores.entry", 3, { asOf: "2020-01-01" }),
+  ];
+  const wrong = (draft) =>
+    readerProblems(draft, new Set(["e1"]), answers(findings)).map(({ code, path }) => `${code} ${path}`);
+  const prompt = "Paste this:\n\n```\nBuild me an editor.\n```";
+  const draft = {
+    one_pager: { headline: "" },
+    include_scorecard: true,
+    score_basis: { demand: "Asked for often [e1].", build: " " },
+    chapters: [chapter("growth", "Search leads."), chapter("build", "The angle.", "Build me an editor.")],
+  };
+  // Growth has no score, and the one on entry is out of date, so neither is shown
+  assert.deepEqual(wrong(draft), [
+    "SCORE_BASIS_MISSING score_basis.build",
+    "STARTER_PROMPT_NOT_FENCED chapters[1]",
+  ]);
+  const { chapters, one_pager: onePager, ...words } = draft;
+  const basis = ["SCORE_BASIS_MISSING score_basis.build"];
+  assert.deepEqual(wrong({ ...words, one_pager: onePager }), basis);
+  assert.deepEqual(wrong({ ...words, chapters: [chapter("growth", "Search leads.")] }), basis);
+  assert.deepEqual(wrong({ ...words, figures: [] }), [], "a check of figures alone asks for neither");
+  assert.deepEqual(wrong({ ...draft, include_scorecard: false, chapters: [chapter("build", "", prompt)] }), []);
+  assert.deepEqual(wrong({ chapters: [chapter("growth", "Search leads.")] }), []);
+  // A block that is never closed is no block to copy
+  assert.deepEqual(wrong({ chapters: [chapter("build", prompt.slice(0, -3))] }), [
+    "STARTER_PROMPT_NOT_FENCED chapters[0]",
+    "CODE_BLOCK_OPEN chapters[0].sections[0].body",
+  ]);
+  assert.deepEqual(
+    wrong({ ...draft, score_basis: { ...draft.score_basis, build: "Parts exist [e1]." }, chapters: [chapter("build", prompt)] }),
+    [],
+  );
 });
 
 test("a draft is told what readers would miss, and only about answers there are", () => {
@@ -207,31 +253,18 @@ test("a draft is told what readers would miss, and only about answers there are"
     finding("dependency", "top_dependency.fact", "Google search"),
     finding("funding", "team.funding", null, { status: "not_found" }),
     finding("demand", "scores.demand", 4),
-    finding("build", "scores.build", "undetermined", { status: "uncertain" }),
-    finding("old", "scores.entry", 3, { asOf: "2020-01-01" }),
   ];
-  const chapter = (key, body) => ({ key, title: key, sections: [{ heading: key, body }] });
   const missed = (draft) =>
     readerWarnings(draft, { reg, findings, now }).map(({ code, path }) => `${code} ${path}`);
   const draft = {
     one_pager: { headline: "" },
     cover_lines: { growth_engine: "Pages that rank on Google" },
     include_scorecard: true,
-    score_basis: { demand: "Asked for often [e1]." },
-    chapters: [chapter("growth", "Search leads."), chapter("build", "Build me an editor.")],
+    chapters: [chapter("growth", "Search leads.")],
   };
-  assert.deepEqual(missed(draft), [
-    "COVER_LINE_MISSING cover_lines.top_dependency",
-    "SCORE_BASIS_MISSING score_basis.build",
-    "STARTER_PROMPT_NOT_FENCED chapters[1]",
-  ]);
+  assert.deepEqual(missed(draft), ["COVER_LINE_MISSING cover_lines.top_dependency"]);
   assert.deepEqual(
-    missed({
-      ...draft,
-      cover_lines: { ...draft.cover_lines, top_dependency: "Google" },
-      include_scorecard: false,
-      chapters: [chapter("build", "Paste this:\n\n```\nBuild me an editor.\n```")],
-    }),
+    missed({ ...draft, cover_lines: { ...draft.cover_lines, top_dependency: "Google" } }),
     [],
   );
   assert.deepEqual(missed({ figures: [] }), [], "a check of figures alone asks for nothing");
@@ -261,6 +294,7 @@ test("timeline events check dates, marks, citations, and warn when overview omit
       ],
     },
     new Set(["e1"]),
+    answers([]),
   );
   assert.deepEqual(
     problems.map(({ code, path }) => [code, path]),

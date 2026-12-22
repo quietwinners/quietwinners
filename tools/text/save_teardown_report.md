@@ -86,7 +86,7 @@ Short section heading, phrased naturally in the report language (hard length lim
 
 ### chapters[].sections[].body
 
-Section prose using paragraphs, bullet lists, and bold emphasis only. Put text readers copy whole, such as the `build` starter prompt, in a fenced code block with no evidence ids or figures inside. Cite evidence as `[e12]` or `[e12, e15]`. Place each figure once after the paragraph that first discusses it, on a standalone paragraph holding only `[fig:figure-id]` inside its `figures[].chapter` (inline `[fig:figure-id]` renders as a link). Explain what figures cannot show, skip buzzwords and stiff contrasts, and claim causes only when evidence supports them.
+Section prose using paragraphs, bullet lists, and bold emphasis only. Put text readers copy whole in a fenced code block with no evidence ids or figures inside; the `build` chapter needs one holding the whole starter prompt. Cite evidence as `[e12]` or `[e12, e15]`. Place each figure once after the paragraph that first discusses it, on a standalone paragraph holding only `[fig:figure-id]` inside its `figures[].chapter` (inline `[fig:figure-id]` renders as a link). Explain what figures cannot show, skip buzzwords and stiff contrasts, and claim causes only when evidence supports them.
 
 ### chapters[].sections[].takeaway
 
@@ -206,7 +206,7 @@ Features the site has that the first version in a `build_plan` leaves for later,
 
 ### include_scorecard
 
-Set to true to render the five-dimension scorecard from the `scores` findings stored in site research. Omit or leave false if no scorecard was evaluated.
+Set to true to render the five-dimension scorecard from the `scores` findings stored in site research, each with its `score_basis`. Omit or leave false if no scorecard was evaluated.
 
 ### cover_lines
 
@@ -226,7 +226,7 @@ How the site is funded, from `team.funding` (such as "Self-funded"). Omit it whe
 
 ### score_basis
 
-Why each dimension got its score, in one or two sentences for readers, shown with the scorecard when `include_scorecard` is true. Give the facts behind the score with evidence ids (`[e12]`); leave out the score itself, rubric wording, question ids, and figures.
+Why each dimension got its score, in one or two sentences for readers, shown with the scorecard. When `include_scorecard` is true, every dimension that has a score needs one. Give the facts behind the score with evidence ids (`[e12]`); leave out the score itself, rubric wording, question ids, and figures.
 
 ### score_basis.demand
 
