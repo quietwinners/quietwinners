@@ -617,6 +617,7 @@ describe("not found is not the same as not read", () => {
       rejectionLimitReached: false,
       evidence: () => ({ found: false }),
       candidateIds: null,
+      postsSearched: true,
       unreadSources,
     });
 
@@ -647,25 +648,45 @@ describe("not found is not the same as not read", () => {
     assert.equal(both.accepted, true);
   });
 
-  test("a source of ours that never came back cannot be listed as checked", () => {
-    const scope = { source_types: ["community", "review_sites", "app_store"] };
-    const verdict = check({ ...base, search_scope: scope }, new Map([["community", "social.mentions"]]));
-    assert.equal(verdict.accepted, false);
-    assert.ok(verdict.problems.some((p) => /social\.mentions never came back.*move community to failed_source_types/.test(p.problem)));
+  test("a query of ours that never came back has to be named; other communities still count", () => {
+    const all = ["community", "review_sites", "app_store"];
+    const down = new Map([["community", { data: "social.mentions", serverOnly: false }]]);
+    const silent = check({ ...base, search_scope: { source_types: all } }, down);
+    assert.deepEqual(silent.problems.map((p) => p.path), ["findings[0].search_scope.failed_source_types"]);
+    assert.match(silent.problems[0].problem, /social\.mentions never came back .* list community here/);
+    assert.equal(check({ ...base, search_scope: { source_types: all, failed_source_types: ["community"] } }, down).accepted, true);
+    const nothing = { source_types: ["review_sites", "app_store"], failed_source_types: ["community"] };
+    assert.deepEqual(check({ ...base, search_scope: nothing }, down).problems.map((p) => p.path), ["findings[0].status"]);
+  });
+
+  test("data only this server can read cannot be made up for", () => {
+    const paid = reg.questions.get("acquisition.paid_read");
+    const none = { ...base, question: "acquisition.paid_read", statement: "No ads." };
+    const down = new Map([["our_data", { data: "ads.libraries", serverOnly: true }]]);
+    const ctx = { index: 0, rejectionLimitReached: false, evidence: () => ({ found: false }), candidateIds: null, postsSearched: true, unreadSources: down };
+    const paths = (scope) => {
+      const verdict = checkFinding(paid, { ...none, search_scope: scope }, ctx);
+      return verdict.accepted ? [] : verdict.problems.map((p) => p.path.replace("findings[0].", ""));
+    };
+    assert.deepEqual(paths({ source_types: ["our_data"] }), ["search_scope.failed_source_types", "status"]);
+    assert.deepEqual(paths({ source_types: ["our_data"], failed_source_types: ["our_data"] }), ["status"]);
+    assert.deepEqual(paths({ source_types: [], failed_source_types: ["our_data"] }), ["status"]);
   });
 
   test("only data the question builds on decides, each data question for itself", () => {
     const outcomes = (entries) => new Map(entries);
     const unread = (level, entries) => [...unreadSourceTypes(reg, voices, level, outcomes(entries))];
-    assert.deepEqual(unread(2, [["social.mentions", "failed"]]), [["community", "social.mentions"]]);
+    assert.deepEqual(unread(2, [["social.mentions", "failed"]]), [["community", { data: "social.mentions", serverOnly: false }]]);
+    // The agent can open review sites and app stores itself.
+    assert.deepEqual(unread(2, [["reviews_data.ratings", "failed"], ["store.metrics", "failed"]]), []);
     assert.deepEqual(unread(1, [["social.mentions", "failed"]]), []);
     assert.deepEqual(unread(2, [["social.mentions", "answered"], ["ads.libraries", "failed"]]), []);
     const paid = reg.questions.get("acquisition.paid_read");
-    assert.deepEqual([...unreadSourceTypes(reg, paid, 1, outcomes([["ads.libraries", "failed"]]))], [["our_data", "ads.libraries"]]);
+    assert.deepEqual([...unreadSourceTypes(reg, paid, 1, outcomes([["ads.libraries", "failed"]]))], [["our_data", { data: "ads.libraries", serverOnly: true }]]);
     const search = reg.questions.get("acquisition.search_read");
     // Traffic shares say nothing about search terms: each data question is a source of its own.
     const mixed = outcomes([["traffic.channels", "answered"], ["search.overview", "failed"]]);
-    assert.deepEqual([...unreadSourceTypes(reg, search, 1, mixed)], [["our_data", "search.overview"]]);
+    assert.deepEqual([...unreadSourceTypes(reg, search, 1, mixed)], [["our_data", { data: "search.overview", serverOnly: true }]]);
   });
 });
 

@@ -90,15 +90,15 @@ Call `get_site_research` to check remaining gaps and plan status before moving o
 
 ## WRITE_FIGURES_FIRST
 
-Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` (`dry_run` true) before drafting prose; for `quick`, check `one_pager` with `dry_run` true.
+Write the report: for `find-a-direction` and `full`, check `figures` alone with `save_teardown_report` before drafting prose; for `quick`, check `one_pager`. A call that carries a draft only checks it.
 
 ## FIX_AND_RECHECK
 
-Fix every item in `errors`, review `warnings`, and call `save_teardown_report` with `dry_run` true again.
+Fix every item in `errors`, review `warnings`, and send the draft to `save_teardown_report` to check it again.
 
 ## SAVE_AFTER_CHECK
 
-Call `save_teardown_report` with `dry_run` false and the same `idempotency_key` to save the checked draft to My reports.
+The draft is checked but not saved yet. Call `save_teardown_report` with only `plan_id`, `idempotency_key`, and `draft_id` to save it to My reports.
 
 ## SHARE_LINK
 

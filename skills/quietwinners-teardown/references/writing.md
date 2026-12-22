@@ -6,9 +6,9 @@ A teardown report helps a founder, builder, or operator judge whether a site's d
 
 ### One-page conclusion (`one_pager`)
 
-Required when saving (`dry_run: false`). Because `one_pager` appears on the web, in MCP responses, and in email, `headline` plus all five fields combined must stay within the hard limit in Limits by language (**200 words** in English; `DRAFT_HARD_LIMIT_EXCEEDED`). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) do not count toward the limit.
+Required to save. Because `one_pager` appears on the web, in MCP responses, and in email, `headline` plus all five fields combined must stay within the hard limit in Limits by language (**200 words** in English). Bracketed evidence IDs (`[e12]`, `[e12, e15]`) do not count toward the limit.
 
-Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 characters in Japanese, 15 and 22 words in Korean; see Limits by language for Spanish and Portuguese). Check `one_pager` alone (`dry_run` `true`, `one_pager` only) before drafting chapters:
+Keep `headline` under 20 words and each field to one sentence of about 30 words (30 and 65 characters in Chinese, 50 and 80 characters in Japanese, 15 and 22 words in Korean; see Limits by language for Spanish and Portuguese). Check `one_pager` alone with `save_teardown_report` before drafting chapters:
 
 | Field | What it covers | Source questions |
 |---|---|---|
@@ -176,12 +176,12 @@ Each rule gives the point, why it matters, and a fresh Bad/Good example using re
 ### Hard limits and soft limits
 
 1. Schema ceilings (`INVALID_ARGUMENTS`): `title`/`heading` <= 80 chars, `subtitle` <= 120 chars, `takeaway` <= 400 chars.
-2. Hard limits (`DRAFT_HARD_LIMIT_EXCEEDED`): `one_pager` combined (excl. `[e...]`), `subtitle`, and `heading` block save.
+2. Hard limits (listed in `errors`): `one_pager` combined (excl. `[e...]`), `subtitle`, and `heading` block save.
 3. Soft limits (`SOFT_LIMIT_EXCEEDED`): chapter overages warn without blocking, and fail past 5x.
 
 ### Limits by language
 
-Use the column for the draft's `language`. The first three rows are hard limits, the rest chapter targets; `lengths` from `dry_run: true` is authoritative.
+Use the column for the draft's `language`. The first three rows are hard limits, the rest chapter targets; `lengths` in the reply to a check is authoritative.
 
 | | English, others (words) | Spanish (words) | Portuguese (words) | Korean (words) | Japanese (chars) | Chinese (chars) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -203,8 +203,8 @@ When `SOFT_LIMIT_EXCEEDED` fires, cut in order: (1) prose repeating numbers alre
 
 1. Call `get_site_research` (`site`, `plan_id`, `views`, `detail: "gaps"`) to check `coverage.missing` (`not_found` is not a gap). Return fillable missing questions to the main agent before drafting and re-dispatch with the same `idempotency_key`; note unfillable gaps briefly per Rules 3 and 5.
 2. Fetch findings view by view (`detail: "findings"`), paginating until `next_cursor` is `null`.
-3. Plan figures upfront and call `save_teardown_report` (`dry_run: true`, `figures` only; poll `get_task_result` if `pending`). Lock figures from `figures[].shows`.
-4. Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), `chapters`, and `score_basis` around `shows`, pass full `dry_run: true`, then save with `dry_run: false` and the same `idempotency_key` (final save completes the plan; unaccepted plans return `PLAN_CLOSED`).
+3. Plan figures upfront and check them with `save_teardown_report` (`figures` only; poll `get_task_result` if `pending`). Lock figures from `figures[].shows`.
+4. Draft `one_pager`, `cover_lines`, `timeline` (when `overview` is in scope), `chapters`, and `score_basis` around `shows`, check the complete draft until the reply has a `draft_id`, then save with only `plan_id`, `idempotency_key`, and that `draft_id` (saving completes the plan; unaccepted plans return `PLAN_CLOSED`).
 
 ### Choosing the right figure
 

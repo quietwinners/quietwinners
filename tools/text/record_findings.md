@@ -132,7 +132,7 @@ One- or two-sentence factual conclusion summarizing the finding (required, up to
 
 ### findings[].evidence
 
-Supporting permanent `evidence_id` values from earlier calls or same-call temporary `ref` ids. Required for supported, refuted, or evidence-backed claims.
+Supporting permanent `evidence_id` values from earlier calls, same-call temporary `ref` ids, or the `ref` of a post from `query_data_source` (such as s3-7), which is saved as evidence here. Required for supported, refuted, or evidence-backed claims.
 
 ### findings[].sub_items
 
@@ -152,7 +152,7 @@ Short factual answer for this sub-item (up to 500 characters).
 
 ### findings[].sub_items[].evidence
 
-Permanent `evidence_id` or same-call `ref` ids backing this sub-item.
+Permanent `evidence_id` values, same-call `ref` ids, or post `ref`s from `query_data_source` backing this sub-item.
 
 ### findings[].derivation
 

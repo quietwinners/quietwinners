@@ -262,7 +262,7 @@ describe("one card from start to follow-up", () => {
       };
       const refused = await call("record_findings", { plan_id: planId, card: "acquisition", findings: [none] });
       const text = refused.value.findings[0].problems.map((p) => p.problem).join(" ");
-      assert.match(text, /never came back in this plan; move our_data to failed_source_types/);
+      assert.match(text, /never came back in this plan, so our_data was not read: list it here/);
       assert.match(text, /record uncertain/);
       assert.ok(refused.notices.some((n) => n.code === "PARTIAL_FAILURE"));
 

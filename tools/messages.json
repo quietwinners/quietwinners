@@ -195,12 +195,6 @@
       "retryable": true,
       "data": {}
     },
-    "DRAFT_HARD_LIMIT_EXCEEDED": {
-      "retryable": false,
-      "data": {
-        "violations": { "type": "array", "items": { "$ref": "#/$defs/problem" } }
-      }
-    },
     "HOSTED_UNAVAILABLE": {
       "retryable": false,
       "data": {}

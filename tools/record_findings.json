@@ -147,6 +147,7 @@
             "evidence_id": { "anyOf": [{ "$ref": "#/$defs/evidence_id" }, { "type": "null" }] },
             "check": { "type": "string", "enum": ["verified", "host_quoted_unverified", "observation", "rejected"] },
             "reason_code": { "anyOf": [{ "type": "string", "x-contract": "item_errors" }, { "type": "null" }] },
+            "detail": { "type": "string" },
             "screenshot": { "type": "string", "enum": ["queued", "none"] }
           },
           "required": ["ref", "evidence_id", "check"]

@@ -112,10 +112,9 @@ describe("Local CLI export and HTTP viewer localization", () => {
 
       const savedIds = {};
       for (const lang of [...SUPPORTED_LOCALES, "fr"]) {
-        const saved = await callOk("save_teardown_report", {
+        const checked = await callOk("save_teardown_report", {
           plan_id: planId,
           idempotency_key: `loc-save-${lang}`,
-          dry_run: false,
           language: lang,
           one_pager: {
             headline: `Locale sample report (${lang})`,
@@ -133,6 +132,11 @@ describe("Local CLI export and HTTP viewer localization", () => {
             },
           ],
           figures: [],
+        });
+        const saved = await callOk("save_teardown_report", {
+          plan_id: planId,
+          idempotency_key: `loc-save-${lang}`,
+          draft_id: checked.draft_id,
         });
         assert.equal(saved.status, "saved");
         savedIds[lang] = saved.teardown_id;

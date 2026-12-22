@@ -631,7 +631,7 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
       assert.equal(typeof recOut.progress.done, "number");
       assert.equal(typeof recOut.progress.total, "number");
 
-      // 4. Save report (dry_run + save + replay) in stdio mode -> strictly validates http:// URL & outputSchema
+      // 4. Save report (check + save + replay) in stdio mode -> strictly validates http:// URL & outputSchema
       const evId = goodEv.evidence_id;
       const draftBase = {
         plan_id: planId,
@@ -661,17 +661,22 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
         figures: [],
       };
 
-      const dryOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: true });
-      assert.equal(dryOut.status, "checked");
-      assert.equal(dryOut.ok, true);
+      const checkOut = await callToolChecked("save_teardown_report", draftBase);
+      assert.equal(checkOut.status, "checked");
+      assert.equal(checkOut.ok, true);
 
-      const saveOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: false });
+      const saveArgs = {
+        plan_id: planId,
+        idempotency_key: draftBase.idempotency_key,
+        draft_id: checkOut.draft_id,
+      };
+      const saveOut = await callToolChecked("save_teardown_report", saveArgs);
       assert.equal(saveOut.status, "saved");
       assert.equal(saveOut.spent_credits, 0);
       assert.match(saveOut.url, /^http:\/\/127\.0\.0\.1:\d+\/teardowns\//);
       const teardownId = String(saveOut.teardown_id);
 
-      const replayOut = await callToolChecked("save_teardown_report", { ...draftBase, dry_run: false });
+      const replayOut = await callToolChecked("save_teardown_report", saveArgs);
       assert.equal(replayOut.replayed, true);
       assert.equal(replayOut.teardown_id, teardownId);
       assert.equal(replayOut.spent_credits, 0);
@@ -879,10 +884,9 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
           assertNoAccountSignIn(mentions.summary, `social.mentions summary for ${platform}`);
         }
 
-        const fullSave = await callToolChecked("save_teardown_report", {
+        const fullCheck = await callToolChecked("save_teardown_report", {
           plan_id: fullPlanId,
           idempotency_key: "local-e2e-full-1",
-          dry_run: false,
           language: "en",
           one_pager: draftBase.one_pager,
           chapters: [
@@ -908,6 +912,11 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
               takeaway: "Blog and tools directories account for most indexed paths.",
             },
           ],
+        });
+        const fullSave = await callToolChecked("save_teardown_report", {
+          plan_id: fullPlanId,
+          idempotency_key: "local-e2e-full-1",
+          draft_id: fullCheck.draft_id,
         });
         const fullUrl = `${httpSrv.url}/teardowns/${fullSave.teardown_id}/print`;
         const fullHtml = await (await fetch(fullUrl)).text();
@@ -1162,7 +1171,6 @@ describe("Local self-hosted E2E contract parity, viewer security, HTTP MCP, and 
             arguments: {
               plan_id: focusConfirm.plan_id,
               idempotency_key: "focus-save-reject-v1",
-              dry_run: true,
               figures: [],
             },
           },

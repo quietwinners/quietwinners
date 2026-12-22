@@ -1,4 +1,5 @@
 // Mechanical acceptance checks for findings submitted through record_findings.
+import type { UnreadSource } from "./answers.js";
 import type { QuestionInfo } from "./registry.js";
 import { LEVEL_RANK } from "./registry.js";
 import { answerFormatProblems, type McpFieldProblem } from "./schema.js";
@@ -60,8 +61,10 @@ export interface RuleContext {
   rejectionLimitReached: boolean;
   evidence(ref: string): EvidenceLookup;
   candidateIds: ReadonlySet<string> | null;
-  /** Source types whose data never came back in this plan, with the data question that failed. */
-  unreadSources?: ReadonlyMap<string, string>;
+  /** Source types whose data never came back in this plan. */
+  unreadSources?: ReadonlyMap<string, UnreadSource>;
+  /** Whether posts about the site were looked for in this site's research; true when they cannot be. */
+  postsSearched: boolean;
 }
 
 export type FindingVerdict =
@@ -81,6 +84,9 @@ const ESTIMATED_JUDGMENT_UNITS: ReadonlySet<string> = new Set([
   "direction_verdict",
   "scores",
 ]);
+
+/** Questions about what users say, which a deep answer cannot settle without reading their posts. */
+const USER_VOICE_QUESTIONS: ReadonlySet<string> = new Set(["usage.voices", "rivals.why_switch"]);
 
 const DIRECTION_PARAM_QUESTIONS: ReadonlySet<string> = new Set([
   "directions.check",
@@ -207,20 +213,36 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
       );
     }
     // Not finding something takes a source that answered; an error, a block or a login wall is not one.
-    const claimed = q.sources.filter((source) => checked.has(source) && ctx.unreadSources?.has(source));
-    for (const source of claimed) {
-      add(
-        ".search_scope.source_types",
-        `${source} was not read: ${ctx.unreadSources!.get(source)} never came back in this plan; move ${source} to failed_source_types`,
-      );
-    }
-    const unread = q.sources.filter((source) => !checked.has(source) && failed.has(source));
-    if (f.status === "not_found" && (unread.length || claimed.length)) {
+    const unread = q.sources.filter((source) => {
+      const missed = ctx.unreadSources?.get(source);
+      if (missed && !failed.has(source)) {
+        add(
+          ".search_scope.failed_source_types",
+          missed.serverOnly
+            ? `${missed.data} never came back in this plan, so ${source} was not read: list it here, not in source_types`
+            : `${missed.data} never came back in this plan: list ${source} here, and keep it in source_types only for what you read elsewhere`,
+        );
+      }
+      return missed?.serverOnly || !checked.has(source);
+    });
+    if (f.status === "not_found" && unread.length && !skipped.length) {
       add(
         ".status",
-        `${[...unread, ...claimed].join(", ")} could not be read, so this is not known to be absent: record uncertain, with derivation saying what is still unclear, and keep search_scope`,
+        `${unread.join(", ")} could not be read, so this is not known to be absent: record uncertain, with derivation saying what is still unclear, and keep search_scope`,
       );
     }
+  }
+
+  if (
+    USER_VOICE_QUESTIONS.has(q.id) &&
+    f.level === "deep" &&
+    f.status !== "not_applicable" &&
+    !ctx.postsSearched
+  ) {
+    add(
+      ".evidence",
+      "search what users post first: call query_data_source with social.mentions (reddit and x, several wordings), then answer from those posts",
+    );
   }
 
   const checkRefs = (refs: readonly string[] | undefined, path: string) => {

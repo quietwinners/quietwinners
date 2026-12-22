@@ -58,36 +58,48 @@ export function answerConflict(
 
 // ---- Sources that were never read ----
 
-/** The source type a data question stands for when a finding lists the source types it checked. */
-const SOURCE_TYPE_OF_DATA: Readonly<Record<string, string>> = {
-  "social.mentions": "community",
-  "reviews_data.ratings": "review_sites",
-  "store.metrics": "app_store",
-  "store.pricing": "app_store",
-  "store.versions": "app_store",
-};
-
 /** How a data question fared in a plan: answered at least once, or tried and failed every time. */
 export type DataOutcome = "answered" | "failed";
 
+/** A source type whose data never came back, and whether the agent could still have read it itself. */
+export interface UnreadSource {
+  /** The data question that failed. */
+  data: string;
+  /** True when only this server can read it, so nothing the agent did makes up for the failure. */
+  serverOnly: boolean;
+}
+
+// Posts on Reddit and X only reach the agent through a query, but it can open other communities.
+// Review sites and app stores are pages it can open itself, so a failed query decides nothing there.
+const COMMUNITY_DATA = "social.mentions";
+const OPEN_PAGES_DATA: ReadonlySet<string> = new Set([
+  "reviews_data.ratings",
+  "store.metrics",
+  "store.pricing",
+  "store.versions",
+]);
+
 /**
- * Source types a finding on `q` cannot call checked, with the data question that never came back.
- * Only the data the question itself builds on counts. One answer to a data question, an empty one
- * included, is enough for it: failing to read a source is not the same as finding nothing there.
+ * Source types a finding on `q` cannot simply call checked, because data it builds on never came back.
+ * One answer to a data question, an empty one included, is enough for it: failing to read a source is
+ * not the same as finding nothing there.
  */
 export function unreadSourceTypes(
   reg: Registry,
   q: Pick<QuestionInfo, "id" | "sources">,
   level: Level,
   outcomes: ReadonlyMap<string, DataOutcome>,
-): Map<string, string> {
-  const out = new Map<string, string>();
+): Map<string, UnreadSource> {
+  const out = new Map<string, UnreadSource>();
   for (const rule of reg.rules) {
     if (rule.question !== q.id || rule.at > level) continue;
     for (const [target] of rule.targets) {
       if (outcomes.get(target) !== "failed" || reg.questions.get(target)?.kind !== "data") continue;
-      const type = SOURCE_TYPE_OF_DATA[target] ?? "our_data";
-      if (q.sources.includes(type) && !out.has(type)) out.set(type, target);
+      if (OPEN_PAGES_DATA.has(target)) continue;
+      const type = target === COMMUNITY_DATA ? "community" : "our_data";
+      if (q.sources.includes(type) && !out.has(type)) {
+        out.set(type, { data: target, serverOnly: type === "our_data" });
+      }
     }
   }
   return out;

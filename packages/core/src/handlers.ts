@@ -32,6 +32,7 @@ import {
 } from "./cards.js";
 import { coverageOf, findingIsFresh, type SiteResearchCoverage } from "./coverage.js";
 import {
+  CHECKED_DRAFT_TTL_MS,
   checkLengths,
   citedNumbers,
   DEFAULT_LANGUAGE,
@@ -39,7 +40,10 @@ import {
   type DraftProblem,
   draftSha256,
   figureShapeProblems,
+  isCompleteDraft,
+  saveCallProblems,
   textProblems,
+  UNKNOWN_DRAFT_ID,
 } from "./draft.js";
 import {
   evidenceInfo,
@@ -69,7 +73,7 @@ import {
   okOutcome,
 } from "./outcome.js";
 import { buildOverview } from "./overview.js";
-import { canonicalParams, checkQueryItems, stableParamsJson } from "./params.js";
+import { type CanonicalParams, canonicalParams, checkQueryItems, stableParamsJson } from "./params.js";
 import {
   agentQuestionCount,
   capRangeUnits,
@@ -85,6 +89,18 @@ import {
   scopeRequirement,
 } from "./planner.js";
 import { isOpenPlanStatus, nextPlanStatus } from "./planStatus.js";
+import {
+  findPostQuote,
+  isPostRef,
+  isRedditUrl,
+  lastPostQueryNo,
+  numberPosts,
+  postAnswer,
+  postEvidenceLine,
+  type PostRecord,
+  POSTS_QUESTION,
+  previewPost,
+} from "./posts.js";
 import {
   alignPlaybookStepIds,
   applyPlaybookEvolutionPatch,
@@ -243,6 +259,9 @@ function decodeCursor(cursor: string): number | null {
   }
 }
 
+/** Records of one item that query_data_source gives when the call names no limit. */
+const DEFAULT_RECORDS_LIMIT = 25;
+
 function dataFindingId(question: string, paramsSha: string | null): string {
   const base = `d-${question.replace(".", "-")}`;
   return paramsSha ? `${base}-${paramsSha.slice(0, 12)}` : base;
@@ -250,6 +269,17 @@ function dataFindingId(question: string, paramsSha: string | null): string {
 
 function judgmentFindingId(question: string, param: string | null): string {
   return dataFindingId(question, param ? createHash("sha256").update(param).digest("hex") : null);
+}
+
+/** The records a query left with its finding, numbered when they are posts. */
+function storedRecords(finding: StoredFinding): PostRecord[] {
+  const records = finding.extra?.records;
+  return Array.isArray(records) ? (records as PostRecord[]) : [];
+}
+
+/** Every post and comment `social.mentions` has returned for a site. */
+function storedPosts(findings: readonly StoredFinding[]): PostRecord[] {
+  return findings.filter((f) => f.question === POSTS_QUESTION).flatMap(storedRecords);
 }
 
 function presentFinding(f: StoredFinding, reg: Registry, now: Date): Record<string, unknown> {
@@ -367,7 +397,7 @@ async function handlePlanTeardown(
   const delta = planDelta(reg, scopeReq, (q) => coverage.level(q), {
     forceRefreshQuestions: scoped.scope.forceRefreshQuestions,
   });
-  const quote = quotePlan(reg, scopeReq, delta, prices);
+  const quote = quotePlan(reg, scopeReq, delta, prices, undefined, scoped.scope.mode);
   const cards = planCards(reg, delta, hostCaps);
 
   const range = capRangeUnits(quote);
@@ -718,7 +748,7 @@ async function executeConfirmPlan(
   const delta = planDelta(reg, scopeReq, (q) => coverage.level(q), {
     forceRefreshQuestions: scoped.scope.forceRefreshQuestions,
   });
-  const quote = quotePlan(reg, scopeReq, delta, prices);
+  const quote = quotePlan(reg, scopeReq, delta, prices, undefined, scoped.scope.mode);
   const cards = planCards(reg, delta, payload.hostCaps);
 
   if (quote.totalUnits > payload.quoteUnits) {
@@ -1228,7 +1258,7 @@ async function handleGetSiteResearch(
         if (plan.mode === null) {
           next.push(nextStep("COMPLETE_PLAN", { action: "complete", plan_id: plan.id }));
         } else {
-          next.push(nextStep("WRITE_FIGURES_FIRST", { plan_id: plan.id, dry_run: true }));
+          next.push(nextStep("WRITE_FIGURES_FIRST", { plan_id: plan.id }));
         }
       }
     } else if (missing.size || expired.size) {
@@ -1347,6 +1377,9 @@ async function answerableData(
   return (id) => reg.questions.get(id)?.kind !== "data" || available.has(id);
 }
 
+/** Reddit cannot be opened to check a quote, so the post has to come through a query first. */
+export const UNREAD_REDDIT_QUOTE =
+  "Reddit pages cannot be opened to check a quote. Read the thread with query_data_source (question social.mentions, items [{\"url\": \"<the post's link>\"}]), then cite the ref of the post or comment.";
 /** The last writer per site: findings of one site are checked and written one call at a time. */
 const RECORDING = new WeakMap<CorePorts, Map<string, Promise<unknown>>>();
 
@@ -1418,9 +1451,30 @@ async function handleRecordFindings(
   const existingEvidence = await ports.siteResearch.getEvidence(plan.host);
   const evidenceByNo = new Map(existingEvidence.map((e) => [e.no, e]));
 
-  // Verify quotes in batch via QuoteVerifierPort
+  const currentFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
+  // A quote from a post the user's own queries returned is checked against that record: Reddit
+  // answers a server with a sign-in check instead of the page
+  const posts = storedPosts(currentFindings);
+  const quoted = new Map(
+    evidenceInputs.flatMap((e) => {
+      const found =
+        e.kind === "quote" ? findPostQuote(posts, String(e.url), String(e.quote)) : null;
+      return found ? [[String(e.ref), found] as const] : [];
+    }),
+  );
+  // Posts cited by their number are stored as evidence here; numbers given to evidence above win
+  const citedPosts = [
+    ...new Set(
+      findingInputs.flatMap((f) => [
+        ...(f.evidence ?? []),
+        ...(f.sub_items ?? []).flatMap((item) => item.evidence ?? []),
+      ]),
+    ),
+  ].filter((ref) => isPostRef(ref) && !seenRefs.has(ref));
+
+  // Verify the other quotes in batch via QuoteVerifierPort
   const quoteRequests = evidenceInputs
-    .filter((e) => e.kind === "quote")
+    .filter((e) => e.kind === "quote" && !quoted.has(String(e.ref)) && !isRedditUrl(String(e.url)))
     .map((e) => ({
       ref: String(e.ref),
       url: String(e.url),
@@ -1440,63 +1494,105 @@ async function handleRecordFindings(
   const notices: McpNotice[] = [];
   let hasUnverified = false;
 
-  const toStore: Array<{ ref: string; item: NewEvidenceInput }> = [];
+  const toStore: Array<{ refs: string[]; item: NewEvidenceInput }> = [];
+  const reject = (
+    ref: string,
+    reasonCode: "QUOTE_NOT_FOUND" | "SITE_UNREACHABLE" | "INVALID_ARGUMENTS",
+    detail?: string,
+  ) => {
+    refRejected.set(ref, { reasonCode, detail });
+    evidenceOut.push({
+      ref,
+      evidence_id: null,
+      check: "rejected",
+      reason_code: reasonCode,
+      ...(detail ? { detail } : {}),
+      screenshot: "none",
+    });
+  };
+  // The same quote or observation is stored once, whichever call or ref it comes under
+  const sameAs = (item: NewEvidenceInput, other: Pick<NewEvidenceInput, "kind" | "url" | "line">) =>
+    other.kind === item.kind &&
+    other.url === item.url &&
+    other.line.quote === item.line.quote &&
+    JSON.stringify(other.line.steps) === JSON.stringify(item.line.steps);
+  const store = (ref: string, item: NewEvidenceInput) => {
+    const same = existingEvidence.find((e) => sameAs(item, e));
+    if (same) {
+      refToStored.set(ref, same);
+      evidenceOut.push({
+        ref,
+        evidence_id: same.no,
+        check: same.check ?? "verified",
+        screenshot: "none",
+      });
+      return;
+    }
+    const pending = toStore.find((entry) => sameAs(item, entry.item));
+    if (pending) pending.refs.push(ref);
+    else toStore.push({ refs: [ref], item });
+  };
+  const storePost = (ref: string, record: PostRecord, quote?: string) => {
+    const line = postEvidenceLine(record, { observedOn: asOfToday, ...(quote ? { quote } : {}) });
+    store(ref, { kind: "quote", url: String(line.url), check: "verified", source: "host", line });
+  };
+  const postByRef = new Map(posts.map((record) => [String(record.ref), record]));
+  for (const ref of citedPosts) {
+    const record = postByRef.get(ref);
+    if (record) storePost(ref, record);
+    else reject(ref, "INVALID_ARGUMENTS", "no post with this ref in your queries for this site");
+  }
   for (const rawEv of evidenceInputs) {
     const ref = String(rawEv.ref);
     const kind = rawEv.kind === "observation" ? "observation" : "quote";
     const url = typeof rawEv.url === "string" ? rawEv.url : null;
     if (kind === "quote") {
+      const post = quoted.get(ref);
+      if (post) {
+        storePost(ref, post.record, post.quote);
+        continue;
+      }
+      if (url && isRedditUrl(url)) {
+        reject(ref, "QUOTE_NOT_FOUND", UNREAD_REDDIT_QUOTE);
+        continue;
+      }
       const checked = verifyByRef.get(ref);
       if (checked?.status === "rejected") {
-        const reasonCode = checked.reasonCode ?? "QUOTE_NOT_FOUND";
-        refRejected.set(ref, { reasonCode, detail: checked.detail });
-        evidenceOut.push({
-          ref,
-          evidence_id: null,
-          check: "rejected",
-          reason_code: reasonCode,
-          screenshot: "none",
-        });
+        reject(ref, checked.reasonCode ?? "QUOTE_NOT_FOUND", checked.detail);
         continue;
       }
       const checkStatus =
         checked?.status === "host_quoted_unverified" ? "host_quoted_unverified" : "verified";
       if (checkStatus === "host_quoted_unverified") hasUnverified = true;
-      toStore.push({
-        ref,
-        item: {
+      store(ref, {
+        kind: "quote",
+        url,
+        check: checkStatus,
+        source: "host",
+        line: {
           kind: "quote",
           url,
-          check: checkStatus,
-          source: "host",
-          line: {
-            kind: "quote",
-            url,
-            quote: rawEv.quote,
-            quote_lang: rawEv.quote_lang ?? null,
-            title: checked?.title ?? null,
-            ...evidenceContext(rawEv),
-            observed_at: asOfToday,
-            visibility: "public",
-          },
+          quote: rawEv.quote,
+          quote_lang: rawEv.quote_lang ?? null,
+          title: checked?.title ?? null,
+          ...evidenceContext(rawEv),
+          observed_at: asOfToday,
+          visibility: "public",
         },
       });
     } else {
-      toStore.push({
-        ref,
-        item: {
+      store(ref, {
+        kind: "observation",
+        url,
+        check: "observation",
+        source: "host",
+        line: {
           kind: "observation",
           url,
-          check: "observation",
-          source: "host",
-          line: {
-            kind: "observation",
-            url,
-            steps: rawEv.steps ?? [],
-            ...evidenceContext(rawEv),
-            observed_at: asOfToday,
-            visibility: "public",
-          },
+          steps: rawEv.steps ?? [],
+          ...evidenceContext(rawEv),
+          observed_at: asOfToday,
+          visibility: "public",
         },
       });
     }
@@ -1509,19 +1605,20 @@ async function handleRecordFindings(
     );
     toStore.forEach((entry, idx) => {
       const ev = stored[idx]!;
-      refToStored.set(entry.ref, ev);
       evidenceByNo.set(ev.no, ev);
-      evidenceOut.push({
-        ref: entry.ref,
-        evidence_id: ev.no,
-        check: ev.check ?? "verified",
-        screenshot: "none",
-      });
+      for (const ref of entry.refs) {
+        refToStored.set(ref, ev);
+        evidenceOut.push({
+          ref,
+          evidence_id: ev.no,
+          check: ev.check ?? "verified",
+          screenshot: "none",
+        });
+      }
     });
   }
   if (hasUnverified) notices.push(notice("QUOTE_UNVERIFIED"));
 
-  const currentFindings = (await ports.siteResearch.getFindings(plan.host)).filter((f) => f.state === "valid");
   const candidateFinding = currentFindings.find((f) => f.question === "directions.candidates");
   const candidateIds =
     candidateFinding && Array.isArray(candidateFinding.value)
@@ -1531,6 +1628,13 @@ async function handleRecordFindings(
             .filter(Boolean),
         )
       : null;
+
+  const outcomes = await dataOutcomes(ports, plan);
+  // Whether posts were looked for: true once a query ran, and where no source could answer one
+  const postsSearched =
+    outcomes.has(POSTS_QUESTION) ||
+    !planQuestions.has(POSTS_QUESTION) ||
+    !(await answerableData(ports, reg, [POSTS_QUESTION]))(POSTS_QUESTION);
 
   const lookupEvidence = (ref: string): EvidenceLookup => {
     const rej = refRejected.get(ref);
@@ -1544,7 +1648,6 @@ async function handleRecordFindings(
 
   const resolveNo = (ref: string): string => refToStored.get(ref)?.no ?? ref;
   const findingsOut = new Array<Record<string, unknown>>(findingInputs.length);
-  const outcomes = await dataOutcomes(ports, plan);
 
   // Judgments last, in registry order, so each one records the inputs it was made on.
   const order = [...findingInputs.entries()].sort(
@@ -1611,6 +1714,7 @@ async function handleRecordFindings(
         rejectionLimitReached: rejections >= REJECTION_LIMIT,
         evidence: lookupEvidence,
         candidateIds,
+        postsSearched,
         unreadSources: unreadSourceTypes(reg, q, LEVEL_RANK[input.level], outcomes),
       });
 
@@ -1855,7 +1959,18 @@ async function handleQueryDataSource(
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
 
-  const paramProblems = checkQueryItems(reg, question, rawItems);
+  const paramProblems = [...checkQueryItems(reg, question, rawItems)];
+  const paging = args.cursor !== undefined || args.limit !== undefined;
+  if (paging && rawItems.length !== 1) {
+    paramProblems.push({
+      path: args.cursor !== undefined ? "cursor" : "limit",
+      problem: "paging works only with a single item",
+    });
+  }
+  const offset = typeof args.cursor === "string" ? decodeCursor(args.cursor) : 0;
+  if (offset === null) {
+    paramProblems.push({ path: "cursor", problem: "not a cursor this server returned" });
+  }
   if (paramProblems.length) {
     throw new McpToolError("INVALID_ARGUMENTS", { fields: paramProblems });
   }
@@ -1871,17 +1986,30 @@ async function handleQueryDataSource(
   });
 
   const qInfo = reg.questions.get(question)!;
-  if (qInfo.maxItems && normalizedItems.length > qInfo.maxItems) {
-    throw new McpToolError("SOURCE_ITEM_LIMIT_REACHED", {
-      question,
-      items_limit: qInfo.maxItems,
-    });
-  }
-
+  const page = {
+    from: offset ?? 0,
+    size: typeof args.limit === "number" ? args.limit : DEFAULT_RECORDS_LIMIT,
+  };
   const now = ports.clock.now();
+  // What this plan already asked is answered from its finding: later pages carry the same records
+  // and post numbers, and nothing is fetched or charged twice
+  const storedFindings = (await ports.siteResearch.getFindings(plan.host)).filter(
+    (f) => f.state === "valid" && f.question === question,
+  );
+  const shaOf = (params: Readonly<CanonicalParams>) =>
+    createHash("sha256").update(stableParamsJson(params)).digest("hex");
+  const answered = new Map(
+    storedFindings
+      .filter((f) => f.planId === plan.id && Array.isArray(f.extra?.records))
+      .map((f) => [f.findingId, f]),
+  );
+  const storedFor = (params: Readonly<CanonicalParams>) =>
+    answered.get(dataFindingId(question, shaOf(params)));
+  const freshItems = normalizedItems.filter((params) => !storedFor(params));
+
   const prices = await ports.billing.priceList(reg);
   const unitPrice = qInfo.cost === "free" || qInfo.cost === "host" ? 0 : (prices.data[question] ?? 0);
-  const estUnits = unitPrice * normalizedItems.length;
+  const estUnits = unitPrice * freshItems.length;
   if (plan.spentUnits + estUnits > plan.maxUnits) {
     const proposed = proposedCapUnits(plan.maxUnits, estUnits);
     const cap = await ports.billing.issueCapCode(plan.id, proposed, now);
@@ -1907,15 +2035,45 @@ async function handleQueryDataSource(
   }
 
   const site = requireSite(plan.host);
-  const results = await ports.dataFetcher.queryOnDemand(site, question, normalizedItems, plan.id);
+  const fetched = freshItems.length
+    ? await ports.dataFetcher.queryOnDemand(site, question, freshItems, plan.id)
+    : [];
   const asOfToday = now.toISOString().slice(0, 10);
   let totalCharged = 0;
+  let postQueryNo = question === POSTS_QUESTION ? lastPostQueryNo(storedPosts(storedFindings)) : 0;
 
-  const formattedResults = [];
-  for (const item of results) {
-    const paramsSha = createHash("sha256")
-      .update(stableParamsJson(item.params))
-      .digest("hex");
+  const paged = (records: readonly unknown[]) => {
+    const end = page.from + page.size;
+    const shown = records.slice(page.from, end);
+    return {
+      records: question === POSTS_QUESTION ? shown.map((r) => previewPost(r as PostRecord)) : shown,
+      total_records: records.length,
+      next_cursor: end < records.length ? encodeCursor(end) : null,
+    };
+  };
+  const formattedResults: Record<string, unknown>[] = [];
+  let next = 0;
+  for (const params of normalizedItems) {
+    const stored = storedFor(params);
+    if (stored) {
+      formattedResults.push({
+        item: params,
+        status: "cached",
+        charged_credits: 0,
+        evidence_id: stored.evidenceNos[0] ?? null,
+        summary: stored.statement,
+        ...paged(storedRecords(stored)),
+        error_code: null,
+      });
+      continue;
+    }
+    const result = fetched[next]!;
+    next += 1;
+    const posts = question === POSTS_QUESTION && result.status === "ok";
+    const item = posts
+      ? { ...result, records: numberPosts(result.records, (postQueryNo += 1)), evidence: [] }
+      : result;
+    const paramsSha = shaOf(item.params);
     let evidenceId: string | null = null;
     if (item.status === "ok" || item.status === "not_found" || item.status === "not_applicable") {
       const evRows = item.evidence?.length
@@ -1937,10 +2095,15 @@ async function handleQueryDataSource(
         status: findingStatus,
         state: "valid",
         claimType: item.status === "ok" ? (item.claimType ?? "verified") : null,
-        value: item.status === "ok" ? (item.value ?? item.records) : null,
+        value:
+          item.status !== "ok"
+            ? null
+            : posts
+              ? postAnswer(item.records as PostRecord[])
+              : (item.value ?? item.records),
         statement: item.summary,
         subItems: null,
-        extra: { params: item.params },
+        extra: { params: item.params, records: item.records },
         evidenceNos: evRows.map((e) => e.no),
         source: "local",
         planId: plan.id,
@@ -1967,9 +2130,7 @@ async function handleQueryDataSource(
       charged_credits: credits(item.chargedUnits ?? 0),
       evidence_id: evidenceId,
       summary: item.summary,
-      records: item.records,
-      total_records: item.records.length,
-      next_cursor: null,
+      ...paged(item.records),
       error_code: item.errorCode,
     });
   }
@@ -1977,7 +2138,7 @@ async function handleQueryDataSource(
   const failure = formattedResults.find((r) => r.status === "failed");
   if (failure && !formattedResults.some((r) => r.status === "ok" || r.status === "cached")) {
     await ports.siteResearch.appendPlanNotes(plan.id, () => [
-      { type: "source_failed", question, reason: failure.summary },
+      { type: "source_failed", question, reason: String(failure.summary) },
     ]);
   }
   const newSpent = plan.spentUnits + totalCharged;
@@ -1987,19 +2148,21 @@ async function handleQueryDataSource(
   );
   const itemsUsed = Math.max(planFindings.length, normalizedItems.length);
 
-  return okOutcome({
-    status: "done",
-    plan_id: plan.id,
-    question,
-    results: formattedResults,
-    charged_credits: credits(totalCharged),
-    plan: {
-      spent_credits: credits(newSpent),
-      max_credits: credits(plan.maxUnits),
-      items_used: itemsUsed,
-      items_limit: qInfo.maxItems ?? 100,
+  return okOutcome(
+    {
+      status: "done",
+      plan_id: plan.id,
+      question,
+      results: formattedResults,
+      charged_credits: credits(totalCharged),
+      plan: {
+        spent_credits: credits(newSpent),
+        max_credits: credits(plan.maxUnits),
+        items_used: itemsUsed,
+      },
     },
-  });
+    formattedResults.some((r) => r.status === "cached") ? { notices: [notice("CACHED_RESULT")] } : {},
+  );
 }
 
 async function handleRunSiteJudgment(
@@ -2160,24 +2323,66 @@ function openQuestions(required: Requirement, coverage: Pick<SiteResearchCoverag
   return { answered, missing, expired };
 }
 
+/** The draft a check returned `draftId` for, while it can still be saved to this plan. */
+async function checkedDraft(ports: CorePorts, plan: StoredPlan, draftId: string): Promise<Draft> {
+  const task = await ports.siteResearch.getTask(draftId);
+  const draft = task?.tool === "save_teardown_report" ? (task.result?.draft as Draft | undefined) : undefined;
+  const age = task ? ports.clock.now().getTime() - Date.parse(task.createdAt) : Number.NaN;
+  if (!draft || draft.plan_id !== plan.id || !(age < CHECKED_DRAFT_TTL_MS)) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [{ path: "draft_id", problem: UNKNOWN_DRAFT_ID }],
+    });
+  }
+  return draft;
+}
+
+/**
+ * A call with a draft only checks it; a complete one without errors is kept under the `draft_id` in
+ * the reply. A call with that id saves the draft, after checking it again against today's research.
+ */
 async function handleSaveTeardownReport(
   ports: CorePorts,
   reg: Registry,
   args: Record<string, unknown>,
 ): Promise<McpToolOutcome> {
-  const draft = args as unknown as Draft;
-  const dryRun = draft.dry_run === true;
+  const callProblems = saveCallProblems(args);
+  if (callProblems.length) throw new McpToolError("INVALID_ARGUMENTS", { fields: callProblems });
+  const planId = String(args.plan_id);
+  const idempotencyKey = String(args.idempotency_key);
+
+  const plan = await ports.siteResearch.findPlanById(planId);
+  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: planId });
+  if (plan.mode === null) {
+    throw new McpToolError("INVALID_ARGUMENTS", {
+      fields: [
+        {
+          path: "plan_id",
+          problem:
+            "focused plans (without a mode) cannot be saved as a teardown report; complete the plan with confirm_teardown_plan (action `complete`) or plan a `quick`, `find-a-direction`, or `full` teardown to save a report (existing findings are reused)",
+        },
+      ],
+    });
+  }
+
+  const saving = args.draft_id !== undefined;
+  const draft = saving
+    ? await checkedDraft(ports, plan, String(args.draft_id))
+    : (args as unknown as Draft);
   const language = draft.language ?? DEFAULT_LANGUAGE;
-
-  const plan = await ports.siteResearch.findPlanById(draft.plan_id);
-  if (!plan) throw new McpToolError("PLAN_NOT_FOUND", { plan_id: draft.plan_id });
-
   const sha = draftSha256(draft);
-  const existing = await ports.siteResearch.findTeardownByIdempotency(plan.id, draft.idempotency_key);
+  // Before the plan's status is looked at: a retry after a lost reply finds the plan already closed.
+  const existing = saving
+    ? await ports.siteResearch.findTeardownByIdempotency(plan.id, idempotencyKey)
+    : null;
   if (existing) {
     if (existing.draftSha256 !== sha) {
       throw new McpToolError("INVALID_ARGUMENTS", {
-        fields: [{ path: "idempotency_key", problem: "already used for a different draft" }],
+        fields: [
+          {
+            path: "idempotency_key",
+            problem: "this key was already used to save a different draft; use a new key to save another copy",
+          },
+        ],
       });
     }
     return okOutcome(
@@ -2196,26 +2401,10 @@ async function handleSaveTeardownReport(
     );
   }
 
-  if (plan.mode === null) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [
-        {
-          path: "plan_id",
-          problem:
-            "focused plans (without a mode) cannot be saved as a teardown report; complete the plan with confirm_teardown_plan (action `complete`) or plan a `quick`, `find-a-direction`, or `full` teardown to save a report (existing findings are reused)",
-        },
-      ],
-    });
-  }
-  if (!dryRun && !draft.one_pager) {
-    throw new McpToolError("INVALID_ARGUMENTS", {
-      fields: [{ path: "one_pager", problem: "required when dry_run is false" }],
-    });
-  }
-  if (!dryRun && plan.status === "not_accepted") {
+  if (plan.status === "not_accepted") {
     throw new McpToolError("PLAN_CLOSED", { plan_id: plan.id, plan_status: plan.status });
   }
-  if (!dryRun && (plan.status === "collecting" || (plan.status === "awaiting_budget" && !plan.collectionFinishedAt))) {
+  if (saving && (plan.status === "collecting" || (plan.status === "awaiting_budget" && !plan.collectionFinishedAt))) {
     throw new McpToolError("INVALID_ARGUMENTS", {
       fields: [{ path: "plan_id", problem: "cannot save while automatic data collection is still running" }],
     });
@@ -2277,28 +2466,40 @@ async function handleSaveTeardownReport(
   const notices: McpNotice[] = [];
   if (lengthCheck.soft.length) notices.push(notice("SOFT_LIMIT_EXCEEDED"));
 
-  if (!dryRun && lengthCheck.hard.length) {
-    throw new McpToolError("DRAFT_HARD_LIMIT_EXCEEDED", { violations: lengthCheck.hard });
-  }
-
-  if (dryRun || errors.length > 0) {
-    const figuresOnly = !draft.one_pager && !(draft.chapters?.length);
-    const next: McpNextStep[] = [];
-    if (errors.length === 0 && !figuresOnly) {
-      next.push(nextStep("SAVE_AFTER_CHECK", { plan_id: plan.id, dry_run: false }));
+  if (!saving || errors.length > 0) {
+    const ok = errors.length === 0;
+    const draftId = ok && isCompleteDraft(draft, plan.mode) ? newTaskId() : null;
+    const checked = {
+      status: "checked",
+      plan_id: plan.id,
+      ok,
+      ...(draftId ? { draft_id: draftId } : {}),
+      errors,
+      warnings,
+      figures: resolved.shown,
+      ...(draft.one_pager || draft.chapters?.length ? { lengths: lengthCheck.lengths } : {}),
+    };
+    if (draftId) {
+      await ports.siteResearch.saveTask({
+        id: draftId,
+        tool: "save_teardown_report",
+        status: "done",
+        result: { ...checked, draft },
+        createdAt: now.toISOString(),
+      });
     }
-    return okOutcome(
-      {
-        status: "checked",
-        plan_id: plan.id,
-        ok: errors.length === 0,
-        errors,
-        warnings,
-        figures: resolved.shown,
-        ...(figuresOnly ? {} : { lengths: lengthCheck.lengths }),
-      },
-      { notices, next },
-    );
+    const next: McpNextStep[] = [];
+    if (!ok) next.push(nextStep("FIX_AND_RECHECK", { plan_id: plan.id }));
+    if (draftId) {
+      next.push(
+        nextStep("SAVE_AFTER_CHECK", {
+          plan_id: plan.id,
+          idempotency_key: idempotencyKey,
+          draft_id: draftId,
+        }),
+      );
+    }
+    return okOutcome(checked, { notices, ...(next.length ? { next } : {}) });
   }
 
   const teardownId = randomUUID();
@@ -2319,7 +2520,7 @@ async function handleSaveTeardownReport(
     id: teardownId,
     host: plan.host,
     planId: plan.id,
-    idempotencyKey: draft.idempotency_key,
+    idempotencyKey,
     draftSha256: sha,
     language,
     mode: plan.mode,
@@ -2419,11 +2620,13 @@ async function handleGetTaskResult(
       },
     });
   }
+  // A checked draft is kept with its check; the reply gives the check alone
+  const { draft: _draft, ...checked } = task.result ?? {};
   return okOutcome({
     status: "done",
     task_id: task.id,
     tool: task.tool,
-    result: task.result ?? {},
+    result: task.tool === "save_teardown_report" ? checked : (task.result ?? {}),
   });
 }
 

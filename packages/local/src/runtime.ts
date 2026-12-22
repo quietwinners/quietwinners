@@ -672,7 +672,6 @@ export function createLocalRuntime(options: LocalRuntimeOptions = {}): LocalRunt
     const baseOutcome = await baseDispatch(name, args);
     if (
       name === "save_teardown_report" &&
-      args.dry_run === false &&
       baseOutcome.type === "ok" &&
       baseOutcome.value.status === "saved" &&
       baseOutcome.value.replayed !== true &&

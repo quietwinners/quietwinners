@@ -36,6 +36,7 @@ import type {
   UpsertDispositionInput,
 } from "@quietwinners/core";
 import {
+  CHECKED_DRAFT_TTL_MS,
   DEFAULT_PROJECT_LOGS_RETENTION,
   mergePlaybookMyNotes,
   normalizeHost,
@@ -1417,6 +1418,11 @@ export class SqliteSiteResearchStore
   }
 
   async saveTask(task: StoredTask): Promise<void> {
+    if (task.tool === "save_teardown_report") {
+      // A checked draft can no longer be saved after this long, so it only takes up room
+      const cutoff = new Date(Date.parse(task.createdAt) - CHECKED_DRAFT_TTL_MS).toISOString();
+      this.db.prepare("DELETE FROM tasks WHERE tool = ? AND created_at <= ?").run(task.tool, cutoff);
+    }
     this.db
       .prepare(
         `INSERT INTO tasks (id, tool, status, result_json, error_json, progress_json, created_at)

@@ -101,37 +101,37 @@ Counts are after adding every prerequisite. "Agent" questions are answered by th
 
 ## Data questions by how they are fetched
 
-| question | fetch mode | parameters | quoted items | most items per plan | can be corrected with |
-|---|---|---|---:|---:|---|
-| `admission.alive` | auto_on_confirm |  |  |  |  |
-| `admission.restricted` | auto_on_confirm |  |  |  |  |
-| `admission.identity` | auto_on_confirm |  |  |  |  |
-| `admission.cloak` | auto_on_confirm |  |  |  |  |
-| `timeline_data.registered` | auto_on_confirm |  |  |  |  |
-| `timeline_data.first_seen` | auto_on_confirm |  |  |  |  |
-| `timeline_data.first_mentions` | auto_on_confirm |  |  |  |  |
-| `traffic.visits` | auto_on_confirm |  |  |  |  |
-| `traffic.channels` | auto_on_confirm |  |  |  |  |
-| `traffic.geo_device` | auto_on_confirm |  |  |  |  |
-| `traffic.rivals` | on_demand | host | 5 | 15 |  |
-| `search.overview` | auto_on_confirm |  |  |  |  |
-| `search.rankings` | on_demand | keyword, country, language | 10 | 15 |  |
-| `search.clusters` | auto_on_confirm |  |  |  |  |
-| `search.backlinks` | auto_on_confirm |  |  |  |  |
-| `ads.libraries` | auto_on_confirm |  |  |  | name, url |
-| `store.metrics` | auto_on_confirm |  |  |  | url |
-| `store.pricing` | auto_on_confirm |  |  |  | url |
-| `store.versions` | auto_on_confirm |  |  |  | url |
-| `social.company_accounts` | auto_on_confirm |  |  |  | url |
-| `social.founder_accounts` | on_demand | name, url | 2 | 6 |  |
-| `social.mentions` | on_demand | query, platform, since | 2 | 6 |  |
-| `team_data.headcount` | auto_on_confirm |  |  |  | url |
-| `team_data.distribution` | auto_on_confirm |  |  |  | url |
-| `stack.fingerprint` | auto_on_confirm |  |  |  |  |
-| `reviews_data.ratings` | auto_on_confirm |  |  |  | url |
-| `peers.similar` | auto_on_confirm |  |  |  |  |
-| `demand_terms.volume` | on_demand | keyword, country, language | 10 | 15 |  |
-| `traction.time` | derived |  |  |  |  |
+| question | fetch mode | parameters | quoted items | can be corrected with |
+|---|---|---|---|---|
+| `admission.alive` | auto_on_confirm |  |  |  |
+| `admission.restricted` | auto_on_confirm |  |  |  |
+| `admission.identity` | auto_on_confirm |  |  |  |
+| `admission.cloak` | auto_on_confirm |  |  |  |
+| `timeline_data.registered` | auto_on_confirm |  |  |  |
+| `timeline_data.first_seen` | auto_on_confirm |  |  |  |
+| `timeline_data.first_mentions` | auto_on_confirm |  |  |  |
+| `traffic.visits` | auto_on_confirm |  |  |  |
+| `traffic.channels` | auto_on_confirm |  |  |  |
+| `traffic.geo_device` | auto_on_confirm |  |  |  |
+| `traffic.rivals` | on_demand | host | 5 |  |
+| `search.overview` | auto_on_confirm |  |  |  |
+| `search.rankings` | on_demand | keyword, country, language | 10 |  |
+| `search.clusters` | auto_on_confirm |  |  |  |
+| `search.backlinks` | auto_on_confirm |  |  |  |
+| `ads.libraries` | auto_on_confirm |  |  | name, url |
+| `store.metrics` | auto_on_confirm |  |  | url |
+| `store.pricing` | auto_on_confirm |  |  | url |
+| `store.versions` | auto_on_confirm |  |  | url |
+| `social.company_accounts` | auto_on_confirm |  |  | url |
+| `social.founder_accounts` | on_demand | name, url | 2 |  |
+| `social.mentions` | on_demand | query, platform, since; or url | 2, 36 in full |  |
+| `team_data.headcount` | auto_on_confirm |  |  | url |
+| `team_data.distribution` | auto_on_confirm |  |  | url |
+| `stack.fingerprint` | auto_on_confirm |  |  |  |
+| `reviews_data.ratings` | auto_on_confirm |  |  | url |
+| `peers.similar` | auto_on_confirm |  |  |  |
+| `demand_terms.volume` | on_demand | keyword, country, language | 10 |  |
+| `traction.time` | derived |  |  |  |
 
 ## Facts several units need
 
