@@ -1,4 +1,5 @@
 // Mechanical acceptance checks for findings submitted through record_findings.
+import { isPostRef } from "./posts.js";
 import type { QuestionInfo } from "./registry.js";
 import { LEVEL_RANK } from "./registry.js";
 import { answerFormatProblems, type McpFieldProblem } from "./schema.js";
@@ -66,6 +67,8 @@ export type FindingVerdict =
       methodRef: string | null;
       /** Whether it counts towards the rejection limit. A finding that only fell with its evidence does not. */
       counted: boolean;
+      /** Whether posts have to be searched first: the same finding may be fine once they were. */
+      needsSearch: boolean;
     };
 
 export const REJECTION_LIMIT = 3;
@@ -100,6 +103,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
   const rejectedEvidence = new Set<string>();
   // Set where the research is what falls short, not the way it was written down
   let method = false;
+  let needsSearch = false;
 
   if (RESERVED_PREFIXES.some((prefix) => f.finding_id.startsWith(prefix))) {
     add(
@@ -130,6 +134,7 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
       ],
       methodRef: null,
       counted: true,
+      needsSearch: false,
     };
   }
 
@@ -217,9 +222,12 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     USER_VOICE_QUESTIONS.has(q.id) &&
     f.level === "deep" &&
     f.status !== "not_applicable" &&
-    !ctx.postsSearched
+    !ctx.postsSearched &&
+    // Past the limit only `uncertain` and `not_found` are left, and they have to get through
+    !ctx.rejectionLimitReached
   ) {
     method = true;
+    needsSearch = true;
     add(
       ".evidence",
       "search what users post first: call query_data_source with social.mentions (reddit and x, several wordings), then answer from those posts",
@@ -234,7 +242,9 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
           `${path}[${j}]`,
           /^e[1-9]\d*$/.test(ref)
             ? "no such evidence_id in your site research for this site"
-            : "no evidence with this ref in this call",
+            : isPostRef(ref)
+              ? "no post has this ref in your queries for this site; cite a ref that query_data_source gave"
+              : "no evidence with this ref in this call",
         );
       } else if ("rejected" in found) {
         // The evidence is what needs fixing, so it is named once however often the finding cites it
@@ -294,5 +304,6 @@ export function checkFinding(q: QuestionInfo, f: FindingInput, ctx: RuleContext)
     problems,
     methodRef: method ? methodRef(q) : null,
     counted: problems.length > rejectedEvidence.size,
+    needsSearch,
   };
 }

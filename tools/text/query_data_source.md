@@ -94,9 +94,13 @@ Maximum `records` per page when `items` has one entry. Omit for the default.
 
 ## Local parameters
 
+### items[].url
+
+Founder homepage or social URL (with `social.founder_accounts` alongside `name`), a Reddit post to read with its comments (alone, with `social.mentions`; only a Quiet Winners data key reads it), or exact page/account URL when fixing an automatic source.
+
 ### items[].platform
 
-Platform to search with `social.mentions`: `hacker_news` is free; `reddit` and `x` need a provider key.
+Platform to search with `social.mentions`: `hacker_news` is free; `reddit` and `x` need one of your own data keys. A web search key gives only an excerpt of each post, so citing one saves it as `host_quoted_unverified`.
 
 ### cursor
 

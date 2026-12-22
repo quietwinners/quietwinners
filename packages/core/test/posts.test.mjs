@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  checkFinding,
   checkQueryItems,
   defaultRegistry,
   findPostQuote,
   isPostRef,
+  isRedditPost,
   lastPostQueryNo,
   numberPosts,
   postEvidenceLine,
@@ -96,6 +98,14 @@ describe("quotes from posts", () => {
     }
   });
 
+  it("tells a Reddit thread from Reddit's other pages", () => {
+    assert.equal(isRedditPost(`${POST}p49gp3m/`), true);
+    assert.equal(isRedditPost("https://redd.it/1abc2de"), true);
+    for (const url of ["https://ads.reddit.com/pricing", "https://www.reddit.com/r/startups/wiki/index", "https://acme.example/r/x/comments/1/"]) {
+      assert.equal(isRedditPost(url), false, url);
+    }
+  });
+
   it("finds a quote in the post or in a comment under it, and nowhere else", () => {
     const inPost = findPostQuote(posts, "https://old.reddit.com/comments/1abc2de", "cancelled after two weeks");
     assert.equal(inPost.record.ref, "s3-1");
@@ -120,6 +130,47 @@ describe("quotes from posts", () => {
       published_at: "2026-11-03",
       observed_at: "2026-12-23",
     });
+  });
+});
+
+describe("answering what users say", () => {
+  const reg = defaultRegistry();
+  const question = reg.questions.get("usage.voices");
+  const answer = (overrides = {}) => ({
+    finding_id: "v1",
+    question: "usage.voices",
+    level: "deep",
+    status: "not_found",
+    statement: "No one writes about it.",
+    search_scope: { source_types: [...question.sources] },
+    sub_items: question.subItems.map((id) => ({ id, status: "not_found", answer: "Nothing found." })),
+    ...overrides,
+  });
+  const check = (finding, context = {}) =>
+    checkFinding(question, finding, {
+      index: 0,
+      rejectionLimitReached: false,
+      evidence: () => ({ found: false }),
+      candidateIds: null,
+      postsSearched: true,
+      ...context,
+    });
+
+  it("asks for a search first, but not once the question was turned down as often as allowed", () => {
+    const unsearched = check(answer(), { postsSearched: false });
+    assert.equal(unsearched.accepted, false);
+    assert.match(unsearched.problems[0].problem, /search what users post first/);
+    assert.equal(unsearched.needsSearch, true);
+    assert.equal(check(answer(), { postsSearched: false, rejectionLimitReached: true }).accepted, true);
+    assert.equal(check(answer()).accepted, true);
+  });
+
+  it("says a post number nobody gave is wrong in the finding, and counts it", () => {
+    const wrong = check(answer({ status: "supported", claim_type: "verified", value: [], evidence: ["s9-1"] }));
+    const [problem] = wrong.problems.filter((p) => p.path.endsWith("evidence[0]"));
+    assert.match(problem.problem, /cite a ref that query_data_source gave/);
+    assert.equal(wrong.counted, true);
+    assert.equal(wrong.needsSearch, false);
   });
 });
 

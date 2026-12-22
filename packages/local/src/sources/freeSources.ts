@@ -1392,6 +1392,15 @@ export class LocalDataFetcher implements DataFetcherPort {
             params.query ?? params.keyword ?? params.handle ?? params.host ?? "",
           ).trim();
           const platform = typeof params.platform === "string" ? params.platform.toLowerCase() : "";
+          if (params.url !== undefined) {
+            return {
+              params,
+              status: "failed",
+              errorCode: "SOURCE_UNAVAILABLE",
+              summary: "The free public mention search covers Hacker News only and cannot open a post by its link.",
+              records: [],
+            };
+          }
           if (!query) {
             return {
               params,
