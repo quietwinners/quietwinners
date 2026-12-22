@@ -97,7 +97,17 @@
                   },
                   "verdict": { "type": "string", "enum": ["strong", "partial", "weak", "none", "stopped", "not_tried"] },
                   "result": { "type": "string", "enum": ["match", "mismatch", "untested"] },
-                  "step": { "type": "string", "enum": ["work", "wait", "gate"] }
+                  "step": { "type": "string", "enum": ["work", "wait", "gate"] },
+                  "time": {
+                    "type": "object",
+                    "properties": {
+                      "low": { "type": "number", "minimum": 0},
+                      "high": { "type": "number", "minimum": 0},
+                      "unit": { "type": "string", "enum": ["hours", "days", "weeks", "months"] }
+                    },
+                    "required": ["low", "unit"],
+                    "additionalProperties": false
+                  }
                 },
                 "required": ["label", "cells"],
                 "additionalProperties": false
@@ -135,7 +145,8 @@
               "required": ["label", "unit"],
               "additionalProperties": false
             },
-            "refs": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$" } }
+            "refs": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^(e[1-9][0-9]*|f:[A-Za-z0-9_-]{1,64}|b:[a-z][a-z_]*\\.[a-z][a-z_]*(\\.[a-z][a-z_]*)?)$" } },
+            "not_in_first": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 80} }
           },
           "required": ["id", "chapter", "kind", "title"],
           "additionalProperties": false

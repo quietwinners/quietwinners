@@ -1,4 +1,5 @@
 // Browser-safe entry point (@quietwinners/core/browser) with zero node:* imports.
+export * from "./buildPlan.js";
 export * from "./contextPack.js";
 export * from "./contract.js";
 export * from "./coverage.js";

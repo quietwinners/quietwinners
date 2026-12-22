@@ -106,7 +106,7 @@ Chapter `key` where this figure belongs; must match one of `chapters[].key` when
 
 ### figures[].kind
 
-Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, optional row `result`), `probe_log` (hands-on log with row `result`), `build_plan` (roadmap with row `step`), `screenshot` or `media` (server assets via `refs`), or `data_block` (server block via `block`).
+Figure type: `table`, `kpis` (metric cards), `bars` (horizontal bars), `line` (trend), `share` (2-7 parts ring chart), `change` (two-column before/after), `calc` (left-to-right arithmetic with 2-4 single-number `rows`, 1-3 `ops`, and figure-level `result`), `quotes` (quote cards via `refs`), `bull_bear` (two-column contrast via `relation`, optional row `result`), `probe_log` (hands-on log with row `result`), `build_plan` (roadmap of 3-8 rows with `step` and `time`, plus `not_in_first`), `screenshot` or `media` (server assets via `refs`), or `data_block` (server block via `block`).
 
 ### figures[].block
 
@@ -122,7 +122,7 @@ Optional one-sentence takeaway when `title` cannot carry the full point.
 
 ### figures[].columns
 
-Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`, `build_plan`). `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.
+Column headers for multi-column figures (`table`, `change`, `bull_bear`, `probe_log`). `change` and `bull_bear` take exactly two columns: `change` puts before first and after second; `bull_bear` matches the first side of `relation` on the left. Omit for other kinds.
 
 ### figures[].rows
 
@@ -134,7 +134,7 @@ Short label for the row (such as a metric, channel, step, or rival).
 
 ### figures[].rows[].cells
 
-Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows).
+Ordered cells for this row; each cell sets exactly one of `ref` (finding, data question, or quote evidence), `text` (non-numeric label; disallowed in numeric figures `kpis`, `bars`, `line`, `share`, `change`, or `calc`), or `value` (positive constant, allowed only in `calc` rows). A `build_plan` row takes one `text` cell, which says more about the step or gives the condition of a `gate`, and `ref` cells for its sources.
 
 ### figures[].rows[].cells[].ref
 
@@ -160,6 +160,22 @@ Outcome for each `probe_log` or `bull_bear` row (`match`, `mismatch`, or `untest
 
 Step type for each `build_plan` row: `work` (active implementation), `wait` (waiting period), or `gate` (approval or outside prerequisite). Omit for other kinds.
 
+### figures[].rows[].time
+
+How long a `build_plan` step takes: drawn as a bar on `work` rows and added up into the total, printed as a wait on `wait` rows. The row needs a cell whose `ref` names what the time rests on, usually the finding on `build_time.estimate`. Leave it out on `gate` rows, on other kinds, and when a cited value is itself a time.
+
+### figures[].rows[].time.low
+
+Lower end of the range, above zero, or the whole time when there is only one number.
+
+### figures[].rows[].time.high
+
+Upper end of the range. Omit it when there is only one number.
+
+### figures[].rows[].time.unit
+
+Unit of both ends. The report draws `weeks` as days, 7 to a week; `shows` lists the time as readers see it.
+
 ### figures[].relation
 
 Two-column contrast framing for `bull_bear` figures: `claim_vs_record`, `promise_vs_terms`, `for_vs_against`, `can_vs_cannot`, or `option_vs_option`. Omit for other kinds.
@@ -183,6 +199,10 @@ Display unit for the computed number: `number` for plain counts, `people` or `vi
 ### figures[].refs
 
 Evidence ids (such as e12) for `quotes`, `screenshot`, or `media` figures: verbatim quotes, screenshots queued via `record_findings`, or media collected with automatic data. List-valued data questions go only on figure-level `refs` (as `b:<question id>`), where the server expands them into rows. Omit when not needed.
+
+### figures[].not_in_first
+
+Features the site has that the first version in a `build_plan` leaves for later, a few words each, printed in one line below the figure. Omit for other kinds.
 
 ### include_scorecard
 
